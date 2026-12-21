@@ -139,7 +139,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
    WHERE r.id=b.source_id AND NOT sc.cancelled AND `+currentMonitorAlert+` AND (sc.expires_at IS NULL OR sc.expires_at>now()))
  OR b.kind='connection' AND EXISTS(SELECT FROM connection_health WHERE incident=b.source_id)
  OR b.kind='commitment' AND EXISTS(SELECT FROM chat_commitments WHERE id=b.source_id AND state='due' AND notice_id IS NOT NULL)
- OR b.kind='obligation' AND EXISTS(SELECT FROM chat_commitments WHERE id=b.source_id AND (state='due' AND notice_id IS NOT NULL OR waiting_on='owner' AND state='waiting' AND due_at>now()))
+ OR b.kind='obligation' AND EXISTS(SELECT FROM chat_commitments WHERE id=b.source_id AND (state='due' AND notice_id IS NOT NULL OR `+waitingObligation+` AND due_at>now()))
  OR b.kind='upcoming' AND EXISTS(SELECT FROM chat_schedules WHERE id=b.source_id AND NOT cancelled AND due_at>now())
  OR b.kind='progress' AND EXISTS(SELECT FROM chat_tasks WHERE id=b.source_id AND state='done')
  OR b.kind='task' AND EXISTS(SELECT FROM chat_tasks WHERE id=b.source_id AND state IN ('open','failed'))

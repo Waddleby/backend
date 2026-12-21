@@ -438,14 +438,18 @@ func agenda(ctx context.Context, tx pgx.Tx, day string, now time.Time) ([]briefI
 	return agendaAt(ctx, tx, now)
 }
 
+// A check-back is eligible while waiting on either person. The delivery
+// decision rechecks this after the brief is queued.
+const waitingObligation = `state='waiting' AND waiting_on IN ('owner','other') AND write_id IS NULL`
+
 // Remind about an owner obligation before it falls due. Never report
 // the agent's own polling deadline as something the owner must do.
 const ownerDeadlines = `SELECT id,topic_id,'obligation' AS kind,due_at AS stamp,
  CASE WHEN waiting_on='other' OR check_only THEN 'Check back · ' ELSE 'Due · ' END||title||
  CASE WHEN blocker='' THEN '' ELSE ' · '||blocker END||
  CASE WHEN next_step='' THEN '' ELSE ' · '||next_step END AS label
- FROM chat_commitments CROSS JOIN period WHERE state='waiting' AND waiting_on IN ('owner','other')
- AND due_at>=period.starts AND due_at<period.ends AND write_id IS NULL`
+ FROM chat_commitments CROSS JOIN period WHERE ` + waitingObligation + `
+ AND due_at>=period.starts AND due_at<period.ends`
 
 // Pick a single role for a task in each digest. The same task can be
 // ready and due today, but a brief has one link per source ID.
