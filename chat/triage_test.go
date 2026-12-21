@@ -192,6 +192,25 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	if err != nil || j == nil || !j.Incident() {
 		t.Fatal("no incident", err)
 	}
+	// Refusals release the incident lane and leave the assessment budget intact.
+	for _, delay := range []int{2, 4, 8, 16, 30, 30} {
+		s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+			return turn.Answer{}, turn.ErrBusy
+		}, nil)
+		var valid bool
+		if err := s.db.QueryRow(ctx, "SELECT retry_at>now() AND busy_delay=$2 AND failures=0 AND started_at IS NULL FROM connector_events WHERE id=$1", j.id, delay).Scan(&valid); err != nil || !valid {
+			t.Fatal("incident backoff", delay, err)
+		}
+		if early, err := s.NextIncident(ctx); err != nil || early != nil {
+			t.Fatal("early incident", err)
+		}
+		if _, err := s.db.Exec(ctx, "UPDATE connector_events SET retry_at=now() WHERE id=$1", j.id); err != nil {
+			t.Fatal(err)
+		}
+		if j, err = s.NextIncident(ctx); err != nil || j == nil {
+			t.Fatal("lost refused incident", err)
+		}
+	}
 	previous := s.Metrics
 	s.Metrics = telemetry.New("worker", io.Discard)
 	defer func() { s.Metrics = previous }()
