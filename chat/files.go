@@ -160,12 +160,16 @@ func (f FileSpec) valid() bool {
 	return false
 }
 
-func (f *ChatFile) store(ctx context.Context, tx pgx.Tx) error {
+type preparedFile struct {
+	ChatFile
+	excerptKey, previewKey string
+	previewSize            int
+	hashes                 [][]byte
+}
+
+func (f *preparedFile) prepare(ctx context.Context, tx pgx.Tx) error {
 	if !f.valid() || f.Recognized != "" && (f.Kind != "image" || len(f.Recognized) > 8192 || strings.ContainsAny(f.Recognized, "\x00\f")) {
 		return ErrWorkInvalid
-	}
-	if err := fileLock(ctx, tx, f.ID); err != nil {
-		return err
 	}
 	var original, preview []byte
 	var count, aux int
@@ -257,8 +261,13 @@ func (f *ChatFile) store(ctx context.Context, tx pgx.Tx) error {
 		h := sha256.Sum256(original[offset:min(offset+partSize, len(original))])
 		hashes = append(hashes, h[:])
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO chat_files(id,topic_id,name,kind,digest,original_size,excerpt_key,preview_key,preview_size,clipped,part_hashes)
- VALUES($1,$2,$3,$4,$5,$6,$7,nullif($8,''),nullif($9,0),$10,$11)`, f.ID, f.Topic, f.Name, f.Kind, f.Digest, len(original), excerptKey, previewKey, len(image), f.Clipped, hashes)
+	f.excerptKey, f.previewKey, f.previewSize, f.hashes = excerptKey, previewKey, len(image), hashes
+	return nil
+}
+
+func (f *preparedFile) publish(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `INSERT INTO chat_files(id,topic_id,name,kind,digest,original_size,excerpt_key,preview_key,preview_size,clipped,part_hashes)
+ VALUES($1,$2,$3,$4,$5,$6,$7,nullif($8,''),nullif($9,0),$10,$11)`, f.ID, f.Topic, f.Name, f.Kind, f.Digest, f.Size, f.excerptKey, f.previewKey, f.previewSize, f.Clipped, f.hashes)
 	if err != nil {
 		return err
 	}
