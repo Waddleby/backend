@@ -3,3 +3,6 @@ contact_links:
   - name: Private security report
     url: https://github.com/Waddleby/backend/security/advisories/new
     about: Please report security issues privately.
+  - name: Setup and troubleshooting
+    url: https://waddleby.app/docs/help/
+    about: Check installation and connection guidance before filing a report.

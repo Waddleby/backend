@@ -1,23 +1,56 @@
-# Waddleby
+<p align="center">
+  <img src="docs/images/pip.svg" alt="Pip waving" width="108">
+</p>
 
-Waddleby is a self-hosted assistant for one owner. Chat with Pip in your browser, track commitments across projects, and schedule follow-ups. Connect only the accounts you want Pip to use. Review external changes before they are sent.
+<h1 align="center">Waddleby</h1>
+<p align="center">A self-hosted personal assistant that follows up.</p>
 
-[Quickstart](https://waddleby.app/docs/) · [Configure a server](https://waddleby.app/configure/) · [Operations](https://waddleby.app/docs/operations/) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+<p align="center">
+  <a href="https://github.com/Waddleby/backend/actions/workflows/test.yml"><img alt="Merge queue checks" src="https://github.com/Waddleby/backend/actions/workflows/test.yml/badge.svg?event=merge_group"></a>
+  <a href="https://github.com/Waddleby/backend/actions/workflows/release.yml"><img alt="Release workflow" src="https://github.com/Waddleby/backend/actions/workflows/release.yml/badge.svg?event=workflow_dispatch"></a>
+  <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/license-Apache%202.0-164eac"></a>
+</p>
+
+<p align="center">
+  <a href="https://waddleby.app/#tour">Interactive demo</a> ·
+  <a href="https://waddleby.app/docs/">Quickstart</a> ·
+  <a href="https://waddleby.app/configure/">Setup generator</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind you before the reservation expires. When a message arrives, Pip can bring it back to the right conversation and draft a reply. You choose whether to send it.
+
+<p align="center">
+  <a href="docs/images/lucerne-mac.png"><img src="docs/images/lucerne-mac.png" width="69%" alt="Pip finds lunch options and flags a ferry reply in the Lucerne trip topic on Mac"></a>
+  <a href="docs/images/ferry-iphone.png"><img src="docs/images/ferry-iphone.png" width="24%" alt="Reviewing a draft to hold six ferry seats on iPhone"></a>
+</p>
+
+*Fictional trip in the private Apple previews. The web client ships with this repository and works on its own.*
 
 ## Run your own server
 
-For a published version, [install the prebuilt images and verified chart](deploy/releases.md).
-
-To build from source, start with [Docker Compose and Caddy](deploy/web.md#first-install) on Linux, or use the [Helm chart](deploy/helm/waddleby/README.md) on a private Kubernetes network. The browser client ships with the API. You can use it without the separate Apple apps or Meet extension.
+Waddleby serves one owner per installation. Start from source with Git, Python 3, Docker Compose v2.24.4 or newer and a compatible ChatGPT account. For a browser on the same machine, run these commands in a fresh directory.
 
 ```sh
 git clone https://github.com/Waddleby/backend.git
 cd backend
+python3 deploy/prepare.py
+docker compose config --quiet
+docker compose build
+docker compose up -d --wait nats agent
+docker compose exec agent codex login --device-auth
+docker compose up -d --wait
+docker compose logs chat
 ```
 
-The base stack uses `compose.yaml`. Choose [optional apps](deploy/web.md#deploy-connectors) together with `python3 deploy/prepare.py --apps google slack` and include `private/apps.json` once. Network and model overlays live in [deploy/compose](deploy/compose/). See [upgrading from individual overlays](deploy/README.md#upgrading-an-existing-compose-installation).
+Open [127.0.0.1:8080](http://127.0.0.1:8080). Use the temporary password from the chat logs and replace it within 30 minutes. Keep the logs private. You can start without connecting any apps.
 
-Follow the installation guide to configure your hostname, generate local credentials and sign in to Codex. The first run prints a short-lived password in the chat service logs. Keep those logs private. Confirm the server is ready at your own HTTPS hostname before pairing a device.
+- **Remote access** — follow the [HTTPS installation guide](deploy/web.md#first-install) before pairing devices. Keep the server on a trusted network.
+- **Optional apps** — [choose the apps together](deploy/web.md#deploy-connectors) and include `private/apps.json` once. See [migration from individual overlays](deploy/README.md#upgrading-an-existing-compose-installation).
+- **Kubernetes** — review the [Helm chart](deploy/helm/waddleby/README.md), network policies and storage requirements.
+- **Versioned builds** — the [release guide](deploy/releases.md) explains how to verify downloads once a [release](https://github.com/Waddleby/backend/releases) is available.
+- **Offline evaluation** — [try the supplier week](#try-the-supplier-week) in a separate checkout without signing in or contacting a model provider.
 
 ## Before connecting accounts
 
@@ -42,6 +75,10 @@ The broker runs once and exits. Run `docker compose -f compose.yaml -f deploy/co
 The simulated week starts on 7 December 2026 UTC. Each morning produces a brief. On Wednesday the sync is incomplete, so the brief warns that the status is unverified. The afternoon poll records the recovery quietly. Six other afternoon polls stay silent. Only three material changes reach the offline Codex protocol peer. The supplier fixture runs independently of Main Chat and never calls a live model.
 
 ## Backend layout
+
+![Clients connect to the API and gateway. NATS connects the worker and agent. The API and worker share PostgreSQL and the content volume.](docs/images/architecture.svg)
+
+The API receives chat messages and checks permissions for connected accounts. The worker schedules and commits work. The agent receives selected context over NATS and calls the model provider. It has no direct mount of the owner’s files. [Trace a request from chat to an approved action](https://waddleby.app/docs/architecture/).
 
 The `waddleby` binary routes commands through Cobra. Each role decodes its own Viper configuration. Command flags take precedence over `WADDLEBY_*` environment variables, followed by the optional `--config` file and defaults. Run `waddleby worker --help` for the current worker settings.
 
@@ -87,7 +124,7 @@ sh deploy/eval.sh week
 
 To compare streaming costs, run `go test ./api -run '^$' -bench . -benchmem -count=8`. The optional `--pprof-addr 127.0.0.1:6060` flag starts a separate loopback profiling listener within the service's network namespace. It defaults to off.
 
-Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares all three binaries from two builds with identical stamps and a shared Go build cache. See [merge queue and CI settings](docs/ci.md) before changing repository visibility.
+Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares all three binaries from two builds with identical stamps and a shared Go build cache. See [merge queue and CI settings](docs/ci.md) for the required checks and release process.
 
 The replay test races two brokers and checks the result after restarting PostgreSQL against [the reference trace](contracts/supplier-week.json). The recovery test restores a dump into a second cluster, switches databases, reapplies grants and checks real logins. Both use disposable projects and remove their own volumes. After an intentional trace change, inspect the CLI diff before regenerating the sample with `.cache/bin/assistant demo > contracts/supplier-week.json`.
 
@@ -95,7 +132,7 @@ The optional [contract checks](contracts/README.md) use Node 26, pnpm 12.29.0 an
 
 [Architecture](docs/architecture.md) · [Go decision](docs/decisions/01-server.md) · [Milestones](docs/plan.md)
 
-The planning documents describe the wider target. The root Compose files, Go module and versioned SQL migrations are authoritative for this build. Treat the stack as an early development build. The supplier peer shares a container with the fixture broker. The optional Codex agent runs separately.
+The planning documents describe the wider target. The Compose configuration, Go module and versioned SQL migrations are authoritative for this build. Treat the stack as an early development build. The supplier peer shares a container with the fixture broker. The optional Codex agent runs separately.
 
 ## License
 
