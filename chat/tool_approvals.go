@@ -65,8 +65,8 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
 			if prev.tries >= 5 || prev.next.After(now) {
 				continue
 			}
-			loc, err := time.LoadLocation(dev.Zone)
-			if err != nil || dev.Quiet && (SchedulePolicy{zone: loc, start: 21 * 60, end: 450}).quiet(now) {
+			until, err := push.QuietUntil(now, dev.Zone, dev.Quiet)
+			if err != nil || !until.IsZero() {
 				continue
 			}
 			var attempt string
@@ -106,8 +106,7 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
 					return err
 				}
 			}
-			status := map[push.Outcome]string{push.Sent: "accepted", push.Retry: "retry", push.Rejected: "rejected", push.Unregistered: "unregistered"}[outcome]
-			_, err = s.db.Exec(ctx, "UPDATE push_attempts SET outcome=$2 WHERE id=$1", attempt, status)
+			_, err = s.db.Exec(ctx, "UPDATE push_attempts SET outcome=$2 WHERE id=$1", attempt, outcome.Receipt())
 			return err
 		}
 	}

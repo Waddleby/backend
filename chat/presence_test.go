@@ -21,7 +21,13 @@ func checkPresence(t *testing.T, f workspaceFixture) {
 	}
 	first, second := newID(), newID()
 	a, b := strings.Repeat("ad", 32), strings.Repeat("cd", 32)
-	register(first, a, "idle")
+	// A new device ID with the same token must replace the previous registration.
+	register(newID(), a, "idle")
+	register(first, strings.ToUpper(a), "idle")
+	var count int
+	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM push_devices WHERE lower(token)=$1", a).Scan(&count); err != nil || count != 1 {
+		t.Fatal("duplicate token after re-registration", count, err)
+	}
 	register(second, b, "active")
 	enqueue := func(kind string) {
 		if _, err := s.db.Exec(ctx, `INSERT INTO chat_push(message_id,device_id,kind)

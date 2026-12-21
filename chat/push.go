@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"log/slog"
@@ -24,7 +23,7 @@ func (s *Store) RegisterPush(ctx context.Context, data []byte) (Page, error) {
 		Quiet        bool   `json:"quiet"`
 		Zone         string `json:"zone"`
 	}
-	if json.Unmarshal(data, &r, json.RejectUnknownMembers(true)) != nil || !ValidID(r.Chat) || !ValidID(r.Device) || len(r.Token) > 512 || len(r.Zone) > 128 {
+	if json.Unmarshal(data, &r, json.RejectUnknownMembers(true)) != nil || !ValidID(r.Chat) || !ValidID(r.Device) || len(r.Zone) > 128 {
 		return Page{}, ErrWorkInvalid
 	}
 	p := Page{Mode: ProtocolMode, Messages: []Message{}, PushEnabled: s.pushEnabled}
@@ -44,7 +43,8 @@ func (s *Store) RegisterPush(ctx context.Context, data []byte) (Page, error) {
 	if !s.pushEnabled {
 		return Page{}, ErrWorkInvalid
 	}
-	if token, err := hex.DecodeString(r.Token); err != nil || len(token) < 16 {
+	token, ok := push.DeviceToken(r.Token)
+	if !ok {
 		return Page{}, ErrWorkInvalid
 	}
 	if _, err := time.LoadLocation(r.Zone); err != nil {
@@ -54,12 +54,12 @@ func (s *Store) RegisterPush(ctx context.Context, data []byte) (Page, error) {
 		if err := lockClock(ctx, tx); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "DELETE FROM push_devices WHERE token=$1 AND id<>$2", r.Token, r.Device); err != nil {
+		if _, err := tx.Exec(ctx, "DELETE FROM push_devices WHERE lower(token)=$1 AND id<>$2", token, r.Device); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO push_devices(id,token,quiet,zone,adaptive,preferred_until,defer_until)
  VALUES($1,$2,$3,$4,$5::text<>'',CASE WHEN $5='active' THEN now()+interval '150 seconds' END, CASE WHEN $5='busy' THEN now()+interval '150 seconds' END)
- ON CONFLICT(id) DO UPDATE SET token=excluded.token,quiet=excluded.quiet,zone=excluded.zone,updated_at=now(),adaptive=excluded.adaptive,preferred_until=excluded.preferred_until,defer_until=excluded.defer_until`, r.Device, r.Token, r.Quiet, r.Zone, r.Availability)
+ ON CONFLICT(id) DO UPDATE SET token=excluded.token,quiet=excluded.quiet,zone=excluded.zone,updated_at=now(),adaptive=excluded.adaptive,preferred_until=excluded.preferred_until,defer_until=excluded.defer_until`, r.Device, token, r.Quiet, r.Zone, r.Availability)
 		return err
 	})
 	return p, err
@@ -164,18 +164,13 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 	}
 	if state == "pending" {
 		if a.Kind != "urgent" {
-			loc, err := time.LoadLocation(zone)
+			now := s.schedule.now()
+			until, err := push.QuietUntil(now, zone, quiet)
 			if err != nil {
 				return err
 			}
-			now := time.Now()
-			devicePolicy := SchedulePolicy{zone: loc, start: 21 * 60, end: 450}
-			var until time.Time
-			if s.schedule.quiet(now) {
+			if s.schedule.quiet(now) && s.schedule.nextMorning(now).After(until) {
 				until = s.schedule.nextMorning(now)
-			}
-			if quiet && devicePolicy.quiet(now) && devicePolicy.nextMorning(now).After(until) {
-				until = devicePolicy.nextMorning(now)
 			}
 			if !until.IsZero() {
 				_, err = s.db.Exec(ctx, "UPDATE chat_push SET due_at=$3,attempts=attempts-1 WHERE coalesce(request_id,message_id)=$1 AND device_id=$2", a.ID(), device, until)
@@ -188,7 +183,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 			return err
 		}
 		result := send(ctx, a)
-		status := map[push.Outcome]string{push.Sent: "accepted", push.Unregistered: "unregistered", push.Retry: "retry", push.Rejected: "rejected"}[result]
+		status := result.Receipt()
 		if status != "" {
 			if _, logErr := s.db.Exec(ctx, "UPDATE push_attempts SET outcome=$2 WHERE id=$1", attempt, status); logErr != nil {
 				slog.Warn("push outcome unavailable")
