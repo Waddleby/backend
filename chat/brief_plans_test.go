@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/push"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -247,6 +249,41 @@ func TestDailyBriefDatabase(t *testing.T) {
 	if rows[0].Action != "" || rows[1].Action != "" || rows[2].Action != "prepare_meeting" || !strings.Contains(rows[2].Text, "Family call") || !strings.Contains(rows[2].Text, "Overlap") {
 		t.Fatal(rows)
 	}
+
+	// A check-back alone can justify a push. Resolving it before delivery
+	// must still suppress the alert.
+	if _, err := db.Exec(ctx, "INSERT INTO push_devices(id,token,quiet,zone) VALUES($1,$2,false,'UTC')", newID(), strings.Repeat("ab", 32)); err != nil {
+		t.Fatal(err)
+	}
+	for _, resolved := range []bool{false, true} {
+		morning = morning.AddDate(0, 0, 14)
+		id := newID()
+		if _, err := db.Exec(ctx, `INSERT INTO chat_commitments(id,topic_id,origin,title,waiting_on,due_at)
+ SELECT $1,m.topic_id,b.message_id,$2,'other',$3 FROM chat_briefs b JOIN messages m ON m.id=b.message_id LIMIT 1`, id, "Check reply "+id, morning.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.morningBrief(ctx, morning); err != nil {
+			t.Fatal(err)
+		}
+		var notice string
+		if err := db.QueryRow(ctx, `SELECT p.message_id::text FROM chat_push p JOIN brief_sources b USING(message_id)
+ WHERE b.source_id=$1 AND b.kind='obligation'`, id).Scan(&notice); err != nil {
+			t.Fatal("missing check-back", err)
+		}
+		if resolved {
+			if _, err := db.Exec(ctx, "UPDATE chat_commitments SET state='done' WHERE id=$1", id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var delivered string
+		if err := store.deliverOne(ctx, func(_ context.Context, a push.Alert) push.Outcome { delivered = a.MessageID; return push.Sent }); err != nil {
+			t.Fatal(err)
+		}
+		if !resolved && delivered != notice || resolved && delivered != "" {
+			t.Fatal("incorrect check-back delivery", resolved, delivered)
+		}
+	}
+
 }
 
 func TestBriefReservesTimedSlots(t *testing.T) {
