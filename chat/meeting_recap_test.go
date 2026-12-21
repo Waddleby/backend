@@ -8,6 +8,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
@@ -120,5 +123,41 @@ func TestMeetingRecapDatabase(t *testing.T) {
 	spec.Kind = "text"
 	if _, err := s.Send(ctx, cmd, ""); !errors.Is(err, ErrConflict) {
 		t.Fatal("replay changed purpose", err)
+	}
+	checkScheduledRecovery(t, ctx, s)
+}
+
+func checkScheduledRecovery(t *testing.T, ctx context.Context, s *Store) {
+	t.Helper()
+	s.schedule.scheduleLimit = 10
+	if _, err := s.db.Exec(ctx, "UPDATE chat_automation SET paused=false,initiative='Balanced'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, calendar := range []string{"calendar", ""} {
+		now := time.Now().UTC().Truncate(time.Second)
+		check := &assistantCheck{Slot: newID(), Calendar: calendar, Routes: map[string]string{"drive": "revision"}}
+		if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return queueCheck(ctx, tx, s.schedule, now, "Review recent activity", check) }); err != nil {
+			t.Fatal(err)
+		}
+		j, err := s.dispatch(ctx, now, false)
+		if err != nil || j == nil || j.check == nil {
+			t.Fatal("missing scheduled check", err)
+		}
+		answer := turn.Answer{Final: `{"summary":"We decided on blue."}`}
+		run := s.track(j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+			j.check.observe("read_file_content", `{"fileContent":"We decided on blue."}`)
+			return answer, nil
+		})
+		if _, err := run(ctx, turn.Request{History: j.history}, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		recoverTracked(t, ctx, s, j, answer, "discarded")
+		var failed bool
+		if err := s.db.QueryRow(ctx, `SELECT e.state='failed' AND e.run_info->>'reason'='recovery_evidence'
+			AND r.outcome='failed' AND r.message_id IS NULL AND sc.due_at IS NULL
+			FROM chat_entries e JOIN chat_schedule_runs r ON r.turn_id=e.message_id
+			JOIN chat_schedules sc ON sc.id=r.schedule_id WHERE e.message_id=$1`, j.id).Scan(&failed); err != nil || !failed {
+			t.Fatal("unverifiable check was delivered, retried or silently committed", err)
+		}
 	}
 }
