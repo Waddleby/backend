@@ -95,8 +95,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		flush = time.After(0)
 	}
 	revoked, _ := r.Context().Value(revocationKey{}).(<-chan struct{})
-	valid := func() bool {
-		if !browser || s.WebSession(session, false) {
+	valid := func(touch bool) bool {
+		if !browser || s.WebSession(session, touch) {
 			return true
 		}
 		outcome = "denied"
@@ -111,7 +111,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			return
 		default:
 		}
-		if !valid() {
+		if !valid(false) {
 			return
 		}
 		if frame != nil {
@@ -139,10 +139,15 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 				return
 			default:
 			}
-			if !valid() {
+			req, ok := decodeSocketRequest(request)
+			if !ok {
+				s.Metrics.Count("socket_invalid", "invalid")
 				return
 			}
-			frame, err = s.respond(ctx, request)
+			if !valid(req.mutation()) {
+				return
+			}
+			frame, err = s.respond(ctx, req)
 			if err != nil {
 				return
 			}
@@ -151,7 +156,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			flush = time.After(40 * time.Millisecond)
 		case <-flush:
 			flush = nil
-			if !valid() {
+			if !valid(false) {
 				return
 			}
 			frames, watch := s.preview.snapshot(shown)

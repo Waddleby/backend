@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"time"
 
 	"waddleby.local/waddleby/chat"
@@ -22,14 +21,24 @@ type socketResponse struct {
 	Error  string     `json:"error,omitempty"`
 }
 
+func decodeSocketRequest(data []byte) (socketRequest, bool) {
+	var req socketRequest
+	err := json.Unmarshal(data, &req, json.RejectUnknownMembers(true))
+	return req, err == nil && chat.ValidID(req.ID)
+}
+
+// Match HTTP POST activity. Passive synchronization never extends a browser session.
+func (r socketRequest) mutation() bool {
+	switch r.Method {
+	case "chat.send", "work.change", "memory.change", "file.put", "push.register":
+		return true
+	}
+	return false
+}
+
 // The request ID correlates a response on this connection. Only commandId
 // identifies a durable send, including retries on another transport.
-func (s *Server) respond(parent context.Context, data []byte) (_ []byte, responseErr error) {
-	var req socketRequest
-	if json.Unmarshal(data, &req, json.RejectUnknownMembers(true)) != nil || !chat.ValidID(req.ID) {
-		s.Metrics.Count("socket_invalid", "invalid")
-		return nil, errors.New("invalid socket envelope")
-	}
+func (s *Server) respond(parent context.Context, req socketRequest) (_ []byte, responseErr error) {
 	op := "socket_read"
 	switch req.Method {
 	case "chat.send":

@@ -82,7 +82,16 @@ func TestWebSessionSocket(t *testing.T) {
 	s := New(&chat.Store{})
 	s.Metrics = telemetry.New("api", io.Discard)
 	var locked atomic.Bool
-	s.WebSession = func(key string, touch bool) bool { return !locked.Load() && key == "test-session" }
+	var touches atomic.Int32
+	s.WebSession = func(key string, touch bool) bool {
+		if locked.Load() || key != "test-session" {
+			return false
+		}
+		if touch {
+			touches.Add(1)
+		}
+		return true
+	}
 	server := httptest.NewServer(s.Handler(strings.Repeat("a", 64)))
 	defer server.Close()
 	connect := func(session string) *websocket.Conn {
@@ -109,6 +118,27 @@ func TestWebSessionSocket(t *testing.T) {
 	rejected(connect("incorrect"))
 	conn := connect("test-session")
 	expectEvent(t, conn, "ready")
+	// Use invalid parameters to exercise the authenticated transport without a database.
+	ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
+	defer stop()
+	request := func(method string) {
+		t.Helper()
+		raw := `{"id":"581d61d3-a22b-47e4-9b27-d76e2475ba46","method":"` + method + `","params":{"unknown":true}}`
+		if err := conn.Write(ctx, websocket.MessageText, []byte(raw)); err != nil {
+			t.Fatal(err)
+		}
+		if _, reply, err := conn.Read(ctx); err != nil || !strings.Contains(string(reply), `"error"`) {
+			t.Fatalf("unexpected %s response: %s %v", method, reply, err)
+		}
+	}
+	request("chat.history")
+	if touches.Load() != 0 {
+		t.Fatal("passive synchronization extended the session")
+	}
+	request("chat.send")
+	if touches.Load() != 1 {
+		t.Fatal("owner activity did not refresh the session")
+	}
 	locked.Store(true)
 	s.store.Invalidate()
 	rejected(conn)
