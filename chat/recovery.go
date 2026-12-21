@@ -146,7 +146,7 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 		if errors.Is(readErr, turn.ErrOverloaded) {
 			if j.retryOverload(readErr) {
 				result = "retry"
-				return j.requeue(ctx, tx, true)
+				return j.requeue(ctx, tx, readErr)
 			}
 			result, j.reason = "failed", "overloaded"
 			return s.finishTurn(ctx, tx, j, "")
@@ -167,7 +167,7 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 		err = pgx.BeginFunc(ctx, tx, func(batch pgx.Tx) error { return s.finishTurn(ctx, batch, j, a.Final) })
 		if errors.Is(err, errNewInput) && !j.scheduled && j.overflowAt == 0 {
 			result = "retry"
-			return j.requeue(ctx, tx, false)
+			return j.requeue(ctx, tx, err)
 		}
 		if errors.Is(err, ErrWorkChanged) || errors.Is(err, ErrWorkInvalid) || errors.Is(err, ErrWorkBusy) || errors.Is(err, errNewInput) {
 			result, j.reason = "discarded", "recovery_stale"
