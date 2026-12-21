@@ -155,7 +155,7 @@ func readMemory(ctx context.Context, db interface {
 }
 
 func (c MemoryChange) valid() bool {
-	if c.Area != nil && (*c.Area != "" && !agenttools.AreaName(*c.Area) || c.Action == "forget") || c.TopicID != "" && !uuid.MatchString(c.TopicID) || c.Category != "" && !slices.Contains(noteCategories, c.Category) || !uuid.MatchString(c.ChatID) || !uuid.MatchString(c.ID) || c.Version < 1 {
+	if c.Area != nil && (*c.Area != "" && !agenttools.AreaName(*c.Area) || c.Action == "forget") || c.TopicID != "" && !ValidID(c.TopicID) || c.Category != "" && !slices.Contains(noteCategories, c.Category) || !ValidID(c.ChatID) || !ValidID(c.ID) || c.Version < 1 {
 		return false
 	}
 	switch c.Action {

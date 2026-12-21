@@ -5,13 +5,13 @@ import (
 	"encoding/json/v2"
 	"time"
 
-	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/integration"
 )
 
 type reviewJournal interface {
-	LoadReviews(context.Context) ([]chat.ReviewRecord, error)
-	RecordReviews(context.Context, string, []chat.ReviewRecord) error
+	LoadReviews(context.Context) ([]integration.ReviewRecord, error)
+	RecordReviews(context.Context, string, []integration.ReviewRecord) error
 	ClearReviews(context.Context) error
 }
 
@@ -54,7 +54,7 @@ func (c *Service) record(ctx context.Context, from string, items ...*review) err
 	if c.journal == nil {
 		return nil
 	}
-	rows := make([]chat.ReviewRecord, 0, len(items))
+	rows := make([]integration.ReviewRecord, 0, len(items))
 	for _, v := range items {
 		copy := *v
 		if v.State != "pending" {
@@ -72,7 +72,7 @@ func (c *Service) record(ctx context.Context, from string, items ...*review) err
 		if v.State == "running" {
 			until = time.Now().UTC().Add(10 * time.Minute)
 		}
-		rows = append(rows, chat.ReviewRecord{Origin: v.origin, ID: v.ID, State: v.State, Payload: raw, Expires: until})
+		rows = append(rows, integration.ReviewRecord{Origin: v.origin, ID: v.ID, State: v.State, Payload: raw, Expires: until})
 	}
 	return c.journal.RecordReviews(ctx, from, rows)
 }

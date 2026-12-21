@@ -4,7 +4,6 @@ package chat
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"slices"
@@ -44,14 +43,6 @@ func NewStore(db *pgxpool.Pool, policy SchedulePolicy, notify func()) *Store {
 // Watch must be called before the corresponding database read.
 func (s *Store) Watch() <-chan struct{} { return s.changes.watch() }
 func (s *Store) Invalidate()            { s.changes.local() }
-
-func newID() string {
-	var b [16]byte
-	rand.Read(b[:])
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
-}
 
 type BriefLink struct {
 	ID   string `json:"id"`

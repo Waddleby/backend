@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/bus"
-	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/integration"
 )
 
 // Client is used by the API only. The separate worker tool lane never
@@ -26,16 +26,16 @@ func (c Client) Groups(ctx context.Context) (jsontext.Value, error) {
 func (c Client) FirstReview(ctx context.Context) (map[string]string, error) {
 	return rpc[map[string]string](ctx, c.Bus, bus.Control, "first", nil, 5*time.Second)
 }
-func (c Client) Apps(ctx context.Context) (*chat.AppCatalog, error) {
-	return rpc[*chat.AppCatalog](ctx, c.Bus, bus.Control, "apps", nil, 4*time.Second)
+func (c Client) Apps(ctx context.Context) (*integration.AppCatalog, error) {
+	return rpc[*integration.AppCatalog](ctx, c.Bus, bus.Control, "apps", nil, 4*time.Second)
 }
-func (c Client) Approvals(ctx context.Context) []chat.ToolApproval {
-	items, err := rpc[[]chat.ToolApproval](ctx, c.Bus, bus.Control, "approvals", nil, 2*time.Second)
+func (c Client) Approvals(ctx context.Context) []integration.ToolApproval {
+	items, err := rpc[[]integration.ToolApproval](ctx, c.Bus, bus.Control, "approvals", nil, 2*time.Second)
 	if err != nil {
 		return nil
 	}
 	if items == nil {
-		return []chat.ToolApproval{}
+		return []integration.ToolApproval{}
 	}
 	return items
 }
@@ -117,7 +117,7 @@ func (s *Service) ControlHandler() bus.Handler {
 			return json.Marshal(s.ApprovalSummaries())
 		case "discard":
 			var id string
-			if json.Unmarshal(data, &id) != nil || !chat.ValidID(id) {
+			if json.Unmarshal(data, &id) != nil || !integration.ValidID(id) {
 				return nil, errDenied
 			}
 			s.DiscardPendingReview(id)

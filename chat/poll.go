@@ -32,14 +32,6 @@ func (s *Store) PollGateway(ctx context.Context) error {
 	}
 }
 
-type PollStatus struct {
-	Principal   string     `json:"-"`
-	LastSuccess *time.Time `json:"lastSuccess,omitzero"`
-	NextCheck   time.Time  `json:"nextCheck"`
-	Reason      string     `json:"reason"`
-	Failures    int        `json:"failures"`
-}
-
 func (s *Store) PollStatuses(ctx context.Context) (map[string]PollStatus, error) {
 	rows, err := s.db.Query(ctx, `SELECT route,principal,last_success,next_check,reason,failures FROM mcp_polls`)
 	if err != nil {

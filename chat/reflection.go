@@ -115,7 +115,7 @@ func (j *Job) reflect(ctx context.Context, tx pgx.Tx, final string) error {
 		// for a tentative inference in a low-risk category.
 		verified, exact, local, other := true, true, false, false
 		for k, id := range c.Sources {
-			if !uuid.MatchString(id) || slices.Contains(c.Sources[:k], id) {
+			if !ValidID(id) || slices.Contains(c.Sources[:k], id) {
 				verified = false
 				break
 			}

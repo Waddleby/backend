@@ -71,7 +71,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 			area = j.events[0].deliveryArea("")
 		}
 		if reading {
-			if !uuid.MatchString(q.Ref) || q.Query != "" || q.Scope != "" || q.Category != "" || q.Offset != 0 {
+			if !ValidID(q.Ref) || q.Query != "" || q.Scope != "" || q.Category != "" || q.Offset != 0 {
 				return denied, nil
 			}
 		} else if !slices.Contains(scope.Books, q.Scope) || q.Category != "" && !slices.Contains(scope.Categories, q.Category) ||

@@ -9,22 +9,6 @@ import (
 	"waddleby.local/waddleby/push"
 )
 
-// Summary for authorized clients. Arguments are available only when the
-// owner opens the full review. Neither model input nor push includes them.
-type ToolApproval struct {
-	ID      string    `json:"id"`
-	Topic   string    `json:"topicId"`
-	Origin  string    `json:"originId,omitempty"`
-	Service string    `json:"service"`
-	Label   string    `json:"label"`
-	Title   string    `json:"title"`
-	Detail  string    `json:"detail,omitempty"`
-	State   string    `json:"state"`
-	Expires time.Time `json:"expires"`
-}
-
-func NewApprovalID() string { return newID() }
-
 type approvalAttempt struct {
 	tries int
 	next  time.Time

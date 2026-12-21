@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+
+	"waddleby.local/waddleby/integration"
 )
 
 // Owner control and worker persistence are separate from the tool subject.
@@ -57,10 +59,14 @@ func (b *Bus) Call(ctx context.Context, l Lane, operation string, data []byte) (
 		}
 		return nil, err
 	}
-	if response.Header.Get("Error") != "" {
+	switch response.Header.Get("Error") {
+	case "":
+		return response.Data, nil
+	case "conflict":
+		return nil, integration.ErrConflict
+	default:
 		return nil, ErrUnavailable
 	}
-	return response.Data, nil
 }
 
 type Handler func(context.Context, string, []byte) ([]byte, error)
@@ -128,7 +134,9 @@ func (b *Bus) ServeLane(ctx context.Context, l Lane, handle Handler, ready func(
 					return
 				}
 				data, err := handle(call, m.Header.Get("Operation"), m.Data)
-				if err != nil || int64(len(data)) > b.nc.MaxPayload() {
+				if errors.Is(err, integration.ErrConflict) {
+					reply.Header.Set("Error", "conflict")
+				} else if err != nil || int64(len(data)) > b.nc.MaxPayload() {
 					reply.Header.Set("Error", "unavailable")
 				} else {
 					reply.Data = data

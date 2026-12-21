@@ -35,7 +35,7 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 	case kind == "today":
 		valid = j.main && q.Since == ""
 	case open:
-		valid = valid && uuid.MatchString(term) && q.Offset == 0
+		valid = valid && ValidID(term) && q.Offset == 0
 	}
 	if !valid || len(term) > 160 || strings.ContainsRune(term, 0) || q.Offset < 0 || q.Offset > 1000 {
 		return page, ErrWorkInvalid

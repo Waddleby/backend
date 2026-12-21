@@ -199,7 +199,7 @@ func (c WorkChange) changeNode(ctx context.Context, tx pgx.Tx) error {
 		}
 		_, err = tx.Exec(ctx, "UPDATE matter_nodes SET cluster=gen_random_uuid(), independent=true,rev=rev+1 WHERE id=$1", c.Target)
 	case "link":
-		if c.Title != "" || !uuid.MatchString(c.Answer) || c.Answer == c.Target {
+		if c.Title != "" || !ValidID(c.Answer) || c.Answer == c.Target {
 			return ErrWorkInvalid
 		}
 		var dest string

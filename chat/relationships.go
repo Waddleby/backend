@@ -6,8 +6,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type PersonAlias struct{ Connector, Principal, Reference, Person, Label, Organization, Guest string }
-
 // Rebuild only the projection, leaving source reports and explicit corrections
 // intact. The clock invalidates connected clients' existing person views.
 func (s *Store) ReplacePeople(ctx context.Context, aliases []PersonAlias) error {
