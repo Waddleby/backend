@@ -30,7 +30,9 @@ Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind yo
 
 ## Run your own server
 
-Waddleby serves one owner per installation. Start from source with Git, Python 3, Docker Compose v2.24.4 or newer and a compatible ChatGPT account. For a browser on the same machine, run these commands in a fresh directory.
+For Linux AMD64 or ARM64, start with the [v0.1.0-beta.1 downloads](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.1) and [verify the signed checksums](deploy/releases.md#verify-the-downloads). The Compose bundle and Helm chart use the same prebuilt images. For a fresh Compose install, run `python3 deploy/install.py` in the extracted directory.
+
+To build from source instead, use Git, Python 3 and Docker Compose v2.24.4 or newer. Run the following in a fresh directory on the Docker host.
 
 ```sh
 git clone https://github.com/Waddleby/backend.git
@@ -38,14 +40,14 @@ cd backend
 python3 deploy/install.py
 ```
 
-The installer checks the Compose settings, prepares local credentials, builds the services and prompts for Codex sign-in on the host. It stops if a database volume already exists. For an offline enrollment rehearsal use `--skip-login` and finish provider sign-in before using AI. See [diagnostics and recovery](deploy/readiness.md).
+The installer checks the Compose settings, prepares local credentials and builds or pulls the services. Follow the Codex sign-in prompt with a compatible ChatGPT account. It stops if a database volume already exists. For an offline enrollment rehearsal use `--skip-login` and finish provider sign-in before using AI. See [diagnostics and recovery](deploy/readiness.md).
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). Read `docker compose logs chat` privately. Use the temporary password and replace it within 30 minutes. You can start without connecting any apps.
 
 - **Remote access** — follow the [HTTPS installation guide](deploy/web.md#first-install) before pairing devices. Keep the server on a trusted network.
 - **Optional apps** — [choose the apps together](deploy/web.md#deploy-connectors) and include `private/apps.json` once. See [migration from individual overlays](deploy/README.md#upgrading-an-existing-compose-installation).
 - **Kubernetes** — review the [Helm chart](deploy/helm/waddleby/README.md), network policies and storage requirements.
-- **Versioned builds** — the [release guide](deploy/releases.md) explains how to verify downloads once a [release](https://github.com/Waddleby/backend/releases) is available.
+- **Existing installations** — follow [upgrade and rollback](deploy/releases.md#upgrade-and-rollback) before changing the running version.
 - **Offline evaluation** — [try the supplier week](#try-the-supplier-week) in a separate checkout without signing in or contacting a model provider.
 
 ## Before connecting accounts
@@ -120,15 +122,13 @@ sh deploy/eval.sh week
 
 To compare streaming costs, run `go test ./api -run '^$' -bench . -benchmem -count=8`. The optional `--pprof-addr 127.0.0.1:6060` flag starts a separate loopback profiling listener within the service's network namespace. It defaults to off.
 
-Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares all three binaries from two builds with identical stamps and a shared Go build cache. See [merge queue and CI settings](docs/ci.md) for the required checks and release process.
+Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares all three binaries from two builds with identical stamps and a shared Go build cache. See [CI and releases](docs/ci.md) for required checks and the release process.
 
 The replay test races two brokers and checks the result after restarting PostgreSQL against [the reference trace](contracts/supplier-week.json). The recovery test restores a dump into a second cluster, switches databases, reapplies grants and checks real logins. Both use disposable projects and remove their own volumes. After an intentional trace change, inspect the CLI diff before regenerating the sample with `.cache/bin/assistant demo > contracts/supplier-week.json`.
 
 The optional [contract checks](contracts/README.md) use Node 26, pnpm 12.29.0 and Codex CLI 0.177.1. Run `pnpm install --frozen-lockfile` and `pnpm test:contracts`. Node and TypeScript are development tools only.
 
-[Architecture](docs/architecture.md) · [Go decision](docs/decisions/01-server.md) · [Milestones](docs/plan.md)
-
-The planning documents describe the wider target. The Compose configuration, Go module and versioned SQL migrations are authoritative for this build. Treat the stack as an early development build. The supplier peer shares a container with the fixture broker. The optional Codex agent runs separately.
+[Architecture and decisions](docs/architecture.md) · [Trust boundaries](docs/threat-model.md) · [Repository layout](docs/decisions/02-repository.md)
 
 ## License
 

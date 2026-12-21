@@ -1,10 +1,10 @@
 # Install a versioned release
 
-Use a published [backend release](https://github.com/Waddleby/backend/releases) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. The agent includes the Codex CLI. No Git checkout or Go compiler is required. Until a release is available, follow the [source installation](web.md#first-install).
+Download [Waddleby v0.1.0-beta.1](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.1) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. The agent includes the Codex CLI. No Git checkout or Go compiler is required. For a custom build, follow the [source installation](web.md#first-install).
 
 ## Verify the downloads
 
-Use the GitHub CLI, Docker Compose v2.24.4 or newer, Python 3 and a SHA-256 checker. Choose a published tag, including the leading `v`. The example below illustrates a beta version. Use a fresh directory for each download.
+Use the GitHub CLI, Docker Compose v2.24.4 or newer, Python 3 and a SHA-256 checker. Choose a published tag, including the leading `v`. The commands below select the first public beta. Use a fresh directory for each download.
 
 ```sh
 set -eu
@@ -24,7 +24,7 @@ Stop if verification fails. The signed checksum file covers both archives and al
 
 ## Docker Compose
 
-For a fresh installation on a single host, run these commands in the extracted directory. Keep this directory private. The default port binds to loopback. For HTTPS, configure the [Caddy overlay](web.md#https-with-caddy) in your private `.env` before starting. Use the bundled Compose files for this install. The website generator targets source builds.
+For a fresh installation on a single host, run the installer in the extracted directory. Keep this directory private. The default port binds to loopback. For HTTPS, configure the [Caddy overlay](web.md#https-with-caddy) in your private `.env` before starting. Use the bundled Compose files for this install. The website generator targets source builds.
 
 ```sh
 python3 deploy/install.py

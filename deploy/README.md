@@ -58,7 +58,7 @@ Migration 020 adds independent wake decisions, delivery checks, task handoffs an
 
 Keep the existing Compose project name and volumes. Regenerate the Compose files together with the new binaries. Use the `WADDLEBY_` prefix in the host environment and `.env` before running Compose. Keep existing secrets and add `--connector homeassistant` to the preparation step if enabled. Recreate NATS to load the updated subject permissions and restart all roles together. Rebuild the native client separately. The native bundle identifier is `app.waddleby`. Update the APNs topic and provisioning profile if you use push.
 
-Migrations 021 through 024 add Home Assistant watches, notification preferences, a daily brief checkpoint and saved documents. Include them in backups with the rest of the database. Follow the [connector setup](connectors.md#work-accounts) to add optional work accounts.
+Migrations 021 through 024 add Home Assistant watches, notification preferences, a daily brief checkpoint and saved documents. Include them in backups with the rest of the database. Follow the [connector setup](web.md#deploy-connectors) to add optional work accounts.
 
 Migration 025 adds delivery rules, topic plans, connector batch details and revision references for related Linear issues. Existing topics start with empty plan fields. Older observations have no priority flag. Upgrade the Home Assistant and work connectors with the backend for full event metadata.
 
