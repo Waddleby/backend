@@ -28,7 +28,7 @@ SELECT name, 'attachments/' || digest || '.bin' FROM assistant.chat_files;
 SQL
 ```
 
-Published revisions are immutable. A save writes a temporary file, syncs it and publishes it under its digest before committing the reference. Missing or damaged bytes cause an error. Never overwrite a digest file. Use the editing paths above to preserve review, Undo and cross-device sync. Unreferenced files from rollback or withdrawal are eligible for worker cleanup once the file is five minutes old. Historical document editions and other live references keep their bytes. Forget does not erase independent copies in messages, exports or backups.
+Published revisions are immutable. A save writes a temporary file, syncs it and publishes it under its digest before committing the reference. Missing or damaged bytes cause an error. Never overwrite a digest file. Use the editing paths above to preserve review, Undo and cross-device sync. Unreferenced files from rollback or withdrawal are eligible for worker cleanup when a second scan confirms they have been unreferenced for at least five minutes. Publishing the same bytes again resets that grace period. Historical document editions and other live references keep their bytes. Forget does not erase independent copies in messages, exports or backups.
 
 ## Paired backup
 

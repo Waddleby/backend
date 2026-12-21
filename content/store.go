@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -105,7 +104,14 @@ func (k Kind) Put(ctx context.Context, tx pgx.Tx, data []byte) (string, error) {
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(811922)"); err != nil {
 		return "", err
 	}
-	return k.Publish(data)
+	key, err := k.Publish(data)
+	if err != nil {
+		return "", err
+	}
+	// Reusing a digest between scans starts a fresh lifetime, even if its
+	// new reference is withdrawn before the collector runs again.
+	_, err = tx.Exec(ctx, "DELETE FROM assistant.content_orphans WHERE key=$1", key)
+	return key, err
 }
 
 // Publish is also used by the migration while holding the exclusive lock.
@@ -223,7 +229,7 @@ func Collect(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 	defer closeRoot(root)
-	cutoff := time.Now().Add(-5 * time.Minute)
+	var candidates []string
 	for k := range formats {
 		dir := string(k)
 		entries, err := fs.ReadDir(root.FS(), dir)
@@ -242,14 +248,37 @@ func Collect(ctx context.Context, tx pgx.Tx) error {
 			if err != nil {
 				return err
 			}
-			if info.Mode().IsRegular() && info.ModTime().Before(cutoff) {
-				if err = root.Remove(key); err != nil {
-					return err
-				}
+			if info.Mode().IsRegular() {
+				candidates = append(candidates, key)
 			}
 		}
 	}
-	return nil
+	if len(candidates) == 0 {
+		return nil
+	}
+	// File age says nothing about the last reader. Record the first missing
+	// reference and require another scan under the publication lock.
+	if _, err = tx.Exec(ctx, `INSERT INTO assistant.content_orphans(key)
+ SELECT unnest($1::text[]) ON CONFLICT DO NOTHING`, candidates); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `DELETE FROM assistant.content_orphans
+ WHERE key=ANY($1::text[]) AND observed_at <= clock_timestamp()-interval '5 minutes'
+ RETURNING key`, candidates)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return err
+		}
+		if err := root.Remove(key); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 // ReadPart verifies a single transfer without rereading an entire attachment
