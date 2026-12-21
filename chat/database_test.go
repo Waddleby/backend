@@ -96,6 +96,12 @@ func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler, chec
 	if !strings.Contains(out.Body.String(), "waddleby_operations_total{operation=\"settlement\",outcome=\"failed\"} 1\n") {
 		t.Error("missing lease failure")
 	}
+	for _, stage := range []string{"clock_wait", "clock_hold"} {
+		if !strings.Contains(out.Body.String(), `waddleby_operation_duration_seconds_count{operation="`+stage+`"} `) ||
+			!strings.Contains(out.Body.String(), `waddleby_operations_in_flight{operation="`+stage+`"} 0`) {
+			t.Errorf("missing or unfinished clock measurement after successful and rejected writes: %s", stage)
+		}
+	}
 	checkMemory(t, ctx, &store, server, initial.ChatID)
 	checkWorkspace(t, ctx, &store, initial.ChatID)
 	t.Run("acknowledgements", func(t *testing.T) { checkReconciliation(t, testWindow(t), &store) })

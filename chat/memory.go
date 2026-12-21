@@ -319,10 +319,7 @@ func (s *Store) ChangeMemory(ctx context.Context, data []byte) (Page, error) {
 		return Page{}, ErrMemoryInvalid
 	}
 	p := Page{Mode: ProtocolMode, Messages: []Message{}}
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := lockClock(ctx, tx); err != nil {
-			return err
-		}
+	err := s.withClock(ctx, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID); err != nil {
 			return err
 		}

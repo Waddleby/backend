@@ -51,10 +51,7 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 		a.Resources = []connector.Resource{}
 	}
 	changed := false
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := lockClock(ctx, tx); err != nil {
-			return err
-		}
+	err := s.withClock(ctx, func(tx pgx.Tx) error {
 		snapshot, err := updateInventory(ctx, tx, call)
 		if err != nil {
 			return err
@@ -227,10 +224,7 @@ func (s *Store) expireConnectors(ctx context.Context) error {
 
 func (s *Store) connectorChange(ctx context.Context, fn func(pgx.Tx) (bool, error)) error {
 	var changed bool
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := lockClock(ctx, tx); err != nil {
-			return err
-		}
+	err := s.withClock(ctx, func(tx pgx.Tx) error {
 		var err error
 		changed, err = fn(tx)
 		if err == nil && changed {

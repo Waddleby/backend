@@ -397,10 +397,7 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 			case <-ctx.Done():
 			}
 		}
-		err = pgx.BeginFunc(save, s.db, func(tx pgx.Tx) error {
-			if err := lockClock(save, tx); err != nil {
-				return err
-			}
+		err = s.withClock(save, func(tx pgx.Tx) error {
 			if err := j.active(save, tx); err != nil {
 				return err
 			}

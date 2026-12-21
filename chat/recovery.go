@@ -76,10 +76,7 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 	cleanMetrics(&a.Metrics)
 	var recovered bool
 	var operation, result string
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := lockClock(ctx, tx); err != nil {
-			return err
-		}
+	err := s.withClock(ctx, func(tx pgx.Tx) error {
 		outcome := "returned"
 		if readErr != nil {
 			outcome = "failed"
