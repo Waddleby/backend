@@ -477,3 +477,38 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 		t.Fatal("missed final state after disconnect", err)
 	}
 }
+
+func TestTurnCapabilities(t *testing.T) {
+	owner := turnCapabilities{tools: true, snapshots: true, context: true, gateway: true, preview: true}
+	local := turnCapabilities{tools: true, preview: true}
+	for _, tc := range []struct {
+		name  string
+		job   Job
+		want  turnCapabilities
+		steer bool
+	}{
+		{"owner", Job{interactive: true}, owner, true},
+		{"voice", Job{interactive: true, voiceRequest: true}, owner, true},
+		{"private input", Job{interactive: true, owner: "/private just this"}, turnCapabilities{preview: true}, true},
+		{"attachment", Job{interactive: true, file: &turn.Attachment{}}, turnCapabilities{tools: true, snapshots: true, preview: true}, true},
+		{"meeting", Job{interactive: true, file: &turn.Attachment{Meeting: true}}, turnCapabilities{}, false},
+		{"task", Job{interactive: true, task: "task"}, local, true},
+		{"setup", Job{interactive: true, setupRole: "profile"}, turnCapabilities{preview: true}, true},
+		{"callback", Job{callback: "ask_owner"}, local, true},
+		{"wake parent", Job{callback: "wake_parent"}, turnCapabilities{preview: true}, true},
+		{"review return", Job{resume: "origin"}, turnCapabilities{gateway: true, preview: true}, false},
+		{"scheduled", Job{scheduled: true}, turnCapabilities{gateway: true}, false},
+		{"welcome", Job{scheduled: true, check: &assistantCheck{Slot: "welcome"}}, turnCapabilities{gateway: true, preview: true}, false},
+		{"public research", Job{scheduled: true, research: true}, turnCapabilities{}, false},
+		{"document update", Job{scheduled: true, editingDocuments: true}, turnCapabilities{}, false},
+		{"project review", Job{scheduled: true, reviewID: "id"}, turnCapabilities{}, false},
+		{"connector", Job{event: true}, turnCapabilities{}, false},
+		{"private job", Job{private: &privateJob{}}, turnCapabilities{}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.job.capabilities(); got != tc.want || tc.job.steerable() != tc.steer {
+				t.Fatalf("got %+v, steerable %v", got, tc.job.steerable())
+			}
+		})
+	}
+}

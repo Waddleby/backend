@@ -161,8 +161,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		if j.investigation != nil {
 			r.Lookup = s.investigationLookup(ctx, j)
-		} else if j.setupRole == "" && r.Tools && r.Interactive && !j.scheduled && !j.event && j.private == nil && j.file == nil && j.task == "" && j.callback == "" && !currentOnly(j.owner) {
-			r.Context = true
+		} else if r.Context {
 			snapshot := r.Lookup
 			r.Lookup = func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
 				if strings.HasPrefix(q.Source, "context/") {
@@ -174,8 +173,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 				return snapshot(q)
 			}
 		}
-		if s.Gateway != nil && (j.resume != "" || r.Context || j.scheduled && !j.research && !j.editingDocuments && j.reviewID == "" && j.task == "") && !r.Connector && !r.Private && !r.Research && r.File == nil && r.Callback == "" {
-			r.MCP = true
+		if r.MCP {
 			r.Resume = j.resume != ""
 			r.Invoke = func(q turn.ToolQuery) (string, error) {
 				if q.Action != "list_mcp_tools" && q.Action != "inspect_mcp_tool" && q.Action != "call_mcp_tool" && q.Action != "mcp_result" {
