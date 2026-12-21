@@ -4,7 +4,6 @@ package worker
 
 import (
 	"context"
-
 	"sync"
 	"time"
 
@@ -15,6 +14,54 @@ import (
 type Capacity struct {
 	Total, Reserved      int
 	FastModel, DeepModel string
+}
+
+type queue interface {
+	NextJob(context.Context, bool) (*chat.Job, error)
+	NextIncident(context.Context) (*chat.Job, error)
+	NextPrivate(context.Context) (*chat.Job, error)
+}
+
+type admission struct {
+	backgroundMax int
+	preferPrivate bool
+}
+
+// The caller has a free slot. Reserve the last background slot for incidents
+// only if there is also room for ordinary work.
+func (a *admission) next(ctx context.Context, q queue, background, incidents int) (*chat.Job, int, error) {
+	free := a.backgroundMax - background
+	if a.backgroundMax > 1 && incidents == 0 {
+		free--
+	}
+	if free <= 0 {
+		j, err := q.NextJob(ctx, true)
+		if err == nil && j == nil && background < a.backgroundMax {
+			j, err = q.NextIncident(ctx)
+		}
+		return j, 1, err
+	}
+
+	// Alternate private and routine work without delaying owner input or incidents.
+	if a.preferPrivate {
+		if j, err := q.NextJob(ctx, true); err != nil || j != nil {
+			return j, 1, err
+		}
+		if j, err := q.NextIncident(ctx); err != nil || j != nil {
+			return j, 1, err
+		}
+		if j, err := q.NextPrivate(ctx); err != nil || j != nil {
+			a.preferPrivate = false
+			return j, free, err
+		}
+	}
+	j, err := q.NextJob(ctx, false)
+	if err == nil && j == nil && !a.preferPrivate {
+		j, err = q.NextPrivate(ctx)
+	} else if j != nil && !j.Interactive() && !j.Incident() {
+		a.preferPrivate = true
+	}
+	return j, free, err
 }
 
 func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner, preview func(string, string), connected func() bool) error {
@@ -30,50 +77,24 @@ func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner,
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	active, background, incidents := 0, 0, 0
-	backgroundMax := capacity.Total - capacity.Reserved
+	admit := admission{backgroundMax: capacity.Total - capacity.Reserved}
 	s.Metrics.Slots("capacity", capacity.Total)
 	s.Metrics.Slots("reserved", capacity.Reserved)
 	defer s.Metrics.Slots("interactive", 0)
 	defer s.Metrics.Slots("background", 0)
 	defer s.Metrics.Slots("incident", 0)
-	preferPrivate := false
 	for ctx.Err() == nil {
 		s.Metrics.Slots("interactive", active-background)
 		s.Metrics.Slots("background", background-incidents)
 		s.Metrics.Slots("incident", incidents)
 		ready := s.Watch()
 		if active < capacity.Total && connected() {
-			// Keep one background slot for critical events if the deployment
-			// has room for both routine and critical work.
-			limit := backgroundMax
-			if limit > 1 && incidents == 0 {
-				limit--
-			}
-			// Alternate ordinary background work and private jobs so a
-			// continuous connector feed cannot starve a brief. Owner input
-			// and incidents keep priority regardless of this preference.
-			privateFirst := background < limit && preferPrivate
-			j, err := s.NextJob(ctx, background >= limit || privateFirst)
-			if err == nil && j == nil && privateFirst {
-				j, err = s.NextIncident(ctx)
-			}
-			if err == nil && j == nil && background < limit {
-				j, err = s.NextPrivate(ctx)
-				preferPrivate = false
-				if j == nil && err == nil && privateFirst {
-					j, err = s.NextJob(ctx, false)
-				}
-			} else if j != nil && !j.Interactive() && !j.Incident() {
-				preferPrivate = true
-			}
-			if err == nil && j == nil && background >= limit && background < backgroundMax {
-				j, err = s.NextIncident(ctx)
-			}
+			j, free, err := admit.next(ctx, s, background, incidents)
 			if err != nil && ctx.Err() == nil {
 				s.Metrics.Warn("claim", err)
 			}
 			if err == nil && j != nil {
-				slots := j.ReserveSlots(min(capacity.Total-active, limit-background))
+				slots := j.ReserveSlots(min(capacity.Total-active, free))
 				active += slots
 				if j.Incident() {
 					incidents++
