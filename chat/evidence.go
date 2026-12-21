@@ -39,9 +39,9 @@ func (item wakeItem) reference(key string) *evidenceRef {
 }
 
 type appointment struct {
-	start, end   time.Time
-	title        string
-	busy, allDay bool
+	start, end            time.Time
+	title                 string
+	busy, allDay, invited bool
 }
 
 func parseAppointment(state string, loc *time.Location) (appointment, bool) {
@@ -58,7 +58,7 @@ func parseAppointment(state string, loc *time.Location) (appointment, bool) {
 	}
 	from, e := parse(fields[0])
 	to, f := parse(fields[2])
-	return appointment{from, to, title, fields[3] == "busy", len(fields[0]) == 10}, e == nil && f == nil && from.Before(to)
+	return appointment{start: from, end: to, title: title, busy: fields[3] == "busy", allDay: len(fields[0]) == 10}, e == nil && f == nil && from.Before(to)
 }
 func (a appointment) overlaps(b appointment) bool {
 	return a.busy && b.busy && a.start.Before(b.end) && b.start.Before(a.end)

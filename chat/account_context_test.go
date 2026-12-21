@@ -31,11 +31,11 @@ func TestObservedHoursNeedEvidence(t *testing.T) {
 func TestMorningPreparationIsGrounded(t *testing.T) {
 	b := newBrief("Start my day", time.Now())
 	b.note("Since your last brief", "A new review request")
-	b.add("On your calendar", briefItem{kind: "calendar", body: "09:15  Planning"})
+	b.add("On your calendar", briefItem{kind: "calendar", body: "09:15  Planning", calendar: calendarFacts{canPrepare: true}})
 	b.add("Next up", briefItem{kind: "task", id: "first", body: "Check proofs"})
 	b.add("Next up", briefItem{kind: "task", id: "second", body: "Send proofs"})
 	b.morningActions()
-	if len(b.Sections) != 4 || b.Sections[0].Title != "Overview" || b.Sections[1].Items[0].Action != "review_update" || b.Sections[2].Items[0].Action != "prepare_meeting" || b.Sections[3].Items[0].Action != "plan_task" || b.Sections[3].Items[1].Action != "" {
+	if len(b.Sections) != 3 || b.Sections[0].Items[0].Action != "review_update" || b.Sections[1].Items[0].Action != "prepare_meeting" || b.Sections[2].Items[0].Action != "plan_task" || b.Sections[2].Items[1].Action != "" {
 		t.Fatal("unexpected action ordering")
 	}
 }

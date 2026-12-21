@@ -3,8 +3,6 @@ package chat
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -17,34 +15,20 @@ func (b *MessageBrief) morningActions() {
 		return
 	}
 	b.Morning = true
-	var first, conflict string
-	var meetings, decisions, followups int
 	seen := map[string]bool{}
-	hasIntro := false
 	for i := range b.Sections {
 		section := &b.Sections[i]
-		if section.Title == "Overview" || section.Title == "Recommendation" {
-			hasIntro = true
-		}
 		for j := range section.Items {
 			row := &section.Items[j]
 			action := ""
 			switch row.Kind {
 			case "calendar":
-				meetings++
-				if conflict == "" && strings.Contains(row.Text, " · Overlap with “") {
-					conflict = "Resolve the scheduling conflict first. " + row.Text
+				if row.calendar.canPrepare {
+					action = "prepare_meeting"
 				}
-				if first == "" {
-					first = row.Text
-				}
-				action = "prepare_meeting"
-			case "decision":
-				decisions++
 			case "task":
 				action = "plan_task"
 			case "obligation":
-				followups++
 				action = "draft_followup"
 			case "note":
 				if section.Title == "Recent updates" || section.Title == "Since your last brief" {
@@ -56,37 +40,6 @@ func (b *MessageBrief) morningActions() {
 				seen[action] = true
 			}
 		}
-	}
-	if hasIntro {
-		return
-	}
-	var sentences []string
-	if conflict != "" {
-		sentences = append(sentences, conflict)
-	} else if meetings > 0 {
-		when, _, ok := strings.Cut(first, "  ")
-		if !ok || len(when) < 5 || when[2] != ':' {
-			when = ""
-		}
-		if meetings == 1 {
-			sentences = append(sentences, "One calendar item coming up")
-		} else {
-			sentences = append(sentences, fmt.Sprintf("%d calendar items coming up", meetings))
-		}
-		if when != "" {
-			sentences[0] += ", starting at " + when[:5]
-		}
-	}
-	switch {
-	case decisions == 1:
-		sentences = append(sentences, "One decision needs you")
-	case decisions > 1:
-		sentences = append(sentences, fmt.Sprintf("%d decisions need you", decisions))
-	case followups > 0:
-		sentences = append(sentences, "Check your commitments first")
-	}
-	if len(sentences) > 0 {
-		b.Sections = append([]briefSection{{Title: "Overview", Items: []briefRow{{Kind: "note", Text: strings.Join(sentences, ". ") + "."}}}}, b.Sections...)
 	}
 }
 

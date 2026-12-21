@@ -91,7 +91,7 @@ func (s *Store) eveningBrief(ctx context.Context, now time.Time) error {
 			return false, err
 		}
 		calendar, err := calendarAgenda(ctx, tx, start.AddDate(0, 0, 1), start.AddDate(0, 0, 2))
-		if err != nil || len(items)+len(calendar) == 0 {
+		if err != nil || len(items) == 0 && !hasBriefItems(calendar) {
 			return false, err
 		}
 		var main string

@@ -170,3 +170,106 @@ func checkBriefPlans(f workspaceFixture) {
 		t.Fatal("still scheduled")
 	}
 }
+
+func TestMorningCalendarDelta(t *testing.T) {
+	now := time.Date(2030, 5, 8, 8, 0, 0, 0, time.UTC)
+	agenda := func() *MessageBrief {
+		b := newBrief("Start my day", now)
+		b.Morning = true
+		b.add("Next up", briefItem{id: "same", kind: "task", body: "Return library books"})
+		b.add("On your calendar", briefItem{kind: "calendar", calendar: calendarFacts{allDay: true}, body: "All day  Time off"})
+		return b
+	}
+	previous := agenda()
+	previous.Sections = previous.Sections[:1]
+	seen, _ := previous.delta(nil, false)
+	for _, full := range []bool{false, true} {
+		b := agenda()
+		marks, refs := b.delta(seen, full)
+		if len(marks) != 2 || full != (len(refs) > 0) || full != (len(b.Sections) > 0) {
+			t.Fatalf("full=%t, got %d marks, %d sources, %d sections", full, len(marks), len(refs), len(b.Sections))
+		}
+	}
+}
+
+// Exercise the two automatic windows against the same calendar snapshot.
+// The next day has a train and a real invitation during the same absence.
+func TestDailyBriefDatabase(t *testing.T) {
+	ctx, db := disposableChat(t)
+	morning := time.Date(2030, 5, 8, 8, 0, 0, 0, time.UTC)
+	cfg, err := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.clock = func() time.Time { return morning }
+	store := NewStore(db, cfg, nil)
+	if _, err = db.Exec(ctx, `UPDATE chat_automation SET paused=false,initiative='Balanced'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, `INSERT INTO connector_accounts(id,account,operations,read_at,resources)
+	VALUES('google','fixture','{}',now(),'[
+	{"id":"calendar:away","version":"1","state":"2030-05-08 – 2030-05-15 busy · Vacation"},
+	{"id":"calendar:trip","version":"1","state":"2030-05-09T09:00:00Z – 2030-05-09T10:30:00Z busy · Train"},
+	{"id":"calendar:invite","version":"1","state":"2030-05-09T10:00:00Z – 2030-05-09T11:00:00Z busy · Family call","meeting":{"guests":1}}
+	]')`); err != nil {
+		t.Fatal(err)
+	}
+	page, err := store.Today(ctx)
+	if err != nil || page.Today == nil || len(page.Today.Items) != 1 || !strings.Contains(page.Today.Items[0].Title, "Vacation") {
+		t.Fatal("lost all-day context", err)
+	}
+	if err = store.connectorChange(ctx, func(tx pgx.Tx) (bool, error) { return prepareMorning(ctx, tx, morning) }); err != nil {
+		t.Fatal(err)
+	}
+	for day := range 2 {
+		date := morning.AddDate(0, 0, day)
+		for range 2 {
+			if err = store.eveningBrief(ctx, date.Add(-14*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+			if err = store.morningBrief(ctx, date); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var count, jobs int
+		if err = db.QueryRow(ctx, `SELECT (SELECT count(*) FROM chat_briefs),(SELECT count(*) FROM agent_jobs WHERE kind='morning')`).Scan(&count, &jobs); err != nil || count != day*2 || jobs != 0 {
+			t.Fatalf("day %d: got %d briefs and %d planning jobs: %v", day, count, jobs, err)
+		}
+	}
+	var b MessageBrief
+	if err = db.QueryRow(ctx, `SELECT content FROM chat_briefs WHERE period='morning'`).Scan(&b); err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Sections) != 1 || len(b.Sections[0].Items) != 3 {
+		t.Fatal(b.text())
+	}
+	rows := b.Sections[0].Items
+	if rows[0].Action != "" || rows[1].Action != "" || rows[2].Action != "prepare_meeting" || !strings.Contains(rows[2].Text, "Family call") || !strings.Contains(rows[2].Text, "Overlap") {
+		t.Fatal(rows)
+	}
+}
+
+func TestBriefReservesTimedSlots(t *testing.T) {
+	now := time.Date(2030, 5, 8, 10, 0, 0, 0, time.UTC)
+	events := make([]appointment, 5)
+	for i := range events {
+		events[i] = appointment{title: "All-day block", start: now.Add(-10 * time.Hour), end: nextDayStart(now), busy: true, allDay: true}
+	}
+	events = append(events,
+		appointment{title: "Already started", start: now.Add(-time.Minute), end: now.Add(time.Hour), busy: true, invited: true},
+		appointment{title: "Meeting notes", start: now.Add(time.Hour), end: now.Add(2 * time.Hour), busy: true},
+		appointment{title: "Video call", start: now.Add(2 * time.Hour), end: now.Add(3 * time.Hour), busy: true, invited: true},
+	)
+	b := newBrief("Morning brief", now)
+	b.agenda(calendarItems(events, now), []string{"calendar"}, false)
+	b.morningActions()
+	rows := b.Sections[0].Items
+	if len(rows) != 5 || !strings.Contains(rows[2].Text, "Video call") {
+		t.Fatal(rows)
+	}
+	for i, row := range rows {
+		if (row.Action == "prepare_meeting") != (i == 2) {
+			t.Fatal(rows)
+		}
+	}
+}
