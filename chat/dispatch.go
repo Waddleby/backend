@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
-
 	"slices"
 	"strings"
 	"time"
@@ -13,77 +12,6 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 )
-
-// Reminders do not need the inference slot. They can arrive during a long turn.
-func (s *Store) Reminders(ctx context.Context) {
-	learn := time.NewTimer(time.Minute)
-	defer learn.Stop()
-	expiry := time.NewTicker(15 * time.Second)
-	defer expiry.Stop()
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	for ctx.Err() == nil {
-		if _, err := s.dispatch(ctx, time.Now(), true); err != nil && ctx.Err() == nil {
-			s.Metrics.Warn("reminder", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-learn.C:
-			if err := s.adapt(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("preferences", err)
-			}
-			learn.Reset(30 * time.Minute)
-		case <-expiry.C:
-			if err := s.releaseQuestions(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("area", err)
-			}
-			if err := s.resumeSnoozes(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("snooze", err)
-			}
-			if err := s.checkConnections(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("connections", err)
-			}
-			if _, err := s.db.Exec(ctx, "DELETE FROM chat_file_parts WHERE created_at<now()-interval '24 hours'"); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("uploads", err)
-			}
-			if err := s.followCommitments(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("commitments", err)
-			}
-			if err := s.expireMonitors(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("monitors", err)
-			}
-			if err := s.advancePlans(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("planning", err)
-			}
-			if err := s.advancePriceChecks(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("prices", err)
-			}
-			if err := s.advanceDocuments(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("documents", err)
-			}
-			if err := s.reviewProjects(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("reviews", err)
-			}
-			if err := s.prepareBriefs(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("preparation", err)
-			}
-			if err := s.morningBrief(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("morning", err)
-			}
-			if err := s.namedBrief(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("schedule", err)
-			}
-			if err := s.eveningBrief(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("evening", err)
-			}
-			if err := s.expireConnectors(ctx); err != nil && ctx.Err() == nil {
-				s.Metrics.Warn("expiry", err)
-			}
-		case <-ticker.C:
-		}
-	}
-}
 
 // Schedules reserve a daily allowance. Count each actual connector
 // attempt once, even when only part of a batch goes on to investigation.
