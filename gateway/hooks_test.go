@@ -18,13 +18,24 @@ import (
 
 type webhookFixture struct {
 	fixture
-	count int
-	id    string
+	during func(bool)
+	count  int
+	id     string
 }
 
 func (f *webhookFixture) Webhook(_ context.Context, a connector.Account, delivery, kind, entity string, _ time.Time) error {
+	if f.during != nil {
+		f.during(true)
+	}
 	f.count++
 	f.id = a.ID
+	return nil
+}
+
+func (f *webhookFixture) WithdrawReports(context.Context, string) error {
+	if f.during != nil {
+		f.during(false)
+	}
 	return nil
 }
 
@@ -106,6 +117,24 @@ func TestWebhookConsent(t *testing.T) {
 			post(body, "bad", 403)
 			if service == "linear" {
 				post(`{"type":"Issue","webhookTimestamp":1}`, key, 403)
+			}
+			// A worker can request an approval snapshot while ingestion or
+			// withdrawal is still in flight. The old grant must be unavailable
+			// throughout withdrawal, before the updated policy reaches disk.
+			f.during = func(visible bool) {
+				done := make(chan bool, 1)
+				go func() {
+					c.ApprovalSummaries()
+					done <- c.current(target, edit.Rev)
+				}()
+				select {
+				case got := <-done:
+					if got != visible {
+						t.Errorf("grant available=%v during worker call, want %v", got, visible)
+					}
+				case <-time.After(2 * time.Second):
+					t.Error("worker call blocked approval snapshot")
+				}
 			}
 			post(body, key, 200)
 			edit.Webhook = nil

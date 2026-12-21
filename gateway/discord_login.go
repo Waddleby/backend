@@ -522,6 +522,8 @@ func (c *Service) beginDiscordLogin(w http.ResponseWriter, id string) {
 
 func (c *Service) watchDiscordLogin(id string, l *discordLogin) {
 	identity, err := l.client.Wait(context.Background())
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.discordLogins[id] != l {
@@ -583,6 +585,8 @@ func (c *Service) signOutDiscord(w http.ResponseWriter, id string) {
 		w.WriteHeader(404)
 		return
 	}
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	_, exists := c.discordProfile(id)
 	if !exists {

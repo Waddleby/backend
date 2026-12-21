@@ -136,6 +136,8 @@ func (c *Service) finishSlack(ctx context.Context, f flow, code string) error {
 	}
 	in.bound.Token = reply.User.Access
 	in.bound.Credentials = map[string]string{"client": f.client.ClientID, "app": reply.App, "user": reply.User.ID, "team": reply.Team.ID}
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.apply(ctx, in)

@@ -124,6 +124,8 @@ func (c *Service) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, _ := json.Marshal(grant{Client: f.client.ClientID, Refresh: token.RefreshToken, Scopes: scopes})
 	f.request.bound.Token = string(raw)
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if settings.Definition(f.request.Service).Revision() != f.request.FormRev {
