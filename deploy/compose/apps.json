@@ -1,0 +1,71 @@
+{
+  "discord": {
+    "environment": {
+      "WADDLEBY_CONNECTIONS_DISCORD": "true"
+    },
+    "volumes": ["accounts_discord:/var/lib/waddleby/settings/discord"]
+  },
+  "github": {
+    "environment": {
+      "WADDLEBY_CONNECTIONS_GITHUB": "true"
+    },
+    "volumes": ["accounts_github:/var/lib/waddleby/settings/github"]
+  },
+  "google": {
+    "volumes": ["accounts_google:/var/lib/waddleby/settings/google"],
+    "environment": {
+      "WADDLEBY_GOOGLE_REDIRECT_URI": "${WADDLEBY_GOOGLE_REDIRECT_URI:-http://127.0.0.1:8080/oauth/google/callback}"
+    },
+    "secrets": {"google_oauth": {"file": "${WADDLEBY_GOOGLE_OAUTH_FILE:-./private/google_oauth.json}"}}
+  },
+  "homeassistant": {
+    "environment": {
+      "WADDLEBY_CONNECTIONS_HOMEASSISTANT": "true"
+    },
+    "volumes": ["accounts_homeassistant:/var/lib/waddleby/settings/homeassistant"]
+  },
+  "linear": {
+    "environment": {
+      "WADDLEBY_CONNECTIONS_LINEAR": "true"
+    },
+    "volumes": ["accounts_linear:/var/lib/waddleby/settings/linear"]
+  },
+  "meet-events": {
+    "environment": {
+      "WADDLEBY_MEET_EVENTS_TOPIC": "${WADDLEBY_MEET_EVENTS_TOPIC:?Set the dedicated Meet topic}",
+      "WADDLEBY_MEET_EVENTS_SUBSCRIPTION": "${WADDLEBY_MEET_EVENTS_SUBSCRIPTION:?Set the dedicated Meet pull subscription}"
+    },
+    "secrets": {"google_pubsub": {"file": "${WADDLEBY_GOOGLE_PUBSUB_FILE:-./private/google_pubsub.json}"}}
+  },
+  "notion": {
+    "environment": {
+      "WADDLEBY_CONNECTIONS_NOTION": "true"
+    },
+    "volumes": ["accounts_notion:/var/lib/waddleby/settings/notion"]
+  },
+  "push": {
+    "secrets": {"apns_key": {"file": "./private/apns_key"}},
+    "environment": {
+      "WADDLEBY_APNS_TOPIC": "${WADDLEBY_APNS_TOPIC:?Set the signed bundle identifier}",
+      "WADDLEBY_APNS_TEAM": "${WADDLEBY_APNS_TEAM:?Set the Apple team ID}",
+      "WADDLEBY_APNS_KEY_ID": "${WADDLEBY_APNS_KEY_ID:?Set the signing key ID}",
+      "WADDLEBY_APNS_SANDBOX": "${WADDLEBY_APNS_SANDBOX:-false}"
+    }
+  },
+  "slack": {
+    "environment": {
+      "WADDLEBY_CONNECTIONS_SLACK": "true",
+      "WADDLEBY_SLACK_REDIRECT_URI": "${WADDLEBY_SLACK_REDIRECT_URI:-http://127.0.0.1:8080/oauth/slack/callback}",
+      "WADDLEBY_SLACK_CLIENT_ID": "${WADDLEBY_SLACK_CLIENT_ID:?Set the Slack client ID}",
+      "WADDLEBY_SLACK_CLIENT_SECRET": "${WADDLEBY_SLACK_CLIENT_SECRET:?Set the Slack client secret}",
+      "WADDLEBY_SLACK_APP_TOKEN": "${WADDLEBY_SLACK_APP_TOKEN:-}"
+    },
+    "volumes": ["accounts_slack:/var/lib/waddleby/settings/slack"]
+  },
+  "voice": {
+    "environment": {
+      "WADDLEBY_LIVE_VOICE": "true",
+      "WADDLEBY_LIVE_VOICE_API_KEY": "${WADDLEBY_LIVE_VOICE_API_KEY:-}"
+    }
+  }
+}

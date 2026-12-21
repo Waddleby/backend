@@ -1,4 +1,4 @@
-# Include only with compose.metrics.yaml and a triage model overlay.
+# Include only with metrics.yaml and a triage model overlay.
 services:
   triage:
     networks:

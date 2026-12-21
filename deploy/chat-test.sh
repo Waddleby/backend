@@ -11,13 +11,25 @@ if [ -n "${WADDLEBY_APP_DIR:-}" ] && [ ! -f "$client/Tests/ChatComposeCheck.swif
     exit 1
 fi
 project="waddlebychat$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
-WADDLEBY_APNS_TOPIC=test.bundle WADDLEBY_APNS_TEAM=TEST WADDLEBY_APNS_KEY_ID=TEST \
-  docker compose -p "$project" -f compose.yaml -f compose.push.yaml config --quiet
 tmp="$(mktemp -d)"
 # Simulate an upgrade using a separate bus configuration and disposable users.
-mkdir "$tmp/deploy"
+mkdir -p "$tmp/deploy/compose"
+cp deploy/compose/apps.json "$tmp/deploy/compose/"
 cp deploy/prepare.py "$tmp/deploy/"
-python3 "$tmp/deploy/prepare.py" --connector demo --connector homeassistant
+python3 "$tmp/deploy/prepare.py" --connector demo --connector homeassistant --apps push github
+WADDLEBY_APNS_TOPIC=test.bundle WADDLEBY_APNS_TEAM=TEST WADDLEBY_APNS_KEY_ID=TEST \
+  docker compose -p "$project" -f compose.yaml -f "$tmp/private/apps.json" config --quiet
+# Re-running preparation must keep the opt-in list and leave other credentials absent.
+python3 "$tmp/deploy/prepare.py"
+python3 - "$tmp/private/apps.json" <<'PYTHON'
+import json, sys
+from pathlib import Path
+config = json.loads(Path(sys.argv[1]).read_text())
+assert list(config["services"]) == ["chat"]
+assert list(config["volumes"]) == ["accounts_github"]
+assert list(config["secrets"]) == ["apns_key"]
+assert config["services"]["chat"]["environment"]["WADDLEBY_APNS_TEAM"].startswith("${WADDLEBY_APNS_TEAM:")
+PYTHON
 export WADDLEBY_TEST_BUS="$tmp/private"
 cat > "$tmp/test.yaml" <<'YAML'
 secrets:

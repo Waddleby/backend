@@ -1,4 +1,4 @@
-# Use instead of compose.triage.yaml for a self-hosted decision model.
+# Use instead of triage.yaml for a self-hosted decision model.
 services:
   worker:
     environment:

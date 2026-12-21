@@ -1,8 +1,0 @@
-services:
-  chat:
-    environment:
-      WADDLEBY_CONNECTIONS_NOTION: "true"
-    volumes:
-      - accounts_notion:/var/lib/waddleby/settings/notion
-volumes:
-  accounts_notion: {}

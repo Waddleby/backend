@@ -2,6 +2,16 @@
 
 Start with [Caddy and HTTPS](web.md#first-install), then configure [Slack](slack.md), [Google OAuth](web.md#google-oauth) or the [unofficial Discord connector](web.md#discord). Use a single HTTPS hostname for web settings, pairing and callbacks.
 
+## Upgrading an existing Compose installation
+
+Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual installation, back up `.env` and preserve the project name, volumes, credentials and local override files.
+
+- Replace individual connector, push and voice overlays with one `private/apps.json` entry in `COMPOSE_FILE`. For example, replace `compose.google.yaml:compose.slack.yaml` by running `python3 deploy/prepare.py --apps google slack` and using `private/apps.json`. Include every previously enabled app. See the [app list](web.md#deploy-connectors).
+- Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `lan`, `plan`, `triage`, `model`, `metrics`, `metrics-triage` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
+- Run `docker compose config --quiet` and check `docker compose config --services` before restarting. Never remove the volumes as part of this change.
+
+## Database upgrades
+
 Migration 107 adds display labels for linked accounts. Apply it before starting the new worker. [Web setup](web.md) describes the optional settings and account overlays.
 
 Migration 106 permits the chat role to postpone a brief item while its conversation is busy. Apply it before starting this worker. See [ChatGPT plan setup](plan.md) for the optional provider and API services.
@@ -13,7 +23,7 @@ Migration 101 moves owner content into the private content volume. Migration 102
 
 ## Optional live voice
 
-The default stack supports on-device dictation without an OpenAI API key. For two-way calls, enable **Live voice calls** in the generator or add `compose.voice.yaml` to the existing Compose files. Set `WADDLEBY_LIVE_VOICE_API_KEY` in the private Compose environment. Recreate chat after rotating the key. The project needs access to [GPT-Live 1.2](https://developers.openai.com/api/docs/guides/live/) and an available API balance. A Codex login alone does not start a voice session.
+The default stack supports on-device dictation without an OpenAI API key. For two-way calls, enable **Live voice calls** in the generator or add `voice` to the [app selection](web.md#deploy-connectors). Set `WADDLEBY_LIVE_VOICE_API_KEY` in the private Compose environment. Recreate chat after rotating the key. The project needs access to [GPT-Live 1.2](https://developers.openai.com/api/docs/guides/live/) and an available API balance. A Codex login alone does not start a voice session.
 
 Recreate the chat service with the updated configuration. Removing the overlay and recreating chat disables new calls. The Apple app checks authenticated `GET /v1/chat/voice` for enablement. This does not verify billing or model access. After consent, one authenticated POST exchanges a WebRTC audio and data offer for an SDP answer. Only chat receives the key. Keep SDP and HTTP bodies out of proxy logs. The device needs WebRTC connectivity to OpenAI. A new session is billable, so the app does not recreate it automatically after failure.
 

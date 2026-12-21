@@ -18,12 +18,10 @@ files = [
     "sandbox/QJS-LICENSE", "sandbox/QUICKJS-LICENSE", "skills/README.md",
     "deploy/prepare.py", "deploy/Caddyfile", "deploy/LAN.Caddyfile", "deploy/lan-cert.sh",
     "deploy/slack-manifest.py", "console/slack-manifest.json", "deploy/releases.md",
-    "compose.yaml",
+    "compose.yaml", "deploy/compose/apps.json",
 ]
-files += [f"compose.{name}.yaml" for name in (
-    "caddy", "discord", "github", "google", "homeassistant", "lan", "linear",
-    "meet-events", "metrics", "metrics-triage", "model", "notion", "plan", "push",
-    "slack", "triage", "voice",
+files += [f"deploy/compose/{name}.yaml" for name in (
+    "caddy", "lan", "metrics", "metrics-triage", "model", "plan", "triage",
 )]
 
 
@@ -34,7 +32,7 @@ def compose(root, images):
         dest.parent.mkdir(parents=True, exist_ok=True)
         if source.is_symlink() or not source.is_file():
             raise ValueError(f"Expected a regular file at {name}")
-        if name not in {"compose.yaml", "compose.triage.yaml", "compose.model.yaml"}:
+        if name not in {"compose.yaml", "deploy/compose/triage.yaml", "deploy/compose/model.yaml"}:
             shutil.copy(source, dest)
             continue
         config = yaml.safe_load(source.read_text())
@@ -46,7 +44,7 @@ def compose(root, images):
     # Check the final Compose model, including Caddy's !reset and both triage choices.
     for overlay in ("triage", "model"):
         command = ["docker", "compose", "--env-file", "/dev/null", "-f", "compose.yaml",
-                   "-f", f"compose.{overlay}.yaml", "-f", "compose.caddy.yaml",
+                   "-f", f"deploy/compose/{overlay}.yaml", "-f", "deploy/compose/caddy.yaml",
                    "config", "--format", "json"]
         output = subprocess.check_output(command, cwd=root, env={
             "PATH": os.environ["PATH"], "HOME": os.environ["HOME"],

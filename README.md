@@ -15,6 +15,8 @@ git clone https://github.com/Waddleby/backend.git
 cd backend
 ```
 
+The base stack uses `compose.yaml`. Choose [optional apps](deploy/web.md#deploy-connectors) together with `python3 deploy/prepare.py --apps google slack` and include `private/apps.json` once. Network and model overlays live in [deploy/compose](deploy/compose/). See [upgrading from individual overlays](deploy/README.md#upgrading-an-existing-compose-installation).
+
 Follow the installation guide to configure your hostname, generate local credentials and sign in to Codex. The first run prints a short-lived password in the chat service logs. Keep those logs private. Confirm the server is ready at your own HTTPS hostname before pairing a device.
 
 ## Before connecting accounts
@@ -30,12 +32,12 @@ From the project root with Python 3 and Docker Compose installed, run
 
 ```sh
 python3 deploy/prepare.py
-docker compose -f compose.yaml -f compose.replay.yaml run --rm --build broker replay
-docker compose -f compose.yaml -f compose.replay.yaml run --rm broker doctor
-docker compose -f compose.yaml -f compose.replay.yaml run --rm broker activity
+docker compose -f compose.yaml -f deploy/compose/replay.yaml run --rm --build broker replay
+docker compose -f compose.yaml -f deploy/compose/replay.yaml run --rm broker doctor
+docker compose -f compose.yaml -f deploy/compose/replay.yaml run --rm broker activity
 ```
 
-The broker runs once and exits. Run `docker compose -f compose.yaml -f compose.replay.yaml run --rm broker replay` again to read the same committed week. Use `docker compose down` to stop the database and retain its volume. Keep the matching owner-only `private/` directory. See [database operations](deploy/README.md).
+The broker runs once and exits. Run `docker compose -f compose.yaml -f deploy/compose/replay.yaml run --rm broker replay` again to read the same committed week. Use `docker compose down` to stop the database and retain its volume. Keep the matching owner-only `private/` directory. See [database operations](deploy/README.md).
 
 The simulated week starts on 7 December 2026 UTC. Each morning produces a brief. On Wednesday the sync is incomplete, so the brief warns that the status is unverified. The afternoon poll records the recovery quietly. Six other afternoon polls stay silent. Only three material changes reach the offline Codex protocol peer. The supplier fixture runs independently of Main Chat and never calls a live model.
 

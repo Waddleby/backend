@@ -1,8 +1,0 @@
-services:
-  chat:
-    environment:
-      WADDLEBY_CONNECTIONS_DISCORD: "true"
-    volumes:
-      - accounts_discord:/var/lib/waddleby/settings/discord
-volumes:
-  accounts_discord: {}

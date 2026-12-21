@@ -42,7 +42,7 @@ test -n "$READER" && test ! -e private/google_pubsub.json &&
   chmod 444 private/google_pubsub.json
 ```
 
-Keep the private directory at mode 0700. The Compose secret mount needs to be readable by the unprivileged container. Add `compose.meet-events.yaml` after `compose.google.yaml` in the existing `COMPOSE_FILE` list. Keep every other installed overlay. Set the following values in `.env`, replacing `PROJECT_ID` with the actual project ID.
+Keep the private directory at mode 0700. The Compose secret mount needs to be readable by the unprivileged container. Include both `google` and `meet-events` in the [app selection](web.md#deploy-connectors). For a Google-only setup run `python3 deploy/prepare.py --apps google meet-events`. Keep `private/apps.json` in `COMPOSE_FILE`. Set the following values in `.env`, replacing `PROJECT_ID` with the actual project ID.
 
 ```dotenv
 WADDLEBY_MEET_EVENTS_TOPIC=projects/PROJECT_ID/topics/waddleby-meet
