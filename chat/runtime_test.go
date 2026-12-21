@@ -378,13 +378,37 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 	for _, tc := range []struct {
 		result error
 		want   string
-	}{{turn.ErrBusy, "queued"}, {turn.ErrOverloaded, "queued"}, {turn.ErrOverloaded, "failed"}} {
+		delay  int
+	}{
+		{turn.ErrBusy, "queued", 1}, {turn.ErrBusy, "queued", 2},
+		{turn.ErrBusy, "queued", 4}, {turn.ErrBusy, "queued", 8},
+		{turn.ErrBusy, "queued", 16}, {turn.ErrBusy, "queued", 30},
+		{turn.ErrBusy, "queued", 30},
+		{turn.ErrOverloaded, "queued", 0}, {turn.ErrOverloaded, "failed", 0},
+	} {
 		s.Process(ctx, j, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return turn.Answer{}, tc.result
 		}, nil)
 		var state string
 		if err := s.db.QueryRow(ctx, "SELECT state FROM chat_entries WHERE message_id=$1", j.id).Scan(&state); err != nil || state != tc.want {
 			t.Fatal(tc.result, state, err)
+		}
+		if tc.delay > 0 {
+			var delay int
+			var scheduled bool
+			if err := s.db.QueryRow(ctx, "SELECT busy_delay,admit_after IS NOT NULL FROM chat_entries WHERE message_id=$1", j.id).Scan(&delay, &scheduled); err != nil || !scheduled || delay != tc.delay {
+				t.Fatal("missing admission backoff", delay, err)
+			}
+			// Pin the deadline in the future, then advance past it without sleeping.
+			if _, err := s.db.Exec(ctx, "UPDATE chat_entries SET admit_after=now()+interval '1 hour' WHERE message_id=$1", j.id); err != nil {
+				t.Fatal(err)
+			}
+			if early, err := s.NextJob(ctx, true); err != nil || early != nil {
+				t.Fatal("reclaimed during backoff", err)
+			}
+			if _, err := s.db.Exec(ctx, "UPDATE chat_entries SET admit_after=now()-interval '1 second' WHERE message_id=$1", j.id); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if state == "queued" {
 			next, err := s.claim(ctx)

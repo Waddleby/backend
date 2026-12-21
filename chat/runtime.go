@@ -361,7 +361,7 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 	// Leave unmerged corrections queued for their own turn if steering missed them.
 	requeue := retry || busy || errors.Is(err, errNewInput) && !j.scheduled && !overflow
 	if requeue {
-		if retry || busy {
+		if retry {
 			select {
 			case <-time.After(time.Second):
 			case <-ctx.Done():
@@ -374,7 +374,7 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 			if err := j.active(save, tx); err != nil {
 				return err
 			}
-			return j.requeue(save, tx, retry)
+			return j.requeue(save, tx, runErr)
 		})
 		if err == nil {
 			s.changes.notify()
@@ -409,14 +409,24 @@ func (j *Job) retryOverload(err error) bool {
 }
 
 // The caller holds the clock lock and has checked the running lease.
-func (j *Job) requeue(ctx context.Context, tx pgx.Tx, overloaded bool) error {
+func (j *Job) requeue(ctx context.Context, tx pgx.Tx, reason error) error {
 	if err := j.settle(ctx, tx, "superseded"); err != nil {
 		return err
 	}
-	if overloaded {
-		if _, err := tx.Exec(ctx, "UPDATE chat_entries SET retried=true WHERE message_id=$1", j.id); err != nil {
+	if err := transition(ctx, tx, j.id, "running", "queued"); err != nil {
+		return err
+	}
+	// Back off this turn only. Keep later corrections behind it, and leave
+	// the provider overload allowance untouched by admission refusals.
+	delay := 0
+	if errors.Is(reason, turn.ErrBusy) {
+		if err := tx.QueryRow(ctx, "SELECT busy_delay FROM chat_entries WHERE message_id=$1", j.id).Scan(&delay); err != nil {
 			return err
 		}
+		delay = min(30, max(1, delay*2))
 	}
-	return transition(ctx, tx, j.id, "running", "queued")
+	_, err := tx.Exec(ctx, `UPDATE chat_entries SET retried=retried OR $2, busy_delay=$3,
+ admit_after=CASE WHEN $3::integer>0 THEN clock_timestamp()+make_interval(secs=>$3::integer) END
+ WHERE message_id=$1`, j.id, errors.Is(reason, turn.ErrOverloaded), delay)
+	return err
 }
