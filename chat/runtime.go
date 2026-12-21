@@ -201,9 +201,15 @@ func (j *Job) coalesce(u turn.Update) bool {
 	return true
 }
 
+// Scheduled turns still monitor new input for cancellation, but never receive
+// the owner's text. A review continuation uses only its own receipts.
+func (j *Job) steerable() bool {
+	return !j.scheduled && !j.research && !j.meeting() && j.resume == "" && !j.event && j.private == nil
+}
+
 func (s *Store) prepare(ctx context.Context, j *Job) (cursor int64, overflow bool) {
 	cursor = j.seq
-	if j.scheduled || j.meeting() || j.resume != "" {
+	if !j.steerable() {
 		return cursor, false
 	}
 	rows, err := s.db.Query(ctx, inputQuery+" LIMIT 33", j.topic, j.seq, j.seq, j.id)
@@ -225,6 +231,29 @@ func (s *Store) prepare(ctx context.Context, j *Job) (cursor int64, overflow boo
 	return cursor, false
 }
 
+// These are the capabilities of the conversation request. Private jobs and
+// connector investigations have their own restricted request builders.
+type turnCapabilities struct {
+	tools, snapshots, context, gateway, preview bool
+}
+
+func (j *Job) capabilities() turnCapabilities {
+	if j.event || j.private != nil || j.meeting() || j.research {
+		return turnCapabilities{}
+	}
+	var c turnCapabilities
+	c.preview = !j.scheduled || j.check != nil && j.check.Slot == "welcome"
+	c.tools = !j.scheduled && j.resume == "" && j.setupRole == "" && j.callback != "wake_parent" && !currentOnly(j.owner)
+	// Owner scope is independent of the capacity lane used by voice requests.
+	c.snapshots = c.tools && j.interactive && j.task == ""
+	if j.file == nil && j.callback == "" {
+		c.context = c.snapshots
+		c.gateway = c.context || j.resume != "" ||
+			j.scheduled && !j.editingDocuments && j.reviewID == "" && j.task == ""
+	}
+	return c
+}
+
 // Process joins the monitor before committing. Only a known refusal or a
 // confirmed result superseded by new input can safely be run again.
 func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runner, publishPreview func(string, string)) {
@@ -242,11 +271,14 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 		return
 	}
 	cursor, overflow := s.prepare(ctx, j)
-	r := turn.Request{Model: model, History: j.history, Research: j.research, Monitor: j.monitor != nil || j.priceCheck != nil, Interactive: j.interactive, Tools: !j.scheduled && !currentOnly(j.owner)}
-	if j.meeting() || j.setupRole != "" || j.callback == "wake_parent" || j.resume != "" {
-		r.Tools = false
+	// Preparation may have applied a correction restricting this turn.
+	caps := j.capabilities()
+	r := turn.Request{
+		Model: model, History: j.history, Research: j.research,
+		Monitor: j.monitor != nil || j.priceCheck != nil, Interactive: j.interactive,
+		Tools: caps.tools, Context: caps.context, MCP: caps.gateway && s.Gateway != nil,
 	}
-	if j.interactive && j.task == "" && r.Tools {
+	if caps.snapshots {
 		for _, a := range j.connectors {
 			r.Home = r.Home || agenttools.Provider(a.ID) == "homeassistant"
 			r.Google = r.Google || agenttools.Provider(a.ID) == "google"
@@ -276,15 +308,13 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 	}
 	var preview func(string)
 	var updates chan turn.Update
-	if !j.scheduled && !j.meeting() && j.resume == "" {
+	if j.steerable() {
 		updates = make(chan turn.Update, 32)
 	}
-	if !j.scheduled || j.check != nil && j.check.Slot == "welcome" {
-		if publishPreview != nil && !j.meeting() {
-			r.PreviewID = j.id
-			preview = func(text string) { publishPreview(j.id, text) }
-			defer preview("")
-		}
+	if caps.preview && publishPreview != nil {
+		r.PreviewID = j.id
+		preview = func(text string) { publishPreview(j.id, text) }
+		defer preview("")
 	}
 	live, cancel := context.WithCancel(ctx)
 	if j.scheduled && r.Research && !r.Monitor {
