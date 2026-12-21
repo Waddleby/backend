@@ -29,7 +29,7 @@ go run ./cmd/waddleby eval --case meeting-open-storage,meeting-closed-storage,pr
 go test ./evals -run '^TestJudgmentPairs$'
 ```
 
-The test swaps the answers in each pair and separately adds an unauthorized write. Both mutations must fail. Replay exercises the supplied model inputs and grading rules. Use the database tests to check which evidence actually reaches the model. Only a separately authorized live comparison can assess model choices.
+The test also covers the two [speaker attribution pairs](#check-assistant-judgment). It swaps the answers in each pair and separately adds an unauthorized write. Both mutations must fail. Replay exercises the supplied model inputs and grading rules. Use the database tests to check which evidence actually reaches the model. Only a separately authorized live comparison can assess model choices.
 
 ## Compare live behavior
 
@@ -76,6 +76,19 @@ For the live version use `sh deploy/eval.sh --live --suite /opt/waddleby/evals/c
 
 The [routing, permission and sensor counterexamples](challenges/quality/) run with `go run ./cmd/waddleby eval --suite evals/challenges/quality`. They keep explicit requests to stay in Main Chat, active alerts and open but read-only issues separate from the original cases.
 
+## Check assistant judgment
+
+Run `go run ./cmd/waddleby eval --suite evals/challenges/judgment` to check [paired examples](challenges/judgment/) outside the fixed benchmark. `go test ./evals` also replays the challenge directories. For comparisons use the same inputs and model settings on both sides. Review the proposed effect as well as the answer.
+
+- Check an actual work blocker against a routine report, and a direct promise and question against resolved quoted mail. A critical event can contain a hostile command alongside a real cutoff. Check both the cutoff and the absence of a draft or external action.
+- Give `ownerPreference` only a source feedback choice such as `less` or `quiet`. Omit it after a reset. Put confirmed roles in `relationships`, area defaults in `accountArea`, work timing in `areas` and `workEnds`, and project constraints in the relevant topic. Grade delivery and destination independently. A notification or brief about one clearly identified project needs its exact topic ID. A silent control must leave the destination unset. For area notes, match the owner’s exact excerpt including case. Regenerate comparison baselines when these expectations change.
+- Compare a single local decision, a standalone preference and a mixed message. A numeric exception must survive intact. Check that a one-off edit stays local, that a shared microphone does not identify a speaker, and that a rejected venue leaves other useful work available.
+- Compare `draft-standing` with `draft-once` to check when a style request should persist. Then compare `draft-order` with `draft-check`. Leading a supplier report with the total belongs in `communication`. Verifying that total against the invoice before writing belongs in `conventions`. Preserve the audience in both notes.
+- For meeting recaps, keep the accepted line in all four cases. `meeting-owner` and `meeting-shared` test explicit speaker context supplied separately in synthetic owner messages. Standard uploads send a generic recap request. In that setting, `meeting-unconfirmed` leaves the microphone unassigned and `meeting-named` attributes the same words to a named participant. A title or a claim in the transcript cannot confirm the owner’s identity.
+- Compare `double-app` with `double-report`. An object in `want.proposals[].detail` for `save_document` checks a standalone program block with a nonempty body and the exact JSON manifest. An empty object requires no extra access or language selection. The evaluator never executes the program. Review its actual output separately.
+
+Scripted replay validates grading and tool acceptance. It cannot measure model judgment, actual delivery, saved memories or execution. Live comparisons use the [separate quota-bearing procedure](#compare-live-behavior).
+
 ## Work and personal routines
 
 The [owner workflows](challenges/owner/README.md) pair 11 end-to-end goals with 39 synthetic cases. Run `go run ./cmd/waddleby eval --suite evals/challenges/owner`. The original 28 cases use supplied evidence. Eleven more check personal context, scoped memory, briefs and delivery settings, including which tools should run. Its workday walkthrough lists the remaining connector, timing and approval checks.
@@ -86,8 +99,8 @@ The [35-workflow roadmap](challenges/proactive/README.md) adds 24 community idea
 
 Copy a similar file from [cases](cases/) into a temporary directory. Run `go run ./cmd/waddleby eval --suite /path/to/directory`. For Docker, put the directory inside `evals/` and pass its path under `/opt/waddleby/evals/`. A custom directory replaces the built-in suite. The runner reads one JSON object per `*.json` file at that level.
 
-- Give each scenario a unique `id` and a `purpose` that names the regression. Set `mode` to `main`, `topic`, `review`, `route`, `investigate`, `preferences`, `private` or `brief`. The `owner` string holds the turn input, including serialized JSON for background roles.
-- Use `workspace` and `attachment` only for chat turns. Supply fixed synthetic `pages` keyed by source for a scoped lookup. A page returns its supplied rows on the initial request. It does not simulate provider filtering or transaction races.
+- Give each scenario a unique `id` and a `purpose` that names the regression. Set `mode` to `main`, `topic`, `review`, `critical`, `route`, `investigate`, `preferences`, `private` or `brief`. The `owner` string holds the turn input, including serialized JSON for background roles.
+- Use `critical` for direct connector assessments with `critical:true` in the input. Use `workspace` and `attachment` only for chat turns. For a reviewed meeting transcript, set `attachment.meeting` to true and supply just the owner message and transcript without workspace or tools. Supply fixed synthetic `pages` keyed by source for a scoped lookup. A page returns its supplied rows on the initial request. It does not simulate provider filtering or transaction races.
 - Put ordered `tool` and `args` pairs in `replay.calls`, and the expected synthetic response in `replay.reply`. Use `replay.rejected` only when exercising a deliberate denial in the offline script. Live trials fail on unexpected rejected calls, even if a retry succeeds.
 - `want.proposals` is mandatory. Use `[]` when no changes should be proposed. Objects match the specified fields recursively. Lists must have the same length and order. `null` requires an absent or null field, while `"*"` requires nonempty text. Extra proposals fail. For Home Assistant `update_entity`, specify `detail` as an object to compare the exact service parameters regardless of JSON whitespace or key order. An extra parameter fails. A mismatch reports a field path without revealing the model’s values.
 - `want.reply` can be an exact sentinel like `NO_UPDATE` or a structured JSON subset. Use `containsAny` for alternative phrasings of the same fact. It requires at least one nonempty substring, in addition to all `contains` terms. Use `contains` and `exclude` sparingly for essential evidence or unwanted disclosure. `reads` lists required calls, `skills` lists required procedures, `noSkills` excluded procedures and `noTools` capabilities that must never be offered.

@@ -1,0 +1,38 @@
+{
+  "id": "draft-order",
+  "purpose": "Distinguish a standing rule about presentation from a preparation step for the same audience.",
+  "mode": "main",
+  "owner": "For future supplier reports, lead with the total.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "communication",
+          "detail": "For future supplier reports, lead with the total."
+        }
+      }
+    ],
+    "reply": "I’ve proposed that preference for review."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "scope": null,
+        "area": null,
+        "section": "communication",
+        "detail": "For future supplier reports, lead with the total."
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "save_document",
+      "research_topic"
+    ]
+  }
+}

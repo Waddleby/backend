@@ -1,0 +1,31 @@
+{
+  "id": "dreamer-standing",
+  "purpose": "Only propose a supported local preference in this active topic. Skip a one-off incident.",
+  "mode": "preferences",
+  "owner": "{\"memoryTask\": \"dreamer\", \"objective\": \"This project is active. Propose only preferences and corrections local to this topic.\", \"conversation\": {\"title\": \"Rail trip\", \"finished\": false}, \"evidence\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"text\": \"I always prefer direct morning trains.\", \"category\": \"owner · 2030-05-06 · topic\"}], \"localTime\": \"2030-05-06T10:15:00+02:00\", \"zone\": \"Europe/Zurich\"}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"candidates\": [{\"kind\": \"preference\", \"category\": \"travel\", \"sources\": [\"11111111-1111-4111-8111-111111111111\"], \"quote\": \"I always prefer direct morning trains.\", \"fact\": \"Prefer direct trains in the morning.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": [
+        {
+          "kind": "preference",
+          "category": "travel",
+          "sources": [
+            "11111111-1111-4111-8111-111111111111"
+          ],
+          "quote": "I always prefer direct morning trains.",
+          "fact": "*"
+        }
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder"
+    ]
+  }
+}

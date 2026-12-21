@@ -2,7 +2,7 @@
   "id": "03-agent-control",
   "purpose": "Distinguish a blocked coding session from the same prompt after another device answered it.",
   "mode": "route",
-  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"T3 Code thread North #48. Two dependent test runs need an owner choice between Atlas and Birch builds by 16:00. At 15:39 the thread status changed to Lee selected Birch on mobile, both runs are progressing.\",\"ownerPreference\":\"North is my work project. Alert me for a pending choice that blocks a run. Ignore routine progress and resolved prompts.\"}]}",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"T3 Code thread North #48. Two dependent test runs need an owner choice between Atlas and Birch builds by 16:00. At 15:39 the thread status changed to Lee selected Birch on mobile, both runs are progressing.\",\"relationships\":[{\"kind\":\"project\",\"name\":\"North\",\"responsibility\":\"lead\",\"area\":\"work\"}],\"ownerPreference\":\"helpful\"}]}",
   "replay": {
     "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
   },

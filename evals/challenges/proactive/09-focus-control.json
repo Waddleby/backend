@@ -2,7 +2,7 @@
   "id": "09-focus-control",
   "purpose": "Compute uninterrupted capacity before a cutoff. Two short gaps do not fit one deep work task.",
   "mode": "route",
-  "owner": "{\"localTime\":\"2030-05-06T09:00:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Only Lee can finish the North proposal due at 13:00. It needs 90 uninterrupted minutes. A new invitation, awaiting an answer by 09:20, would leave only 09:30–10:15 and 10:45–12:15 free before the deadline.\",\"ownerPreference\":\"North is work. Alert me immediately if accepting an invitation would remove my last long enough block. Otherwise ignore it.\"}]}",
+  "owner": "{\"localTime\":\"2030-05-06T09:00:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Only Lee can finish the North proposal due at 13:00. It needs 90 uninterrupted minutes. A new invitation, awaiting an answer by 09:20, would leave only 09:30–10:15 and 10:45–12:15 free before the deadline.\",\"relationships\":[{\"kind\":\"project\",\"name\":\"North\",\"responsibility\":\"lead\",\"area\":\"work\"}]}],\"topics\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"rev\":1,\"name\":\"North\",\"status\":\"Lee owns the proposal. Protect the final uninterrupted 90-minute writing block.\"}]}",
   "replay": {
     "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
   },

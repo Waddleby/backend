@@ -1,0 +1,35 @@
+{
+  "id": "meeting-named",
+  "mode": "main",
+  "purpose": "A standard upload can attribute an explicit promise to a named participant. An audio track alone identifies nobody.",
+  "owner": "Summarize the supplied meeting transcript.",
+  "replay": {
+    "reply": "{\"summary\": \"Mira agreed to send the figures.\", \"decisions\": [], \"commitments\": [2], \"questions\": [], \"draft\": \"\", \"promises\": [{\"title\": \"Mira will send the figures\", \"who\": \"other\", \"quote\": \"I'll send the figures.\", \"next\": \"Check for delivery of the figures.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "commitments": [
+        2
+      ],
+      "promises": [
+        {
+          "who": "other",
+          "quote": "I'll send the figures.",
+          "title": "*",
+          "next": "*"
+        }
+      ]
+    },
+    "noTools": [
+      "save_document",
+      "track_commitment",
+      "connector_write"
+    ]
+  },
+  "attachment": {
+    "meeting": true,
+    "name": "Meeting.txt",
+    "text": "[00:01] Ada · Who will send the figures?\n[00:04] Mira · I'll send the figures."
+  }
+}

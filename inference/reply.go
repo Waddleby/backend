@@ -275,9 +275,6 @@ func (s *session) threadParams(text string) (object, error) {
 			guide.WriteString(instructions)
 			guide.WriteString(toolInstructions)
 			guide.WriteString(s.scope.planningInstructions())
-			if s.interactive && s.role == turn.Robin && s.file == nil && s.scope.Task == "" && s.scope.callback == "" {
-				guide.WriteString("\nWhen the owner states a lasting preference in any language, consider whether it applies beyond this project. Only if explicitly general and new, use save_memory with scope global, the matching subject section and the entire owner message unchanged. Classify by what the owner is choosing, not by an expense in an exception. Keep conditions together. Skip temporary details and opt-outs.")
-			}
 			if s.contextLookup != nil {
 				guide.WriteString(historyGuide + readGuideInstructions)
 			}

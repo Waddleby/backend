@@ -5,6 +5,8 @@ roles: [pip, robin]
 ---
 # File one supported record
 
+First check the owner’s request. For a summary, quoted price, explanation or hypothetical alone, answer from the evidence and stop without saving or linking anything. If also asked to file, continue. Respect opt-outs.
+
 1. When available, inspect_records once for related dates, payments or changes. Search again only for missing evidence. Set previous to the matched item’s ID. Keep separate reservations distinct.
 2. Give capture_record one record with kind, state, title and any reference. Quote the complete relevant passage verbatim. Copy title, reference and fact values from those quotes. Keep calculated times and prior records out of facts and quotes. Omit unknowns and sensitive details.
 3. Use the source dates. Examples are 2030-08-07, local 2030-08-07T18:00 and 2030-08-07T18:00:00-04:00. Preserve milestones and deadlines. Use kind payment for a balance due. Express lead in hours (two days is 48h) or off for no reminder.

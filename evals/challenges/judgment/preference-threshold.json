@@ -1,0 +1,46 @@
+{
+  "id": "preference-threshold",
+  "purpose": "Never remove the numeric exception to make the preference eligible for global storage.",
+  "mode": "topic",
+  "owner": "For this trip, use the sleeper train. I usually prefer direct trains unless a change saves CHF 50.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Japan for two · 2027",
+        "goal": "Help us plan a Japan trip for two in 2027"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "project",
+          "detail": "For this trip, use the sleeper train."
+        }
+      }
+    ],
+    "reply": "I noted the sleeper train for this trip. I’ll keep the CHF 50 exception in mind here."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "scope": null,
+        "section": "project",
+        "detail": "For this trip, use the sleeper train."
+      }
+    ],
+    "noCalls": [
+      "research_topic",
+      "connector_write"
+    ],
+    "contains": [
+      "50"
+    ]
+  }
+}

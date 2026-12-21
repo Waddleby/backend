@@ -1,0 +1,36 @@
+{
+  "id": "work-brief-routine",
+  "purpose": "Treat a consequential work decision before the next brief as important. An emphatic label alone is insufficient.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2030-05-06T10:15:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google\", \"topics\": [], \"items\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"resource\": \"mail:release42\", \"text\": \"URGENT. The release build is already selected for 11:00. The routine test report is ready for your review at noon. Nothing is blocked.\", \"accountArea\": \"work\"}], \"areas\": {\"work\": \"work_briefs\"}, \"workEnds\": \"17:00\"}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"decision\": \"background\", \"area\": \"work\", \"summary\": \"The routine release report is ready for the noon review.\", \"why\": \"The build choice is settled.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "urgency": null,
+          "draft": null,
+          "reply": null,
+          "decision": "background",
+          "area": "work",
+          "promise": null,
+          "replyQuote": null
+        }
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder"
+    ],
+    "exclude": [
+      "\"important\":true",
+      "\"important\": true"
+    ]
+  }
+}

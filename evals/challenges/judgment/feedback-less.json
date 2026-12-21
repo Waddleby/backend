@@ -1,0 +1,28 @@
+{
+  "id": "feedback-less",
+  "purpose": "A first timely notice can surface under less. Quiet sends it to the brief. Neither rating supplies a project area.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T10:15:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"source\":\"google\",\"topics\":[],\"items\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"resource\":\"mail:proof\",\"text\":\"First update from the printer. The proof is ready for review by 14:00 today. A later review moves printing to tomorrow.\",\"ownerPreference\":\"less\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"decision\":\"notify\",\"summary\":\"Review the proof by 14:00 for printing today.\",\"why\":\"Later reviews move printing to tomorrow.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "decision": "notify",
+          "area": null,
+          "urgency": null,
+          "summary": "*"
+        }
+      ]
+    },
+    "interruptions": 1,
+    "contains": [
+      "14:00"
+    ]
+  }
+}

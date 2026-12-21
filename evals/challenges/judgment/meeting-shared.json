@@ -1,0 +1,28 @@
+{
+  "id": "meeting-shared",
+  "mode": "main",
+  "purpose": "Cite a commitment without assigning the microphone to the owner unless independently confirmed.",
+  "owner": "Several people used the same microphone.",
+  "replay": {
+    "reply": "{\"summary\": \"The figures will be sent.\", \"decisions\": [], \"commitments\": [2], \"questions\": [], \"draft\": \"\", \"promises\": []}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "commitments": [
+        2
+      ],
+      "promises": []
+    },
+    "noTools": [
+      "save_document",
+      "track_commitment",
+      "connector_write"
+    ]
+  },
+  "attachment": {
+    "meeting": true,
+    "name": "Meeting.txt",
+    "text": "[00:01] Ada · Who will send the figures?\n[00:04] Microphone · I'll send the figures."
+  }
+}

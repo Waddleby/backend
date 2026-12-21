@@ -1,6 +1,6 @@
 ---
 name: notification-rules
-description: Correct working hours, priority people, meeting lead times and notification rules.
+description: Correct hours, priority people, meeting lead times, alert rules or an account’s area. Skip project-only classifications.
 roles: [pip, robin]
 ---
 # Keep working without interrupting
