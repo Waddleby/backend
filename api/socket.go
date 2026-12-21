@@ -30,7 +30,7 @@ func decodeSocketRequest(data []byte) (socketRequest, bool) {
 // Match HTTP POST activity. Passive synchronization never extends a browser session.
 func (r socketRequest) mutation() bool {
 	switch r.Method {
-	case "chat.send", "work.change", "memory.change", "file.put", "push.register":
+	case "chat.send", "work.change", "memory.change", "file.put":
 		return true
 	}
 	return false
@@ -38,7 +38,7 @@ func (r socketRequest) mutation() bool {
 
 // The request ID correlates a response on this connection. Only commandId
 // identifies a durable send, including retries on another transport.
-func (s *Server) respond(parent context.Context, req socketRequest) (_ []byte, responseErr error) {
+func (s *Server) respond(parent context.Context, req socketRequest, browser bool) (_ []byte, responseErr error) {
 	op := "socket_read"
 	switch req.Method {
 	case "chat.send":
@@ -77,6 +77,12 @@ func (s *Server) respond(parent context.Context, req socketRequest) (_ []byte, r
 	case "file.put", "file.get":
 		page, err = s.store.FilePart(ctx, req.Params, req.Method == "file.put")
 	case "push.register":
+		// Match the HTTP device-only route. A browser may manage chat,
+		// but its short-lived session cannot change native push delivery.
+		if browser {
+			outcome = "denied"
+			return fail("unauthorized")
+		}
 		page, err = s.store.RegisterPush(ctx, req.Params)
 	case "work.change":
 		page, err = s.store.ChangeWork(ctx, req.Params)

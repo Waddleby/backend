@@ -33,6 +33,7 @@ func TestInvalidSocketRequests(t *testing.T) {
 		{"chat.send", `{"commandId":"` + commandID + `","body":"hi"}`, "chat_precondition_required"},
 		{"memory.change", `{}`, "invalid_memory"},
 		{"memory.change", `{"chatId":"` + commandID + `","id":"` + commandID + `","action":"forget","version":1,"body":"ignored"}`, "invalid_memory"},
+		{"push.register", `{}`, "invalid_work"},
 		{"other", `{}`, "unknown_method"},
 	} {
 		req := `{"id":"` + commandID + `","method":"` + test.method + `","params":` + test.params + `}`

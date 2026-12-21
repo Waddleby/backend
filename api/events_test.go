@@ -121,15 +121,28 @@ func TestWebSessionSocket(t *testing.T) {
 	// Use invalid parameters to exercise the authenticated transport without a database.
 	ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
 	defer stop()
-	request := func(method string) {
+	request := func(method string) string {
 		t.Helper()
 		raw := `{"id":"581d61d3-a22b-47e4-9b27-d76e2475ba46","method":"` + method + `","params":{"unknown":true}}`
 		if err := conn.Write(ctx, websocket.MessageText, []byte(raw)); err != nil {
 			t.Fatal(err)
 		}
-		if _, reply, err := conn.Read(ctx); err != nil || !strings.Contains(string(reply), `"error"`) {
+		_, reply, err := conn.Read(ctx)
+		if err != nil || !strings.Contains(string(reply), `"error"`) {
 			t.Fatalf("unexpected %s response: %s %v", method, reply, err)
 		}
+		return string(reply)
+	}
+	if got := request("push.register"); !strings.Contains(got, `"error":"unauthorized"`) {
+		t.Fatal("browser push request reached validation", got)
+	}
+	req := httptest.NewRequest("POST", "/v1/chat/push", nil)
+	req.Header.Set("Authorization", "Bearer test-session")
+	req.Header.Set("X-Waddleby-Contract", "v1")
+	rec := httptest.NewRecorder()
+	s.Handler(strings.Repeat("a", 64)).ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized || touches.Load() != 0 {
+		t.Fatal("browser push changed session state", rec.Code, touches.Load())
 	}
 	request("chat.history")
 	if touches.Load() != 0 {
