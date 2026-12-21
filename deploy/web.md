@@ -197,6 +197,10 @@ Use **What I learned** to review the evidence and undo an inference. Undo restor
 Choose **Your day → Morning brief → Preview in Main Chat** for a current snapshot. A preview does not spend a model call, consume queued notices, move the next delivery or send a push. The Apple app offers preparation actions beside relevant rows. Each places a request in the correct chat for editing. Separate consent is required before any external action.
 
 
+### Today only
+
+Ask in Main Chat, “What kind of day do you think I’m having?” Correct a mistaken estimate with “I’m actually working today” or “Treat today as a vacation day.” You can also specify a busy day, travel or a day off. Say “Go back to automatic for today” to undo the correction. It expires at midnight in the workspace time zone. Your regular hours, permissions and calendar stay unchanged.
+
 ## Private memory review
 
 Migration 114 adds an optional file key for a shorter version of a memory, a per-conversation review timestamp, and an attention revision for setup. Include the content volume with database backups. Keep the current agent and chat service on the same version.

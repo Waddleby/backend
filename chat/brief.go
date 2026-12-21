@@ -23,7 +23,7 @@ func queueAlert(ctx context.Context, tx pgx.Tx, id, kind string) error {
 
 // Calendar facts stay internal. Only the resulting action goes to clients.
 type calendarFacts struct {
-	allDay, canPrepare bool
+	allDay, canPrepare, conflict bool
 }
 
 type briefItem struct {
@@ -53,7 +53,7 @@ func (s *Store) morningBrief(ctx context.Context, now time.Time) error {
 	}
 	local := now.In(s.schedule.zone)
 	rows, err := s.db.Query(ctx, `SELECT DISTINCT area FROM brief_items b WHERE area<>'' AND (release_at IS NULL OR release_at<=$1)
- AND attention_allowed(notice_delivery_area(b.source_id,b.topic_id,b.area),$2::text::timestamp,important)`, now, wall(local))
+ AND brief_allowed(b,$2::text::timestamp)`, now, wall(local))
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func (s *Store) morningBrief(ctx context.Context, now time.Time) error {
 func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area string) error {
 	local := wall(now.In(s.schedule.zone))
 	var ready bool
-	if err := s.db.QueryRow(ctx, `SELECT NOT paused AND (EXISTS(SELECT FROM brief_items b WHERE b.area=$3 AND attention_allowed(notice_delivery_area(b.source_id,b.topic_id,b.area),$4::text::timestamp,b.important) AND (release_at IS NULL OR release_at<=$1) AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=b.source_id AND sn.resume_at>$1)) OR ($2::text<>'' AND coalesce(last_brief::text,'')<$2 AND NOT EXISTS(SELECT FROM brief_plans WHERE morning))) FROM chat_automation`, now, day, area, local).Scan(&ready); err != nil || !ready {
+	if err := s.db.QueryRow(ctx, `SELECT NOT paused AND (EXISTS(SELECT FROM brief_items b WHERE b.area=$3 AND brief_allowed(b,$4::text::timestamp) AND (release_at IS NULL OR release_at<=$1) AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=b.source_id AND sn.resume_at>$1)) OR ($2::text<>'' AND coalesce(last_brief::text,'')<$2 AND NOT EXISTS(SELECT FROM brief_plans WHERE morning))) FROM chat_automation`, now, day, area, local).Scan(&ready); err != nil || !ready {
 		return err
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
@@ -84,7 +84,7 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
  LEFT JOIN chat_schedules sc ON sc.id=r.schedule_id
  LEFT JOIN wake_status v ON v.id=b.source_id AND b.kind='event'
  LEFT JOIN connector_writes w ON w.request_id=b.source_id AND b.kind='approval'
- WHERE b.area=$2 AND attention_allowed(notice_delivery_area(b.source_id,b.topic_id,b.area),$3::text::timestamp,b.important) AND NOT (SELECT paused FROM chat_automation) AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=b.source_id AND sn.resume_at>$1) AND (release_at IS NULL OR release_at<=$1)
+ WHERE b.area=$2 AND brief_allowed(b,$3::text::timestamp) AND NOT (SELECT paused FROM chat_automation) AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=b.source_id AND sn.resume_at>$1) AND (release_at IS NULL OR release_at<=$1)
  ORDER BY b.saved_at,b.source_id LIMIT 100`, now, area, local)
 		if err != nil {
 			return false, err
@@ -171,6 +171,15 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 			}
 		}
 		brief := newBrief(title, now.In(s.schedule.zone))
+		if area == "work" {
+			mode, e := dayMode(ctx, tx, now.In(s.schedule.zone))
+			if e != nil {
+				return false, e
+			}
+			if mode == "returning" {
+				brief.Title = "Back at work"
+			}
+		}
 		if area != "" {
 			brief.Area = area
 		}
@@ -183,12 +192,17 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 		var pendingPromises []briefItem
 		var sources []briefItem
 		if len(plan) > 0 || day != "" && len(items) > 0 {
-			intro, e := preparedMorning(ctx, tx, day, plan, items)
-			if e != nil {
-				return false, e
+			intro := ""
+			curated := false
+			if day != "" && area == "" {
+				var e error
+				plan, intro, curated, e = s.dailySelection(ctx, tx, "morning", now.In(s.schedule.zone), plan, items)
+				if e != nil {
+					return false, e
+				}
 			}
 			brief.note("Overview", intro)
-			if area == "" && day != "" {
+			if area == "" && day != "" && !curated && len(plan) > 0 {
 				ideas, _, err := s.suggestions(ctx, tx, now.In(s.schedule.zone))
 				if err != nil {
 					return false, err
@@ -204,7 +218,7 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 			picked := false
 			for _, entry := range plan {
 				if entry.kind == "task" {
-					if picked {
+					if picked && !curated {
 						continue
 					}
 					picked = true
@@ -554,6 +568,14 @@ const calendarResources = `(SELECT a.id AS source,a.account,r->>'id' AS resource
  AND NOT EXISTS(SELECT FROM notification_preferences n WHERE n.connector=a.id AND n.account=a.account AND n.choice='mute' AND n.subject=r->>'id')) entries`
 
 func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area string) ([]briefItem, error) {
+	appointments, err := areaAppointments(ctx, tx, from, until, from, area)
+	if err != nil {
+		return nil, err
+	}
+	return calendarItems(appointments, from), nil
+}
+
+func areaAppointments(ctx context.Context, tx pgx.Tx, from, until, observed time.Time, area string) ([]appointment, error) {
 	links, err := calendarLinks(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -601,7 +623,7 @@ func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area st
 		name := areas[i]
 		if _, ok := open[name]; !ok {
 			var permitted bool
-			if err := tx.QueryRow(ctx, "SELECT attention_allowed($1,$2::text::timestamp,false)", name, wall(from)).Scan(&permitted); err != nil {
+			if err := tx.QueryRow(ctx, "SELECT attention_allowed($1,$2::text::timestamp,false)", name, wall(observed)).Scan(&permitted); err != nil {
 				return nil, err
 			}
 			open[name] = permitted
@@ -610,8 +632,7 @@ func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area st
 			allowed = append(allowed, event)
 		}
 	}
-	appointments = allowed
-	return calendarItems(appointments, from), nil
+	return allowed, nil
 }
 
 func calendarItems(events []appointment, from time.Time) []briefItem {
@@ -636,8 +657,9 @@ func calendarItems(events []appointment, from time.Time) []briefItem {
 		} else if event.start.Before(from) {
 			when = "In progress"
 		}
+		conflict := !event.allDay && event.start.Before(end)
 		if !event.allDay {
-			if event.start.Before(end) {
+			if conflict {
 				until := end
 				if event.end.Before(until) {
 					until = event.end
@@ -650,7 +672,7 @@ func calendarItems(events []appointment, from time.Time) []briefItem {
 		}
 		result = append(result, briefItem{
 			kind: "calendar", body: when + "  " + event.title, main: true,
-			calendar: calendarFacts{allDay: event.allDay, canPrepare: event.invited && !event.allDay && event.start.After(from)},
+			calendar: calendarFacts{allDay: event.allDay, conflict: conflict, canPrepare: event.invited && !event.allDay && event.start.After(from)},
 		})
 		if len(result) == limit {
 			break

@@ -43,7 +43,7 @@ func changeAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.Att
 	return applyAttention(ctx, tx, rev, c, SchedulePolicy{})
 }
 func applyAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.AttentionEdit, policy SchedulePolicy) error {
-	if !c.Valid() || c.Account != "" || c.Mode == "classify" || rev < 1 {
+	if !c.Valid() || c.Account != "" || c.Mode == "classify" || c.Mode == "today" || rev < 1 {
 		return ErrWorkInvalid
 	}
 	var changed int64

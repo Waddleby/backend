@@ -167,8 +167,31 @@ func checkAttention(f workspaceFixture) {
 	}
 	stale.proposals = nil
 	f.complete(stale, "Please reply to the update.")
+	changeDay := func(mode string) {
+		text := "Treat today as " + mode
+		j := f.send("", text)
+		s.prepare(ctx, j)
+		j.proposals = []agenttools.Proposal{{Tool: "set_attention", Detail: text, Attention: &agenttools.AttentionEdit{Mode: "today", Area: mode}}}
+		f.complete(j, "Done for today.")
+	}
+	beforeDay := now
+	now = time.Date(2030, 5, 8, 10, 0, 0, 0, zone)
+	changeDay("vacation")
+	routine := emit(decision{Area: "work", Decision: "notify", Summary: "Reading list was updated"})
+	if err := s.morningBrief(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	v.assertState(routine, "deferred", "area_hours")
+	changeDay("work")
+	if err := s.morningBrief(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	v.assertState(routine, "delivered", "")
+	changeDay("vacation")
 	urgent := emit(decision{Area: "work", Decision: "urgent", Urgency: "irreversible_loss", Summary: "Last copy will be deleted"})
 	v.assertState(urgent, "delivered", "irreversible_loss")
+	changeDay("auto")
+	now = beforeDay
 	work, club := newID(), newID()
 	for _, v := range []struct{ id, name, area string }{{work, "Client release", "work"}, {club, "Club notes", "garden club"}} {
 		f.do(WorkChange{Action: "create_topic", CommandID: v.id, Title: v.name}, nil)

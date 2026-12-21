@@ -25,6 +25,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	var j Job
 	j.asOf = now
 	var input struct {
+		DayMode    string            `json:"dayMode"`
 		WorkEnds   string            `json:"workEnds,omitempty"`
 		Areas      map[string]string `json:"areas,omitempty"`
 		Critical   bool              `json:"critical,omitempty"`
@@ -147,10 +148,10 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	}
 	input.LocalTime = now.In(policy.zone).Format(time.RFC3339)
 	input.QuietHours = policy.quiet(now)
-	const timing = `SELECT initiative,a.rev,coalesce(work_end(a,$1::text::timestamp),''),
+	const timing = `SELECT initiative,a.rev,day_mode($1::text::timestamp),coalesce(work_end(a,$1::text::timestamp),''),
         (SELECT jsonb_object_agg(key,value->>'mode') FROM jsonb_each(a.areas))
         FROM chat_automation CROSS JOIN attention_settings a`
-	if err := tx.QueryRow(ctx, timing, wall(now.In(policy.zone))).Scan(&input.Initiative, &j.attentionRev, &input.WorkEnds, &input.Areas); err != nil {
+	if err := tx.QueryRow(ctx, timing, wall(now.In(policy.zone))).Scan(&input.Initiative, &j.attentionRev, &input.DayMode, &input.WorkEnds, &input.Areas); err != nil {
 		return nil, err
 	}
 	var floor int64

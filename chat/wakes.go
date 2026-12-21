@@ -255,6 +255,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	area := item.deliveryArea(d.Area)
 	important := d.Important && d.Decision == "notify"
 	var batchAt *time.Time
+	routineWork := false
 	if alert != "urgent" && d.Worker == "" && (state == "delivered" || state == "deferred") {
 		var allowed bool
 		err = tx.QueryRow(ctx, `SELECT a,attention_allowed(a,$3::text::timestamp,$4) FROM (SELECT notice_delivery_area($5,$1,$2) a) selected`, topic, area, wall(now.In(s.schedule.zone)), important, id).Scan(&area, &allowed)
@@ -265,6 +266,24 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			var cfg Attention
 			if err := tx.QueryRow(ctx, "SELECT "+attentionJSON).Scan(&cfg); err != nil {
 				return "", err
+			}
+			routineWork = area == "work" && cfg.Areas[area].Mode != "anytime" && !j.critical && d.Draft == nil && d.Finding == "" && len(item.Waiting) == 0
+			if routineWork {
+				local := now.In(s.schedule.zone)
+				mode, e := dayMode(ctx, tx, local)
+				if e != nil {
+					return "", e
+				}
+				switch mode {
+				case "off", "weekend", "vacation":
+					allowed = false
+				case "busy", "travel":
+					if allowed && state == "delivered" {
+						next := local.Add(time.Hour)
+						batchAt = &next
+						allowed = false
+					}
+				}
 			}
 			if cfg.HoursSet && cfg.Areas[area].Mode == "work_briefs" {
 				next := workBatch(now.In(s.schedule.zone), cfg)
@@ -380,7 +399,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			morning := s.schedule.nextMorning(now)
 			release = &morning
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO brief_items(source_id,kind,topic_id,body,release_at,draft,area,important) VALUES($1,'event',$2,$3,$4,$5,$6,$7)`, id, topic, body, release, review, area, important)
+		_, err = tx.Exec(ctx, `INSERT INTO brief_items(source_id,kind,topic_id,body,release_at,draft,area,important,routine_work) VALUES($1,'event',$2,$3,$4,$5,$6,$7,$8)`, id, topic, body, release, review, area, important, routineWork)
 	case "delivered":
 		mid := newID()
 		message = &mid

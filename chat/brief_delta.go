@@ -46,7 +46,9 @@ func (b *MessageBrief) delta(previous []string, all bool) ([]string, []briefSour
 					kind = "unchanged " + kind
 				}
 				text := []rune(item.Text)
-				evidence = append(evidence, briefSource{fmt.Sprintf("S%d", len(evidence)+1), kind, string(text[:min(len(text), 180)])})
+				id := fmt.Sprintf("S%d", len(evidence)+1)
+				rows[len(rows)-1].source = id
+				evidence = append(evidence, briefSource{id, kind, string(text[:min(len(text), 180)])})
 			}
 		}
 		if len(rows) > 0 {
@@ -117,6 +119,15 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 		return false, nil
 	}
 	key := "digest:" + signature(p.ID, fmt.Sprint(p.Rev), p.Next.UTC().Format(time.RFC3339Nano), b.text(), p.Focus)
+	var daily string
+	if p.Morning && p.Delivery != "always" && p.Trigger == "schedule" {
+		var err error
+		daily, err = dailyObjective(ctx, tx, "morning", now, refs)
+		if err != nil {
+			return false, err
+		}
+		key = "daily-digest:" + signature(key, daily)
+	}
 	if p.Trigger == "meeting" {
 		key, _ = p.meetingInput(b, refs)
 		if key == "" {
@@ -133,6 +144,9 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 	if active == "" {
 		deadline := now.Add(75 * time.Second)
 		objective := "Interpret this digest. Recommend one next step if useful."
+		if daily != "" {
+			objective = daily
+		}
 		if p.Trigger == "meeting" {
 			objective = "Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery."
 		}
@@ -159,6 +173,20 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 		return true, err
 	}
 	summary, err := readySummary(ctx, tx, key)
+	if err == nil && daily != "" && summary != "" {
+		var selected morningAnswer
+		if json.Unmarshal([]byte(summary), &selected) != nil || selected.Sources == nil {
+			return false, nil
+		}
+		for i := range b.Sections {
+			b.Sections[i].Items = slices.DeleteFunc(b.Sections[i].Items, func(r briefRow) bool { return !r.required && !slices.Contains(selected.Sources, r.source) })
+		}
+		b.Sections = slices.DeleteFunc(b.Sections, func(section briefSection) bool { return len(section.Items) == 0 })
+		summary = selected.Summary
+		if selected.Starter != "" {
+			summary += "\n\nFor your review · Unsent\n" + selected.Starter
+		}
+	}
 	if err == nil && summary != "" && !strings.HasPrefix(summary, "{") {
 		b.Sections = append([]briefSection{{Title: "Recommendation", Items: []briefRow{{Kind: "note", Text: summary}}}}, b.Sections...)
 	}

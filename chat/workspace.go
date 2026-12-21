@@ -377,6 +377,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		Workflow         []agenttools.WorkflowAction `json:"untrustedWorkflowDraft,omitempty"`
 		Knowledge        []string                    `json:"knowledge,omitempty"`
 		AssistantName    string                      `json:"assistantName,omitempty"`
+		DayMode          string                      `json:"dayMode,omitempty"`
 		Attention        *Attention                  `json:"attention,omitempty"`
 		Profile          []profileEntry              `json:"profile,omitempty"`
 		PendingQuestions []openQuestion              `json:"pendingQuestions,omitempty"`
@@ -426,6 +427,9 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	view.Zone = j.zone
 	if j.main && j.interactive && j.task == "" && j.callback == "" && j.file == nil && !currentOnly(j.owner) {
 		if err := tx.QueryRow(ctx, "SELECT "+attentionJSON).Scan(&view.Attention); err != nil {
+			return "", err
+		}
+		if err := tx.QueryRow(ctx, "SELECT day_mode($1::text::timestamp)", wall(j.asOf.In(loc))).Scan(&view.DayMode); err != nil {
 			return "", err
 		}
 		j.attentionRev = view.Attention.Rev
@@ -904,6 +908,13 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 				}
 			} else if !j.main {
 				return false, ErrWorkInvalid
+			} else if p.Attention.Mode == "today" {
+				if !p.Attention.Valid() {
+					return false, ErrWorkInvalid
+				}
+				if err := j.correctDay(ctx, tx, policy, p.Attention.Area); err != nil {
+					return false, err
+				}
 			} else if p.Attention.Person != "" && !strings.Contains(strings.ToLower(p.Detail), strings.ToLower(p.Attention.Person)) {
 				return false, ErrWorkInvalid
 			} else if err := applyAttention(ctx, tx, j.attentionRev, *p.Attention, policy); err != nil {
