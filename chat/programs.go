@@ -43,13 +43,6 @@ const programRows = `(SELECT jsonb_agg(jsonb_build_object('id',d.id,'topicId',d.
  JOIN topics t ON t.id=d.topic_id WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
  AND (p.due_at IS NOT NULL OR p.status='failed'))`
 
-type programResult struct {
-	Storage  map[string]string `json:"storage,omitempty"`
-	Download *sandbox.Download `json:"download,omitempty"`
-	sandbox.Result
-	Sources []any `json:"sources"`
-}
-
 type programJob struct {
 	scheduled, alert, transient                                     bool
 	id, doc, topic, title, key, lease, grant, action, input, result string
@@ -149,7 +142,7 @@ func (s *Store) programView(ctx context.Context, d *Document) error {
 		return nil
 	}
 	if key != "" {
-		var output programResult
+		var output sandbox.Snapshot
 		raw, err := content.Program.Read(key)
 		if err != nil {
 			return err
@@ -370,8 +363,19 @@ func (s *Store) executeProgram(ctx context.Context, j *programJob) ([]byte, stri
 		return nil, "Access changed. Review this version."
 	}
 	scope.Topic = j.topic
-	env := sandbox.Environment{Now: time.Now().UTC().Format(time.RFC3339), Action: j.action, Tasks: []map[string]string{}, Sources: []any{}}
-	env.Files = []map[string]string{}
+	var input map[string]string
+	raw, err := content.Program.Read(j.input)
+	if err != nil || json.Unmarshal(raw, &input) != nil {
+		return nil, "Input unavailable."
+	}
+	var previous sandbox.Snapshot
+	if j.result != "" {
+		raw, err := content.Program.Read(j.result)
+		if err != nil || json.Unmarshal(raw, &previous) != nil {
+			return nil, "Previous result unavailable."
+		}
+	}
+	env := previous.Environment(time.Now(), j.action, input)
 	for _, id := range p.Files {
 		var name, key string
 		if err := s.db.QueryRow(ctx, programFile, j.doc, id).Scan(&name, &key); err != nil {
@@ -383,30 +387,6 @@ func (s *Store) executeProgram(ctx context.Context, j *programJob) ([]byte, stri
 		}
 		env.Files = append(env.Files, map[string]string{"name": name, "text": string(b)})
 	}
-	raw, err := content.Program.Read(j.input)
-	if err != nil || json.Unmarshal(raw, &env.Input) != nil {
-		return nil, "Input unavailable."
-	}
-	if j.result != "" {
-		var previous programResult
-		raw, err := content.Program.Read(j.result)
-		if err != nil || json.Unmarshal(raw, &previous) != nil {
-			return nil, "Previous result unavailable."
-		}
-
-		env.State = previous.State
-		env.Storage = previous.Storage
-		if j.action != "" {
-			env.Sources = previous.Sources
-		}
-	}
-	if j.action == "" {
-		env.Input = map[string]string{}
-	}
-	if env.State == nil {
-		env.State = map[string]any{}
-	}
-	env.Commitments = []map[string]string{}
 	if p.Commitments {
 		if err = s.db.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('title',title,'waitingOn',waiting_on,'state',state,'checkAt',date_trunc('second',due_at)) ORDER BY due_at,id),'[]')
  FROM (SELECT id,title,waiting_on,state,due_at FROM chat_commitments WHERE topic_id=$1 AND state IN ('waiting','due') ORDER BY due_at,id LIMIT 60) active`, j.topic).Scan(&env.Commitments); err != nil {
@@ -439,9 +419,6 @@ func (s *Store) executeProgram(ctx context.Context, j *programJob) ([]byte, stri
 	if !s.programActive(ctx, j) {
 		return nil, "Stopped."
 	}
-	if env.Storage == nil {
-		env.Storage = map[string]string{}
-	}
 	result, err := p.Run(ctx, env)
 	if errors.Is(err, sandbox.ErrMarkup) {
 		return nil, "Unsupported HTML. Use local styles, text, fields and action buttons."
@@ -459,14 +436,12 @@ func (s *Store) executeProgram(ctx context.Context, j *programJob) ([]byte, stri
 			return nil, "Access changed. Review this version."
 		}
 	}
-	file, err := result.Export.Render()
+	b, err := result.Encode(env)
 	if err != nil {
 		return nil, "Invalid export or file too large."
 	}
-	result.Export = nil
 	j.alert = result.Alert
-	b, err := json.Marshal(programResult{Download: file, Storage: env.Storage, Result: result, Sources: env.Sources})
-	if err != nil || len(b) > 256<<10 {
+	if len(b) > 256<<10 {
 		return nil, "Result too large."
 	}
 	return b, ""

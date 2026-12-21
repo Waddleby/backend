@@ -52,16 +52,9 @@ func (s *Store) previewProgram(ctx context.Context, c WorkChange) (Page, error) 
 	default:
 		return Page{}, ErrWorkBusy
 	}
-	env := sandbox.Environment{Preview: true, Input: map[string]string{}, State: map[string]any{}, Sources: []any{}, Tasks: []map[string]string{}, Commitments: []map[string]string{}, Files: []map[string]string{}, Now: time.Now().UTC().Format(time.RFC3339)}
-	for range p.Files {
-		env.Files = append(env.Files, map[string]string{"name": "", "text": ""})
-	}
-	for range p.Reads {
-		env.Sources = append(env.Sources, map[string]any{})
-	}
-	result, err := p.Run(ctx, env)
+	html, err := p.Preview(ctx, time.Now())
 	if err != nil {
 		return Page{}, ErrWorkInvalid
 	}
-	return Page{ChatID: c.ChatID, Mode: c.Mode, Messages: []Message{}, AppPreview: result.HTML}, nil
+	return Page{ChatID: c.ChatID, Mode: c.Mode, Messages: []Message{}, AppPreview: html}, nil
 }
