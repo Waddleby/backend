@@ -211,12 +211,6 @@ func (s *Store) processEvent(ctx context.Context, j *Job, model string, run turn
 	if err == nil && len(answer.Proposals) == 0 {
 		decisions = classify(j.events, answer.Final)
 	}
-	if busy {
-		select {
-		case <-ctx.Done():
-		case <-time.After(2 * time.Second):
-		}
-	}
 	cleanMetrics(&answer.Metrics)
 	commit, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer stop()
@@ -232,7 +226,10 @@ func (s *Store) processEvent(ctx context.Context, j *Job, model string, run turn
 		}
 		if busy {
 			outcome = "retry"
-			_, err = tx.Exec(commit, `UPDATE connector_events SET state='queued',started_at=NULL WHERE state='running' AND batch_id=(SELECT batch_id FROM connector_events WHERE id=$1)`, j.id)
+			_, err = tx.Exec(commit, `UPDATE connector_events SET state='queued',started_at=NULL,
+ busy_delay=least(30,greatest(2,busy_delay*2)),
+ retry_at=now()+make_interval(secs=>least(30,greatest(2,busy_delay*2)))
+ WHERE state='running' AND batch_id=$1 AND started_at=$2`, j.id, j.lease)
 			return true, err
 		}
 		outcome, err = s.finishEvents(commit, tx, j, answer, decisions, paused)
@@ -265,7 +262,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 			if err := j.settle(commit, tx, "superseded"); err != nil {
 				return "", err
 			}
-			_, err := tx.Exec(commit, `UPDATE connector_events SET state='queued',started_at=NULL WHERE state='running' AND batch_id=$1 AND started_at=$2`, j.id, j.lease)
+			_, err := tx.Exec(commit, `UPDATE connector_events SET state='queued',busy_delay=0,started_at=NULL WHERE state='running' AND batch_id=$1 AND started_at=$2`, j.id, j.lease)
 			return "retry", err
 		}
 	}
@@ -291,7 +288,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 		}
 		if !ok || !j.validDecision(item, d) {
 			d = decision{}
-			tag, err := tx.Exec(commit, `UPDATE connector_events SET state='queued',started_at=NULL,failures=failures+1,
+			tag, err := tx.Exec(commit, `UPDATE connector_events SET state='queued',busy_delay=0,started_at=NULL,failures=failures+1,
  retry_at=now()+CASE WHEN failures=0 THEN interval '5 seconds' ELSE interval '30 seconds' END
  WHERE id=$1 AND state='running' AND failures<2`, item.ID)
 			if err != nil {
@@ -309,7 +306,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 			metrics = answer.Metrics
 		}
 		if d.Decision == "investigate" && !paused {
-			tag, err := tx.Exec(commit, `UPDATE connector_events e SET stage='investigate',state='queued',reason='investigate',started_at=NULL,failures=0,conflicting_evidence=$2
+			tag, err := tx.Exec(commit, `UPDATE connector_events e SET stage='investigate',state='queued',reason='investigate',busy_delay=0,started_at=NULL,failures=0,conflicting_evidence=$2
 			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND v.reason=''
 			 AND NOT (`+coveredByBooking+`)`, item.ID, d.Challenge == "conflicting_records")
 			if err != nil {
