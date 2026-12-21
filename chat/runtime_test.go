@@ -399,6 +399,12 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 			if err := s.db.QueryRow(ctx, "SELECT busy_delay,admit_after IS NOT NULL FROM chat_entries WHERE message_id=$1", j.id).Scan(&delay, &scheduled); err != nil || !scheduled || delay != tc.delay {
 				t.Fatal("missing admission backoff", delay, err)
 			}
+			if tc.delay == 1 {
+				// A pre-upgrade worker cleared run_started on every refusal.
+				if _, err := s.db.Exec(ctx, "UPDATE chat_entries SET run_started=NULL WHERE message_id=$1", j.id); err != nil {
+					t.Fatal(err)
+				}
+			}
 			// Pin the deadline in the future, then advance past it without sleeping.
 			if _, err := s.db.Exec(ctx, "UPDATE chat_entries SET admit_after=now()+interval '1 hour' WHERE message_id=$1", j.id); err != nil {
 				t.Fatal(err)
@@ -475,6 +481,51 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 	if err != nil || len(page.Messages) != 1 || len(page.ReplyChanges) != 1 || page.ReplyChanges[0].State != "completed" ||
 		page.ReplyChanges[0].CanRetry || page.ReplyChanges[0].Rev != current().Rev {
 		t.Fatal("missed final state after disconnect", err)
+	}
+	// Model prolonged unavailability by moving the start of a refused
+	// turn back. A new message must be able to run after the final refusal.
+	id = newID()
+	if _, err := s.Send(ctx, Command{CommandID: id, Body: "Waiting for capacity"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	refuse := func() {
+		t.Helper()
+		job, err := s.claim(ctx)
+		if err != nil || job == nil || job.id != id {
+			t.Fatal("capacity claim", err)
+		}
+		s.Process(ctx, job, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+			return turn.Answer{}, turn.ErrBusy
+		}, nil)
+	}
+	refuse()
+	feed, err := s.Activity(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := slices.IndexFunc(feed.Activity.Items, func(a ActivityItem) bool { return a.ID == id })
+	if idx < 0 || feed.Activity.Items[idx].State != "queued" {
+		t.Fatal("missing waiting activity")
+	}
+	if details := feed.Activity.Items[idx].Details; details == nil || details.Reason != "busy" || details.RetryAt == nil {
+		t.Fatal("missing capacity retry", details)
+	}
+	if _, err := s.db.Exec(ctx, "UPDATE chat_entries SET run_started=now()-interval '16 minutes',admit_after=now() WHERE message_id=$1", id); err != nil {
+		t.Fatal(err)
+	}
+	refuse()
+	var reason string
+	if err := s.db.QueryRow(ctx, "SELECT run_info->>'reason' FROM chat_entries WHERE message_id=$1 AND state='failed' AND admit_after IS NULL", id).Scan(&reason); err != nil || reason != "busy" {
+		t.Fatal("indefinite retry", reason, err)
+	}
+	follow := newID()
+	if _, err := s.Send(ctx, Command{CommandID: follow, Body: "Next turn"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := s.claim(ctx); err != nil || next == nil || next.id != follow {
+		t.Fatal("blocked conversation", err)
+	} else if err := s.finish(ctx, next, "Ready."); err != nil {
+		t.Fatal(err)
 	}
 }
 

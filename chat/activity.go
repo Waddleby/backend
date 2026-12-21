@@ -100,6 +100,7 @@ type ActivityItem struct {
 }
 
 type RunDetails struct {
+	RetryAt         *time.Time          `json:"retryAt,omitempty"`
 	Stage           turn.ConnectorStage `json:"stage,omitempty"`
 	Finding         string              `json:"finding,omitempty"`
 	Revision        int64               `json:"revision,omitzero"`
@@ -207,7 +208,9 @@ WITH events AS (
          WHEN m.author='assistant' THEN 'continuation' ELSE 'reply' END AS kind,
     CASE WHEN e.run_info->>'reason'='cancelled' THEN 'cancelled' ELSE e.state END AS state,
     e.run_started AS started,e.run_finished AS finished,
-    CASE WHEN e.state='running' AND task.id IS NOT NULL THEN
+    CASE WHEN e.state='queued' AND e.admit_after IS NOT NULL THEN
+       jsonb_strip_nulls(jsonb_build_object('reason','busy','retryAt',e.admit_after,'taskId',task.id))
+    WHEN e.state='running' AND task.id IS NOT NULL THEN
        jsonb_build_object('taskId',task.id,'interactive',m.author='assistant' OR EXISTS(SELECT FROM chat_work_receipts WHERE id=m.id))
     ELSE e.run_info END AS info
   FROM chat_entries e JOIN messages m ON m.id=e.message_id
