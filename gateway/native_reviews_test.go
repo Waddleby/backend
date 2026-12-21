@@ -343,3 +343,47 @@ func TestWorkflowReviewDependencyRecovery(t *testing.T) {
 		t.Fatal("lost source still offered for review")
 	}
 }
+
+type stalledJournal struct {
+	testJournal
+	started, release chan struct{}
+}
+
+func (j stalledJournal) RecordReviews(ctx context.Context, from string, rows []chat.ReviewRecord) error {
+	select {
+	case j.started <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	select {
+	case <-j.release:
+		return j.testJournal.RecordReviews(ctx, from, rows)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestPendingDecisionDuringJournalWrite(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	id := chat.NewApprovalID()
+	journal := stalledJournal{testJournal{id: {ID: id, State: "pending"}}, make(chan struct{}), make(chan struct{})}
+	c := &Service{}
+	c.journal = journal
+	c.reviews = map[string]*review{id: {ID: id, State: "pending", Expires: time.Now().Add(time.Minute)}}
+	choices := []reviewChoice{{ID: id, Action: "approve"}}
+	done := make(chan error, 1)
+	go func() { _, err := c.reserve(ctx, id, choices); done <- err }()
+	select {
+	case <-journal.started:
+	case <-ctx.Done():
+		t.Fatal("reservation did not reach journal")
+	}
+	// Both reads and competing decisions must finish before the first RPC.
+	c.ApprovalSummaries()
+	_, err := c.reserve(ctx, id, choices)
+	close(journal.release)
+	if first := <-done; first != nil || err != settings.ErrConflict || journal.testJournal[id].State != "running" {
+		t.Fatal("reservation blocked or accepted twice", first, err)
+	}
+}

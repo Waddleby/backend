@@ -47,6 +47,8 @@ type policy struct {
 	Poll       bool      `json:"poll"`
 }
 type review struct {
+	creating           bool
+	reserving          bool
 	sources            map[string]string
 	restored           bool
 	Workflow           bool   `json:"workflow,omitzero"`
@@ -182,6 +184,9 @@ func (c *Service) prune() {
 		}
 	}
 	for id, v := range c.reviews {
+		if v.creating || v.reserving {
+			continue
+		}
 		lostSource := v.State == "pending" && !c.validWorkflowSources(v.topic, v.sources)
 		if v.State != "running" && v.State != "submitting" && (lostSource || !time.Now().Before(v.Expires)) {
 			if v.State == "pending" {
@@ -317,7 +322,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			var list []summary
 			lookup := c.linkLookup()
 			for _, v := range c.reviews {
-				if v.topic == scope.Topic {
+				if !v.creating && v.topic == scope.Topic {
 					_, p, err := lookup(v.Query.Account)
 					if err == nil && v.rev == p.Rev {
 						list = append(list, summary{v.ID, v.Query.Account, v.Query.Tool, v.State})
@@ -327,7 +332,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return encode(list)
 		}
 		v := c.reviews[q.Tool]
-		if scope.Scheduled || scope.Topic == "" || v == nil || v.topic != scope.Topic || scope.Resume != "" && v.origin != scope.Resume || scope.StepRevision != "" && (!v.Workflow || v.restored || v.State != "completed") {
+		if scope.Scheduled || scope.Topic == "" || v == nil || v.creating || v.topic != scope.Topic || scope.Resume != "" && v.origin != scope.Resume || scope.StepRevision != "" && (!v.Workflow || v.restored || v.State != "completed") {
 			return "", errDenied
 		}
 		owner, p, err := c.lookup(v.Query.Account)
@@ -415,14 +420,14 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 		for _, v := range c.reviews {
 			if scope.StepRevision != "" && v.origin == scope.Origin {
-				if q == v.Query && v.State == "pending" {
+				if q == v.Query && v.State == "pending" && !v.creating && !v.reserving {
 					outcome = "pending"
 					return pending(v)
 				}
 				return "", errDenied
 			}
 			if v.topic == scope.Topic && q == v.Query && v.rev == p.Rev && v.State == "pending" {
-				if scope.StepRevision != "" {
+				if v.creating || v.reserving || scope.StepRevision != "" {
 					return "", errDenied
 				}
 				outcome = "pending"
@@ -454,10 +459,21 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 		v.OriginID = origin
 		v.EditField = editableField(t.Service, q.Tool)
-		if err := c.record(ctx, "", v); err != nil {
+		// Reserve capacity and deduplicate the request while the worker journals it.
+		// The owner cannot see or approve it until persistence succeeds.
+		v.creating = true
+		c.reviews[v.ID] = v
+		c.mu.Unlock()
+		err = c.record(ctx, "", v)
+		c.mu.Lock()
+		v.creating = false
+		if err != nil {
+			delete(c.reviews, v.ID)
 			return "", err
 		}
-		c.reviews[v.ID] = v
+		if c.reviews[v.ID] != v {
+			return "", errDenied
+		}
 		c.reviewChanged()
 		if c.ReviewChanged != nil {
 			time.AfterFunc(time.Until(v.Expires), c.reviewChanged)
@@ -708,7 +724,7 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 		c.prune()
 		var reviews []review
 		for _, v := range c.reviews {
-			if v.State == "pending" {
+			if v.State == "pending" && !v.creating {
 				if _, _, _, ok := c.reviewAccess(v); !ok {
 					continue
 				}

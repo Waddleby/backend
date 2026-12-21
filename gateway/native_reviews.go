@@ -20,7 +20,7 @@ func (c *Service) ApprovalSummaries() []chat.ToolApproval {
 	c.prune()
 	var out []chat.ToolApproval
 	for _, v := range c.reviews {
-		if !chat.ValidID(v.topic) {
+		if v.creating || !chat.ValidID(v.topic) {
 			continue
 		}
 		if v.State == "pending" {
@@ -93,7 +93,7 @@ func (c *Service) nativeReview(w http.ResponseWriter, r *http.Request) {
 		defer c.mu.Unlock()
 		c.prune()
 		item := c.reviews[in.ID]
-		if item == nil {
+		if item == nil || item.creating {
 			w.WriteHeader(410)
 			return
 		}

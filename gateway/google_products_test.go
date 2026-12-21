@@ -348,7 +348,7 @@ func TestEditorSetup(t *testing.T) {
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}
-	panel, err := c.snapshot(t.Context())
+	panel, err := c.snapshot(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
