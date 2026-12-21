@@ -54,11 +54,68 @@ type WorkChange struct {
 	Answer         string `json:"answer,omitempty"`
 }
 
+// Check fields specific to one action before opening a transaction. Consume
+// allowed payloads on a copy so the receipt still hashes the original command.
+// Each action validates its required fields and current revision separately.
+func (c WorkChange) validEnvelope() bool {
+	if !ValidID(c.CommandID) || !ValidID(c.ChatID) || c.Target != "" && !ValidID(c.Target) || c.Rev < 0 {
+		return false
+	}
+	if strings.ContainsRune(c.Answer, 0) || len(c.Answer) > 4096 && c.Action != "edit_document" && c.Action != "preview_program" {
+		return false
+	}
+	if c.Digest != "" && len(c.Digest) != 64 {
+		return false
+	}
+	switch c.Action {
+	case "run_program":
+		c.RunID, c.Digest = "", ""
+	case "confirm_write":
+		c.Digest = ""
+	case "set_identity":
+		if c.Rev == 0 {
+			c.Avatar = ""
+			if c.Status == "custom" {
+				c.Setup = nil
+			}
+		}
+	case "set_attention":
+		c.Attention = nil
+	case "topic_context":
+		c.Area, c.Responsibility = "", ""
+	case "save_brief", "preview_brief":
+		c.Brief = nil
+	case "answer":
+		if len(c.Selections) >= 1 && len(c.Selections) <= 6 {
+			c.Selections = nil
+		}
+	case "save_scenario":
+		c.Scenario = nil
+	case "save_cost", "set_people", "remove_cost":
+		c.Expense = nil
+	case "set_constraints":
+		c.Limits = nil
+	case "set_plan":
+		c.Plan = nil
+	case "edit_watch":
+		c.Routine, c.Cooldown = nil, ""
+	case "save_link":
+		c.Link = nil
+	case "booking_update":
+		c.Booking = nil
+	case "connect_commitment", "restore_document":
+		c.Restore = 0
+	}
+	return c.RunID == "" && c.Digest == "" && c.Avatar == "" && c.Setup == nil &&
+		c.Attention == nil && c.Area == "" && c.Responsibility == "" && c.Brief == nil &&
+		c.Selections == nil && c.Scenario == nil && c.Expense == nil && c.Limits == nil &&
+		c.Plan == nil && c.Routine == nil && c.Link == nil && c.Booking == nil &&
+		c.Restore == 0 && c.Cooldown == ""
+}
+
 func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 	var c WorkChange
-	if json.Unmarshal(data, &c, json.RejectUnknownMembers(true)) != nil || c.RunID != "" && c.Action != "run_program" || c.Setup != nil && (c.Action != "set_identity" || c.Rev != 0 || c.Status != "custom") || c.Avatar != "" && (c.Action != "set_identity" || c.Rev != 0) ||
-		c.Attention != nil && c.Action != "set_attention" || (c.Area != "" || c.Responsibility != "") && c.Action != "topic_context" || c.Brief != nil && c.Action != "save_brief" && c.Action != "preview_brief" || c.Selections != nil && (c.Action != "answer" || len(c.Selections) == 0 || len(c.Selections) > 6) || !ValidID(c.CommandID) || !ValidID(c.ChatID) ||
-		(c.Scenario != nil && c.Action != "save_scenario") || (c.Expense != nil && c.Action != "save_cost" && c.Action != "set_people" && c.Action != "remove_cost") || (c.Limits != nil && c.Action != "set_constraints") || (c.Plan != nil && c.Action != "set_plan") || (c.Routine != nil && c.Action != "edit_watch") || (c.Link != nil && c.Action != "save_link") || (c.Digest != "" && (len(c.Digest) != 64 || c.Action != "confirm_write" && c.Action != "run_program")) || (c.Target != "" && !ValidID(c.Target)) || c.Rev < 0 || (c.Action != "edit_document" && c.Action != "preview_program" && len(c.Answer) > 4096) || strings.ContainsRune(c.Answer, 0) {
+	if json.Unmarshal(data, &c, json.RejectUnknownMembers(true)) != nil || !c.validEnvelope() {
 		return Page{}, ErrWorkInvalid
 	}
 	p := Page{Mode: ProtocolMode, Messages: []Message{}}
@@ -95,45 +152,46 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 		case errors.Is(err, pgx.ErrNoRows):
 			c.Title = strings.TrimSpace(c.Title)
 			c.Status = strings.TrimSpace(c.Status)
-			if c.Action == "set_identity" {
+			switch c.Action {
+			case "set_identity":
 				err = c.setIdentity(ctx, tx, s.schedule)
-			} else if c.Action == "undo_adaptation" {
-				if c.Rev != 0 || c.Target == "" || c.Title != "" || c.Answer != "" || c.At != "" || c.Status != "" || c.Restore != 0 || c.Cooldown != "" {
+			case "undo_adaptation":
+				if c.Rev != 0 || c.Target == "" || c.Title != "" || c.Answer != "" || c.At != "" || c.Status != "" {
 					return ErrWorkInvalid
 				}
 				err = undoLearning(ctx, tx, c.Target, s.schedule)
-			} else if c.Action == "preview_morning" {
-				if c.Target != "" || c.Rev != 0 || c.Title != "" || c.Status != "" || c.At != "" || c.Answer != "" || c.Restore != 0 || c.Cooldown != "" {
+			case "preview_morning":
+				if c.Target != "" || c.Rev != 0 || c.Title != "" || c.Status != "" || c.At != "" || c.Answer != "" {
 					return ErrWorkInvalid
 				}
 				err = previewMorning(ctx, tx, p.ChatID, s.schedule)
-			} else if c.Action == "clear_notification_area" {
-				if !c.projectEdit() || c.Restore != 0 || c.Booking != nil {
+			case "clear_notification_area":
+				if !c.projectEdit() {
 					return ErrWorkInvalid
 				}
 				err = clearNotificationArea(ctx, tx, c.Target, c.Rev)
-			} else if c.Action == "set_attention" {
-				if c.Attention == nil || c.Target != "" || c.Title != "" || c.Status != "" || c.At != "" || c.Answer != "" || c.Cooldown != "" || c.Booking != nil || c.Restore != 0 {
+			case "set_attention":
+				if c.Attention == nil || c.Target != "" || c.Title != "" || c.Status != "" || c.At != "" || c.Answer != "" {
 					return ErrWorkInvalid
 				}
 				err = applyAttention(ctx, tx, c.Rev, *c.Attention, s.schedule)
-			} else if c.Action == "save_brief" || c.Action == "preview_brief" {
+			case "save_brief", "preview_brief":
 				err = c.saveBrief(ctx, tx, s.schedule)
-			} else if c.Action == "brief_status" {
-				if c.Title != "" || c.Answer != "" || c.At != "" || c.Cooldown != "" || c.Booking != nil || c.Restore != 0 {
+			case "brief_status":
+				if c.Title != "" || c.Answer != "" || c.At != "" {
 					return ErrWorkInvalid
 				}
 				err = changeBrief(ctx, tx, s.schedule, "", agenttools.Brief{Action: c.Status, ID: c.Target, Rev: c.Rev})
-			} else if c.Action == "watch_record" {
+			case "watch_record":
 				err = c.watchRecord(ctx, tx, s.schedule)
-			} else if c.Action == "confirm_record" || c.Action == "dismiss_record" || c.Action == "file_record" || c.Action == "refresh_record" {
+			case "confirm_record", "dismiss_record", "file_record", "refresh_record":
 				err = c.resolveRecord(ctx, tx, s.schedule)
-			} else if c.Action == "booking_update" && c.Restore == 0 {
+			case "booking_update":
 				err = c.receiveBooking(ctx, tx, s.schedule)
-			} else if c.Action == "review_project" || c.Action == "dismiss_review" {
+			case "review_project", "dismiss_review":
 				err = s.changeReview(ctx, tx, c)
-			} else if c.Action == "check_price" {
-				if !c.projectEdit() || c.Restore != 0 || c.Booking != nil {
+			case "check_price":
+				if !c.projectEdit() {
 					return ErrWorkInvalid
 				}
 				var queued bool
@@ -141,51 +199,51 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 				if err == nil && !queued {
 					return ErrWorkBusy
 				}
-			} else if c.Action == "tip" {
-				if c.fromProposal || c.Target != "" || c.Rev != 0 || c.At != "" || c.Answer != "" || c.Cooldown != "" || c.Restore != 0 || c.Booking != nil ||
+			case "tip":
+				if c.fromProposal || c.Target != "" || c.Rev != 0 || c.At != "" || c.Answer != "" ||
 					(c.Title != "home" && c.Title != "plan" && c.Title != "promise") || (c.Status != "hide" && c.Status != "restore") {
 					return ErrWorkInvalid
 				}
 				_, err = tx.Exec(ctx, `UPDATE chat_automation SET hidden_tips=CASE WHEN $2='restore' THEN array_remove(hidden_tips,$1)
 				 WHEN $1=ANY(hidden_tips) THEN hidden_tips ELSE array_append(hidden_tips,$1) END`, c.Title, c.Status)
-			} else if c.Action == "app_option" {
+			case "app_option":
 				err = c.appOption(ctx, tx)
-			} else if c.Action == "run_program" {
+			case "run_program":
 				err = c.queueProgram(ctx, tx)
-			} else if c.Action == "manage_project" {
+			case "manage_project":
 				err = c.manageProject(ctx, tx, s.schedule)
-			} else if c.Action == "suggestion_feedback" {
+			case "suggestion_feedback":
 				err = s.suggestionFeedback(ctx, tx, c)
-			} else if c.Action == "connect_commitment" {
+			case "connect_commitment":
 				err = c.connectCommitment(ctx, tx)
-			} else if c.Action == "workflow" {
+			case "workflow":
 				err = c.workflow(ctx, tx, catalog)
 				if err == nil && (c.Status == "stop" || c.Status == "pause") {
 					err = tx.QueryRow(ctx, `WITH deleted AS (DELETE FROM gateway_receipts WHERE state='pending' AND id IN (SELECT review FROM workflow_turns WHERE workflow=$1) RETURNING id) SELECT coalesce(max(id::text),'') FROM deleted`, c.Target).Scan(&discarded)
 				}
-			} else if c.Action == "task_duration" {
+			case "task_duration":
 				err = c.duration(ctx, tx)
-			} else if c.Action == "contact_note" {
+			case "contact_note":
 				err = c.contactNote(ctx, tx)
-			} else if c.Action == "relationship_feedback" {
+			case "relationship_feedback":
 				err = c.changeRelationship(ctx, tx)
-			} else if c.Action == "matter_node" {
+			case "matter_node":
 				err = c.changeNode(ctx, tx)
-			} else if c.Action == "routine_idea" {
+			case "routine_idea":
 				err = c.decideRoutine(ctx, tx, s.schedule)
-			} else if c.Action == "personal_skill" {
+			case "personal_skill":
 				err = c.changeSkill(ctx, tx)
-			} else if c.Action == "prioritize_today" {
+			case "prioritize_today":
 				err = s.reorder(ctx, tx, c)
-			} else if c.Action == "review_followup" {
+			case "review_followup":
 				err = c.reviewFollowup(ctx, tx, s.schedule.quiet(s.schedule.now()))
-			} else if c.Action == "review_booking" {
+			case "review_booking":
 				err = c.reviewBooking(ctx, tx, s.schedule.quiet(s.schedule.now()))
-			} else if c.Action == "retry_home" {
+			case "retry_home":
 				err = c.retryHome(ctx, tx, s.schedule.quiet(s.schedule.now()))
-			} else if c.Action == "draft_comment" {
+			case "draft_comment":
 				err = c.draftComment(ctx, tx, s.schedule.quiet(s.schedule.now()))
-			} else {
+			default:
 				err = c.execute(ctx, tx)
 			}
 			if err != nil {
