@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"context"
+	"encoding/json/v2"
 	"os"
 	"strings"
 	"testing"
@@ -64,5 +65,27 @@ func TestFollowUpBoard(t *testing.T) {
 			t.Fatal("unsafe or incorrect filter", err)
 		}
 		env.State, env.Action = result.State, ""
+	}
+}
+
+func TestSavedProgramInteraction(t *testing.T) {
+	// A snapshot written before the host moved into this package.
+	var saved Snapshot
+	if err := json.Unmarshal([]byte(`{"html":"<p>1</p>","storage":{"note":"one"},"sources":["old"],"state":{"name":"Ada"}}`), &saved); err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]string{"text": "private"}
+	now := time.Now()
+	click := saved.Environment(now, "edit", input)
+	if click.Input["text"] != "private" || len(click.Sources) != 1 || click.Sources[0] != "old" {
+		t.Fatal("interaction lost displayed inputs")
+	}
+	refresh := saved.Environment(now, "", input)
+	if len(refresh.Input) != 0 || len(refresh.Sources) != 0 || refresh.Storage["note"] != "one" || refresh.State["name"] != "Ada" {
+		t.Fatal("refresh reused old inputs or lost state")
+	}
+	b, err := (Result{HTML: "<p>2</p>", State: refresh.State}).Encode(refresh)
+	if err != nil || !strings.Contains(string(b), `"storage":{"note":"one"}`) || strings.Contains(string(b), "private") {
+		t.Fatal("invalid persisted output", err)
 	}
 }
