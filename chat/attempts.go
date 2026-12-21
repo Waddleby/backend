@@ -257,3 +257,15 @@ func (j *Job) settle(ctx context.Context, tx pgx.Tx, disposition string) error {
 	WHERE job_id=$1 AND lease_at=$2 AND disposition='' AND (id=$4 OR kind IN ('part','merge'))`, j.id, j.lease, disposition, j.attempt)
 	return err
 }
+
+// Only explicit admission refusals age out. Keep all usage windows, any
+// reported work, and all uncertain outcomes. Run outside the sync clock.
+func (s *Store) pruneRefusals(ctx context.Context) error {
+	_, err := s.db.Exec(ctx, `DELETE FROM inference_attempts WHERE id IN (
+ SELECT id FROM inference_attempts
+ WHERE outcome='busy' AND disposition='discarded'
+   AND finished_at < now()-interval '31 days'
+   AND metrics - 'role' = '{}'::jsonb AND steps='[]'::jsonb
+ ORDER BY finished_at LIMIT 256 FOR UPDATE SKIP LOCKED)`)
+	return err
+}

@@ -51,7 +51,7 @@ Review Activity after enabling an account. Start with only the reads you need. R
 - Hosted screening has a separate `WADDLEBY_TRIAGE_MONTHLY_TOKENS` allowance, defaulting to 50000000. Exhaustion skips hosted scoring. Ordinary inference may continue. Local grouping is the default.
 - Voice, direct chats, research, onboarding and background memory work can use other provider allowances. Use provider-side spending controls where available. No single Waddleby setting limits all spending.
 
-Treat chat logs, traces, exported files and backups as private. A running worker clears incomplete upload parts and temporary triage context after 24 hours, webhook receipts after seven days and missed-update and pattern records after 30 days. The content collector expires meeting-history records after 90 days. These are separate from saved chat messages, documents and prior backups. Revoking access stops future use of that grant but does not remove previously saved content.
+Treat chat logs, traces, exported files and backups as private. A running worker clears incomplete upload parts and temporary triage context after 24 hours, webhook receipts after seven days and missed-update and pattern records after 30 days. After 31 days the worker removes discarded busy admissions with no recorded work in batches of up to 256. This keeps the full 30-day usage window. Failed, uncertain and completed calls remain available. The content collector expires meeting-history records after 90 days. These are separate from saved chat messages, documents and prior backups. Revoking access stops future use of that grant but does not remove previously saved content.
 
 ## Recovery and monitoring
 
