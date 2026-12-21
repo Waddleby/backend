@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/connector"
 )
 
 func holdForBrief(ctx context.Context, tx pgx.Tx, id, kind, topic, body string, release *time.Time) error {
@@ -19,7 +21,13 @@ func queueAlert(ctx context.Context, tx pgx.Tx, id, kind string) error {
 	return err
 }
 
+// Calendar facts stay internal. Only the resulting action goes to clients.
+type calendarFacts struct {
+	allDay, canPrepare bool
+}
+
 type briefItem struct {
+	calendar                              calendarFacts
 	meeting                               *meetingPlan
 	promises                              []pendingPromise
 	taskRev                               int64
@@ -28,6 +36,12 @@ type briefItem struct {
 	id, kind, topic, body, stale, related string
 	turn                                  *string
 	main, active, pending, draft          bool
+}
+
+// An all-day block can explain a constraint in a brief, but does not
+// warrant a notification or a planning job on its own.
+func hasBriefItems(plan []briefItem) bool {
+	return slices.ContainsFunc(plan, func(item briefItem) bool { return !item.calendar.allDay })
 }
 
 // Recheck the policy at publication. Reading and draining the inbox under
@@ -136,8 +150,14 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 			}
 		}
 		plan, err := agenda(ctx, tx, day, now.In(s.schedule.zone))
-		if err != nil || len(items)+len(plan) == 0 {
+		if err != nil || len(items) == 0 && !hasBriefItems(plan) {
 			return false, err
+		}
+		// Stale held entries still need cleanup below, but cannot justify delivery.
+		if !hasBriefItems(plan) && !slices.ContainsFunc(items, func(v briefItem) bool {
+			return v.active && (v.kind != "approval" || v.pending)
+		}) {
+			plan = nil
 		}
 		var main string
 		if err = tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
@@ -538,7 +558,7 @@ func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area st
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT resource,observation->>'state',source,account_area,account_label FROM `+calendarResources+` ORDER BY source,resource`)
+	rows, err := tx.Query(ctx, `SELECT resource,observation->>'state',source,account_area,account_label,observation->'meeting' FROM `+calendarResources+` ORDER BY source,resource`)
 	if err != nil {
 		return nil, err
 	}
@@ -547,7 +567,8 @@ func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area st
 	var areas []string
 	for rows.Next() {
 		var id, raw, source, assigned, label string
-		if err := rows.Scan(&id, &raw, &source, &assigned, &label); err != nil {
+		var invite *connector.Meeting
+		if err := rows.Scan(&id, &raw, &source, &assigned, &label, &invite); err != nil {
 			return nil, err
 		}
 		event, ok := parseAppointment(raw, from.Location())
@@ -564,6 +585,7 @@ func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area st
 		if label != "" {
 			event.title = event.title + " · " + label
 		}
+		event.invited = invite != nil && invite.Valid()
 		appointments = append(appointments, event)
 		if source == "google" {
 			assigned = calendarArea(links, id, event.title)
@@ -593,7 +615,17 @@ func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area st
 }
 
 func calendarItems(events []appointment, from time.Time) []briefItem {
-	slices.SortStableFunc(events, func(a, b appointment) int { return a.start.Compare(b.start) })
+	// Don't let all-day context displace timed entries from a full agenda.
+	const limit = 5
+	slices.SortStableFunc(events, func(a, b appointment) int {
+		if len(events) > limit && a.allDay != b.allDay {
+			if a.allDay {
+				return 1
+			}
+			return -1
+		}
+		return a.start.Compare(b.start)
+	})
 	var result []briefItem
 	var end time.Time
 	var busy string
@@ -616,8 +648,11 @@ func calendarItems(events []appointment, from time.Time) []briefItem {
 				end, busy = event.end, event.title
 			}
 		}
-		result = append(result, briefItem{kind: "calendar", body: when + "  " + event.title, main: true})
-		if len(result) == 5 {
+		result = append(result, briefItem{
+			kind: "calendar", body: when + "  " + event.title, main: true,
+			calendar: calendarFacts{allDay: event.allDay, canPrepare: event.invited && !event.allDay && event.start.After(from)},
+		})
+		if len(result) == limit {
 			break
 		}
 	}

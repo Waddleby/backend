@@ -25,11 +25,12 @@ type briefSection struct {
 	Items []briefRow `json:"items"`
 }
 type briefRow struct {
-	Action string `json:"action,omitempty"`
-	Text   string `json:"text"`
-	Kind   string `json:"kind"`
-	ID     string `json:"id,omitempty"`
-	Topic  string `json:"topicId,omitempty"`
+	calendar calendarFacts
+	Action   string `json:"action,omitempty"`
+	Text     string `json:"text"`
+	Kind     string `json:"kind"`
+	ID       string `json:"id,omitempty"`
+	Topic    string `json:"topicId,omitempty"`
 }
 
 func newBrief(title string, local time.Time) *MessageBrief {
@@ -49,7 +50,7 @@ func (b *MessageBrief) add(title string, v briefItem) {
 	if v.kind == "deadline" {
 		v.kind = "task"
 	}
-	item := briefRow{Text: v.body, Kind: v.kind, ID: v.id, Topic: v.topic}
+	item := briefRow{calendar: v.calendar, Text: v.body, Kind: v.kind, ID: v.id, Topic: v.topic}
 	for i := range b.Sections {
 		if b.Sections[i].Title == title {
 			b.Sections[i].Items = append(b.Sections[i].Items, item)

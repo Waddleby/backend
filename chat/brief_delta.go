@@ -17,6 +17,7 @@ import (
 func (b *MessageBrief) delta(previous []string, all bool) ([]string, []briefSource) {
 	var marks []string
 	var evidence []briefSource
+	hasSignal := false
 	sections := b.Sections[:0]
 	for _, section := range b.Sections {
 		rows := section.Items[:0]
@@ -32,6 +33,7 @@ func (b *MessageBrief) delta(previous []string, all bool) ([]string, []briefSour
 				continue
 			}
 			rows = append(rows, item)
+			hasSignal = hasSignal || !item.calendar.allDay
 			if b.meetingKey != "" && (section.Title == "Across projects" || section.Title == "Recent updates" || strings.HasPrefix(section.Title, "Invited contacts · ") || !meetingLabel(item.Text)) {
 				continue
 			}
@@ -51,6 +53,12 @@ func (b *MessageBrief) delta(previous []string, all bool) ([]string, []briefSour
 			section.Items = rows
 			sections = append(sections, section)
 		}
+	}
+	// Apply this after filtering unchanged rows. An old task should not
+	// turn a new all-day block into a morning notification.
+	if b.Morning && !all && !hasSignal {
+		b.Sections = nil
+		return marks, nil
 	}
 	b.Sections = sections
 	return marks, evidence

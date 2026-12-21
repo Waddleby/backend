@@ -45,6 +45,7 @@ func meetings(account string, resources []connector.Resource, now time.Time) []m
 		}
 		// Identity is the provider occurrence plus its actual start. Edits do
 		// not cause duplicate reminders, but an actual move gets a new slot.
+		a.invited = true
 		invite := r.Meeting.Event
 		if invite == "" {
 			invite = r.ID

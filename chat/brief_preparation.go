@@ -135,7 +135,7 @@ func prepareMorning(ctx context.Context, tx pgx.Tx, due time.Time) (bool, error)
 		err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.main, &b.review)
 		return b, err
 	})
-	if err != nil || len(plan)+len(items) == 0 {
+	if err != nil || len(items) == 0 && !hasBriefItems(plan) {
 		return false, err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO agent_jobs(job_key,kind,topic_id,objective,inputs,version,due_at,expires_at)
