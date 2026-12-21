@@ -1002,7 +1002,7 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 		{ID: newID(), Topic: chatID, State: "pending", Expires: now.Add(-time.Second)},
 		{ID: newID(), Topic: chatID, State: "denied", Expires: now.Add(time.Minute)},
 	}
-	s.Approvals = func() []ToolApproval { return items }
+	s.Approvals = func(context.Context) []ToolApproval { return items }
 	seen := map[string]int{}
 	pending := approvalDelivery{}
 	for range 4 {

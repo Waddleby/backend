@@ -17,7 +17,7 @@ files = [
     "LICENSE", "NOTICE", "console/web/PDFJS-LICENSE.txt", "sandbox/PYTHON-PPTX-LICENSE",
     "sandbox/QJS-LICENSE", "sandbox/QUICKJS-LICENSE", "skills/README.md",
     "deploy/prepare.py", "deploy/install.py", "deploy/Caddyfile", "deploy/LAN.Caddyfile", "deploy/lan-cert.sh",
-    "deploy/slack-manifest.py", "console/slack-manifest.json", "deploy/releases.md",
+    "deploy/slack-manifest.py", "gateway/slack-manifest.json", "deploy/releases.md",
     "deploy/readiness.md", "deploy/content.md", "deploy/web.md", "deploy/README.md",
     "deploy/helm/waddleby/README.md", "deploy/helm/waddleby/values.yaml",
     "compose.yaml", "deploy/compose/apps.json",
@@ -54,7 +54,7 @@ def compose(root, images):
             "WADDLEBY_TRIAGE_ENDPOINT": "http://model.test", "WADDLEBY_TRIAGE_MODEL": "test",
         })
         services = json.loads(output)["services"]
-        for role in ("chat", "worker", "migrate", "agent", "triage"):
+        for role in ("chat", "worker", "gateway", "migrate", "agent", "triage"):
             expected = images["agent" if role == "agent" else "chat"]
             if "build" in services[role] or services[role].get("image") != expected:
                 raise ValueError(f"Unexpected build or image for {role}")

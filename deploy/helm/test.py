@@ -62,6 +62,16 @@ def check_release(values, extended=False):
             assert container_env["WADDLEBY_DAILY_CONNECTOR_RUNS"] == ("0" if extended else "-1")
         if role == "worker":
             assert container_env["WADDLEBY_TRIAGE_MONTHLY_TOKENS"] == ("0" if extended else "50000000")
+        state = {v.get("subPath") for v in spec["containers"][0]["volumeMounts"] if v["name"] == "state"}
+        if role == "api":
+            assert state == {"access"}
+            assert "WADDLEBY_GOOGLE_REDIRECT_URI" not in container_env
+            assert "WADDLEBY_SLACK_CLIENT_SECRET" not in container_env
+        if role == "gateway":
+            assert "mcp" in state and "access" not in state and None not in state
+            assert "WADDLEBY_DATABASE_URL" not in container_env
+            assert "WADDLEBY_LIVE_VOICE_API_KEY" not in container_env
+            assert ("WADDLEBY_SLACK_CLIENT_SECRET" in container_env) == extended
         rules = policies[role]
         assert rules["spec"]["podSelector"]["matchLabels"] == pod["metadata"]["labels"]
         if role in ("postgres", "nats"):
@@ -71,14 +81,14 @@ def check_release(values, extended=False):
             assert peer["podSelector"]["matchLabels"] == policies["deny"]["spec"]["podSelector"]["matchLabels"]
             roles = set(peer["podSelector"]["matchExpressions"][0]["values"])
             assert roles == ({"api", "worker", "migrate"} if role == "postgres" else
-                             {"api", "worker", "agent"} | ({"triage"} if extended else set()))
+                             {"api", "worker", "agent", "gateway"} | ({"triage"} if extended else set()))
             continue
         allowed = {("UDP", 53), ("TCP", 53)}
         if role in ("api", "worker", "migrate"):
             allowed.add(("TCP", 5432))
         if role != "migrate":
             allowed.add(("TCP", 4222))
-        if role in ("agent", "triage") or (role == "api" and extended):
+        if role in ("agent", "triage") or (role in ("api", "gateway") and extended):
             allowed.add(("TCP", 443))
         assert ports(rules, "egress") == allowed
         for rule in rules["spec"]["egress"]:
@@ -100,7 +110,8 @@ def check_release(values, extended=False):
             expected = "proxy" if rule["ports"][0]["port"] == 8080 else "monitor"
             assert peer["namespaceSelector"]["matchLabels"] == {namespace: expected}
             assert peer["podSelector"]["matchLabels"] == {"app": expected}
-    assert mounts["api"] == {"bus_api", "chat_token", "chat_db"} | ({"google_oauth","google_pubsub","apns_key"} if extended else set())
+    assert mounts["api"] == {"bus_api", "chat_token", "chat_db"} | ({"apns_key"} if extended else set())
+    assert mounts["gateway"] == {"bus_gateway"} | ({"google_oauth","google_pubsub"} if extended else set())
     assert mounts["worker"] == {"bus_worker", "runtime_db"}
     assert mounts["agent"] == {"bus_agent"}
     assert mounts["postgres"] == {"admin"} and mounts["nats"] == {"nats.conf"}
@@ -114,7 +125,7 @@ subprocess.run(["helm", "lint", "--strict", str(chart)], check=True)
 check_release({})
 check_release({
     "usage": {"dailyAIRuns": 0, "dailyUpdates": 1, "connectorChecks": False, "triageMonthlyTokens": 0},
-    "triage": "shadow", "voice": True, "network": {"apiHTTPS": True},
+    "triage": "shadow", "voice": True, "network": {"apiHTTPS": True, "gatewayHTTPS": True},
     "web": {"origin":"https://assistant.example.org","proxyNamespace":"proxy","proxyLabels":{"app":"proxy"}},
     "metrics":{"enabled":True,"namespace":"monitor","podLabels":{"app":"monitor"}},
     "push":{"topic":"example","team":"team","keyID":"id"},
@@ -131,6 +142,7 @@ for bad in [
     {"metrics":{"enabled":True,"namespace":"monitor"}},
     {"web":{"proxyNamespace":"proxy","origin":"https://assistant.example.org"}},
     {"network":{"dnsCIDR":"0.0.0.0/0"}}, {"network":{"apiHTTPS":"false"}},
+    {"connectors":{"github":True},"network":{"apiHTTPS":True}},
     {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
 ]:
     render(bad, invalid=True)

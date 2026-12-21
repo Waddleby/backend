@@ -4,6 +4,11 @@ services:
       metrics: {interface_name: metrics0}
     environment:
       WADDLEBY_METRICS_ADDR: "metrics0:9091"
+  gateway:
+    networks:
+      metrics: {interface_name: metrics0}
+    environment:
+      WADDLEBY_METRICS_ADDR: "metrics0:9095"
   worker:
     networks:
       metrics: {interface_name: metrics0}

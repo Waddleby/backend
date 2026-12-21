@@ -2,14 +2,22 @@
 
 One installation serves one owner. The [browser client](../console/web/) ships with the API. Paired clients share the same conversations, schedules and approval records.
 
-![API, worker, agent and their storage and messaging boundaries](images/architecture.svg)
+![API, worker, MCP gateway, agent and their storage and messaging boundaries](images/architecture.svg)
 
 ## Follow a request
 
 1. The [API](../api/) accepts a message over the [v1 client protocol](../contracts/client/v1/README.md). The [chat store](../chat/) records the owner’s input in PostgreSQL. After reconnecting, the client can retry with the same command ID.
 2. The [worker](../worker/) claims work and selects the relevant context. The [agent](../cmd/agent.go) receives scoped work over [NATS](../bus/). See [how the roles choose a model](../deploy/agents.md).
-3. The connector gateway checks account and tool permissions. An external write waits for the owner to review the specific proposal. [Pending decisions](../deploy/chat.md#pending-decisions) describe the client’s part in approval.
+3. The worker routes tool requests over NATS to the [MCP gateway](../gateway/). It checks account and tool permissions for built-in APIs and MCP servers. An external write waits for the owner to review the specific proposal. [Pending decisions](../deploy/chat.md#pending-decisions) describe the client’s part in approval.
 4. PostgreSQL holds the outcome and revision references. The API and worker share the [content volume](../deploy/content.md). Clients catch up using persisted state when a notification is missed.
+
+## Service boundaries
+
+Run one `waddleby gateway` process per installation. It shares a build with the API and worker. Only the API accepts client traffic, including the existing OAuth callbacks and webhook URLs. The API authenticates owner and device requests before forwarding connector operations. The gateway verifies callback state and webhook signatures.
+
+[Separate NATS subjects](../deploy/prepare.py) carry API decisions, worker tool requests and gateway requests for [worker persistence](../gateway/state.go). The worker writes the approval journal in PostgreSQL. The gateway restores it before serving requests and rechecks grants before dispatch. An interrupted write with an unknown outcome is marked unconfirmed for inspection. The gateway has no database login or content mount.
+
+If the gateway stops, chat history remains available. Connector controls can return HTTP 503. Check [service health and upgrades](../deploy/readiness.md) before retrying.
 
 ## Find the source of truth
 

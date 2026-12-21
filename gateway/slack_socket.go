@@ -1,0 +1,361 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json/v2"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/turn"
+)
+
+// Decode only event fields the connector needs. Text is untrusted
+// observation data and cannot create commands or approval requests.
+type slackEnvelope struct {
+	ID      string `json:"envelope_id"`
+	Type    string `json:"type"`
+	Payload struct {
+		Type           string `json:"type"`
+		ID             string `json:"event_id"`
+		App            string `json:"api_app_id"`
+		Team           string `json:"team_id"`
+		Time           int64  `json:"event_time"`
+		Authorizations []struct {
+			Team string `json:"team_id"`
+			User string `json:"user_id"`
+			Bot  bool   `json:"is_bot"`
+		} `json:"authorizations"`
+		Event slackEvent `json:"event"`
+	} `json:"payload"`
+}
+
+type slackEvent struct {
+	Type        string `json:"type"`
+	Subtype     string `json:"subtype"`
+	User        string `json:"user"`
+	Bot         string `json:"bot_id"`
+	Text        string `json:"text"`
+	TS          string `json:"ts"`
+	Thread      string `json:"thread_ts"`
+	Channel     string `json:"channel"`
+	ChannelType string `json:"channel_type"`
+	Reaction    string `json:"reaction"`
+	ItemUser    string `json:"item_user"`
+	Item        struct {
+		Type    string `json:"type"`
+		Channel string `json:"channel"`
+		TS      string `json:"ts"`
+	} `json:"item"`
+}
+
+// Normalize message whitespace and bound each excerpt for the shared triage batch.
+func slackExcerpt(text string) string {
+	text = strings.Join(strings.Fields(strings.ReplaceAll(text, "\x00", " ")), " ")
+	if len(text) > 2048 {
+		text = strings.ToValidUTF8(text[:2045], "") + "…"
+	}
+	return text
+}
+
+func (m slackEvent) observation(owner string, threads bool) (string, string) {
+	if m.User == owner || !slackID.MatchString(m.User) || m.Bot != "" {
+		return "", ""
+	}
+	switch m.Type {
+	case "reaction_added", "reaction_removed":
+		if m.Item.Type != "message" || !slackID.MatchString(m.Item.Channel) || !slackTS.MatchString(m.Item.TS) || len(m.Reaction) > 128 || m.Reaction == "" {
+			return "", ""
+		}
+		text := m.Type + " by " + m.User + " :" + slackExcerpt(m.Reaction) + ": on message " + m.Item.TS
+		if slackID.MatchString(m.ItemUser) {
+			text += " by " + m.ItemUser
+		}
+		return m.Item.Channel, text
+	case "message":
+		if !slackID.MatchString(m.Channel) || !slackTS.MatchString(m.TS) {
+			return "", ""
+		}
+		switch m.Subtype {
+		case "", "file_share", "thread_broadcast", "me_message":
+		default:
+			return "", ""
+		}
+		var kinds []string
+		if m.ChannelType == "im" || m.ChannelType == "mpim" {
+			kinds = append(kinds, "direct message")
+		}
+		if strings.Contains(m.Text, "<@"+owner+">") {
+			kinds = append(kinds, "mention")
+		}
+		if m.Thread != "" && m.Thread != m.TS {
+			if !threads || !slackTS.MatchString(m.Thread) {
+				return "", ""
+			}
+			kinds = append(kinds, "reply to "+m.Thread)
+		}
+		if len(kinds) == 0 {
+			return "", ""
+		}
+		text := slackExcerpt(m.Text)
+		if text == "" && m.Subtype == "file_share" {
+			text = "(file shared)"
+		}
+		if text == "" {
+			return "", ""
+		}
+		return m.Channel, strings.Join(kinds, ", ") + " from " + m.User + " at " + m.TS + " · " + text
+	}
+	return "", ""
+}
+
+type slackRoute struct {
+	target
+	threads bool
+	rev     string
+}
+
+var slackEventID = regexp.MustCompile(`^Ev[A-Za-z0-9]{1,40}$`)
+var slackTS = regexp.MustCompile(`^[0-9]{10,12}\.[0-9]{1,9}$`)
+
+func (c *Service) slackRoutes() ([]slackRoute, error) {
+	all, err := c.targets()
+	if err != nil {
+		return nil, err
+	}
+	var routes []slackRoute
+	for _, t := range all {
+		if t.Service != "slack" || !t.Entry.Events || t.Entry.GrantID == "" {
+			continue
+		}
+		p, err := c.policy(t)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := permitted(t, p, turn.ToolQuery{Tool: "slack_read_channel"}, true); ok {
+			_, threads := permitted(t, p, turn.ToolQuery{Tool: "slack_read_thread"}, true)
+			routes = append(routes, slackRoute{target: t, threads: threads, rev: p.Rev})
+		}
+	}
+	return routes, nil
+}
+
+func (c *Service) slackDelivery(ctx context.Context, frame slackEnvelope, now time.Time, enrich bool) error {
+	p := frame.Payload
+	msg := p.Event
+	at := time.Unix(p.Time, 0)
+	if frame.Type != "events_api" || p.Type != "event_callback" || !slackEventID.MatchString(p.ID) || at.Before(now.Add(-24*time.Hour)) || at.After(now.Add(5*time.Minute)) {
+		return nil
+	}
+	// Match both the app installation and the user grant. A workspace can
+	// send the same event for several authorizations, including bot grants.
+	c.mu.Lock()
+	routes, err := c.slackRoutes()
+	c.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	for _, t := range routes {
+		grant := t.Entry.Credentials
+		user := grant["user"]
+		if p.App != grant["app"] || p.Team != grant["team"] || msg.User == user || user == "" {
+			continue
+		}
+		for _, auth := range p.Authorizations {
+			if auth.Bot || auth.User != user || auth.Team != p.Team {
+				continue
+			}
+			channel, _ := msg.observation(user, t.threads)
+			if channel == "" {
+				break
+			}
+			var extra string
+			if enrich && t.threads && (msg.Type == "reaction_added" || msg.Type == "reaction_removed") {
+				lookup, stop := context.WithDeadline(ctx, now.Add(1700*time.Millisecond))
+				extra = c.reactionContext(lookup, t, msg)
+				stop()
+			}
+			if err := c.storeSlackObservation(ctx, t, frame, extra, at); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	return nil
+}
+
+// Recheck consent under the same lock as account changes. Never attach a
+// read from an old grant, even if another user links the same account slot.
+func (c *Service) storeSlackObservation(ctx context.Context, t slackRoute, frame slackEnvelope, extra string, at time.Time) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	current, p, err := c.lookup(t.ID)
+	if err != nil || current.binding() != t.binding() {
+		return nil
+	}
+	if _, ok := permitted(current, p, turn.ToolQuery{Tool: "slack_read_channel"}, true); !ok {
+		return nil
+	}
+	_, threads := permitted(current, p, turn.ToolQuery{Tool: "slack_read_thread"}, true)
+	channel, description := frame.Payload.Event.observation(current.Entry.Credentials["user"], threads)
+	if channel == "" {
+		return nil
+	}
+	if p.Rev != t.rev || !threads {
+		extra = ""
+	}
+	if extra != "" {
+		description += " · " + extra
+	}
+	a := connector.Account{ID: t.ID, Label: t.Name, User: "mcp:" + t.Entry.GrantID}
+	return c.Store.Webhook(ctx, a, frame.Payload.ID, description, channel, at)
+}
+
+func (c *Service) slackActive() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	routes, err := c.slackRoutes()
+	return err == nil && len(routes) > 0
+}
+
+// One outbound socket per installation. The app token is used only to
+// obtain a short-lived WSS URL, never to read or write as a user.
+func (c *Service) slackSocket(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://slack.com/api/apps.connections.open", nil)
+	if err != nil {
+		return errDenied
+	}
+	req.Header.Set("Authorization", "Bearer "+c.slack.appToken)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, err := noRedirect.Do(req)
+	if err != nil {
+		return errDenied
+	}
+	var opened struct {
+		OK  bool   `json:"ok"`
+		URL string `json:"url"`
+	}
+	err = json.UnmarshalRead(io.LimitReader(res.Body, 65536), &opened)
+	_ = res.Body.Close()
+	if err != nil || res.StatusCode != 200 || !opened.OK {
+		return errDenied
+	}
+	u, err := url.Parse(opened.URL)
+	if err != nil || u.Scheme != "wss" || u.User != nil || !strings.HasSuffix(u.Hostname(), ".slack.com") || u.Port() != "" && u.Port() != "443" {
+		return errDenied
+	}
+	dial, stop := context.WithTimeout(ctx, 12*time.Second)
+	conn, _, err := websocket.Dial(dial, opened.URL, &websocket.DialOptions{HTTPClient: &http.Client{CheckRedirect: noRedirect.CheckRedirect}})
+	stop()
+	if err != nil {
+		return errDenied
+	}
+	defer func() { _ = conn.CloseNow() }()
+	conn.SetReadLimit(1 << 20)
+	return c.consumeSlack(ctx, conn)
+}
+func (c *Service) consumeSlack(ctx context.Context, conn *websocket.Conn) error {
+	// Keep the reader responsive during Slack API calls. At saturation
+	// preserve the reaction without extra reads rather than queuing late acks.
+	slots := make(chan struct{}, 4)
+	var reads sync.WaitGroup
+	defer reads.Wait()
+	for {
+		typ, data, err := conn.Read(ctx)
+		if err != nil {
+			return err
+		}
+		var frame slackEnvelope
+		if typ != websocket.MessageText || json.Unmarshal(data, &frame) != nil {
+			return errDenied
+		}
+		if frame.Type == "disconnect" {
+			return nil
+		}
+		if frame.ID == "" {
+			continue
+		}
+		now := time.Now()
+		if frame.Payload.Event.Type == "reaction_added" || frame.Payload.Event.Type == "reaction_removed" {
+			select {
+			case slots <- struct{}{}:
+				reads.Go(func() {
+					defer func() { <-slots }()
+					if err := c.ackSlack(ctx, conn, frame, now, true); err != nil {
+						_ = conn.CloseNow()
+					}
+				})
+				continue
+			default:
+			}
+		}
+		if err := c.ackSlack(ctx, conn, frame, now, false); err != nil {
+			return err
+		}
+	}
+}
+
+func (c *Service) ackSlack(ctx context.Context, conn *websocket.Conn, frame slackEnvelope, now time.Time, enrich bool) error {
+	// Acknowledge only after the receipt and observation commit together.
+	deadline, cancel := context.WithDeadline(ctx, now.Add(2500*time.Millisecond))
+	defer cancel()
+	if err := c.slackDelivery(deadline, frame, now, enrich); err != nil {
+		return err
+	}
+	ack, _ := json.Marshal(map[string]string{"envelope_id": frame.ID})
+	return conn.Write(deadline, websocket.MessageText, ack)
+}
+
+func (c *Service) ServeSlack(ctx context.Context) error {
+	if c.slack == nil || c.slack.appToken == "" {
+		return nil
+	}
+	backoff := time.Second
+	for ctx.Err() == nil {
+		delay := 5 * time.Second
+		if c.slackActive() {
+			started := time.Now()
+			session, stop := context.WithCancel(ctx)
+			done := make(chan error, 1)
+			go func() { done <- c.slackSocket(session) }()
+			var err error
+			for running := true; running; {
+				select {
+				case err = <-done:
+					if session.Err() != nil {
+						err = nil
+					}
+					running = false
+				case <-time.After(10 * time.Second):
+					if !c.slackActive() {
+						stop()
+					}
+				}
+			}
+			stop()
+			if ctx.Err() != nil {
+				return nil
+			}
+			if err == nil || time.Since(started) > time.Minute {
+				backoff = time.Second
+			}
+			delay = backoff
+			if err != nil {
+				c.Metrics.Warn("slack", err)
+				backoff = min(time.Minute, backoff*2)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(delay):
+		}
+	}
+	return nil
+}

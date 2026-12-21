@@ -114,9 +114,77 @@ func TestGatewayBus(t *testing.T) {
 		t.Cleanup(b.Close)
 		return b
 	}
+	gateway := open("gateway")
+	ready := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- gateway.ServeGateway(ctx, func(_ context.Context, scope turn.Scope, query turn.ToolQuery) (string, error) {
+			if !scope.Scheduled || query.Action != "list_mcp_tools" {
+				return "", turn.GatewayFailure("denied")
+			}
+			return "[]", nil
+		}, func() { close(ready) })
+	}()
+	select {
+	case <-ready:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	case err := <-done:
+		t.Fatal(err)
+	}
 	worker := open("worker")
 	out, err := worker.Gateway(ctx, turn.Scope{Scheduled: true}, turn.ToolQuery{Action: "list_mcp_tools"})
 	if err != nil || out != "[]" {
 		t.Fatal("scoped gateway failed", err)
+	}
+	// Losing a client mid-request must cancel the corresponding handler.
+	api := open("api")
+	started, canceled := make(chan struct{}), make(chan struct{})
+	controlReady, controlDone := make(chan struct{}), make(chan error, 1)
+	go func() {
+		controlDone <- gateway.ServeLane(ctx, Control, func(call context.Context, _ string, _ []byte) ([]byte, error) {
+			close(started)
+			<-call.Done()
+			close(canceled)
+			return nil, call.Err()
+		}, func() { close(controlReady) })
+	}()
+	select {
+	case <-controlReady:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	case err := <-controlDone:
+		t.Fatal(err)
+	}
+	client, cancel := context.WithCancel(ctx)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() {
+		_, err := api.Call(client, Control, "groups", nil)
+		result <- err
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	cancel()
+	if err := <-result; err != context.Canceled {
+		t.Fatal("unexpected cancellation result", err)
+	}
+	select {
+	case <-canceled:
+		if ctx.Err() != nil {
+			t.Fatal("cancellation only arrived at the deadline")
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	stop()
+	if err := <-controlDone; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

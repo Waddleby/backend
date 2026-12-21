@@ -76,15 +76,15 @@
       "properties":{"enabled":{"type":"boolean"},"namespace":{"type":"string"},"podLabels":{"$ref":"#/definitions/labels"}}
     },
     "network":{
-      "type":"object","additionalProperties":false,"required":["apiHTTPS","agentHTTPS"],
+      "type":"object","additionalProperties":false,"required":["apiHTTPS","gatewayHTTPS","agentHTTPS"],
       "properties":{
         "dnsNamespace":{"type":"string"},"dnsLabels":{"$ref":"#/definitions/labels"},
         "dnsCIDR":{"type":"string"},"excludeCIDRs":{"type":"array","items":{"type":"string"}},
-        "agentHTTPS":{"type":"boolean"},"apiHTTPS":{"type":"boolean"}
+        "agentHTTPS":{"type":"boolean"},"apiHTTPS":{"type":"boolean"},"gatewayHTTPS":{"type":"boolean"}
       }
     },
     "resources":{
-      "type":"object","required":["api","agent","worker","triage","migrate","postgres","nats"],
+      "type":"object","required":["api","agent","gateway","worker","triage","migrate","postgres","nats"],
       "additionalProperties":{"type":"object","required":["requests","limits"]}
     }
   }

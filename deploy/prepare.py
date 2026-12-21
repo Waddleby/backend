@@ -43,22 +43,25 @@ if apps is not None:
         parser.error("Choose apps from " + ", ".join(catalog))
     if "meet-events" in apps and "google" not in apps:
         parser.error("meet-events requires google")
-    chat = {"environment": {}, "volumes": []}
-    mounts = {}
+    services, volumes, mounts = {}, {}, {}
     for app in apps:
         spec = catalog[app]
-        chat["environment"].update(spec["environment"])
-        chat["volumes"].extend(spec.get("volumes", []))
+        role = "chat" if app in ("voice", "push") else "gateway"
+        service = services.setdefault(role, {"environment": {}, "volumes": [], "secrets": []})
+        service["environment"].update(spec["environment"])
+        for mount in spec.get("volumes", []):
+            service["volumes"].append(mount)
+            volumes[mount.split(":")[0]] = {}
+        service["secrets"].extend(spec.get("secrets", {}))
         mounts.update(spec.get("secrets", {}))
-    chat["secrets"] = list(mounts)
     overlay = {
         "x-waddleby-apps": apps,
-        "services": {"chat": chat},
-        "volumes": {mount.split(":")[0]: {} for mount in chat["volumes"]},
+        "services": services,
+        "volumes": volumes,
         "secrets": mounts,
     }
 
-for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_agent", "bus_triage"):
+for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_gateway", "bus_agent", "bus_triage"):
     path = private / name
     if path.is_symlink():
         raise SystemExit(f"Refusing secret symlink {path}")
@@ -83,12 +86,21 @@ for lane in ("CRITICAL", "PRIORITY", "ROUTINE"):
                           f"$JS.API.CONSUMER.MSG.NEXT.{stream}.ingest",
                           f"$JS.ACK.{stream}.ingest.>"]
 permissions = {
-    "api": (["waddleby.v1.sync","_WADDLEBY_GATEWAY.*","waddleby.v1.plan"], ["_WADDLEBY_LOGIN.*","waddleby.v1.gateway","_INBOX.>", "waddleby.v1.sync", "waddleby.v1.preview.*"]),
+    "api": (
+        ["waddleby.v1.sync", "waddleby.v1.integration.control", "waddleby.v1.integration.control.cancel", "waddleby.v1.plan"],
+        ["_WADDLEBY_LOGIN.*", "_WADDLEBY_CONTROL.*", "_INBOX.>", "waddleby.v1.sync", "waddleby.v1.preview.*"],
+    ),
+    "gateway": (
+        ["_WADDLEBY_GATEWAY.*", "_WADDLEBY_CONTROL.*", "waddleby.v1.sync",
+         "waddleby.v1.integration.state", "waddleby.v1.integration.state.cancel"],
+        ["waddleby.v1.gateway", "waddleby.v1.integration.control", "waddleby.v1.integration.control.cancel",
+         "_WADDLEBY_STATE.*"],
+    ),
     "worker": (
-        ["waddleby.v1.gateway", *event_permissions, "$JS.API.STREAM.CREATE.WADDLEBY_RESULT", "$JS.API.STREAM.UPDATE.WADDLEBY_RESULT",
+        ["_WADDLEBY_STATE.*", "waddleby.v1.gateway", *event_permissions, "$JS.API.STREAM.CREATE.WADDLEBY_RESULT", "$JS.API.STREAM.UPDATE.WADDLEBY_RESULT",
          "$JS.API.STREAM.INFO.WADDLEBY_RESULT", "$JS.API.STREAM.MSG.GET.WADDLEBY_RESULT",
          "waddleby.v1.triage", "_WADDLEBY_CONNECTOR.>", "_WADDLEBY_AGENT.>", "waddleby.v1.sync", "waddleby.v1.infer.*", "waddleby.v1.control.*", "waddleby.v1.preview.*"],
-        ["_WADDLEBY_GATEWAY.*", "_INBOX.>", "waddleby.v1.sync", "waddleby.v1.delta.*", "waddleby.v1.connector.*"],
+        ["waddleby.v1.integration.state", "waddleby.v1.integration.state.cancel", "_WADDLEBY_GATEWAY.*", "_INBOX.>", "waddleby.v1.sync", "waddleby.v1.delta.*", "waddleby.v1.connector.*"],
     ),
     "triage": (["_INBOX.>"], ["waddleby.v1.triage"]),
     "agent": (["_WADDLEBY_LOGIN.*","_INBOX.>", "waddleby.v1.delta.*", "waddleby.v1.result.*"], ["waddleby.v1.plan","_INBOX.>", "_WADDLEBY_AGENT.>", "waddleby.v1.infer.*", "waddleby.v1.control.*"]),
@@ -99,7 +111,7 @@ users = []
 for role, (publish, subscribe) in permissions.items():
     users.append(dict(user=role, password=(private / ("bus_" + role)).read_text().strip(),
                       permissions=dict(publish=publish, subscribe=subscribe)))
-config = 'port: 4222\nhttp: 8222\njetstream { store_dir: "/data", max_file_store: 512MB }\nauthorization { users: ' + json.dumps(users) + ' }\n'
+config = 'port: 4222\nmax_payload: 8388608\nhttp: 8222\njetstream { store_dir: "/data", max_file_store: 512MB }\nauthorization { users: ' + json.dumps(users) + ' }\n'
 path = private / "nats.conf"
 if path.is_symlink():
     raise SystemExit("Refusing NATS config symlink")

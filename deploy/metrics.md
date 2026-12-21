@@ -1,6 +1,6 @@
 # Backend logs and metrics
 
-API, worker, agent and optional triage services log JSON to stderr. The CLI keeps its normal output, including the one-time enrollment password on stdout. Treat container logs as private. Operational warnings classify failures without printing raw driver errors, tool payloads, URLs or account identifiers. Repeated service warnings are limited by operation and reason. Counters still record every failure.
+API, gateway, worker, agent and optional triage services log JSON to stderr. The CLI keeps its normal output, including the one-time enrollment password on stdout. Treat container logs as private. Operational warnings classify failures without printing raw driver errors, tool payloads, URLs or account identifiers. Repeated service warnings are limited by operation and reason. Counters still record every failure.
 
 ## Enable scraping
 
@@ -19,6 +19,9 @@ scrape_configs:
   - job_name: waddleby-chat
     static_configs:
       - targets: ['chat:9091']
+  - job_name: waddleby-gateway
+    static_configs:
+      - targets: ['gateway:9095']
   - job_name: waddleby-worker
     static_configs:
       - targets: ['worker:9092']
@@ -52,7 +55,7 @@ sum by (operation, outcome) (rate(waddleby_operations_total{job="waddleby-worker
 
 ## Gateway
 
-The API counts tool requests in `waddleby_gateway_requests_total{operation,outcome}`. A pending request still needs approval. The worker's `rpc` success means a reply arrived, which can include a pending approval. Keep the jobs separate.
+The gateway counts tool requests in `waddleby_gateway_requests_total{operation,outcome}`. A pending request still needs approval. The worker's `rpc` success means a reply arrived, which can include a pending approval. Keep the jobs separate.
 
 `waddleby_gateway_provider_attempts_total{service,outcome}` counts provider dispatches and discovery. One operation can make multiple HTTP calls. Check `waddleby_gateway_in_flight` and `waddleby_gateway_transport_errors_total{reason}` for saturation or lost replies.
 
@@ -60,7 +63,7 @@ For the 95th percentile of API call time in seconds, use
 
 ```promql
 histogram_quantile(0.95, sum by (le) (
-  rate(waddleby_gateway_duration_seconds_bucket{job="waddleby-chat",operation="call"}[5m])
+  rate(waddleby_gateway_duration_seconds_bucket{job="waddleby-gateway",operation="call"}[5m])
 ))
 ```
 

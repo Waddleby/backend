@@ -38,7 +38,7 @@ WADDLEBY_HOST=pip.example.com
 WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 ```
 
-Follow [first install](web.md#first-install) for a new server. For an existing installation, run `docker compose config --quiet` and `docker compose up -d --build --wait`. Recreate chat after rotating a credential. Only chat receives the Slack credentials.
+Follow [first install](web.md#first-install) for a new server. For an existing installation, run `docker compose config --quiet` and `docker compose up -d --build --wait`. Recreate the gateway after rotating a credential. Only the gateway receives the Slack credentials.
 
 ## 3. Authorize and test
 
@@ -48,11 +48,11 @@ Follow [first install](web.md#first-install) for a new server. For an existing i
 
 ## Troubleshooting and removal
 
-- **Slack is absent.** Check the selected Compose files and both client settings. If only the event toggle is missing, supply the app-level token and recreate chat.
+- **Slack is absent.** Check the selected Compose files and both client settings. If only the event toggle is missing, supply the app-level token and recreate the gateway.
 - **Sign-in failed.** Check workspace approval, the exact callback, scopes and client credentials. Use the same browser for the whole flow. Restart a cancelled or expired attempt from Settings. Reconnect the same workspace and user, or add a different account separately.
 - **No events.** Check the app token belongs to this app, Socket Mode is enabled, user events are subscribed and outbound HTTPS and WebSocket connections are allowed. Reinstall after scope changes. No inbound Slack webhook is required.
 - **Disconnect.** Use **Manage account → Disconnect** and revoke the app’s grant in Slack to end provider access. Previously delivered observations stay in Waddleby.
 
 ## Data handling
 
-Slack sends message payloads from authorized conversations to the chat service. It filters out self and bot messages, edits, unrelated channel traffic and unmatched grants. Direct messages, group DMs, explicit mentions and visible thread replies carry up to 2 KiB of message text into the event pipeline. Message reactions include the emoji, actor, channel and target timestamp. If both channel and thread reads are allowed for automation, Waddleby uses the linked user’s [reactions.get](https://docs.slack.dev/reference/methods/reactions.get/) to identify the exact message. For a threaded message it uses [conversations.replies](https://docs.slack.dev/reference/methods/conversations.replies/) to attach a bounded excerpt of the parent and first replies alongside the reacted-to text. The context is limited to 2 KiB. During bursts, rate limits or slow reads the reaction can arrive with partial or no thread context. No file bytes are imported. These observations can reach the configured triage and assistant models. Check the organization’s data policy before connecting. To revoke the underlying grant, remove the authorization in Slack as well.
+Slack sends message payloads from authorized conversations to the gateway. It filters out self and bot messages, edits, unrelated channel traffic and unmatched grants. Direct messages, group DMs, explicit mentions and visible thread replies carry up to 2 KiB of message text into the event pipeline. Message reactions include the emoji, actor, channel and target timestamp. If both channel and thread reads are allowed for automation, Waddleby uses the linked user’s [reactions.get](https://docs.slack.dev/reference/methods/reactions.get/) to identify the exact message. For a threaded message it uses [conversations.replies](https://docs.slack.dev/reference/methods/conversations.replies/) to attach a bounded excerpt of the parent and first replies alongside the reacted-to text. The context is limited to 2 KiB. During bursts, rate limits or slow reads the reaction can arrive with partial or no thread context. No file bytes are imported. These observations can reach the configured triage and assistant models. Check the organization’s data policy before connecting. To revoke the underlying grant, remove the authorization in Slack as well.

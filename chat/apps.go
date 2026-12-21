@@ -3,7 +3,7 @@ package chat
 import "context"
 
 // AppCatalog is the read-only paired-device projection. Credentials, discovery
-// schemas, endpoints, approval contents and settings sessions stay in the console.
+// schemas, endpoints, approval contents and settings sessions are excluded.
 // AppSetup carries display-only settings. It never exposes channel IDs,
 // credentials, review arguments or links supplied by the connector.
 type AppSetup struct {
@@ -50,7 +50,7 @@ func (s *Store) Apps(ctx context.Context) (Page, error) {
 		return Page{}, err
 	}
 	if s.LinkedApps != nil {
-		apps, err := s.LinkedApps()
+		apps, err := s.LinkedApps(ctx)
 		if err != nil {
 			return Page{}, err
 		}

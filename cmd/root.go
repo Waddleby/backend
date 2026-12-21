@@ -60,7 +60,7 @@ func NewRootCmd() *cobra.Command {
 	}
 	root.PersistentFlags().String("config", "", "Optional local configuration file")
 	root.PersistentFlags().String("secrets-dir", "/run/secrets", "Directory containing mounted service secrets")
-	root.AddCommand(apiCmd(), triageCmd(), workerCmd(), agentCmd(), planCmd(), evalCmd(), verifyCmd(false), verifyCmd(true), probeCmd(), migrateCmd())
+	root.AddCommand(apiCmd(), gatewayCmd(), triageCmd(), workerCmd(), agentCmd(), planCmd(), evalCmd(), verifyCmd(false), verifyCmd(true), probeCmd(), migrateCmd())
 	return root
 }
 

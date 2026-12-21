@@ -40,7 +40,7 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
 	}
 	now := s.schedule.now()
 	pending := map[string]ToolApproval{}
-	for _, r := range s.Approvals() {
+	for _, r := range s.Approvals(ctx) {
 		if r.State == "pending" && r.Expires.After(now) {
 			key := r.Origin
 			if key == "" {
@@ -100,7 +100,7 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
 			}
 			// The web review may have settled while this device was being checked.
 			current := false
-			for _, item := range s.Approvals() {
+			for _, item := range s.Approvals(ctx) {
 				if item.ID == r.ID && item.State == "pending" && item.Expires.After(s.schedule.now()) {
 					current = true
 					break

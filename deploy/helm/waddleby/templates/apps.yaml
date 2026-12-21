@@ -2,18 +2,20 @@
 {{- $v := .Values }}
 {{- $c := $v.connectors }}
 {{- $apiKeys := list "chat_token" "chat_db" "bus_api" }}
-{{- if $c.googleRedirectURI }}{{ $apiKeys = append $apiKeys "google_oauth" }}{{ end }}
-{{- if $c.meetTopic }}{{ $apiKeys = append $apiKeys "google_pubsub" }}{{ end }}
+{{- $gatewayKeys := list "bus_gateway" }}
+{{- if $c.googleRedirectURI }}{{ $gatewayKeys = append $gatewayKeys "google_oauth" }}{{ end }}
+{{- if $c.meetTopic }}{{ $gatewayKeys = append $gatewayKeys "google_pubsub" }}{{ end }}
 {{- if $v.push.topic }}{{ $apiKeys = append $apiKeys "apns_key" }}{{ end }}
-{{- $roles := dict "api" $apiKeys "worker" (list "runtime_db" "bus_worker") "agent" (list "bus_agent") }}
+{{- $roles := dict "api" $apiKeys "gateway" $gatewayKeys "worker" (list "runtime_db" "bus_worker") "agent" (list "bus_agent") }}
 {{- if ne $v.triage "local" }}{{ $_ := set $roles "triage" (list "bus_triage") }}{{ end }}
 {{- if not $v.maintenance }}{{ $_ := set $roles "migrate" (list "admin" "chat_db" "runtime_db" "broker_db" "dump_db") }}{{ end }}
 {{- range $role, $keys := $roles }}
 {{- $job := eq $role "migrate" }}
 {{- $api := eq $role "api" }}
+{{- $gateway := eq $role "gateway" }}
 {{- $agent := eq $role "agent" }}
 {{- $db := has $role (list "api" "worker" "migrate") }}
-{{- $volume := ternary "settings" "agent" $api }}
+{{- $volume := ternary "agent" "settings" $agent }}
 ---
 apiVersion: {{ ternary "batch/v1" "apps/v1" $job }}
 kind: {{ ternary "Job" "Deployment" $job }}
@@ -46,7 +48,18 @@ spec:
       {{- if $job }}
       restartPolicy: OnFailure
       {{- end }}
-      {{- if or $api $agent }}
+      {{- if and $gateway (ne $v.storage.settings.accessMode "ReadWriteMany") }}
+      # The existing settings claim is RWO. Mount disjoint subdirectories on one node.
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "wb.labels" $ | nindent 18 }}
+                  app.kubernetes.io/component: api
+      {{- end }}
+      {{- if or $api $agent $gateway }}
       # The application images have no shell. Use the pinned Alpine image already
       # used by the bus, without its credentials or the shared content mount.
       initContainers:
@@ -58,7 +71,7 @@ spec:
           args:
             - |
               umask 077
-              for dir in {{ if $api }}access mcp github notion linear google slack discord homeassistant{{ else }}.codex plan{{ end }}; do
+              for dir in {{ if $api }}access{{ else if $gateway }}mcp github notion linear google slack discord homeassistant{{ else }}.codex plan{{ end }}; do
                 mkdir -p "/state/$dir"
                 chmod 0700 "/state/$dir"
               done
@@ -127,6 +140,20 @@ spec:
             {{- else if $api }}
             - {name: WADDLEBY_WEB, value: "true"}
             - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
+            {{- if $v.voice }}
+            - {name: WADDLEBY_LIVE_VOICE, value: "true"}
+            - name: WADDLEBY_LIVE_VOICE_API_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: live_voice_api_key}
+            {{- end }}
+            {{- if $v.push.topic }}
+            - {name: WADDLEBY_APNS_TOPIC, value: {{ $v.push.topic | quote }}}
+            - {name: WADDLEBY_APNS_TEAM, value: {{ $v.push.team | quote }}}
+            - {name: WADDLEBY_APNS_KEY_ID, value: {{ $v.push.keyID | quote }}}
+            - {name: WADDLEBY_APNS_SANDBOX, value: {{ $v.push.sandbox | quote }}}
+            {{- end }}
+            {{- else if $gateway }}
+            - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
             {{- range $provider := list "github" "linear" "notion" }}
             - {name: WADDLEBY_CONNECTIONS_{{ upper $provider }}, value: {{ index $c $provider | quote }}}
             {{- end }}
@@ -146,18 +173,6 @@ spec:
                 secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: {{ $key }}, optional: {{ eq $key "slack_app_token" }}}
             {{- end }}
             {{- end }}
-            {{- if $v.voice }}
-            - {name: WADDLEBY_LIVE_VOICE, value: "true"}
-            - name: WADDLEBY_LIVE_VOICE_API_KEY
-              valueFrom:
-                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: live_voice_api_key}
-            {{- end }}
-            {{- if $v.push.topic }}
-            - {name: WADDLEBY_APNS_TOPIC, value: {{ $v.push.topic | quote }}}
-            - {name: WADDLEBY_APNS_TEAM, value: {{ $v.push.team | quote }}}
-            - {name: WADDLEBY_APNS_KEY_ID, value: {{ $v.push.keyID | quote }}}
-            - {name: WADDLEBY_APNS_SANDBOX, value: {{ $v.push.sandbox | quote }}}
-            {{- end }}
             {{- end }}
           volumeMounts:
             - {name: secrets, mountPath: /run/secrets, readOnly: true}
@@ -166,8 +181,12 @@ spec:
             - {name: content, mountPath: /var/lib/waddleby/content}
             {{- end }}
             {{- if $api }}
-            - {name: state, mountPath: /var/lib/waddleby/settings}
+            - {name: state, mountPath: /var/lib/waddleby/settings/access, subPath: access}
             - {name: skills, mountPath: /opt/waddleby/skills, readOnly: true}
+            {{- else if $gateway }}
+            {{- range $dir := list "mcp" "github" "notion" "linear" "google" "slack" "discord" "homeassistant" }}
+            - {name: state, mountPath: /var/lib/waddleby/settings/{{ $dir }}, subPath: {{ $dir }}}
+            {{- end }}
             {{- else if $agent }}
             - {name: state, mountPath: /home/waddleby}
             {{- end }}
@@ -191,7 +210,7 @@ spec:
         - name: skills
           emptyDir: {medium: Memory, sizeLimit: 1Mi}
         {{- end }}
-        {{- if or $agent $api }}
+        {{- if or $agent $api $gateway }}
         - name: state
           persistentVolumeClaim:
             claimName: {{ include "wb.claim" (dict "root" $ "name" $volume) }}

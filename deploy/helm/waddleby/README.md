@@ -1,6 +1,6 @@
 # Waddleby on Kubernetes
 
-This chart runs one owner's backend in a dedicated namespace. It installs single instances of the API, worker, agent, PostgreSQL 19 and NATS JetStream, a migration Job and optional hosted triage. It creates no public endpoint or cloud resources. It is a single-instance deployment with downtime during upgrades.
+This chart runs one owner's backend in a dedicated namespace. It installs single instances of the API, gateway, worker, agent, PostgreSQL 19 and NATS JetStream, a migration Job and optional hosted triage. It creates no public endpoint or cloud resources. It is a single-instance deployment with downtime during upgrades.
 
 ## Before installation
 
@@ -55,6 +55,7 @@ Every release starts with ingress and egress denied. Matching policies grant onl
 | Source | Destinations |
 | --- | --- |
 | API | PostgreSQL, NATS and DNS. Optional public HTTPS |
+| Gateway | NATS and DNS. Optional public HTTPS for connectors |
 | Worker | PostgreSQL, NATS and DNS |
 | Migrator | PostgreSQL and DNS |
 | Agent | NATS, DNS and optional public HTTPS, enabled by default |
@@ -76,11 +77,11 @@ metrics:
   podLabels: {app: vmagent}
 ```
 
-Metrics require private IPv4 pod addresses. Use the metrics ports of `wb-pip-api`, `wb-pip-worker`, `wb-pip-agent` and, if enabled, `wb-pip-triage`. Each uses port 9090 and path `/metrics`. Map them to the job names in the repository's [monitoring guide](../../metrics.md). Before opening access, check from authorized and unrelated pods that the selected peers can reach only their intended ports. Verify that a pod without matching labels cannot connect to PostgreSQL, NATS, the API or metrics. Repeat after changes to the CNI or namespace policies.
+Metrics require private IPv4 pod addresses. Use the metrics ports of `wb-pip-api`, `wb-pip-gateway`, `wb-pip-worker`, `wb-pip-agent` and, if enabled, `wb-pip-triage`. Each uses port 9090 and path `/metrics`. Map them to the job names in the repository's [monitoring guide](../../metrics.md). Before opening access, check from authorized and unrelated pods that the selected peers can reach only their intended ports. Verify that a pod without matching labels cannot connect to PostgreSQL, NATS, the API or metrics. Repeat after changes to the CNI or namespace policies.
 
 ## Optional integrations
 
-Enable `network.apiHTTPS` for cloud connectors, voice, push or public HTTPS MCP endpoints. Configure these features before installation or via an upgrade. Additional keys belong in the same pre-existing Secret. The API only receives the selected keys.
+Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints. Enable `network.apiHTTPS` for voice or push. Configure these features before installation or via an upgrade. Additional keys belong in the same pre-existing Secret. Connector keys are projected into the gateway. Voice and push keys are projected into the API.
 
 | Feature | Values | Additional Secret keys |
 | --- | --- | --- |
@@ -93,6 +94,10 @@ Enable `network.apiHTTPS` for cloud connectors, voice, push or public HTTPS MCP 
 | Hosted triage | `triage: shadow` or `filter` | `decisions_api_key`, projected only into triage |
 
 Newlines in API key environment variables are significant. Use the exact values. Hosted triage and voice may incur provider charges. Bump `secretRevision` on rotation. Changing a Secret does not reset existing PostgreSQL login passwords. Coordinate those changes with the database administrator and regenerate matching NATS configuration when changing broker credentials.
+
+### Moving an existing release to a separate gateway
+
+During maintenance, stop the previous API and worker and verify your backup. Run the preparation command above on a protected copy of the original credentials. Update the existing Secret with the new `bus_gateway` and matching `nats.conf`, retaining every other key. Increase `secretRevision` and update the HTTPS settings above. Keep the settings PVC. The API mounts its access directory and the gateway mounts the connector directories. With ReadWriteOnce storage both pods must fit on the same node. Check that NATS restarted and the worker and gateway are ready before resuming use.
 
 ## Usage settings
 

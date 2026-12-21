@@ -17,6 +17,6 @@ try:
         parser.error("Invalid port")
 except ValueError:
     parser.error("Invalid port")
-manifest = json.loads((Path(__file__).resolve().parents[1] / "console/slack-manifest.json").read_text())
+manifest = json.loads((Path(__file__).resolve().parents[1] / "gateway/slack-manifest.json").read_text())
 manifest["oauth_config"]["redirect_urls"] = [origin.scheme + "://" + origin.netloc + "/oauth/slack/callback"]
 print(json.dumps(manifest, indent=2))

@@ -82,7 +82,10 @@ func TestCommands(t *testing.T) {
 		{"worker --inference-max-concurrent 33", "between", true},
 		{"agent --inference-max-concurrent 0", "between", true},
 		{"agent --inference-max-concurrent 1 --nats-url nats://test", "bus_agent", true},
-		{"api --mcp-servers xyz", "MCP", true},
+		{"api --mcp-servers xyz", "unknown flag", true},
+		{"gateway --mcp-servers xyz", "MCP", true},
+		{"gateway --database-url xxx", "unknown flag", true},
+		{"gateway --nats-url nats://test", "bus_gateway", true},
 		{"verify-agent --nats-url nats://test", "bus_worker", true},
 		{"verify-tools --nats-url nats://test", "bus_worker", true},
 		{"migrate --database-url dbname=other", "assistant database", true},
@@ -154,13 +157,13 @@ func TestMeetEventConfiguration(t *testing.T) {
 	t.Setenv("WADDLEBY_MEET_EVENTS_TOPIC", "projects/example/topics/meet")
 	t.Setenv("WADDLEBY_MEET_EVENTS_SUBSCRIPTION", "projects/example/subscriptions/meet")
 	root := NewRootCmd()
-	api, _, err := root.Find([]string{"api"})
+	gateway, _, err := root.Find([]string{"gateway"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cfg apiConfig
-	api.RunE = func(c *cobra.Command, _ []string) error { return load(c, &cfg) }
-	if _, err := execute(t, root, "api"); err != nil || cfg.MeetEventsTopic != "projects/example/topics/meet" || cfg.MeetEventsSubscription != "projects/example/subscriptions/meet" {
+	var cfg gatewayConfig
+	gateway.RunE = func(c *cobra.Command, _ []string) error { return load(c, &cfg) }
+	if _, err := execute(t, root, "gateway"); err != nil || cfg.MeetEventsTopic != "projects/example/topics/meet" || cfg.MeetEventsSubscription != "projects/example/subscriptions/meet" {
 		t.Fatal("missing Meet transport configuration", err)
 	}
 }

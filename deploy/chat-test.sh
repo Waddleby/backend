@@ -25,7 +25,10 @@ python3 - "$tmp/private/apps.json" <<'PYTHON'
 import json, sys
 from pathlib import Path
 config = json.loads(Path(sys.argv[1]).read_text())
-assert list(config["services"]) == ["chat"]
+assert set(config["services"]) == {"chat", "gateway"}
+assert config["services"]["gateway"]["volumes"] == ["accounts_github:/var/lib/waddleby/settings/github"]
+assert config["services"]["chat"]["volumes"] == []
+assert config["services"]["chat"]["secrets"] == ["apns_key"]
 assert list(config["volumes"]) == ["accounts_github"]
 assert list(config["secrets"]) == ["apns_key"]
 assert config["services"]["chat"]["environment"]["WADDLEBY_APNS_TEAM"].startswith("${WADDLEBY_APNS_TEAM:")
@@ -36,6 +39,7 @@ secrets:
   nats_conf: {file: "${WADDLEBY_TEST_BUS}/nats.conf"}
   bus_connector_homeassistant: {file: "${WADDLEBY_TEST_BUS}/bus_connector_homeassistant"}
   bus_connector_demo: {file: "${WADDLEBY_TEST_BUS}/bus_connector_demo"}
+  bus_gateway: {file: "${WADDLEBY_TEST_BUS}/bus_gateway"}
   bus_api: {file: "${WADDLEBY_TEST_BUS}/bus_api"}
   bus_triage: {file: "${WADDLEBY_TEST_BUS}/bus_triage"}
   bus_worker: {file: "${WADDLEBY_TEST_BUS}/bus_worker"}
@@ -46,7 +50,7 @@ services:
     build: {context: ., target: database-test}
     networks: [db]
     environment: {WADDLEBY_TEST_DATABASE: disposable}
-    secrets: [chat_db, bus_triage, bus_agent, bus_worker, bus_api, bus_connector_demo, bus_connector_homeassistant]
+    secrets: [chat_db, bus_triage, bus_worker, bus_gateway, bus_agent, bus_api, bus_connector_demo, bus_connector_homeassistant]
   nats:
     image: docker.io/library/nats:alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
     networks: [db]

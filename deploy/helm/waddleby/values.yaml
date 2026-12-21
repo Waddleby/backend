@@ -64,7 +64,9 @@ network:
   dnsCIDR: ""
   # Public IPv4 TCP 443 only. Required for the selected remote model provider.
   agentHTTPS: true
-  # Enable for cloud integrations, voice, push or external MCP.
+  # Connector traffic and API traffic are independently opt-in.
+  gatewayHTTPS: false
+  # Enable for voice or push.
   apiHTTPS: false
   # Add any publicly numbered cluster, service, node or internal ranges here.
   excludeCIDRs: []
@@ -73,6 +75,9 @@ resources:
   api:
     requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}
+  gateway:
+    requests: {cpu: 100m, memory: 96Mi, ephemeral-storage: 64Mi}
+    limits: {cpu: "1", memory: 384Mi, ephemeral-storage: 256Mi}
   worker:
     requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}

@@ -70,13 +70,13 @@ Save COMPOSE_FILE in your private environment so subsequent commands select the 
 
 ## Deploy connectors
 
-The gateway runs in chat. For a manual installation, select all the apps you want together. For example, to enable Google and Slack, run
+The gateway runs as a private service. Keep the public callback URLs pointing to the API. For a manual installation, select all the apps you want together. For example, to enable Google and Slack, run
 
 ```sh
 python3 deploy/prepare.py --apps google slack
 ```
 
-This writes one `private/apps.json` with the selected mounts and environment references. Only chat receives them. Credentials stay in their original files or environment variables. Running setup again without `--apps` keeps the selection. Supplying `--apps` replaces the list, so include every app you want to keep. To disable all apps, remove `private/apps.json` from `COMPOSE_FILE`. Existing account volumes stay on disk.
+This writes one `private/apps.json` with the selected mounts and environment references. Connector settings go to `gateway`. Push and voice stay with `chat`. Credentials stay in their original files or environment variables. Running setup again without `--apps` keeps the selection. Supplying `--apps` replaces the list, so include every app you want to keep. To disable all apps, remove `private/apps.json` from `COMPOSE_FILE`. Existing account volumes stay on disk.
 
 Add `private/apps.json` once after the base file in your private `.env`. Keep other overlays and place Caddy last. For this example, set the Slack credentials alongside the following values.
 
@@ -105,8 +105,8 @@ WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 **Account risk.** Discord [prohibits personal account automation](https://support.discord.com/hc/en-us/articles/115002192352-Automated-User-Accounts-Self-Bots) and may terminate accounts. QR sign-in grants a full session. Only enable this connector on a host the owner controls.
 
 - **Generated installation.** Choose Discord under Tools and regenerate the complete bundle. The generated Compose file already includes the switch and volume. Keep the same Compose project name when updating.
-- **Source installation.** Include `discord` in the [app selection](#deploy-connectors). Follow [first install](#first-install) or, on an existing server, run `docker compose config --quiet` and `docker compose up -d --build --wait chat`.
-- **Verification.** Only `chat` should have `WADDLEBY_CONNECTIONS_DISCORD=true` and mount `accounts_discord` at `/var/lib/waddleby/settings/discord`. Discord needs outbound HTTPS and WebSocket access. There’s no extra container, public callback, bot token or application ID. The switch makes Discord available in Settings. It does not sign in an account.
+- **Source installation.** Include `discord` in the [app selection](#deploy-connectors). Follow [first install](#first-install) or, on an existing server, run `docker compose config --quiet` and `docker compose up -d --build --wait gateway`.
+- **Verification.** Only `gateway` should have `WADDLEBY_CONNECTIONS_DISCORD=true` and mount `accounts_discord` at `/var/lib/waddleby/settings/discord`. Discord needs outbound HTTPS and WebSocket access. There’s no extra container, public callback, bot token or application ID. The switch makes Discord available in Settings. It does not sign in an account.
 - **Storage and removal.** Protect this volume and backups as credentials. They can contain full personal sessions. Sign out each profile before removing Discord from the list. Removing a mount does not erase the volume or invalidate a Discord session. Review active devices in Discord if access is in doubt.
 
 ### Google Contacts and identity links
@@ -143,7 +143,7 @@ For each service that needs editing, add its scope without `.readonly`, then ena
 4. Set `WADDLEBY_GOOGLE_REDIRECT_URI` to that exact callback and optionally `WADDLEBY_GOOGLE_OAUTH_FILE` to a different host path. Persist the environment and include `google` in the [app selection](#deploy-connectors). Validate with `docker compose config --quiet`, then `docker compose up -d --build --wait`.
 5. Open settings from the registered origin. Choose **Connectors → Add → Connect account** and select Gmail, Google Calendar, Google Contacts, Google Tasks, Google Docs, Google Sheets, Google Slides, Google Meet or Google Drive. Enter a label and sign in. Allow offline access. Refresh the original tab. Repeat with a different label for each additional account. Testing grants can expire after seven days. Check permissions after reconnecting.
 
-The downloaded file must contain a `web` entry and the exact callback in `redirect_uris`. After editing the callback in Google Cloud, download a new export and recreate chat. Each grant is stored in `accounts_google`. For the generated stack, select Google Workspace, prepare `private/google_oauth.json` and run the generated script. It supplies the redirect automatically. Never paste the export into the generator.
+The downloaded file must contain a `web` entry and the exact callback in `redirect_uris`. After editing the callback in Google Cloud, download a new export and recreate the gateway. Each grant is stored in `accounts_google`. For the generated stack, select Google Workspace, prepare `private/google_oauth.json` and run the generated script. It supplies the redirect automatically. Never paste the export into the generator.
 
 Check one read per service in chat. List Gmail labels, ask for tomorrow’s Calendar events and list recent Drive files. To disconnect, remove the account in web Settings. To revoke the grant with Google, review [third-party connections](https://myaccount.google.com/connections). Revoking shared access can affect other linked services.
 
@@ -165,7 +165,7 @@ Scheduled tasks require explicit account opt-in and can only call allowed reads.
 
 ### Gmail monitoring
 
-Keep **Search threads** set to **Always allow**, allow scheduled reads and enable automatic checks for each Gmail account. The worker uses the existing Google grant (`gmail.readonly` or `gmail.modify`) through the gateway. No Pub/Sub or new OAuth setup is needed. The Gmail REST API must be enabled. The first setup review may read up to ten inbox sender and subject headers from the preceding 48 hours for accounts with these three settings. This does not move the polling checkpoint.
+Keep **Search threads** set to **Always allow**, allow scheduled reads and enable automatic checks for each Gmail account. The worker requests a check through the gateway, which uses the existing Google grant (`gmail.readonly` or `gmail.modify`) through the gateway. No Pub/Sub or new OAuth setup is needed. The Gmail REST API must be enabled. The first setup review may read up to ten inbox sender and subject headers from the preceding 48 hours for accounts with these three settings. This does not move the polling checkpoint.
 
 The first check saves the mailbox history ID silently. Later checks read [Gmail history](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.history/list) for inbox additions and fetch only identifiers, labels and the From and Subject headers. Messages removed from the inbox before inspection are skipped. A page of messages and its checkpoint commit together. The worker reads up to three batches of ten per pass and resumes unfinished work a minute later. A failed read keeps the previous checkpoint. If Google expires it, the gateway captures a new baseline and rescans the inbox since the previous completed window with two minutes of overlap. Message IDs prevent repeat alerts. A provider outage, delayed indexing during recovery, or archiving before the check can still leave gaps.
 
