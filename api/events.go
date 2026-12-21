@@ -147,7 +147,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			if !valid(req.mutation()) {
 				return
 			}
-			frame, err = s.respond(ctx, req)
+			frame, err = s.respond(ctx, req, browser)
 			if err != nil {
 				return
 			}
