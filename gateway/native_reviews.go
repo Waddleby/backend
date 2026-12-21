@@ -8,19 +8,19 @@ import (
 	"strings"
 	"time"
 
-	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/settings"
 )
 
 // This is the same finite queue web settings owns. Never copy provider results
 // or arguments into chat history or notifications.
-func (c *Service) ApprovalSummaries() []chat.ToolApproval {
+func (c *Service) ApprovalSummaries() []integration.ToolApproval {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.prune()
-	var out []chat.ToolApproval
+	var out []integration.ToolApproval
 	for _, v := range c.reviews {
-		if v.creating || !chat.ValidID(v.topic) {
+		if v.creating || !integration.ValidID(v.topic) {
 			continue
 		}
 		if v.State == "pending" {
@@ -30,7 +30,7 @@ func (c *Service) ApprovalSummaries() []chat.ToolApproval {
 		}
 		out = append(out, v.summary())
 	}
-	slices.SortFunc(out, func(a, b chat.ToolApproval) int {
+	slices.SortFunc(out, func(a, b integration.ToolApproval) int {
 		if delta := a.Expires.Compare(b.Expires); delta != 0 {
 			return delta
 		}
@@ -70,7 +70,7 @@ func (c *Service) nativeReview(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
-	if !chat.ValidID(in.ID) || !slices.Contains([]string{"inspect", "approve", "deny", "decide"}, in.Action) {
+	if !integration.ValidID(in.ID) || !slices.Contains([]string{"inspect", "approve", "deny", "decide"}, in.Action) {
 		w.WriteHeader(422)
 		return
 	}
@@ -122,7 +122,7 @@ func (c *Service) nativeReview(w http.ResponseWriter, r *http.Request) {
 	_ = json.MarshalWrite(w, map[string]string{"state": state})
 }
 
-func (v *review) summary() chat.ToolApproval {
+func (v *review) summary() integration.ToolApproval {
 	detail := ""
 	if len(v.Card.Fields) > 0 {
 		first := v.Card.Fields[0]
@@ -137,5 +137,5 @@ func (v *review) summary() chat.ToolApproval {
 	if state == "submitting" {
 		state = "running"
 	}
-	return chat.ToolApproval{ID: v.ID, Topic: v.topic, Origin: v.origin, Label: v.Label, Service: v.Provider, Title: v.Card.Title, Detail: detail, State: state, Expires: v.Expires.Truncate(time.Second)}
+	return integration.ToolApproval{ID: v.ID, Topic: v.topic, Origin: v.origin, Label: v.Label, Service: v.Provider, Title: v.Card.Title, Detail: detail, State: state, Expires: v.Expires.Truncate(time.Second)}
 }

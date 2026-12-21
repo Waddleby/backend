@@ -10,9 +10,9 @@ import (
 
 	"waddleby.local/waddleby/telemetry"
 
-	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
@@ -196,7 +196,7 @@ func (c *Service) executeDiscord(ctx context.Context, t target, p policy, q turn
 	return encode(map[string]string{"state": "sent"})
 }
 
-func (c *Service) discordSetup() (*chat.AppSetup, error) {
+func (c *Service) discordSetup() (*integration.AppSetup, error) {
 	dir := c.accountDir("discord")
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return nil, nil
@@ -206,13 +206,13 @@ func (c *Service) discordSetup() (*chat.AppSetup, error) {
 		return nil, err
 	}
 	form := discord.Form()
-	setup := &chat.AppSetup{Authorization: form.Authorization, Service: "discord", Title: form.Name, Symbol: form.Symbol, Warning: form.Warning, Description: form.Description}
+	setup := &integration.AppSetup{Authorization: form.Authorization, Service: "discord", Title: form.Name, Symbol: form.Symbol, Warning: form.Warning, Description: form.Description}
 	for _, e := range f.Entries {
 		prefs, _, err := discord.PreferencesFor(e.Values)
 		if err != nil {
 			return nil, err
 		}
-		setup.Profiles = append(setup.Profiles, chat.AppProfile{ID: e.ID, Label: e.Name, Summary: prefs.Summary(), Connected: c.discordOnline(e.ID)})
+		setup.Profiles = append(setup.Profiles, integration.AppProfile{ID: e.ID, Label: e.Name, Summary: prefs.Summary(), Connected: c.discordOnline(e.ID)})
 	}
 	return setup, nil
 }

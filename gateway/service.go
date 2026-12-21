@@ -20,8 +20,8 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/telemetry"
@@ -31,15 +31,15 @@ type Store interface {
 	WithdrawReports(context.Context, string) error
 	Exchange(context.Context, connector.Call) (connector.Result, error)
 	Webhook(context.Context, connector.Account, string, string, string, time.Time) error
-	PollStatuses(context.Context) (map[string]chat.PollStatus, error)
-	AccountSuggestions(context.Context) (map[string]chat.AccountHints, error)
+	PollStatuses(context.Context) (map[string]integration.PollStatus, error)
+	AccountSuggestions(context.Context) (map[string]integration.AccountHints, error)
 }
 
 type Service struct {
 	Metrics       *telemetry.Metrics
-	ReplacePeople func(context.Context, []chat.PersonAlias) error
+	ReplacePeople func(context.Context, []integration.PersonAlias) error
 	ReviewChanged func()
-	Resume        func(context.Context, string, string, []chat.ToolApproval) (bool, error)
+	Resume        func(context.Context, string, string, []integration.ToolApproval) (bool, error)
 	events        *meetEvents
 	people        recognition
 	discordLinks  map[string]*discordLink
@@ -105,10 +105,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 type group struct {
-	Hints   map[string]chat.AccountHints `json:"hints,omitempty"`
-	Rev     string                       `json:"rev"`
-	FormRev string                       `json:"formRev"`
-	Entries []settings.Values            `json:"entries"`
+	Hints   map[string]integration.AccountHints `json:"hints,omitempty"`
+	Rev     string                              `json:"rev"`
+	FormRev string                              `json:"formRev"`
+	Entries []settings.Values                   `json:"entries"`
 	settings.Live
 }
 type panel struct {
@@ -124,7 +124,7 @@ type change struct {
 	Entry       settings.Values `json:"entry"`
 }
 
-func (c *Service) snapshot(suggestions map[string]chat.AccountHints) (panel, error) {
+func (c *Service) snapshot(suggestions map[string]integration.AccountHints) (panel, error) {
 	var p panel
 	p.Groups = map[string]group{}
 	dirs, err := os.ReadDir(c.Root)
@@ -189,7 +189,7 @@ func (c *Service) snapshot(suggestions map[string]chat.AccountHints) (panel, err
 			}
 			if hints, ok := suggestions[entry.ID]; ok {
 				if g.Hints == nil {
-					g.Hints = map[string]chat.AccountHints{}
+					g.Hints = map[string]integration.AccountHints{}
 				}
 				if live.Ready[entry.ID] == "" {
 					hints.People = nil
@@ -262,7 +262,7 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = c.apply(r.Context(), in)
-	if errors.Is(err, settings.ErrConflict) || errors.Is(err, chat.ErrMemoryStale) || errors.Is(err, chat.ErrWorkChanged) || errors.Is(err, chat.ErrChanged) {
+	if errors.Is(err, settings.ErrConflict) {
 		w.WriteHeader(409)
 		return
 	}

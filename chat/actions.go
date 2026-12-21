@@ -13,11 +13,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/integration"
 )
 
 var (
 	ErrWorkInvalid = errors.New("invalid workspace command")
-	ErrWorkChanged = errors.New("workspace changed")
+	ErrWorkChanged = integration.ErrConflict
 	ErrWorkBusy    = errors.New("topic has unfinished work")
 )
 
@@ -56,8 +57,8 @@ type WorkChange struct {
 func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 	var c WorkChange
 	if json.Unmarshal(data, &c, json.RejectUnknownMembers(true)) != nil || c.RunID != "" && c.Action != "run_program" || c.Setup != nil && (c.Action != "set_identity" || c.Rev != 0 || c.Status != "custom") || c.Avatar != "" && (c.Action != "set_identity" || c.Rev != 0) ||
-		c.Attention != nil && c.Action != "set_attention" || (c.Area != "" || c.Responsibility != "") && c.Action != "topic_context" || c.Brief != nil && c.Action != "save_brief" && c.Action != "preview_brief" || c.Selections != nil && (c.Action != "answer" || len(c.Selections) == 0 || len(c.Selections) > 6) || !uuid.MatchString(c.CommandID) || !uuid.MatchString(c.ChatID) ||
-		(c.Scenario != nil && c.Action != "save_scenario") || (c.Expense != nil && c.Action != "save_cost" && c.Action != "set_people" && c.Action != "remove_cost") || (c.Limits != nil && c.Action != "set_constraints") || (c.Plan != nil && c.Action != "set_plan") || (c.Routine != nil && c.Action != "edit_watch") || (c.Link != nil && c.Action != "save_link") || (c.Digest != "" && (len(c.Digest) != 64 || c.Action != "confirm_write" && c.Action != "run_program")) || (c.Target != "" && !uuid.MatchString(c.Target)) || c.Rev < 0 || (c.Action != "edit_document" && c.Action != "preview_program" && len(c.Answer) > 4096) || strings.ContainsRune(c.Answer, 0) {
+		c.Attention != nil && c.Action != "set_attention" || (c.Area != "" || c.Responsibility != "") && c.Action != "topic_context" || c.Brief != nil && c.Action != "save_brief" && c.Action != "preview_brief" || c.Selections != nil && (c.Action != "answer" || len(c.Selections) == 0 || len(c.Selections) > 6) || !ValidID(c.CommandID) || !ValidID(c.ChatID) ||
+		(c.Scenario != nil && c.Action != "save_scenario") || (c.Expense != nil && c.Action != "save_cost" && c.Action != "set_people" && c.Action != "remove_cost") || (c.Limits != nil && c.Action != "set_constraints") || (c.Plan != nil && c.Action != "set_plan") || (c.Routine != nil && c.Action != "edit_watch") || (c.Link != nil && c.Action != "save_link") || (c.Digest != "" && (len(c.Digest) != 64 || c.Action != "confirm_write" && c.Action != "run_program")) || (c.Target != "" && !ValidID(c.Target)) || c.Rev < 0 || (c.Action != "edit_document" && c.Action != "preview_program" && len(c.Answer) > 4096) || strings.ContainsRune(c.Answer, 0) {
 		return Page{}, ErrWorkInvalid
 	}
 	p := Page{Mode: ProtocolMode, Messages: []Message{}}

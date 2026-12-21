@@ -1,18 +1,31 @@
 package telemetry
 
 import (
-	"github.com/jackc/pgx/v5/pgxpool"
+	"time"
+
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+// PoolStats is one consistent sample from the service's connection pool.
+type PoolStats interface {
+	AcquiredConns() int32
+	IdleConns() int32
+	TotalConns() int32
+	MaxConns() int32
+	AcquireCount() int64
+	EmptyAcquireCount() int64
+	CanceledAcquireCount() int64
+	EmptyAcquireWaitTime() time.Duration
+}
+
 type poolCollector struct {
-	pool                                                *pgxpool.Pool
+	sample                                              func() PoolStats
 	connections, acquisitions, waits, canceled, waiting *prometheus.Desc
 }
 
-func (m *Metrics) Database(pool *pgxpool.Pool) {
+func (m *Metrics) Database(sample func() PoolStats) {
 	m.registry.MustRegister(poolCollector{
-		pool:         pool,
+		sample:       sample,
 		connections:  prometheus.NewDesc("waddleby_db_connections", "PostgreSQL pool connections and capacity.", []string{"state"}, nil),
 		acquisitions: prometheus.NewDesc("waddleby_db_acquires_total", "Successful PostgreSQL acquisitions.", nil, nil),
 		waits:        prometheus.NewDesc("waddleby_db_waits_total", "Acquisitions that waited for availability.", nil, nil),
@@ -28,7 +41,7 @@ func (p poolCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- p.waiting
 }
 func (p poolCollector) Collect(ch chan<- prometheus.Metric) {
-	s := p.pool.Stat()
+	s := p.sample()
 	ch <- prometheus.MustNewConstMetric(p.connections, prometheus.GaugeValue, float64(s.AcquiredConns()), "acquired")
 	ch <- prometheus.MustNewConstMetric(p.connections, prometheus.GaugeValue, float64(s.IdleConns()), "idle")
 	ch <- prometheus.MustNewConstMetric(p.connections, prometheus.GaugeValue, float64(s.TotalConns()), "total")

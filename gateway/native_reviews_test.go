@@ -284,6 +284,9 @@ func TestRestoreAndEdit(t *testing.T) {
 	if err := c.record(t.Context(), "", &draft, &other); err != nil {
 		t.Fatal(err)
 	}
+	if err := worker.RecordReviews(t.Context(), "running", []chat.ReviewRecord{{ID: other.ID, State: "completed"}}); err != settings.ErrConflict {
+		t.Fatal("stale journal transition must report a conflict", err)
+	}
 	other.State = "running"
 	if err := c.record(t.Context(), "pending", &other); err != nil {
 		t.Fatal(err)

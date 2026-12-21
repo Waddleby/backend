@@ -98,7 +98,7 @@ func (c WorkChange) changeSkill(ctx context.Context, tx pgx.Tx) error {
 
 func readSkill(ctx context.Context, tx pgx.Tx, topic, attempt, id string) (turn.SnapshotPage, error) {
 	var out turn.SnapshotPage
-	if !uuid.MatchString(id) {
+	if !ValidID(id) {
 		return out, ErrWorkInvalid
 	}
 	var title, body string

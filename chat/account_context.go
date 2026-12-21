@@ -96,14 +96,6 @@ func workingWindow(now time.Time, events []appointment) *WorkPattern {
 	return result
 }
 
-// Suggest only owner signals bound to the currently linked principal. Never
-// promote an address or repository just because it appeared in inbound text.
-type AccountHints struct {
-	ReadAt   *time.Time `json:"readAt,omitempty"`
-	People   []string   `json:"people"`
-	Projects []string   `json:"projects"`
-}
-
 func (s *Store) AccountSuggestions(ctx context.Context) (map[string]AccountHints, error) {
 	rows, err := s.db.Query(ctx, `SELECT a.id,a.read_at,
  ARRAY(SELECT DISTINCT candidate FROM (

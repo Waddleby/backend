@@ -36,7 +36,7 @@ func TestDependencyBoundary(t *testing.T) {
 					graph[name] = fields[2:]
 				}
 			}
-			isolated := []string{"evals", "codex", "cmd/fixture-peer", "inference", "turn", "agenttools", "contracts"}
+			isolated := []string{"integration", "evals", "codex", "cmd/fixture-peer", "inference", "turn", "agenttools", "contracts"}
 			for _, name := range isolated {
 				deps, ok := graph[name]
 				if !ok {
@@ -51,6 +51,11 @@ func TestDependencyBoundary(t *testing.T) {
 					if !standard[dep] && !slices.Contains(isolated, strings.TrimPrefix(dep, module)) {
 						t.Errorf("%s depends on %s", name, dep)
 					}
+				}
+			}
+			for _, dep := range graph["gateway"] {
+				if dep == module+"chat" || dep == module+"content" || dep == module+"migrations" || strings.HasPrefix(dep, "github.com/jackc/pgx/") {
+					t.Errorf("gateway depends on %s, use shared integration records", dep)
 				}
 			}
 			for _, name := range []string{"api", "worker", "chat"} {

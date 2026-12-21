@@ -2,6 +2,7 @@ package bus
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -142,7 +143,13 @@ func TestGatewayBus(t *testing.T) {
 	started, canceled := make(chan struct{}), make(chan struct{})
 	controlReady, controlDone := make(chan struct{}), make(chan error, 1)
 	go func() {
-		controlDone <- gateway.ServeLane(ctx, Control, func(call context.Context, _ string, _ []byte) ([]byte, error) {
+		controlDone <- gateway.ServeLane(ctx, Control, func(call context.Context, op string, _ []byte) ([]byte, error) {
+			switch op {
+			case "stale":
+				return nil, chat.ErrWorkChanged
+			case "failure":
+				return nil, errors.New("internal diagnostic")
+			}
 			close(started)
 			<-call.Done()
 			close(canceled)
@@ -155,6 +162,11 @@ func TestGatewayBus(t *testing.T) {
 		t.Fatal(ctx.Err())
 	case err := <-controlDone:
 		t.Fatal(err)
+	}
+	for op, want := range map[string]error{"stale": chat.ErrWorkChanged, "failure": ErrUnavailable} {
+		if _, err := api.Call(ctx, Control, op, nil); !errors.Is(err, want) {
+			t.Fatalf("%s returned %v", op, err)
+		}
 	}
 	client, cancel := context.WithCancel(ctx)
 	defer cancel()

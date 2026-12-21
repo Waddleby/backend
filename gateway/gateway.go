@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
@@ -68,23 +68,23 @@ type review struct {
 	topic, rev, result string
 }
 type account struct {
-	MeetEvents      bool             `json:"meetEvents,omitzero"`
-	EventsAvailable bool             `json:"eventsAvailable,omitzero"`
-	Fixed           bool             `json:"fixed,omitzero"`
-	Hook            string           `json:"hook,omitempty"`
-	Signed          bool             `json:"signed,omitzero"`
-	Pending         bool             `json:"pending,omitzero"`
-	Notes           string           `json:"notes,omitempty"`
-	AccessIssue     string           `json:"accessIssue,omitempty"`
-	Status          *chat.PollStatus `json:"pollStatus,omitzero"`
-	FastUntil       time.Time        `json:"fastUntil,omitzero"`
-	ID              string           `json:"id"`
-	Name            string           `json:"name"`
-	Service         string           `json:"service"`
-	Rev             string           `json:"rev"`
-	Automation      bool             `json:"automation"`
-	Poll            bool             `json:"poll"`
-	Tools           []rule           `json:"tools"`
+	MeetEvents      bool                    `json:"meetEvents,omitzero"`
+	EventsAvailable bool                    `json:"eventsAvailable,omitzero"`
+	Fixed           bool                    `json:"fixed,omitzero"`
+	Hook            string                  `json:"hook,omitempty"`
+	Signed          bool                    `json:"signed,omitzero"`
+	Pending         bool                    `json:"pending,omitzero"`
+	Notes           string                  `json:"notes,omitempty"`
+	AccessIssue     string                  `json:"accessIssue,omitempty"`
+	Status          *integration.PollStatus `json:"pollStatus,omitzero"`
+	FastUntil       time.Time               `json:"fastUntil,omitzero"`
+	ID              string                  `json:"id"`
+	Name            string                  `json:"name"`
+	Service         string                  `json:"service"`
+	Rev             string                  `json:"rev"`
+	Automation      bool                    `json:"automation"`
+	Poll            bool                    `json:"poll"`
+	Tools           []rule                  `json:"tools"`
 }
 type gatewayEdit struct {
 	Decisions  []reviewChoice    `json:"decisions,omitempty"`
@@ -347,7 +347,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		c.mu.Unlock()
 		return "", errDenied
 	}
-	if scope.StepRevision != "" && (!c.validWorkflowSources(scope.Topic, scope.WorkflowSources) || workflowVersion(t, p) != scope.StepRevision || scope.Scheduled || !chat.ValidID(scope.Origin)) {
+	if scope.StepRevision != "" && (!c.validWorkflowSources(scope.Topic, scope.WorkflowSources) || workflowVersion(t, p) != scope.StepRevision || scope.Scheduled || !integration.ValidID(scope.Origin)) {
 		c.mu.Unlock()
 		return "", errDenied
 	}
@@ -439,10 +439,10 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			provider = "MCP"
 		}
 		origin := scope.Origin
-		if !chat.ValidID(origin) {
+		if !integration.ValidID(origin) {
 			origin = ""
 		}
-		v := &review{Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: chat.NewApprovalID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
+		v := &review{Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
 		if t.Service == "calendar" && !r.Read {
 			calendar, _ := args["calendarId"].(string)
 			event, _ := args["eventId"].(string)
@@ -838,17 +838,17 @@ func workflowVersion(t target, p policy) string {
 }
 
 // LinkedApps includes accounts even before polling is enabled.
-func (c *Service) LinkedApps() (*chat.AppCatalog, error) {
+func (c *Service) LinkedApps() (*integration.AppCatalog, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	targets, err := c.targets()
 	if err != nil {
 		return nil, err
 	}
-	catalog := &chat.AppCatalog{Settings: true}
+	catalog := &integration.AppCatalog{Settings: true}
 	if c.Providers["slack"] && c.slack != nil {
 		form := c.slackForm()
-		catalog.Setups = append(catalog.Setups, chat.AppSetup{Service: "slack", Authorization: form.Authorization, Title: form.Name, Description: form.Description, Symbol: form.Symbol})
+		catalog.Setups = append(catalog.Setups, integration.AppSetup{Service: "slack", Authorization: form.Authorization, Title: form.Name, Description: form.Description, Symbol: form.Symbol})
 	}
 	if c.Providers["discord"] {
 		setup, err := c.discordSetup()
@@ -871,7 +871,7 @@ func (c *Service) LinkedApps() (*chat.AppCatalog, error) {
 		if form.Symbol == "" {
 			form.Symbol = "square.grid.2x2"
 		}
-		app := chat.LinkedApp{Title: form.Name, Symbol: form.Symbol, Warning: form.Warning, Events: t.Entry.Events, ID: t.ID, Service: t.Service, Label: t.Name, Tools: len(p.Tools), Poll: p.Poll, Issue: c.accessIssues[t.binding()]}
+		app := integration.LinkedApp{Title: form.Name, Symbol: form.Symbol, Warning: form.Warning, Events: t.Entry.Events, ID: t.ID, Service: t.Service, Label: t.Name, Tools: len(p.Tools), Poll: p.Poll, Issue: c.accessIssues[t.binding()]}
 		if t.Service == "slack" && app.Events {
 			_, ok := permitted(t, p, turn.ToolQuery{Tool: "slack_read_channel"}, true)
 			app.Events = c.slack != nil && c.slack.appToken != "" && ok

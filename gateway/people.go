@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
@@ -473,7 +473,7 @@ func (c *Service) syncPeople(ctx context.Context) error {
 	if c.ReplacePeople == nil {
 		return nil
 	}
-	aliases := []chat.PersonAlias{}
+	aliases := []integration.PersonAlias{}
 	book, err := settings.Read[personBook](c.policyDir(), "people")
 	if err != nil {
 		return err
@@ -506,7 +506,7 @@ func (c *Service) syncPeople(ctx context.Context) error {
 		if dst.Service == "calendar" {
 			guest = digest(l.ID)
 		}
-		aliases = append(aliases, chat.PersonAlias{Guest: guest, Connector: dst.Entry.ID, Principal: "mcp:" + dst.Entry.GrantID, Reference: strings.ToLower(l.Key), Person: digest(l.BookBinding + "/" + l.Contact), Label: l.Name, Organization: l.Organization})
+		aliases = append(aliases, integration.PersonAlias{Guest: guest, Connector: dst.Entry.ID, Principal: "mcp:" + dst.Entry.GrantID, Reference: strings.ToLower(l.Key), Person: digest(l.BookBinding + "/" + l.Contact), Label: l.Name, Organization: l.Organization})
 	}
 	return c.ReplacePeople(ctx, aliases)
 }

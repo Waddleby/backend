@@ -78,7 +78,7 @@ func (cfg databaseConfig) open(ctx context.Context, login, role string) (*chat.S
 	}
 	closeServices := func() { pool.Close(); b.Close() }
 	b.Observe(telemetry.New(role, os.Stderr))
-	b.Metrics.Database(pool)
+	b.Metrics.Database(func() telemetry.PoolStats { return pool.Stat() })
 	s := chat.NewStore(pool, policy, b.Notify)
 	s.Metrics = b.Metrics
 	if err := s.Ready(ctx); err != nil {

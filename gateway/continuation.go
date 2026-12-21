@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -37,7 +37,7 @@ func (c *Service) returnReviews(ctx context.Context) {
 	}
 	c.mu.Lock()
 	c.prune()
-	batches := map[string][]chat.ToolApproval{}
+	batches := map[string][]integration.ToolApproval{}
 	waiting := map[string]bool{}
 	for _, v := range c.reviews {
 		if v.origin == "" || v.returned {
@@ -54,7 +54,7 @@ func (c *Service) returnReviews(ctx context.Context) {
 		if waiting[origin] {
 			continue
 		}
-		slices.SortFunc(batch, func(a, b chat.ToolApproval) int { return strings.Compare(a.ID, b.ID) })
+		slices.SortFunc(batch, func(a, b integration.ToolApproval) int { return strings.Compare(a.ID, b.ID) })
 		done, err := c.Resume(ctx, batch[0].Topic, origin, batch)
 		if err != nil && ctx.Err() == nil {
 			c.Metrics.Transport("resume")

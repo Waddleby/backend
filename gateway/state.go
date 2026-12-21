@@ -3,11 +3,13 @@ package gateway
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"time"
 
 	"waddleby.local/waddleby/bus"
-	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -17,8 +19,8 @@ type Persistence interface {
 	Store
 	reviewJournal
 	meetQueue
-	ReplacePeople(context.Context, []chat.PersonAlias) error
-	ContinueReviews(context.Context, string, string, []chat.ToolApproval) (bool, error)
+	ReplacePeople(context.Context, []integration.PersonAlias) error
+	ContinueReviews(context.Context, string, string, []integration.ToolApproval) (bool, error)
 }
 
 type transport interface {
@@ -33,11 +35,11 @@ type hook struct {
 }
 type reviewTransition struct {
 	From    string
-	Records []chat.ReviewRecord
+	Records []integration.ReviewRecord
 }
 type continuation struct {
 	Topic, Origin string
-	Items         []chat.ToolApproval
+	Items         []integration.ToolApproval
 }
 type meeting struct {
 	Account    turn.ToolAccount
@@ -49,7 +51,7 @@ type meeting struct {
 // match it against the current grant before showing any status.
 type pollStatus struct {
 	Principal string
-	Status    chat.PollStatus
+	Status    integration.PollStatus
 }
 
 func rpc[T any](ctx context.Context, b transport, lane bus.Lane, op string, input any, timeout time.Duration) (T, error) {
@@ -68,7 +70,11 @@ func rpc[T any](ctx context.Context, b transport, lane bus.Lane, op string, inpu
 	return out, err
 }
 func request[T any](ctx context.Context, w Worker, op string, input any) (T, error) {
-	return rpc[T](ctx, w.Bus, bus.State, op, input, 10*time.Second)
+	v, err := rpc[T](ctx, w.Bus, bus.State, op, input, 10*time.Second)
+	if errors.Is(err, integration.ErrConflict) {
+		return v, settings.ErrConflict
+	}
+	return v, err
 }
 func (w Worker) update(ctx context.Context, op string, input any) error {
 	_, err := request[struct{}](ctx, w, op, input)
@@ -83,33 +89,33 @@ func (w Worker) Webhook(ctx context.Context, a connector.Account, delivery, kind
 func (w Worker) WithdrawReports(ctx context.Context, id string) error {
 	return w.update(ctx, "withdraw", id)
 }
-func (w Worker) PollStatuses(ctx context.Context) (map[string]chat.PollStatus, error) {
+func (w Worker) PollStatuses(ctx context.Context) (map[string]integration.PollStatus, error) {
 	items, err := request[map[string]pollStatus](ctx, w, "polls", nil)
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[string]chat.PollStatus, len(items))
+	result := make(map[string]integration.PollStatus, len(items))
 	for id, v := range items {
 		v.Status.Principal = v.Principal
 		result[id] = v.Status
 	}
 	return result, nil
 }
-func (w Worker) AccountSuggestions(ctx context.Context) (map[string]chat.AccountHints, error) {
-	return request[map[string]chat.AccountHints](ctx, w, "hints", nil)
+func (w Worker) AccountSuggestions(ctx context.Context) (map[string]integration.AccountHints, error) {
+	return request[map[string]integration.AccountHints](ctx, w, "hints", nil)
 }
-func (w Worker) ReplacePeople(ctx context.Context, items []chat.PersonAlias) error {
+func (w Worker) ReplacePeople(ctx context.Context, items []integration.PersonAlias) error {
 	return w.update(ctx, "people", items)
 }
-func (w Worker) ContinueReviews(ctx context.Context, topic, origin string, items []chat.ToolApproval) (bool, error) {
+func (w Worker) ContinueReviews(ctx context.Context, topic, origin string, items []integration.ToolApproval) (bool, error) {
 	return request[bool](ctx, w, "continue", continuation{topic, origin, items})
 }
-func (w Worker) RecordReviews(ctx context.Context, from string, items []chat.ReviewRecord) error {
+func (w Worker) RecordReviews(ctx context.Context, from string, items []integration.ReviewRecord) error {
 	return w.update(ctx, "record", reviewTransition{from, items})
 }
 func (w Worker) ClearReviews(ctx context.Context) error { return w.update(ctx, "clear", nil) }
-func (w Worker) LoadReviews(ctx context.Context) ([]chat.ReviewRecord, error) {
-	return request[[]chat.ReviewRecord](ctx, w, "restore", nil)
+func (w Worker) LoadReviews(ctx context.Context) ([]integration.ReviewRecord, error) {
+	return request[[]integration.ReviewRecord](ctx, w, "restore", nil)
 }
 func (w Worker) MeetSpaces(ctx context.Context, a turn.ToolAccount) ([]string, error) {
 	return request[[]string](ctx, w, "spaces", a)
@@ -162,7 +168,7 @@ func StateHandler(s Persistence) bus.Handler {
 			}
 			err = s.WithdrawReports(ctx, id)
 		case "people":
-			var in []chat.PersonAlias
+			var in []integration.PersonAlias
 			if !decode(&in) {
 				return nil, errDenied
 			}

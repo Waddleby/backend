@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -209,7 +209,7 @@ func (c *Service) webhook(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "notion":
-		if !chat.ValidID(event.ID) || !chat.ValidID(event.Entity.ID) || event.Timestamp.Before(now.Add(-24*time.Hour)) || event.Timestamp.After(now.Add(5*time.Minute)) {
+		if !integration.ValidID(event.ID) || !integration.ValidID(event.Entity.ID) || event.Timestamp.Before(now.Add(-24*time.Hour)) || event.Timestamp.After(now.Add(5*time.Minute)) {
 			w.WriteHeader(400)
 			return
 		}

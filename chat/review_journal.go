@@ -2,17 +2,9 @@ package chat
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 )
-
-type ReviewRecord struct {
-	ID, State string
-	Origin    string `db:"-"`
-	Payload   []byte
-	Expires   time.Time
-}
 
 // Transition all selected IDs together, before any connector I/O.
 func (s *Store) RecordReviews(ctx context.Context, from string, rows []ReviewRecord) error {
