@@ -77,6 +77,7 @@ type Job struct {
 	owner                        string
 	research, noResearch         bool
 	retried                      bool
+	admissionExpired             bool
 	interactive                  bool
 	scheduled                    bool
 	check                        *assistantCheck
@@ -145,7 +146,8 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 		err := tx.QueryRow(ctx, `SELECT m.id::text,m.topic_id::text,coalesce(r.response_seq,e.seq),e.state,`+turnInput+`,
             COALESCE(e.claimed_at < now()-interval '3 minutes',false), t.is_chat,coalesce(task.id::text,''),
             (e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
-                (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,'')`+
+                (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,''),
+            e.busy_delay>0 AND e.run_started IS NOT NULL AND e.run_started<=now()-interval '15 minutes'`+
 			turnSource+` JOIN topics t ON t.id=m.topic_id
             WHERE e.state IN ('queued','running') AND (NOT $1 OR NOT e.voice_request) AND `+eligibleTurn+` AND (e.setup_role IS NULL OR NOT `+setupPending+`)
             AND (t.is_chat OR t.in_workspace)
@@ -161,7 +163,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
                   AND (NOT $1 OR e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
                        (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id)))))
             ORDER BY (e.state='running') DESC,9 DESC,coalesce(r.response_seq,e.seq) LIMIT 1`, interactiveOnly).
-			Scan(&j.id, &j.topic, &seq, &state, &text, &expired, &j.main, &j.task, &j.interactive, &j.lease, &j.callback, &j.retried, &j.setupRole)
+			Scan(&j.id, &j.topic, &seq, &state, &text, &expired, &j.main, &j.task, &j.interactive, &j.lease, &j.callback, &j.retried, &j.setupRole, &j.admissionExpired)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -276,7 +278,8 @@ func transition(ctx context.Context, tx pgx.Tx, id, from, to string) error {
         setup_example=CASE WHEN $3 IN ('queued','running') THEN setup_example END,
         claimed_at=CASE WHEN $3='running' THEN now() END,
         admit_after=NULL, busy_delay=CASE WHEN $3 IN ('completed','failed') THEN 0 ELSE busy_delay END,
-        run_started=CASE WHEN $3='running' THEN now() WHEN $3='queued' THEN NULL ELSE run_started END,
+        run_started=CASE WHEN $3='running' THEN coalesce(run_started,now())
+                         WHEN $3='queued' AND $2='failed' THEN NULL ELSE run_started END,
         run_finished=CASE WHEN $3 IN ('failed','completed') THEN clock_timestamp() END
         WHERE message_id=$1 AND state=$2`, id, from, to)
 	if err != nil {

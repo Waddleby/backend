@@ -380,7 +380,9 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
 	defer stop()
 	var err error
-	busy := errors.Is(runErr, turn.ErrBusy) && !j.scheduled
+	// Give a delayed turn one last chance. Only another explicit refusal
+	// ends the wait. A successful admission still runs to completion.
+	busy := errors.Is(runErr, turn.ErrBusy) && !j.scheduled && !j.admissionExpired
 	// A provider capacity refusal is confirmed before any model work.
 	// Reclaim from SQL so corrections and changes to memory are respected.
 	retry := j.retryOverload(runErr) && ctx.Err() == nil
@@ -453,6 +455,7 @@ func (j *Job) requeue(ctx context.Context, tx pgx.Tx, reason error) error {
 		delay = min(30, max(1, delay*2))
 	}
 	_, err := tx.Exec(ctx, `UPDATE chat_entries SET retried=retried OR $2, busy_delay=$3,
+ run_started=CASE WHEN $3::integer>0 THEN run_started END,
  admit_after=CASE WHEN $3::integer>0 THEN clock_timestamp()+make_interval(secs=>$3::integer) END
  WHERE message_id=$1`, j.id, errors.Is(reason, turn.ErrOverloaded), delay)
 	return err

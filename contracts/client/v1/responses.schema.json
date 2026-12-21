@@ -823,6 +823,7 @@
         "reads": {"format": "int64", "type": "integer"},
         "reason": {"type": "string"},
         "resource": {"type": "string"},
+        "retryAt": {"format": "date-time", "type": "string"},
         "revision": {"format": "int64", "type": "integer"},
         "role": {"type": "string"},
         "searches": {"format": "int64", "type": "integer"},
