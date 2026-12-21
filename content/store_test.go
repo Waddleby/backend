@@ -2,6 +2,7 @@ package content
 
 import (
 	"bytes"
+	"encoding/binary"
 	"os"
 	"testing"
 )
@@ -48,6 +49,35 @@ func TestImmutableOwnerFiles(t *testing.T) {
 			}
 			if _, err := kind.put(root, make([]byte, formats[kind].limit+1)); err == nil {
 				t.Fatal("oversize file")
+			}
+		})
+	}
+}
+
+func BenchmarkPublishDocument(b *testing.B) {
+	for _, test := range []struct {
+		name      string
+		duplicate bool
+	}{{"New", false}, {"Identical", true}} {
+		b.Run(test.name, func(b *testing.B) {
+			root, err := os.OpenRoot(b.TempDir())
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer closeRoot(root)
+			body := bytes.Repeat([]byte("A document line\n"), 4096)
+			if _, err := Document.put(root, body); err != nil {
+				b.Fatal(err)
+			}
+			var revision uint64
+			for b.Loop() {
+				if !test.duplicate {
+					revision++
+					binary.LittleEndian.PutUint64(body, revision)
+				}
+				if _, err := Document.put(root, body); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}
