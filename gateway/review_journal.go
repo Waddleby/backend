@@ -28,6 +28,7 @@ func (c *Service) RestoreReviews(ctx context.Context, journal reviewJournal) err
 	}
 	c.journal = journal
 	c.reviews = map[string]*review{}
+	c.incomplete = nil
 	for _, row := range rows {
 		var record storedReview
 		if err = json.Unmarshal(row.Payload, &record); err != nil {
@@ -37,6 +38,9 @@ func (c *Service) RestoreReviews(ctx context.Context, journal reviewJournal) err
 		v.sources = record.Sources
 		v.restored = row.State == "completed"
 		v.topic, v.origin, v.rev, v.etag = record.Topic, record.Origin, record.Revision, record.ETag
+		if row.Incomplete {
+			c.blockResume(v.origin)
+		}
 		v.ID, v.State, v.Expires = row.ID, row.State, row.Expires.UTC()
 		if v.State == "running" {
 			v.State = "unconfirmed"

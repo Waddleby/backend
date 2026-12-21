@@ -16,7 +16,7 @@ func (s *Store) RecordReviews(ctx context.Context, from string, rows []ReviewRec
 				}
 			}
 			if from == "" {
-				if _, err := tx.Exec(ctx, "INSERT INTO gateway_receipts VALUES($1,$2,$3,$4)", v.ID, v.State, v.Payload, v.Expires); err != nil {
+				if _, err := tx.Exec(ctx, "INSERT INTO gateway_receipts(id,state,payload,expires,origin) VALUES($1,$2,$3,$4,nullif($5,'')::uuid)", v.ID, v.State, v.Payload, v.Expires, v.Origin); err != nil {
 					return err
 				}
 			} else {
@@ -69,7 +69,9 @@ func (s *Store) ClearReviews(ctx context.Context) error {
 		}
 		// A claimed turn may not have settled yet. Keep only its outcome until
 		// its lease is resolved, then let the next cleanup consume it.
-		if _, err = tx.Exec(ctx, `DELETE FROM gateway_receipts r WHERE expires<=now() AND NOT EXISTS(
+		if _, err = tx.Exec(ctx, `DELETE FROM gateway_receipts r WHERE r.expires<=now()
+ AND NOT EXISTS(SELECT FROM gateway_receipts sibling WHERE sibling.origin=r.origin AND sibling.expires>now())
+ AND NOT EXISTS(
  SELECT FROM workflow_turns wt JOIN workflows w ON w.id=wt.workflow
  WHERE wt.review=r.id AND w.state='active' AND w.current_step=wt.step AND wt.outcome IS NULL AND NOT w.held)`); err != nil {
 			return false, err
@@ -82,7 +84,9 @@ func (s *Store) LoadReviews(ctx context.Context) ([]ReviewRecord, error) {
 	if err := s.ClearReviews(ctx); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, "SELECT id::text,state,payload,expires FROM gateway_receipts WHERE expires>now()")
+	rows, err := s.db.Query(ctx, `SELECT id::text,state,payload,expires,
+ r.origin IS NULL OR EXISTS(SELECT FROM gateway_receipts sibling WHERE sibling.origin=r.origin AND sibling.expires<=now())
+ FROM gateway_receipts r WHERE expires>now()`)
 	if err != nil {
 		return nil, err
 	}

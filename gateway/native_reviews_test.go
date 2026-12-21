@@ -150,6 +150,12 @@ func TestNativeReviews(t *testing.T) {
 	if _, err := c.Invoke(t.Context(), scope, q); err == nil {
 		t.Fatal("replayed after partial completion")
 	}
+	// The changed outcome expires before the completed sibling. The
+	// original group is still ineligible even though only success remains.
+	c.reviews[b].Expires = time.Now().Add(-time.Second)
+	if _, err := c.Invoke(t.Context(), resumed, read); err == nil {
+		t.Fatal("expired sibling restored a partial group's access")
+	}
 	scope.Resume = ""
 	c.Resume = nil
 	deny := ask("third")
@@ -318,6 +324,31 @@ func TestRestoreAndEdit(t *testing.T) {
 	}
 	if _, err = restored.reserve(t.Context(), draft.ID, []reviewChoice{{ID: draft.ID, Action: "approve"}}); err == nil {
 		t.Fatal("duplicate submit")
+	}
+}
+
+func TestRestoredReviewGroup(t *testing.T) {
+	c, _ := testServer(t)
+	journal := testJournal{}
+	worker := Worker{Bus: localCall{bus.State, StateHandler(journalStore{testJournal: journal})}}
+	if err := c.RestoreReviews(t.Context(), worker); err != nil {
+		t.Fatal(err)
+	}
+	item := review{ID: chat.NewApprovalID(), State: "completed", topic: chat.NewApprovalID(), origin: chat.NewApprovalID(), rev: "grant", Expires: time.Now().Add(time.Minute), Query: turn.ToolQuery{Account: "work", Tool: "change"}}
+	if err := c.record(t.Context(), "", &item); err != nil {
+		t.Fatal(err)
+	}
+	for _, incomplete := range []bool{false, true} {
+		row := journal[item.ID]
+		row.Incomplete = incomplete
+		journal[item.ID] = row
+		if err := c.RestoreReviews(t.Context(), worker); err != nil {
+			t.Fatal(err)
+		}
+		scope := turn.Scope{Topic: item.topic, Resume: item.origin}
+		if c.resumeAllowed(scope, turn.ToolQuery{Account: "work", Tool: "list"}, rule{Read: true}, item.rev) == incomplete {
+			t.Fatal("incorrect restored access", incomplete)
+		}
 	}
 }
 

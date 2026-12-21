@@ -56,10 +56,32 @@ func TestExpiredWorkflowDatabase(t *testing.T) {
 			t.Fatal("missing or repeated return", tc.state, n)
 		}
 	}
-	if _, e := db.Exec(ctx, "INSERT INTO gateway_receipts VALUES($1,'pending','fresh',$2)", newID(), time.Now().Add(time.Hour)); e != nil {
+	// Keep a live sibling and an unrelated approval through two restarts.
+	// A pre-migration receipt cannot prove its group was complete.
+	legacy := newID()
+	if _, e := db.Exec(ctx, "INSERT INTO gateway_receipts(id,state,payload,expires) VALUES($1,'pending','fresh',$2)", legacy, time.Now().Add(time.Hour)); e != nil {
 		t.Fatal(e)
 	}
-	if rows, e := s.LoadReviews(ctx); e != nil || len(rows) != 1 {
-		t.Fatal("current review lost", e)
+	origin, stale, live, other := newID(), newID(), newID(), newID()
+	if _, err := db.Exec(ctx, `INSERT INTO gateway_receipts(id,state,payload,expires,origin) VALUES
+ ($1,'denied','expired',now()-interval '1 minute',$2),
+ ($3,'completed','active',now()+interval '1 minute',$2),
+ ($4,'completed','independent',now()+interval '1 minute',$5)`, stale, origin, live, other, newID()); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		rows, err := s.LoadReviews(ctx)
+		if err != nil || len(rows) != 3 {
+			t.Fatal("unexpected group after cleanup", err)
+		}
+		for _, r := range rows {
+			if r.Incomplete != (r.ID == live || r.ID == legacy) || r.ID == stale {
+				t.Fatal("lost or misapplied group expiry")
+			}
+		}
+	}
+	var size int
+	if err := db.QueryRow(ctx, "SELECT octet_length(payload) FROM gateway_receipts WHERE id=$1", stale).Scan(&size); err != nil || size != 0 {
+		t.Fatal("expired payload survived", err)
 	}
 }

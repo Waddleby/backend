@@ -20,6 +20,7 @@ import (
 )
 
 type gatewayState struct {
+	incomplete       map[string]bool
 	journal          reviewJournal
 	eventPreviews    map[eventKey]eventPreview
 	challengesByHook map[string]hookChallenge
@@ -175,12 +176,19 @@ func (c *Service) prune() {
 			delete(c.eventPreviews, k)
 		}
 	}
-	// Keep a denial in the group until its last sibling has settled. Never
-	// retain the provider result past its own expiry.
+	// Expiry must never turn a partial group into a successful one. Keep
+	// only a veto for as long as any sibling is still present.
+	live := map[string]bool{}
 	active := map[string]bool{}
 	for _, v := range c.reviews {
+		live[v.origin] = true
 		if v.State == "pending" || v.State == "running" || v.State == "submitting" {
 			active[v.origin] = true
+		}
+	}
+	for origin := range c.incomplete {
+		if !live[origin] {
+			delete(c.incomplete, origin)
 		}
 	}
 	for id, v := range c.reviews {
@@ -189,6 +197,7 @@ func (c *Service) prune() {
 		}
 		lostSource := v.State == "pending" && !c.validWorkflowSources(v.topic, v.sources)
 		if v.State != "running" && v.State != "submitting" && (lostSource || !time.Now().Before(v.Expires)) {
+			c.blockResume(v.origin)
 			if v.State == "pending" {
 				c.Metrics.Review("expired")
 			}

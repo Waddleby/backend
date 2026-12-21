@@ -67,10 +67,11 @@ type ToolApproval struct {
 }
 
 type ReviewRecord struct {
-	ID, State string
-	Origin    string `db:"-"`
-	Payload   []byte
-	Expires   time.Time
+	ID, State  string
+	Origin     string `db:"-"`
+	Payload    []byte
+	Expires    time.Time
+	Incomplete bool `json:"incomplete,omitzero"`
 }
 
 // Suggest only owner signals bound to the currently linked principal. Never
