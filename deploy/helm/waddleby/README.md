@@ -94,6 +94,19 @@ Enable `network.apiHTTPS` for cloud connectors, voice, push or public HTTPS MCP 
 
 Newlines in API key environment variables are significant. Use the exact values. Hosted triage and voice may incur provider charges. Bump `secretRevision` on rotation. Changing a Secret does not reset existing PostgreSQL login passwords. Coordinate those changes with the database administrator and regenerate matching NATS configuration when changing broker credentials.
 
+## Usage settings
+
+The API and worker use the same local day and limits. Set these in your private values file before installation or upgrade.
+
+| Setting | Default | Scope |
+| --- | --- | --- |
+| `usage.dailyAIRuns` | 8 | Scheduled AI work, from 0 to 1000. Zero pauses scheduled inference. |
+| `usage.dailyUpdates` | 3 | Discretionary immediate notifications, from 0 to 1000. |
+| `usage.connectorChecks` | true | Automatic connector wakes are uncapped when enabled. Set false to pause them. |
+| `usage.triageMonthlyTokens` | 50000000 | Token allowance for hosted screening, from 0 to 1000000000. Zero skips hosted scoring. |
+
+These settings do not cap foreground chat, all model usage or provider charges. Keep `triage: local` and `voice: false` unless you intend to use those services. See [operating checks](../../readiness.md).
+
 ## Maintenance and recovery
 
 1. Use the **currently installed** chart and values with `helm upgrade pip "$chart" -n waddleby -f my-values.yaml --set maintenance=true --wait`. Confirm application pods and any migration jobs have exited. This keeps both data services online.

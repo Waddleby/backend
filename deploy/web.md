@@ -14,14 +14,10 @@ WADDLEBY_HOST=pip.example.com
 Choose [certificate handling](#https-with-caddy) first. Add [Slack](slack.md) and [Google](#google-oauth) only after preparing their app credentials. Preserve the existing project name and other overlays on upgrades.
 
 ```sh
-python3 deploy/prepare.py
-docker compose config --quiet
-docker compose build
-docker compose up -d --wait nats agent
-docker compose exec agent codex login --device-auth
-docker compose up -d --wait
-docker compose ps
+python3 deploy/install.py
 ```
+
+The installer builds the source checkout or pulls images in a verified release. It prompts for Codex sign-in unless you specified `--skip-login` or selected the plan provider. For existing installations, follow the [upgrade procedure](releases.md#upgrade-and-rollback) and [diagnostics](readiness.md).
 
 Open your HTTPS address. On an unclaimed installation find the one-time password in the chat service console with `docker compose logs chat`. It expires after 30 minutes or a restart. Keep those logs private. Choose a different password of at least 8 characters. The server saves an Argon2id verifier in the web_access volume. One sign-in opens chat and Settings. Both use the same owner password, optional passkeys and in-memory browser session. The conversation inspector shows current tasks, scheduled work, media, documents and topic memory. Main Chat’s Memory tab holds global notes. Settings holds personal details, assistant behavior and activity. Topic search opens with Command-F or Control-F. Sessions expire after 30 idle minutes, on restart or when locked.
 

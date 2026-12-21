@@ -35,16 +35,12 @@ Waddleby serves one owner per installation. Start from source with Git, Python 3
 ```sh
 git clone https://github.com/Waddleby/backend.git
 cd backend
-python3 deploy/prepare.py
-docker compose config --quiet
-docker compose build
-docker compose up -d --wait nats agent
-docker compose exec agent codex login --device-auth
-docker compose up -d --wait
-docker compose logs chat
+python3 deploy/install.py
 ```
 
-Open [127.0.0.1:8080](http://127.0.0.1:8080). Use the temporary password from the chat logs and replace it within 30 minutes. Keep the logs private. You can start without connecting any apps.
+The installer checks the Compose settings, prepares local credentials, builds the services and prompts for Codex sign-in on the host. It stops if a database volume already exists. For an offline enrollment rehearsal use `--skip-login` and finish provider sign-in before using AI. See [diagnostics and recovery](deploy/readiness.md).
+
+Open [127.0.0.1:8080](http://127.0.0.1:8080). Read `docker compose logs chat` privately. Use the temporary password and replace it within 30 minutes. You can start without connecting any apps.
 
 - **Remote access** — follow the [HTTPS installation guide](deploy/web.md#first-install) before pairing devices. Keep the server on a trusted network.
 - **Optional apps** — [choose the apps together](deploy/web.md#deploy-connectors) and include `private/apps.json` once. See [migration from individual overlays](deploy/README.md#upgrading-an-existing-compose-installation).

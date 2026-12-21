@@ -27,14 +27,10 @@ Stop if verification fails. The signed checksum file covers both archives and al
 For a fresh installation on a single host, run these commands in the extracted directory. Keep this directory private. The default port binds to loopback. For HTTPS, configure the [Caddy overlay](web.md#https-with-caddy) in your private `.env` before starting. Use the bundled Compose files for this install. The website generator targets source builds.
 
 ```sh
-python3 deploy/prepare.py
-docker compose config --quiet
-docker compose pull
-docker compose up -d --no-build --wait nats agent
-docker compose exec agent codex login --device-auth
-docker compose up -d --no-build --wait
-docker compose ps
+python3 deploy/install.py
 ```
+
+The installer pulls the pinned images without a local build and prompts for Codex device sign-in. Use `python3 deploy/install.py --status` to check readiness afterward. Existing database volumes require the upgrade path below.
 
 Open http://127.0.0.1:8080 on the server, or your configured HTTPS address. Retrieve the temporary password privately with `docker compose logs chat`. Check that `/readyz` returns HTTP 204. Keep the original credentials, project name and overlays for upgrades.
 

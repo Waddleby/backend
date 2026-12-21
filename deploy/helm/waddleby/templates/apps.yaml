@@ -98,6 +98,9 @@ spec:
               value: "host={{ $name }}-postgres dbname=assistant connect_timeout=4 pool_max_conns=4 sslmode=disable"
             {{- if not $job }}
             - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
+            - {name: WADDLEBY_DAILY_AI_RUNS, value: {{ $v.usage.dailyAIRuns | quote }}}
+            - {name: WADDLEBY_DAILY_UPDATES, value: {{ $v.usage.dailyUpdates | quote }}}
+            - {name: WADDLEBY_DAILY_CONNECTOR_RUNS, value: {{ ternary "-1" "0" $v.usage.connectorChecks | quote }}}
             {{- end }}
             {{- end }}
             {{- if not $job }}
@@ -114,6 +117,7 @@ spec:
             - {name: WADDLEBY_PLAN_DIR, value: /home/waddleby/plan}
             - {name: WADDLEBY_PLAN_BACKGROUND, value: {{ $v.planBackground | quote }}}
             {{- else if eq $role "worker" }}
+            - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $v.usage.triageMonthlyTokens | int64 | quote }}}
             - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
             - {name: WADDLEBY_ADAPTIVE_ROUTING, value: {{ eq $v.provider "plan" | quote }}}
             {{- else if eq $role "triage" }}
