@@ -159,8 +159,15 @@ func checkRecovery(t *testing.T, ctx context.Context, s *Store, b *bus.Bus) {
 // Simulate losing the worker between a confirmed refusal and the SQL
 // transition. A second restart must not reset the retry allowance.
 func checkRefusalRecovery(t *testing.T, ctx context.Context, s *Store) {
+	for _, voice := range []bool{false, true} {
+		checkRecoveredRefusal(t, ctx, s, voice)
+	}
+}
+
+func checkRecoveredRefusal(t *testing.T, ctx context.Context, s *Store, voice bool) {
+	t.Helper()
 	id := newID()
-	if _, err := s.Send(ctx, Command{CommandID: id, Body: "Check my plans"}, ""); err != nil {
+	if _, err := s.Send(ctx, Command{CommandID: id, Body: "Check my plans", VoiceRequest: voice}, ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"queued", "failed"} {

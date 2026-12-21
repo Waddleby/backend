@@ -50,6 +50,27 @@ func TestReturnDatabase(t *testing.T) {
 	if !called {
 		t.Fatal("no continuation run")
 	}
+	// A recovered approval follow-up must leave subsequent input for its own turn.
+	origin := f.send("", "Check the outcome.")
+	f.complete(origin, "Waiting for review.")
+	item := ToolApproval{ID: newID(), Topic: main, Origin: origin.id, Title: "Update meeting", State: "completed"}
+	if done, err := s.ContinueReviews(ctx, main, origin.id, []ToolApproval{item}); err != nil || !done {
+		t.Fatal("missing follow-up", err)
+	}
+	resume, err := s.NextJob(ctx, false)
+	if err != nil || resume == nil || resume.resume != origin.id {
+		t.Fatal("follow-up claim", err)
+	}
+	later := newID()
+	if _, err := s.Send(ctx, Command{CommandID: later, Body: "A separate question"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	recoverFixture(t, ctx, s, resume, turn.Answer{Final: "The meeting was updated."})
+	separate, err := s.NextJob(ctx, true)
+	if err != nil || separate == nil || separate.id != later {
+		t.Fatal("follow-up consumed or blocked later input", err)
+	}
+	f.complete(separate, "Answered separately.")
 	record := ReviewRecord{ID: newID(), State: "pending", Payload: []byte("fixture"), Expires: time.Now().Add(time.Hour)}
 	if err := s.RecordReviews(ctx, "", []ReviewRecord{record}); err != nil {
 		t.Fatal(err)

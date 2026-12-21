@@ -30,6 +30,7 @@ type inputRevision struct {
 	Initial        []int64   `json:"initial,omitempty"`
 	Overflow       int64     `json:"overflow,omitempty"`
 	Interactive    bool      `json:"interactive,omitempty"`
+	NoTools        bool      `json:"noTools,omitempty"`
 	CheckBack      bool      `json:"checkBack,omitempty"`
 	Hash           string    `json:"hash"`
 }
@@ -150,6 +151,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 			r.Recall = s.recall(ctx, j, r.ID)
 		}
 		kind := j.kind(r)
+		rev.NoTools = !r.Tools && (kind == "chat" || kind == "task")
 		_, err = s.db.Exec(ctx, "INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,$3,$4,$5)", r.ID, j.id, kind, j.lease, rev)
 		if err != nil {
 			return turn.Answer{}, err

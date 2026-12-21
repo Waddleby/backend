@@ -148,7 +148,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 		err := tx.QueryRow(ctx, `SELECT m.id::text,m.topic_id::text,coalesce(r.response_seq,e.seq),e.state,`+turnInput+`,
             COALESCE(e.claimed_at < now()-interval '3 minutes',false), t.is_chat,coalesce(task.id::text,''),
             (e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
-                (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,''),e.voice_request`+
+                (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,'')`+
 			turnSource+` JOIN topics t ON t.id=m.topic_id
             WHERE e.state IN ('queued','running') AND (NOT $1 OR NOT e.voice_request) AND `+eligibleTurn+` AND (e.setup_role IS NULL OR NOT `+setupPending+`)
             AND (t.is_chat OR t.in_workspace)
@@ -164,7 +164,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
                   AND (NOT $1 OR e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
                        (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id)))))
             ORDER BY (e.state='running') DESC,9 DESC,coalesce(r.response_seq,e.seq) LIMIT 1`, interactiveOnly).
-			Scan(&j.id, &j.topic, &seq, &state, &text, &expired, &j.main, &j.task, &j.interactive, &j.lease, &j.callback, &j.retried, &j.setupRole, &j.voiceRequest)
+			Scan(&j.id, &j.topic, &seq, &state, &text, &expired, &j.main, &j.task, &j.interactive, &j.lease, &j.callback, &j.retried, &j.setupRole)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -186,19 +186,14 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 		if err := transition(ctx, tx, j.id, "queued", "running"); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `SELECT coalesce(max(origin::text),''),coalesce(max(depth),0) FROM review_returns WHERE message_id=$1`, j.id).Scan(&j.resume, &j.returnDepth); err != nil {
-			return err
-		}
 		j.noResearch = s.schedule.scheduleLimit == 0
 		j.zone = s.schedule.zone.String()
 		j.seq = seq
 		j.owner = text
 		j.asOf = s.schedule.now()
-		history, err := j.followupHistory(ctx, tx, text)
-		if err != nil {
+		if err := j.loadConversation(ctx, tx); err != nil {
 			return err
 		}
-		j.history = history
 		next = &j
 		changed = true
 		return nil
@@ -213,6 +208,20 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 		return s.dispatch(ctx, time.Now(), false)
 	}
 	return next, err
+}
+
+// Claims and recovery must reconstruct the same owner and continuation scope.
+// A voice request uses a background slot but remains an interactive owner turn.
+func (j *Job) loadConversation(ctx context.Context, tx pgx.Tx) error {
+	err := tx.QueryRow(ctx, `SELECT e.voice_request,coalesce(r.origin::text,''),coalesce(r.depth,0)
+ FROM chat_entries e LEFT JOIN review_returns r ON r.message_id=e.message_id
+ WHERE e.message_id=$1`, j.id).Scan(&j.voiceRequest, &j.resume, &j.returnDepth)
+	if err != nil {
+		return err
+	}
+	j.interactive = j.interactive || j.voiceRequest
+	j.history, err = j.followupHistory(ctx, tx, j.owner)
+	return err
 }
 
 // Select complete, explicitly model-enabled exchanges in owner submission order.
