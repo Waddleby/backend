@@ -449,7 +449,8 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 				}
 				if p.classifiesDay() {
 					state = "done"
-					return p.finishDay(ctx, batch, s.schedule.now().In(s.schedule.zone), a.Final)
+					result, e = p.finishDay(ctx, batch, s.schedule.now().In(s.schedule.zone), a.Final)
+					return e
 				}
 				state, result, e = j.briefResult(a.Final)
 			}

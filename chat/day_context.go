@@ -93,6 +93,14 @@ func (s *Store) assessDay(ctx context.Context, now time.Time) error {
 		if fixed || key == "" {
 			return false, nil
 		}
+		// An outage can hide the same evidence temporarily. Reuse only the
+		// validated mode for this exact date and digest until its job expires.
+		tag, err := tx.Exec(ctx, `UPDATE day_context d SET inferred=j.result,evidence=j.job_key,valid_until=now()+interval '6 minutes'
+          FROM agent_jobs j WHERE d.day=$1::text::date AND d.owner_mode IS NULL
+          AND j.job_key=$2 AND j.state='done' AND j.expires_at>now() AND j.result<>''`, date, key)
+		if err != nil || tag.RowsAffected() != 0 {
+			return false, err
+		}
 		var room bool
 		if err = tx.QueryRow(ctx, `SELECT count(*)<3 AND NOT coalesce(bool_or(job_key=$1),false) FROM agent_jobs WHERE job_key LIKE $2`, key, dayPrefix+date+":%").Scan(&room); err != nil || !room {
 			return false, err
@@ -150,23 +158,23 @@ func dayAnswer(raw string, refs []briefSource) (string, error) {
 	}
 	return answer.Mode, nil
 }
-func (p *privateJob) finishDay(ctx context.Context, tx pgx.Tx, now time.Time, raw string) error {
+func (p *privateJob) finishDay(ctx context.Context, tx pgx.Tx, now time.Time, raw string) (string, error) {
 	key, refs, err := dayEvidence(ctx, tx, now)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if key != p.key {
-		return ErrWorkChanged
+		return "", ErrWorkChanged
 	}
 	mode, err := dayAnswer(raw, refs)
 	if err != nil {
-		return err
+		return "", err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO day_context(day,inferred,evidence,valid_until)
         VALUES($1::text::date,$2,$3,now()+interval '6 minutes')
         ON CONFLICT(day) DO UPDATE SET inferred=excluded.inferred,evidence=excluded.evidence,valid_until=excluded.valid_until
         WHERE day_context.owner_mode IS NULL`, now.Format(time.DateOnly), mode, key)
-	return err
+	return mode, err
 }
 
 func (p *privateJob) classifiesDay() bool { return strings.HasPrefix(p.key, dayPrefix) }
