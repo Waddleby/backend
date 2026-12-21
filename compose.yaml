@@ -104,7 +104,6 @@ services:
       - content:/var/lib/waddleby/content
       - ./skills:/opt/waddleby/skills:ro
       - web_access:/var/lib/waddleby/settings/access
-      - web_mcp:/var/lib/waddleby/settings/mcp
     <<: *hard
     build:
       context: .
@@ -120,7 +119,6 @@ services:
     secrets: [chat_db, chat_token, bus_api]
     environment:
       WADDLEBY_WEB: "true"
-      WADDLEBY_MCP_SERVERS: ${WADDLEBY_MCP_SERVERS:-[]}
       WADDLEBY_NATS_URL: nats://nats:4222
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
       WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
@@ -129,6 +127,35 @@ services:
       WADDLEBY_DAILY_CONNECTOR_RUNS: ${WADDLEBY_DAILY_CONNECTOR_RUNS:--1}
     healthcheck:
       test: ["CMD", "/bin/waddleby", "probe"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 12s
+      timeout: 4s
+      retries: 3
+
+  gateway:
+    <<: *hard
+    build:
+      context: .
+      target: chat
+      args:
+        VERSION: ${WADDLEBY_VERSION:-dev}
+        COMMIT: ${WADDLEBY_COMMIT:-}
+        BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
+    command: [gateway]
+    depends_on:
+      worker: {condition: service_healthy}
+      nats: {condition: service_healthy}
+    networks: [provider, bus]
+    volumes:
+      - web_mcp:/var/lib/waddleby/settings/mcp
+    secrets: [bus_gateway]
+    environment:
+      WADDLEBY_MCP_SERVERS: ${WADDLEBY_MCP_SERVERS:-[]}
+      WADDLEBY_NATS_URL: nats://nats:4222
+      WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
+    healthcheck:
+      test: ["CMD", "/bin/waddleby", "probe", "--role", "gateway"]
       interval: 10s
       start_interval: 1s
       start_period: 12s
@@ -280,5 +307,6 @@ secrets:
   dump_db: {file: ./private/dump_db}
   nats_conf: {file: ./private/nats.conf}
   bus_api: {file: ./private/bus_api}
+  bus_gateway: {file: ./private/bus_gateway}
   bus_worker: {file: ./private/bus_worker}
   bus_agent: {file: ./private/bus_agent}

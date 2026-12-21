@@ -16,7 +16,7 @@ import (
 	"waddleby.local/waddleby/bus"
 	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/console"
-	"waddleby.local/waddleby/mcpclient"
+	"waddleby.local/waddleby/gateway"
 	"waddleby.local/waddleby/push"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/telemetry"
@@ -89,35 +89,22 @@ func (cfg databaseConfig) open(ctx context.Context, login, role string) (*chat.S
 }
 
 type apiConfig struct {
-	MetricsAddr            string          `mapstructure:"metrics-addr"`
-	WebOrigin              string          `mapstructure:"web-origin"`
-	Providers              map[string]bool `mapstructure:"connections"`
-	MCP                    string          `mapstructure:"mcp-servers"`
-	Web                    bool            `mapstructure:"web"`
-	MeetEventsTopic        string          `mapstructure:"meet-events-topic"`
-	MeetEventsSubscription string          `mapstructure:"meet-events-subscription"`
-	GoogleRedirect         string          `mapstructure:"google-redirect-uri"`
-	LiveVoice              bool            `mapstructure:"live-voice"`
-	Team                   string          `mapstructure:"apns-team"`
-	KeyID                  string          `mapstructure:"apns-key-id"`
-	Topic                  string          `mapstructure:"apns-topic"`
-	Sandbox                bool            `mapstructure:"apns-sandbox"`
-	Database               databaseConfig  `mapstructure:",squash"`
+	MetricsAddr string         `mapstructure:"metrics-addr"`
+	WebOrigin   string         `mapstructure:"web-origin"`
+	Web         bool           `mapstructure:"web"`
+	LiveVoice   bool           `mapstructure:"live-voice"`
+	Team        string         `mapstructure:"apns-team"`
+	KeyID       string         `mapstructure:"apns-key-id"`
+	Topic       string         `mapstructure:"apns-topic"`
+	Sandbox     bool           `mapstructure:"apns-sandbox"`
+	Database    databaseConfig `mapstructure:",squash"`
 }
 
 func apiCmd() *cobra.Command {
 	c := service("api", "Serve owner WebSocket and HTTP requests", runAPI)
 	databaseFlags(c)
-	c.Flags().String("mcp-servers", "[]", "Deployment MCP servers")
 	c.Flags().String("web-origin", "", "Trusted HTTPS origin for optional WebAuthn sign-in")
 	c.Flags().Bool("web", false, "Serve the owner setup console")
-	for _, id := range []string{"github", "linear", "notion", "homeassistant", "slack"} {
-		c.Flags().Bool("connections."+id, false, "Offer the official "+id+" MCP server")
-	}
-	c.Flags().Bool("connections.discord", false, "Offer the unofficial Discord connector in web settings (personal account risk)")
-	c.Flags().String("meet-events-topic", "", "Full Pub/Sub topic name for Meet transcript events")
-	c.Flags().String("meet-events-subscription", "", "Full pull subscription name for Meet transcript events")
-	c.Flags().String("google-redirect-uri", "", "Registered Google web redirect URI")
 	c.Flags().Bool("live-voice", false, "Enable GPT-Live calls with the WADDLEBY_LIVE_VOICE_API_KEY environment variable")
 	c.Flags().String("apns-team", "", "APNs team ID")
 	c.Flags().String("apns-key-id", "", "APNs signing key ID")
@@ -128,19 +115,6 @@ func apiCmd() *cobra.Command {
 
 func runAPI(ctx context.Context, cfg apiConfig) error {
 	conn := cfg.Database.Connection
-	servers, err := mcpclient.Parse(cfg.MCP)
-	if err != nil {
-		return startupError{err, "invalid MCP server configuration"}
-	}
-	tokens := make(map[string]string)
-	for _, s := range servers {
-		if s.Bearer {
-			tokens[s.Name], err = conn.secret("mcp_" + s.Name)
-			if err != nil {
-				return err
-			}
-		}
-	}
 	token, err := conn.secret("chat_token")
 	if err != nil {
 		return err
@@ -191,80 +165,20 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 		return b.IsConnected() && store.Ready(ctx) == nil
 	}))
 	if cfg.Web {
-		web := &console.Console{Metrics: b.Metrics, Zone: cfg.Database.Zone, Root: settings.Root, Store: store}
+		client := gateway.Client{Bus: b}
+		web := &console.Console{Integrations: client, Plan: b.Login, SkillsDir: "/opt/waddleby/skills", Zone: cfg.Database.Zone, Root: settings.Root, Store: store}
 		if err := web.OpenEnrollment(os.Stdout, cfg.WebOrigin); err != nil {
 			return startupError{err, "check enrollment settings and web origin"}
-		}
-		web.Providers = cfg.Providers
-		if cfg.Providers["slack"] {
-			if err := web.ConfigureSlack(os.Getenv("WADDLEBY_SLACK_CLIENT_ID"), os.Getenv("WADDLEBY_SLACK_CLIENT_SECRET"), os.Getenv("WADDLEBY_SLACK_APP_TOKEN"), os.Getenv("WADDLEBY_SLACK_REDIRECT_URI")); err != nil {
-				return startupError{err, "check Slack credentials and redirect URI"}
-			}
-		}
-		web.Plan = b.Login
-		if cfg.GoogleRedirect != "" {
-			raw, err := conn.secret("google_oauth")
-			if err != nil {
-				return err
-			}
-			web.Google, err = console.GoogleExport(raw, cfg.GoogleRedirect)
-			if err != nil {
-				return startupError{err, "check Google OAuth credentials and redirect URI"}
-			}
-		}
-		if cfg.MeetEventsTopic != "" || cfg.MeetEventsSubscription != "" {
-			key, err := conn.secret("google_pubsub")
-			if err != nil {
-				return err
-			}
-			if err = web.ConfigureMeetEvents(cfg.MeetEventsTopic, cfg.MeetEventsSubscription, key); err != nil {
-				return startupError{err, "check Google Meet event settings and Pub/Sub credentials"}
-			}
 		}
 		if err := web.LoadDevices(); err != nil {
 			return err
 		}
 		srv.Device = web.Device
 		srv.WebSession = web.WebSession
-		store.LinkedApps = web.LinkedApps
-		store.Approvals = web.ApprovalSummaries
-		store.DiscardReview = web.DiscardPendingReview
-		web.ReviewChanged = store.Invalidate
-		if err := web.RestoreReviews(ctx, store); err != nil {
-			return err
-		}
-		web.Resume = store.ContinueReviews
-		web.ReplacePeople = store.ReplacePeople
-		store.Gateway = web.Gateway
-		if err := web.PrepareGoogle(); err != nil {
-			return err
-		}
-		web.SkillsDir = "/opt/waddleby/skills"
-		web.Servers = servers
-		web.Tokens = tokens
-		if err := web.SyncPeople(ctx); err != nil {
-			return err
-		}
+		store.LinkedApps = client.Apps
+		store.Approvals = client.Approvals
+		store.DiscardReview = client.Discard
 		web.Mount(mux)
-		pushLoop := deliver
-		deliver = func(ctx context.Context) error {
-			group, scope := errgroup.WithContext(ctx)
-			if pushLoop != nil {
-				group.Go(func() error { return pushLoop(scope) })
-			}
-			if cfg.Providers["slack"] {
-				group.Go(func() error { return web.ServeSlack(scope) })
-			}
-			if cfg.Providers["discord"] {
-				group.Go(func() error { return web.RunDiscord(scope) })
-			}
-			if cfg.MeetEventsTopic != "" {
-				group.Go(func() error { return web.ServeMeetEvents(scope) })
-			}
-			group.Go(func() error { return web.ServeReviewReturns(scope) })
-			group.Go(func() error { return b.ServeGateway(scope, web.Gateway) })
-			return group.Wait()
-		}
 	}
 	mux.Handle("/", srv.Handler(token))
 	return serve(ctx, ":8080", b.Metrics.HTTP(mux), cfg.Database.Profile, cfg.MetricsAddr, b.Metrics.Handler(), deliver)
@@ -348,7 +262,9 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 		}
 		group.Go(recoverResults)
 		group.Go(func() error { return store.Triage(ctx) })
-		subscribed.Store(true)
+		group.Go(func() error {
+			return b.ServeLane(ctx, bus.State, gateway.StateHandler(store), func() { subscribed.Store(true) })
+		})
 		group.Go(func() error { return store.PollGateway(ctx) })
 		group.Go(func() error { return worker.Run(ctx, store, capacity, b.Turn, b.Preview, b.IsConnected) })
 		return group.Wait()

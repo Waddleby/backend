@@ -23,16 +23,17 @@ def exercise(directory, soak_minutes=0):
     def compose(*args):
         return run("docker", "compose", *args, capture_output=True).stdout.strip()
 
-    def request(path, payload=None):
+    def request(path, payload=None, *, session="", expected=200):
         address = compose("port", "chat", "8080")
         assert address.startswith("127.0.0.1:")
         conn = HTTPConnection(address, timeout=10)
         try:
             conn.request("GET" if payload is None else "POST", path,
                          json.dumps(payload) if payload is not None else None,
-                         {"Content-Type": "application/json", "X-Waddleby-Contract": "v1"})
+                         {"Content-Type": "application/json", "X-Waddleby-Contract": "v1",
+                          "Authorization": "Bearer " + session})
             response = conn.getresponse()
-            assert response.status == (204 if path == "/readyz" else 200), (path, response.status)
+            assert response.status == (204 if path == "/readyz" else expected), (path, response.status)
             if response.status == 200:
                 return json.load(response)
         finally:
@@ -58,7 +59,14 @@ def exercise(directory, soak_minutes=0):
         fixture["web"]["redirect_uris"].append("http://127.0.0.1:8080/oauth/google/callback")
         oauth.write_text(json.dumps(fixture))
         run(*install, "--check")
-        del env["COMPOSE_FILE"]
+        config = json.loads(compose("config", "--format", "json"))
+        gateway = config["services"]["gateway"]
+        assert {item["source"] for item in gateway["secrets"]} == {"bus_gateway", "google_oauth"}
+        assert not any(item["source"] == "google_oauth" for item in config["services"]["chat"]["secrets"])
+        assert "db" not in gateway["networks"] and not gateway.get("ports")
+        # The fictional account has no tool grants or automatic checks.
+        run(sys.executable, "deploy/prepare.py", "--apps", "github")
+        compose("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "90", "gateway")
         request("/readyz")
         login = "/v1/settings/login"
         assert request(login)["create"]
@@ -66,12 +74,27 @@ def exercise(directory, soak_minutes=0):
         code = re.search(r"one-time password .*?: (\S+)", compose("logs", "--no-color", "chat"))
         assert code, "Fresh host did not offer enrollment"
         password = secrets.token_urlsafe(24)
-        assert request(login, {"bootstrap": code[1], "password": password})["session"]
+        session = request(login, {"bootstrap": code[1], "password": password})["session"]
+        settings = "/v1/settings"
+        request(settings + "/gateway", expected=401)
+        group = request(settings, session=session)["groups"]["github"]
+        request(settings, dict(service="github", rev=group["rev"], formRev=group["formRev"],
+                               entry=dict(name="Fixture", token=secrets.token_hex(32))), session=session, expected=204)
+        before = compose("ps", "-q", "gateway")
         compose("restart", "chat")
         compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "90")
         run(*install, "--status")
         assert not request(login)["create"]
-        assert request(login, {"password": password})["session"]
+        session = request(login, {"password": password})["session"]
+        assert before == compose("ps", "-q", "gateway")
+        assert request(settings, session=session)["groups"]["github"]["entries"][0]["name"] == "Fixture"
+        compose("stop", "gateway")
+        request("/readyz")
+        request(settings + "/gateway", session=session, expected=503)
+        compose("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "90", "gateway")
+        request(settings + "/gateway", session=session)
+        assert request(settings, session=session)["groups"]["github"]["entries"][0]["name"] == "Fixture"
+        print("PASS independent API and gateway restarts, scoped credentials and account persistence")
         try:
             run(*install, "--skip-login", capture_output=True)
         except subprocess.CalledProcessError as error:
@@ -81,7 +104,7 @@ def exercise(directory, soak_minutes=0):
         print("PASS first sign-in, persisted owner, readiness and reinstall refusal")
         if soak_minutes:
             ids = compose("ps", "-q").splitlines()
-            assert len(ids) == 5
+            assert len(ids) == 6
             start = time.monotonic()
             for sample in range(4 * soak_minutes + 1):
                 time.sleep(max(0, start + 15 * sample - time.monotonic()))

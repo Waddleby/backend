@@ -2,6 +2,15 @@
 
 Use a dedicated directory and a unique Compose project per workspace. The default HTTP port binds to loopback. Use a private network and the [HTTPS setup](web.md#https-with-caddy) for another device. Run the commands below on the Docker host.
 
+## Upgrading from a combined API and gateway
+
+Use matching binaries and deployment files. The separate gateway requires a newer build than v0.1.0-beta.1. For Kubernetes follow the [chart upgrade guide](helm/waddleby/README.md). For Compose, keep the same project, private directory, volumes and app selection.
+
+1. Let in-flight actions finish. Stop application writers using the old Compose files and verify a [paired backup](content.md#paired-backup). Preserve `web_access`, `web_mcp` and all account volumes.
+2. Install the matching source or release files. Regenerate any downloaded Compose configuration. Run `python3 deploy/prepare.py` without `--apps` to retain selections, add `bus_gateway` and refresh the broker permissions. In custom overlays move connector variables, secrets and account mounts to `gateway`. Keep push, voice and device credentials on `chat`.
+3. Run `docker compose config --quiet`, then `docker compose up -d --wait --force-recreate nats` and `docker compose up -d --wait` (add `--build` for source). Keep the old combined service stopped throughout.
+4. Check `docker compose ps` and open Settings → Connectors. The API health check alone cannot tell you whether the gateway restored its journal. Verify any unconfirmed actions with the provider before retrying. Callback addresses and paired devices stay the same.
+
 ## First start
 
 Use Git, Python 3 and Docker with Compose v2.24.4 or newer for source builds. A verified release bundle needs Python and Docker only after download. The installer uses your current Docker context. Check it with `docker context show` before starting.
@@ -26,6 +35,7 @@ Run `python3 deploy/install.py --check` after preparation to validate the Compos
 | Existing database | Keep the project name and original secrets. Use the [upgrade and rollback procedure](releases.md#upgrade-and-rollback). Never use `down -v` to retry. |
 | Setup interrupted before sign-in | Run the device login command above. Resume a prepared fresh install with `docker compose up -d --no-build --wait`. |
 | Port occupied | Set a free `WADDLEBY_PORT` in the private `.env` for loopback access. Update local callback URLs as needed. |
+| Connector settings return 503 | Check gateway, worker and NATS health. Verify the gateway credential and broker permissions came from the same preparation run. |
 | Migration, worker or API unhealthy | Check `docker compose ps -a` and inspect logs for the failed service privately. Verify the database and content volume belong to the same backup. |
 | Browser cannot connect | Request `/readyz` at your configured origin. Expect HTTP 204. Check the proxy and certificate if the container is healthy. |
 | One-time password expired | Restart chat only on an unclaimed installation, then read `docker compose logs --since 2m chat` privately. A restart invalidates existing web sessions. |

@@ -74,9 +74,9 @@ The simulated week starts on 7 December 2026 UTC. Each morning produces a brief.
 
 ## Backend layout
 
-![Clients connect to the API and gateway. NATS connects the worker and agent. The API and worker share PostgreSQL and the content volume.](docs/images/architecture.svg)
+![Clients connect to the API. NATS links the API, worker, MCP gateway and agent. The API and worker share PostgreSQL and the content volume.](docs/images/architecture.svg)
 
-The API receives chat messages and checks permissions for connected accounts. The worker schedules and commits work. The agent receives selected context over NATS and calls the model provider. It has no direct mount of the owner’s files. [Trace a request from chat to an approved action](https://waddleby.app/docs/architecture/).
+The API authenticates devices and receives chat messages. The separate MCP gateway holds connector credentials, checks tool permissions and executes approved actions. The worker schedules and commits work. The agent receives selected context over NATS and calls the model provider. It has no direct mount of the owner’s files. [Trace a request from chat to an approved action](https://waddleby.app/docs/architecture/).
 
 The `waddleby` binary routes commands through Cobra. Each role decodes its own Viper configuration. Command flags take precedence over `WADDLEBY_*` environment variables, followed by the optional `--config` file and defaults. Run `waddleby worker --help` for the current worker settings.
 
@@ -91,7 +91,8 @@ The `waddleby` binary routes commands through Cobra. Each role decodes its own V
 | `inference`, `agenttools` and `mcpclient` | Interactive Codex protocol, tool validation and permitted MCP reads |
 | `evals` | Synthetic cases, replay, live comparison and grading without an executor |
 | `triage` | [Routine batching and optional Decisions scoring](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
-| `console`, `connector` and `push` | MCP gateway, account-scoped observations and Apple notifications |
+| `console` and `push` | Web client, sign-in, device pairing and Apple notifications |
+| `gateway` and `connector` | Account permissions, approval checks, provider sessions, tools and events |
 | `telemetry` | Bounded operational metrics and structured logs |
 | `migrations` | Embedded schema, manifest verification and database provisioning |
 | `week`, `broker` and `codex` | Isolated supplier replay and fixture protocol |

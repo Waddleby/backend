@@ -202,7 +202,7 @@ func checkWorkflow(t *testing.T, f workspaceFixture) {
 	ctx, s := f.ctx, f.store
 	topic := newID()
 	f.do(WorkChange{Action: "create_topic", CommandID: topic, Title: "Lantern workshop"}, nil)
-	s.LinkedApps = func() (*AppCatalog, error) {
+	s.LinkedApps = func(context.Context) (*AppCatalog, error) {
 		return &AppCatalog{Items: []LinkedApp{
 			{ID: "docs", Title: "Docs", Label: "Office", Revision: "first", Actions: []string{"create_document", "read_document"}, Writes: []string{"create_document"}},
 			{ID: "calendar", Title: "Calendar", Label: "Office", Revision: "second", Actions: []string{"create_event"}, Writes: []string{"create_event"}},

@@ -24,9 +24,9 @@ import (
 
 type Store struct {
 	Metrics        *telemetry.Metrics
-	DiscardReview  func(string)
-	Approvals      func() []ToolApproval
-	LinkedApps     func() (*AppCatalog, error)
+	DiscardReview  func(context.Context, string)
+	Approvals      func(context.Context) []ToolApproval
+	LinkedApps     func(context.Context) (*AppCatalog, error)
 	Gateway        turn.Gateway
 	nextCollection atomic.Int64
 	bookings       string

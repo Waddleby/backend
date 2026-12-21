@@ -24,7 +24,7 @@ func scrape(t *testing.T, h http.Handler) string {
 
 func TestBoundedGatewaySignals(t *testing.T) {
 	var log bytes.Buffer
-	m := New("api", &log)
+	m := New("gateway", &log)
 	h := m.Handler()
 	timer := m.Request("call_mcp_tool")
 	if !strings.Contains(scrape(t, h), `waddleby_gateway_in_flight{operation="call"} 1`) {
@@ -62,7 +62,7 @@ func TestBoundedGatewaySignals(t *testing.T) {
 	}
 	for _, line := range lines {
 		var entry map[string]any
-		if json.Unmarshal([]byte(line), &entry) != nil || entry["component"] != "gateway" || entry["service"] != "api" {
+		if json.Unmarshal([]byte(line), &entry) != nil || entry["component"] != "gateway" || entry["service"] != "gateway" {
 			t.Fatal("invalid log entry")
 		}
 	}
@@ -94,7 +94,7 @@ func TestConcurrentScrapes(t *testing.T) {
 	}
 }
 func BenchmarkObserveGateway(b *testing.B) {
-	m := New("api", io.Discard)
+	m := New("gateway", io.Discard)
 	for b.Loop() {
 		m.Request("call_mcp_tool").Finish("ok")
 	}

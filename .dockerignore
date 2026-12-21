@@ -46,7 +46,8 @@
 !console/web/*
 !console/web/icons/*.svg
 !api/samples/*.wav
-!console/slack-manifest.json
+!gateway/*.go
+!gateway/slack-manifest.json
 !telemetry/*.go
 !LICENSE
 !NOTICE

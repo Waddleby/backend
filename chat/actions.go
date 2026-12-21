@@ -72,7 +72,7 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 	var discarded string
 	var catalog *AppCatalog
 	if c.Action == "workflow" && (c.Status == "start" || c.Status == "accept") && s.LinkedApps != nil {
-		catalog, err = s.LinkedApps()
+		catalog, err = s.LinkedApps(ctx)
 		if err != nil {
 			return Page{}, err
 		}
@@ -223,7 +223,7 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 	}
 	if err == nil && changed {
 		if discarded != "" && s.DiscardReview != nil {
-			s.DiscardReview(discarded)
+			s.DiscardReview(ctx, discarded)
 		}
 		s.changes.notify()
 	}

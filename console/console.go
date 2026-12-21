@@ -10,73 +10,57 @@ import (
 	"time"
 
 	"embed"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
+
 	"slices"
 	"sync"
 
 	wa "github.com/go-webauthn/webauthn/webauthn"
 
-	"golang.org/x/oauth2"
 	"waddleby.local/waddleby/chat"
-	"waddleby.local/waddleby/connector"
-	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
-	"waddleby.local/waddleby/telemetry"
 )
 
 //go:embed web/*
 var assets embed.FS
 
 type Store interface {
-	WithdrawReports(context.Context, string) error
-	Exchange(context.Context, connector.Call) (connector.Result, error)
 	Hatched(context.Context) (bool, error)
 	SetupStage(context.Context) (string, error)
-	Webhook(context.Context, connector.Account, string, string, string, time.Time) error
-	PollStatuses(context.Context) (map[string]chat.PollStatus, error)
-	AccountSuggestions(context.Context) (map[string]chat.AccountHints, error)
 	WorkPattern(context.Context) (*chat.WorkPattern, error)
 	History(context.Context, chat.Window) (chat.Page, error)
 	ChangeWork(context.Context, []byte) (chat.Page, error)
 	ChangeMemory(context.Context, []byte) (chat.Page, error)
 }
-type Console struct {
-	Metrics       *telemetry.Metrics
-	ReplacePeople func(context.Context, []chat.PersonAlias) error
-	ReviewChanged func()
-	Resume        func(context.Context, string, string, []chat.ToolApproval) (bool, error)
-	events        *meetEvents
-	people        recognition
-	discordLinks  map[string]*discordLink
-	discordHost
-	slack     *slackApp
-	Plan      func(context.Context, string) string
-	planState string
-	SkillsDir string
-	Providers map[string]bool
-	Servers   []mcpclient.Server
-	Tokens    map[string]string
-	gatewayState
 
-	Zone        string
-	access      access
-	loginMu     sync.Mutex
-	Root        string
-	enrollment  string
-	enrollUntil time.Time
-	passkey     *wa.WebAuthn
-	origin      string
-	challenges  map[string]ceremony
-	Store       Store
-	Google      *oauth2.Config
-	mu          sync.Mutex
-	pending     map[string]flow
+// Integrations is available only after the API authenticates the owner or
+// device. OAuth callbacks and signed webhooks carry their own credentials.
+type Integrations interface {
+	http.Handler
+	Groups(context.Context) (jsontext.Value, error)
+	FirstReview(context.Context) (map[string]string, error)
+}
+
+type Console struct {
+	Integrations Integrations
+	Plan         func(context.Context, string) string
+	planState    string
+	SkillsDir    string
+	Zone         string
+	access       access
+	loginMu      sync.Mutex
+	Root         string
+	enrollment   string
+	enrollUntil  time.Time
+	passkey      *wa.WebAuthn
+	origin       string
+	challenges   map[string]ceremony
+	Store        Store
 }
 
 func (c *Console) Mount(mux *http.ServeMux) {
@@ -122,9 +106,6 @@ func (c *Console) Mount(mux *http.ServeMux) {
 	} {
 		mux.Handle(route.pattern, secure(route.handler))
 	}
-	mux.Handle("POST /v1/settings/review", secure(http.HandlerFunc(c.nativeReview)))
-	mux.Handle("POST /v1/settings/people", secure(http.HandlerFunc(c.peopleRoute)))
-	mux.Handle("POST /v1/settings/meet", secure(http.HandlerFunc(c.meetRoute)))
 	mux.Handle("GET /v1/settings/setup", secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !c.authorized(r, false) {
 			w.WriteHeader(401)
@@ -139,26 +120,63 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		}
 		_ = json.MarshalWrite(w, map[string]string{"stage": stage})
 	})))
-	mux.Handle("/v1/settings", secure(http.HandlerFunc(c.serve)))
-	mux.Handle("/v1/settings/discord/login", secure(http.HandlerFunc(c.discordLoginRoute)))
-	mux.Handle("POST /v1/hooks/{id}/{key}", secure(http.HandlerFunc(c.webhook)))
-	mux.Handle("/v1/settings/gateway", secure(http.HandlerFunc(c.gatewayRoute)))
 	mux.Handle("POST /v1/settings/passkey/{action}", secure(http.HandlerFunc(c.passkeys)))
 	mux.Handle("GET /v1/settings/plan", secure(http.HandlerFunc(c.planLogin)))
 	mux.Handle("POST /v1/settings/plan", secure(http.HandlerFunc(c.planLogin)))
 	mux.Handle("GET "+planCallback, secure(http.HandlerFunc(c.finishPlan)))
-	mux.Handle("GET /oauth/slack/callback", secure(http.HandlerFunc(c.callback)))
-	mux.Handle("GET /oauth/notion/callback", secure(http.HandlerFunc(c.callback)))
-	mux.Handle("GET /oauth/google/callback", secure(http.HandlerFunc(c.callback)))
+	mux.Handle("/v1/settings", secure(http.HandlerFunc(c.serve)))
+	for _, pattern := range []string{"POST /v1/settings/people", "/v1/settings/discord/login", "/v1/settings/gateway"} {
+		mux.Handle(pattern, secure(http.HandlerFunc(c.accountRoute)))
+	}
+	for _, pattern := range []string{"POST /v1/settings/review", "POST /v1/settings/meet"} {
+		mux.Handle(pattern, secure(http.HandlerFunc(c.deviceRoute)))
+	}
+	for _, pattern := range []string{"POST /v1/hooks/{id}/{key}", "GET /oauth/slack/callback", "GET /oauth/notion/callback", "GET /oauth/google/callback"} {
+		mux.Handle(pattern, secure(http.HandlerFunc(c.forward)))
+	}
 }
 
-type group struct {
-	Hints   map[string]chat.AccountHints `json:"hints,omitempty"`
-	Rev     string                       `json:"rev"`
-	FormRev string                       `json:"formRev"`
-	Entries []settings.Values            `json:"entries"`
-	settings.Live
+func (c *Console) forward(w http.ResponseWriter, r *http.Request) {
+	if c.Integrations == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	c.Integrations.ServeHTTP(w, r)
 }
+func (c *Console) accountRoute(w http.ResponseWriter, r *http.Request) {
+	if !c.authorized(r, false) {
+		w.WriteHeader(401)
+		return
+	}
+	c.forward(w, r)
+}
+func (c *Console) deviceRoute(w http.ResponseWriter, r *http.Request) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	revoked := c.Device(token)
+	if !ok || len(r.Header.Values("Authorization")) != 1 || revoked == nil {
+		w.WriteHeader(401)
+		return
+	}
+	if r.Header.Get("X-Waddleby-Contract") != "v1" {
+		if r.URL.Path == "/v1/settings/meet" {
+			w.WriteHeader(401)
+		} else {
+			w.WriteHeader(412)
+		}
+		return
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() {
+		select {
+		case <-revoked:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	c.forward(w, r.WithContext(ctx))
+}
+
 type panel struct {
 	Pattern     *chat.WorkPattern `json:"pattern,omitempty"`
 	Connections []chat.Connection `json:"connections"`
@@ -169,7 +187,7 @@ type panel struct {
 	Identity    chat.Identity     `json:"identity"`
 	Version     int64             `json:"version"`
 	Notes       []chat.Note       `json:"notes"`
-	Groups      map[string]group  `json:"groups"`
+	Groups      jsontext.Value    `json:"groups"`
 }
 type change struct {
 	Reauthorize bool             `json:"reauthorize,omitzero"`
@@ -178,10 +196,10 @@ type change struct {
 	Rev         string           `json:"rev"`
 	Remove      bool             `json:"remove"`
 	FormRev     string           `json:"formRev"`
-	bound       settings.Entry
-	Entry       settings.Values    `json:"entry"`
-	Identity    *chat.WorkChange   `json:"identity,omitzero"`
-	Memory      *chat.MemoryChange `json:"memory,omitzero"`
+
+	Entry    settings.Values    `json:"entry"`
+	Identity *chat.WorkChange   `json:"identity,omitzero"`
+	Memory   *chat.MemoryChange `json:"memory,omitzero"`
 }
 
 func (c *Console) snapshot(ctx context.Context) (panel, error) {
@@ -213,84 +231,7 @@ func (c *Console) snapshot(ctx context.Context) (panel, error) {
 			p.Notes = append(p.Notes, n)
 		}
 	}
-	suggestions, err := c.Store.AccountSuggestions(ctx)
-	if err != nil {
-		return p, err
-	}
-	p.Groups = map[string]group{}
-	dirs, err := os.ReadDir(c.Root)
-	if err != nil {
-		return p, err
-	}
-	for _, d := range dirs {
-		id := d.Name()
-		if !d.IsDir() || !connector.ValidName(id) || len(id) > 15 || id == "access" || id == "constructor" {
-			continue
-		}
-		dir := filepath.Join(c.Root, id)
-		definition := settings.Definition(id)
-		if id == "slack" {
-			definition = c.slackForm()
-		}
-		live := settings.Live{Form: definition}
-		switch id {
-		case "mcp":
-		case "homeassistant", "github", "linear", "notion", "slack", "discord":
-			if !c.Providers[id] || id == "slack" && c.slack == nil {
-				continue
-			}
-		case "google":
-			if c.Google != nil {
-				for _, service := range googleProducts {
-					f, err := settings.Read[settings.File](c.accountDir(service), "config")
-					if err != nil {
-						return p, err
-					}
-					form := settings.Definition(service)
-					g := group{Form: form, Rev: f.Rev, FormRev: form.Revision()}
-					for _, entry := range f.Entries {
-						g.Entries = append(g.Entries, settings.Public(form, entry))
-					}
-					p.Groups[service] = g
-				}
-			}
-			continue
-		case "voice", "decisions", "calendar", "gmail", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides":
-			continue
-		default:
-			var up bool
-			live, up = settings.Status(dir)
-			if !up || live.Form.Kind != "connector" || !live.Form.Valid() || live.Form.Authorization == "oauth" {
-				continue
-			}
-			live.Static = false
-		}
-		f, err := settings.Read[settings.File](dir, "config")
-		if err != nil {
-			return p, err
-		}
-		g := group{Live: live, Rev: f.Rev, FormRev: live.Form.Revision()}
-		for _, entry := range f.Entries {
-			g.Entries = append(g.Entries, settings.Public(live.Form, entry))
-			if id == "discord" && c.discordOnline(entry.ID) {
-				if g.Ready == nil {
-					g.Ready = map[string]string{}
-				}
-				g.Ready[entry.ID] = "connected"
-			}
-			if hints, ok := suggestions[entry.ID]; ok {
-				if g.Hints == nil {
-					g.Hints = map[string]chat.AccountHints{}
-				}
-				if live.Ready[entry.ID] == "" {
-					hints.People = nil
-					hints.Projects = nil
-				}
-				g.Hints[entry.ID] = hints
-			}
-		}
-		p.Groups[id] = g
-	}
+	p.Groups = jsontext.Value("{}")
 	return p, nil
 }
 func (c *Console) serve(w http.ResponseWriter, r *http.Request) {
@@ -310,15 +251,25 @@ func (c *Console) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(400)
 			return
 		}
+		if in.Identity == nil && in.Command == nil && in.Memory == nil {
+			r.Body = io.NopCloser(bytes.NewReader(b))
+			c.forward(w, r)
+			return
+		}
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	p, err := c.snapshot(r.Context())
 	if err != nil {
 		w.WriteHeader(503)
 		return
 	}
 	if r.Method == "GET" {
+		if c.Integrations != nil {
+			p.Groups, err = c.Integrations.Groups(r.Context())
+			if err != nil {
+				w.WriteHeader(503)
+				return
+			}
+		}
 		_ = json.MarshalWrite(w, p)
 		return
 	}
@@ -356,7 +307,11 @@ func (c *Console) serve(w http.ResponseWriter, r *http.Request) {
 		if setup := in.Identity.Setup; setup != nil {
 			// Capture the exact grants at confirmation. Linking another account
 			// later must never silently expand an already queued review.
-			setup.FirstDay, err = c.firstReview()
+			if c.Integrations == nil {
+				w.WriteHeader(503)
+				return
+			}
+			setup.FirstDay, err = c.Integrations.FirstReview(r.Context())
 			if err != nil {
 				w.WriteHeader(503)
 				return
@@ -368,50 +323,9 @@ func (c *Console) serve(w http.ResponseWriter, r *http.Request) {
 		b, _ := json.Marshal(in.Memory)
 		_, err = c.Store.ChangeMemory(r.Context(), b)
 	default:
-		g, ok := p.Groups[in.Service]
-		if !ok {
-			w.WriteHeader(404)
-			return
-		}
-		if in.Rev != g.Rev || in.FormRev != g.FormRev {
-			w.WriteHeader(409)
-			return
-		}
-		file, errRead := settings.Read[settings.File](c.accountDir(in.Service), "config")
-		if errRead != nil {
-			w.WriteHeader(503)
-			return
-		}
-		in.bound, err = settings.Bind(in.Service, g.Form, in.Entry, in.Remove, file.Entries)
-		if err != nil {
-			w.WriteHeader(422)
-			return
-		}
-		if g.Form.Authorization == "oauth" && !in.Remove {
-			// Editing labels, area and filters does not change the grant. Only
-			// permission changes or explicit reauthorization require a browser hop.
-			for _, prior := range file.Entries {
-				if prior.ID == in.bound.ID && prior.Write == in.bound.Write && prior.Filters == in.bound.Filters && prior.OtherContacts == in.bound.OtherContacts && prior.Directory == in.bound.Directory && !in.Reauthorize {
-					err = c.apply(r.Context(), in)
-					if err != nil {
-						w.WriteHeader(422)
-						return
-					}
-					w.WriteHeader(204)
-					return
-				}
-			}
-			switch in.Service {
-			case "slack":
-				c.beginSlack(w, r, in)
-			case "notion":
-				c.beginNotion(w, r, in)
-			default:
-				c.begin(w, r, in)
-			}
-			return
-		}
-		err = c.apply(r.Context(), in)
+		w.WriteHeader(404)
+		return
+
 	}
 	if errors.Is(err, settings.ErrConflict) || errors.Is(err, chat.ErrMemoryStale) || errors.Is(err, chat.ErrWorkChanged) || errors.Is(err, chat.ErrChanged) {
 		w.WriteHeader(409)
@@ -428,58 +342,4 @@ func permittedNote(p panel, n *chat.MemoryChange) bool {
 		return false
 	}
 	return n.Action == "add" || slices.ContainsFunc(p.Notes, func(x chat.Note) bool { return x.ID == n.ID && n.Category == x.Category })
-}
-func (c *Console) apply(ctx context.Context, in change) error {
-	dir := c.accountDir(in.Service)
-	f, err := settings.Read[settings.File](dir, "config")
-	if err != nil {
-		return err
-	}
-	if f.Rev != in.Rev {
-		return settings.ErrConflict
-	}
-	if in.Service == "slack" && !in.Remove {
-		if err = checkSlackAccount(&in.bound, f.Entries); err != nil {
-			return err
-		}
-	}
-	changedAccess := in.bound.ID != "" && (in.Remove || in.bound.Token != "" || in.Service == "discord" || in.Service == "slack" && !in.bound.Events)
-	if err = f.Edit(in.Service, in.bound, in.Remove); err != nil {
-		return err
-	}
-	if changedAccess && c.Store != nil {
-		if err := c.Store.WithdrawReports(ctx, in.bound.ID); err != nil {
-			return err
-		}
-	}
-	if err := settings.Save(dir, "config", f); err != nil {
-		return err
-	}
-	if changedAccess {
-		c.reviewChanged()
-		c.people = recognition{}
-		if links, e := settings.Read[personBook](c.policyDir(), "people"); e == nil {
-			n := len(links.Links)
-			belongs := func(key string) bool { return key == in.bound.ID || strings.HasPrefix(key, in.bound.ID+".") }
-			links.Links = slices.DeleteFunc(links.Links, func(l personLink) bool { return belongs(l.Book) || belongs(l.Account) })
-			if n != len(links.Links) {
-				links.Rev = digest(links.Rev + "-disconnect")
-				if e = settings.Save(c.policyDir(), "people", links); e != nil {
-					return e
-				}
-			}
-		}
-	}
-	if err := c.syncPeople(ctx); err != nil {
-		return err
-	}
-	if in.Service == "discord" {
-		c.detachDiscord(in.bound.ID)
-		if in.Remove {
-			c.removeDiscordProfileLocked(in.bound.ID)
-		} else {
-			c.resetDiscordProfileLocked(in.bound.ID)
-		}
-	}
-	return nil
 }

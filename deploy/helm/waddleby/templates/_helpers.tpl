@@ -51,6 +51,7 @@ securityContext:
 {{- if and $v.network.dnsCIDR (not (hasSuffix "/32" $v.network.dnsCIDR)) }}{{ fail "dnsCIDR must be a single IPv4 /32" }}{{ end -}}
 {{- $c := $v.connectors -}}
 {{- if and (or $c.meetTopic $c.meetSubscription) (not (and $c.googleRedirectURI $c.meetTopic $c.meetSubscription)) }}{{ fail "Meet requires Google OAuth, topic and subscription" }}{{ end -}}
-{{- if and (or $c.googleRedirectURI $c.slackRedirectURI $c.github $c.linear $c.notion $v.push.topic $v.voice) (not $v.network.apiHTTPS) }}{{ fail "selected integrations need network.apiHTTPS" }}{{ end -}}
+{{- if and (or $c.googleRedirectURI $c.slackRedirectURI $c.github $c.linear $c.notion) (not $v.network.gatewayHTTPS) }}{{ fail "selected integrations need network.gatewayHTTPS" }}{{ end -}}
+{{- if and (or $v.push.topic $v.voice) (not $v.network.apiHTTPS) }}{{ fail "voice and push need network.apiHTTPS" }}{{ end -}}
 {{- if and $v.push.topic (not (and $v.push.team $v.push.keyID)) }}{{ fail "push requires team and keyID" }}{{ end -}}
 {{- end -}}

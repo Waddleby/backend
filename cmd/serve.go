@@ -27,10 +27,10 @@ func probeCmd() *cobra.Command {
 				return err
 			}
 			switch cfg.Role {
-			case "api", "worker", "agent", "triage":
+			case "api", "gateway", "worker", "agent", "triage":
 				return probe(c.Context(), cfg.Role, http.DefaultClient)
 			default:
-				return errors.New("expected role api, worker, agent or triage")
+				return errors.New("expected role api, gateway, worker, agent or triage")
 			}
 		},
 	}

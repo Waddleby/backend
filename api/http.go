@@ -284,7 +284,8 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 func (s *Server) historyWithApprovals(ctx context.Context, w chat.Window) (chat.Page, error) {
 	page, err := s.store.History(ctx, w)
 	if err == nil && w.Workspace && s.store.Approvals != nil {
-		page.Approvals = append([]chat.ToolApproval{}, s.store.Approvals()...)
+		// An unavailable gateway has no snapshot. An empty list clears resolved reviews.
+		page.Approvals = s.store.Approvals(ctx)
 	}
 	return page, err
 }

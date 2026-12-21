@@ -135,7 +135,7 @@ Use a maintenance window. Update all backend roles together. Stop writes and tak
 Let active turns finish. Stop the services, refresh permissions and run the migration. The enable script recreates NATS with the new `waddleby.v1.infer.*` permissions and verifies a live reply before starting chat and the worker.
 
 ```sh
-docker compose stop chat worker agent
+docker compose stop chat gateway worker agent
 python3 deploy/prepare.py
 docker compose run --rm --build -T migrate
 ./deploy/enable-ai.sh
@@ -144,7 +144,7 @@ docker compose up -d --build --wait
 
 Keep the same project name and preserve all existing account volumes. Use the [current overlay instructions](web.md#deploy-connectors) for Slack, Google and Discord. All three run in chat. Keep Caddy last in the source file list. For generated deployments regenerate the complete bundle and use its setup script.
 
-The base file includes chat, worker, the agent and NATS. Remove the obsolete Codex overlay from older Compose file lists before upgrading. Check readiness before resuming traffic.
+The base file includes chat, gateway, worker, the agent and NATS. Remove the obsolete Codex overlay from older Compose file lists before upgrading. Check readiness before resuming traffic.
 
 Rollback requires the previous release, its configuration and the pre-upgrade backup restored into a fresh database. Never attach an older release to a newer schema.
 

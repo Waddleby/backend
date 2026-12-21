@@ -1,0 +1,932 @@
+package gateway
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/mcpclient"
+	"waddleby.local/waddleby/settings"
+	"waddleby.local/waddleby/turn"
+)
+
+type gatewayState struct {
+	journal          reviewJournal
+	eventPreviews    map[eventKey]eventPreview
+	challengesByHook map[string]hookChallenge
+	// Provider failures are transient and specific to an account grant.
+	accessIssues map[string]string
+	oauth        oauthCache
+	reviews      map[string]*review
+}
+type rule struct {
+	Locked string `json:"locked,omitempty"`
+	mcpclient.Tool
+	Mode string `json:"mode"`
+}
+type policy struct {
+	MeetEvents bool      `json:"meetEvents,omitzero"`
+	Hook       string    `json:"hook,omitempty"`
+	SigningKey string    `json:"signingKey,omitempty"`
+	NotesRev   string    `json:"notesRev,omitempty"`
+	Notes      string    `json:"notes,omitempty"`
+	FastUntil  time.Time `json:"fastUntil,omitzero"`
+	Binding    string    `json:"binding"`
+	Rev        string    `json:"rev"`
+	Tools      []rule    `json:"tools"`
+	Automation bool      `json:"automation"`
+	Poll       bool      `json:"poll"`
+}
+type review struct {
+	sources            map[string]string
+	restored           bool
+	Workflow           bool   `json:"workflow,omitzero"`
+	OriginID           string `json:"originId,omitempty"`
+	EditField          string `json:"editField,omitempty"`
+	returned           bool
+	etag               string
+	Card               connector.ApprovalCard `json:"card"`
+	Provider           string                 `json:"provider"`
+	origin             string
+	ID                 string         `json:"id"`
+	Label              string         `json:"label"`
+	Service            string         `json:"service"`
+	Query              turn.ToolQuery `json:"query"`
+	Expires            time.Time      `json:"expires"`
+	State              string         `json:"state"`
+	topic, rev, result string
+}
+type account struct {
+	MeetEvents      bool             `json:"meetEvents,omitzero"`
+	EventsAvailable bool             `json:"eventsAvailable,omitzero"`
+	Fixed           bool             `json:"fixed,omitzero"`
+	Hook            string           `json:"hook,omitempty"`
+	Signed          bool             `json:"signed,omitzero"`
+	Pending         bool             `json:"pending,omitzero"`
+	Notes           string           `json:"notes,omitempty"`
+	AccessIssue     string           `json:"accessIssue,omitempty"`
+	Status          *chat.PollStatus `json:"pollStatus,omitzero"`
+	FastUntil       time.Time        `json:"fastUntil,omitzero"`
+	ID              string           `json:"id"`
+	Name            string           `json:"name"`
+	Service         string           `json:"service"`
+	Rev             string           `json:"rev"`
+	Automation      bool             `json:"automation"`
+	Poll            bool             `json:"poll"`
+	Tools           []rule           `json:"tools"`
+}
+type gatewayEdit struct {
+	Decisions  []reviewChoice    `json:"decisions,omitempty"`
+	MeetEvents bool              `json:"meetEvents,omitzero"`
+	Webhook    *bool             `json:"webhook,omitzero"`
+	Secret     string            `json:"secret,omitempty"`
+	Notes      string            `json:"notes,omitempty"`
+	Fast       *bool             `json:"fast,omitzero"`
+	Action     string            `json:"action"`
+	ID         string            `json:"id"`
+	Rev        string            `json:"rev"`
+	Modes      map[string]string `json:"modes,omitempty"`
+	Automation bool              `json:"automation"`
+	Poll       bool              `json:"poll"`
+}
+
+var errDenied = errors.New("MCP operation unavailable")
+
+func (c *Service) policyDir() string { return filepath.Join(c.Root, "mcp") }
+func (c *Service) policy(t target) (policy, error) {
+	if t.Service == "discord" {
+		l := c.discordLinks[t.ID]
+		if l == nil || l.grant != t.Entry.GrantID {
+			return policy{}, errDenied
+		}
+		return l.policy(), nil
+	}
+	p, err := settings.Read[policy](c.policyDir(), "permissions-"+t.ID)
+	if err != nil {
+		return policy{}, err
+	}
+	if t.Service == "slack" {
+		if p.Rev != "" && p.Binding != t.binding() {
+			p = policy{Binding: t.binding(), Rev: "unconfigured-" + t.binding()[:16]}
+		}
+		return fixedPolicy(t, p, slackTools), nil
+	}
+	if googleService(t.Service) {
+		if p.Rev != "" && p.Binding != t.binding() {
+			return googlePolicy(t, policy{Binding: t.binding(), Rev: "unconfigured-" + t.binding()[:16]}), nil
+		}
+		return googlePolicy(t, p), nil
+	}
+	if p.Binding != t.binding() {
+		return policy{}, nil
+	}
+	return p, nil
+}
+func (c *Service) lookup(id string) (target, policy, error) {
+	targets, err := c.targets()
+	if err == nil {
+		for _, t := range targets {
+			if t.ID == id {
+				p, e := c.policy(t)
+				return t, p, e
+			}
+		}
+	}
+	return target{}, policy{}, errDenied
+}
+func (c *Service) current(t target, rev string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now, p, e := c.lookup(t.ID)
+	return e == nil && p.Rev == rev && now.binding() == t.binding()
+}
+func notesTool(name string) bool {
+	return name == "read_file_content" || name == "search_files" || name == "read_meet_transcript"
+}
+func permitted(t target, p policy, q turn.ToolQuery, auto bool) (rule, bool) {
+	for _, r := range p.Tools {
+		if r.Name != q.Tool || r.Locked != "" || t.restriction(r.Tool) != "" {
+			continue
+		}
+		if r.Mode == "ask" && !auto || r.Mode == "allow" && r.Read && t.read(r.Tool) && (!auto || p.Automation) {
+			return r, true
+		}
+	}
+	return rule{}, false
+}
+func encode(v any) (string, error) { data, err := json.Marshal(v); return string(data), err }
+func (c *Service) prune() {
+	if c.reviews == nil {
+		c.reviews = map[string]*review{}
+	}
+	for k, item := range c.eventPreviews {
+		if time.Now().After(item.until) {
+			delete(c.eventPreviews, k)
+		}
+	}
+	// Keep a denial in the group until its last sibling has settled. Never
+	// retain the provider result past its own expiry.
+	active := map[string]bool{}
+	for _, v := range c.reviews {
+		if v.State == "pending" || v.State == "running" || v.State == "submitting" {
+			active[v.origin] = true
+		}
+	}
+	for id, v := range c.reviews {
+		lostSource := v.State == "pending" && !c.validWorkflowSources(v.topic, v.sources)
+		if v.State != "running" && v.State != "submitting" && (lostSource || !time.Now().Before(v.Expires)) {
+			if v.State == "pending" {
+				c.Metrics.Review("expired")
+			}
+			if v.State == "pending" && v.origin != "" && c.Resume != nil {
+				v.State = "expired"
+				v.Expires = time.Now().UTC().Add(10 * time.Minute)
+				c.reviewChanged()
+			} else if v.origin != "" && !v.returned && active[v.origin] && c.Resume != nil {
+				v.result = ""
+				v.Expires = time.Now().UTC().Add(10 * time.Minute)
+			} else {
+				delete(c.reviews, id)
+			}
+		}
+	}
+}
+
+// Caller holds c.mu, just as for the regular scheduled catalog.
+func (c *Service) firstReview() (map[string]string, error) {
+	targets, err := c.targets()
+	if err != nil {
+		return nil, err
+	}
+	routes := make(map[string]string)
+	for _, t := range targets {
+		p, err := c.policy(t)
+		if err != nil {
+			return nil, err
+		}
+		if !p.Automation || p.Rev == "" || t.Service == "gmail" && !p.Poll {
+			continue
+		}
+		for _, r := range p.Tools {
+			if _, ok := permitted(t, p, turn.ToolQuery{Tool: r.Name}, true); ok {
+				routes[t.ID] = p.Rev
+				break
+			}
+		}
+	}
+	return routes, nil
+}
+
+func (c *Service) list(scope turn.Scope) (string, error) {
+	targets, err := c.targets()
+	if err != nil {
+		return "", err
+	}
+	var entries []turn.ToolAccount
+	for _, t := range targets {
+		p, err := c.policy(t)
+		if err != nil {
+			continue
+		}
+		if len(scope.Routes) > 0 && (p.Rev == "" || scope.Routes[t.ID] != p.Rev || (scope.Calendar != "" && t.ID == scope.Calendar)) {
+			continue
+		}
+		a := turn.ToolAccount{ID: t.ID, Name: t.Name, Service: t.Service, Poll: p.Poll}
+		a.Principal = t.Entry.GrantID
+		if !scope.Scheduled && scope.Topic != "" && scope.Resume == "" {
+			a.Revision = workflowVersion(t, p)
+		}
+		if scope.Scheduled && scope.Topic == "" {
+			a.Revision = p.Rev
+			if p.Notes != "" {
+				if _, drive, err := c.lookup(p.Notes); err == nil && drive.Rev == p.NotesRev {
+					a.Notes, a.NotesRev = p.Notes, p.NotesRev
+				}
+			}
+			a.FastUntil = p.FastUntil
+		}
+		for _, r := range p.Tools {
+			if scope.Resume != "" && !c.resumeAllowed(scope, turn.ToolQuery{Account: t.ID, Tool: r.Name}, r, p.Rev) {
+				continue
+			}
+			if scope.Calendar != "" && !notesTool(r.Name) {
+				continue
+			}
+			if _, ok := permitted(t, p, turn.ToolQuery{Tool: r.Name}, scope.Scheduled); ok {
+				if r.Mode == "ask" {
+					a.Review = append(a.Review, r.Name)
+				} else {
+					a.Read = append(a.Read, r.Name)
+				}
+			}
+		}
+		if len(a.Read)+len(a.Review) > 0 || !scope.Scheduled && scope.Resume == "" && a.Principal != "" {
+			entries = append(entries, a)
+		}
+	}
+	return encode(entries)
+}
+
+// Only the worker's scoped callback reaches this method. There is no model
+// operation for authorizing a call, configuring a destination or changing a rule.
+func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (_ string, callErr error) {
+	timer := c.Metrics.Request(q.Action)
+	var outcome string
+	defer func() {
+		if outcome == "" {
+			outcome = gatewayOutcome(ctx, callErr)
+		}
+		timer.Finish(outcome)
+	}()
+	c.mu.Lock()
+	c.prune()
+	if scope.Program && (!scope.Scheduled || scope.Topic == "" || scope.Calendar != "" || len(scope.Routes) == 0 || q.Action != "call_mcp_tool") {
+		c.mu.Unlock()
+		return "", errDenied
+	}
+	if len(scope.Routes) > 0 {
+		if !scope.Scheduled || scope.Topic == "" {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		if scope.Calendar != "" {
+			t, p, e := c.lookup(scope.Calendar)
+			if e != nil || t.Service != "calendar" || !p.Poll || p.Notes == "" || p.Rev != scope.Routes[t.ID] || p.NotesRev != scope.Routes[p.Notes] || q.Action != "list_mcp_tools" && (q.Account != p.Notes || !notesTool(q.Tool)) {
+				c.mu.Unlock()
+				return "", errDenied
+			}
+		}
+	}
+	if q.Action == "list_mcp_tools" {
+		defer c.mu.Unlock()
+		return c.list(scope)
+	}
+	if q.Action == "mcp_result" {
+		defer c.mu.Unlock()
+		if q.Tool == "" && scope.Topic != "" && !scope.Scheduled && scope.Resume == "" {
+			type summary struct{ ID, Account, Tool, State string }
+			var list []summary
+			lookup := c.linkLookup()
+			for _, v := range c.reviews {
+				if v.topic == scope.Topic {
+					_, p, err := lookup(v.Query.Account)
+					if err == nil && v.rev == p.Rev {
+						list = append(list, summary{v.ID, v.Query.Account, v.Query.Tool, v.State})
+					}
+				}
+			}
+			return encode(list)
+		}
+		v := c.reviews[q.Tool]
+		if scope.Scheduled || scope.Topic == "" || v == nil || v.topic != scope.Topic || scope.Resume != "" && v.origin != scope.Resume || scope.StepRevision != "" && (!v.Workflow || v.restored || v.State != "completed") {
+			return "", errDenied
+		}
+		owner, p, err := c.lookup(v.Query.Account)
+		if err != nil || v.rev != p.Rev {
+			return "", errDenied
+		}
+		return encode(map[string]string{"state": v.State, "result": c.recognize(scope, owner, p, v.Query, v.result)})
+	}
+	t, p, err := c.lookup(q.Account)
+	r, ok := permitted(t, p, q, scope.Scheduled)
+	if err != nil || !ok || len(scope.Routes) > 0 && (p.Rev == "" || scope.Routes[t.ID] != p.Rev) || scope.Scheduled && scope.Topic == "" && (!p.Poll || q.Tool != turn.PollTool(t.Service) || scope.PollRevision == "" || scope.PollRevision != p.Rev) {
+		c.mu.Unlock()
+		return "", errDenied
+	}
+	if scope.StepRevision != "" && (!c.validWorkflowSources(scope.Topic, scope.WorkflowSources) || workflowVersion(t, p) != scope.StepRevision || scope.Scheduled || !chat.ValidID(scope.Origin)) {
+		c.mu.Unlock()
+		return "", errDenied
+	}
+	if scope.Resume != "" && !c.resumeAllowed(scope, q, r, p.Rev) {
+		c.mu.Unlock()
+		return "", errDenied
+	}
+	welcome := !scope.Program && scope.Scheduled && scope.Topic != "" && len(scope.Routes) > 0 && scope.Calendar == ""
+	if q.Action == turn.WelcomeInbox || welcome && t.Service == "gmail" {
+		if q.Action != turn.WelcomeInbox || !welcome || !p.Poll || t.Service != "gmail" || q.Tool != "search_threads" || q.Arguments != "" {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		c.mu.Unlock()
+		result, err := c.execute(ctx, t, p, r, q)
+		if !c.current(t, p.Rev) {
+			return "", errDenied
+		}
+		return result, err
+	}
+	if q.Action == turn.GmailPoll || q.Action == turn.CalendarPoll {
+		if !scope.Scheduled || scope.Topic != "" || (q.Action == turn.GmailPoll && t.Service != "gmail") || (q.Action == turn.CalendarPoll && t.Service != "calendar") || !p.Poll || r.Mode != "allow" || len(q.Arguments) > 8192 {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		c.mu.Unlock()
+		result, err := c.execute(ctx, t, p, r, q)
+		if err != nil {
+			return "", err
+		}
+		if !c.current(t, p.Rev) {
+			return "", errDenied
+		}
+		return result, nil
+	}
+	if q.Action == "inspect_mcp_tool" {
+		c.mu.Unlock()
+		return encode(r)
+	}
+	var args map[string]any
+	if q.Action != "call_mcp_tool" || len(q.Arguments) > 8192 || json.Unmarshal([]byte(q.Arguments), &args) != nil || args == nil {
+		c.mu.Unlock()
+		return "", errDenied
+	}
+	if t.Service == "slack" {
+		if _, err := slackArgs(q.Tool, q.Arguments); err != nil {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+	}
+	if t.Service == "discord" && q.Tool == discord.SendTool {
+		if _, err := discord.Draft(c.discordLinks[t.ID].client.Account(), q.Arguments); err != nil {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+	}
+	if googleService(t.Service) {
+		if _, e := parseGoogle(t.Service, q.Tool, q.Arguments); e != nil {
+			c.mu.Unlock()
+			return "", errGoogleArguments
+		}
+	}
+	if r.Mode == "ask" || scope.StepRevision != "" {
+		defer c.mu.Unlock()
+		if scope.Topic == "" || len(c.reviews) >= 64 {
+			if len(c.reviews) >= 64 {
+				outcome = "full"
+			}
+			return "", errDenied
+		}
+		for _, v := range c.reviews {
+			if scope.StepRevision != "" && v.origin == scope.Origin {
+				if q == v.Query && v.State == "pending" {
+					outcome = "pending"
+					return pending(v)
+				}
+				return "", errDenied
+			}
+			if v.topic == scope.Topic && q == v.Query && v.rev == p.Rev && v.State == "pending" {
+				if scope.StepRevision != "" {
+					return "", errDenied
+				}
+				outcome = "pending"
+				return pending(v)
+			}
+		}
+		provider := settings.Definition(t.Service).Name
+		if provider == "" {
+			provider = "MCP"
+		}
+		origin := scope.Origin
+		if !chat.ValidID(origin) {
+			origin = ""
+		}
+		v := &review{Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: chat.NewApprovalID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
+		if t.Service == "calendar" && !r.Read {
+			calendar, _ := args["calendarId"].(string)
+			event, _ := args["eventId"].(string)
+			cached := c.eventPreviews[eventKey{t.ID, p.Rev, scope.Topic, calendarID(calendar), event}]
+			if time.Now().Before(cached.until) {
+				v.etag = cached.ETag
+			}
+		}
+		// Never offer a deadline beyond that of an input the step used.
+		for id := range v.sources {
+			if deadline := c.reviews[id].Expires; deadline.Before(v.Expires) {
+				v.Expires = deadline
+			}
+		}
+		v.OriginID = origin
+		v.EditField = editableField(t.Service, q.Tool)
+		if err := c.record(ctx, "", v); err != nil {
+			return "", err
+		}
+		c.reviews[v.ID] = v
+		c.reviewChanged()
+		if c.ReviewChanged != nil {
+			time.AfterFunc(time.Until(v.Expires), c.reviewChanged)
+		}
+		outcome = "pending"
+		return pending(v)
+	}
+	c.mu.Unlock()
+	result, err := c.execute(ctx, t, p, r, q)
+	if err != nil {
+		if !scope.Scheduled && googleService(t.Service) {
+			outcome = gatewayOutcome(ctx, err)
+			if errors.Is(err, mcpclient.ErrServiceDisabled) {
+				return encode(map[string]string{"state": "denied", "error": "Enable this API in the Google Cloud OAuth project. Do not retry or switch accounts."})
+			}
+			if errors.Is(err, mcpclient.ErrAccessDenied) {
+				return encode(map[string]string{"state": "denied", "error": "Google denied access. Check the API and Workspace policy in the OAuth project. Do not retry or switch accounts."})
+			}
+			if errors.Is(err, mcpclient.ErrSignIn) {
+				return encode(map[string]string{"state": "unavailable", "error": "Reconnect this Google account in Settings."})
+			}
+		}
+		return "", err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	latest, policy, err := c.lookup(t.ID)
+	if err != nil || policy.Rev != p.Rev || latest.binding() != t.binding() {
+		return "", errDenied
+	}
+	if r.Read {
+		if (t.Service == "calendar" || t.Service == "tasks") && !scope.Scheduled {
+			c.rememberEvents(scope.Topic, p, q, result)
+		}
+		result = c.recognize(scope, t, p, q, result)
+	}
+	return result, nil
+}
+func pending(v *review) (string, error) {
+	return encode(map[string]string{"state": "pending", "reviewId": v.ID, "instructions": "The owner can review this request in chat or For You on Mac, iPhone and web. Nothing has run. Use mcp_result after review."})
+}
+func (c *Service) execute(ctx context.Context, t target, p policy, r rule, q turn.ToolQuery) (string, error) {
+	return c.executeVersion(ctx, t, p, r, q, "")
+}
+func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule, q turn.ToolQuery, etag string) (result string, err error) {
+	timer := c.Metrics.Provider(t.Service, false)
+	defer func() { timer.Finish(gatewayOutcome(ctx, err)) }()
+	if t.Service == "discord" {
+		return c.executeDiscord(ctx, t, p, q, nil)
+	}
+	if googleService(t.Service) || t.Service == "slack" {
+		defer func() {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.accessIssues == nil {
+				c.accessIssues = map[string]string{}
+			}
+			key := t.binding()
+			switch {
+			case errors.Is(err, mcpclient.ErrSignIn):
+				c.accessIssues[key] = "sign_in"
+			case errors.Is(err, mcpclient.ErrServiceDisabled):
+				c.accessIssues[key] = "service_disabled"
+			case errors.Is(err, mcpclient.ErrAccessDenied):
+				c.accessIssues[key] = "denied"
+			case err == nil:
+				delete(c.accessIssues, key)
+			}
+		}()
+	}
+	if t.Service == "slack" {
+		return c.executeSlack(ctx, t, p, q)
+	}
+	if googleService(t.Service) {
+		token, e := c.accountToken(ctx, t)
+		if e != nil {
+			return "", e
+		}
+		reader := googleReader{token: token, ifMatch: etag, current: func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }}
+		if q.Action == turn.CalendarPoll {
+			return reader.calendar(ctx, q.Arguments, p.Notes != "", c.calendarGuests(t, p))
+		}
+		if q.Action == turn.WelcomeInbox {
+			return reader.welcomeInbox(ctx, time.Now())
+		}
+		if q.Action != turn.GmailPoll {
+			return reader.google(ctx, t.Service, q.Tool, q.Arguments, c.Zone)
+		}
+		var in turn.GmailRequest
+		if json.Unmarshal([]byte(q.Arguments), &in, json.RejectUnknownMembers(true)) != nil {
+			return "", errDenied
+		}
+		page, e := reader.page(ctx, in)
+		if e != nil {
+			return "", e
+		}
+		return encode(page)
+	}
+	remote, err := c.connect(ctx, t)
+	if err != nil {
+		return "", err
+	}
+	defer remote.Close()
+	permit := func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }
+	return remote.Invoke(ctx, r.Name, r.Fingerprint, q.Arguments, permit)
+}
+
+func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
+	c.mu.Lock()
+	t, p, err := c.lookup(in.ID)
+	c.mu.Unlock()
+	if err != nil || p.Rev != in.Rev {
+		return settings.ErrConflict
+	}
+	if t.Service == "discord" {
+		return errDenied
+	}
+	switch in.Action {
+	case "discover":
+		if googleService(t.Service) || t.Service == "slack" {
+			return errDenied
+		}
+		timer := c.Metrics.Provider(t.Service, true)
+		remote, err := c.connect(ctx, t)
+		if err != nil {
+			timer.Finish(gatewayOutcome(ctx, err))
+			return err
+		}
+		defer remote.Close()
+		if len(remote.Tools) == 0 {
+			timer.Finish("unavailable")
+			return mcpclient.ErrUnavailable
+		}
+		timer.Finish("ok")
+		var tools []rule
+		for _, tool := range remote.Tools {
+			tool.Read = t.read(tool)
+			mode := "blocked"
+			for _, old := range p.Tools {
+				if old.Name == tool.Name && old.Fingerprint == tool.Fingerprint && old.Read == tool.Read {
+					mode = old.Mode
+				}
+			}
+			locked := t.restriction(tool)
+			if locked != "" {
+				mode = "blocked"
+			}
+			tools = append(tools, rule{Tool: tool, Mode: mode, Locked: locked})
+		}
+		p.Tools = tools
+		if p.Poll && !slices.ContainsFunc(tools, func(r rule) bool { return r.Name == turn.PollTool(t.Service) && r.Mode == "allow" }) {
+			p.Poll = false
+			p.FastUntil = time.Time{}
+		}
+	case "save":
+		if len(in.Modes) != len(p.Tools) || len(p.Tools) == 0 {
+			return errDenied
+		}
+		for i, r := range p.Tools {
+			mode := in.Modes[r.Name]
+			if mode != "blocked" && (r.Locked != "" || t.restriction(r.Tool) != "") {
+				return errDenied
+			}
+			if mode != "blocked" && mode != "ask" && (mode != "allow" || !r.Read || !t.read(r.Tool)) {
+				return errDenied
+			}
+			p.Tools[i].Mode = mode
+		}
+		p.Automation = in.Automation
+		p.Poll = in.Poll && p.Automation
+		if in.Fast != nil && *in.Fast {
+			if !p.Poll {
+				return errDenied
+			}
+			p.FastUntil = time.Now().UTC().Add(time.Hour)
+		} else if in.Fast != nil || !p.Poll {
+			p.FastUntil = time.Time{}
+		}
+		if p.Poll && !slices.ContainsFunc(p.Tools, func(r rule) bool { return r.Mode == "allow" && r.Name == turn.PollTool(t.Service) }) {
+			return errDenied
+		}
+	default:
+		return errDenied
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now, current, err := c.lookup(t.ID)
+	if err != nil || now.binding() != t.binding() || current.Rev != in.Rev {
+		return settings.ErrConflict
+	}
+	if !p.Poll {
+		p.Notes, p.NotesRev = "", ""
+	}
+	if in.Action == "save" {
+		p.Notes, p.NotesRev = "", ""
+		p.MeetEvents = false
+		if in.MeetEvents && (c.events == nil || in.Notes == "" || t.Service != "calendar") {
+			return errDenied
+		}
+		if in.Notes != "" {
+			source, dp, e := c.lookup(in.Notes)
+			if e != nil || !p.Poll || t.Service != "calendar" || (source.Service != "drive" && source.Service != "meet") || dp.Rev == "" {
+				return errDenied
+			}
+			tools := []string{"search_files", "read_file_content"}
+			if source.Service == "meet" {
+				tools = []string{"read_meet_transcript"}
+			}
+			for _, tool := range tools {
+				if _, ok := permitted(source, dp, turn.ToolQuery{Tool: tool}, true); !ok {
+					return errDenied
+				}
+			}
+			if in.MeetEvents && source.Service != "meet" {
+				return errDenied
+			}
+			p.MeetEvents = in.MeetEvents
+			p.Notes, p.NotesRev = source.ID, dp.Rev
+		}
+	}
+	if err := c.configureHook(t, &p, in); err != nil {
+		return err
+	}
+	p.Rev = rand.Text()
+	p.Binding = t.binding()
+	if current.Poll && !p.Poll && c.Store != nil {
+		if err := c.Store.WithdrawReports(ctx, t.ID); err != nil {
+			return err
+		}
+	}
+	defer c.reviewChanged()
+	if err := settings.Save(c.policyDir(), "permissions-"+t.ID, p); err != nil {
+		return err
+	}
+	return c.syncPeople(ctx)
+}
+
+func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method == "GET" {
+		statuses, err := c.Store.PollStatuses(r.Context())
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.prune()
+		var reviews []review
+		for _, v := range c.reviews {
+			if v.State == "pending" {
+				if _, _, _, ok := c.reviewAccess(v); !ok {
+					continue
+				}
+				reviews = append(reviews, *v)
+			}
+		}
+		var accounts []account
+		{
+			targets, err := c.targets()
+			if err != nil {
+				w.WriteHeader(503)
+				return
+			}
+			for _, t := range targets {
+				p, err := c.policy(t)
+				if err != nil {
+					w.WriteHeader(503)
+					return
+				}
+				if t.Service == "discord" {
+					continue
+				}
+				for i := range p.Tools {
+					p.Tools[i].Schema = nil
+				}
+				if p.Notes != "" {
+					if _, drive, err := c.lookup(p.Notes); err != nil || drive.Rev != p.NotesRev {
+						p.Notes = ""
+					}
+				}
+				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: googleService(t.Service) || t.Service == "slack", Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
+				if st, ok := statuses[t.ID]; ok && p.Poll && st.Principal == "mcp:"+t.Entry.GrantID {
+					a.Status = &st
+				}
+				accounts = append(accounts, a)
+			}
+		}
+		_ = json.MarshalWrite(w, map[string]any{"accounts": accounts, "reviews": reviews})
+		return
+	}
+	if r.Method != "POST" {
+		w.WriteHeader(405)
+		return
+	}
+	var in gatewayEdit
+	if r.Header.Get("Content-Type") != "application/json" || json.UnmarshalRead(http.MaxBytesReader(w, r.Body, 96<<10), &in, json.RejectUnknownMembers(true)) != nil || strings.TrimSpace(in.ID) == "" {
+		w.WriteHeader(400)
+		return
+	}
+	if in.Action == "decide" {
+		if in.Rev != "" || in.Modes != nil || in.Poll || in.Automation || in.Webhook != nil || in.Secret != "" || in.Fast != nil || in.Notes != "" || in.MeetEvents {
+			w.WriteHeader(400)
+			return
+		}
+		c.submitBatch(w, r, in.ID, in.Decisions)
+		return
+	}
+	if in.Decisions != nil {
+		w.WriteHeader(400)
+		return
+	}
+	if in.Action == "verification" {
+		c.showChallenge(w, in)
+		return
+	}
+	if (in.Fast != nil || in.Webhook != nil || in.Secret != "") && in.Action != "save" {
+		w.WriteHeader(400)
+		return
+	}
+	if (in.Action == "approve" || in.Action == "deny") && (in.Rev != "" || in.Modes != nil || in.Automation || in.Poll) {
+		w.WriteHeader(400)
+		return
+	}
+	ctx, stop := context.WithTimeout(r.Context(), 20*time.Second)
+	defer stop()
+	var err error
+	state := "saved"
+	if in.Action == "approve" || in.Action == "deny" {
+		state, err = c.decide(ctx, in)
+	} else {
+		err = c.changePolicy(ctx, in)
+	}
+	if errors.Is(err, settings.ErrConflict) {
+		w.WriteHeader(409)
+		return
+	}
+	if err != nil {
+		if in.Action == "discover" {
+			_, rateLimited := errors.AsType[turn.GatewayDelay](err)
+			switch {
+			case errors.Is(err, mcpclient.ErrSignIn):
+				w.WriteHeader(http.StatusFailedDependency)
+			case errors.Is(err, mcpclient.ErrAccessDenied):
+				w.WriteHeader(http.StatusForbidden)
+			case rateLimited:
+				w.WriteHeader(http.StatusTooManyRequests)
+			default:
+				w.WriteHeader(http.StatusBadGateway)
+			}
+			return
+		}
+		w.WriteHeader(422)
+		return
+	}
+	_ = json.MarshalWrite(w, map[string]string{"state": state})
+}
+
+// Expose only a workflow-specific change token to paired clients.
+func workflowVersion(t target, p policy) string {
+	return digest("workflow/" + t.binding() + "/" + p.Rev)
+}
+
+// LinkedApps includes accounts even before polling is enabled.
+func (c *Service) LinkedApps() (*chat.AppCatalog, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	targets, err := c.targets()
+	if err != nil {
+		return nil, err
+	}
+	catalog := &chat.AppCatalog{Settings: true}
+	if c.Providers["slack"] && c.slack != nil {
+		form := c.slackForm()
+		catalog.Setups = append(catalog.Setups, chat.AppSetup{Service: "slack", Authorization: form.Authorization, Title: form.Name, Description: form.Description, Symbol: form.Symbol})
+	}
+	if c.Providers["discord"] {
+		setup, err := c.discordSetup()
+		if err != nil {
+			return nil, err
+		}
+		if setup != nil {
+			catalog.Setups = append(catalog.Setups, *setup)
+		}
+	}
+	for _, t := range targets {
+		p, err := c.policy(t)
+		if err != nil {
+			return nil, err
+		}
+		form := settings.Definition(t.Service)
+		if form.Name == "" {
+			form.Name = "Managed MCP"
+		}
+		if form.Symbol == "" {
+			form.Symbol = "square.grid.2x2"
+		}
+		app := chat.LinkedApp{Title: form.Name, Symbol: form.Symbol, Warning: form.Warning, Events: t.Entry.Events, ID: t.ID, Service: t.Service, Label: t.Name, Tools: len(p.Tools), Poll: p.Poll, Issue: c.accessIssues[t.binding()]}
+		if t.Service == "slack" && app.Events {
+			_, ok := permitted(t, p, turn.ToolQuery{Tool: "slack_read_channel"}, true)
+			app.Events = c.slack != nil && c.slack.appToken != "" && ok
+		}
+		if t.Service == "discord" {
+			app.Events = c.discordLinks[t.ID].prefs.Events
+		}
+		for _, r := range p.Tools {
+			if r.Locked != "" || t.restriction(r.Tool) != "" {
+				continue
+			}
+			if r.Mode == "allow" && r.Read && t.read(r.Tool) {
+				app.Reads++
+			}
+			if r.Mode == "ask" {
+				app.Review++
+			}
+			if r.Mode == "ask" || r.Mode == "allow" && r.Read && t.read(r.Tool) {
+				app.Actions = append(app.Actions, r.Name)
+				if !r.Read && r.Mode == "ask" {
+					app.Writes = append(app.Writes, r.Name)
+				}
+				app.Revision = workflowVersion(t, p)
+			}
+		}
+		catalog.Items = append(catalog.Items, app)
+	}
+	return catalog, nil
+}
+
+func gatewayOutcome(ctx context.Context, err error) string {
+	if err == nil {
+		return "ok"
+	}
+	if _, ok := errors.AsType[turn.GatewayDelay](err); ok {
+		return "rate"
+	}
+	switch {
+	case errors.Is(err, errGoogleLarge):
+		return "large"
+	case errors.Is(err, errGoogleArguments):
+		return "arguments"
+	case errors.Is(err, errDenied):
+		return "policy"
+	case errors.Is(err, mcpclient.ErrServiceDisabled):
+		return "disabled"
+	case errors.Is(err, mcpclient.ErrSignIn):
+		return "sign_in"
+	case errors.Is(err, mcpclient.ErrAccessDenied):
+		return "denied"
+	case errors.Is(err, errEventChanged):
+		return "changed"
+	case errors.Is(err, context.DeadlineExceeded) || ctx.Err() == context.DeadlineExceeded:
+		return "timeout"
+	case errors.Is(err, context.Canceled) || ctx.Err() == context.Canceled:
+		return "canceled"
+	default:
+		return "unavailable"
+	}
+}
+
+// Preserve rate-limit deadlines and provider errors for adaptive polling.
+func (c *Service) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	result, err := c.Invoke(ctx, scope, q)
+	if err == nil {
+		return result, nil
+	}
+	switch kind := gatewayOutcome(ctx, err); kind {
+	case "large", "arguments", "policy", "disabled", "sign_in", "denied", "timeout":
+		return "", turn.GatewayFailure(kind)
+	default:
+		return "", err
+	}
+}

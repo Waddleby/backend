@@ -29,7 +29,7 @@ type Metrics struct {
 func New(role string, output io.Writer) *Metrics {
 	m := &Metrics{registry: prometheus.NewRegistry(), log: Logger(role, output), next: make(map[string]time.Time)}
 	m.registerService(role)
-	if role != "api" && role != "worker" {
+	if role != "gateway" && role != "worker" {
 		return m
 	}
 	counter := func(name, help string, labels ...string) *prometheus.CounterVec {
@@ -42,7 +42,7 @@ func New(role string, output io.Writer) *Metrics {
 	m.duration = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "waddleby_gateway_duration_seconds", Help: "Elapsed gateway operation time, including failures.", Buckets: []float64{.005, .025, .1, .25, .5, 1, 2.5, 5, 10, 15, 17, 20, 45}}, []string{"operation"})
 	m.registry.MustRegister(m.active, m.duration)
 	m.transport = counter("transport_errors", "Gateway RPC failures outside tool execution.", "reason")
-	if role == "api" {
+	if role == "gateway" {
 		m.providers = counter("provider_attempts", "Provider operations, including reviewed actions and discovery.", "service", "outcome")
 		m.reviews = counter("review_outcomes", "One outcome per settled review or recovered ambiguous action.", "state")
 		for _, state := range []string{"denied", "completed", "expired", "changed", "unconfirmed", "recovered"} {
@@ -52,7 +52,7 @@ func New(role string, output io.Writer) *Metrics {
 	// Seed the core series so a scraper can establish a baseline before
 	// the first request, even on an idle worker.
 	operations := []string{"rpc"}
-	if role == "api" {
+	if role == "gateway" {
 		operations = []string{"list", "inspect", "call", "result", "poll", "welcome", "other", "provider", "discover"}
 	}
 	for _, op := range operations {

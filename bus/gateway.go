@@ -91,13 +91,17 @@ func (b *Bus) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (
 	return string(msg.Data), nil
 }
 
-func (b *Bus) ServeGateway(ctx context.Context, run turn.Gateway) error {
+func (b *Bus) ServeGateway(ctx context.Context, run turn.Gateway, ready func()) error {
 	ch := make(chan *nats.Msg, 32)
 	sub, err := b.nc.ChanSubscribe(gatewaySubject, ch)
 	if err != nil {
 		return err
 	}
 	defer unsubscribe(sub)
+	if err := b.nc.FlushTimeout(3 * time.Second); err != nil {
+		return err
+	}
+	ready()
 	group, ctx := errgroup.WithContext(ctx)
 	for range 8 {
 		group.Go(func() error {

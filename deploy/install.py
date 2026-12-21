@@ -24,7 +24,7 @@ def capture(*command, hint):
 
 def check(config, fresh):
     services = config["services"]
-    if not {"chat", "worker", "agent", "postgres", "nats", "migrate"} <= services.keys():
+    if not {"chat", "gateway", "worker", "agent", "postgres", "nats", "migrate"} <= services.keys():
         raise SystemExit("Check COMPOSE_FILE. Start with the complete Waddleby stack.")
     if "lan" in services and "caddy" in services:
         raise SystemExit("Choose one HTTPS overlay, LAN or Caddy.")
@@ -37,14 +37,19 @@ def check(config, fresh):
         path = Path(name)
         if path.is_symlink() or (path.exists() and path.stat().st_mode & 0o077):
             raise SystemExit(f"Keep {name} owner-only and do not use a symlink.")
+    if services["gateway"].get("ports") or "db" in services["gateway"].get("networks", {}):
+        raise SystemExit("Keep the gateway private and off the database network.")
     chat = services["chat"]["environment"]
+    if any(key.startswith(("WADDLEBY_CONNECTIONS_", "WADDLEBY_GOOGLE_", "WADDLEBY_SLACK_",
+                           "WADDLEBY_MEET_EVENTS_", "WADDLEBY_MCP_")) for key in chat):
+        raise SystemExit("Refresh connector overlays with python3 deploy/prepare.py and move custom connector settings to gateway.")
     worker = services["worker"]["environment"]
     for name, spec in config.get("secrets", {}).items():
         if "file" not in spec:
             continue
         path = Path(spec["file"])
         if fresh and name in {"admin", "chat_token", "nats_conf", "runtime_db", "broker_db",
-                              "dump_db", "chat_db", "bus_worker", "bus_api", "bus_agent", "bus_triage"}:
+                              "dump_db", "chat_db", "bus_worker", "bus_gateway", "bus_api", "bus_agent", "bus_triage"}:
             if not path.exists() and path.parent == ROOT / "private" and not path.is_symlink():
                 continue
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
@@ -53,7 +58,7 @@ def check(config, fresh):
         if name == "google_oauth":
             try:
                 web = json.loads(path.read_text())["web"]
-                if not web["client_id"] or not web["client_secret"] or chat["WADDLEBY_GOOGLE_REDIRECT_URI"] not in web["redirect_uris"]:
+                if not web["client_id"] or not web["client_secret"] or services["gateway"]["environment"]["WADDLEBY_GOOGLE_REDIRECT_URI"] not in web["redirect_uris"]:
                     raise ValueError
             except (KeyError, TypeError, ValueError, OSError):
                 raise SystemExit("Download the Google Web client JSON with the exact WADDLEBY_GOOGLE_REDIRECT_URI.") from None
@@ -76,7 +81,7 @@ def check(config, fresh):
             raise SystemExit(f"Set {name} between {low} and {high}.")
         print(f"{key}: {value if value != '-1' else 'uncapped'}")
 
-    roles = [services[key] for key in ("chat", "worker", "migrate", "agent", "triage") if key in services]
+    roles = [services[key] for key in ("chat", "gateway", "worker", "migrate", "agent", "triage") if key in services]
     source = all("build" in role for role in roles)
     if not source and not all("build" not in role and re.search(r"@sha256:[a-f0-9]{64}$", role.get("image", "")) for role in roles):
         raise SystemExit("Use matching source builds or the digest-pinned release bundle for all roles.")
@@ -90,7 +95,7 @@ def status(services):
     by_service = {item["Service"]: item for item in entries
                   if "com.docker.compose.oneoff=True" not in item.get("Labels", "")}
     problems = []
-    for name in ("postgres", "migrate", "nats", "agent", "chat", "worker", "triage", "caddy", "lan"):
+    for name in ("postgres", "migrate", "nats", "agent", "chat", "gateway", "worker", "triage", "caddy", "lan"):
         if name not in services:
             continue
         item = by_service.get(name, {})
