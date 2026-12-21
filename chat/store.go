@@ -329,12 +329,21 @@ func lockClock(ctx context.Context, tx pgx.Tx) error {
 	return tx.QueryRow(ctx, "SELECT head FROM sync_clock WHERE singleton FOR UPDATE").Scan(&head)
 }
 
-// Start timing after a pool connection is available. Record the hold through
-// transaction completion, including rollback on a stale or invalid command.
 func (s *Store) withClock(ctx context.Context, writer string, change func(pgx.Tx) error) error {
+	return s.writeWithClock(ctx, writer, nil, change)
+}
+
+// Preparation and publication share a transaction so the upload and content
+// locks survive through commit. Only publication needs the global clock.
+func (s *Store) writeWithClock(ctx context.Context, writer string, prepare, change func(pgx.Tx) error) error {
 	var hold telemetry.Span
 	defer func() { hold.End("closed") }()
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if prepare != nil {
+			if err := prepare(tx); err != nil {
+				return err
+			}
+		}
 		wait := s.Metrics.BeginClock("clock_wait", writer)
 		err := lockClock(ctx, tx)
 		wait.End(telemetry.Reason(err))
@@ -399,23 +408,51 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 		return Page{}, ErrWorkInvalid
 	}
 	inserted := false
-	writer := "send"
-	if c.File != nil {
-		writer = "attachment"
-	}
-	err := s.withClock(ctx, writer, func(tx pgx.Tx) error {
+	var topic string
+	resolveTopic := func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID); err != nil {
 			return err
 		}
 		if expected != "" && expected != p.Tag() {
 			return ErrChanged
 		}
-		topic := p.ChatID
+		topic = p.ChatID
 		if c.TopicID != "" {
 			if c.TopicID == p.ChatID {
 				return ErrWorkInvalid
 			}
 			topic = c.TopicID
+		}
+		return nil
+	}
+	writer := "send"
+	var file preparedFile
+	var prepare func(pgx.Tx) error
+	if c.File != nil {
+		writer = "attachment"
+		prepare = func(tx pgx.Tx) error {
+			if err := fileLock(ctx, tx, c.CommandID); err != nil {
+				return err
+			}
+			if err := resolveTopic(tx); err != nil {
+				return err
+			}
+			// Replays no longer have upload parts. Compare the committed
+			// receipt under the clock just like a text-only replay.
+			var exists bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM messages WHERE id=$1)", c.CommandID).Scan(&exists); err != nil || exists {
+				return err
+			}
+			if err := activeTopic(ctx, tx, topic); err != nil {
+				return err
+			}
+			file.ChatFile = ChatFile{FileSpec: *c.File, ID: c.CommandID, Topic: topic, Rev: 1}
+			return file.prepare(ctx, tx)
+		}
+	}
+	err := s.writeWithClock(ctx, writer, prepare, func(tx pgx.Tx) error {
+		if err := resolveTopic(tx); err != nil {
+			return err
 		}
 		m, err := scanMessage(tx.QueryRow(ctx, messageBase+" AND m.id=$1", c.CommandID))
 		switch {
@@ -440,8 +477,11 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 				m, err = scanMessage(tx.QueryRow(ctx, readMessages+" AND m.id=$2", topic, c.CommandID))
 			}
 			if err == nil && c.File != nil {
-				m.File = &ChatFile{FileSpec: *c.File, ID: c.CommandID, Topic: topic, Rev: 1}
-				err = m.File.store(ctx, tx)
+				if file.Topic != topic {
+					return ErrConflict
+				}
+				m.File = &file.ChatFile
+				err = file.publish(ctx, tx)
 			}
 			if err == nil && state == "completed" {
 				book := topic
