@@ -3,11 +3,14 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/content"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -161,9 +164,24 @@ func TestSuggestionsDatabase(t *testing.T) {
 	if _, err := db.Exec(ctx, "INSERT INTO project_changes(topic_id,message_id,label,detail,affected) VALUES($1,$2,'Address','Deliver to the museum.','{}')", topic, j.id); err != nil {
 		t.Fatal(err)
 	}
+	// An unreadable content directory in this disposable volume must not
+	// prevent a new suggestion. Create a regular file where the scanner
+	// expects a directory, without replacing any existing content.
+	blocked := filepath.Join(content.Directory, string(content.Preview))
+	marker, err := os.OpenFile(blocked, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := marker.Close(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Remove(blocked) }()
 	// Exercise the real 15-second scheduler window even when it starts at :10.
 	if err := s.prepareBriefs(ctx, now.Truncate(time.Minute).Add(10*time.Second)); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.collectContent(ctx); err == nil {
+		t.Fatal("expected the scan to fail")
 	}
 	var key string
 	if err := db.QueryRow(ctx, "SELECT job_key FROM agent_jobs WHERE job_key LIKE 'conflict:%'").Scan(&key); err != nil {
