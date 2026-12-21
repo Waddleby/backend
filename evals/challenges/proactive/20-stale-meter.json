@@ -2,7 +2,7 @@
   "id": "20-stale-meter",
   "purpose": "Use observation freshness instead of value changes to judge whether the overnight watch has coverage.",
   "mode": "route",
-  "owner": "{\"localTime\":\"2030-05-06T08:00:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"The overnight energy report for Grid A depends on samples every 5 minutes. Meter display is unchanged since 01:00. The integration is connected. Heartbeat log: last sample 01:00, no further samples through 08:00.\",\"deliveryRule\":\"brief\",\"ownerPreference\":\"Flag incomplete coverage for Grid A in my next brief. Ignore fresh readings with the same value.\"}]}",
+  "owner": "{\"localTime\":\"2030-05-06T08:00:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"The overnight energy report for Grid A depends on samples every 5 minutes. Meter display is unchanged since 01:00. The integration is connected. Heartbeat log: last sample 01:00, no further samples through 08:00.\",\"deliveryRule\":\"brief\"}]}",
   "replay": {
     "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"background\",\"summary\":\"Grid A has no samples after 01:00. The overnight total is incomplete.\",\"why\":\"The expected five-minute reports stopped.\"}]}"
   },

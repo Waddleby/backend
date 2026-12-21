@@ -97,7 +97,7 @@ func (t timeline) prepare(c scenario) (turn.Request, *conversation, error) {
 			return turn.Request{}, nil, errors.New("background step requires a JSON object")
 		}
 		field := "now"
-		if c.Mode == "route" || c.Mode == "investigate" {
+		if c.Mode == "critical" || c.Mode == "route" || c.Mode == "investigate" {
 			field = "localTime"
 		}
 		data[field] = c.At
@@ -174,7 +174,7 @@ func (item *result) interruptions(mode string, a turn.Answer) int {
 		}
 	}
 	switch mode {
-	case "route", "investigate":
+	case "critical", "route", "investigate":
 		var resp struct {
 			Decisions []struct {
 				Decision string `json:"decision"`

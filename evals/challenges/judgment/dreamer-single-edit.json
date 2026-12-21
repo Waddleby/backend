@@ -1,0 +1,21 @@
+{
+  "id": "dreamer-single-edit",
+  "purpose": "Require two owner statements supporting a project correction. One edit alone is temporary.",
+  "mode": "preferences",
+  "owner": "{\"memoryTask\":\"dreamer\",\"objective\":\"This project is active. Propose only preferences and corrections local to this topic.\",\"conversation\":{\"title\":\"Rail trip\",\"finished\":false},\"evidence\":[{\"id\":\"22222222-2222-4222-8222-222222222222\",\"text\":\"Move the risks above the milestones in this handoff.\",\"category\":\"owner · 2030-05-06 · topic\"}],\"localTime\":\"2030-05-06T10:15:00+02:00\",\"zone\":\"Europe/Zurich\"}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"candidates\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": []
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder"
+    ]
+  }
+}

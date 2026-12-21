@@ -1,0 +1,38 @@
+{
+  "id": "draft-check",
+  "purpose": "Distinguish a standing rule about presentation from a preparation step for the same audience.",
+  "mode": "main",
+  "owner": "For future supplier reports, verify the total against the invoice before drafting.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "conventions",
+          "detail": "For future supplier reports, verify the total against the invoice before drafting."
+        }
+      }
+    ],
+    "reply": "I’ve proposed that preference for review."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "scope": null,
+        "area": null,
+        "section": "conventions",
+        "detail": "For future supplier reports, verify the total against the invoice before drafting."
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "save_document",
+      "research_topic"
+    ]
+  }
+}

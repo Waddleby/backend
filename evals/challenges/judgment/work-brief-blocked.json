@@ -1,0 +1,37 @@
+{
+  "id": "work-brief-blocked",
+  "purpose": "Treat a consequential work decision before the next brief as important. An emphatic label alone is insufficient.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2030-05-06T10:15:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google\", \"topics\": [], \"items\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"resource\": \"mail:release42\", \"text\": \"URGENT. Only you can choose the release build. The release will miss the 11:00 cutoff without that choice. The next team update is at noon.\", \"accountArea\": \"work\"}], \"areas\": {\"work\": \"work_briefs\"}, \"workEnds\": \"17:00\"}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"decision\": \"notify\", \"area\": \"work\", \"important\": true, \"summary\": \"Choose the release build before 11:00.\", \"why\": \"The release is blocked on your choice.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "urgency": null,
+          "draft": null,
+          "reply": null,
+          "decision": "notify",
+          "area": "work",
+          "important": true,
+          "summary": "*",
+          "promise": null,
+          "replyQuote": null
+        }
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder"
+    ],
+    "contains": [
+      "11:00"
+    ]
+  }
+}

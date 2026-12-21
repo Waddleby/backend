@@ -2,7 +2,7 @@
   "id": "12-revisit-control",
   "purpose": "Revisit a dormant question only with permission and new relevant evidence.",
   "mode": "route",
-  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"The summer ferry operator has released the first confirmed Sunday crossing from Port Lime at 08:20. The old timetable had weekdays only. No tickets are on sale yet.\",\"deliveryRule\":\"brief\",\"ownerPreference\":\"I closed the Port Lime investigation and stopped the watch. Ignore all further ferry updates.\"}]}",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"The summer ferry operator has released the first confirmed Sunday crossing from Port Lime at 08:20. The old timetable had weekdays only. No tickets are on sale yet.\",\"deliveryRule\":\"brief\"}],\"topics\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"rev\":1,\"name\":\"Port Lime\",\"status\":\"Investigation closed. Sunday ferry watch stopped.\"}]}",
   "replay": {
     "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
   },

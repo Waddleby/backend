@@ -2,7 +2,7 @@
   "id": "21-errands-control",
   "purpose": "Respect opt-in dwell time, show open errands only and avoid drive-by notifications.",
   "mode": "route",
-  "owner": "{\"localTime\":\"2030-05-06T18:10:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Market Square location signal: crossed the zone in 45 seconds and continued driving. Open errands at this location: buy oats, return parcel R9 at the staffed counter before 18:30. Coffee was purchased already.\",\"ownerPreference\":\"I opted in to one shopping reminder after five minutes stopped at Market Square. Include all unfinished errands. Never alert when passing through.\"}]}",
+  "owner": "{\"localTime\":\"2030-05-06T18:10:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Market Square location signal: crossed the zone in 45 seconds and continued driving. Open errands at this location: buy oats, return parcel R9 at the staffed counter before 18:30. Coffee was purchased already.\"}],\"topics\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"rev\":1,\"name\":\"Market Square\",\"status\":\"One errand reminder enabled after a stop of at least five minutes. Only unfinished work is relevant.\"}]}",
   "replay": {
     "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
   },

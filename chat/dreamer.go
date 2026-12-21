@@ -158,7 +158,7 @@ func queueDream(ctx context.Context, tx pgx.Tx, topic string, now time.Time, mod
 		id := newID()
 		objective := "Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only."
 		if mode == topicReview {
-			objective = "This project is active. Propose preferences for this topic only. Never propose a procedure or routine."
+			objective = "This project is active. Propose only preferences and corrections local to this topic."
 		}
 		if mode == closingReview {
 			objective = "The owner finished this topic. Review the outcome, corrections, and approaches worth reusing in future conversations. Avoid topic-only details."

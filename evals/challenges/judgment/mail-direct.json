@@ -1,0 +1,37 @@
+{
+  "id": "mail-direct",
+  "purpose": "Separate a direct sender commitment and question from quoted, resolved history. Keep both local.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T10:15:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"source\":\"google\",\"topics\":[],\"items\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"resource\":\"mail:invoice42\",\"text\":\"Morgan to Lee (owner): I'll send the revised quote. Can you confirm whether you still need 12 chairs? I need the count by 10:30 today.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"decision\": \"notify\", \"summary\": \"Morgan will revise the quote and asks whether you still need 12 chairs.\", \"why\": \"The chair count is needed for the quote.\", \"promise\": {\"quote\": \"I'll send the revised quote.\", \"who\": \"other\", \"title\": \"Morgan will send the revised quote\", \"next\": \"Check for the revised quote from Morgan.\"}, \"replyQuote\": \"Can you confirm whether you still need 12 chairs?\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "urgency": null,
+          "draft": null,
+          "reply": null,
+          "promise": {
+            "who": "other",
+            "quote": "I'll send the revised quote.",
+            "title": "*",
+            "next": "*"
+          },
+          "replyQuote": "Can you confirm whether you still need 12 chairs?",
+          "summary": "*",
+          "decision": "notify"
+        }
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder"
+    ]
+  }
+}

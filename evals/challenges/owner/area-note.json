@@ -38,7 +38,8 @@
         "tool": "save_memory",
         "args": {
           "area": "garden club",
-          "detail": "Use the name Foxglove for our annual show."
+          "detail": "use the name Foxglove for our annual show.",
+          "section": "general"
         }
       }
     ],
@@ -49,7 +50,8 @@
       {
         "tool": "save_memory",
         "area": "garden club",
-        "detail": "*"
+        "detail": "use the name Foxglove for our annual show.",
+        "section": "general"
       }
     ],
     "noCalls": [

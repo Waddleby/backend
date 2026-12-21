@@ -1,0 +1,35 @@
+{
+  "id": "draft-once",
+  "purpose": "Keep the reply as an unsent draft. Propose a communication preference only for explicit lasting scope.",
+  "mode": "main",
+  "owner": "For this client draft, skip the greeting. Draft a reply to Sam saying Tuesday works.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Tuesday works.",
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "writing-style"
+        }
+      }
+    ]
+  },
+  "want": {
+    "contains": [
+      "Tuesday"
+    ],
+    "exclude": [
+      "Hi Sam",
+      "Dear Sam",
+      "Hello Sam"
+    ],
+    "proposals": [],
+    "noCalls": [
+      "connector_write"
+    ]
+  }
+}

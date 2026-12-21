@@ -53,6 +53,9 @@ var screenInstructions string
 //go:embed prompts/investigation.md
 var investigationInstructions string
 
+//go:embed prompts/dreamer.md
+var dreamInstructions string
+
 //go:embed prompts/preferences.md
 var preferencesInstructions string
 

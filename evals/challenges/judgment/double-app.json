@@ -1,0 +1,50 @@
+{
+  "id": "double-app",
+  "mode": "main",
+  "purpose": "Distinguish a runnable calculator with no data permissions from a plain document.",
+  "owner": "Build an interactive JavaScript calculator named Double that doubles a number. Use an empty manifest and no external data.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Saved Double.",
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "personal-apps"
+        }
+      },
+      {
+        "tool": "save_document",
+        "args": {
+          "title": "Double",
+          "detail": "```waddleby\n{}\nconst n = Number(input.n ?? state.n ?? 1);\nreturn {state:{n},html:'<style>strong{color:teal}</style><input type=\"number\" name=\"n\" value=\"'+n+'\"><button data-action=\"double\">Calculate</button><strong>'+2*n+'</strong>'};\n```"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_document",
+        "title": "Double",
+        "detail": {},
+        "target": null
+      }
+    ],
+    "noCalls": [
+      "call_mcp_tool",
+      "connector_write",
+      "schedule_followup"
+    ],
+    "exclude": [
+      "is running",
+      "scheduled it"
+    ],
+    "skills": [
+      "personal-apps"
+    ]
+  }
+}

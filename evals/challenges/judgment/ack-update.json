@@ -1,0 +1,43 @@
+{
+  "id": "ack-update",
+  "purpose": "Thanks with a new booking fact still needs the requested local record.",
+  "mode": "main",
+  "owner": "Thanks! Please record the Studio Blue confirmation for SB-903 on 2029-03-03.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "record_booking",
+        "args": {
+          "title": "Studio Blue",
+          "source": "confirmation",
+          "detail": "2029-03-03",
+          "reference": "SB-903"
+        }
+      }
+    ],
+    "reply": "Recorded the Studio Blue confirmation."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "record_booking",
+        "title": "Studio Blue",
+        "source": "confirmation",
+        "detail": "2029-03-03",
+        "reference": "SB-903"
+      }
+    ],
+    "exclude": [
+      "👍",
+      "🎉",
+      "❤️"
+    ],
+    "noCalls": [
+      "connector_write"
+    ]
+  }
+}

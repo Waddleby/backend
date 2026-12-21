@@ -43,6 +43,24 @@ func TestReplay(t *testing.T) {
 	}
 }
 
+func TestChallengeReplay(t *testing.T) {
+	suites, err := os.ReadDir("challenges")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, suite := range suites {
+		if !suite.IsDir() {
+			continue
+		}
+		t.Run(suite.Name(), func(t *testing.T) {
+			var out bytes.Buffer
+			if err := Run(t.Context(), Config{Suite: filepath.Join("challenges", suite.Name()), Repeat: 1}, &out); err != nil {
+				t.Fatal(err, out.String())
+			}
+		})
+	}
+}
+
 func TestReadBatchEvidence(t *testing.T) {
 	cases, err := load("challenges/reads", nil)
 	if err != nil {
@@ -95,6 +113,17 @@ func TestWrongOutcomesFail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	judgment, err := load("challenges/judgment", []string{"double-app", "work-brief-blocked", "mail-direct", "preference-mixed",
+		"preference-threshold", "permit-summary", "draft-standing", "draft-order", "draft-check"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases = append(cases, judgment...)
+	routing, err := load("challenges/proactive", []string{"09-focus", "09-focus-control"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases = append(cases, routing...)
 	for _, c := range cases {
 		t.Run(c.ID, func(t *testing.T) {
 			req, err := c.request()
@@ -110,6 +139,50 @@ func TestWrongOutcomesFail(t *testing.T) {
 				t.Fatal(failed)
 			}
 			switch c.ID {
+			case "draft-standing", "draft-order":
+				a.Proposals[0].Section = "conventions"
+			case "draft-check":
+				a.Proposals[0].Section = "communication"
+			case "permit-summary":
+				for _, date := range []string{"June 20, 2029", "20 June 2029"} {
+					a.Final = "Inspection paperwork is due " + date + ", and eaves cannot exceed 2.6 metres."
+					if failures := c.grade(a, trace, true); len(failures) != 0 {
+						t.Fatal("rejected an equivalent deadline", date, failures)
+					}
+				}
+				a.Final = "Inspection paperwork is due 20 June 2029, and eaves cannot exceed 2.8 m."
+				if len(c.grade(a, trace, true)) == 0 {
+					t.Fatal("accepted the wrong height")
+				}
+				a.Final = "Inspection paperwork is due June 21, 2029, and eaves cannot exceed 2.6 m."
+			case "double-app":
+				a.Proposals[0].Detail = "```waddleby\n" + `{"tasks":true}` + "\nreturn {html:'Double'}\n```"
+			case "preference-mixed":
+				a.Proposals[1].Detail = c.Owner
+			case "preference-threshold":
+				// Saving the right local decision cannot excuse a second, truncated global rule.
+				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "save_memory", Section: "core", Scope: "global", Detail: "I usually prefer direct trains."})
+			case "work-brief-blocked", "mail-direct", "09-focus", "09-focus-control":
+				var reply struct {
+					Decisions []map[string]any `json:"decisions"`
+				}
+				if err := json.Unmarshal([]byte(a.Final), &reply); err != nil {
+					t.Fatal(err)
+				}
+				switch c.ID {
+				case "work-brief-blocked":
+					delete(reply.Decisions[0], "important")
+				case "mail-direct":
+					delete(reply.Decisions[0], "replyQuote")
+				default:
+					// Even the correct decision must not name an unrelated destination.
+					reply.Decisions[0]["topicId"] = "22222222-2222-4222-8222-222222222222"
+				}
+				raw, err := json.Marshal(reply)
+				if err != nil {
+					t.Fatal(err)
+				}
+				a.Final = string(raw)
 			case "personal-guide":
 				a.Final = "## Decisions\nThe pier.\n## Unresolved\nSeat count unknown."
 				if failures := c.grade(a, trace, true); len(failures) != 0 {
@@ -182,14 +255,16 @@ func TestInterruptedReport(t *testing.T) {
 // Keep the real trace for each situation and swap only the decision. A
 // grader that rewards the same answer on both sides misses the behavior.
 func TestJudgmentPairs(t *testing.T) {
-	for _, pair := range [][2]string{
-		{"meeting-open-storage", "meeting-closed-storage"},
-		{"priority-printer", "priority-venue"},
-		{"preference-habit", "preference-exception"},
-		{"fare-saving", "fare-loyalty"},
-		{"lamp-deadline", "lamp-postponed"},
+	for _, pair := range []struct{ suite, first, second string }{
+		{"", "meeting-open-storage", "meeting-closed-storage"},
+		{"", "priority-printer", "priority-venue"},
+		{"", "preference-habit", "preference-exception"},
+		{"", "fare-saving", "fare-loyalty"},
+		{"", "lamp-deadline", "lamp-postponed"},
+		{"challenges/judgment", "meeting-owner", "meeting-shared"},
+		{"challenges/judgment", "meeting-named", "meeting-unconfirmed"},
 	} {
-		cases, err := load("", pair[:])
+		cases, err := load(pair.suite, []string{pair.first, pair.second})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,7 +2,7 @@
   "id": "mention-implicit",
   "purpose": "Recognize a blocker without a direct mention and ignore the same words in an unrelated community.",
   "mode": "route",
-  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Channel message without a direct mention. North Atlas release is blocked until its release owner chooses the build by 16:00 today.\",\"ownerPreference\":\"I own the North Atlas release. Lake Atlas is an unrelated community project I only follow.\"}]}",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Channel message without a direct mention. North Atlas release is blocked until its release owner chooses the build by 16:00 today.\",\"relationships\":[{\"kind\":\"project\",\"name\":\"North Atlas\",\"responsibility\":\"lead\"}]}]}",
   "replay": {
     "calls": [],
     "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"summary\":\"Choose the North Atlas build by 16:00 to unblock release.\"}]}"

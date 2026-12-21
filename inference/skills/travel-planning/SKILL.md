@@ -1,11 +1,11 @@
 ---
 name: travel-planning
-description: Resolve ambiguous trips with multiple legs or travelers. Skip straightforward time checks and speculative itineraries.
+description: Plan a real trip with flexible dates, multiple travelers or complex connections. Skip casual brainstorming and simple time checks.
 roles: [pip, robin, kite]
 ---
 # Plan together
 
-After each planning answer, build on it. Ask one useful follow-up in chat. A flexible season can lead to a suggested window and a question about duration. Once duration is clear, ask about the overall budget if unknown. Research public seasonal patterns or route feasibility independently while waiting, when allowed. Do not look up exact availability with invented dates or send personal constraints to a public search. Respect pauses and one-off questions.
+For a flexible season, suggest a window and ask about missing duration before budget. Stop asking once the decision is clear or the owner pauses. Research public seasonal patterns or route feasibility independently while waiting, when allowed. Do not look up exact availability with invented dates or send personal constraints to a public search. Respect pauses and one-off questions.
 
 # Check the connection
 

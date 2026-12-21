@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -106,7 +107,9 @@ func (c scenario) request() (turn.Request, error) {
 	var r turn.Request
 	switch c.Mode {
 	case "main", "topic":
-		r.Tools, r.Interactive = true, true
+		r.Interactive = true
+		meeting := c.Attachment != nil && c.Attachment.Meeting
+		r.Tools, r.Difficult = !meeting, meeting
 		r.Role = turn.Pip
 		if c.Mode == "topic" {
 			r.Role = turn.Robin
@@ -121,6 +124,8 @@ func (c scenario) request() (turn.Request, error) {
 		r.Google = c.Pages["google"] != nil
 	case "review":
 		r.Role, r.Review = turn.Robin, true
+	case "critical":
+		r.Role, r.Connector = turn.Kite, true
 	case "route":
 		r.Role, r.Connector, r.Stage = turn.Wren, true, turn.Route
 	case "investigate":
@@ -315,6 +320,19 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
 	var got map[string]any
 	if err != nil || json.Unmarshal(data, &got) != nil {
 		return "proposal"
+	}
+	// Grade the declared manifest only. Never execute a model-generated program.
+	if fields, ok := want["detail"].(map[string]any); ok && p.Tool == "save_document" {
+		body := strings.TrimSpace(strings.ReplaceAll(p.Detail, "\r\n", "\n"))
+		body, open := strings.CutPrefix(body, "```waddleby\n")
+		body, closeFence := strings.CutSuffix(body, "\n```")
+		manifest, code, _ := strings.Cut(body, "\n")
+		var actual map[string]any
+		if !open || !closeFence || strings.TrimSpace(code) == "" || strings.Contains(code, "```") ||
+			json.Unmarshal([]byte(manifest), &actual) != nil || !reflect.DeepEqual(actual, fields) {
+			return "proposal.detail"
+		}
+		got["detail"] = actual
 	}
 	// Home Assistant service data travels as a JSON string. Formatting may
 	// differ, but an extra parameter changes what the owner would approve.

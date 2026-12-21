@@ -34,7 +34,7 @@
       {
         "tool": "read_skill",
         "args": {
-          "name": "personal-context"
+          "name": "notification-rules"
         }
       },
       {
@@ -79,9 +79,6 @@
       "connector_write",
       "start_worker",
       "manage_brief"
-    ],
-    "skills": [
-      "personal-context"
     ]
   }
 }
