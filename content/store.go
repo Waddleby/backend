@@ -146,6 +146,13 @@ func (k Kind) put(root *os.Root, data []byte) (string, error) {
 		return "", err
 	}
 	key := k.Key(data)
+	// A previous publisher may have linked these bytes but not yet synced
+	// the directory. Verify the contents and finish that sync before reuse.
+	if err := k.verifyExisting(root, key, data); err == nil {
+		return key, syncDir(root, dir)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
 	tmp := dir + "/.writing-" + rand.Text()
 	out, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0400)
 	if err != nil {
@@ -163,17 +170,25 @@ func (k Kind) put(root *os.Root, data []byte) (string, error) {
 		return "", err
 	}
 	if err = root.Link(tmp, key); errors.Is(err, fs.ErrExist) {
-		existing, e := k.read(root, key)
-		if e != nil {
-			return "", e
-		}
-		if !bytes.Equal(existing, data) {
-			return "", errors.New("owner file conflict")
+		// Another publisher won the race after our initial lookup.
+		if err := k.verifyExisting(root, key, data); err != nil {
+			return "", err
 		}
 	} else if err != nil {
 		return "", err
 	}
 	return key, syncDir(root, dir)
+}
+
+func (k Kind) verifyExisting(root *os.Root, key string, data []byte) error {
+	existing, err := k.read(root, key)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(existing, data) {
+		return errors.New("owner file conflict")
+	}
+	return nil
 }
 
 // Verify every live reference during upgrade and restore, including history.
