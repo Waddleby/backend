@@ -7,11 +7,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
-	"math"
 	"mime"
 	"net/http"
-	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -42,6 +39,8 @@ func (s *Server) Preview(id, text string, phase turn.Phase) { s.preview.update(i
 
 func statusFor(err error) (int, string) {
 	switch {
+	case errors.Is(err, errWindow):
+		return 400, "invalid_window"
 	case errors.Is(err, chat.ErrChanged):
 		return 412, "chat_changed"
 	case errors.Is(err, chat.ErrConflict):
@@ -103,123 +102,19 @@ func (s *Server) Handler(token string) http.Handler {
 	routes.HandleFunc("POST /v1/chat/voice", s.startVoice)
 
 	routes.HandleFunc("GET /v1/chat/socket", s.events)
-	routes.HandleFunc("GET /v1/chat", s.history)
-	routes.HandleFunc("GET /v1/chat/today", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Today(ctx)
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/investigations/{id}", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.ReviewParts(ctx, r.PathValue("id"))
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/trace/{id}", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Trace(ctx, r.PathValue("id"))
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/sources/{id}", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Sources(ctx, r.PathValue("id"))
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/documents/{id}", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		var rev int64
-		if r.URL.RawQuery != "" {
-			var err error
-			rev, err = strconv.ParseInt(r.URL.Query().Get("rev"), 10, 64)
-			if err != nil || rev < 1 {
+	for method, path := range readRoutes {
+		routes.HandleFunc("GET /v1/chat"+path, func(w http.ResponseWriter, r *http.Request) {
+			q, err := httpQuery(r)
+			if err != nil {
 				problem(w, 400, "invalid_window")
 				return
 			}
-		}
-		page, err := s.store.DocumentAt(ctx, r.PathValue("id"), rev)
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/records", func(w http.ResponseWriter, r *http.Request) {
-		v, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil {
-			problem(w, 400, "invalid_window")
-			return
-		}
-		for k, x := range v {
-			if len(x) != 1 || k != "view" && k != "topicId" && k != "id" && k != "after" {
-				problem(w, 400, "invalid_window")
-				return
-			}
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Records(ctx, chat.RecordQuery{View: v.Get("view"), Topic: v.Get("topicId"), ID: v.Get("id"), After: v.Get("after")})
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/decisions", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		before := q.Get("before")
-		if r.URL.RawQuery != "" && (len(q) != 1 || len(q["before"]) != 1 || !chat.ValidID(before)) {
-			problem(w, 400, "invalid_window")
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Decisions(ctx, before)
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/lab", func(w http.ResponseWriter, r *http.Request) {
-		values, err := url.ParseQuery(r.URL.RawQuery)
-		days, parse := strconv.Atoi(values.Get("days"))
-		if err != nil || parse != nil || len(values["days"]) != 1 || len(values["before"]) > 1 || len(values) != 1 && (len(values) != 2 || !values.Has("before")) {
-			problem(w, 400, "invalid_window")
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		p, err := s.store.DecisionLab(ctx, days, values.Get("before"))
-		writePage(w, p, err)
-	})
-	routes.HandleFunc("GET /v1/chat/usage", func(w http.ResponseWriter, r *http.Request) {
-		values, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil || len(values) != 1 || len(values["days"]) != 1 {
-			problem(w, 400, "invalid_window")
-			return
-		}
-		days, err := strconv.Atoi(values.Get("days"))
-		if err != nil || days != 1 && days != 7 && days != 30 {
-			problem(w, 400, "invalid_window")
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Usage(ctx, days)
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/apps", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.RawQuery != "" {
-			problem(w, 400, "invalid_window")
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Apps(ctx)
-		writePage(w, page, err)
-	})
-	routes.HandleFunc("GET /v1/chat/activity", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.RawQuery != "" {
-			problem(w, 400, "invalid_window")
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		page, err := s.store.Activity(ctx)
-		writePage(w, page, err)
-	})
+			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			defer cancel()
+			page, err := s.readPage(ctx, method, q)
+			writePage(w, page, err)
+		})
+	}
 	routes.HandleFunc("POST /v1/chat/files/put", change("invalid_file", func(ctx context.Context, data []byte) (chat.Page, error) { return s.store.FilePart(ctx, data, true) }))
 	routes.HandleFunc("POST /v1/chat/files/get", change("invalid_file", func(ctx context.Context, data []byte) (chat.Page, error) { return s.store.FilePart(ctx, data, false) }))
 	routes.HandleFunc("POST /v1/chat", s.send)
@@ -265,18 +160,6 @@ func writePage(w http.ResponseWriter, page chat.Page, err error) {
 		return
 	}
 	_ = json.MarshalWrite(w, page)
-}
-
-func (s *Server) history(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-	window, ok := parseWindow(r.URL.RawQuery)
-	if !ok {
-		problem(w, 400, "invalid_window")
-		return
-	}
-	page, err := s.historyWithApprovals(ctx, window)
-	writePage(w, page, err)
 }
 
 // Snapshot approvals outside the history transaction. They are session scoped
@@ -365,61 +248,4 @@ func parseCommand(data []byte) (chat.Command, bool) {
 func validateCommand(c chat.Command) (chat.Command, bool) {
 	c.CommandID = strings.ToLower(c.CommandID)
 	return c, (c.TopicID == "" || chat.ValidID(c.TopicID)) && chat.ValidID(c.CommandID) && len(c.Body) <= MaxBody && strings.TrimSpace(c.Body) != "" && !strings.ContainsRune(c.Body, 0)
-}
-
-func parseWindow(raw string) (chat.Window, bool) {
-	q, err := url.ParseQuery(raw)
-	if err != nil {
-		return chat.Window{}, false
-	}
-	scope := q.Get("scope")
-	if q.Has("scope") {
-		if len(q["scope"]) != 1 || !chat.ValidID(scope) {
-			return chat.Window{}, false
-		}
-		q.Del("scope")
-	}
-	params := make(map[string]int64, len(q))
-	for k, values := range q {
-		n, err := strconv.ParseInt(values[0], 10, 64)
-		if err != nil || len(values) != 1 {
-			return chat.Window{}, false
-		}
-		params[k] = n
-	}
-	w, ok := validateWindow(params)
-	w.Scope = scope
-	return w, ok && (scope == "" || w.Workspace)
-}
-
-func validateWindow(params map[string]int64) (chat.Window, bool) {
-	w := chat.Window{Limit: 50, Cursor: math.MaxInt64}
-	_, before := params["before"]
-	_, after := params["after"]
-	if before && after {
-		return chat.Window{}, false
-	}
-	for k, n := range params {
-		if n < 0 {
-			return chat.Window{}, false
-		}
-		switch k {
-		case "workspace":
-			if n != 1 {
-				return chat.Window{}, false
-			}
-			w.Workspace = true
-		case "limit":
-			if n < 1 || n > 100 {
-				return chat.Window{}, false
-			}
-			w.Limit = int(n)
-		case "before", "after":
-			w.Cursor = n
-			w.Forward = k == "after"
-		default:
-			return chat.Window{}, false
-		}
-	}
-	return w, true
 }
