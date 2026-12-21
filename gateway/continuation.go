@@ -71,9 +71,22 @@ func (c *Service) returnReviews(ctx context.Context) {
 	}
 }
 
+func (c *Service) blockResume(origin string) {
+	if origin == "" {
+		return
+	}
+	if c.incomplete == nil {
+		c.incomplete = map[string]bool{}
+	}
+	c.incomplete[origin] = true
+}
+
 // Access is limited to the accounts whose grants were reviewed. The
 // continuation cannot repeat a write or change account to avoid a denial.
 func (c *Service) resumeAllowed(scope turn.Scope, q turn.ToolQuery, r rule, rev string) bool {
+	if c.incomplete[scope.Resume] {
+		return false
+	}
 	matched := false
 	for _, item := range c.reviews {
 		if item.origin != scope.Resume || item.topic != scope.Topic {
