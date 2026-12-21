@@ -223,10 +223,12 @@ func (c *Service) webhook(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
+	c.grants.RLock()
+	defer c.grants.RUnlock()
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	current, policy, e := c.lookup(id)
-	if e != nil || policy.Rev != p.Rev || policy.Hook != key || !hookAllowed(current, policy) {
+	c.mu.Unlock()
+	if e != nil || current.binding() != t.binding() || policy.Rev != p.Rev || policy.Hook != key || !hookAllowed(current, policy) {
 		w.WriteHeader(403)
 		return
 	}

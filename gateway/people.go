@@ -279,6 +279,10 @@ func (c *Service) peopleRoute(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	if in.Action == "link" || in.Action == "remove" {
+		c.grants.Lock()
+		defer c.grants.Unlock()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	ct, cp, err := c.lookup(in.Book)
@@ -508,10 +512,14 @@ func (c *Service) syncPeople(ctx context.Context) error {
 		}
 		aliases = append(aliases, integration.PersonAlias{Guest: guest, Connector: dst.Entry.ID, Principal: "mcp:" + dst.Entry.GrantID, Reference: strings.ToLower(l.Key), Person: digest(l.BookBinding + "/" + l.Contact), Label: l.Name, Organization: l.Organization})
 	}
+	c.mu.Unlock()
+	defer c.mu.Lock()
 	return c.ReplacePeople(ctx, aliases)
 }
 
 func (c *Service) SyncPeople(ctx context.Context) error {
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.syncPeople(ctx)

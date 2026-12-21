@@ -51,13 +51,17 @@ func (c *Service) serveDiscord(ctx context.Context, id, rev, owner string, run f
 	if run == nil {
 		return errDenied
 	}
+	c.grants.Lock()
 	c.mu.Lock()
 	link, client, err := c.bindDiscord(ctx, id, rev, owner)
 	c.mu.Unlock()
+	c.grants.Unlock()
 	if err != nil {
 		return err
 	}
 	defer func() {
+		c.grants.Lock()
+		defer c.grants.Unlock()
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if c.discordLinks[id] == link {
@@ -87,9 +91,12 @@ func (c *Service) bindDiscord(ctx context.Context, id, rev, owner string) (*disc
 	}
 	link := &discordLink{grant: rand.Text(), prefs: prefs}
 	exchange := func(ctx context.Context, call connector.Call) (connector.Result, error) {
+		c.grants.RLock()
+		defer c.grants.RUnlock()
 		c.mu.Lock()
-		defer c.mu.Unlock()
-		if c.discordLinks[id] != link || ctx.Err() != nil || call.Event == nil && call.Gap == "" {
+		active := c.discordLinks[id] == link
+		c.mu.Unlock()
+		if !active || ctx.Err() != nil || call.Event == nil && call.Gap == "" {
 			return connector.Result{}, errDenied
 		}
 		if !link.prefs.Events {
@@ -101,6 +108,8 @@ func (c *Service) bindDiscord(ctx context.Context, id, rev, owner string) (*disc
 		for i := range call.Account.Resources {
 			call.Account.Resources[i].Writable = false
 		}
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
 		out, err := c.Store.Exchange(ctx, call)
 		if call.Event != nil {
 			c.Metrics.Count("discord", telemetry.Reason(err))

@@ -106,6 +106,9 @@ var errDenied = errors.New("MCP operation unavailable")
 
 func (c *Service) policyDir() string { return filepath.Join(c.Root, "mcp") }
 func (c *Service) policy(t target) (policy, error) {
+	if c.withdrawing != "" && (c.withdrawing == t.ID || c.withdrawing == t.Entry.ID) {
+		return policy{}, errDenied
+	}
 	if t.Service == "discord" {
 		l := c.discordLinks[t.ID]
 		if l == nil || l.grant != t.Entry.GrantID {
@@ -667,6 +670,8 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 	default:
 		return errDenied
 	}
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now, current, err := c.lookup(t.ID)
@@ -709,7 +714,7 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 	p.Rev = rand.Text()
 	p.Binding = t.binding()
 	if current.Poll && !p.Poll && c.Store != nil {
-		if err := c.Store.WithdrawReports(ctx, t.ID); err != nil {
+		if err := c.withdrawLocked(ctx, t.ID); err != nil {
 			return err
 		}
 	}

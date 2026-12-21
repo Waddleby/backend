@@ -50,12 +50,17 @@ type Service struct {
 	Tokens    map[string]string
 	gatewayState
 
-	Zone    string
-	Root    string
-	Store   Store
-	Google  *oauth2.Config
-	mu      sync.Mutex
-	pending map[string]flow
+	Zone   string
+	Root   string
+	Store  Store
+	Google *oauth2.Config
+	// Take grants before mu. Ingestion holds a shared grant through worker
+	// persistence. Edits serialize withdrawal, configuration and alias updates
+	// without blocking unrelated approval snapshots on a worker round trip.
+	grants      sync.RWMutex
+	withdrawing string
+	mu          sync.Mutex
+	pending     map[string]flow
 }
 
 func (c *Service) handler() http.Handler {
@@ -209,6 +214,8 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	p, err := c.snapshot(nil)
@@ -254,7 +261,8 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 			c.beginSlack(w, r, in)
 		case "notion":
 			c.mu.Unlock()
-			defer c.mu.Lock()
+			c.grants.Unlock()
+			defer func() { c.grants.Lock(); c.mu.Lock() }()
 			c.beginNotion(w, r, in)
 		default:
 			c.begin(w, r, in)
@@ -291,7 +299,7 @@ func (c *Service) apply(ctx context.Context, in change) error {
 		return err
 	}
 	if changedAccess && c.Store != nil {
-		if err := c.Store.WithdrawReports(ctx, in.bound.ID); err != nil {
+		if err := c.withdrawLocked(ctx, in.bound.ID); err != nil {
 			return err
 		}
 	}
@@ -313,9 +321,6 @@ func (c *Service) apply(ctx context.Context, in change) error {
 			}
 		}
 	}
-	if err := c.syncPeople(ctx); err != nil {
-		return err
-	}
 	if in.Service == "discord" {
 		c.detachDiscord(in.bound.ID)
 		if in.Remove {
@@ -324,5 +329,14 @@ func (c *Service) apply(ctx context.Context, in change) error {
 			c.resetDiscordProfileLocked(in.bound.ID)
 		}
 	}
-	return nil
+	return c.syncPeople(ctx)
+}
+
+// Both locks are held on entry and return. Deny account access during the
+// handoff, even if the worker is slow or withdrawal fails.
+func (c *Service) withdrawLocked(ctx context.Context, id string) error {
+	c.withdrawing = id
+	c.mu.Unlock()
+	defer func() { c.mu.Lock(); c.withdrawing = "" }()
+	return c.Store.WithdrawReports(ctx, id)
 }

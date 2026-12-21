@@ -341,6 +341,8 @@ func (c *Service) beginNotion(w http.ResponseWriter, r *http.Request, in change)
 }
 
 func (c *Service) rotate(t target, refresh string) error {
+	c.grants.Lock()
+	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	dir := c.accountDir(t.Service)

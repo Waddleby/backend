@@ -193,9 +193,11 @@ func (c *Service) slackDelivery(ctx context.Context, frame slackEnvelope, now ti
 // Recheck consent under the same lock as account changes. Never attach a
 // read from an old grant, even if another user links the same account slot.
 func (c *Service) storeSlackObservation(ctx context.Context, t slackRoute, frame slackEnvelope, extra string, at time.Time) error {
+	c.grants.RLock()
+	defer c.grants.RUnlock()
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	current, p, err := c.lookup(t.ID)
+	c.mu.Unlock()
 	if err != nil || current.binding() != t.binding() {
 		return nil
 	}
