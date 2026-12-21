@@ -99,4 +99,9 @@ func (s *Store) maintain(ctx context.Context) {
 	if err := s.expireConnectors(ctx); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("expiry", err)
 	}
+	// Collection has its own five-minute cadence. Neither scan time nor
+	// a failed cleanup should cost today's scheduled delivery window.
+	if err := s.collectContent(ctx); err != nil && ctx.Err() == nil {
+		s.Metrics.Warn("collection", err)
+	}
 }

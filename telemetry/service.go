@@ -32,7 +32,7 @@ func (m *Metrics) registerService(role string) {
 	m.registry.MustRegister(m.events, m.latency, m.running, m.slots, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector())
 	// rate() needs a zero sample before an infrequent first failure.
 	if role == "worker" {
-		for _, op := range []string{"claim", "turn", "settlement", "event", "poll", "poll_cycle", "screen", "triage_rpc", "nats", "recovery", "recovery_lookup", "result_lookup", "reminder", "preferences", "area", "snooze", "connections", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry"} {
+		for _, op := range []string{"claim", "turn", "settlement", "event", "poll", "poll_cycle", "screen", "triage_rpc", "nats", "recovery", "recovery_lookup", "result_lookup", "reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry"} {
 			m.events.WithLabelValues(op, "error")
 			m.events.WithLabelValues(op, "timeout")
 		}
@@ -73,7 +73,7 @@ func stage(key string) string {
 	case "result_lookup", "http_chat", "http_auth", "http_files", "http_socket", "http_voice", "http_settings", "http_hooks", "http_other", "http_ready",
 		"socket", "socket_read", "socket_send", "socket_work", "socket_memory", "socket_file", "socket_invalid",
 		"clock_wait", "clock_hold", "chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "program", "program_claim", "push",
-		"reminder", "preferences", "area", "snooze", "connections", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "agent", "admission", "publish", "plan", "codex", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
+		"reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "agent", "admission", "publish", "plan", "codex", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
 		return key
 	default:
 		return "other"

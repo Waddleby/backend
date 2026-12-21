@@ -68,9 +68,6 @@ func morningVersion(plan, items []briefItem) string {
 func (s *Store) prepareBriefs(ctx context.Context, now time.Time) error {
 	now = now.In(s.schedule.zone)
 	if now.Second() < 15 {
-		if err := s.collectContent(ctx); err != nil {
-			return err
-		}
 		if err := s.expireMemory(ctx); err != nil {
 			return err
 		}
