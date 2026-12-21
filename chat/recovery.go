@@ -154,6 +154,12 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 			result, j.reason = "discarded", "recovery_stale"
 			return s.finishTurn(ctx, tx, j, "")
 		}
+		if j.check != nil {
+			// A scheduled check's read receipts, transcript and retry evidence
+			// live only in its worker. Never infer a quiet result from their loss.
+			result, j.reason = "discarded", "recovery_evidence"
+			return s.finishTurn(ctx, tx, j, "")
+		}
 		if j.research {
 			if _, err := mergeResearch(ctx, tx, j.id, a.Sites, a.Queries); err != nil {
 				return err
