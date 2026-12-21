@@ -184,9 +184,13 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	var firstPreview *int64
+	var lookupFailed bool
 	for {
 		select {
 		case <-ctx.Done():
+			if lookupFailed && ctx.Err() == context.DeadlineExceeded {
+				return a, errors.Join(ctx.Err(), errors.New("durable result lookup failed"))
+			}
 			return a, ctx.Err()
 		case u, ok := <-updates:
 			if !ok {
@@ -298,6 +302,10 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 		a, found, err := b.Result(lookup, r.ID, r.Tools)
 		stop()
 		if !found {
+			// Retry the read only. A successful empty read clears a prior outage.
+			if ctx.Err() == nil {
+				lookupFailed = err != nil
+			}
 			continue
 		}
 		a.Metrics.FirstPreviewMS = firstPreview
@@ -332,6 +340,7 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 		return a, false, nil
 	}
 	if err != nil {
+		b.Metrics.Warn("result_lookup", err)
 		return a, false, err
 	}
 	if raw := msg.Header.Get("Waddleby-Metrics"); raw != "" && len(raw) <= 1024 {

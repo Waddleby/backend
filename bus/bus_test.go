@@ -1,11 +1,13 @@
 package bus
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,7 +16,9 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 
+	"waddleby.local/waddleby/telemetry"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -139,5 +143,40 @@ func TestPreviewReconnect(t *testing.T) {
 	s.send = func(prefix string) error { delivered = prefix; return nil }
 	if err := s.flush(); err != nil || delivered != "start" {
 		t.Fatal("last prefix lost after reconnect", delivered, err)
+	}
+}
+
+type resultStream struct {
+	jetstream.Stream
+	err error
+}
+
+func (s *resultStream) GetLastMsgForSubject(context.Context, string) (*jetstream.RawStreamMsg, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &jetstream.RawStreamMsg{Data: []byte(`{"final":"Ready"}`)}, nil
+}
+
+func TestResultLookupAfterOutage(t *testing.T) {
+	var logs bytes.Buffer
+	stream := &resultStream{err: jetstream.ErrMsgNotFound}
+	b := Bus{results: stream, Metrics: telemetry.New("worker", &logs)}
+	id := strings.Repeat("a", 32)
+	if _, found, err := b.Result(t.Context(), id, false); found || err != nil {
+		t.Fatal("missing answer is still pending", err)
+	}
+	stream.err = errors.New("private broker details")
+	if _, found, err := b.Result(t.Context(), id, false); found || !errors.Is(err, stream.err) {
+		t.Fatal("lookup failure was lost", err)
+	}
+	stream.err = nil
+	if answer, found, err := b.Result(t.Context(), id, false); !found || err != nil || answer.Final != "Ready" {
+		t.Fatal("durable answer unavailable", err)
+	}
+	out := httptest.NewRecorder()
+	b.Metrics.Handler().ServeHTTP(out, httptest.NewRequest("GET", "/metrics", nil))
+	if !strings.Contains(out.Body.String(), `waddleby_operations_total{operation="result_lookup",outcome="error"} 1`+"\n") || strings.Contains(logs.String()+out.Body.String(), "private broker details") {
+		t.Fatal("lookup diagnostic missing or exposed broker details")
 	}
 }
