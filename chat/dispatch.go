@@ -129,10 +129,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 	var next *Job
 
 	changed := false
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := lockClock(ctx, tx); err != nil {
-			return err
-		}
+	err := s.withClock(ctx, func(tx pgx.Tx) error {
 		remaining := 0
 		canSchedule, canCheckConnector := true, false
 		if !reminder {

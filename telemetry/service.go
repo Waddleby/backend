@@ -72,7 +72,7 @@ func stage(key string) string {
 	switch key {
 	case "http_chat", "http_auth", "http_files", "http_socket", "http_voice", "http_settings", "http_hooks", "http_other", "http_ready",
 		"socket", "socket_read", "socket_send", "socket_work", "socket_memory", "socket_file", "socket_invalid",
-		"chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "program", "program_claim", "push",
+		"clock_wait", "clock_hold", "chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "program", "program_claim", "push",
 		"reminder", "preferences", "area", "snooze", "connections", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "agent", "admission", "publish", "plan", "codex", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
 		return key
 	default:

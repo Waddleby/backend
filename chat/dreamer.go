@@ -27,10 +27,7 @@ func (p *privateJob) memoryReview() bool {
 // Reserve at most one conversation and one new note per pass. The first
 // session review is due two days after the first eligible message.
 func (s *Store) queueMemoryReviews(ctx context.Context, now time.Time) error {
-	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := lockClock(ctx, tx); err != nil {
-			return err
-		}
+	return s.withClock(ctx, func(tx pgx.Tx) error {
 		var enabled, learn bool
 		if err := tx.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet',learn FROM chat_automation CROSS JOIN attention_settings`).Scan(&enabled, &learn); err != nil || !enabled {
 			return err
