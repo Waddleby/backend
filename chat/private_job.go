@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -164,6 +165,17 @@ func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
 	return j, err
 }
 
+func (p *privateJob) briefPlanner() bool {
+	return p.kind == "morning" && (p.daily() || strings.HasPrefix(p.key, "digest:") || strings.HasPrefix(p.key, meetingDigest))
+}
+
+func (s *Store) resolveBrief(ctx context.Context, tx pgx.Tx, p *privateJob, topic string) error {
+	if strings.HasPrefix(p.key, "morning:") || strings.HasPrefix(p.key, "evening:") {
+		return s.resolveDaily(ctx, tx, p)
+	}
+	return s.currentDigestInput(ctx, tx, p, topic)
+}
+
 func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease time.Time) (*Job, error) {
 	p := &privateJob{}
 	j := &Job{id: id, lease: lease, asOf: lease, private: p}
@@ -185,8 +197,8 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 			return nil, err
 		}
 	}
-	if strings.HasPrefix(p.key, meetingDigest) {
-		if err := s.currentMeetingInput(ctx, tx, p, j.topic); err != nil {
+	if p.briefPlanner() {
+		if err := s.resolveBrief(ctx, tx, p, j.topic); err != nil {
 			return nil, err
 		}
 	}
@@ -366,7 +378,27 @@ func (s *Store) processPrivate(ctx context.Context, j *Job, model string, run tu
 	}
 	done := make(chan struct{})
 	go func() { defer close(done); s.monitorPrivate(live, j, changes, cancel) }()
-	a, runErr := run(live, turn.Request{Model: model, History: j.history}, changes, nil)
+	var a turn.Answer
+	var runErr error
+	if j.private.briefPlanner() {
+		// The queued job may have waited for execution after its claim.
+		runErr = pgx.BeginTxFunc(live, s.db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+			if err := j.active(live, tx); err != nil {
+				return err
+			}
+			claimed := j.private.inputs
+			if err := s.resolveBrief(live, tx, j.private, j.topic); err != nil {
+				return err
+			}
+			if !bytes.Equal(claimed, j.private.inputs) {
+				return ErrWorkChanged
+			}
+			return nil
+		})
+	}
+	if runErr == nil {
+		a, runErr = run(live, turn.Request{Model: model, History: j.history}, changes, nil)
+	}
 	cancel()
 	<-done
 	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -437,8 +469,8 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 					e = j.reflect(ctx, batch, a.Final)
 				}
 			default:
-				if strings.HasPrefix(p.key, meetingDigest) {
-					if e := s.currentMeetingInput(ctx, batch, p, j.topic); e != nil {
+				if p.briefPlanner() {
+					if e := s.resolveBrief(ctx, batch, p, j.topic); e != nil {
 						return e
 					}
 				}

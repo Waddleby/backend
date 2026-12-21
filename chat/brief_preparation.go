@@ -131,26 +131,31 @@ func prepareMorning(ctx context.Context, tx pgx.Tx, due time.Time) (bool, error)
         AND NOT EXISTS(SELECT FROM agent_jobs WHERE job_key=$2) FROM chat_automation`, day, key).Scan(&needed); err != nil || !needed {
 		return false, err
 	}
+	plan, items, err := morningInputs(ctx, tx, due)
+	if err != nil || len(items) == 0 && !hasBriefItems(plan) {
+		return false, err
+	}
+	return queueDaily(ctx, tx, "morning", due, plan, items)
+}
+
+func morningInputs(ctx context.Context, tx pgx.Tx, due time.Time) ([]briefItem, []briefItem, error) {
 	plan, err := agendaAt(ctx, tx, due)
 	if err != nil {
-		return false, err
+		return nil, nil, err
 	}
 	rows, err := tx.Query(ctx, `SELECT b.source_id::text,b.kind,b.topic_id::text,b.body,t.is_chat,b.draft
         FROM brief_items b JOIN topics t ON t.id=b.topic_id LEFT JOIN wake_status v ON v.id=b.source_id AND b.kind='event'
         WHERE b.area='' AND brief_allowed(b,$2::text::timestamp) AND (release_at IS NULL OR release_at<=$1) AND t.state='active' AND coalesce(v.reason,'')=''
         ORDER BY b.saved_at,b.source_id LIMIT 100`, due, wall(due))
 	if err != nil {
-		return false, err
+		return nil, nil, err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (briefItem, error) {
 		var b briefItem
 		err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.main, &b.review)
 		return b, err
 	})
-	if err != nil || len(items) == 0 && !hasBriefItems(plan) {
-		return false, err
-	}
-	return queueDaily(ctx, tx, "morning", due, plan, items)
+	return plan, items, err
 }
 
 type morningAnswer struct {

@@ -310,3 +310,57 @@ func TestBriefReservesTimedSlots(t *testing.T) {
 		}
 	}
 }
+
+func TestBriefWithdrawalDatabase(t *testing.T) {
+	ctx, db := disposableChat(t)
+	now := time.Date(2030, 5, 10, 7, 50, 0, 0, time.UTC)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg.clock = func() time.Time { return now }
+	s := NewStore(db, cfg, nil)
+	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false,initiative='Balanced'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []string{"queued", "claimed", "unchanged"} {
+		day := now.Format(time.DateOnly)
+		if _, err := db.Exec(ctx, `INSERT INTO connector_accounts(id,account,operations,read_at,resources)
+ VALUES('google','fixture','{}',now(),jsonb_build_array(jsonb_build_object('id','calendar:review','version','1','state',$1::text)))
+ ON CONFLICT(id) DO UPDATE SET resources=excluded.resources, read_at=now(), seen_at=now()`, day+"T11:00:00Z – "+day+"T12:00:00Z busy · Private calendar item"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) { return prepareMorning(ctx, tx, now.Add(10*time.Minute)) }); err != nil {
+			t.Fatal(err)
+		}
+		withdraw := func() {
+			if _, err := db.Exec(ctx, "UPDATE connector_accounts SET resources='[]' WHERE id='google'"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if stage == "queued" {
+			withdraw()
+		}
+		j, err := s.NextPrivate(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (j == nil) != (stage == "queued") {
+			t.Fatalf("%s: unexpected claim", stage)
+		}
+		if stage == "claimed" {
+			withdraw()
+		}
+		called := false
+		if j != nil {
+			s.Process(ctx, j, "fake", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+				called = true
+				if !strings.Contains(r.History[0].Body, "Private calendar item") {
+					t.Fatal("fresh input missing")
+				}
+				return turn.Answer{Final: `{"summary":"","sources":[]}`}, nil
+			}, nil)
+		}
+		if called != (stage == "unchanged") {
+			t.Fatalf("%s: called=%v", stage, called)
+		}
+		now = now.AddDate(0, 0, 1)
+	}
+}
