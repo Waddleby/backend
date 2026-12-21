@@ -12,3 +12,8 @@ body:
     id: workaround
     attributes:
       label: How do you handle it today?
+  - type: textarea
+    id: success
+    attributes:
+      label: How would you know it worked?
+      description: Give one concrete example. Mention any privacy, timing or approval constraints.

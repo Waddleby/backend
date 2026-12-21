@@ -8,9 +8,26 @@ body:
     id: version
     attributes:
       label: Backend version or commit
-      placeholder: Commit SHA and installation method
+      placeholder: Version tag or commit SHA
     validations:
       required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation
+      options:
+        - Docker Compose from source
+        - Generated setup bundle
+        - Release archive
+        - Kubernetes with Helm
+        - Other or unknown
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include relevant OS, architecture, browser and tool versions. Omit hostnames and IP addresses.
   - type: textarea
     id: steps
     attributes:
@@ -21,6 +38,13 @@ body:
   - type: textarea
     id: outcome
     attributes:
-      label: What did you expect, and what happened?
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened instead?
+      description: Share a minimal redacted error message if needed. Keep logs and configuration files private.
     validations:
       required: true

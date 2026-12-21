@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 485" width="880" height="485" role="img" aria-labelledby="title desc">
+  <title id="title">How Waddleby handles a request</title>
+  <desc id="desc">A browser or Apple client talks to the API. The API and worker share PostgreSQL and private files. NATS connects the worker, API and agent. The agent calls the model provider. Only the API gateway talks to connected apps.</desc>
+  <defs>
+    <marker id="dot" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5"><circle cx="2.5" cy="2.5" r="2" fill="#5470a3"/></marker>
+    <style>
+      text{font-family:system-ui,sans-serif;fill:#0b1d39;text-anchor:middle;font-size:18px;font-weight:650}
+      .label{font-size:13px;letter-spacing:2px;fill:#345486}
+      .note{font-size:15px;fill:#415a7f;font-weight:450}
+      .box{stroke:#bed1eb;fill:white}
+      .edge{fill:none;stroke:#5470a3;stroke-width:2;marker-start:url(#dot);marker-end:url(#dot)}
+    </style>
+  </defs>
+  <rect width="880" height="485" rx="24" fill="#f3f8ff"/>
+  <path d="M40 130H840Q858 130 858 148V456Q858 474 840 474H324Q306 474 306 456V378Q306 361 288 361H40Q22 361 22 343V148Q22 130 40 130Z" fill="#e2eeff" stroke="#acc7ee"/>
+  <text x="440" y="158" class="label">YOUR SERVER</text>
+  <g class="box">
+    <rect x="46" y="22" width="240" height="76" rx="14"/>
+    <rect x="594" y="22" width="240" height="76" rx="14"/>
+    <rect x="46" y="183" width="240" height="77" rx="14"/>
+    <rect x="320" y="183" width="240" height="77" rx="14"/>
+    <rect x="594" y="183" width="240" height="77" rx="14"/>
+    <rect x="46" y="383" width="240" height="78" rx="14"/>
+    <rect x="320" y="383" width="514" height="78" rx="14"/>
+  </g>
+  <rect x="320" y="292" width="240" height="46" rx="12" fill="#123db4"/>
+  <text x="440" y="322" style="fill:white;font-size:16px">NATS · Jobs and events</text>
+  <path class="edge" d="M166 98V183"/><path class="edge" d="M714 98V183"/>
+  <path class="edge" d="M166 260V315H320"/><path class="edge" d="M440 260V292"/><path class="edge" d="M714 260V315H560"/>
+  <path class="edge" d="M46 222H33V422H46"/>
+  <path stroke="#e2eeff" stroke-width="9" fill="none" d="M303 303V330M577 303V330"/>
+  <path class="edge" d="M286 222H303V348H361V383"/>
+  <path class="edge" d="M560 222H577V383"/>
+  <text x="166" y="53">Your devices</text><text x="166" y="77" class="note">Browser or Apple client</text>
+  <text x="714" y="53">Model provider</text><text x="714" y="77" class="note">Selected context</text>
+  <text x="166" y="214">API &amp; MCP gateway</text><text x="166" y="239" class="note">Sign-in and permissions</text>
+  <text x="440" y="214">Worker</text><text x="440" y="239" class="note">Jobs and schedules</text>
+  <text x="714" y="214">Agent</text><text x="714" y="239" class="note">Model requests</text>
+  <text x="166" y="415">Connected apps</text><text x="166" y="440" class="note">APIs and MCP servers</text>
+  <text x="577" y="415">PostgreSQL &amp; private content</text><text x="577" y="440" class="note">Conversations, work history and files</text>
+</svg>
