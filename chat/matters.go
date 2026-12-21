@@ -48,8 +48,9 @@ const matterRows = `(WITH recent AS MATERIALIZED (` + recentReports + `), nodes 
  concat_ws(' · ',split_part(n.connector,'_',1),nullif(a.display_label,'')) AS source
  FROM known_nodes n JOIN connector_accounts a ON a.id=n.connector AND a.account=n.account
  WHERE n.id IN (SELECT issue FROM recent UNION SELECT person FROM recent)
-) SELECT jsonb_agg(nodes ORDER BY kind,ref,id) FROM nodes),
-(SELECT jsonb_agg(jsonb_build_object('id',event_id,'issue',issue,'person',person,'phase',phase,'summary',summary,
+) SELECT jsonb_agg(nodes ORDER BY kind,ref,id) FROM nodes)`
+
+const reportRows = `(SELECT jsonb_agg(jsonb_build_object('id',event_id,'issue',issue,'person',person,'phase',phase,'summary',summary,
  'at',date_trunc('second',observed),'duplicate',duplicate) ORDER BY observed DESC,event_id)
  FROM (` + recentReports + `) recent)`
 
