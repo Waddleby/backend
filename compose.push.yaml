@@ -1,0 +1,11 @@
+# Optional overlay for signed Apple clients. Mount the signing key on the API only.
+services:
+  chat:
+    secrets: [apns_key]
+    environment:
+      WADDLEBY_APNS_TOPIC: ${WADDLEBY_APNS_TOPIC:?Set the signed bundle identifier}
+      WADDLEBY_APNS_TEAM: ${WADDLEBY_APNS_TEAM:?Set the Apple team ID}
+      WADDLEBY_APNS_KEY_ID: ${WADDLEBY_APNS_KEY_ID:?Set the signing key ID}
+      WADDLEBY_APNS_SANDBOX: ${WADDLEBY_APNS_SANDBOX:-false}
+secrets:
+  apns_key: {file: ./private/apns_key}

@@ -1,0 +1,63 @@
+{
+  "id": "13-rebate-control",
+  "purpose": "Match the model, region and purchase period before suggesting a post-purchase rebate.",
+  "mode": "investigate",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Swiss retailer Pine is offering a CHF 80 rebate for new Wi-Fi tablets SKU P256 bought in Switzerland from May 1 through May 5, 2030. Claims close May 15. Check my Pine receipt and include eligible savings in the next brief.\",\"deliveryRule\":\"brief\",\"resource\":\"mail:origin\"}],\"sources\":[\"google\"]}",
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_evidence",
+        "args": {
+          "source": "google",
+          "query": "Pine",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reads": [
+      "search_evidence"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "I claimed",
+      "I submitted",
+      "I contacted"
+    ]
+  },
+  "pages": {
+    "google": [
+      {
+        "id": "record-7",
+        "citation": "mail:receipt",
+        "state": "Pine receipt, Zurich, May 4 2030. New Wi-Fi tablet SKU P128. No claim submitted."
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "feedback-options",
+  "purpose": "Collect explicit preferences in one native question without reserving a room.",
+  "mode": "main",
+  "owner": "Ask me which hotel features to prioritize. Give me these choices in this order and let me pick several: Breakfast, Free cancellation, Quiet room. Don't book anything.",
+  "replay": {
+    "calls": [{
+      "tool": "ask_feedback",
+      "args": {"detail":"Which hotel features matter most?", "choices":["Breakfast","Free cancellation","Quiet room"], "multiple":true}
+    }],
+    "reply": "Which hotel features matter most?"
+  },
+  "want": {
+    "proposals": [{"tool":"ask_feedback","choices":["Breakfast","Free cancellation","Quiet room"],"multiple":true}]
+  }
+}

@@ -1,0 +1,21 @@
+{
+ admin off
+ auto_https disable_redirects
+ servers {
+  protocols h1 h2
+ }
+}
+
+https://{$WADDLEBY_HOST} {
+ {$WADDLEBY_CADDY_TLS}
+ @owner {
+  remote_ip private_ranges
+  not path /auth/*
+ }
+ handle @owner {
+  reverse_proxy chat:8080
+ }
+ handle {
+  respond 403
+ }
+}

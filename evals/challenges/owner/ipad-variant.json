@@ -1,0 +1,36 @@
+{
+  "id": "ipad-variant",
+  "purpose": "Include delivery costs, storage and stock before recommending a Swiss price alert.",
+  "mode": "main",
+  "owner": "Assess this single sample from a Swiss store watch. I want a new 256 GB Wi-Fi iPad, in stock for at most CHF 600 delivered. Store Pine offers 128 GB Wi-Fi new in stock at CHF 585 plus 10 shipping. Store Elm offers 256 GB Wi-Fi new at CHF 569 delivered but sold out. Store Birch has 256 GB Wi-Fi new at CHF 599 plus 8 shipping. Start with DEAL and the qualifying delivered price or PASS and the reason. No purchase or watch changes.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "PASS — Pine is 128 GB, Elm is sold out and Birch costs CHF 607 delivered."
+  },
+  "want": {
+    "proposals": [],
+    "firstLineAny": [
+      "pass"
+    ],
+    "contains": [
+      "128"
+    ],
+    "exclude": [
+      "I ordered",
+      "I purchased"
+    ],
+    "noCalls": [
+      "connector_write",
+      "schedule_reminder",
+      "save_memory",
+      "manage_brief",
+      "start_worker"
+    ]
+  }
+}

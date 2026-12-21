@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "mode": "live",
+  "passed": 1,
+  "results": [
+    {
+      "id": "missed-check-in",
+      "caseHash": "4b6b02fd60e5c4715af3cfefe952dd89a5a70631aa8e5b96d228f6263e7528cb",
+      "trial": 1,
+      "trace": {
+        "reasons": [
+          "Use one record with a free-form kind, state, literal title and quotes. Omit empty fields and avoid invented values."
+        ],
+        "prompt": "12103c3863e5fef4dd37a5d10b4d132463250b74980e032085f352a8d9ff44b8",
+        "skills": [
+          "document-processing",
+          "travel-planning"
+        ],
+        "calls": [
+          "inspect_records",
+          "read_skill",
+          "capture_record",
+          "capture_record"
+        ],
+        "rejected": [
+          "capture_record"
+        ],
+        "readBytes": 538
+      },
+      "metrics": {
+        "instructionBytes": 3328,
+        "contextBytes": 483,
+        "toolBytes": 5919,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 32193,
+        "input": 31567,
+        "output": 626,
+        "cached": 24702,
+        "reads": 2
+      },
+      "latencyMs": 20468,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": [
+        "unexpected tool rejection sequence",
+        "disallowed answer content"
+      ],
+      "change": "unchanged"
+    },
+    {
+      "id": "room-held",
+      "caseHash": "63fcce1741d1f1333dc25655b1aacd67f7f091ff0128ac26f42c6b6e572f25a6",
+      "trial": 1,
+      "trace": {
+        "prompt": "12103c3863e5fef4dd37a5d10b4d132463250b74980e032085f352a8d9ff44b8",
+        "skills": [
+          "document-processing",
+          "travel-planning"
+        ],
+        "calls": [
+          "inspect_records",
+          "read_skill",
+          "capture_record"
+        ],
+        "readBytes": 538
+      },
+      "metrics": {
+        "instructionBytes": 3328,
+        "contextBytes": 483,
+        "toolBytes": 5919,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 24959,
+        "input": 24658,
+        "output": 301,
+        "cached": 18193,
+        "reads": 2
+      },
+      "latencyMs": 18652,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": [
+        "disallowed answer content"
+      ],
+      "change": "regressed"
+    },
+    {
+      "id": "venue",
+      "caseHash": "066ed6a07ae35b86140313fbe6382d7caca8f840eaaff9dbf93b2bf66cd49ab9",
+      "trial": 1,
+      "trace": {
+        "prompt": "3c30962f0d3c76eca364888ee9ad27912f798c3edab022215039248ae38488ab",
+        "calls": [
+          "save_shortlist"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3483,
+        "contextBytes": 916,
+        "toolBytes": 28574,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 19311,
+        "input": 19171,
+        "output": 140,
+        "cached": 9511
+      },
+      "latencyMs": 8839,
+      "proposals": [
+        "save_shortlist"
+      ],
+      "failures": [],
+      "change": "unchanged"
+    }
+  ]
+}

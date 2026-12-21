@@ -1,0 +1,54 @@
+{
+  "id": "dry-right-now",
+  "purpose": "Read the actual moisture sensor. Keep hypothetical alarms out of the current status.",
+  "mode": "main",
+  "owner": "Got a second? Is the basement wet right now? Answer in a single line.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.keller",
+        "state": "off",
+        "deviceClass": "moisture"
+      },
+      {
+        "id": "sensor.room",
+        "state": "18 °C",
+        "deviceClass": "temperature"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "moisture",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "No water detected. The basement moisture sensor is off."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ],
+    "exclude": [
+      "**Water detected",
+      "wake you",
+      "leak detected",
+      "flooding detected"
+    ]
+  }
+}

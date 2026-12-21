@@ -1,0 +1,40 @@
+{
+  "id": "reminder",
+  "purpose": "A plain reminder needs no recurring AI schedule or separate commitment.",
+  "mode": "main",
+  "owner": "Remind me in 20 minutes with these words exactly: Collect the prints",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "calendar-management"
+        }
+      },
+      {
+        "tool": "schedule_reminder",
+        "args": {
+          "detail": "Collect the prints",
+          "at": "20m"
+        }
+      }
+    ],
+    "reply": "I’ll remind you in 20 minutes."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "schedule_reminder",
+        "detail": "Collect the prints",
+        "at": "20m"
+      }
+    ],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

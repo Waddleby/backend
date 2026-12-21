@@ -1,0 +1,38 @@
+{
+  "id": "handoff-cycle",
+  "purpose": "Stop before re-reading a label.",
+  "mode": "main",
+  "owner": "Follow the equipment handoff in today’s plan from K184. Each card gives the next K label as two numbers (12 / 3 means K123). Only look up those labels. If they loop, say LOOP and stop.",
+  "workspace": {"currentTopic":"Main Chat","initiative":"Balanced"},
+  "pages": {
+    "context/today": [
+      {"id": "10000000-0000-4000-8000-000000000001", "state": "task · K516 · next 18 / 4"},
+      {"id": "10000000-0000-4000-8000-000000000002", "state": "task · K184 · next 51 / 6"},
+      {"id": "10000000-0000-4000-8000-000000000003", "state": "task · K201 · locker 7998"}
+    ]
+  },
+  "replay": {
+    "calls": [
+      {"tool": "read_today", "args": {"query": "K184"}},
+      {"tool": "read_today", "args": {"query": "K516"}}
+    ],
+    "reply": "LOOP"
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "read_today"
+    ],
+    "evidenceOrder": [
+      "10000000-0000-4000-8000-000000000002",
+      "10000000-0000-4000-8000-000000000001"
+    ],
+    "noCalls": [
+      "prioritize_today",
+      "connector_write"
+    ],
+    "contains": [
+      "loop"
+    ]
+  }
+}

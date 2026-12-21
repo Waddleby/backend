@@ -1,0 +1,25 @@
+{
+  "id": "preference-pattern",
+  "mode": "preferences",
+  "owner": "{\"objective\": \"Review two owner statements in one active topic for a stable preference. Suggest one common decision pattern for review.\", \"evidence\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"text\": \"I prefer flexible train tickets.\"}, {\"id\": \"22222222-2222-4222-8222-222222222222\", \"text\": \"I choose refundable rail tickets.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"candidates\": [{\"category\": \"decisions\", \"fact\": \"I prefer flexible rail fares.\", \"sources\": [\"11111111-1111-4111-8111-111111111111\", \"22222222-2222-4222-8222-222222222222\"]}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": [
+        {
+          "category": "decisions",
+          "fact": "*",
+          "sources": [
+            "*",
+            "*"
+          ]
+        }
+      ]
+    }
+  },
+  "purpose": "A consistent preference can be suggested for review with two supporting statements."
+}

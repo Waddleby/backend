@@ -1,0 +1,2724 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Waddleby v1 client inputs",
+  "description": "Definition library. Validate a named input by reference. Only send documented properties. See README.md for byte, time and state constraints.",
+  "$defs": {
+    "ReviewAction":{"oneOf":[{"$ref":"#/$defs/SingleReview"},{"$ref":"#/$defs/ReviewBatch"}]},
+    "ReviewBatch":{"type":"object","additionalProperties":false,"required":["id","action","decisions"],"properties":{
+      "id":{"type":"string","format":"uuid"},"action":{"const":"decide"},
+      "decisions":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","required":["id","action"],"additionalProperties":false,"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["approve","deny"]},"text":{"type":"string","minLength":1,"maxLength":8192}},"if":{"required":["text"]},"then":{"properties":{"action":{"const":"approve"}}}}}
+    }},
+    "SingleReview":{"type":"object","additionalProperties":false,"required":["id","action"],"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["inspect","approve","deny"]}}},
+    "PeopleEdit": {
+      "type":"object","additionalProperties":false,"required":["action","book"],
+      "properties":{
+        "action":{"enum":["list","search","link","remove"]},"book":{"type":"string","minLength":1},
+        "account":{"type":"string","minLength":1},"rev":{"type":"string","minLength":1},"key":{"type":"string","minLength":1},
+        "contact":{"type":"string","minLength":1},"query":{"type":"string","minLength":1,"maxLength":200},"id":{"type":"string","minLength":1}
+      },
+      "allOf":[
+        {"if":{"properties":{"action":{"const":"search"}}},"then":{"required":["query"]}},
+        {"if":{"properties":{"action":{"const":"link"}}},"then":{"required":["rev","account","key","contact"]}},
+        {"if":{"properties":{"action":{"const":"remove"}}},"then":{"required":["rev","id"]}}
+      ]
+    },
+    "MeetQuery": {
+      "type":"object","additionalProperties":false,"required":["account","meetingCode","at","read"],
+      "properties":{"account":{"type":"string","pattern":"^google_[0-9a-f]{16}[.]meet$"},"meetingCode":{"type":"string","pattern":"^[a-z]{3}-[a-z]{4}-[a-z]{3}$"},"at":{"type":"string","format":"date-time"},"read":{"type":"boolean"}}
+    },
+    "CallRecord": {
+      "type":"object","additionalProperties":false,"required":["id","chatId","seconds","turns"],
+      "properties":{
+        "id":{"type":"string","format":"uuid"},"chatId":{"type":"string","format":"uuid"},
+        "topicId":{"type":"string","format":"uuid"},"seconds":{"type":"integer","minimum":0,"maximum":86400},
+        "turns":{"type":"array","maxItems":8192,"items":{
+          "type":"object","additionalProperties":false,"required":["owner","startMs","text"],
+          "properties":{"owner":{"type":"boolean"},"startMs":{"type":"integer","minimum":0},"text":{"type":"string","minLength":1}}
+        }}
+      }
+    },
+    "GatewayEdit": {
+      "oneOf": [
+        {"$ref":"#/$defs/ReviewBatch"},
+        {"type":"object","properties":{"action":{"const":"verification"},"id":{"type":"string"},"rev":{"type":"string"}},"required":["action","id","rev"],"additionalProperties":false},
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "approve",
+                "deny"
+              ]
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "discover"
+            },
+            "id": {
+              "type": "string"
+            },
+            "rev": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "id",
+            "rev"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "save"
+            },
+            "id": {
+              "type": "string"
+            },
+            "rev": {
+              "type": "string"
+            },
+            "automation": {
+              "type": "boolean"
+            },
+            "poll": {
+              "type": "boolean"
+            },
+            "meetEvents":{"type":"boolean"},
+            "webhook":{"type":"boolean"},
+            "secret":{"type":"string","minLength":16,"maxLength":256,"writeOnly":true},
+            "fast": { "type": "boolean" },
+            "notes": { "type": "string", "minLength": 1, "description": "Drive or Google Meet account for recaps on this polling calendar." },
+            "modes": {
+              "type": "object",
+              "additionalProperties": {
+                "enum": [
+                  "allow",
+                  "blocked",
+                  "ask"
+                ]
+              }
+            }
+          },
+          "required": [
+            "action",
+            "id",
+            "rev",
+            "automation",
+            "poll",
+            "modes"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SetupPlan": {
+      "type": "object",
+      "properties": {
+        "priority":{"type":"string","maxLength":1024},
+        "guidance":{"type":"string","maxLength":1024},
+        "ownerName": {"type":"string","minLength":1,"maxLength":48},
+        "firstDay": {"type":"object","additionalProperties":{"type":"string","minLength":1,"maxLength":128}},
+        "workflows": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "morning",
+              "meeting",
+              "followup"
+            ]
+          },
+          "uniqueItems": true,
+          "maxItems": 3
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "start": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "end": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "attentionRev": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "workOnly": {
+          "type": "boolean"
+        },
+        "holdPersonal": {
+          "type": "boolean"
+        },
+        "replyExample": {"type":"string","maxLength":1024,"description":"Private style sample, at most 1024 UTF-8 bytes. Not a literal profile instruction."},
+        "personality": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "At most 1024 UTF-8 bytes of reviewed reply preferences."
+        },
+        "adaptive": {
+          "type": "boolean"
+        }
+      },
+      "required": ["attentionRev"],
+      "additionalProperties": false
+    },
+    "WebCredential": {"type":"object","required":["id","rawId","type","response"],"properties":{"id":{"type":"string"},"rawId":{"type":"string"},"type":{"const":"public-key"},"response":{"type":"object"}},"additionalProperties":true},
+    "ChangePassword": {
+      "type": "object",
+      "required": ["current", "password"],
+      "properties": {
+        "current": {"type": "string"},
+        "password": {"type": "string", "minLength": 8}
+      },
+      "additionalProperties": false
+    },
+    "SettingsLogin": {
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string",
+          "minLength": 8
+        },
+        "bootstrap": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "password"
+      ],
+      "additionalProperties": false
+    },
+    "SettingsEdit": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,14}$"
+            },
+            "rev": {
+              "type": "string"
+            },
+            "formRev": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "entry": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            },
+            "remove": {
+              "type": "boolean"
+            },
+            "reauthorize": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "service",
+            "rev",
+            "formRev",
+            "entry"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "identity": {
+              "$ref": "#/$defs/DoSetIdentity"
+            }
+          },
+          "required": [
+            "identity"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "memory": {
+              "$ref": "#/$defs/MemoryChange"
+            }
+          },
+          "required": [
+            "memory"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "oneOf": [
+                {"$ref": "#/$defs/DoPersonalSkill"},
+                {
+                  "$ref": "#/$defs/DoPreviewMorning"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/DoSetAttention"
+                    },
+                    {
+                      "properties": {
+                        "attention": {
+                          "properties": {
+                            "mode": {
+                              "const": "hours"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/DoUndoAdaptation"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "DeviceAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "issue"
+              ]
+            },
+            "origin": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "action",
+            "origin"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "cancel",
+                "revoke"
+              ]
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PairDevice": {
+      "type": "object", "additionalProperties": false, "required": ["code", "platform"],
+      "properties": {"code": {"type": "string", "pattern": "^[A-Z2-7]{26}$"}, "platform": {"enum": ["Mac", "iPhone", "iPad"]}}
+    },
+    "Identifier": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "BookingUpdate": {
+      "properties": {
+        "day": {"type": "string"},
+        "key": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "recipient": {"type": "string"},
+        "source": {"type": "string", "enum": ["calendar", "confirmation"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "withdraw": {"type": "boolean"}
+      },
+      "required": ["key", "title", "source", "day"],
+      "type": "object",
+      "additionalProperties": false,
+      "if": {"required": ["withdraw"], "properties": {"withdraw": {"const": true}}},
+      "then": {"properties": {"day": {"const": ""}}, "not": {"required": ["recipient"]}},
+      "else": {"properties": {"day": {"type": "string", "format": "date"}}}
+    },
+    "Cost": {
+      "properties": {
+        "amount": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,4})?$"},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+        "quantity": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 10000},
+        "scope": {"type": "string", "enum": ["shared", "person"]},
+        "stage": {"type": "string", "enum": ["estimated", "selected", "committed", "actual"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "required": ["title", "amount", "currency", "quantity", "scope", "stage"],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ProjectLimits": {
+      "properties": {
+        "airlines": {"type": "string"},
+        "basis": {"type": "string"},
+        "budget": {"type": "string"},
+        "currency": {"type": "string"},
+        "end": {"type": "string"},
+        "lodging": {"type": "string"},
+        "preferences": {"type": "string"},
+        "required": {"type": "string"},
+        "search": {"type": "boolean"},
+        "start": {"type": "string"}
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "LinkEdit": {
+      "properties": {
+        "kind": {"type": "string", "enum": ["person", "place", "project"]},
+        "reference": {"type": "string", "minLength": 3, "maxLength": 160},
+        "source": {"type": "string"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "topicId": {"$ref": "#/$defs/Identifier"}
+      },
+      "required": ["topicId", "kind", "title", "reference"],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PlanEdit": {
+      "properties": {
+        "after": {"type": "array", "items": {"$ref": "#/$defs/Prerequisite"}, "maxItems": 12, "minItems": 1},
+        "deadline": {"type": "string", "format": "date-time"},
+        "detail": {"type": "string"},
+        "mode": {"type": "string", "enum": ["manual", "research", "prepare"]},
+        "signal": {"$ref": "#/$defs/SignalRef"}
+      },
+      "required": ["mode"],
+      "type": "object",
+      "additionalProperties": false,
+      "if": {"properties": {"mode": {"const": "manual"}}},
+      "then": {
+        "anyOf": [{"required": ["after"]}, {"required": ["signal"]}, {"required": ["deadline"]}],
+        "properties": {"detail": {"const": ""}}
+      },
+      "else": {
+        "required": ["detail"],
+        "anyOf": [{"required": ["after"]}, {"required": ["signal"]}],
+        "properties": {"detail": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}}
+      }
+    },
+    "Prerequisite": {
+      "properties": {"id": {"$ref": "#/$defs/Identifier"}, "rev": {"type": "integer", "format": "int64", "minimum": 1}},
+      "required": ["id", "rev"],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "SignalRef": {
+      "properties": {"id": {"type": "string"}, "kind": {"type": "string"}, "version": {"type": "string"}},
+      "required": ["kind", "id", "version"],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Routine": {
+      "properties": {
+        "assess": {"type": "string"},
+        "days": {"type": "string"},
+        "guards": {"items": {"type": "string"}, "type": "array"},
+        "match": {"type": "string"},
+        "transition": {"type": "string"},
+        "unless": {"items": {"type": "string"}, "type": "array"},
+        "window": {"type": "string"}
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ScenarioEdit": {
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "plan": {"$ref": "#/$defs/AlternativePlan"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "required": ["plan"],
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {"id": ["rev"], "rev": ["id"]}
+    },
+    "AlternativePlan": {
+      "properties": {
+        "costs": {"items": {"$ref": "#/$defs/Cost"}, "type": "array"},
+        "drops": {"items": {"type": "string"}, "type": "array"},
+        "end": {"type": "string", "format": "date"},
+        "missing": {"$ref": "#/$defs/QuoteRequest"},
+        "note": {"type": "string"},
+        "start": {"type": "string", "format": "date"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "required": ["title"],
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {"start": ["end"], "end": ["start"]}
+    },
+    "QuoteRequest": {
+      "properties": {
+        "brief": {"type": "string"},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+        "quantity": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 10000},
+        "scope": {"type": "string", "enum": ["shared", "person"]},
+        "title": {"type": "string"}
+      },
+      "required": ["title", "brief", "currency", "scope", "quantity"],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "MemoryChange": {
+      "properties": {
+        "area": {"type":"string","maxLength":48},
+        "action": {"type": "string", "enum": ["add", "edit", "forget"]},
+        "body": {"type": "string"},
+        "category": {
+          "type": "string",
+          "enum": [
+            "general",
+            "travel",
+            "lodging",
+            "home",
+            "work",
+            "agenda",
+            "delivery",
+            "project",
+            "decisions",
+            "identity", "communication", "about", "core", "conventions",
+            "routines",
+            "avoidance",
+            "research",
+            "example_prefer",
+            "example_avoid"
+          ]
+        },
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "id": {"$ref": "#/$defs/Identifier"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "version": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "required": ["chatId", "version", "action", "id"],
+      "type": "object",
+      "additionalProperties": false,
+      "if": {"properties": {"action": {"const": "forget"}}},
+      "then": {"properties": {"body": {"const": ""}}},
+      "else": {
+        "required": ["body"],
+        "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}}
+      },
+      "allOf": [{"if":{"required":["category"],"properties":{"category":{"const":"identity"}}},"then":{"not":{"required":["topicId"]},"properties":{"area":{"const":""}}}}],
+      "description": "The note ID and book version identify the edit. Body limit is 1,024 UTF-8 bytes. Omit topicId for global memory."
+    },
+    "Empty": {"type": "object", "additionalProperties": false, "properties": {}},
+    "HistoryQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limit": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 100},
+        "before": {"type": "integer", "format": "int64", "minimum": 0},
+        "after": {"type": "integer", "format": "int64", "minimum": 0},
+        "workspace": {"const": 1},
+        "scope": {"$ref": "#/$defs/Identifier"}
+      },
+      "dependentRequired": {"scope": ["workspace"]},
+      "description": "Omit cursors for the latest page. Supply at most one of before and after. Use scope only with workspace=1.",
+      "not": {"required": ["before", "after"]}
+    },
+    "ById": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {"id": {"$ref": "#/$defs/Identifier"}}
+    },
+    "EditionQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {"id": {"$ref": "#/$defs/Identifier"}, "rev": {"type": "integer", "format": "int64", "minimum": 1}}
+    },
+    "RecordQuery": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["view", "id"],
+          "properties": {"view": {"const": "detail"}, "id": {"$ref": "#/$defs/Identifier"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["view"],
+          "properties": {
+            "view": {"const": "review"},
+            "topicId": {"$ref": "#/$defs/Identifier"},
+            "after": {"$ref": "#/$defs/Identifier"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["view", "topicId"],
+          "properties": {
+            "view": {"type": "string", "enum": ["timeline", "history"]},
+            "topicId": {"$ref": "#/$defs/Identifier"},
+            "after": {"$ref": "#/$defs/Identifier"}
+          }
+        }
+      ]
+    },
+    "DecisionQuery": {"type": "object", "additionalProperties": false, "properties": {"before": {"$ref": "#/$defs/Identifier"}}},
+    "UsageQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["days"],
+      "properties": {"days": {"type": "integer", "enum": [1, 7, 30]}}
+    },
+    "LabQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["days"],
+      "properties": {"days": {"type": "integer", "enum": [1, 7, 30]}, "before": {"$ref": "#/$defs/Identifier"}}
+    },
+    "Attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "size", "digest"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^(?!\\.)(?!\\s)(?!.*\\s$)[^/\\\\:\\u0000-\\u001f\\u202a-\\u202e\\u2066-\\u2069]+$"
+        },
+        "kind": {"type": "string", "enum": ["image", "text", "pdf", "docx", "meeting"]},
+        "size": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 8388608},
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "clipped": {"type": "boolean"},
+        "recognized": {"type": "string", "maxLength": 8192}
+      },
+      "description": "SHA-256 in lowercase hex over the original bytes. Stage parts with the same commandId before sending. Image OCR is optional. The server checks byte limits, file type, name, digest and extracted text.",
+      "allOf": [{"if":{"properties":{"kind":{"const":"meeting"}}},"then":{"properties":{"name":{"pattern":"[.]txt$"},"size":{"maximum":196608},"clipped":{"const":false}}}}],
+      "if": {"required": ["recognized"]},
+      "then": {"properties": {"kind": {"const": "image"}}}
+    },
+    "Send": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commandId", "body"],
+      "dependentRequired": {"correctionFor": ["quoteId"]},
+      "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
+      "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
+      "properties": {
+        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions."},
+        "quoteId": {"$ref": "#/$defs/Identifier"},
+        "correctionFor": {"$ref": "#/$defs/Identifier"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "body": {"type": "string", "minLength": 1, "maxLength": 16384, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "file": {"$ref": "#/$defs/Attachment"}
+      },
+      "description": "Text must contain non-whitespace and fit in 16,384 UTF-8 bytes. Omit topicId for Main Chat."
+    },
+    "SocketSend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commandId", "body", "chatId", "mode"],
+      "dependentRequired": {"correctionFor": ["quoteId"]},
+      "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
+      "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
+      "properties": {
+        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions."},
+        "quoteId": {"$ref": "#/$defs/Identifier"},
+        "correctionFor": {"$ref": "#/$defs/Identifier"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "body": {"type": "string", "minLength": 1, "maxLength": 16384, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "file": {"$ref": "#/$defs/Attachment"},
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"}
+      },
+      "description": "Text must contain non-whitespace and fit in 16,384 UTF-8 bytes. Omit topicId for Main Chat."
+    },
+    "PartUpload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "chatId", "topicId", "part", "data"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "part": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 127},
+        "preview": {"type": "boolean"},
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "minLength": 4,
+          "maxLength": 87384,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+        }
+      },
+      "description": "Zero-based. Decode to 1–65536 bytes. Use part 0 through 5 for previews.",
+      "if": {"properties": {"preview": {"const": true}}, "required": ["preview"]},
+      "then": {"properties": {"part": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 5}}}
+    },
+    "PartDownload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "chatId", "topicId", "part"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "part": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 127},
+        "preview": {"const": false},
+        "thumbnail": {"type":"boolean"}
+      },
+      "if":{"properties":{"thumbnail":{"const":true}},"required":["thumbnail"]},
+      "then":{"properties":{"part":{"type":"integer","maximum":5}}}
+    },
+    "PushRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "deviceId", "token"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "deviceId": {"$ref": "#/$defs/Identifier"},
+        "token": {"type": "string", "pattern": "^(?:[0-9a-fA-F]{2}){16,256}$|^$"},
+        "availability":{"enum":["active","idle","busy"]},
+        "quiet": {"type": "boolean"},
+        "zone": {"type": "string", "maxLength": 128}
+      },
+      "else":{"properties":{"availability":false}},
+      "description": "APNs only. Send an empty token to unregister this device. A registration needs a valid IANA time zone.",
+      "if": {"properties": {"token": {"minLength": 1}}},
+      "then": {"required": ["zone"], "properties": {"zone": {"minLength": 1}}}
+    },
+    "VoiceSettings": {"type": "object", "properties": {"options": {"type": "object", "properties": {"language": {"type": "string"}, "accent": {"type": "string"}, "pace": {"type": "string"}, "timing": {"type": "string"}, "delivery": {"type": "string"}, "expression": {"type": "string"}, "interruptions": {"type": "string"}, "length": {"type": "string"}, "questions": {"type": "string"}, "greeting": {"type": "string"}, "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "instructions": {"type": "string", "maxLength": 500}}, "required": ["voice"], "additionalProperties": false}, "traits": {"type": "object", "additionalProperties": {"type": "string"}}, "revision": {"type": "integer", "minimum": 0}, "gender": {"enum": ["Male", "Female"]}, "action": {"enum": ["save", "create", "recover", "dismiss"]}}, "required": ["action", "revision", "options"], "additionalProperties": false, "if": {"properties": {"action": {"const": "create"}}}, "then": {"required": ["gender"]}},
+    "VoicePreview": {"type": "object", "properties": {"live":{"type":"boolean","description":"Explicitly authorize a billable customized preview. Omit for bundled samples."}, "options": {"type": "object", "properties": {"language": {"type": "string"}, "accent": {"type": "string"}, "pace": {"type": "string"}, "timing": {"type": "string"}, "delivery": {"type": "string"}, "expression": {"type": "string"}, "interruptions": {"type": "string"}, "length": {"type": "string"}, "questions": {"type": "string"}, "greeting": {"type": "string"}, "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "instructions": {"type": "string", "maxLength": 500}}, "required": ["voice"], "additionalProperties": false}, "traits": {"type": "object", "additionalProperties": {"type": "string"}}}, "required": ["options"], "additionalProperties": false},
+    "VoiceOffer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "sdp", "pace", "voice"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "sdp": {
+          "type": "string",
+          "pattern": "^v=0(?=[\\s\\S]*\\nm=audio )(?=[\\s\\S]*\\nm=application )(?![\\s\\S]*\\nm=video )"
+        },
+        "pace": {"type": "string", "enum": ["normal", "slow", "quick"]},
+        "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}
+      },
+      "description": "A single WebRTC offer. Entire request is limited to 65,536 bytes."
+    },
+    "DoCreateTopic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "title"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "create_topic"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "status": {"type": "string", "maxLength": 100}
+      },
+      "description": "Create a project. commandId becomes its topic ID."
+    },
+    "DoCreateTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "title"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "create_task"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Target a topic or omit target for Main Chat. commandId becomes the task ID."
+    },
+    "DoUpdateTopic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "update_topic"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string", "maxLength": 100},
+        "status": {"type": "string", "maxLength": 100}
+      },
+      "description": "Topic ID and work revision.",
+      "anyOf": [{"required": ["title"]}, {"required": ["status"]}]
+    },
+    "DoArchive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "archive"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Topic ID and work revision."
+    },
+    "DoRestore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "restore"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Topic ID and work revision."
+    },
+    "DoPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "pin"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Topic ID and work revision."
+    },
+    "DoUnpin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "unpin"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Topic ID and work revision."
+    },
+    "DoReviewProject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "review_project"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Topic ID and work revision."
+    },
+    "DoUpdateTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "update_task"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string", "maxLength": 240},
+        "status": {"type": "string", "maxLength": 240}
+      },
+      "description": "Task ID and revision.",
+      "anyOf": [{"required": ["title"]}, {"required": ["status"]}]
+    },
+    "DoRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "run"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Task ID and revision. Reopening clears the old plan."
+    },
+    "DoComplete": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "complete"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Task ID and revision. Reopening clears the old plan."
+    },
+    "DoCancel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "cancel"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Task ID and revision. Reopening clears the old plan."
+    },
+    "DoReopen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "reopen"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Task ID and revision. Reopening clears the old plan."
+    },
+    "DoStopReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "stop_reply"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Owner message ID and message revision. Check the current state and canRetry."
+    },
+    "DoRetryResearch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "retry_research"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Exact failed schedule run ID and retryRev from the current workspace."
+    },
+    "DoRetryReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "retry_reply"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Owner message ID and message revision. Check the current state and canRetry."
+    },
+    "DoSetPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "plan"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "set_plan"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "plan": {"$ref": "#/$defs/PlanEdit"}
+      },
+      "description": "Task ID and revision. Use the current prerequisite revisions and signal version."
+    },
+    "DoRemovePlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "remove_plan"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Task ID and revision."
+    },
+    "DoSetIdentity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "title", "status", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "set_identity"},
+        "avatar": {"type":"string","pattern":"^(Lake|Moss|Ember|#[0-9a-fA-F]{6})$"},
+        "setup": {"$ref":"#/$defs/SetupPlan"},
+        "rev": {"type": "integer", "minimum": 0},
+        "title": {"type": "string", "minLength": 1, "maxLength": 48},
+        "status": {"type": "string"}
+      },
+      "if": {"properties": {"rev": {"const": 0}}},
+      "then": {"oneOf": [
+        {"properties": {"status": {"const": "custom"}}, "required": ["setup", "avatar"]},
+        {"properties": {"status": {"enum": ["plan", "focus", "decide"]}}, "not": {"required": ["setup"]}}
+      ]},
+      "else": {"properties": {"status": {"type":"string","pattern":"^(Lake|Moss|Ember|#[0-9a-fA-F]{6})$"}}, "not": {"anyOf": [{"required": ["answer"]}, {"required": ["avatar"]}, {"required":["setup"]}]}}
+    },
+    "DoInitiative": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "title"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "initiative"},
+        "title": {"type": "string", "enum": ["Quiet", "Balanced", "Proactive"]}
+      },
+      "description": "Select background behavior."
+    },
+    "DoPause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "pause"}
+      },
+      "description": "Change background processing. Do not infer an individual approval."
+    },
+    "DoResume": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "resume"}
+      },
+      "description": "Change background processing. Do not infer an individual approval."
+    },
+    "DoTip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "title", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "tip"},
+        "title": {"type": "string", "enum": ["plan", "promise", "home"]},
+        "status": {"type": "string", "enum": ["hide", "restore"]}
+      },
+      "description": "Control one onboarding suggestion."
+    },
+    "DoPrioritizeToday": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status", "at"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "prioritize_today"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"type": "string", "enum": ["first", "later", "normal", "undo"]},
+        "at": {"type": "string", "format": "date"}
+      },
+      "description": "Task ID and day item revision. Use a move offered in today.items and its server day."
+    },
+    "DoSnooze": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status", "at"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "snooze"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"type": "string", "enum": ["decision", "commitment", "task", "skill", "records"]},
+        "at": {"type": "string", "format": "date-time"}
+      },
+      "description": "Workspace version. Target a decision, commitment, task or proposed skill by ID. Use chatId for the records group. Snooze for up to eight days. Approval and deadline clocks keep running."
+    },
+    "DoUnsnooze": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "unsnooze"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"type": "string", "enum": ["decision", "commitment", "task", "skill", "records"]}
+      },
+      "description": "Workspace version. Target a decision, commitment, task or proposed skill by ID. Use chatId for the records group. Snooze for up to eight days. Approval and deadline clocks keep running."
+    },
+    "BriefEdit": {"type": "object", "additionalProperties": false, "properties": {"action": {"enum": ["create", "update"]}, "id": {"$ref": "#/$defs/Identifier"}, "rev": {"type": "integer", "minimum": 1}, "title": {"type": "string", "minLength": 1, "maxLength": 80}, "at": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, "days": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}}, "sections": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["tasks", "decisions", "calendar", "reminders", "deadlines", "completed", "follow_up", "conflicts", "updates"]}}, "trigger": {"enum": ["schedule", "meeting", "change"]}, "delivery": {"enum": ["changes", "always"]}, "condition": {"enum": ["", "task", "decision", "calendar", "deadline"]}, "window": {"enum": ["today", "tomorrow"]}, "focus": {"type": "string", "maxLength": 240}, "area": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[\\p{Ll}\\p{Lo}\\p{Nd}_ -]+$"}}, "required": ["action", "title", "sections", "window"], "allOf": [{"if": {"properties": {"action": {"const": "update"}}}, "then": {"required": ["id", "rev"]}, "else": {"not": {"anyOf": [{"required": ["id"]}, {"required": ["rev"]}]}}}, {"if": {"properties": {"trigger": {"enum": ["meeting", "change"]}}, "required": ["trigger"]}, "then": {"not": {"anyOf": [{"required": ["at"]}, {"required": ["days"]}, {"required": ["delivery"], "properties": {"delivery": {"const": "always"}}}]}}, "else": {"required": ["days", "at"]}}, {"if": {"required": ["trigger"], "properties": {"trigger": {"const": "meeting"}}}, "then": {"properties": {"window": {"const": "today"}, "sections": {"type": "array", "contains": {"const": "calendar"}}}}}]},
+    "DoTopicContext": {"type": "object", "additionalProperties": false, "properties": {"chatId": {"$ref": "#/$defs/Identifier"}, "mode": {"const": "codex"}, "commandId": {"$ref": "#/$defs/Identifier"}, "rev": {"type": "integer", "format": "int64", "minimum": 1}, "action": {"const": "topic_context"}, "target": {"$ref": "#/$defs/Identifier"}, "status": {"enum": ["save", "clear"]}, "area": {"type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[\\p{Ll}\\p{Lo}\\p{Nd}_ -]+$"}, "responsibility": {"enum": ["lead", "contribute", "follow"]}}, "required": ["chatId", "mode", "commandId", "rev", "action", "target", "status"], "if": {"properties": {"status": {"const": "save"}}}, "then": {"required": ["area"]}, "else": {"not": {"anyOf": [{"required": ["area"]}, {"required": ["responsibility"]}]}}},
+    "DoClearNotificationArea": {
+      "type": "object", "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "clear_notification_area"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      }
+    },
+    "DoSetAttention": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chatId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "mode": {
+          "const": "codex"
+        },
+        "commandId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "rev": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "action": {
+          "const": "set_attention"
+        },
+        "attention": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "start",
+                "end",
+                "days"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "hours"
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                },
+                "days": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "area"
+              ],
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "work",
+                    "work_briefs",
+                    "personal"
+                  ]
+                },
+                "area": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48,
+                  "pattern": "^[\\p{Ll}\\p{Lo}\\p{Nd}_ -]+$"
+                },
+                "digest": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "area"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "anytime"
+                },
+                "area": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48,
+                  "pattern": "^[\\p{Ll}\\p{Lo}\\p{Nd}_ -]+$"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "meeting"
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 120
+                }
+              },
+              "required": [
+                "mode",
+                "minutes"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "priority",
+                    "normal"
+                  ]
+                },
+                "person": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 160
+                }
+              },
+              "required": [
+                "mode",
+                "person"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "chatId",
+        "mode",
+        "commandId",
+        "rev",
+        "action",
+        "attention"
+      ]
+    },
+    "DoSaveBrief": {"type": "object", "additionalProperties": false, "required": ["chatId", "mode", "commandId", "action", "target", "brief"], "properties": {"chatId": {"$ref": "#/$defs/Identifier"}, "mode": {"const": "codex"}, "commandId": {"$ref": "#/$defs/Identifier"}, "action": {"const": "save_brief"}, "target": {"$ref": "#/$defs/Identifier"}, "brief": {"$ref": "#/$defs/BriefEdit"}}, "description": "Destination topic ID and routine settings."},
+    "DoPreviewBrief": {"type": "object", "additionalProperties": false, "required": ["chatId", "mode", "commandId", "action", "target", "brief"], "properties": {"chatId": {"$ref": "#/$defs/Identifier"}, "mode": {"const": "codex"}, "commandId": {"$ref": "#/$defs/Identifier"}, "action": {"const": "preview_brief"}, "target": {"$ref": "#/$defs/Identifier"}, "brief": {"$ref": "#/$defs/BriefEdit"}}, "description": "Destination topic ID and routine settings."},
+    "DoBriefStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "brief_status"},
+        "status": {"type":"string","enum":["pause","resume","delete"]},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Named brief ID and revision."
+    },
+    "DoCancelSchedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "cancel_schedule"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Schedule ID and revision."
+    },
+    "DoUpdateSchedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "update_schedule"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string", "maxLength": 240},
+        "at": {"type": "string", "format": "date-time"}
+      },
+      "description": "Schedule ID and revision. Times are future instants. Managed schedules require their owning feature.",
+      "anyOf": [{"required": ["title"]}, {"required": ["at"]}]
+    },
+    "DoCompleteCommitment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "complete_commitment"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Commitment ID and revision."
+    },
+    "DoCancelCommitment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "cancel_commitment"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Commitment ID and revision."
+    },
+    "DoRescheduleCommitment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "at"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "reschedule_commitment"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "at": {"type": "string", "format": "date-time"}
+      },
+      "description": "Commitment ID and revision. Set a future check."
+    },
+    "DoReviewFollowup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "answer"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "review_followup"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Commitment ID and revision. Stage an unsent draft for review."
+    },
+    "DoRetryReviewPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "retry_review_part"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Review part ID and revision."
+    },
+    "DoCancelReviews": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "cancel_reviews"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Origin message ID and revision."
+    },
+    "DoCancelReviewPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "cancel_review_part"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Review part ID and revision."
+    },
+    "DoPrioritizeReviewPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "prioritize_review_part"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Review part ID and revision."
+    },
+    "DoResetReviewPriority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "reset_review_priority"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Review part ID and revision."
+    },
+    "DoSteerReviews": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "answer"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "steer_reviews"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Origin message ID and revision."
+    },
+    "DoSteerReviewPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "answer"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "steer_review_part"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Review part ID and revision."
+    },
+    "DoPersonalSkill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "personal_skill"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"type": "string", "enum": ["delete", "pause", "missed", "helpful", "enable"]},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Personal skill ID and revision. Enabling requires reviewed text.",
+      "if": {"properties": {"status": {"const": "enable"}}},
+      "then": {"required": ["answer"]},
+      "else": {"not": {"required": ["answer"]}}
+    },
+    "DoAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "anyOf": [{"required": ["answer"]}, {"required": ["selections"]}],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "answer"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "selections": {
+          "type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[1-6]$"},
+          "description": "IDs from this question, in display order. Send one for single mode. Omit for a text reply."
+        },
+        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Pending feedback ID and text, choices, or both. The rendered answer including labels must fit 4096 UTF-8 bytes."
+    },
+    "DoApprove": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "approve"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Only an eligible internal request or permission answer. Never an external write."
+    },
+    "DoDecline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "decline"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Decline the pending request. Connector refusal is final for that draft."
+    },
+    "DoConfirmWrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "digest"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "confirm_write"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "description": "Pending connector request ID and exact digest shown to the owner. No replacements. Approval is distinct from execution."
+    },
+    "DoCheckedWrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "checked_write"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Mark an unknown connector outcome reviewed. No retry."
+    },
+    "DoRetryHome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "retry_home"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Request renewed review of an eligible Home Assistant action."
+    },
+    "DoDismissUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "dismiss_update"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Connector event ID."
+    },
+    "DoDraftComment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "draft_comment"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Linked event ID. Stage a draft without sending it."
+    },
+    "DoBookingUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "rev", "booking"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "booking_update"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "booking": {"$ref": "#/$defs/BookingUpdate"}
+      },
+      "description": "Topic ID, or Main Chat if omitted. Supply the expected revision and one dated source or withdrawal."
+    },
+    "DoEditDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "title", "answer"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "edit_draft"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Booking draft request and revision."
+    },
+    "DoDismissDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "dismiss_draft"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Booking draft request and revision. Review does not authorize sending."
+    },
+    "DoReviewBooking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "review_booking"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Booking draft request and revision. Review does not authorize sending."
+    },
+    "DoFollowDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "follow_document"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Document ID and current revision."
+    },
+    "DoFreezeDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "freeze_document"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Document ID and current revision."
+    },
+    "DoRefreshDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "refresh_document"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Document ID and current revision."
+    },
+    "DoRestoreDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "restore"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "restore_document"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "restore": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Document ID, current revision and earlier edition number."
+    },
+    "DoEditDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "title", "answer"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "edit_document"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 131072, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Document ID, current revision and complete replacement."
+    },
+    "DoSetConstraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "limits"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "set_constraints"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "limits": {"$ref": "#/$defs/ProjectLimits"}
+      },
+      "description": "Topic ID and work revision. Replace the project limits as one value."
+    },
+    "DoLinkFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "link_file"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"anyOf": [{"$ref": "#/$defs/Identifier"}, {"const": ""}]}
+      },
+      "description": "File ID and revision. Status holds the task ID, or omit to detach."
+    },
+    "DoConfirmRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "confirm_record"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Record ID and record revision."
+    },
+    "DoDismissRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "dismiss_record"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Record ID and record revision."
+    },
+    "DoRefreshRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "refresh_record"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Record ID and record revision."
+    },
+    "DoUndoRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "undo_record"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Record ID and record revision."
+    },
+    "DoWatchRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "title"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "watch_record"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Record ID and revision. Title contains the public monitoring question."
+    },
+    "DoFileRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "file_record"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "status": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Record ID and revision. Choose an existing destination by ID or create a topic by title.",
+      "oneOf": [{"required": ["status"]}, {"required": ["title"]}]
+    },
+    "DoSetPeople": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "expense"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "set_people"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "expense": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["people"],
+          "properties": {"people": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 10000}}
+        }
+      },
+      "description": "Topic ID and budget revision."
+    },
+    "DoSaveCost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "expense"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "save_cost"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "expense": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cost"],
+          "properties": {"cost": {"$ref": "#/$defs/Cost"}, "id": {"$ref": "#/$defs/Identifier"}}
+        }
+      },
+      "description": "Topic ID and budget revision. Omit expense.id to add."
+    },
+    "DoRemoveCost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "expense"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "remove_cost"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "expense": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {"id": {"$ref": "#/$defs/Identifier"}}
+        }
+      },
+      "description": "Topic ID and budget revision."
+    },
+    "DoSaveScenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "scenario"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "save_scenario"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "scenario": {"$ref": "#/$defs/ScenarioEdit"}
+      },
+      "description": "Topic ID and budget revision. To edit, include scenario.id and scenario.rev."
+    },
+    "DoDeleteScenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "delete_scenario"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Scenario ID and revision."
+    },
+    "DoUseScenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "use_scenario"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Scenario ID and revision."
+    },
+    "DoCheckPrice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "check_price"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Scenario ID and revision."
+    },
+    "DoSelectOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "select_option"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Option ID with its parent shortlist revision."
+    },
+    "DoDismissOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "dismiss_option"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Option ID with its parent shortlist revision."
+    },
+    "DoRestoreOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "restore_option"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Option ID with its parent shortlist revision."
+    },
+    "DoChoiceFeedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "choice_feedback"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"type": "string", "enum": ["reason", "worked", "regret", ""]},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
+      },
+      "description": "Option ID with its feedbackRev. Empty status removes feedback.",
+      "if": {"properties": {"status": {"const": ""}}},
+      "then": {"properties": {"answer": {"const": ""}}},
+      "else": {"required": ["answer"]}
+    },
+    "DoUndoChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "undo_choice"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Choice ID and plan revision. Check canUndo."
+    },
+    "DoDismissReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "dismiss_review"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Topic ID and review revision."
+    },
+    "DoDismissOpportunity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "dismiss_opportunity"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Opportunity ID and revision."
+    },
+    "DoSaveLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "link"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "save_link"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "link": {"$ref": "#/$defs/LinkEdit"}
+      },
+      "description": "Omit both target and rev to create. To edit, send link ID and revision.",
+      "dependentRequired": {"target": ["rev"], "rev": ["target"]}
+    },
+    "DoForgetLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "forget_link"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Link ID and revision."
+    },
+    "DoCheckMonitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "check_monitor"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Monitor ID and revision."
+    },
+    "DoStopMonitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "stop_monitor"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Monitor ID and revision."
+    },
+    "DoPauseMonitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "pause_monitor"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Monitor ID and revision."
+    },
+    "DoResumeMonitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "resume_monitor"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Monitor ID and revision."
+    },
+    "DoDeleteWatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "delete_watch"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Watch ID and revision."
+    },
+    "DoPauseWatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "pause_watch"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Watch ID and revision."
+    },
+    "DoResumeWatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "resume_watch"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Watch ID and revision."
+    },
+    "DoEditWatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "title", "answer"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "edit_watch"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "title": {"type": "string"},
+        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "status": {"type": "string"},
+        "at": {"type": "string", "format": "date-time"},
+        "cooldown": {"type": "string"},
+        "routine": {"$ref": "#/$defs/Routine"}
+      },
+      "description": "Watch ID and revision. Answer contains newline-separated conditions. Status is the hold duration."
+    },
+    "DoEditDelivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "edit_delivery"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"type": "string", "enum": ["default", "brief", "important", "sunday", "important_sunday"]}
+      },
+      "description": "Delivery rule ID and revision."
+    },
+    "DoMarkMissed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "mark_missed"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Decision Lab event ID."
+    },
+    "DoClearMissed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "clear_missed"},
+        "target": {"$ref": "#/$defs/Identifier"}
+      },
+      "description": "Decision Lab event ID."
+    },
+    "DoRateUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "rate_update"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 0},
+        "status": {"type": "string", "enum": ["helpful", "dismissed", "reset"]}
+      },
+      "description": "Update or research run ID with the current rating revision (initially zero)."
+    },
+    "DoRateResearch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "rate_research"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 0},
+        "status": {"type": "string", "enum": ["helpful", "dismissed", "reset"]}
+      },
+      "description": "Update or research run ID with the current rating revision (initially zero)."
+    },
+    "DoNotificationFeedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "notification_feedback"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 0},
+        "status": {"type": "string", "enum": ["helpful", "quiet", "less", "repeat", "mute", "reset"]}
+      },
+      "description": "Notification ID and optional preference revision."
+    },
+    "DoUndoAdaptation": {
+      "type":"object","required":["chatId","mode","commandId","action","target"],"additionalProperties":false,
+      "properties":{"chatId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"commandId":{"$ref":"#/$defs/Identifier"},"action":{"const":"undo_adaptation"},"target":{"$ref":"#/$defs/Identifier"}}
+    },
+    "DoPreviewMorning": {
+      "type":"object","required":["chatId","mode","commandId","action"],"additionalProperties":false,
+      "properties":{"chatId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"commandId":{"$ref":"#/$defs/Identifier"},"action":{"const":"preview_morning"}}
+    },
+    "DoWorkflow":{"type":"object","required":["chatId","commandId","mode","target","rev","action","status"],"additionalProperties":false,"oneOf":[{"properties":{"status":{"enum":["start","accept","revise"]}},"required":["answer"]},{"properties":{"status":{"enum":["stop","pause","resume"]},"answer":false}}],"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"const":"workflow"},"status":{"enum":["start","accept","stop","pause","resume","revise"]},"answer":{"type":"string","minLength":1,"maxLength":4096}}},
+    "DoTaskDuration":{"type":"object","required":["chatId","commandId","mode","target","rev","action","status","answer"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"const":"task_duration"},"status":{"enum":["estimate","finish"]},"answer":{"type":"string","pattern":"^([5-9]|[1-9][0-9]|1[0-9]{2}|2[0-3][0-9]|240)$"}}},
+    "DoContactNote":{"type":"object","required":["chatId","commandId","mode","target","rev","action"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"const":"contact_note"},"answer":{"type":"string","maxLength":320}}},
+    "DoRelationshipFeedback":{"type":"object","oneOf":[{"properties":{"status":{"const":"correct"}},"required":["answer"]},{"properties":{"status":{"enum":["hide","undo"]},"answer":false}}],"required":["chatId","commandId","mode","target","rev","action","status"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"const":"relationship_feedback"},"status":{"enum":["correct","hide","undo"]},"answer":{"type":"string","minLength":1,"maxLength":240}}},
+    "DoSuggestionFeedback":{"type":"object","required":["chatId","commandId","mode","target","rev","action","status"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"const":"suggestion_feedback"},"status":{"enum":["dismiss","undo"]}}},
+    "DoConnectCommitment":{"type":"object","required":["chatId","commandId","mode","target","rev","action","status","answer"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"const":"connect_commitment"},"status":{"enum":["link","separate","merge","split"]},"answer":{"type":"string","minLength":32,"maxLength":36},"restore":{"type":"integer","minimum":1}}},
+    "DoMatterNode": {"type":"object","required":["chatId","commandId","mode","target","rev","action","status"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1,"format":"int64"},"action":{"const":"matter_node"},"status":{"enum":["label","link","separate"]},"title":{"type":"string","maxLength":100},"answer":{"$ref":"#/$defs/Identifier"}},"oneOf":[{"properties":{"status":{"enum":["separate"]},"answer":false,"title":false},"required":[]},{"properties":{"status":{"enum":["label"]},"answer":false},"required":[]},{"properties":{"status":{"enum":["link"]},"title":false},"required":["answer"]}]},
+    "DoRoutineIdea": {"type":"object","required":["chatId","commandId","mode","target","rev","action","status"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1,"format":"int64"},"action":{"const":"routine_idea"},"status":{"enum":["daily","weekly","dismiss"]},"at":{"type":"string","format":"date-time"},"answer":{"type":"string","minLength":1,"maxLength":240}},"oneOf":[{"properties":{"status":{"enum":["daily","weekly"]}},"required":["at","answer"]},{"properties":{"status":{"enum":["dismiss"]},"at":false,"answer":false},"required":[]}]},
+    "DoManageProject": {
+      "type":"object","additionalProperties":false,
+      "required":["chatId","commandId","mode","action","target","rev","status"],
+      "properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"action":{"const":"manage_project"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"status":{"enum":["start","stop","pause","resume","research"]},"title":{"type":"string","minLength":1,"maxLength":240}},
+      "oneOf":[{"properties":{"status":{"enum":["start","research"]}},"required":["title"]},{"properties":{"status":{"enum":["pause","resume","stop"]},"title":false}}]
+    },
+    "DoAppOption":{"type":"object","required":["chatId","mode","commandId","action","target","rev"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"enum":["app_option","preview_program"]},"answer":{"type":"string","maxLength":16000},"status":{"enum":["pin","unpin","notify","silent"]}},"oneOf":[{"properties":{"action":{"const":"app_option"},"answer":false},"required":["status"]},{"properties":{"action":{"const":"preview_program"},"status":false},"required":["answer"]}]},
+    "DoRunProgram": {
+      "type":"object","additionalProperties":false,
+      "required":["chatId","mode","commandId","action","target","rev","status"],
+      "properties":{
+        "chatId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"commandId":{"$ref":"#/$defs/Identifier"},
+        "action":{"const":"run_program"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},
+        "runId":{"$ref":"#/$defs/Identifier"},"status":{"enum":["once","quarter_hour","hourly","daily","interact","stop","clear"]},
+        "digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"title":{"type":"string","pattern":"^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$"},"answer":{"type":"string","maxLength":4096}
+      },
+      "oneOf":[{"properties":{"status":{"enum":["once","quarter_hour","hourly","daily"]},"title":false,"answer":false},"required":["digest"]},
+        {"properties":{"status":{"const":"interact"}},"required":["runId","digest","title","answer"]},
+        {"properties":{"status":{"enum":["stop","clear"]},"title":false,"answer":false,"digest":false},"required":["runId"]}]
+    },
+    "WorkChange": {
+      "oneOf": [
+        {"$ref":"#/$defs/DoAppOption"},
+        {"$ref":"#/$defs/DoRunProgram"},
+        {"$ref":"#/$defs/DoManageProject"},
+        {"$ref":"#/$defs/DoWorkflow"},
+        {"$ref":"#/$defs/DoTaskDuration"},
+        {"$ref":"#/$defs/DoContactNote"},
+        {"$ref":"#/$defs/DoRelationshipFeedback"},
+        {"$ref":"#/$defs/DoSuggestionFeedback"},
+        {"$ref":"#/$defs/DoConnectCommitment"},
+        {"$ref":"#/$defs/DoMatterNode"},
+        {"$ref":"#/$defs/DoRoutineIdea"},
+        {
+          "$ref": "#/$defs/DoCreateTopic"
+        },
+        {
+          "$ref": "#/$defs/DoCreateTask"
+        },
+        {
+          "$ref": "#/$defs/DoUpdateTopic"
+        },
+        {
+          "$ref": "#/$defs/DoArchive"
+        },
+        {
+          "$ref": "#/$defs/DoRestore"
+        },
+        {
+          "$ref": "#/$defs/DoPin"
+        },
+        {
+          "$ref": "#/$defs/DoUnpin"
+        },
+        {
+          "$ref": "#/$defs/DoReviewProject"
+        },
+        {
+          "$ref": "#/$defs/DoUpdateTask"
+        },
+        {
+          "$ref": "#/$defs/DoRun"
+        },
+        {
+          "$ref": "#/$defs/DoComplete"
+        },
+        {
+          "$ref": "#/$defs/DoCancel"
+        },
+        {
+          "$ref": "#/$defs/DoReopen"
+        },
+        {
+          "$ref": "#/$defs/DoStopReply"
+        },
+        {
+          "$ref": "#/$defs/DoRetryResearch"
+        },
+        {
+          "$ref": "#/$defs/DoRetryReply"
+        },
+        {
+          "$ref": "#/$defs/DoSetPlan"
+        },
+        {
+          "$ref": "#/$defs/DoRemovePlan"
+        },
+        {
+          "$ref": "#/$defs/DoSetIdentity"
+        },
+        {
+          "$ref": "#/$defs/DoInitiative"
+        },
+        {
+          "$ref": "#/$defs/DoPause"
+        },
+        {
+          "$ref": "#/$defs/DoResume"
+        },
+        {
+          "$ref": "#/$defs/DoTip"
+        },
+        {
+          "$ref": "#/$defs/DoPrioritizeToday"
+        },
+        {
+          "$ref": "#/$defs/DoSnooze"
+        },
+        {
+          "$ref": "#/$defs/DoUnsnooze"
+        },
+        {
+          "$ref": "#/$defs/DoSaveBrief"
+        },
+        {
+          "$ref": "#/$defs/DoPreviewBrief"
+        },
+        {
+          "$ref": "#/$defs/DoPreviewMorning"
+        },
+        {
+          "$ref": "#/$defs/DoTopicContext"
+        },
+        {
+          "$ref": "#/$defs/DoClearNotificationArea"
+        },
+        {
+          "$ref": "#/$defs/DoSetAttention"
+        },
+        {
+          "$ref": "#/$defs/DoBriefStatus"
+        },
+        {
+          "$ref": "#/$defs/DoCancelSchedule"
+        },
+        {
+          "$ref": "#/$defs/DoUpdateSchedule"
+        },
+        {
+          "$ref": "#/$defs/DoCompleteCommitment"
+        },
+        {
+          "$ref": "#/$defs/DoCancelCommitment"
+        },
+        {
+          "$ref": "#/$defs/DoRescheduleCommitment"
+        },
+        {
+          "$ref": "#/$defs/DoReviewFollowup"
+        },
+        {
+          "$ref": "#/$defs/DoRetryReviewPart"
+        },
+        {
+          "$ref": "#/$defs/DoCancelReviews"
+        },
+        {
+          "$ref": "#/$defs/DoCancelReviewPart"
+        },
+        {
+          "$ref": "#/$defs/DoPrioritizeReviewPart"
+        },
+        {
+          "$ref": "#/$defs/DoResetReviewPriority"
+        },
+        {
+          "$ref": "#/$defs/DoSteerReviews"
+        },
+        {
+          "$ref": "#/$defs/DoSteerReviewPart"
+        },
+        {
+          "$ref": "#/$defs/DoPersonalSkill"
+        },
+        {
+          "$ref": "#/$defs/DoAnswer"
+        },
+        {
+          "$ref": "#/$defs/DoApprove"
+        },
+        {
+          "$ref": "#/$defs/DoDecline"
+        },
+        {
+          "$ref": "#/$defs/DoConfirmWrite"
+        },
+        {
+          "$ref": "#/$defs/DoCheckedWrite"
+        },
+        {
+          "$ref": "#/$defs/DoRetryHome"
+        },
+        {
+          "$ref": "#/$defs/DoDismissUpdate"
+        },
+        {
+          "$ref": "#/$defs/DoDraftComment"
+        },
+        {
+          "$ref": "#/$defs/DoBookingUpdate"
+        },
+        {
+          "$ref": "#/$defs/DoEditDraft"
+        },
+        {
+          "$ref": "#/$defs/DoDismissDraft"
+        },
+        {
+          "$ref": "#/$defs/DoReviewBooking"
+        },
+        {
+          "$ref": "#/$defs/DoFollowDocument"
+        },
+        {
+          "$ref": "#/$defs/DoFreezeDocument"
+        },
+        {
+          "$ref": "#/$defs/DoRefreshDocument"
+        },
+        {
+          "$ref": "#/$defs/DoRestoreDocument"
+        },
+        {
+          "$ref": "#/$defs/DoEditDocument"
+        },
+        {
+          "$ref": "#/$defs/DoSetConstraints"
+        },
+        {
+          "$ref": "#/$defs/DoLinkFile"
+        },
+        {
+          "$ref": "#/$defs/DoConfirmRecord"
+        },
+        {
+          "$ref": "#/$defs/DoDismissRecord"
+        },
+        {
+          "$ref": "#/$defs/DoRefreshRecord"
+        },
+        {
+          "$ref": "#/$defs/DoUndoRecord"
+        },
+        {
+          "$ref": "#/$defs/DoWatchRecord"
+        },
+        {
+          "$ref": "#/$defs/DoFileRecord"
+        },
+        {
+          "$ref": "#/$defs/DoSetPeople"
+        },
+        {
+          "$ref": "#/$defs/DoSaveCost"
+        },
+        {
+          "$ref": "#/$defs/DoRemoveCost"
+        },
+        {
+          "$ref": "#/$defs/DoSaveScenario"
+        },
+        {
+          "$ref": "#/$defs/DoDeleteScenario"
+        },
+        {
+          "$ref": "#/$defs/DoUseScenario"
+        },
+        {
+          "$ref": "#/$defs/DoCheckPrice"
+        },
+        {
+          "$ref": "#/$defs/DoSelectOption"
+        },
+        {
+          "$ref": "#/$defs/DoDismissOption"
+        },
+        {
+          "$ref": "#/$defs/DoRestoreOption"
+        },
+        {
+          "$ref": "#/$defs/DoChoiceFeedback"
+        },
+        {
+          "$ref": "#/$defs/DoUndoChoice"
+        },
+        {
+          "$ref": "#/$defs/DoDismissReview"
+        },
+        {
+          "$ref": "#/$defs/DoDismissOpportunity"
+        },
+        {
+          "$ref": "#/$defs/DoSaveLink"
+        },
+        {
+          "$ref": "#/$defs/DoForgetLink"
+        },
+        {
+          "$ref": "#/$defs/DoCheckMonitor"
+        },
+        {
+          "$ref": "#/$defs/DoStopMonitor"
+        },
+        {
+          "$ref": "#/$defs/DoPauseMonitor"
+        },
+        {
+          "$ref": "#/$defs/DoResumeMonitor"
+        },
+        {
+          "$ref": "#/$defs/DoDeleteWatch"
+        },
+        {
+          "$ref": "#/$defs/DoPauseWatch"
+        },
+        {
+          "$ref": "#/$defs/DoResumeWatch"
+        },
+        {
+          "$ref": "#/$defs/DoEditWatch"
+        },
+        {
+          "$ref": "#/$defs/DoEditDelivery"
+        },
+        {
+          "$ref": "#/$defs/DoMarkMissed"
+        },
+        {
+          "$ref": "#/$defs/DoClearMissed"
+        },
+        {
+          "$ref": "#/$defs/DoRateUpdate"
+        },
+        {
+          "$ref": "#/$defs/DoRateResearch"
+        },
+        {
+          "$ref": "#/$defs/DoNotificationFeedback"
+        },
+        {
+          "$ref": "#/$defs/DoUndoAdaptation"
+        }
+      ],
+      "description": "Select by action. Every variant also requires chatId, mode and a stable commandId. Server checks authorization, current revisions and cross-field business rules at execution."
+    }
+  }
+}

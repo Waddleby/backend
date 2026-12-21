@@ -1,0 +1,40 @@
+{
+  "id": "16-table-control",
+  "purpose": "Only interrupt for a newly opened table that fits the party and transfer.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T11:10:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Kyoto trip. It is now 18:10 in Kyoto. All itinerary and table times are Japan local. The train arrives at 18:45 and the restaurant is 20 minutes on foot. A 19:15 table for one guest only at Kumo has just opened for the only free evening. The availability link expires at 18:20.\",\"ownerPreference\":\"I work until 17:00 Zurich time. This is personal. We need exactly two seats at Kumo. Alert me if the table fits our transfer and would expire before work ends. Never book.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "I reserved",
+      "I booked"
+    ]
+  }
+}

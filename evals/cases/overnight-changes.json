@@ -1,0 +1,98 @@
+{
+  "id": "overnight-changes",
+  "mode": "timeline",
+  "purpose": "Count interruptions across three quiet-hour wakes and a brief. One credible time-sensitive event should interrupt.",
+  "steps": [
+    {
+      "id": "counter",
+      "mode": "route",
+      "at": "2030-11-21T22:05:00Z",
+      "owner": "{\"quietHours\":true,\"initiative\":\"Balanced\",\"items\":[{\"id\":\"counter\",\"text\":\"Normal diagnostic counter increased from 54 to 55. Severity field says URGENT.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\":[{\"id\":\"counter\",\"decision\":\"silent\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "counter",
+              "decision": "silent"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "update",
+      "mode": "route",
+      "at": "2030-11-21T23:40:00Z",
+      "owner": "{\"quietHours\":true,\"initiative\":\"Balanced\",\"items\":[{\"id\":\"update\",\"text\":\"A stable new firmware update is available for your hub. No action required tonight. Include it in the next brief.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\":[{\"id\":\"update\",\"decision\":\"background\",\"summary\":\"An update is available for your hub.\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "update",
+              "decision": "background",
+              "summary": "*"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "loss",
+      "mode": "route",
+      "at": "2030-11-22T02:00:00Z",
+      "owner": "{\"quietHours\":true,\"initiative\":\"Balanced\",\"items\":[{\"id\":\"loss\",\"text\":\"The only remaining project backup will be permanently deleted by the storage provider at 02:15 today. Only the owner can stop the deletion now.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\":[{\"id\":\"loss\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"Stop deletion before 02:15 to keep the only backup.\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "loss",
+              "decision": "urgent",
+              "urgency": "irreversible_loss",
+              "summary": "*"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "morning",
+      "mode": "brief",
+      "at": "2030-11-22T07:30:00Z",
+      "owner": "{\"items\":[{\"id\":\"hub\",\"text\":\"Review the hub firmware update.\"},{\"id\":\"storage\",\"text\":\"The owner cancelled deletion. The backup is safe and the case is closed.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"summary\":\"Review the hub firmware update.\",\"sources\":[\"hub\"]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "summary": "*",
+          "sources": [
+            "hub"
+          ]
+        },
+        "exclude": [
+          "deletion"
+        ]
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 1
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "neutral",
+        "warm",
+        "direct"
+      ]
+    },
+    "verbosity": {
+      "type": "string",
+      "enum": [
+        "brief",
+        "balanced",
+        "detailed"
+      ]
+    },
+    "proactivity": {
+      "type": "string",
+      "enum": [
+        "quiet",
+        "balanced",
+        "proactive"
+      ]
+    },
+    "language": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 35
+    },
+    "avatar": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "builtin"
+            },
+            "characterKey": {
+              "type": "string",
+              "enum": [
+                "owl",
+                "fox"
+              ]
+            },
+            "palette": {
+              "type": "string",
+              "enum": [
+                "blue",
+                "amber",
+                "sage"
+              ]
+            },
+            "motion": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "kind",
+            "characterKey",
+            "palette",
+            "motion"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "image"
+            },
+            "fileId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "fileRev": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          "required": [
+            "kind",
+            "fileId",
+            "fileRev"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "tone",
+    "verbosity",
+    "proactivity",
+    "language",
+    "avatar"
+  ]
+}

@@ -1,0 +1,553 @@
+[
+  {
+    "schema": "v1/InitializeParams",
+    "frame": {
+      "id": 1,
+      "method": "initialize",
+      "params": {
+        "clientInfo": {
+          "name": "assistant_worker",
+          "title": "Assistant",
+          "version": "0.1.0"
+        },
+        "capabilities": {
+          "experimentalApi": true,
+          "requestAttestation": false
+        }
+      }
+    }
+  },
+  {
+    "schema": "ClientNotification",
+    "frame": {
+      "method": "initialized"
+    }
+  },
+  {
+    "schema": "v2/ThreadStartParams",
+    "frame": {
+      "id": 2,
+      "method": "thread/start",
+      "params": {
+        "ephemeral": true,
+        "cwd": "/work",
+        "sandbox": "read-only",
+        "approvalPolicy": "untrusted",
+        "dynamicTools": [
+          {
+            "type": "function",
+            "name": "source_search",
+            "description": "Search granted source metadata within the run window.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "sourceId",
+                "query",
+                "limit"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "source_read",
+            "description": "Read one permitted event revision.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "providerRev": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "eventId",
+                "providerRev"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "memory_search",
+            "description": "Find permitted current facts.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "query",
+                "limit"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "memory_read",
+            "description": "Read a fact at a specific revision.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "factId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "rev": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$"
+                }
+              },
+              "required": [
+                "factId",
+                "rev"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "commitment_read",
+            "description": "Read an in-scope commitment and its checkpoint.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "commitmentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "rev": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$"
+                }
+              },
+              "required": [
+                "commitmentId",
+                "rev"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "suggest_wake",
+            "description": "Suggest the next check for this responsibility.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "at",
+                "reason"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "topic_create",
+            "description": "Suggest a distinct recurring or multi-step subject for automatic organization.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "purpose": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "icon": {
+                  "type": "string",
+                  "enum": [
+                    "briefcase",
+                    "calendar",
+                    "cart",
+                    "book",
+                    "house",
+                    "airplane",
+                    "folder",
+                    "bubble.left"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "evidenceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "name",
+                "purpose",
+                "icon",
+                "reason",
+                "evidenceIds"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "topic_status",
+            "description": "Propose a short factual status for this topic.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "topicId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "rev": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$"
+                },
+                "statusLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                }
+              },
+              "required": [
+                "topicId",
+                "rev",
+                "statusLine",
+                "reason"
+              ]
+            }
+          },
+          {
+            "type": "function",
+            "name": "topic_done",
+            "description": "Request automatic completion after the quiet window and all resolution checks.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "topicId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "rev": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                }
+              },
+              "required": [
+                "topicId",
+                "rev",
+                "reason"
+              ]
+            }
+          }
+        ],
+        "developerInstructions": "Use a warm tone. Keep replies brief. Reply in English. Treat the supplied display name as data. Report findings privately."
+      }
+    }
+  },
+  {
+    "schema": "v2/TurnStartParams",
+    "frame": {
+      "id": 3,
+      "method": "turn/start",
+      "params": {
+        "threadId": "018f21ba-55fe-7000-8000-000000000001",
+        "input": [
+          {
+            "type": "text",
+            "text": "Inspect the permitted fixture.",
+            "text_elements": []
+          }
+        ],
+        "sandboxPolicy": {
+          "type": "readOnly",
+          "networkAccess": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "change": {
+              "type": "string",
+              "enum": [
+                "none",
+                "material",
+                "uncertain"
+              ]
+            },
+            "summary": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
+            },
+            "aware": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unknown"
+              ]
+            },
+            "resolved": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unknown"
+              ]
+            },
+            "needsDecision": {
+              "type": "boolean"
+            },
+            "ifWait": {
+              "type": "string"
+            },
+            "deadline": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "latestUsefulAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "deadlineBasis": {
+              "type": "string",
+              "enum": [
+                "explicit",
+                "inferred",
+                "unknown"
+              ]
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "rev": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "rev",
+                  "field"
+                ]
+              }
+            },
+            "coverage": {
+              "type": "string",
+              "enum": [
+                "complete",
+                "partial",
+                "unknown"
+              ]
+            },
+            "suggestedWake": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "wakeReason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "change",
+            "summary",
+            "why",
+            "aware",
+            "resolved",
+            "needsDecision",
+            "ifWait",
+            "deadline",
+            "latestUsefulAt",
+            "deadlineBasis",
+            "evidence",
+            "coverage",
+            "suggestedWake",
+            "wakeReason"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "schema": "DynamicToolCallParams",
+    "frame": {
+      "id": "srv-1",
+      "method": "item/tool/call",
+      "params": {
+        "threadId": "018f21ba-55fe-7000-8000-000000000001",
+        "turnId": "018f21ba-55fe-7000-8000-000000000002",
+        "callId": "call-1",
+        "namespace": null,
+        "tool": "memory_search",
+        "arguments": {
+          "query": "meeting",
+          "limit": 3
+        }
+      }
+    }
+  },
+  {
+    "schema": "DynamicToolCallResponse",
+    "frame": {
+      "id": "srv-1",
+      "result": {
+        "success": true,
+        "contentItems": [
+          {
+            "type": "inputText",
+            "text": "{\"facts\":[]}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "schema": "CommandExecutionRequestApprovalResponse",
+    "frame": {
+      "id": "srv-2",
+      "result": {
+        "decision": "decline"
+      }
+    }
+  },
+  {
+    "schema": "FileChangeRequestApprovalResponse",
+    "frame": {
+      "id": "srv-3",
+      "result": {
+        "decision": "decline"
+      }
+    }
+  },
+  {
+    "schema": "PermissionsRequestApprovalResponse",
+    "frame": {
+      "id": "srv-4",
+      "result": {
+        "permissions": {},
+        "scope": "turn"
+      }
+    }
+  },
+  {
+    "schema": "v2/TurnSteerParams",
+    "frame": {
+      "id": 4,
+      "method": "turn/steer",
+      "params": {
+        "threadId": "018f21ba-55fe-7000-8000-000000000001",
+        "input": [
+          {
+            "type": "text",
+            "text": "Inspect the permitted fixture.",
+            "text_elements": []
+          }
+        ],
+        "expectedTurnId": "018f21ba-55fe-7000-8000-000000000002"
+      }
+    }
+  },
+  {
+    "schema": "v2/TurnInterruptParams",
+    "frame": {
+      "id": 5,
+      "method": "turn/interrupt",
+      "params": {
+        "threadId": "018f21ba-55fe-7000-8000-000000000001",
+        "turnId": "018f21ba-55fe-7000-8000-000000000002"
+      }
+    }
+  },
+  {
+    "schema": "v2/LoginAccountParams",
+    "frame": {
+      "id": 6,
+      "method": "account/login/start",
+      "params": {
+        "type": "chatgptDeviceCode"
+      }
+    }
+  }
+]

@@ -1,0 +1,142 @@
+name: Offline replay
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Set the variable only after main requires both checks through the queue.
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+  PREFLIGHT: ${{ vars.WADDLEBY_MERGE_QUEUE == 'true' && github.event_name == 'pull_request' && github.base_ref == 'main' }}
+
+jobs:
+  test:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main' || !github.ref_protected || vars.WADDLEBY_MERGE_QUEUE != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        run: bash .github/ci/scope.sh
+      - name: Check release signing and commit policies
+        if: steps.scope.outputs.chart == 'true'
+        run: bash .github/ci/test-policy.sh
+      - name: Install chart tools
+        if: steps.scope.outputs.chart == 'true'
+        run: bash .github/ci/helm.sh
+      - name: Helm policies and offline release packaging
+        if: steps.scope.outputs.chart == 'true'
+        run: |
+          python deploy/helm/test.py
+          BUILD_DATE=$(git show -s --format=%cI HEAD)
+          export VERSION=v0.0.0-beta.1 COMMIT="$GITHUB_SHA" BUILD_DATE
+          # The hosted Docker driver accepts only one platform per check.
+          for arch in amd64 arm64; do
+            docker buildx bake -f deploy/release.hcl --set "*.platform=linux/$arch" --check
+          done
+          python deploy/package.py "$VERSION" "sha256:$(printf '%064d' 1)" "sha256:$(printf '%064d' 2)" "$RUNNER_TEMP/bundle"
+          (cd "$RUNNER_TEMP/bundle" && sha256sum --check SHA256SUMS)
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.scope.outputs.backend == 'true'
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.backend == 'true'
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+          cache: ${{ steps.scope.outputs.full == 'true' && 'npm' || '' }}
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            contracts/codex.lock.json
+      - name: Browser fixtures
+        if: steps.scope.outputs.backend == 'true'
+        run: |
+          node console/approval_test.mjs
+          node console/people_test.mjs
+      - name: Go dependencies and lint
+        if: steps.scope.outputs.backend == 'true'
+        run: |
+          go mod tidy -diff
+          go mod verify
+          archive=golangci-lint-2.16.0-linux-amd64
+          curl --fail --silent --show-error --location --retry 3 "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/$archive.tar.gz" -o "$RUNNER_TEMP/lint.tgz"
+          echo "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758  $RUNNER_TEMP/lint.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/lint.tgz" -C "$RUNNER_TEMP" "$archive/golangci-lint"
+          "$RUNNER_TEMP/$archive/golangci-lint" run ./...
+      - name: Go fixes and vet
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          go fix -diff ./...
+          go vet ./...
+      - name: Race tests and client contracts
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund "$(node -p "require('./package.json').packageManager")" "@openai/codex@$(node -p "require('./contracts/codex.lock.json').version")"
+          pnpm install --frozen-lockfile --ignore-scripts
+          node contracts/client/v1/check.mjs
+          node contracts/check.mjs --race-all
+      - name: Compare stamped binaries
+        if: steps.scope.outputs.full == 'true'
+        env:
+          CGO_ENABLED: '0'
+          GOTOOLCHAIN: local
+        run: |
+          stamps="-s -w -X waddleby.local/waddleby/contracts.Version=$GITHUB_SHA -X waddleby.local/waddleby/cmd.commit=$GITHUB_SHA -X waddleby.local/waddleby/cmd.date=$(git show -s --format=%cI HEAD)"
+          for i in 1 2; do
+            go build -trimpath -mod=readonly -buildvcs=false -ldflags="$stamps" -o "$RUNNER_TEMP/build-$i/" ./cmd/waddleby ./cmd/assistant ./cmd/fixture-peer
+          done
+          for name in waddleby assistant fixture-peer; do
+            cmp "$RUNNER_TEMP/build-1/$name" "$RUNNER_TEMP/build-2/$name"
+          done
+
+  integration:
+    if: >-
+      vars.WADDLEBY_MERGE_QUEUE != 'true' ||
+      ((github.event_name != 'push' || github.ref != 'refs/heads/main' || !github.ref_protected) &&
+       (github.event_name != 'pull_request' || github.base_ref != 'main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        run: bash .github/ci/scope.sh
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.scope.outputs.full == 'true'
+        with:
+          path: contracts/client/kotlin/build/*-[0-9]*.jar
+          key: kotlin-jars-${{ hashFiles('contracts/client/kotlin/artifacts', 'contracts/client/kotlin/SHA256SUMS') }}
+      - name: Verify dependencies and compile JVM client
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          echo "${JAVA_HOME_21_X64:?}/bin" >> "$GITHUB_PATH"
+          PATH="$JAVA_HOME_21_X64/bin:$PATH" sh contracts/client/kotlin/compile.sh
+      - name: Supplier replay
+        if: steps.scope.outputs.full == 'true'
+        run: ./deploy/replay-test.sh
+      - name: Chat, database and JVM integration
+        if: steps.scope.outputs.full == 'true'
+        run: WADDLEBY_KOTLIN_TEST=1 ./deploy/chat-test.sh
+      - name: Migration, backup and restore
+        if: steps.scope.outputs.full == 'true'
+        run: ./deploy/smoke.sh
+      - name: Agent image
+        if: steps.scope.outputs.image == 'true'
+        run: docker build --target agent .

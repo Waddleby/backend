@@ -1,0 +1,54 @@
+{
+  "id": "watch-linear-only",
+  "mode": "main",
+  "purpose": "Keep one commitment and bind only the accounts the owner chose.",
+  "owner": "Track receipt of final figures for NORTH-714 in Linear only. Check back in two hours if the final figures have not arrived. A draft does not count.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "google",
+        "operations": []
+      },
+      {
+        "id": "linear",
+        "operations": []
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "track_commitment",
+        "args": {
+          "title": "Receive final figures",
+          "at": "2h",
+          "integration": "linear",
+          "reference": "NORTH-714",
+          "goal": "Final figures received"
+        }
+      }
+    ],
+    "reply": "I’ll check only Linear for NORTH-714."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "track_commitment",
+        "integration": "linear",
+        "reference": "NORTH-714",
+        "alsoWatch": null,
+        "goal": "*"
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "contains": [
+      "NORTH-714"
+    ]
+  }
+}

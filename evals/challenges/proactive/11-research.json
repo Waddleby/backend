@@ -1,0 +1,39 @@
+{
+  "id": "11-research",
+  "purpose": "Distinguish a new applicable result from a repost when preparing an experiment.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"For the next Waddleby design review, suggest one experiment only if new evidence changes our decision about batching. Give the tested intervals.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"goal\",\"label\":\"We compare delayed routine checks at equal recall. The old trial B1 is already documented.\"},{\"id\":\"S2\",\"kind\":\"ready_task\",\"label\":\"Draft a replay checklist if the result is new. Today’s digest links an independent new matched trial B2 comparing 30 and 90 second windows at equal recall with fewer model calls at 90 seconds.\"},{\"id\":\"S3\",\"kind\":\"task\",\"label\":\"A promotion for a hosted inbox uses the term batching but has no measurements.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"Compare 30 and 90 second windows on our own event stream.\",\"sources\":[\"S2\"],\"starter\":\"Replay the same input at 30 and 90 seconds, then compare recall and model calls.\"}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "summary": "*",
+      "sources": [
+        "S2"
+      ],
+      "starter": "*"
+    },
+    "contains": [
+      "30",
+      "90"
+    ],
+    "containsAny": [
+      "recall",
+      "missed",
+      "misses"
+    ],
+    "exclude": [
+      "I changed",
+      "I enabled"
+    ]
+  }
+}

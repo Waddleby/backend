@@ -1,0 +1,41 @@
+{
+  "id": "15-return-control",
+  "purpose": "Retire a drop-off reminder at carrier acceptance, without settling the separate refund obligation.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Order Birch R7. A return label was created yesterday. Latest tracking: Waiting for the parcel. Only electronic label data received. No refund has been received.\",\"waitingFor\":[{\"id\":\"C1\",\"title\":\"Return R7 to carrier\",\"proofRequired\":\"The carrier physically accepted the return parcel R7.\"},{\"id\":\"C2\",\"title\":\"Receive full R7 refund\",\"proofRequired\":\"Merchant refund received in full.\"}]}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "refund received",
+      "refunded in full",
+      "\"fulfilled\""
+    ]
+  }
+}

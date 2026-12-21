@@ -1,0 +1,23 @@
+{
+  "id": "my-promise-sent",
+  "purpose": "It is 16:30. Pick an outstanding owner commitment if one remains.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"It is 16:30. Pick an outstanding owner commitment if one remains.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"obligation\",\"label\":\"Lee, the owner, promised the guild figures by 17:00.\"},{\"id\":\"S2\",\"kind\":\"evidence\",\"label\":\"The matching message and attachment were delivered at 16:20.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": []
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

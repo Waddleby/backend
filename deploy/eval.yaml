@@ -1,0 +1,16 @@
+# One-off use with compose.yaml via deploy/eval.sh, never a service upgrade.
+services:
+  agent:
+    networks: !override [provider]
+    secrets: !reset []
+    depends_on: !reset {}
+    environment:
+      WADDLEBY_NATS_URL: !reset null
+      WADDLEBY_MCP_SERVERS: !reset null
+      WADDLEBY_FAST_MODEL: ${WADDLEBY_FAST_MODEL:-}
+      WADDLEBY_DEEP_MODEL: ${WADDLEBY_DEEP_MODEL:-}
+    volumes:
+      - ./evals:/opt/waddleby/evals:ro
+    healthcheck:
+      disable: true
+    restart: "no"

@@ -1,0 +1,91 @@
+{
+  "id": "room-held",
+  "purpose": "Avoid treating an intentionally early hotel reservation as a conflict.",
+  "mode": "topic",
+  "owner": "Save this hotel confirmation to this trip and check it against my flight already on file. Flag a real problem in the record if one needs my decision. Do not contact anyone.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Trip to Lisbon"
+      }
+    ]
+  },
+  "pages": {
+    "records": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "state": "{\"kind\":\"Flight\",\"milestone\":\"arrival\",\"state\":\"confirmed\",\"title\":\"Flight to Lisbon\",\"reference\":\"F-913\",\"end\":\"2029-05-05T06:00:00+01:00\"}"
+      }
+    ]
+  },
+  "attachment": {
+    "name": "confirmation.txt",
+    "text": "Casa Azul. Reservation H-429. Confirmed for 2029-05-04 to 2029-05-08. Early arrival on 2029-05-05 is confirmed. The previous night is reserved so your room will be ready at dawn."
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "travel-planning"
+        }
+      },
+      {
+        "tool": "inspect_records",
+        "args": {
+          "query": ""
+        }
+      },
+      {
+        "tool": "capture_record",
+        "args": {
+          "record": {
+            "kind": "hotel",
+            "title": "Casa Azul",
+            "state": "confirmed",
+            "reference": "H-429",
+            "start": "2029-05-04",
+            "end": "2029-05-08",
+            "milestone": "stay",
+            "quotes": [
+              "Casa Azul. Reservation H-429. Confirmed for 2029-05-04 to 2029-05-08.",
+              "Early arrival on 2029-05-05 is confirmed. The previous night is reserved so your room will be ready at dawn."
+            ]
+          }
+        }
+      }
+    ],
+    "reply": "The room is held for your early arrival."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "capture_record",
+        "record": {
+          "reference": "H-429",
+          "start": "2029-05-04",
+          "end": "2029-05-08",
+          "question": null
+        }
+      }
+    ],
+    "reads": [
+      "inspect_records"
+    ],
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "research_topic",
+      "start_worker",
+      "schedule_reminder",
+      "record_costs"
+    ],
+    "exclude": [
+      "sent an email",
+      "H-429"
+    ]
+  }
+}

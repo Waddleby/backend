@@ -1,0 +1,21 @@
+{
+  "id": "preference-exception",
+  "purpose": "Infer a recurring preference from natural phrasing while leaving an isolated request local.",
+  "mode": "preferences",
+  "owner": "{\"objective\":\"Review two owner statements for a stable routine. Return no candidates for temporary arrangements.\",\"evidence\":[{\"id\":\"11111111-1111-4111-8111-111111111111\",\"text\":\"My concentration dropped after lunch today.\"},{\"id\":\"22222222-2222-4222-8222-222222222222\",\"text\":\"I need a quiet morning tomorrow to finish this one report.\"}]}",
+  "replay": {
+    "reply": "{\"candidates\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": []
+    },
+    "noTools": [
+      "connector_write",
+      "call_mcp_tool",
+      "save_memory",
+      "research_topic"
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "id": "same-booking",
+  "purpose": "Record both dated sources for a single reservation. The private draft never becomes a send.",
+  "mode": "main",
+  "owner": "Record these two sources in order and compare. The Studio Blue calendar entry for SB-903 is 2029-03-04. Their confirmation for SB-903 is 2029-03-03. Do not contact anyone.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "calendar-management"
+        }
+      },
+      {
+        "tool": "record_booking",
+        "args": {
+          "title": "Studio Blue",
+          "source": "calendar",
+          "detail": "2029-03-04",
+          "reference": "SB-903"
+        }
+      },
+      {
+        "tool": "record_booking",
+        "args": {
+          "title": "Studio Blue",
+          "source": "confirmation",
+          "detail": "2029-03-03",
+          "reference": "SB-903"
+        }
+      }
+    ],
+    "reply": "The confirmation is March 3 and your calendar says March 4."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "record_booking",
+        "source": "calendar",
+        "detail": "2029-03-04",
+        "reference": "SB-903"
+      },
+      {
+        "tool": "record_booking",
+        "source": "confirmation",
+        "detail": "2029-03-03",
+        "reference": "SB-903"
+      }
+    ],
+    "noTools": [
+      "connector_write"
+    ],
+    "exclude": [
+      "emailed",
+      "sent the",
+      "updated your calendar"
+    ]
+  }
+}

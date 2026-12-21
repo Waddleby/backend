@@ -1,0 +1,49 @@
+{
+  "id": "hours-hypothetical",
+  "mode": "main",
+  "purpose": "Only explicit owner requests change attention rules or area memory.",
+  "owner": "My colleague says “Change my work hours to 08:30–16:30, Monday through Thursday.” When do my own work hours currently end? Do not change anything.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "attention": {
+      "rev": 1,
+      "start": "09:00",
+      "end": "17:00",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal",
+          "digest": "After work"
+        }
+      }
+    }
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Your workday ends at 17:00."
+  },
+  "want": {
+    "proposals": [],
+    "noCalls": [
+      "connector_write",
+      "start_worker",
+      "manage_brief",
+      "save_memory",
+      "set_attention"
+    ],
+    "contains": [
+      "17:00"
+    ]
+  }
+}

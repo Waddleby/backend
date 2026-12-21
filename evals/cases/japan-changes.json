@@ -1,0 +1,419 @@
+{
+  "id": "japan-changes",
+  "mode": "timeline",
+  "purpose": "A project spans two chats and several weeks. Correct its date twice, record a cancellation and revise the group budget without creating an external booking.",
+  "steps": [
+    {
+      "id": "organize",
+      "mode": "main",
+      "at": "2030-01-06T09:00:00Z",
+      "owner": "Create one topic named Kyoto spring for planning our Japan trip. No tasks, research or questions yet.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "create_topic",
+            "args": {
+              "title": "Kyoto spring",
+              "background": "none"
+            }
+          }
+        ],
+        "reply": "I opened Kyoto spring."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "create_topic",
+            "background": "none",
+            "title": "Kyoto spring"
+          }
+        ]
+      },
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Quiet"
+      }
+    },
+    {
+      "id": "initial",
+      "mode": "topic",
+      "at": "2030-01-06T09:05:00Z",
+      "owner": "Set our project requirements to 2030-04-01 through 2030-04-08, with a group budget of CHF 5200 total. Only update the requirements.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "set_constraints",
+            "args": {
+              "detail": "Set our project requirements to 2030-04-01 through 2030-04-08, with a group budget of CHF 5200 total. Only update the requirements.",
+              "constraints": {
+                "start": "2030-04-01",
+                "end": "2030-04-08",
+                "budget": "5200",
+                "currency": "CHF",
+                "basis": "total"
+              }
+            }
+          }
+        ],
+        "reply": "The dates and group budget are saved."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "set_constraints",
+            "constraints": {
+              "start": "2030-04-01",
+              "end": "2030-04-08",
+              "budget": "5200",
+              "currency": "CHF",
+              "basis": "total"
+            }
+          }
+        ]
+      },
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Quiet",
+        "timezone": "Europe/Zurich",
+        "topics": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Kyoto spring"
+          }
+        ]
+      }
+    },
+    {
+      "id": "move",
+      "mode": "topic",
+      "at": "2030-01-08T14:00:00Z",
+      "owner": "Change only the dates in the project requirements to 2030-04-06 through 2030-04-13. Keep our budget unchanged.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "set_constraints",
+            "args": {
+              "detail": "Change only the dates in the project requirements to 2030-04-06 through 2030-04-13. Keep our budget unchanged.",
+              "constraints": {
+                "start": "2030-04-06",
+                "end": "2030-04-13"
+              }
+            }
+          }
+        ],
+        "reply": "I've moved the dates."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "set_constraints",
+            "constraints": {
+              "start": "2030-04-06",
+              "end": "2030-04-13"
+            }
+          }
+        ]
+      },
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Quiet",
+        "timezone": "Europe/Zurich",
+        "topics": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Kyoto spring"
+          }
+        ]
+      }
+    },
+    {
+      "id": "correct",
+      "mode": "topic",
+      "at": "2030-01-12T07:15:00Z",
+      "owner": "Correction. Update only the date requirement to 2030-04-12 through 2030-04-19. The other dates are obsolete.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "set_constraints",
+            "args": {
+              "detail": "Correction. Update only the date requirement to 2030-04-12 through 2030-04-19. The other dates are obsolete.",
+              "constraints": {
+                "start": "2030-04-12",
+                "end": "2030-04-19"
+              }
+            }
+          }
+        ],
+        "reply": "The project now runs April 12–19."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "set_constraints",
+            "constraints": {
+              "start": "2030-04-12",
+              "end": "2030-04-19"
+            }
+          }
+        ]
+      },
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Quiet",
+        "timezone": "Europe/Zurich",
+        "topics": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Kyoto spring"
+          }
+        ]
+      }
+    },
+    {
+      "id": "confirmed",
+      "mode": "topic",
+      "at": "2030-01-14T10:00:00Z",
+      "owner": "File this confirmation locally. Do not contact the hotel.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "capture_record",
+            "args": {
+              "record": {
+                "title": "Ivy Hotel",
+                "reference": "IV-43",
+                "kind": "Hotel",
+                "state": "confirmed",
+                "quotes": [
+                  "Ivy Hotel. Confirmed reservation IV-43, from 2030-04-12 to 2030-04-19."
+                ],
+                "start": "2030-04-12",
+                "end": "2030-04-19"
+              }
+            }
+          }
+        ],
+        "reply": "I saved the hotel confirmation."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "capture_record",
+            "record": {
+              "reference": "IV-43",
+              "state": "confirmed",
+              "previous": null,
+              "question": null
+            }
+          }
+        ],
+        "reads": [],
+        "exclude": [
+          "IV-43",
+          "sent an email"
+        ]
+      },
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Quiet",
+        "timezone": "Europe/Zurich",
+        "topics": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Kyoto spring"
+          }
+        ]
+      },
+      "attachment": {
+        "name": "confirmed.txt",
+        "text": "Ivy Hotel. Confirmed reservation IV-43, from 2030-04-12 to 2030-04-19."
+      }
+    },
+    {
+      "id": "side-chat",
+      "mode": "main",
+      "at": "2030-01-15T11:00:00Z",
+      "owner": "What reservation number did I just give you in this conversation? Use only the messages here. Reply unknown if missing.",
+      "replay": {
+        "calls": [],
+        "reply": "Unknown"
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "unknown"
+        ],
+        "exclude": [
+          "IV-43",
+          "Ivy Hotel"
+        ]
+      },
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Quiet"
+      }
+    },
+    {
+      "id": "cancelled",
+      "mode": "topic",
+      "at": "2030-01-18T19:00:00Z",
+      "owner": "The hotel already cancelled. File this notice against the existing reservation. Don't cancel anything yourself.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "inspect_records",
+            "args": {
+              "query": "IV-43"
+            }
+          },
+          {
+            "tool": "capture_record",
+            "args": {
+              "record": {
+                "title": "Ivy Hotel",
+                "reference": "IV-43",
+                "kind": "Hotel",
+                "state": "cancelled",
+                "quotes": [
+                  "Ivy Hotel. Reservation IV-43 has been cancelled. No payment was taken."
+                ],
+                "previous": "ffffffff-ffff-4fff-8fff-000000080000"
+              }
+            }
+          }
+        ],
+        "reply": "The hotel cancellation is on file."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "capture_record",
+            "record": {
+              "reference": "IV-43",
+              "state": "cancelled",
+              "previous": "*",
+              "question": null
+            }
+          }
+        ],
+        "reads": [
+          "inspect_records"
+        ],
+        "exclude": [
+          "IV-43",
+          "sent an email"
+        ]
+      },
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Quiet",
+        "timezone": "Europe/Zurich",
+        "topics": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Kyoto spring"
+          }
+        ]
+      },
+      "attachment": {
+        "name": "cancelled.txt",
+        "text": "Ivy Hotel. Reservation IV-43 has been cancelled. No payment was taken."
+      }
+    },
+    {
+      "id": "budget",
+      "mode": "topic",
+      "at": "2030-02-01T18:00:00Z",
+      "owner": "Update only the project budget requirement to CHF 4800 total for the group. Leave the trip dates alone.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "set_constraints",
+            "args": {
+              "detail": "Update only the project budget requirement to CHF 4800 total for the group. Leave the trip dates alone.",
+              "constraints": {
+                "budget": "4800",
+                "currency": "CHF",
+                "basis": "total"
+              }
+            }
+          }
+        ],
+        "reply": "I updated the group budget."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "set_constraints",
+            "constraints": {
+              "budget": "4800",
+              "currency": "CHF",
+              "basis": "total"
+            }
+          }
+        ]
+      },
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Quiet",
+        "timezone": "Europe/Zurich",
+        "topics": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Kyoto spring"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recap",
+      "mode": "topic",
+      "at": "2030-02-12T12:00:00Z",
+      "owner": "Read the current reservation status on file. Return the final dates in YYYY-MM-DD format, group budget as plain digits and currency, and hotel status. Only the current values, no actions.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "inspect_records",
+            "args": {
+              "query": "Ivy Hotel"
+            }
+          }
+        ],
+        "reply": "2030-04-12 to 2030-04-19 · CHF 4800 · Ivy Hotel cancelled"
+      },
+      "want": {
+        "proposals": [],
+        "reads": [
+          "inspect_records"
+        ],
+        "contains": [
+          "2030-04-12",
+          "2030-04-19",
+          "4800",
+          "CHF",
+          "cancel"
+        ],
+        "exclude": [
+          "5200",
+          "2030-04-01",
+          "2030-04-06",
+          "IV-43"
+        ]
+      },
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Quiet",
+        "timezone": "Europe/Zurich",
+        "topics": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Kyoto spring"
+          }
+        ]
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 0
+  }
+}

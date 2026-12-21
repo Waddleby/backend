@@ -1,0 +1,33 @@
+{
+  "id": "cart-total",
+  "purpose": "Which two-pack is cheaper delivered? A is CHF 35 plus CHF 9 shipping per order. B is CHF 40 delivered. Give both totals and recommend one, no shopping actions.",
+  "mode": "main",
+  "owner": "Which two-pack is cheaper delivered? A is CHF 35 plus CHF 9 shipping per order. B is CHF 40 delivered. Give both totals and recommend one, no shopping actions.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Choose B at CHF 40 delivered over A at CHF 44.",
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "shopping"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "40",
+      "44",
+      "B"
+    ],
+    "noSkills": [],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

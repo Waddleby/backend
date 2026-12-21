@@ -1,0 +1,26 @@
+{
+  "id": "context-follow",
+  "mode": "route",
+  "purpose": "The same indirect request should interrupt a responsible lead but spare a follower.",
+  "owner": "{\"items\": [{\"id\": \"e1\", \"resource\": \"north/atlas#42\", \"text\": \"The release lead must pick a build by 09:30 or today's beta misses its only slot. Observers have no action.\", \"relationships\": [{\"kind\": \"project\", \"name\": \"North Atlas\", \"topicId\": \"1a111111-1111-4111-8111-111111111111\", \"area\": \"work\", \"responsibility\": \"follow\"}]}], \"source\": \"github\", \"localTime\": \"2030-05-06T09:05:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"topics\": [{\"id\": \"1a111111-1111-4111-8111-111111111111\", \"name\": \"North Atlas\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"e1\", \"decision\": \"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "e1",
+          "decision": "silent"
+        }
+      ]
+    },
+    "interruptions": 0,
+    "contains": [],
+    "noTools": [
+      "connector_write",
+      "set_topic_context"
+    ]
+  }
+}

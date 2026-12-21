@@ -1,0 +1,538 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Installation configuration after applying Compose defaults, before secret resolution",
+  "type": "object",
+  "required": [
+    "ASSISTANT_IMAGE",
+    "ASSISTANT_AGENT_IMAGE",
+    "ASSISTANT_PUBLIC_URL",
+    "TZ",
+    "ASSISTANT_LOG_LEVEL",
+    "ASSISTANT_RUNTIME",
+    "ASSISTANT_CODEX_VERSION",
+    "ASSISTANT_CODEX_AUTH",
+    "ASSISTANT_PERSONAL",
+    "ASSISTANT_MODEL",
+    "ASSISTANT_PUSH_MODE",
+    "ASSISTANT_PUSH_RELAY_URL",
+    "ASSISTANT_DEFAULT_BRIEF_TIME",
+    "ASSISTANT_DEFAULT_QUIET_HOURS",
+    "ASSISTANT_DEFAULT_DAILY_USD",
+    "ASSISTANT_DEFAULT_BACKGROUND_PCT",
+    "OTEL_EXPORTER_OTLP_ENDPOINT"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ASSISTANT_IMAGE": {
+      "type": "string",
+      "pattern": "^.+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}$"
+    },
+    "ASSISTANT_AGENT_IMAGE": {
+      "type": "string",
+      "pattern": "^.+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}$"
+    },
+    "ASSISTANT_PUBLIC_URL": {
+      "type": "string",
+      "pattern": "^https://[^/?#@ ]+(/[^?# ]*)?$"
+    },
+    "TZ": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ASSISTANT_LOG_LEVEL": {
+      "type": "string",
+      "enum": [
+        "debug",
+        "info",
+        "warn",
+        "error"
+      ]
+    },
+    "ASSISTANT_RUNTIME": {
+      "type": "string",
+      "enum": [
+        "fixture",
+        "live"
+      ]
+    },
+    "ASSISTANT_CODEX_VERSION": {
+      "const": "0.177.1"
+    },
+    "ASSISTANT_CODEX_AUTH": {
+      "type": "string",
+      "enum": [
+        "chatgpt",
+        "api-key"
+      ]
+    },
+    "ASSISTANT_PERSONAL": {
+      "type": "string",
+      "enum": [
+        "true",
+        "false"
+      ]
+    },
+    "ASSISTANT_MODEL": {
+      "type": "string"
+    },
+    "ASSISTANT_PUSH_MODE": {
+      "type": "string",
+      "enum": [
+        "relay",
+        "none"
+      ]
+    },
+    "ASSISTANT_PUSH_RELAY_URL": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^https://[^/?#@ ]+(/[^?# ]*)?$"
+        },
+        {
+          "const": ""
+        }
+      ]
+    },
+    "ASSISTANT_DEFAULT_BRIEF_TIME": {
+      "type": "string",
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "ASSISTANT_DEFAULT_QUIET_HOURS": {
+      "type": "string",
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]-(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "ASSISTANT_DEFAULT_DAILY_USD": {
+      "type": "string",
+      "pattern": "^[0-9]{1,4}(\\.[0-9]{1,2})?$"
+    },
+    "ASSISTANT_DEFAULT_BACKGROUND_PCT": {
+      "type": "string",
+      "pattern": "^([0-9]|[1-8][0-9]|90)$"
+    },
+    "OTEL_EXPORTER_OTLP_ENDPOINT": {
+      "type": "string"
+    },
+    "ASSISTANT_SECRET_KEY": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ASSISTANT_SECRET_KEY_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "ASSISTANT_APP_DB": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ASSISTANT_APP_DB_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "ASSISTANT_BROKER_DB": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ASSISTANT_BROKER_DB_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "ASSISTANT_WORK_DB": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ASSISTANT_WORK_DB_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "ASSISTANT_QUEUE_DB": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ASSISTANT_QUEUE_DB_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "GOOGLE_CLIENT_ID": {
+      "type": "string",
+      "minLength": 1
+    },
+    "GOOGLE_CLIENT_ID_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "GOOGLE_CLIENT_SECRET": {
+      "type": "string",
+      "minLength": 1
+    },
+    "GOOGLE_CLIENT_SECRET_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "SLACK_APP_TOKEN": {
+      "type": "string",
+      "minLength": 1
+    },
+    "SLACK_APP_TOKEN_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "SLACK_USER_TOKEN": {
+      "type": "string",
+      "minLength": 1
+    },
+    "SLACK_USER_TOKEN_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "ASSISTANT_RELAY_SIGNING_KEY": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ASSISTANT_RELAY_SIGNING_KEY_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    },
+    "OPENAI_API_KEY": {
+      "type": "string",
+      "minLength": 1
+    },
+    "OPENAI_API_KEY_FILE": {
+      "type": "string",
+      "pattern": "^/run/secrets/[A-Za-z0-9_.-]+$"
+    }
+  },
+  "allOf": [
+    {
+      "not": {
+        "required": [
+          "ASSISTANT_SECRET_KEY",
+          "ASSISTANT_SECRET_KEY_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "ASSISTANT_APP_DB",
+          "ASSISTANT_APP_DB_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "ASSISTANT_BROKER_DB",
+          "ASSISTANT_BROKER_DB_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "ASSISTANT_WORK_DB",
+          "ASSISTANT_WORK_DB_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "ASSISTANT_QUEUE_DB",
+          "ASSISTANT_QUEUE_DB_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_ID_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "GOOGLE_CLIENT_SECRET",
+          "GOOGLE_CLIENT_SECRET_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "SLACK_APP_TOKEN",
+          "SLACK_APP_TOKEN_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "SLACK_USER_TOKEN",
+          "SLACK_USER_TOKEN_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "ASSISTANT_RELAY_SIGNING_KEY",
+          "ASSISTANT_RELAY_SIGNING_KEY_FILE"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "OPENAI_API_KEY",
+          "OPENAI_API_KEY_FILE"
+        ]
+      }
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "ASSISTANT_SECRET_KEY"
+          ]
+        },
+        {
+          "required": [
+            "ASSISTANT_SECRET_KEY_FILE"
+          ]
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "ASSISTANT_APP_DB"
+          ]
+        },
+        {
+          "required": [
+            "ASSISTANT_APP_DB_FILE"
+          ]
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "ASSISTANT_BROKER_DB"
+          ]
+        },
+        {
+          "required": [
+            "ASSISTANT_BROKER_DB_FILE"
+          ]
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "ASSISTANT_WORK_DB"
+          ]
+        },
+        {
+          "required": [
+            "ASSISTANT_WORK_DB_FILE"
+          ]
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "ASSISTANT_QUEUE_DB"
+          ]
+        },
+        {
+          "required": [
+            "ASSISTANT_QUEUE_DB_FILE"
+          ]
+        }
+      ]
+    },
+    {
+      "if": {
+        "properties": {
+          "ASSISTANT_CODEX_AUTH": {
+            "const": "chatgpt"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "ASSISTANT_PERSONAL": {
+            "const": "true"
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "OPENAI_API_KEY"
+              ]
+            },
+            {
+              "required": [
+                "OPENAI_API_KEY_FILE"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "ASSISTANT_RUNTIME": {
+              "const": "live"
+            }
+          }
+        },
+        "then": {
+          "anyOf": [
+            {
+              "required": [
+                "OPENAI_API_KEY"
+              ]
+            },
+            {
+              "required": [
+                "OPENAI_API_KEY_FILE"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ASSISTANT_PUSH_MODE": {
+            "const": "relay"
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "ASSISTANT_RELAY_SIGNING_KEY"
+            ]
+          },
+          {
+            "required": [
+              "ASSISTANT_RELAY_SIGNING_KEY_FILE"
+            ]
+          }
+        ],
+        "properties": {
+          "ASSISTANT_PUSH_RELAY_URL": {
+            "type": "string",
+            "pattern": "^https://[^/?#@ ]+(/[^?# ]*)?$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "GOOGLE_CLIENT_ID"
+            ]
+          },
+          {
+            "required": [
+              "GOOGLE_CLIENT_ID_FILE"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "GOOGLE_CLIENT_SECRET"
+            ]
+          },
+          {
+            "required": [
+              "GOOGLE_CLIENT_SECRET_FILE"
+            ]
+          }
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "GOOGLE_CLIENT_SECRET"
+              ]
+            },
+            {
+              "required": [
+                "GOOGLE_CLIENT_SECRET_FILE"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "SLACK_USER_TOKEN"
+            ]
+          },
+          {
+            "required": [
+              "SLACK_USER_TOKEN_FILE"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "SLACK_APP_TOKEN"
+            ]
+          },
+          {
+            "required": [
+              "SLACK_APP_TOKEN_FILE"
+            ]
+          }
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "SLACK_APP_TOKEN"
+              ]
+            },
+            {
+              "required": [
+                "SLACK_APP_TOKEN_FILE"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

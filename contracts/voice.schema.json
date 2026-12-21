@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "topicId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "modality": {
+      "const": "voice"
+    },
+    "callId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "utteranceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "transcriptState": {
+      "const": "final"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+    }
+  },
+  "required": [
+    "topicId",
+    "replyTo",
+    "modality",
+    "callId",
+    "utteranceId",
+    "transcriptState",
+    "text"
+  ]
+}

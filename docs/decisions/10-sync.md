@@ -1,0 +1,5 @@
+# 10 · Serialize the per-installation change feed
+
+**Proposed.** Use full current projections and tombstones over WSS. Within each mutation transaction lock a singleton sync clock, assign one contiguous sequence to its complete change set and hold the lock to commit. Serialize visible mutations in a single installation. A nontransactional sequence can commit out of order and strand an offline client beyond a missed change.
+
+The log stores references, never old bodies. Catch-up may project a newer revision than the one that triggered a change. Clients compare revisions and keep each complete batch atomic. On purge, restore or retention gap force snapshot replacement. Send prose deltas on a separate ephemeral path. This costs a little bandwidth and lock contention while making a second-device approval or forgotten item converge deterministically. Filtered task and topic subscriptions use bounded replaceable windows on that same connection. Their revision barriers never advance the durable cursor. Assistant animation and local voice presence expire on disconnect. See [wire examples](../protocols.md).

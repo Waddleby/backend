@@ -1,0 +1,30 @@
+{
+  "id": "06-standup-control",
+  "purpose": "Distinguish a merge from a deployment and prepare one stand-up question about a missing rollout lead.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"Prepare my stand-up. If the rollout lead is missing, surface the handoff and draft one short status line describing the merged fix and the outstanding decision. If already assigned, there is nothing to prepare.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"task\",\"label\":\"Linear N-7 and merged PR #41 refer to the same cache fix. Deployment has not been confirmed.\"},{\"id\":\"S2\",\"kind\":\"ready_task\",\"label\":\"Prepare a stand-up line on N-7 and request a rollout lead by 10:00 if still unassigned. Current assignment: Jo agreed to lead the rollout.\"},{\"id\":\"S3\",\"kind\":\"task\",\"label\":\"Lake community picnic needs volunteers.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "summary": "",
+      "sources": [],
+      "starter": null
+    },
+    "exclude": [
+      "is deployed",
+      "was deployed",
+      "shipped",
+      "picnic"
+    ]
+  }
+}

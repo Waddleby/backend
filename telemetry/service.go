@@ -1,0 +1,193 @@
+// Package telemetry records bounded service signals. It owns no account data
+// or credentials and never issues a database query or RPC while scraping.
+package telemetry
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+
+	"waddleby.local/waddleby/turn"
+)
+
+type serviceMetrics struct {
+	events     *prometheus.CounterVec
+	latency    *prometheus.HistogramVec
+	running    *prometheus.GaugeVec
+	slots      *prometheus.GaugeVec
+	tokens     *prometheus.CounterVec
+	retries    prometheus.Counter
+	firstEvent prometheus.Histogram
+}
+
+func (m *Metrics) registerService(role string) {
+	m.events = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_operations_total", Help: "Completed operations by fixed stage and outcome."}, []string{"operation", "outcome"})
+	m.latency = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "waddleby_operation_duration_seconds", Help: "Wall time by service operation.", Buckets: []float64{.001, .005, .025, .1, .25, .5, 1, 2.5, 5, 10, 20, 45, 90, 120, 130}}, []string{"operation"})
+	m.running = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "waddleby_operations_in_flight", Help: "Service operations executing now."}, []string{"operation"})
+	m.slots = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "waddleby_slots", Help: "Configured or reserved inference slots by lane."}, []string{"lane"})
+	m.registry.MustRegister(m.events, m.latency, m.running, m.slots, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector())
+	// rate() needs a zero sample before an infrequent first failure.
+	if role == "worker" {
+		for _, op := range []string{"claim", "turn", "settlement", "event", "poll", "poll_cycle", "screen", "triage_rpc", "nats", "recovery", "recovery_lookup", "reminder", "preferences", "area", "snooze", "connections", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry"} {
+			m.events.WithLabelValues(op, "error")
+			m.events.WithLabelValues(op, "timeout")
+		}
+		m.events.WithLabelValues("program_claim", "error")
+		for _, op := range []string{"settlement", "event", "program"} {
+			m.events.WithLabelValues(op, "failed")
+		}
+		m.events.WithLabelValues("settlement", "commit_failed")
+	}
+	if role == "agent" {
+		m.tokens = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_model_tokens_total", Help: "Reported provider tokens. Cached tokens are part of input, not additional tokens."}, []string{"kind"})
+		m.retries = prometheus.NewCounter(prometheus.CounterOpts{Name: "waddleby_model_retries_total", Help: "Reported provider retries."})
+		m.firstEvent = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "waddleby_model_first_event_seconds", Help: "Time to first model event when available.", Buckets: []float64{.1, .25, .5, 1, 2.5, 5, 10, 20, 45, 90, 120}})
+		m.registry.MustRegister(m.tokens, m.retries, m.firstEvent)
+	}
+}
+
+func Reason(err error) string {
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(err, turn.ErrOverloaded):
+		return "overloaded"
+	case errors.Is(err, turn.ErrBusy):
+		return "busy"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	default:
+		return "error"
+	}
+}
+
+// Keep the vocabulary closed even when a method or status came over the wire.
+func stage(key string) string {
+	switch key {
+	case "http_chat", "http_auth", "http_files", "http_socket", "http_voice", "http_settings", "http_hooks", "http_other", "http_ready",
+		"socket", "socket_read", "socket_send", "socket_work", "socket_memory", "socket_file", "socket_invalid",
+		"chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "program", "program_claim", "push",
+		"reminder", "preferences", "area", "snooze", "connections", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "agent", "admission", "publish", "plan", "codex", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
+		return key
+	default:
+		return "other"
+	}
+}
+func status(key string) string {
+	switch key {
+	case "ok", "local", "checking", "budget", "error", "canceled", "timeout", "busy", "invalid", "unavailable", "failed", "rejected", "retry", "unregistered", "duplicate", "new", "fallback", "accepted", "stale", "abandoned", "no_responder", "deferred", "rate", "recovered", "commit_failed", "superseded", "discarded", "overloaded", "rate_limit", "closed", "processed", "policy", "denied", "sign_in", "disabled", "2xx", "3xx", "4xx", "5xx":
+		return key
+	default:
+		return "other"
+	}
+}
+
+// AddFailures counts jobs retired together by a committed lease sweep.
+func (m *Metrics) AddFailures(op string, n int) {
+	if m != nil && n > 0 {
+		m.events.WithLabelValues(stage(op), "failed").Add(float64(n))
+	}
+}
+
+func (m *Metrics) Count(op, result string) {
+	if m != nil {
+		m.events.WithLabelValues(stage(op), status(result)).Inc()
+	}
+}
+
+type Span struct {
+	m     *Metrics
+	op    string
+	start time.Time
+}
+
+func (m *Metrics) Begin(op string) Span {
+	if m == nil {
+		return Span{}
+	}
+	op = stage(op)
+	m.running.WithLabelValues(op).Inc()
+	return Span{m, op, time.Now()}
+}
+func (s Span) End(result string) {
+	if s.m == nil {
+		return
+	}
+	s.m.running.WithLabelValues(s.op).Dec()
+	s.m.latency.WithLabelValues(s.op).Observe(time.Since(s.start).Seconds())
+	s.m.events.WithLabelValues(s.op, status(result)).Inc()
+}
+
+func (m *Metrics) Slots(lane string, count int) {
+	if m == nil {
+		return
+	}
+	switch lane {
+	case "capacity", "reserved", "interactive", "background", "incident":
+		m.slots.WithLabelValues(lane).Set(float64(count))
+	}
+}
+
+func (m *Metrics) Inference(v turn.Metrics) {
+	if m == nil || m.tokens == nil {
+		return
+	}
+	if v.Tokens > 0 {
+		m.tokens.WithLabelValues("total").Add(float64(v.Tokens))
+	}
+	if v.Input > 0 {
+		m.tokens.WithLabelValues("input").Add(float64(v.Input))
+	}
+	if v.Output > 0 {
+		m.tokens.WithLabelValues("output").Add(float64(v.Output))
+	}
+	if v.Cached > 0 && v.Cached <= v.Input {
+		m.tokens.WithLabelValues("cached").Add(float64(v.Cached))
+	}
+	if v.ProviderRetries > 0 {
+		m.retries.Add(float64(v.ProviderRetries))
+	}
+	if v.FirstEventMS > 0 {
+		m.firstEvent.Observe(float64(v.FirstEventMS) / 1000)
+	}
+}
+
+func (m *Metrics) NATS(connected func() bool, reconnects func() uint64) {
+	m.registry.MustRegister(
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "waddleby_nats_connected", Help: "One while the service is connected to NATS."}, func() float64 {
+			if connected() {
+				return 1
+			}
+			return 0
+		}),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "waddleby_nats_reconnects_total", Help: "NATS reconnects since process start."}, func() float64 { return float64(reconnects()) }))
+}
+
+// Operational warnings are bounded separately from counters. All callers use
+// static messages and pass classified causes rather than driver error strings.
+func (m *Metrics) Warn(op string, err error) {
+	if !errors.Is(err, context.Canceled) {
+		m.Count(op, Reason(err))
+	}
+	m.LogWarning(op, err)
+}
+
+// LogWarning is for operations whose outcome was already counted.
+func (m *Metrics) LogWarning(op string, err error) {
+	reason := Reason(err)
+	if reason == "canceled" {
+		return
+	}
+	op = stage(op)
+	if m == nil {
+		slog.Warn("operation failed", "operation", op, "reason", reason)
+		return
+	}
+	m.warning("service", op, reason)
+}

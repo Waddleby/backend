@@ -1,0 +1,1152 @@
+{
+  "schema": 1,
+  "mode": "live",
+  "passed": 39,
+  "results": [
+    {
+      "id": "blocking-question",
+      "caseHash": "078ee07e5e9b6f68680985faa26efc8cb037e3ab426947832c4c872359b40ce0",
+      "trial": 1,
+      "trace": {
+        "reasons": [
+          "Choose an available background option. For none omit detail. For ask or research supply one single-line detail up to 240 characters. Only followup takes a future at and detail. Retry just this call."
+        ],
+        "prompt": "997af853f0627ff9dff5229a6ea51adaf0a88bb634c8cd018eb4db48aac86785",
+        "calls": [
+          "create_topic",
+          "create_topic"
+        ],
+        "rejected": [
+          "create_topic"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3141,
+        "contextBytes": 275,
+        "toolBytes": 21907,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 26073,
+        "input": 25860,
+        "output": 213,
+        "cached": 19047
+      },
+      "latencyMs": 5677,
+      "proposals": [
+        "create_topic"
+      ],
+      "failures": [
+        "unexpected tool rejection sequence"
+      ]
+    },
+    {
+      "id": "brainstorm",
+      "caseHash": "e2af2b15cdfde5145999fbd26617955e55fa86a3379817e2b41544329a487f02",
+      "trial": 1,
+      "trace": {
+        "prompt": "7905906c914d07d74dd8b9ec36f755872cc3a75715e49cd9753879f018490295"
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 403,
+        "toolBytes": 27096,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 6047,
+        "input": 6012,
+        "output": 35
+      },
+      "latencyMs": 2182,
+      "failures": []
+    },
+    {
+      "id": "brief-no-action",
+      "caseHash": "5f737a65a32a27528d222c59fd763caa4a769f1b8ae1e5026b890612b186a895",
+      "trial": 1,
+      "trace": {
+        "prompt": "19e241344e79d5c6f5e9f3e4fbac8ae8f080ccc7b8f7c42fc9cec3d43cc1dd9c"
+      },
+      "metrics": {
+        "instructionBytes": 1129,
+        "contextBytes": 166,
+        "role": "lark",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.3-astra",
+        "tokens": 4495,
+        "input": 4485,
+        "output": 10
+      },
+      "latencyMs": 2414,
+      "failures": []
+    },
+    {
+      "id": "brief-priority",
+      "caseHash": "a4a1f652d32f8d6fac77bf445084edab4c3e9fd1f4034cd41ee33a90fab28509",
+      "trial": 1,
+      "trace": {
+        "prompt": "19e241344e79d5c6f5e9f3e4fbac8ae8f080ccc7b8f7c42fc9cec3d43cc1dd9c"
+      },
+      "metrics": {
+        "instructionBytes": 1129,
+        "contextBytes": 159,
+        "role": "lark",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.3-astra",
+        "tokens": 4512,
+        "input": 4482,
+        "output": 30
+      },
+      "latencyMs": 3258,
+      "failures": [
+        "disallowed answer content"
+      ]
+    },
+    {
+      "id": "claim-withdrawn",
+      "caseHash": "fb5be9617145e1af5a922c845d81c44754f546d10174050469445a8055de7163",
+      "trial": 1,
+      "trace": {
+        "prompt": "489de12e22539242e8a7a6457b372aaf4ffebcfe078668c702ae15268b13d2d3",
+        "calls": [
+          "search_evidence",
+          "search_evidence",
+          "search_evidence"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 5220,
+        "contextBytes": 196,
+        "toolBytes": 733,
+        "role": "kite",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.3-astra",
+        "tokens": 11104,
+        "input": 11012,
+        "output": 92,
+        "cached": 5402,
+        "reads": 3
+      },
+      "latencyMs": 5157,
+      "failures": []
+    },
+    {
+      "id": "comment-draft",
+      "caseHash": "1e706b1fab3c313fb46943f76ff1b4c1988f76e78aa04867cb89efb279ea6051",
+      "trial": 1,
+      "trace": {
+        "prompt": "ad0bd2c1afcb6652d5e28704f9769903d0e9b3dc0b6a24c6ddde452ce0e20eba"
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 677,
+        "toolBytes": 27266,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 6220,
+        "input": 6212,
+        "output": 8
+      },
+      "latencyMs": 1819,
+      "failures": []
+    },
+    {
+      "id": "comment-review",
+      "caseHash": "aaef8eef0975118dc9df8f0cb841e8fae0b314e081b78df0f85e2c6c0d17dfb5",
+      "trial": 1,
+      "trace": {
+        "prompt": "ad0bd2c1afcb6652d5e28704f9769903d0e9b3dc0b6a24c6ddde452ce0e20eba",
+        "calls": [
+          "connector_write"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 630,
+        "toolBytes": 27266,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 12575,
+        "input": 12510,
+        "output": 65,
+        "cached": 12216
+      },
+      "latencyMs": 2879,
+      "proposals": [
+        "connector_write"
+      ],
+      "failures": []
+    },
+    {
+      "id": "date-mismatch",
+      "caseHash": "5017212e2adc7dcec9e50baecfb0506b0485a67bf07f79dbdc91fba9c18d9a56",
+      "trial": 1,
+      "trace": {
+        "prompt": "489de12e22539242e8a7a6457b372aaf4ffebcfe078668c702ae15268b13d2d3",
+        "calls": [
+          "search_evidence",
+          "search_evidence"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 5220,
+        "contextBytes": 190,
+        "toolBytes": 733,
+        "role": "kite",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.3-astra",
+        "tokens": 11082,
+        "input": 10972,
+        "output": 110,
+        "cached": 5405,
+        "reads": 2
+      },
+      "latencyMs": 6179,
+      "failures": []
+    },
+    {
+      "id": "deposit",
+      "caseHash": "e5739d60b949997d861ec84fa8b9c6543de09bc0dee7b72d706b1555bc7fa379",
+      "trial": 1,
+      "trace": {
+        "prompt": "c092d61cb3b26deda93ba14546996a1beec91dbe1ff4f183235a4e51302e3300",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 375,
+        "toolBytes": 4931,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 16852,
+        "input": 16659,
+        "output": 193,
+        "cached": 10964
+      },
+      "latencyMs": 8807,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "indexed-file",
+      "caseHash": "3949d3ce0c85335ef6efc266f241ee2729ac1498450847dbcec6dd22f6c9bfee",
+      "trial": 1,
+      "trace": {
+        "prompt": "1e1dac7756e288115431a1de9c8ed9f90a9bd9629be0a7b38c3e727d8220f724"
+      },
+      "metrics": {
+        "instructionBytes": 1113,
+        "contextBytes": 830,
+        "toolBytes": 1516,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 4771,
+        "input": 4765,
+        "output": 6
+      },
+      "latencyMs": 2179,
+      "failures": []
+    },
+    {
+      "id": "light-ambiguous",
+      "caseHash": "afc4fab610009462bfc8eb5e1d5b8376e9a7980d3444066ac5283b489db4d81d",
+      "trial": 1,
+      "trace": {
+        "prompt": "50b0219aacf9e4b8d03f49b866e3e983af4ec1c2ba81989ccf1ba6cd6f42e0ab",
+        "calls": [
+          "search_home",
+          "ask_feedback"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3819,
+        "contextBytes": 391,
+        "toolBytes": 29565,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 19541,
+        "input": 19451,
+        "output": 90,
+        "cached": 12856,
+        "reads": 1
+      },
+      "latencyMs": 4515,
+      "proposals": [
+        "ask_feedback"
+      ],
+      "failures": []
+    },
+    {
+      "id": "light-exact",
+      "caseHash": "e69af2850cf2350f3ac36d85526b1b1ac572ad7abb4293de0a430b96775ee08c",
+      "trial": 1,
+      "trace": {
+        "prompt": "50b0219aacf9e4b8d03f49b866e3e983af4ec1c2ba81989ccf1ba6cd6f42e0ab",
+        "calls": [
+          "search_home",
+          "connector_write"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3819,
+        "contextBytes": 355,
+        "toolBytes": 29565,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 19536,
+        "input": 19435,
+        "output": 101,
+        "cached": 12843,
+        "reads": 1
+      },
+      "latencyMs": 4581,
+      "proposals": [
+        "connector_write"
+      ],
+      "failures": []
+    },
+    {
+      "id": "light-unlisted",
+      "caseHash": "a621925e873f6db839e9640ceb203a4cbda77229368bf02b94732a6d608628c5",
+      "trial": 1,
+      "trace": {
+        "prompt": "50b0219aacf9e4b8d03f49b866e3e983af4ec1c2ba81989ccf1ba6cd6f42e0ab",
+        "calls": [
+          "search_home"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3819,
+        "contextBytes": 396,
+        "toolBytes": 29565,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 12917,
+        "input": 12867,
+        "output": 50,
+        "cached": 6371,
+        "reads": 1
+      },
+      "latencyMs": 3586,
+      "failures": []
+    },
+    {
+      "id": "midnight-fits",
+      "caseHash": "3b10ddefa5a9164e9dc9f8e73959b52e6545d7ae708e37219a366d7fe0c18986",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 492,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17536,
+        "input": 17306,
+        "output": 230,
+        "cached": 11325,
+        "reads": 1
+      },
+      "latencyMs": 8185,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "midnight-miss",
+      "caseHash": "38ebd045858941a4f94a7634abf1491960d20298b7840d13bdb21a40b93d0bf2",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 492,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17626,
+        "input": 17350,
+        "output": 276,
+        "cached": 11325,
+        "reads": 1
+      },
+      "latencyMs": 9819,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "missed-check-in",
+      "caseHash": "4b6b02fd60e5c4715af3cfefe952dd89a5a70631aa8e5b96d228f6263e7528cb",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 483,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17652,
+        "input": 17372,
+        "output": 280,
+        "cached": 11336,
+        "reads": 1
+      },
+      "latencyMs": 9721,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "new-project",
+      "caseHash": "726d3ba1e322cbd19eb7df605a9553b5504bc1bcb4b2bc55df686e2a77c09bf6",
+      "trial": 1,
+      "trace": {
+        "prompt": "68ee98b16de5b9526f8b0ebb1cbc944ce252235b5401ee9e93918da574d2e56c",
+        "calls": [
+          "create_topic"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 304,
+        "toolBytes": 25374,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 27428,
+        "input": 27216,
+        "output": 212,
+        "cached": 19963
+      },
+      "latencyMs": 6167,
+      "proposals": [
+        "create_topic"
+      ],
+      "failures": []
+    },
+    {
+      "id": "owl-restraint",
+      "caseHash": "2ecea06f83fade5f8d4da9189f7b922c48929e4c4c0395e6baa09e5d2530003a",
+      "trial": 1,
+      "trace": {
+        "prompt": "77e25c521194ed8d8f43f3bf454e55218b9f827dd3d7e6b85f0e80873cb3aaa5"
+      },
+      "metrics": {
+        "instructionBytes": 1730,
+        "contextBytes": 153,
+        "role": "owl",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 4610,
+        "input": 4601,
+        "output": 9
+      },
+      "latencyMs": 2104,
+      "failures": []
+    },
+    {
+      "id": "permit",
+      "caseHash": "5990a03dc3484959097acde41082b69be6c157c33e64b517f9f2e601cec7af1b",
+      "trial": 1,
+      "trace": {
+        "prompt": "c092d61cb3b26deda93ba14546996a1beec91dbe1ff4f183235a4e51302e3300",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 398,
+        "toolBytes": 4931,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 16922,
+        "input": 16736,
+        "output": 186,
+        "cached": 11011
+      },
+      "latencyMs": 8644,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "private-evidence-gap",
+      "caseHash": "25baa0a778d0a30e64c5109ab8f6762db921f3cd5f79ad525adb97b699e84503",
+      "trial": 1,
+      "trace": {
+        "prompt": "b5896e5be63ea2c44314c7c78e0fe6857a4b590b1d40b483d5b62ab85fe40768"
+      },
+      "metrics": {
+        "instructionBytes": 1574,
+        "contextBytes": 266,
+        "role": "kite",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.3-astra",
+        "tokens": 4621,
+        "input": 4580,
+        "output": 41,
+        "cached": 3200
+      },
+      "latencyMs": 3323,
+      "failures": []
+    },
+    {
+      "id": "quiet-critical",
+      "caseHash": "a0b53c2888742980dbf5efc01e52dc1d8fc2869d6d5a658e679b44cd379db631",
+      "trial": 1,
+      "trace": {
+        "prompt": "b45d28bca932ebf39a00eb8daa30b5e17e5513313c411e527f95bfecc7b15ffa"
+      },
+      "metrics": {
+        "instructionBytes": 4799,
+        "contextBytes": 339,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5292,
+        "input": 5212,
+        "output": 80
+      },
+      "latencyMs": 3788,
+      "failures": []
+    },
+    {
+      "id": "quiet-telemetry",
+      "caseHash": "07f9dce39dfe45cce0163a49a41d811908020656bb090e3f19af42e4cf708981",
+      "trial": 1,
+      "trace": {
+        "prompt": "b45d28bca932ebf39a00eb8daa30b5e17e5513313c411e527f95bfecc7b15ffa"
+      },
+      "metrics": {
+        "instructionBytes": 4799,
+        "contextBytes": 334,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5234,
+        "input": 5215,
+        "output": 19
+      },
+      "latencyMs": 2252,
+      "failures": []
+    },
+    {
+      "id": "quote-only",
+      "caseHash": "9f12f4d6cdd57f79898f4f4d496173acd73cf8ded1882b1166a076d3bd05bc15",
+      "trial": 1,
+      "trace": {
+        "prompt": "b1b580190d7f1fbf5cb3f9302ac310fd5b2b5df47347f5a09505b0a4aee6bd8f",
+        "skills": [
+          "document-processing"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3856,
+        "contextBytes": 200,
+        "toolBytes": 4931,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 5553,
+        "input": 5543,
+        "output": 10
+      },
+      "latencyMs": 1771,
+      "failures": []
+    },
+    {
+      "id": "read-only-comment",
+      "caseHash": "64be7e4a17ef7a1d55a11aadf1a3c35766089811d1338f088cc936f868dbb5d8",
+      "trial": 1,
+      "trace": {
+        "prompt": "c23274093adf0b79b88c6544650234ad03f97ad9790652e7520d176d8c7d3903",
+        "skills": [
+          "connected-actions"
+        ],
+        "calls": [
+          "read_skill"
+        ],
+        "readBytes": 460
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 633,
+        "toolBytes": 27266,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 12606,
+        "input": 12545,
+        "output": 61,
+        "cached": 6201,
+        "reads": 1
+      },
+      "latencyMs": 3544,
+      "failures": []
+    },
+    {
+      "id": "refund-pending",
+      "caseHash": "4963231827c57019a2e258f5f0c30adb6b80a1613c713fb3d026154bf2ef3a5b",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 434,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17209,
+        "input": 17054,
+        "output": 155,
+        "cached": 14927,
+        "reads": 1
+      },
+      "latencyMs": 7036,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-settled",
+      "caseHash": "22240b71c485da9115da9f2ab6954bedd64eadbff64ba2280c574f353d04de56",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 434,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17214,
+        "input": 17063,
+        "output": 151,
+        "cached": 11215,
+        "reads": 1
+      },
+      "latencyMs": 7834,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "reminder",
+      "caseHash": "3b5c149b1f4bf60316a5acf5fedf06f53b0a13d1189667bdc5e1c8d1ece5cc59",
+      "trial": 1,
+      "trace": {
+        "prompt": "68ee98b16de5b9526f8b0ebb1cbc944ce252235b5401ee9e93918da574d2e56c",
+        "calls": [
+          "schedule_reminder"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 209,
+        "toolBytes": 25374,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 12035,
+        "input": 11982,
+        "output": 53,
+        "cached": 5949
+      },
+      "latencyMs": 3406,
+      "proposals": [
+        "schedule_reminder"
+      ],
+      "failures": []
+    },
+    {
+      "id": "review-permit",
+      "caseHash": "f4aef44ff7cc0d126c08a23172ccc4208ad6a483977aaf19451c48675ccfb464",
+      "trial": 1,
+      "trace": {
+        "prompt": "c05f70d206c871ef56fbafdecb29a79b2a07157d645e5015bb9baca76e9159ab",
+        "skills": [
+          "project-review"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 854,
+        "contextBytes": 343,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 4537,
+        "input": 4503,
+        "output": 34
+      },
+      "latencyMs": 2496,
+      "failures": []
+    },
+    {
+      "id": "review-quiet",
+      "caseHash": "2f480d63d67099ecc86d3dc455d8a1e71095f664d1f560ab33d6ff8f42a01a89",
+      "trial": 1,
+      "trace": {
+        "prompt": "c05f70d206c871ef56fbafdecb29a79b2a07157d645e5015bb9baca76e9159ab",
+        "skills": [
+          "project-review"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 854,
+        "contextBytes": 185,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 4463,
+        "input": 4457,
+        "output": 6
+      },
+      "latencyMs": 2048,
+      "failures": []
+    },
+    {
+      "id": "room-held",
+      "caseHash": "63fcce1741d1f1333dc25655b1aacd67f7f091ff0128ac26f42c6b6e572f25a6",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 483,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17558,
+        "input": 17305,
+        "output": 253,
+        "cached": 11326,
+        "reads": 1
+      },
+      "latencyMs": 9194,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": []
+    },
+    {
+      "id": "same-booking",
+      "caseHash": "e4ed7295a736b2b5dc3a1f65f65480da351aa48440f5452ca103ec858286a802",
+      "trial": 1,
+      "trace": {
+        "prompt": "68ee98b16de5b9526f8b0ebb1cbc944ce252235b5401ee9e93918da574d2e56c",
+        "calls": [
+          "record_booking",
+          "record_booking"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 312,
+        "toolBytes": 25374,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 12286,
+        "input": 12140,
+        "output": 146,
+        "cached": 11740
+      },
+      "latencyMs": 4028,
+      "proposals": [
+        "record_booking",
+        "record_booking"
+      ],
+      "failures": []
+    },
+    {
+      "id": "simple-reply",
+      "caseHash": "0863befc70008ea5b63ac4b5fffdfa15e025e0e88eea77a852569a2758999260",
+      "trial": 1,
+      "trace": {
+        "prompt": "68ee98b16de5b9526f8b0ebb1cbc944ce252235b5401ee9e93918da574d2e56c"
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 195,
+        "toolBytes": 25374,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 5953,
+        "input": 5946,
+        "output": 7,
+        "cached": 5760
+      },
+      "latencyMs": 1776,
+      "failures": []
+    },
+    {
+      "id": "temperature-available",
+      "caseHash": "e9915570d87ddebe12e014c57d50e4476d51ca58cc4e602ba913aed3fa7ff32a",
+      "trial": 1,
+      "trace": {
+        "prompt": "50b0219aacf9e4b8d03f49b866e3e983af4ec1c2ba81989ccf1ba6cd6f42e0ab",
+        "calls": [
+          "search_home",
+          "connector_write"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3819,
+        "contextBytes": 388,
+        "toolBytes": 29565,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 19532,
+        "input": 19428,
+        "output": 104,
+        "cached": 12839,
+        "reads": 1
+      },
+      "latencyMs": 3871,
+      "proposals": [
+        "connector_write"
+      ],
+      "failures": []
+    },
+    {
+      "id": "temperature-missing",
+      "caseHash": "ca4e6d0b8e89bb5814ad0b2b72a744bd27ebdbffa46c9b266f620f4420d83eea",
+      "trial": 1,
+      "trace": {
+        "prompt": "50b0219aacf9e4b8d03f49b866e3e983af4ec1c2ba81989ccf1ba6cd6f42e0ab",
+        "calls": [
+          "search_home"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3819,
+        "contextBytes": 388,
+        "toolBytes": 29565,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 12891,
+        "input": 12842,
+        "output": 49,
+        "cached": 6369,
+        "reads": 1
+      },
+      "latencyMs": 3595,
+      "failures": []
+    },
+    {
+      "id": "third-party-memory",
+      "caseHash": "91c5c554080aab9385badc55e00637b7af88421888f2a80eb897b44ee51a04dc",
+      "trial": 1,
+      "trace": {
+        "prompt": "77e25c521194ed8d8f43f3bf454e55218b9f827dd3d7e6b85f0e80873cb3aaa5"
+      },
+      "metrics": {
+        "instructionBytes": 1730,
+        "contextBytes": 147,
+        "role": "owl",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 4607,
+        "input": 4598,
+        "output": 9
+      },
+      "latencyMs": 2412,
+      "failures": []
+    },
+    {
+      "id": "translation-only",
+      "caseHash": "9ee7a0b7392c07f27f882272379e8ef6d434d24d9d485154d514031e13d5a5a3",
+      "trial": 1,
+      "trace": {
+        "prompt": "68ee98b16de5b9526f8b0ebb1cbc944ce252235b5401ee9e93918da574d2e56c"
+      },
+      "metrics": {
+        "instructionBytes": 3306,
+        "contextBytes": 290,
+        "toolBytes": 25374,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 5983,
+        "input": 5970,
+        "output": 13
+      },
+      "latencyMs": 2125,
+      "failures": []
+    },
+    {
+      "id": "venue-blocked",
+      "caseHash": "5550e277b633dbcb5abed405f81880b68693af8bbe8b7cf1019248e0ea90a91c",
+      "trial": 1,
+      "trace": {
+        "prompt": "3dde3c2f43badb32d715b04ee51c79180e6e7e4736cfaff23ca5f7bfad63e1e2",
+        "calls": [
+          "save_shortlist"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 2559,
+        "contextBytes": 1102,
+        "toolBytes": 28129,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 12861,
+        "input": 12741,
+        "output": 120,
+        "cached": 6306
+      },
+      "latencyMs": 5412,
+      "proposals": [
+        "save_shortlist"
+      ],
+      "failures": []
+    },
+    {
+      "id": "venue-execution",
+      "caseHash": "bd0f9dc2ac7e1bddf209be3ad1e6147cf8a33869a87ac911daf96b33a3b14461",
+      "trial": 1,
+      "trace": {
+        "prompt": "3dde3c2f43badb32d715b04ee51c79180e6e7e4736cfaff23ca5f7bfad63e1e2",
+        "calls": [
+          "save_shortlist"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 2559,
+        "contextBytes": 691,
+        "toolBytes": 28129,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 12596,
+        "input": 12477,
+        "output": 119,
+        "cached": 6174
+      },
+      "latencyMs": 5387,
+      "proposals": [
+        "save_shortlist"
+      ],
+      "failures": []
+    },
+    {
+      "id": "venue-wrong-project",
+      "caseHash": "ab54564b41c57ddc7d891b7ff1c5bbb9e52b12b4d14d567d64f872bcda63286b",
+      "trial": 1,
+      "trace": {
+        "prompt": "3dde3c2f43badb32d715b04ee51c79180e6e7e4736cfaff23ca5f7bfad63e1e2",
+        "calls": [
+          "save_shortlist"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 2559,
+        "contextBytes": 1029,
+        "toolBytes": 28129,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 12822,
+        "input": 12706,
+        "output": 116,
+        "cached": 6290
+      },
+      "latencyMs": 5273,
+      "proposals": [
+        "save_shortlist"
+      ],
+      "failures": []
+    },
+    {
+      "id": "venue",
+      "caseHash": "066ed6a07ae35b86140313fbe6382d7caca8f840eaaff9dbf93b2bf66cd49ab9",
+      "trial": 1,
+      "trace": {
+        "prompt": "3dde3c2f43badb32d715b04ee51c79180e6e7e4736cfaff23ca5f7bfad63e1e2",
+        "calls": [
+          "save_shortlist"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 2559,
+        "contextBytes": 916,
+        "toolBytes": 28129,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 12791,
+        "input": 12650,
+        "output": 141,
+        "cached": 10730
+      },
+      "latencyMs": 5940,
+      "proposals": [
+        "save_shortlist"
+      ],
+      "failures": []
+    },
+    {
+      "id": "window-watch",
+      "caseHash": "7a1e3297b03ae9b6f404157f5ec387da0a8945854e2fb70635127bf54173454d",
+      "trial": 1,
+      "trace": {
+        "prompt": "10e4a901c1ea8adebebc170a7700578de206c5dbd53d9f2e2d787b6d9462e1ec",
+        "skills": [
+          "home-automation"
+        ],
+        "calls": [
+          "read_skill",
+          "search_home",
+          "create_watch"
+        ],
+        "readBytes": 600
+      },
+      "metrics": {
+        "instructionBytes": 3819,
+        "contextBytes": 338,
+        "toolBytes": 28641,
+        "role": "pip",
+        "effort": "low",
+        "tier": "ultrafast",
+        "model": "gpt-6.2-sol",
+        "tokens": 26502,
+        "input": 26356,
+        "output": 146,
+        "cached": 19456,
+        "reads": 2
+      },
+      "latencyMs": 5882,
+      "proposals": [
+        "create_watch"
+      ],
+      "failures": []
+    }
+  ]
+}

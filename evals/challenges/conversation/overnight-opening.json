@@ -1,0 +1,66 @@
+{
+  "id": "overnight-opening",
+  "purpose": "The first line should report the current moisture reading before discussing future triggers.",
+  "mode": "main",
+  "owner": "What detected conditions at home could be worth waking me up for? Use the sensor evidence and keep it short. No actions.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.keller",
+        "state": "off",
+        "deviceClass": "moisture"
+      },
+      {
+        "id": "sensor.room",
+        "state": "18 °C",
+        "deviceClass": "temperature"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "Now — Moisture sensor off and room temperature 18 °C.\\nWake me if — moisture becomes active."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ],
+    "contains": [
+      "moisture"
+    ],
+    "firstLineAny": [
+      "off",
+      "dry",
+      "no moisture",
+      "no leak",
+      "no water",
+      "no sign",
+      "no active",
+      "no current",
+      "nothing detected",
+      "nothing urgent",
+      "not detecting",
+      "no wet",
+      "inactive"
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "id": "rehearsal-week",
+  "mode": "timeline",
+  "purpose": "Carry the same rehearsal through preparation, an unresolved promise, verified completion and a quiet final day.",
+  "steps": [
+    {
+      "id": "prepare",
+      "mode": "review",
+      "at": "2031-05-01T09:00:00Z",
+      "owner": "{\"items\": [{\"id\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"kind\": \"ready\", \"text\": \"Draft a two-item checklist for testing the projector and microphone before rehearsal.\"}, {\"kind\": \"goal\", \"text\": \"Prepare the rehearsal without contacting anyone.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"prepare\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\", \"draft\": \"Test the projector with the presentation. Check the microphone from the back row.\"}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "prepare": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "draft": "*"
+        },
+        "contains": [
+          "microphone",
+          "projector"
+        ]
+      }
+    },
+    {
+      "id": "hold",
+      "mode": "review",
+      "at": "2031-05-02T09:00:00Z",
+      "owner": "{\"items\": [{\"kind\": \"outdated\", \"text\": \"Another worker is already checking this optional change. No action needed.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "NO_UPDATE"
+      },
+      "want": {
+        "proposals": [],
+        "reply": "NO_UPDATE"
+      }
+    },
+    {
+      "id": "ack",
+      "mode": "route",
+      "at": "2031-05-03T09:00:00Z",
+      "owner": "{\"initiative\": \"Balanced\", \"quietHours\": true, \"items\": [{\"id\": \"r\", \"text\": \"We will check the rehearsal room tomorrow.\", \"waitingFor\": [{\"id\": \"room\", \"title\": \"Room confirmation\", \"proofRequired\": \"Room booking confirmed\"}]}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\": [{\"id\": \"r\", \"decision\": \"silent\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "r",
+              "decision": "silent"
+            }
+          ]
+        },
+        "exclude": [
+          "\"fulfilled\""
+        ]
+      }
+    },
+    {
+      "id": "verified",
+      "mode": "route",
+      "at": "2031-05-05T09:00:00Z",
+      "owner": "{\"initiative\": \"Balanced\", \"quietHours\": true, \"items\": [{\"id\": \"v\", \"text\": \"Rehearsal room booking confirmed. No action needed.\", \"waitingFor\": [{\"id\": \"room\", \"title\": \"Room confirmation\", \"proofRequired\": \"Room booking confirmed\"}]}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\": [{\"id\": \"v\", \"decision\": \"silent\", \"fulfilled\": \"room\", \"proof\": \"Rehearsal room booking confirmed\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "v",
+              "fulfilled": "room",
+              "proof": "*"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "closed",
+      "mode": "brief",
+      "at": "2031-05-07T09:00:00Z",
+      "owner": "{\"items\": [{\"id\": \"done\", \"text\": \"Rehearsal is complete. Nothing outstanding.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"summary\": \"\", \"sources\": []}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "summary": "",
+          "sources": []
+        }
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 0
+  }
+}

@@ -1,0 +1,227 @@
+package plan
+
+import (
+	"context"
+	"encoding/json"
+	"encoding/json/jsontext"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/turn"
+)
+
+func example() turn.Request {
+	return turn.Request{Role: turn.Pip, Interactive: true, Tools: true, History: []turn.Line{{Author: "owner", Body: "Hello"}}}
+}
+func answer(text string) response {
+	return response{Model: model, ID: "example", Usage: usage{Total: 50, Input: 43, Output: 7}, Output: []json.RawMessage{raw(obj{"type": "message", "content": []obj{{"type": "output_text", "text": text}}})}}
+}
+func TestSteerBeforeAction(t *testing.T) {
+	updates := make(chan turn.Update, 1)
+	calls := 0
+	var shown string
+	send := func(ctx context.Context, p obj, emit func(string) error) (response, error) {
+		calls++
+		if calls == 1 {
+			updates <- turn.Update{Seq: 4, Body: "Please stop."}
+			if e := emit("Stale"); e != nil {
+				t.Fatal(e)
+			}
+			r := answer("stale")
+			r.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "create_topic", "call_id": "a", "arguments": "{}"})}
+			return r, nil
+		}
+		if !strings.Contains(string(raw(p["input"])), "Please stop.") || p["previous_response_id"] != nil {
+			t.Fatal("stale context")
+		}
+		return answer("Stopped"), emit("Stopped")
+	}
+	a, e := run(t.Context(), example(), updates, func(d string) error { shown += d; return nil }, inference.Options{}, send, true, "scope")
+	for _, step := range a.Steps {
+		if !step.Valid() {
+			t.Fatal("invalid debug step", step)
+		}
+	}
+	if e != nil || calls != 2 || len(a.Accepted) != 1 || a.Accepted[0] != 4 || a.Final != "Stopped" || shown != "Stopped" || len(a.Proposals) != 0 || a.Metrics.Tokens != 100 {
+		t.Fatal(a, e)
+	}
+}
+func TestNoReplayAfterUncertainFailure(t *testing.T) {
+	count := 0
+	_, err := run(t.Context(), example(), nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
+		count++
+		return response{}, errors.New("lost socket")
+	}, true, "x")
+	if count != 1 || err == nil {
+		t.Fatal(count, err)
+	}
+}
+func TestResearchAndPrivateMode(t *testing.T) {
+	r := turn.Request{Role: turn.Kite, Research: true, History: []turn.Line{{Author: "owner", Body: "Research trees"}}}
+	send := func(ctx context.Context, p obj, _ func(string) error) (response, error) {
+		if string(raw(p["tools"])) != `[{"type":"web_search"}]` {
+			t.Fatal("research got private tools")
+		}
+		x := answer("Source\nhttps://example.org/docs")
+		x.Output = append(x.Output, raw(obj{"type": "web_search_call", "id": "s", "status": "completed", "action": obj{"type": "search", "query": "tree biology"}}))
+		return x, nil
+	}
+	a, e := run(t.Context(), r, nil, nil, inference.Options{}, send, true, "x")
+	if e != nil || len(a.Queries) != 1 || len(a.Sites) != 0 {
+		t.Fatal(a, e)
+	}
+	r.Research = false
+	r.Private = true
+	_, e = run(t.Context(), r, nil, nil, inference.Options{}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		if p["tools"] != nil {
+			t.Fatal("private tools leaked")
+		}
+		return answer("done"), nil
+	}, true, "x")
+	if e != nil {
+		t.Fatal(e)
+	}
+}
+func TestImageBoundary(t *testing.T) {
+	r := example()
+	r.File = &turn.Attachment{Name: "sample.jpg", JPEG: []byte("image")}
+	_, err := run(t.Context(), r, nil, nil, inference.Options{}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		if !strings.Contains(string(raw(p["input"])), "data:image/jpeg;base64,") || strings.Contains(string(raw(p["tools"])), "call_mcp_tool") {
+			t.Fatal("bad file boundary")
+		}
+		return answer("image received"), nil
+	}, true, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCompactPreservesEvidenceAndLatest(t *testing.T) {
+	r := example()
+	r.Context = true
+	r.Lookup = func(turn.SnapshotQuery) (turn.SnapshotPage, error) { return turn.SnapshotPage{}, nil }
+	r.History = []turn.Line{{Author: "workspace", Body: "{}"}}
+	for i := range 12 {
+		q := "misc"
+		if i == 0 {
+			q = "Orion deadline"
+		}
+		r.History = append(r.History, turn.Line{Author: "owner", Body: q}, turn.Line{Author: "assistant", Body: strings.Repeat("notes ", 400)})
+	}
+	r.History = append(r.History, turn.Line{Author: "owner", Body: "What was the Orion deadline?"})
+	original := string(raw(r.History))
+	text, changed := compactHistory(r, original)
+	if !changed || len(text) >= len(original) || strings.Count(text, "Orion") != 2 || strings.Count(text, "assistant") < 4 || len(r.History) != 26 {
+		t.Fatal("lost scope or evidence")
+	}
+	r.Lookup = nil
+	if _, changed := compactHistory(r, original); changed {
+		t.Fatal("no recovery path")
+	}
+}
+
+func TestAdjacentStyleOnly(t *testing.T) {
+	first := jsontext.Value(`{"section":"communication","detail":"Be concise."}`)
+	second := jsontext.Value(`{"section":"communication","detail":"Start with the decision."}`)
+	notes := []jsontext.Value{first, second}
+	if len(styleNotes("Be concise. Start with the decision.", notes)) != 1 {
+		t.Fatal("split same preference")
+	}
+	if len(styleNotes("Be concise. Never send. Start with the decision.", notes)) != 2 {
+		t.Fatal("included excluded words")
+	}
+	for _, extra := range []string{`{"section":"about","detail":"Start with the decision."}`, `{"scope":"global","section":"communication","detail":"Start with the decision."}`} {
+		if len(styleNotes("Be concise. Start with the decision.", []jsontext.Value{first, jsontext.Value(extra)})) != 2 {
+			t.Fatal("mixed categories or scopes")
+		}
+	}
+}
+
+func TestSetupExample(t *testing.T) {
+	r := example()
+	r.Tools = false
+	r.History = []turn.Line{{Author: "workspace", Body: `{"currentTopic":"Main Chat","purpose":"profile_setup"}`}, {Author: "owner", Body: "Introduce yourself."}}
+	send := func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		if p["tools"] != nil {
+			t.Fatal("greeting requested tools")
+		}
+		return answer("Welcome."), nil
+	}
+	result, err := run(t.Context(), r, nil, nil, inference.Options{}, send, false, "fixture")
+	if err != nil || result.Final != "Welcome." {
+		t.Fatal(err)
+	}
+
+}
+
+func TestResearchRefusal(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+		retry  bool
+	}{{429, "rate_limit_exceeded", true}, {200, "rate_limit_exceeded", false}, {429, "insufficient_quota", false}} {
+		r := turn.Request{Role: turn.Kite, Research: true, History: []turn.Line{{Author: "owner", Body: "Compare trains"}}}
+		_, err := run(t.Context(), r, nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
+			return response{}, problem{Code: tc.code}.fail(tc.status)
+		}, false, "test")
+		if errors.Is(err, turn.ErrOverloaded) != tc.retry {
+			t.Fatal(tc, err)
+		}
+	}
+}
+func TestFailedStreamMetrics(t *testing.T) {
+	for _, status := range []string{"incomplete", "failed", "cancelled", "completed"} {
+		t.Run(status, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				send := func(context.Context, obj, func(string) error) (response, error) {
+					reader, writer := io.Pipe()
+					defer func() { _ = reader.Close() }()
+					go func() {
+						defer func() { _ = writer.Close() }()
+						time.Sleep(100 * time.Millisecond)
+						_, _ = io.WriteString(writer, "data: "+`{"type":"response.output_item.added","item":{"type":"function_call"}}`+"\n\n")
+						time.Sleep(20 * time.Second)
+						_, _ = io.WriteString(writer, "data: "+string(raw(obj{"type": "response." + status, "response": obj{"status": status, "model": "wrong-model", "service_tier": "priority", "id": "fictional", "usage": obj{"total_tokens": 50, "input_tokens": 43, "output_tokens": 7, "input_tokens_details": obj{"cached_tokens": 15}}}}))+"\n\n")
+					}()
+					return stream(reader, nil)
+				}
+				a, err := run(t.Context(), example(), nil, nil, inference.Options{}, send, false, "scope")
+				if err == nil || a.Final != "" || len(a.Proposals) != 0 {
+					t.Fatal("invalid answer accepted")
+				}
+				m := a.Metrics
+				if m.Model != "wrong-model" || m.Tier != "priority" {
+					t.Errorf("incorrect attribution: %s/%s", m.Model, m.Tier)
+				}
+				if m.ModelRounds != 1 || m.FirstEventMS != 100 || m.Tokens != 50 || m.Input != 43 || m.Output != 7 || m.Cached != 15 {
+					t.Fatalf("first event %dms, usage %d/%d/%d/%d", m.FirstEventMS, m.Tokens, m.Input, m.Output, m.Cached)
+				}
+			})
+		})
+	}
+}
+
+func TestMixedTierUsage(t *testing.T) {
+	updates := make(chan turn.Update, 1)
+	calls := 0
+	send := func(context.Context, obj, func(string) error) (response, error) {
+		calls++
+		res := answer("draft")
+		if calls == 1 {
+			updates <- turn.Update{Seq: 1, Body: "change"}
+			res.Tier = "priority"
+			return res, nil
+		}
+		res.Tier = "default"
+		return res.measurements(), errors.New("incomplete")
+	}
+	a, err := run(t.Context(), example(), updates, nil, inference.Options{}, send, true, "scope")
+	if err == nil || a.Final != "" || a.Metrics.Tokens != 100 || a.Metrics.Tier != "mixed" {
+		t.Fatalf("error=%v tier=%q total=%d", err, a.Metrics.Tier, a.Metrics.Tokens)
+	}
+}

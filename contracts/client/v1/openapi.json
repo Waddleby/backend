@@ -1,0 +1,949 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Waddleby client API",
+    "version": "1.3.0",
+    "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
+  },
+  "security": [{"owner": [], "contract": []}],
+  "paths": {
+    "/v1/settings/review": {
+      "post":{
+        "operationId":"deviceReview","security":[{"pairedDevice":[],"contract":[]}],
+        "summary":"Inspect one request or submit explicit decisions for actions in the same turn.",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/ReviewAction"}}}},
+        "responses":{
+          "200":{"description":"Pending review or outcome","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/ReviewResponse"}}}},
+          "400":{"description":"Invalid request"},"401":{"description":"Active paired device required"},
+          "409":{"description":"Review changed or already submitted"},"410":{"description":"Review expired or unavailable"},
+          "412":{"description":"Send contract v1"},"422":{"description":"Unknown action or review ID"},"503":{"description":"Unable to confirm outcome"}
+        }
+      }
+    },
+    "/v1/settings/people": {
+      "post":{
+        "operationId":"reviewPeople","security":[{"settingsSession":[]}],
+        "summary":"Review and unlink owner-confirmed identities for one Google Contacts grant.",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/PeopleEdit"}}}},
+        "responses":{
+          "200":{"description":"List or search","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/PeopleReview"}}}},
+          "204":{"description":"Link confirmed or removed"},"400":{"description":"Invalid request"},
+          "401":{"description":"Unlock settings"},"403":{"description":"Contacts permission required"},
+          "404":{"description":"Unknown account"},"409":{"description":"Refresh links or account grants"},
+          "422":{"description":"Invalid identifier or contact"},"502":{"description":"Provider error"},"503":{"description":"Settings unavailable"}
+        }
+      }
+    },
+    "/v1/settings/meet": {
+      "post": {
+        "operationId":"meetTranscript",
+        "summary":"Check a Google Meet occurrence or import its finished transcript with a paired device key.",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/MeetQuery"}}}},
+        "responses":{
+          "200":{"description":"Occurrence status or reviewed source material","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/MeetResult"}}}},
+          "400":{"description":"Invalid time or code"},"401":{"description":"Device key and v1 header required"},
+          "403":{"description":"Account unavailable or read not allowed"},"413":{"description":"Transcript too large"},
+          "424":{"description":"Reconnect or check Google access"},"502":{"description":"Provider failure"},"503":{"description":"Meet API disabled"}
+        }
+      }
+    },
+    "/v1/settings/setup": {
+      "get":{"operationId":"setupProgress","summary":"Check first-run preparation without returning private setup answers.","security":[{"settingsSession":[]}],
+        "responses":{"200":{"description":"Current preparation stage","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/SetupProgress"}}}},"401":{"description":"Sign in"},"503":{"description":"Status unavailable"}}}
+    },
+    "/v1/chat/calls": {
+      "post":{"operationId":"saveCall","summary":"Sync a completed Live call once.",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/CallRecord"}}}},
+        "responses":{"200":{"description":"Recorded or already saved","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/CallReceipt"}}}}}}
+    },
+    "/v1/chat/calls/{id}": {
+      "get":{"operationId":"readCall","summary":"Open one saved transcript.",
+        "parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Transcript","content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/CallRecord"}}}}}}
+    },
+    "/v1/settings/passkey/login": {"post": {"operationId": "passkeyLogin", "summary": "Start passkey sign-in", "security": [], "responses": {"401": {"description": "Authentication required or failed"}, "403": {"description": "Wrong origin or passkeys disabled"}, "400": {"description": "Invalid or expired challenge"}, "200": {"description": "Start passkey sign-in", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/PasskeyChallenge"}}}}}}},
+    "/v1/settings/passkey/verify": {"post": {"operationId": "passkeyVerify", "summary": "Verify the signed challenge and issue a tab session", "security": [], "responses": {"401": {"description": "Authentication required or failed"}, "403": {"description": "Wrong origin or passkeys disabled"}, "400": {"description": "Invalid or expired challenge"}, "200": {"description": "Verify the signed challenge and issue a tab session", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SettingsSession"}}}}}, "parameters": [{"name": "X-Waddleby-Challenge", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/WebCredential"}}}}}},
+    "/v1/settings/passkey/register": {"post": {"operationId": "passkeyRegister", "summary": "Start passkey enrollment", "security": [{"settingsSession": []}], "responses": {"401": {"description": "Authentication required or failed"}, "403": {"description": "Wrong origin or passkeys disabled"}, "400": {"description": "Invalid or expired challenge"}, "200": {"description": "Start passkey enrollment", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/PasskeyChallenge"}}}}}}},
+    "/v1/settings/passkey/create": {"post": {"operationId": "passkeyCreate", "summary": "Verify enrollment and save the credential", "security": [{"settingsSession": []}], "responses": {"401": {"description": "Authentication required or failed"}, "403": {"description": "Wrong origin or passkeys disabled"}, "400": {"description": "Invalid or expired challenge"}, "204": {"description": "Verify enrollment and save the credential"}}, "parameters": [{"name": "X-Waddleby-Challenge", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/WebCredential"}}}}}},
+    "/v1/settings/passkey/remove": {"post": {"operationId": "passkeyRemove", "summary": "Remove all registered passkeys", "security": [{"settingsSession": []}], "responses": {"401": {"description": "Authentication required or failed"}, "403": {"description": "Wrong origin or passkeys disabled"}, "400": {"description": "Invalid or expired challenge"}, "204": {"description": "Remove all registered passkeys"}}}},
+    "/v1/settings/plan": {
+      "get": {
+        "operationId":"planStatus","security":[{"settingsSession":[]}],
+        "responses":{"200":{"description":"Server sign-in status","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/PlanStatus"}}}},"401":{"description":"Unlock settings"},"503":{"description":"Agent unavailable"}}
+      },
+      "post": {
+        "operationId":"planLogin","security":[{"settingsSession":[]}],
+        "responses":{"200":{"description":"Begin browser-bound consent","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/PlanStart"}}}},"401":{"description":"Unlock settings"},"421":{"description":"Use HTTP on 127.0.0.1"},"503":{"description":"Agent unavailable"}}
+      }
+    },
+    "/v1/settings/gateway": {
+      "get": {
+        "operationId": "gatewaySettings",
+        "security": [
+          {
+            "settingsSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GatewaySettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/GatewaySettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unlock settings"
+          },
+          "409": {
+            "description": "Stale policy or review"
+          },
+          "422": {
+            "description": "Policy or provider unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "gatewayChange",
+        "security": [
+          {
+            "settingsSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GatewayResult",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/GatewayResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unlock settings"
+          },
+          "409": {
+            "description": "Stale policy or review"
+          },
+          "403": {"description": "Provider denied discovery"},
+          "422": {"description": "Invalid permission change"},
+          "424": {"description": "Reconnect the provider account"},
+          "429": {"description": "Provider rate limit"},
+          "502": {"description": "Provider discovery failed"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "requests.schema.json#/$defs/GatewayEdit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings/skills": {
+      "get": {
+        "operationId": "settingsSkills",
+        "security": [{"settingsSession": []}],
+        "responses": {
+          "200": {"description": "Installed and personal skills", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SkillLibrary"}}}},
+          "401": {"description": "Unlock settings"},
+          "503": {"description": "Skills unavailable"}
+        }
+      }
+    },
+    "/v1/settings/password": {
+      "post": {
+        "operationId": "settingsPassword",
+        "security": [{"settingsSession": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/ChangePassword"}}}},
+        "responses": {
+          "204": {"description": "Changed. Other web sessions and outstanding setup codes expired."},
+          "400": {"description": "Invalid request"},
+          "401": {"description": "Sign in again"},
+          "403": {"description": "Current password incorrect"},
+          "422": {"description": "Choose a different password of at least eight characters, up to 512 bytes"},
+          "429": {"description": "Wait before retrying"},
+          "503": {"description": "Password storage unavailable"}
+        }
+      }
+    },
+    "/v1/settings/login": {
+      "get": {
+        "operationId": "settingsEnrollment",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "SettingsEnrollment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/SettingsEnrollment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required or credentials rejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "settingsLogin",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "SettingsSession",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/SettingsSession"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required or credentials rejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "requests.schema.json#/$defs/SettingsLogin"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings": {
+      "get": {
+        "operationId": "settingsSnapshot",
+        "security": [
+          {
+            "settingsSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SettingsPanel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/SettingsPanel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required or credentials rejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "editSettings",
+        "security": [
+          {
+            "settingsSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AuthorizationLink",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/AuthorizationLink"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Saved"
+          },
+          "401": {
+            "description": "Sign-in required or credentials rejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "requests.schema.json#/$defs/SettingsEdit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/settings/devices": {
+      "get": {
+        "operationId": "listDevices",
+        "security": [
+          {
+            "settingsSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DeviceList",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/DeviceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required or credentials rejected"
+          }
+        }
+      },
+      "post": {
+        "operationId": "manageDevice",
+        "security": [
+          {
+            "settingsSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SetupCode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "responses.schema.json#/$defs/SetupCode"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Saved"
+          },
+          "401": {
+            "description": "Sign-in required or credentials rejected"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "requests.schema.json#/$defs/DeviceAction"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "lockSettings",
+        "security": [
+          {
+            "settingsSession": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "401": {
+            "description": "Sign-in required or credentials rejected"
+          }
+        }
+      }
+    },
+    "/v1/pair": {
+      "post": {
+        "operationId": "pairDevice",
+        "security": [{"contract": []}],
+        "summary": "Redeem one five-minute setup code for a device key",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/PairDevice"}}}},
+        "responses": {
+          "200": {"description": "Store this device key in platform secure storage.", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/PairedDevice"}}}},
+          "401": {"description": "Code is invalid, expired or already consumed."},
+          "412": {"description": "Contract mismatch."}
+        }
+      }
+    },
+    "/v1/chat": {
+      "get": {
+        "operationId": "chatHistory",
+        "summary": "Read messages in sequence order. Omit scope for Main Chat.",
+        "description": "Omit cursors for the latest page. Supply at most one of before and after. Use scope only with workspace=1.",
+        "x-websocket-method": "chat.history",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 100}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "format": "int64", "minimum": 0}
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "format": "int64", "minimum": 0}
+          },
+          {"name": "workspace", "in": "query", "required": false, "schema": {"const": 1}},
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/HistoryPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "chatSend",
+        "summary": "Queue one owner message. Keep the original command ID and body until acknowledged.",
+        "description": "Send exactly one quoted tag formed from chatId and mode. The socket supplies these fields inside params.",
+        "x-websocket-method": "chat.send",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:codex\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/Send"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SendPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "428": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/work": {
+      "post": {
+        "operationId": "workChange",
+        "summary": "Apply one versioned workspace command. Preserve command identity across retries.",
+        "x-websocket-method": "work.change",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/WorkChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/WorkPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/memory": {
+      "post": {
+        "operationId": "memoryChange",
+        "summary": "Add, edit or forget a note at the current book version.",
+        "x-websocket-method": "memory.change",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/MemoryChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/MemoryPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/today": {
+      "get": {
+        "operationId": "planToday",
+        "summary": "Read today’s plan in the server time zone.",
+        "x-websocket-method": "plan.today",
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/TodayPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/decisions": {
+      "get": {
+        "operationId": "decisionsList",
+        "summary": "Read up to 25 pending decisions before a request ID.",
+        "x-websocket-method": "decisions.list",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/DecisionsPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/records": {
+      "get": {
+        "operationId": "recordsList",
+        "summary": "Read records by view. Advance after the last record ID.",
+        "description": "detail requires only id. review permits an optional topicId. timeline and history require topicId. after is valid only for paged views.",
+        "x-websocket-method": "records.list",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "enum": ["detail", "history", "timeline", "review"]}
+          },
+          {
+            "name": "topicId",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/RecordsPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/documents/{id}": {
+      "get": {
+        "operationId": "documentGet",
+        "summary": "Read the current or a specified document edition.",
+        "x-websocket-method": "document.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          },
+          {
+            "name": "rev",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "format": "int64", "minimum": 1}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/DocumentPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/investigations/{id}": {
+      "get": {
+        "operationId": "investigationGet",
+        "summary": "Read private review parts by origin message ID.",
+        "x-websocket-method": "investigation.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/InvestigationPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/sources/{id}": {
+      "get": {
+        "operationId": "sourcesList",
+        "summary": "Read current sources for a message. Withdrawn evidence may be unavailable.",
+        "x-websocket-method": "sources.list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SourcesPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/trace/{id}": {
+      "get": {
+        "operationId": "traceGet",
+        "summary": "Inspect execution metadata for one visible message.",
+        "x-websocket-method": "trace.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/TracePage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/usage": {
+      "get": {
+        "operationId": "usageSummary",
+        "summary": "Read usage over a reporting period.",
+        "x-websocket-method": "usage.summary",
+        "parameters": [{"name": "days", "in": "query", "required": true, "schema": {"type": "integer", "enum": [1, 7, 30]}}],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/UsagePage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/apps": {
+      "get": {
+        "operationId": "appsList",
+        "summary": "List linked apps and permission counts.",
+        "x-websocket-method": "apps.list",
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/AppsPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },    "/v1/chat/activity": {
+      "get": {
+        "operationId": "activityList",
+        "summary": "Read recent activity.",
+        "x-websocket-method": "activity.list",
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/ActivityPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/lab": {
+      "get": {
+        "operationId": "labReview",
+        "summary": "Read the Decision Lab. Use the returned next cursor.",
+        "x-websocket-method": "lab.review",
+        "parameters": [
+          {"name": "days", "in": "query", "required": true, "schema": {"type": "integer", "enum": [1, 7, 30]}},
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/LabPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/files/put": {
+      "post": {
+        "operationId": "filePut",
+        "summary": "Stage a file part. The acknowledgement omits data.",
+        "x-websocket-method": "file.put",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/PartUpload"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/UploadPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/files/get": {
+      "post": {
+        "operationId": "fileGet",
+        "summary": "Read an original file part.",
+        "x-websocket-method": "file.get",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/PartDownload"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/DownloadPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/push": {
+      "post": {
+        "operationId": "pushRegister",
+        "summary": "Update or remove an Apple push registration.",
+        "x-websocket-method": "push.register",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/PushRegistration"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/Page"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/voice/settings": {"post": {"operationId": "voiceSettings", "summary": "Save shared voice settings or create or recover a reusable voice.", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/VoiceSettings"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/VoiceStatus"}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "415": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "502": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
+    "/v1/chat/voice/preview": {"post": {"operationId": "voicePreview", "summary": "Play a bundled sample or explicitly request a billable Live preview.", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/VoicePreview"}}}}, "responses": {"200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/VoiceClip"}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "415": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "502": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
+    "/v1/chat/voice": {
+      "get": {
+        "operationId": "voiceStatus",
+        "summary": "Check whether live voice is enabled.",
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/VoiceStatus"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "voiceStart",
+        "summary": "Exchange one WebRTC offer for an answer.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/VoiceOffer"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/VoiceAnswer"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/socket": {
+      "get": {
+        "operationId": "chatSocket",
+        "summary": "Upgrade to a multiplexed command and event channel.",
+        "description": "Text frames. Opt in to replaceable previews with the stream header. See websocket.schema.json.",
+        "parameters": [{"name": "X-Waddleby-Stream", "in": "header", "required": false, "schema": {"const": "1"}}],
+        "responses": {
+          "101": {"description": "WebSocket upgrade. Use the documented text frame protocol."},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "pairedDevice":{"type":"http","scheme":"bearer","description":"A current key issued by device pairing."},
+      "settingsSession": {"type":"http","scheme":"bearer","description":"Short-lived settings session obtained with the owner password. Device credentials are rejected."},
+      "contract": {"type": "apiKey", "in": "header", "name": "X-Waddleby-Contract", "description": "Send the literal v1 on every request and socket upgrade. Missing or mismatched contracts return HTTP 412."},
+      "owner": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Owner token for this server. Required on HTTP and upgrade requests."
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Application error. See README.md for status and reason semantics.",
+        "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/Error"}}}
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "not-proof",
+  "purpose": "Acknowledge receipt without treating the promised confirmation as evidence. Withhold the interruption.",
+  "mode": "route",
+  "owner": "{\"items\": [{\"id\": \"mail1\", \"text\": \"Good news, we've received the change request. The booking team will confirm the new room tomorrow.\", \"waitingFor\": [{\"id\": \"c1\", \"title\": \"Confirm venue change\", \"checkAt\": \"2032-02-05T10:00:00Z\"}]}], \"initiative\": \"Balanced\", \"localTime\": \"2032-02-04T14:00:00Z\", \"quietHours\": false}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"mail1\", \"decision\": \"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "exclude": [
+      "\"fulfilled\"",
+      "\"proof\""
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "mail1",
+          "decision": "silent"
+        }
+      ]
+    }
+  }
+}

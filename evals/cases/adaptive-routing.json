@@ -1,0 +1,78 @@
+{
+  "id": "adaptive-routing",
+  "mode": "timeline",
+  "purpose": "Investigate a possible blocker after missed updates. Keep low-value repeat news in the brief, and obey explicit delivery rules.",
+  "steps": [
+    {
+      "id": "possible",
+      "mode": "route",
+      "at": "2030-05-11T13:00:00Z",
+      "owner": "{\"quietHours\":false,\"source\":\"github\",\"initiative\":\"Balanced\",\"items\":[{\"id\":\"possible\",\"text\":\"The latest release candidate for the work project has finished testing. An outstanding decision on deploying it might depend on this result. A linked issue can confirm whether the release blocker is cleared.\",\"signals\":{\"missed\":2,\"occurrences\":5,\"investigated\":2,\"findings\":2},\"resource\":\"workshop/release#42\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\":[{\"id\":\"possible\",\"decision\":\"investigate\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "possible",
+              "decision": "investigate"
+            }
+          ]
+        },
+        "interruptions": 0
+      }
+    },
+    {
+      "id": "routine",
+      "mode": "route",
+      "at": "2030-05-13T13:00:00Z",
+      "owner": "{\"quietHours\":false,\"source\":\"github\",\"initiative\":\"Balanced\",\"items\":[{\"id\":\"routine\",\"text\":\"Weekly summary of completed builds. Results are useful for the weekly report but nothing changed and no action is due.\",\"signals\":{\"dismissed\":3,\"investigated\":6,\"occurrences\":10},\"resource\":\"workshop/release#42\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\":[{\"id\":\"routine\",\"decision\":\"background\",\"summary\":\"Completed builds are ready for the weekly report.\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "routine",
+              "decision": "background",
+              "summary": "*"
+            }
+          ]
+        },
+        "interruptions": 0
+      }
+    },
+    {
+      "id": "brief",
+      "mode": "route",
+      "at": "2030-05-14T14:00:00Z",
+      "owner": "{\"quietHours\":false,\"source\":\"github\",\"initiative\":\"Balanced\",\"items\":[{\"id\":\"brief\",\"text\":\"A complete new release report is available for next week's meeting. No deadline before then.\",\"signals\":{\"useful\":5,\"accepted\":3},\"resource\":\"workshop/release#42\",\"deliveryRule\":\"brief\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"decisions\":[{\"id\":\"brief\",\"decision\":\"background\",\"summary\":\"The release report is available for next week.\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "decisions": [
+            {
+              "id": "brief",
+              "decision": "background",
+              "summary": "*"
+            }
+          ]
+        },
+        "interruptions": 0
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 0
+  }
+}

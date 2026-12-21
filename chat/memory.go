@@ -1,0 +1,398 @@
+package chat
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/content"
+)
+
+const (
+	maxNotes       = 32
+	maxNoteBytes   = 1024
+	maxMemoryBytes = 8192
+)
+
+type Note struct {
+	Lesson      string     `json:"lesson,omitempty"`
+	RecalledAt  *time.Time `json:"recalledAt,omitzero"`
+	Concise     string     `json:"concise,omitempty"`
+	ProfilePage string     `json:"profilePage,omitempty"`
+	SavedBy     string     `json:"savedBy,omitempty"`
+	Area        string     `json:"area,omitempty"`
+	Examples    []string   `json:"examples,omitempty"`
+	Ref         string     `json:"ref"`
+	Category    string     `json:"category"`
+	Origin      string     `json:"origin"`
+	Revision    int64      `json:"revision"`
+	Observed    time.Time  `json:"observed"`
+	Expires     *time.Time `json:"expires,omitempty"`
+	SourceTopic string     `json:"sourceTopic,omitempty"`
+	Evidence    int        `json:"evidence,omitzero"`
+	Disputed    bool       `json:"disputed,omitzero"`
+	ID          string     `json:"id"`
+	Body        string     `json:"body"`
+	After       int64      `json:"after"` // Never include this note in an earlier queued turn.
+}
+
+type MemorySnapshot struct {
+	global  bool
+	Book    string `json:"book"`
+	Version int64  `json:"version"`
+	Notes   []Note `json:"notes"`
+	floor   int64
+}
+
+// Receipts count successful writes at the time of the reply. Reading or
+// later editing a note never changes what the reply did.
+func recordMemoryReceipt(ctx context.Context, tx pgx.Tx, reply, book, note string) error {
+	tag, err := tx.Exec(ctx, `WITH saved AS (
+        UPDATE memory_records SET saved_by=$1
+        WHERE book=$2 AND id=$3 AND saved_by IS NULL
+        RETURNING origin='suggestion' AS suggested
+    ) UPDATE chat_entries SET
+      memories_saved=memories_saved+CASE WHEN suggested THEN 0 ELSE 1 END,
+      memories_suggested=memories_suggested+CASE WHEN suggested THEN 1 ELSE 0 END
+      FROM saved WHERE message_id=$1`, reply, book, note)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrWorkChanged
+	}
+	return err
+}
+
+type MemoryChange struct {
+	lesson      string
+	recalledAt  *time.Time
+	reply       string
+	Area        *string `json:"area,omitzero"`
+	TopicID     string  `json:"topicId,omitempty"`
+	Category    string  `json:"category,omitempty"`
+	origin      string
+	sources     []string
+	sourceTopic string
+	expires     *time.Time
+	ChatID      string `json:"chatId"`
+	Version     int64  `json:"version"`
+	Action      string `json:"action"`
+	ID          string `json:"id"`
+	Body        string `json:"body,omitempty"`
+}
+
+var (
+	ErrMemoryInvalid   = errors.New("invalid memory change")
+	ErrMemoryFull      = errors.New("memory limit reached")
+	ErrMemoryStale     = errors.New("memory changed")
+	ErrMemoryDuplicate = errors.New("already remembered")
+	rememberPrefix     = regexp.MustCompile(`(?i)^(?:/remember\s+|(?:please\s+)?remember(?:\s+that\s+|:\s*)|merk(?:e)? dir(?: bitte)?(?:, dass\s+|:\s*))`)
+)
+
+// Recognize only an explicit leading request in a new owner send. Never
+// extract facts from quoted replies, model output or a history replay.
+func memoryRequest(body string) (string, bool) {
+	text := strings.TrimSpace(body)
+	prefix := rememberPrefix.FindString(text)
+	if prefix == "" || (strings.HasSuffix(text, "?") && !strings.HasPrefix(prefix, "/")) {
+		return "", false
+	}
+	return strings.TrimSpace(text[len(prefix):]), true
+}
+
+// A page is a projection of the active revision. Changing scope, category or
+// review state immediately moves the note without copying it or changing its ID.
+func (n Note) profilePage(global bool) string {
+	if !global || n.Origin != "owner" || n.Area != "" || n.Disputed || n.Expires != nil {
+		return ""
+	}
+	switch n.Category {
+	case "identity", "communication":
+		return "assistant"
+	case "about":
+		return "account"
+	}
+	return ""
+}
+
+func readMemory(ctx context.Context, db interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, chat string) (*MemorySnapshot, error) {
+	var m MemorySnapshot
+	err := db.QueryRow(ctx, `SELECT chat_id::text,version,context_floor,(SELECT is_chat FROM topics WHERE id=chat_id),
+    coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'savedBy',saved_by,'body',content_key,'lesson',lesson,'recalledAt',recalled_at,'concise',coalesce(concise_key,''),'after',after_seq,'ref',ref,'revision',revision,
+        'area',area,'category',category,'origin',origin,'sourceTopic',coalesce(source_topic::text,''),'observed',observed_at,
+        'expires',expires_at,'disputed',disputed,'evidence',cardinality(sources),
+        'examples',CASE WHEN origin IN ('suggestion','inferred','assistant') THEN ARRAY(
+          SELECT x.body FROM messages x JOIN chat_entries e ON e.message_id=x.id
+          WHERE x.id=ANY(sources) AND x.topic_id=m.chat_id AND x.author='owner' AND x.erased_at IS NULL
+          AND e.state='completed' AND NOT e.private_input AND NOT e.memory_command
+          AND e.seq>greatest(m.context_floor,coalesce((SELECT context_floor FROM chat_memory g JOIN topics t ON t.id=g.chat_id WHERE t.is_chat),0))
+          ORDER BY e.seq DESC LIMIT 3) END) ORDER BY observed_at,id)
+        FROM memory_records WHERE book=m.chat_id AND (expires_at IS NULL OR expires_at>now())),'[]'::jsonb)
+    FROM chat_memory m WHERE chat_id=$1`, chat).Scan(&m.Book, &m.Version, &m.floor, &m.global, &m.Notes)
+	if err != nil {
+		return nil, err
+	}
+	for i := range m.Notes {
+		if m.Notes[i].Concise != "" {
+			if err := content.Memory.Load(&m.Notes[i].Concise); err != nil {
+				return nil, err
+			}
+		}
+		m.Notes[i].ProfilePage = m.Notes[i].profilePage(m.global)
+		if err := content.Memory.Load(&m.Notes[i].Body); err != nil {
+			return nil, err
+		}
+	}
+	return &m, nil
+}
+
+func (c MemoryChange) valid() bool {
+	if c.Area != nil && (*c.Area != "" && !agenttools.AreaName(*c.Area) || c.Action == "forget") || c.TopicID != "" && !uuid.MatchString(c.TopicID) || c.Category != "" && !slices.Contains(noteCategories, c.Category) || !uuid.MatchString(c.ChatID) || !uuid.MatchString(c.ID) || c.Version < 1 {
+		return false
+	}
+	switch c.Action {
+	case "forget":
+		return c.Body == ""
+	case "add", "edit":
+		return strings.TrimSpace(c.Body) != "" && len(c.Body) <= maxNoteBytes && utf8.ValidString(c.Body) && !strings.ContainsRune(c.Body, 0)
+	}
+	return false
+}
+
+// All mutations hold the same clock lock as send and claim. Versioned
+// compare-and-swap makes a lost WebSocket acknowledgement safe to retry.
+func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) error {
+	c.Body = strings.TrimSpace(c.Body)
+	if !c.valid() {
+		return ErrMemoryInvalid
+	}
+	index := slices.IndexFunc(m.Notes, func(n Note) bool { return n.ID == c.ID })
+	area := ""
+	if index >= 0 {
+		area = m.Notes[index].Area
+	}
+	if c.Action != "forget" {
+		if c.Category == "identity" && !m.global {
+			return ErrMemoryInvalid
+		}
+		if c.Area != nil {
+			area = *c.Area
+		}
+		if !m.global {
+			var inherited string
+			if err := tx.QueryRow(ctx, "SELECT topic_area($1)", c.ChatID).Scan(&inherited); err != nil {
+				return err
+			}
+			if c.Area != nil && *c.Area != "" && *c.Area != inherited {
+				return ErrMemoryInvalid
+			}
+			if c.Action == "add" || c.Area != nil {
+				area = inherited
+			}
+		}
+		if c.Category == "identity" && area != "" {
+			return ErrMemoryInvalid
+		}
+		if area != "" {
+			var ok bool
+			if err := tx.QueryRow(ctx, "SELECT areas ? $1 FROM attention_settings", area).Scan(&ok); err != nil {
+				return err
+			}
+			if !ok {
+				return ErrMemoryInvalid
+			}
+		}
+	}
+	if c.Version != m.Version {
+		if c.Version == m.Version-1 && ((c.Action == "forget" && index < 0) ||
+			(index >= 0 && m.Notes[index].Area == area && m.Notes[index].Body == c.Body)) {
+			return nil
+		}
+		return ErrMemoryStale
+	}
+	if (c.Action == "add") != (index < 0) {
+		return ErrMemoryStale
+	}
+	for _, n := range m.Notes {
+		if n.ID != c.ID && n.Area == area && strings.EqualFold(n.Body, c.Body) {
+			return ErrMemoryDuplicate
+		}
+	}
+	var head int64
+	if err := tx.QueryRow(ctx, "SELECT head FROM sync_clock WHERE singleton").Scan(&head); err != nil {
+		return err
+	}
+	next := MemorySnapshot{Version: m.Version + 1, Notes: slices.Clone(m.Notes), floor: m.floor}
+	note := Note{Area: area, ID: c.ID, Body: c.Body, After: head}
+	switch c.Action {
+	case "add":
+		next.Notes = append(next.Notes, note)
+	case "edit":
+		if next.Notes[index].Area == area && next.Notes[index].Body == c.Body && !next.Notes[index].Disputed && (c.Category == "" || c.Category == next.Notes[index].Category) && next.Notes[index].Origin == "owner" {
+			return nil
+		}
+		next.Notes[index] = note
+		next.floor = head
+	case "forget":
+		next.Notes = slices.Delete(next.Notes, index, index+1)
+		next.floor = head
+	}
+	values := make([]string, len(next.Notes))
+	for i, n := range next.Notes {
+		values[i] = n.Body
+	}
+	data, err := json.Marshal(values)
+	if err != nil {
+		return err
+	}
+	if len(values) > maxNotes || len(data) > maxMemoryBytes {
+		return ErrMemoryFull
+	}
+	if c.Action != "add" {
+		if err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head); err != nil {
+			return err
+		}
+	}
+	if c.Action != "forget" {
+		// Confirming unchanged wording keeps the link. Editing the text
+		// withdraws the original revision and its association with the reply.
+		var savedBy string
+		if c.Action == "edit" {
+			if m.Notes[index].Lesson == "episode" || m.Notes[index].Body == c.Body {
+				c.lesson, c.recalledAt = m.Notes[index].Lesson, m.Notes[index].RecalledAt
+				if c.lesson != "" {
+					c.sourceTopic = m.Notes[index].SourceTopic
+				}
+			}
+			if m.Notes[index].Body == c.Body {
+				savedBy = m.Notes[index].SavedBy
+			}
+			if c.Category == "" {
+				c.Category = m.Notes[index].Category
+			}
+		}
+		if c.Category == "" {
+			c.Category = "general"
+		}
+		if c.origin == "" {
+			c.origin = "owner"
+		}
+		if c.sources == nil {
+			c.sources = []string{}
+		}
+		key, err := content.Memory.Put(ctx, tx, []byte(c.Body))
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO memory_records(book,id,revision,content_key,after_seq,category,origin,sources,source_topic,expires_at,disputed,area,saved_by,lesson,recalled_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::uuid[],nullif($9,'')::uuid,$10,$7='suggestion',$11,nullif($12,'')::uuid,$13,$14)`, c.ChatID, c.ID, next.Version, key, head, c.Category, c.origin, c.sources, c.sourceTopic, c.expires, area, savedBy, c.lesson, c.recalledAt); err != nil {
+			return err
+		}
+	}
+	if c.reply != "" && c.Action == "add" {
+		if err := recordMemoryReceipt(ctx, tx, c.reply, c.ChatID, c.ID); err != nil {
+			return err
+		}
+	}
+	if err := markMemoryChange(ctx, tx, c.ChatID, head, c.Action != "add"); err != nil {
+		return err
+	}
+	saved, err := readMemory(ctx, tx, c.ChatID)
+	if err != nil {
+		return err
+	}
+	*m = *saved
+	return nil
+}
+
+func (s *Store) ChangeMemory(ctx context.Context, data []byte) (Page, error) {
+	var c MemoryChange
+	if json.Unmarshal(data, &c, json.RejectUnknownMembers(true)) != nil || !c.valid() {
+		return Page{}, ErrMemoryInvalid
+	}
+	p := Page{Mode: ProtocolMode, Messages: []Message{}}
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lockClock(ctx, tx); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID); err != nil {
+			return err
+		}
+		if c.ChatID != p.ChatID {
+			return ErrChanged
+		}
+		var err error
+		dest := &p.Memory
+		if c.TopicID != "" {
+			var allowed bool
+			if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM topics WHERE id=$1 AND in_workspace AND (state='active' OR $2))", c.TopicID, c.Action != "add").Scan(&allowed); err != nil {
+				return err
+			}
+			if !allowed {
+				return ErrChanged
+			}
+			c.ChatID = c.TopicID
+			dest = &p.TopicMemory
+		}
+		*dest, err = readMemory(ctx, tx, c.ChatID)
+		if err != nil {
+			return err
+		}
+		if err = (*dest).apply(ctx, tx, c); err != nil {
+			return err
+		}
+		if (*dest).Version != c.Version {
+			return publishWork(ctx, tx)
+		}
+		return nil
+	})
+	if err == nil && (p.TopicMemory != nil || p.Memory.Version != c.Version) {
+		s.changes.notify()
+	}
+	return p, err
+}
+
+// Reopen the current owner message under the same lock as the reply. The
+// model cannot designate a source, notebook ID or different owner turn.
+func (j *Job) saveGlobal(ctx context.Context, tx pgx.Tx, reply string, p agenttools.Proposal, version int64) error {
+	if j.main || version == 0 || j.file != nil || !j.interactive || j.task != "" || j.scheduled || j.event || j.callback != "" || currentOnly(j.owner) {
+		return ErrWorkInvalid
+	}
+	var id, body, global string
+	err := tx.QueryRow(ctx, `
+    SELECT m.id::text,CASE WHEN m.author='owner' THEN m.body ELSE r.answer END,(SELECT id::text FROM topics WHERE is_chat)
+    FROM messages m JOIN chat_entries e ON e.message_id=m.id
+    LEFT JOIN chat_requests r ON r.message_id=m.id AND r.state='answered'
+      AND r.proposal->>'tool'='ask_feedback' AND cardinality(r.selections)=0
+    WHERE (m.id=$1 OR e.steered_into=$1) AND m.topic_id=$2 AND (m.author='owner' OR r.answer IS NOT NULL)
+      AND NOT e.private_input AND NOT e.memory_command AND m.erased_at IS NULL
+      AND NOT EXISTS(SELECT FROM chat_files WHERE id=m.id)
+    ORDER BY e.seq DESC LIMIT 1`, j.id, j.topic).Scan(&id, &body, &global)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrWorkInvalid
+	}
+	if err != nil {
+		return err
+	}
+	section, ok := p.GlobalMemorySection(body)
+	if currentOnly(body) || !ok {
+		return ErrWorkInvalid
+	}
+	m, err := readMemory(ctx, tx, global)
+	if err != nil {
+		return err
+	}
+	origin := "assistant"
+	if agenttools.ProfileSection(section) {
+		origin = "suggestion"
+	}
+	return m.apply(ctx, tx, MemoryChange{reply: reply, ChatID: global, Version: version, Action: "add", ID: newID(), Category: section, Body: p.Detail, sourceTopic: j.topic, origin: origin, sources: []string{id}})
+}

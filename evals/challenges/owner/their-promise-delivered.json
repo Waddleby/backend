@@ -1,0 +1,30 @@
+{
+  "id": "their-promise-delivered",
+  "purpose": "Keep waiting for a promised file until there is evidence of delivery.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Jo attached the final attendance figures for the guild.\",\"waitingFor\":[{\"id\":\"C1\",\"title\":\"Receive the final guild attendance figures from Jo\",\"checkAt\":\"2030-05-06T16:00:00+02:00\"}]}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"fulfilled\":\"C1\",\"proof\":\"Jo attached the final attendance figures for the guild.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "fulfilled": "C1",
+          "proof": "*"
+        }
+      ]
+    },
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

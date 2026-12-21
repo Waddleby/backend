@@ -1,0 +1,30 @@
+{
+ admin off
+ auto_https off
+ servers {
+  protocols h1 h2
+ }
+}
+https://:8443 {
+ tls /run/secrets/lan_cert /run/secrets/lan_key
+ @slackCallback {
+  host {$LAN_HOST} {$LAN_IP}
+  remote_ip {$LAN_RANGE}
+  method GET
+  path /oauth/slack/callback
+ }
+ handle @slackCallback {
+  reverse_proxy chat:8080
+ }
+ @client {
+  host {$LAN_HOST} {$LAN_IP}
+  remote_ip {$LAN_RANGE}
+  not path /auth/* /oauth/*
+ }
+ handle @client {
+  reverse_proxy chat:8080
+ }
+ handle {
+  respond 403
+ }
+}

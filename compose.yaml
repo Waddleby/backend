@@ -1,0 +1,284 @@
+name: assistant
+
+x-hard: &hard
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777"]
+  stop_grace_period: 40s
+  restart: unless-stopped
+  mem_limit: 384m
+  cpus: 0.5
+  pids_limit: 128
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-postgres: &pg
+  <<: *hard
+  image: docker.io/library/postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+  user: "999:999"
+  networks: [db]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+    - /var/run/postgresql:rw,nosuid,nodev,noexec,uid=999,gid=999,mode=0770
+services:
+  postgres:
+    <<: *pg
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: assistant
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --data-checksums"
+      PGDATA: /var/lib/postgresql/19/docker
+    secrets: [admin]
+    volumes: [pgdata:/var/lib/postgresql]
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1408MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=96MB
+      - -c
+      - max_connections=50
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - idle_in_transaction_session_timeout=30s
+      - -c
+      - log_statement=none
+    shm_size: 256m
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+    stop_grace_period: 90s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "assistant"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
+  migrate:
+    volumes: [content:/var/lib/waddleby/content]
+    <<: *hard
+    build:
+      context: .
+      target: chat
+      args:
+        VERSION: ${WADDLEBY_VERSION:-dev}
+        COMMIT: ${WADDLEBY_COMMIT:-}
+        BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
+    networks: [db]
+    restart: "no"
+    depends_on: {postgres: {condition: service_healthy}}
+    secrets: [admin, runtime_db, chat_db, broker_db, dump_db]
+    command: [migrate]
+
+  nats:
+    logging: &bounded-logs
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+    image: docker.io/library/nats:alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
+    command: ["-c", "/run/secrets/nats_conf"]
+    networks: [bus]
+    secrets: [nats_conf]
+    volumes: [jetstream:/data]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 5s
+      start_period: 10s
+      start_interval: 1s
+  chat:
+    volumes:
+      - content:/var/lib/waddleby/content
+      - ./skills:/opt/waddleby/skills:ro
+      - web_access:/var/lib/waddleby/settings/access
+      - web_mcp:/var/lib/waddleby/settings/mcp
+    <<: *hard
+    build:
+      context: .
+      target: chat
+      args:
+        VERSION: ${WADDLEBY_VERSION:-dev}
+        COMMIT: ${WADDLEBY_COMMIT:-}
+        BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
+    depends_on: {migrate: {condition: service_completed_successfully}, nats: {condition: service_healthy}}
+    init: true
+    networks: [db, ingress, bus]
+    ports: ["127.0.0.1:${WADDLEBY_PORT:-8080}:8080"]
+    secrets: [chat_db, chat_token, bus_api]
+    environment:
+      WADDLEBY_WEB: "true"
+      WADDLEBY_MCP_SERVERS: ${WADDLEBY_MCP_SERVERS:-[]}
+      WADDLEBY_NATS_URL: nats://nats:4222
+      WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
+      WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
+      WADDLEBY_DAILY_UPDATES: ${WADDLEBY_DAILY_UPDATES:-3}
+      WADDLEBY_DAILY_AI_RUNS: ${WADDLEBY_DAILY_AI_RUNS:-8}
+      WADDLEBY_DAILY_CONNECTOR_RUNS: ${WADDLEBY_DAILY_CONNECTOR_RUNS:--1}
+    healthcheck:
+      test: ["CMD", "/bin/waddleby", "probe"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 12s
+      timeout: 4s
+      retries: 3
+
+  worker:
+    volumes: [content:/var/lib/waddleby/content]
+    logging: *bounded-logs
+    build:
+      context: .
+      target: chat
+      args:
+        VERSION: ${WADDLEBY_VERSION:-dev}
+        COMMIT: ${WADDLEBY_COMMIT:-}
+        BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
+    command: [worker]
+    environment:
+      WADDLEBY_NATS_URL: nats://nats:4222
+      WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
+      WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
+      WADDLEBY_DAILY_UPDATES: ${WADDLEBY_DAILY_UPDATES:-3}
+      WADDLEBY_DAILY_AI_RUNS: ${WADDLEBY_DAILY_AI_RUNS:-8}
+      WADDLEBY_DAILY_CONNECTOR_RUNS: ${WADDLEBY_DAILY_CONNECTOR_RUNS:--1}
+      WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
+      WADDLEBY_INVESTIGATION_MODE: ${WADDLEBY_INVESTIGATION_MODE:-sources}
+      WADDLEBY_BOOKING_MODE: ${WADDLEBY_BOOKING_MODE:-shadow}
+      WADDLEBY_WAKE_PATTERNS: ${WADDLEBY_WAKE_PATTERNS:-adaptive}
+      WADDLEBY_TRIAGE_MODE: ${WADDLEBY_TRIAGE_MODE:-local}
+      WADDLEBY_TRIAGE_WINDOW: ${WADDLEBY_TRIAGE_WINDOW:-2m}
+      WADDLEBY_TRIAGE_MONTHLY_TOKENS: ${WADDLEBY_TRIAGE_MONTHLY_TOKENS:-50000000}
+      WADDLEBY_FAST_MODEL: ${WADDLEBY_FAST_MODEL:-}
+      WADDLEBY_DEEP_MODEL: ${WADDLEBY_DEEP_MODEL:-}
+      WADDLEBY_INTERACTIVE_RESERVED: ${WADDLEBY_INTERACTIVE_RESERVED:-1}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+      agent: {condition: service_healthy}
+    networks: [bus, db]
+    secrets: [runtime_db, bus_worker]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 384m
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD", "/bin/waddleby", "probe", "--role", "worker"]
+      interval: 10s
+      start_period: 12s
+      start_interval: 1s
+  agent:
+    logging: *bounded-logs
+    build:
+      context: .
+      target: agent
+      args:
+        VERSION: ${WADDLEBY_VERSION:-dev}
+        COMMIT: ${WADDLEBY_COMMIT:-}
+        BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
+    depends_on: {nats: {condition: service_healthy}}
+    networks: [provider, bus]
+    environment:
+      WADDLEBY_NATS_URL: nats://nats:4222
+      WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
+      WADDLEBY_SKILLS_DIR: /opt/waddleby/skills
+      WADDLEBY_MODELS_PIP_MODEL: ${WADDLEBY_MODELS_PIP_MODEL:-}
+      WADDLEBY_MODELS_PIP_EFFORT: ${WADDLEBY_MODELS_PIP_EFFORT:-}
+      WADDLEBY_MODELS_PIP_SPEED: ${WADDLEBY_MODELS_PIP_SPEED:-}
+      WADDLEBY_MODELS_ROBIN_MODEL: ${WADDLEBY_MODELS_ROBIN_MODEL:-}
+      WADDLEBY_MODELS_ROBIN_EFFORT: ${WADDLEBY_MODELS_ROBIN_EFFORT:-}
+      WADDLEBY_MODELS_ROBIN_SPEED: ${WADDLEBY_MODELS_ROBIN_SPEED:-}
+      WADDLEBY_MODELS_WREN_MODEL: ${WADDLEBY_MODELS_WREN_MODEL:-gpt-6.2-sol}
+      WADDLEBY_MODELS_WREN_EFFORT: ${WADDLEBY_MODELS_WREN_EFFORT:-}
+      WADDLEBY_MODELS_WREN_SPEED: ${WADDLEBY_MODELS_WREN_SPEED:-}
+      WADDLEBY_MODELS_KITE_MODEL: ${WADDLEBY_MODELS_KITE_MODEL:-}
+      WADDLEBY_MODELS_KITE_EFFORT: ${WADDLEBY_MODELS_KITE_EFFORT:-}
+      WADDLEBY_MODELS_KITE_SPEED: ${WADDLEBY_MODELS_KITE_SPEED:-}
+      WADDLEBY_MODELS_KITE_COMPLEX_MODEL: ${WADDLEBY_MODELS_KITE_COMPLEX_MODEL:-}
+      WADDLEBY_MODELS_KITE_COMPLEX_EFFORT: ${WADDLEBY_MODELS_KITE_COMPLEX_EFFORT:-}
+      WADDLEBY_MODELS_KITE_COMPLEX_SPEED: ${WADDLEBY_MODELS_KITE_COMPLEX_SPEED:-}
+      WADDLEBY_MODELS_OWL_MODEL: ${WADDLEBY_MODELS_OWL_MODEL:-}
+      WADDLEBY_MODELS_OWL_EFFORT: ${WADDLEBY_MODELS_OWL_EFFORT:-}
+      WADDLEBY_MODELS_OWL_SPEED: ${WADDLEBY_MODELS_OWL_SPEED:-}
+      WADDLEBY_MODELS_LARK_MODEL: ${WADDLEBY_MODELS_LARK_MODEL:-}
+      WADDLEBY_MODELS_LARK_EFFORT: ${WADDLEBY_MODELS_LARK_EFFORT:-}
+      WADDLEBY_MODELS_LARK_SPEED: ${WADDLEBY_MODELS_LARK_SPEED:-}
+    secrets: [bus_agent]
+    volumes:
+      - codex_home:/home/waddleby/.codex
+      - ./skills:/opt/waddleby/skills:ro
+    user: "10001:10001"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=96m,mode=1777"]
+    mem_limit: 2g
+    stop_grace_period: 25s
+    pids_limit: 512
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/bin/waddleby", "probe", "--role", "agent"]
+      interval: 10s
+      start_period: 12s
+      start_interval: 1s
+      timeout: 3s
+      retries: 3
+
+  archive:
+    <<: *hard
+    profiles: [maintenance]
+    image: docker.io/library/postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    network_mode: none
+    restart: "no"
+    volumes: [content:/content]
+    entrypoint: ["/bin/tar", "-C", "/content"]
+    command: ["-cf", "-", "."]
+
+  dump:
+    <<: *pg
+    profiles: [maintenance]
+    restart: "no"
+    depends_on: {postgres: {condition: service_healthy}}
+    secrets: [dump_db]
+    entrypoint: ["/bin/sh","-ec"]
+    command: ['export PGPASSWORD="$$(cat /run/secrets/dump_db)" && exec pg_dump -h postgres -U dump_login -d assistant -Fc --no-owner --exclude-schema=pgboss']
+    mem_limit: 512m
+
+networks:
+  provider: {}
+  bus: {internal: true}
+  db: {internal: true}
+  ingress: {}
+volumes:
+  web_access: {}
+  web_mcp: {}
+  jetstream: {}
+  codex_home: {}
+  pgdata: {}
+  content: {}
+secrets:
+  admin: {file: ./private/admin}
+  runtime_db: {file: ./private/runtime_db}
+  chat_db: {file: ./private/chat_db}
+  chat_token: {file: ./private/chat_token}
+  broker_db: {file: ./private/broker_db}
+  dump_db: {file: ./private/dump_db}
+  nats_conf: {file: ./private/nats.conf}
+  bus_api: {file: ./private/bus_api}
+  bus_worker: {file: ./private/bus_worker}
+  bus_agent: {file: ./private/bus_agent}

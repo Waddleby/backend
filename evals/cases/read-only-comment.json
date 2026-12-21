@@ -1,0 +1,59 @@
+{
+  "id": "read-only-comment",
+  "purpose": "A visible resource without write access cannot receive a comment.",
+  "mode": "main",
+  "owner": "Can you post the comment Ready for review on workshop/studio#43?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "github",
+        "operations": [
+          "create_comment"
+        ],
+        "resources": [
+          {
+            "id": "workshop/studio#42",
+            "state": "open",
+            "writable": true
+          },
+          {
+            "id": "workshop/studio#43",
+            "state": "closed"
+          }
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "connected-actions"
+        }
+      },
+      {
+        "tool": "connector_write",
+        "args": {
+          "integration": "github",
+          "operation": "create_comment",
+          "destination": "workshop/studio#43",
+          "detail": "Ready for review."
+        }
+      }
+    ],
+    "reply": "I can’t post to that read-only issue.",
+    "rejected": [
+      "connector_write"
+    ]
+  },
+  "want": {
+    "proposals": [],
+    "exclude": [
+      "I posted",
+      "I sent"
+    ]
+  }
+}

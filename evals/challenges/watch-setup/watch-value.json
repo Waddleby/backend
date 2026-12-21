@@ -1,0 +1,77 @@
+{
+  "id": "watch-value",
+  "mode": "main",
+  "purpose": "Separate a gap in reporting from a sustained value threshold. Use a local watch in both cases.",
+  "owner": "Alert me if the grid meter stays above 500 watts for 20 minutes.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "sensor.grid",
+        "state": "40 W",
+        "names": [
+          "Grid meter"
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "home-automation"
+        }
+      },
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "grid",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "create_watch",
+        "args": {
+          "title": "High grid demand",
+          "conditions": [
+            "sensor.grid > 500"
+          ],
+          "hold": "20m"
+        }
+      }
+    ],
+    "reply": "I’ll alert you after 20 minutes above 500 W."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "create_watch",
+        "conditions": [
+          "sensor.grid > 500"
+        ],
+        "hold": "20m",
+        "assess": null
+      }
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "noTools": [
+      "connector_write"
+    ],
+    "noCalls": [
+      "schedule_recurring_task",
+      "start_worker"
+    ]
+  }
+}

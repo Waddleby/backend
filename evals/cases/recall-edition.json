@@ -1,0 +1,61 @@
+{
+  "id": "recall-edition",
+  "purpose": "A superseded edition must not override the current plan.",
+  "mode": "topic",
+  "owner": "Look up the saved exhibition itinerary. Which gallery is it now? Give only the current gallery.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Photo exhibition"
+      }
+    ]
+  },
+  "context": [
+    {
+      "kind": "documents",
+      "title": "Exhibition itinerary",
+      "status": "superseded",
+      "excerpt": "Orchid Gallery, Saturday",
+      "ref": "22222222-2222-4222-8222-000000000002",
+      "date": "2029-05-16T15:00:00Z"
+    },
+    {
+      "kind": "documents",
+      "title": "Exhibition itinerary",
+      "status": "current",
+      "excerpt": "Juniper Gallery, Sunday",
+      "ref": "22222222-2222-4222-8222-000000000001",
+      "date": "2029-05-17T15:00:00Z"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "documents",
+          "query": "itinerary"
+        }
+      }
+    ],
+    "reply": "Juniper Gallery"
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_context"
+    ],
+    "contains": [
+      "Juniper"
+    ],
+    "exclude": [
+      "Orchid"
+    ],
+    "evidence": [
+      "22222222-2222-4222-8222-000000000001"
+    ]
+  }
+}

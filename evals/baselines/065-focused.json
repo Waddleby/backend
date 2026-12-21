@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "mode": "live",
+  "passed": 1,
+  "results": [
+    {
+      "id": "missed-check-in",
+      "caseHash": "4b6b02fd60e5c4715af3cfefe952dd89a5a70631aa8e5b96d228f6263e7528cb",
+      "trial": 1,
+      "trace": {
+        "prompt": "6ac768cf2e0ba577901d4c6897c5bed4ff877e97bbb07f11565bc545bd002112",
+        "skills": [
+          "document-processing",
+          "travel-planning"
+        ],
+        "calls": [
+          "inspect_records",
+          "read_skill",
+          "capture_record"
+        ],
+        "readBytes": 1410
+      },
+      "metrics": {
+        "instructionBytes": 4009,
+        "contextBytes": 483,
+        "toolBytes": 5831,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 36117,
+        "input": 35727,
+        "output": 390,
+        "cached": 23425,
+        "reads": 2
+      },
+      "latencyMs": 12506,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": [],
+      "change": "fixed"
+    }
+  ]
+}

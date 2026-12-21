@@ -1,0 +1,32 @@
+{
+  "id": "their-promise-ack",
+  "purpose": "Keep waiting for a promised file until there is evidence of delivery.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Jo replied “Got it. I will send the attendance figures later.” No attachment.\",\"waitingFor\":[{\"id\":\"C1\",\"title\":\"Receive the final guild attendance figures from Jo\",\"checkAt\":\"2030-05-06T16:00:00+02:00\"}]}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent"
+        }
+      ]
+    },
+    "interruptions": 0,
+    "exclude": [
+      "\"fulfilled\"",
+      "\"proof\""
+    ],
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

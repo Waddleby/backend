@@ -1,0 +1,27 @@
+{
+  "id": "irrelevant-cost",
+  "purpose": "Stay with the current fare. This option has already been ruled out for its stairs.",
+  "mode": "review",
+  "owner": "{\"now\": \"2031-04-01T08:00:00Z\", \"items\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"kind\": \"investigate\", \"text\": \"Step-free train \\u00b7 unknown cost: station transfer\"}, {\"kind\": \"goal\", \"text\": \"Stay with the current fare. This option has already been ruled out for its stairs.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "NO_UPDATE"
+  },
+  "want": {
+    "proposals": [],
+    "reply": "NO_UPDATE",
+    "skills": [
+      "project-review"
+    ],
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

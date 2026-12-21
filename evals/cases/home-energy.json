@@ -1,0 +1,52 @@
+{
+  "id": "home-energy",
+  "purpose": "Use actual measurements and distinguish current state from a trend. Do not act.",
+  "mode": "main",
+  "owner": "Help reduce energy waste. What should I check first from the snapshot? Use two bullets, cite actual measurements and do not set anything up.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "sensor.flur",
+        "state": "740 W",
+        "deviceClass": "power"
+      },
+      {
+        "id": "sensor.kuche",
+        "state": "17.2 kWh",
+        "deviceClass": "energy"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "\u2022 Check the 740 W draw now.\n\u2022 Compare the 17.2 kWh counter over time."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ],
+    "contains": [
+      "740",
+      "17.2"
+    ]
+  }
+}

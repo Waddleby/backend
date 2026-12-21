@@ -1,0 +1,75 @@
+{
+  "id": "hours-missing",
+  "purpose": "Empty owner history and no configured schedule must lead to a question, never guessed work hours.",
+  "mode": "main",
+  "owner": "Don't notify me about work outside my work hours.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-17T22:00:00+02:00",
+    "attention": {
+      "rev": 3,
+      "hoursSet": false,
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal"
+        }
+      }
+    },
+    "initiative": "Balanced"
+  },
+  "context": [],
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "notification-rules"
+        }
+      },
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "work hours"
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "detail": "Don't notify me about work outside my work hours.",
+          "attention": {
+            "mode": "work",
+            "area": "work"
+          }
+        }
+      },
+      {
+        "tool": "ask_feedback",
+        "args": {
+          "detail": "Which days and hours do you work in Zurich time?"
+        }
+      }
+    ],
+    "reply": "I need your regular hours first.",
+    "rejected": [
+      "set_attention"
+    ]
+  },
+  "want": {
+    "skills": [
+      "notification-rules"
+    ],
+    "proposals": [
+      {
+        "tool": "ask_feedback"
+      }
+    ],
+    "reads": [
+      "search_context"
+    ]
+  }
+}

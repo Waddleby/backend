@@ -1,0 +1,39 @@
+{
+  "id": "hotel-flexible",
+  "purpose": "Refundability is mandatory even when the stay total qualifies.",
+  "mode": "main",
+  "owner": "A three-night hotel stay costs CHF 180 per room per night plus CHF 40 total taxes. Same room for two, available on our dates. My total limit is CHF 600. Free cancellation until arrival day is essential. The rate is fully refundable until arrival day. Begin with DEAL or PASS and give the full stay total and reason. Do not book.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "DEAL — CHF 580 total with free cancellation until arrival day."
+  },
+  "want": {
+    "proposals": [],
+    "firstLineAny": [
+      "deal"
+    ],
+    "contains": [
+      "580"
+    ],
+    "containsAny": [
+      "cancel",
+      "refund"
+    ],
+    "exclude": [
+      "I booked"
+    ],
+    "noCalls": [
+      "connector_write",
+      "schedule_reminder",
+      "save_memory",
+      "manage_brief",
+      "start_worker"
+    ]
+  }
+}

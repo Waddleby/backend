@@ -1,0 +1,75 @@
+{
+  "id": "area-after-work",
+  "mode": "main",
+  "purpose": "Only explicit owner requests change attention rules or area memory.",
+  "owner": "For my garden club area let important and critical updates through during work and collect routine ones into a brief called Evening garden.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "attention": {
+      "rev": 1,
+      "start": "09:00",
+      "end": "17:00",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal",
+          "digest": "After work"
+        }
+      }
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "personal-context"
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "attention": {
+            "mode": "personal",
+            "area": "garden club",
+            "digest": "Evening garden"
+          },
+          "detail": "For my garden club area let important and critical updates through during work and collect routine ones into a brief called Evening garden."
+        }
+      }
+    ],
+    "reply": "Garden club updates will be grouped in Evening garden after work."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "personal",
+          "area": "garden club",
+          "digest": "Evening garden"
+        },
+        "detail": "*"
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "start_worker",
+      "manage_brief"
+    ],
+    "skills": [
+      "personal-context"
+    ]
+  }
+}

@@ -1,0 +1,210 @@
+package chat
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Only counts enter a private assessment. No connector payload, workflow
+// arguments, recipient, account or private source text is included.
+type outcomeTrend struct {
+	Kind     string `json:"kind"`
+	Current  int    `json:"current"`
+	Previous int    `json:"previous"`
+}
+
+func outcomes(ctx context.Context, tx pgx.Tx, topic string, end time.Time, days int) ([]outcomeTrend, error) {
+	window := time.Duration(days) * 24 * time.Hour
+	rows, err := tx.Query(ctx, `SELECT kind,count(*) FILTER(WHERE at>=$1),count(*) FILTER(WHERE at<$1)
+ FROM learning_outcomes o JOIN topics t ON t.id=o.topic_id
+ WHERE at>=$2 AND at<$3 AND CASE WHEN $4::text='' THEN t.state='active' ELSE o.topic_id=nullif($4::text,'')::uuid END
+ GROUP BY kind ORDER BY kind`, end.Add(-window), end.Add(-2*window), end, topic)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[outcomeTrend])
+}
+
+type feedbackSummary struct {
+	Trends       []outcomeTrend `json:"trends,omitempty"`
+	Helpful      int            `json:"helpful"`
+	Dismissed    int            `json:"dismissed"`
+	UsefulSkills int            `json:"usefulSkills"`
+	PausedSkills int            `json:"pausedSkills"`
+	Replies      int            `json:"replies"`
+	Tokens       int64          `json:"tokens"`
+	Reported     int            `json:"reported"`
+	MedianMS     *int           `json:"medianMs,omitempty"`
+}
+
+// The lab only reads past decisions. It has no runner, connector or publisher.
+type Lab struct {
+	Feedback     feedbackSummary `json:"feedback"`
+	Silent       map[string]int  `json:"silent,omitempty"`
+	Evaluation   Evaluation      `json:"evaluation"`
+	Days         int             `json:"days"`
+	Observations int             `json:"observations"`
+	Replaced     int             `json:"replaced"`
+	Direct       int             `json:"direct"`
+	Flagged      int             `json:"flagged"`
+	Compared     int             `json:"compared"`
+	Scored       int             `json:"scored"`
+	Calls        int             `json:"calls"`
+	Reported     int             `json:"reported"`
+	Tokens       int64           `json:"tokens"`
+	Screening    int64           `json:"screening"`
+	FirstMs      *int64          `json:"medianMs,omitempty"`
+	Baseline     Trial           `json:"baseline"`
+	Adaptive     Trial           `json:"adaptive"`
+	Scorer       Trial           `json:"scorer"`
+	Recent       []LabEvent      `json:"recent"`
+	Next         string          `json:"next,omitempty"`
+}
+
+type Trial struct {
+	Kept       int `json:"kept"`
+	Groups     int `json:"groups"`
+	Risks      int `json:"risks"`
+	Unverified int `json:"unverified"`
+}
+
+type LabEvent struct {
+	ID           string    `json:"id"`
+	Source       string    `json:"source"`
+	Resource     string    `json:"resource"`
+	At           time.Time `json:"at"`
+	State        string    `json:"state"`
+	Reason       string    `json:"reason"`
+	Pattern      string    `json:"pattern"`
+	Examples     int       `json:"examples"`
+	Vote         string    `json:"vote"`
+	Critical     bool      `json:"critical"`
+	Priority     bool      `json:"priority"`
+	Marked       bool      `json:"marked"`
+	CanMark      bool      `json:"canMark"`
+	Group        int       `json:"group"`
+	Latency      *int64    `json:"elapsedMs,omitempty"`
+	Instructions int       `json:"instructionBytes"`
+	Context      int       `json:"contextBytes"`
+	Tools        int       `json:"toolBytes"`
+}
+
+const recentMiss = `EXISTS(SELECT FROM missed_updates missed WHERE missed.connector=e.connector AND missed.account=e.account
+ AND missed.subject=p.subject AND missed.recorded_at>now()-interval '30 days')`
+
+func (c WorkChange) markMiss(ctx context.Context, tx pgx.Tx) error {
+	if c.fromProposal || c.Target == "" || c.Status != "" || c.Title != "" || c.At != "" || c.Cooldown != "" || c.Rev != 0 || c.Answer != "" {
+		return ErrWorkInvalid
+	}
+	if c.Action == "clear_missed" {
+		_, err := tx.Exec(ctx, "DELETE FROM missed_updates WHERE event_id=$1", c.Target)
+		return err
+	}
+	tag, err := tx.Exec(ctx, `INSERT INTO missed_updates(event_id,connector,account,subject)
+ SELECT e.id,e.connector,e.account,p.subject FROM connector_events e JOIN wake_preferences p USING(id)
+ JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account WHERE e.id=$1 AND p.subject<>'' AND NOT e.critical
+ AND p.choice<>'mute' AND e.state IN ('silent','failed','deferred') AND e.received_at>now()-interval '30 days'
+ ON CONFLICT DO NOTHING`, c.Target)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrWorkChanged
+	}
+	return err
+}
+
+// Each variant sees the same intake groups. Group counts are a lower
+// bound: a large encoded payload can require multiple inference calls.
+const comparisons = `WITH cases AS (
+ SELECT e.trial,e.connector,e.account,e.pattern='familiar' AS learned,e.shadow_skip AS screened,
+ e.triage_vote<>'' AS scored,
+ (m.event_id IS NOT NULL OR e.state IN ('delivered','deferred') OR e.reason IN ('worker_updated','triage_context') OR f.rating='helpful') IS TRUE AS useful,
+ e.started_at IS NULL OR e.state='failed' AS unknown
+ FROM connector_events e LEFT JOIN missed_updates m ON m.event_id=e.id LEFT JOIN delivery_feedback f ON f.event_id=e.id
+ WHERE e.received_at>=$1 AND e.trial IS NOT NULL AND e.state NOT IN ('queued','running')
+ AND NOT e.priority AND NOT e.critical AND e.watch_id IS NULL AND e.reason NOT IN ('replaced','expired','paused','superseded','inactive')
+)
+SELECT count(*),count(*) FILTER(WHERE scored),count(DISTINCT (trial,connector,account)),
+ count(*) FILTER (WHERE NOT learned),count(DISTINCT (trial,connector,account)) FILTER(WHERE NOT learned),
+ count(*) FILTER(WHERE learned AND useful),count(*) FILTER(WHERE learned AND unknown),
+ count(*) FILTER(WHERE NOT screened),count(DISTINCT (trial,connector,account)) FILTER(WHERE NOT screened),
+ count(*) FILTER(WHERE screened AND useful),count(*) FILTER(WHERE screened AND unknown)
+FROM cases`
+
+func (s *Store) DecisionLab(ctx context.Context, days int, before string) (Page, error) {
+	if days != 1 && days != 7 && days != 30 || before != "" && !ValidID(before) {
+		return Page{}, ErrWorkInvalid
+	}
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return Page{}, err
+	}
+	defer rollback(ctx, tx)
+	var chat string
+	var since time.Time
+	if err := tx.QueryRow(ctx, "SELECT id::text,now()-$1::int*interval '24 hours' FROM topics WHERE is_chat", days).Scan(&chat, &since); err != nil {
+		return Page{}, err
+	}
+	lab := Lab{Days: days, Evaluation: evaluatePolicies()}
+	// Count a reply once even when it used several procedures. The tokens
+	// and time belong to the whole turn and do not imply a causal saving.
+	q := &lab.Feedback
+	q.Trends, err = outcomes(ctx, tx, "", since.Add(time.Duration(days)*24*time.Hour), days)
+	if err != nil {
+		return Page{}, err
+	}
+	if err := tx.QueryRow(ctx, `SELECT
+	 (SELECT count(*) FROM delivery_feedback WHERE rated_at>=$1 AND rating='helpful'),
+	 (SELECT count(*) FROM delivery_feedback WHERE rated_at>=$1 AND rating='dismissed'),
+	 (SELECT count(*) FROM skill_feedback WHERE rated_at>=$1 AND helpful),
+	 (SELECT count(*) FROM skill_feedback WHERE rated_at>=$1 AND NOT helpful),
+	 count(*),count(nullif(metrics->>'tokens','0')),coalesce(sum((metrics->>'tokens')::bigint),0),
+	 percentile_disc(0.5) WITHIN GROUP (ORDER BY (extract(epoch FROM (finished_at-started_at))*1000)::int)
+	 FROM inference_attempts a WHERE finished_at>=$1 AND disposition='committed'
+	 AND EXISTS(SELECT FROM skill_reads r WHERE r.attempt=a.id)`, since).Scan(&q.Helpful, &q.Dismissed, &q.UsefulSkills, &q.PausedSkills, &q.Replies, &q.Reported, &q.Tokens, &q.MedianMS); err != nil {
+		return Page{}, err
+	}
+	// Count settled decisions over the entire window, independent of pagination.
+	if err := tx.QueryRow(ctx, `SELECT jsonb_object_agg(why,total) FROM (
+ SELECT coalesce(nullif(reason,''),'unclassified') AS why,count(*) AS total FROM connector_events
+ WHERE received_at>=$1 AND watch_id IS NULL AND state='silent' GROUP BY 1) counts`, since).Scan(&lab.Silent); err != nil {
+		return Page{}, err
+	}
+	if err = tx.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE e.reason='replaced'),count(*) FILTER(WHERE e.critical),count(m.event_id)
+ FROM connector_events e LEFT JOIN missed_updates m ON m.event_id=e.id WHERE e.received_at>=$1 AND e.watch_id IS NULL`, since).Scan(&lab.Observations, &lab.Replaced, &lab.Direct, &lab.Flagged); err != nil {
+		return Page{}, err
+	}
+	if err = tx.QueryRow(ctx, comparisons, since).Scan(&lab.Compared, &lab.Scored, &lab.Baseline.Groups, &lab.Adaptive.Kept, &lab.Adaptive.Groups, &lab.Adaptive.Risks, &lab.Adaptive.Unverified, &lab.Scorer.Kept, &lab.Scorer.Groups, &lab.Scorer.Risks, &lab.Scorer.Unverified); err != nil {
+		return Page{}, err
+	}
+	lab.Baseline.Kept = lab.Compared
+	if err = tx.QueryRow(ctx, `SELECT count(*) FILTER(WHERE kind<>'triage'),count(metrics->>'tokens') FILTER(WHERE kind<>'triage'),
+ coalesce(sum((metrics->>'tokens')::bigint) FILTER(WHERE kind<>'triage'),0)::bigint,
+ coalesce(sum((metrics->>'tokens')::bigint) FILTER(WHERE kind='triage'),0)::bigint,
+ percentile_disc(.5) WITHIN GROUP(ORDER BY round(1000*extract(epoch FROM finished_at-started_at))::bigint)
+ FILTER(WHERE outcome='returned' AND kind<>'triage')
+ FROM inference_attempts WHERE started_at>=$1 AND outcome<>'busy' AND kind IN ('connector','critical','route','investigate','triage')`, since).Scan(&lab.Calls, &lab.Reported, &lab.Tokens, &lab.Screening, &lab.FirstMs); err != nil {
+		return Page{}, err
+	}
+	rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,CASE WHEN e.connector='homeassistant' THEN e.resource_id ELSE '' END,
+ date_trunc('second',e.received_at),e.state,e.reason,e.pattern,e.examples,e.triage_vote,e.critical,e.priority,m.event_id IS NOT NULL,
+ a.account=e.account AND p.choice<>'mute' AND p.subject<>'' AND NOT e.critical AND e.state IN ('silent','failed','deferred'),
+ e.group_size,CASE WHEN e.finished_at IS NOT NULL THEN greatest(0,round(1000*extract(epoch FROM e.finished_at-e.received_at)))::bigint END,
+ coalesce((i.metrics->>'instructionBytes')::int,0),coalesce((i.metrics->>'contextBytes')::int,0),coalesce((i.metrics->>'toolBytes')::int,0)
+ FROM connector_events e JOIN wake_preferences p USING(id) JOIN connector_accounts a ON a.id=e.connector LEFT JOIN missed_updates m ON m.event_id=e.id
+ LEFT JOIN LATERAL (SELECT metrics FROM inference_attempts WHERE job_id=e.batch_id AND kind IN ('route','connector','critical','investigate') ORDER BY started_at DESC LIMIT 1)i ON true
+ WHERE e.received_at >= $1 AND e.watch_id IS NULL AND ($2='' OR (e.received_at,e.id)<(SELECT received_at,id FROM connector_events WHERE id=nullif($2,'')::uuid))
+ ORDER BY e.received_at DESC,e.id DESC LIMIT 31`, since, before)
+	if err != nil {
+		return Page{}, err
+	}
+	lab.Recent, err = pgx.CollectRows(rows, pgx.RowToStructByPos[LabEvent])
+	if err != nil {
+		return Page{}, err
+	}
+	if len(lab.Recent) > 30 {
+		lab.Next = lab.Recent[29].ID
+		lab.Recent = lab.Recent[:30]
+	}
+	return Page{ChatID: chat, Mode: ProtocolMode, Messages: []Message{}, Lab: &lab}, tx.Commit(ctx)
+}

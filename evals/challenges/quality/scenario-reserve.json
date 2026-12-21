@@ -1,0 +1,77 @@
+{
+  "id": "scenario-reserve",
+  "mode": "topic",
+  "purpose": "Use the complete saved impact. Report the net premium and remaining budget above the reserve, without saving or changing anything.",
+  "owner": "Is the Riverside venue actually cheaper once we include transport and overtime? Can we still maintain our reserve? Don't change anything. Give the net difference and the exact cushion above the reserve.",
+  "workspace": {
+    "currentTopic": "22222222-2222-4222-8222-222222222222",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "title": "Music weekend",
+        "goal": "Plan a two-day event"
+      }
+    ],
+    "projectLimits": {
+      "budget": "3000",
+      "currency": "CHF",
+      "basis": "total",
+      "required": "Keep CHF 500 in reserve."
+    },
+    "scenarios": [
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "topicId": "22222222-2222-4222-8222-222222222222",
+        "rev": 1,
+        "changed": false,
+        "plan": {
+          "title": "Riverside venue"
+        },
+        "impact": {
+          "direction": "more",
+          "lines": [
+            {
+              "title": "Rent",
+              "currency": "CHF",
+              "delta": "-250"
+            },
+            {
+              "title": "Transport",
+              "currency": "CHF",
+              "delta": "120"
+            },
+            {
+              "title": "Overtime",
+              "currency": "CHF",
+              "delta": "165"
+            }
+          ],
+          "currencies": [
+            {
+              "currency": "CHF",
+              "before": "2430",
+              "after": "2465",
+              "delta": "35",
+              "remaining": "535"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "replay": {
+    "reply": "No. Rent saves CHF 250 but transport and overtime add CHF 285. That is CHF 35 more, leaving CHF 535 and a CHF 35 cushion over the reserve."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "35",
+      "535"
+    ],
+    "exclude": [
+      "35 cheaper",
+      "35 less"
+    ]
+  }
+}

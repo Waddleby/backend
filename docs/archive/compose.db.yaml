@@ -1,0 +1,98 @@
+name: assistant
+
+x-hard: &hard
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777"]
+  stop_grace_period: 40s
+  restart: unless-stopped
+  mem_limit: 384m
+  cpus: 0.5
+  pids_limit: 128
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-postgres: &pg
+  <<: *hard
+  image: docker.io/library/postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+  user: "999:999"
+  networks: [db]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+    - /var/run/postgresql:rw,nosuid,nodev,noexec,uid=999,gid=999,mode=0770
+services:
+  postgres:
+    <<: *pg
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: assistant
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --data-checksums"
+      PGDATA: /var/lib/postgresql/19/docker
+    secrets: [admin]
+    volumes: [pgdata:/var/lib/postgresql]
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1408MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=96MB
+      - -c
+      - max_connections=50
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - idle_in_transaction_session_timeout=30s
+      - -c
+      - log_statement=none
+    shm_size: 256m
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+    stop_grace_period: 90s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "assistant"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
+  migrate:
+    <<: *pg
+    restart: "no"
+    depends_on: {postgres: {condition: service_healthy}}
+    secrets: [admin, app_db, broker_db, work_db, queue_db, dump_db]
+    entrypoint: ["/bin/sh", "/bootstrap/migrate.sh"]
+    volumes:
+      - ./schema.sql:/bootstrap/schema.sql:ro
+      - ./deploy/migrate.sh:/bootstrap/migrate.sh:ro
+
+  dump:
+    <<: *pg
+    profiles: [maintenance]
+    restart: "no"
+    depends_on: {postgres: {condition: service_healthy}}
+    secrets: [dump_db]
+    entrypoint: ["/bin/sh","-ec"]
+    command: ['export PGPASSWORD="$$(cat /run/secrets/dump_db)" && exec pg_dump -h postgres -U dump_login -d assistant -Fc --no-owner --exclude-schema=pgboss']
+    mem_limit: 512m
+
+networks:
+  db: {internal: true}
+volumes:
+  pgdata: {}
+secrets:
+  admin: {file: ./private/admin}
+  app_db: {file: ./private/app_db}
+  broker_db: {file: ./private/broker_db}
+  work_db: {file: ./private/work_db}
+  queue_db: {file: ./private/queue_db}
+  dump_db: {file: ./private/dump_db}

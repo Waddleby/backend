@@ -1,0 +1,531 @@
+// Package chat manages the single owner's permanent text conversation.
+// Membership is explicit: demo records and voice transcripts never enter the feed.
+package chat
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"slices"
+	"sync/atomic"
+	"time"
+
+	"waddleby.local/waddleby/telemetry"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/content"
+	"waddleby.local/waddleby/migrations"
+	"waddleby.local/waddleby/turn"
+)
+
+type Store struct {
+	Metrics        *telemetry.Metrics
+	DiscardReview  func(string)
+	Approvals      func() []ToolApproval
+	LinkedApps     func() (*AppCatalog, error)
+	Gateway        turn.Gateway
+	nextCollection atomic.Int64
+	bookings       string
+	triage         TriageConfig
+	pushEnabled    bool
+	db             *pgxpool.Pool
+	schedule       SchedulePolicy
+	changes        changes
+}
+
+func NewStore(db *pgxpool.Pool, policy SchedulePolicy, notify func()) *Store {
+	return &Store{db: db, schedule: policy, changes: changes{signal: notify}}
+}
+
+// Watch must be called before the corresponding database read.
+func (s *Store) Watch() <-chan struct{} { return s.changes.watch() }
+func (s *Store) Invalidate()            { s.changes.local() }
+
+func newID() string {
+	var b [16]byte
+	rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+type BriefLink struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+}
+type MessageAnchor struct {
+	ID      string `json:"id"`
+	Seq     int64  `json:"seq"`
+	Request bool   `json:"request,omitzero"`
+}
+
+type Message struct {
+	Call              *CallInfo                `json:"call,omitempty"`
+	MemoriesSaved     int                      `json:"memoriesSaved,omitzero"`
+	MemoriesSuggested int                      `json:"memoriesSuggested,omitzero"`
+	Brief             *MessageBrief            `json:"brief,omitempty"`
+	Panel             *agenttools.Panel        `json:"panel,omitempty"`
+	Quote             *Quote                   `json:"quote,omitempty"`
+	SteeredInto       string                   `json:"steeredInto,omitempty"`
+	Destinations      map[string]MessageAnchor `json:"destinations,omitempty"`
+	ForwardedFrom     *MessageAnchor           `json:"forwardedFrom,omitempty"`
+	Sources           bool                     `json:"hasSources,omitzero"`
+	Rev               int64                    `json:"rev"`
+	CanRetry          bool                     `json:"canRetry,omitzero"`
+	Retrying          bool                     `json:"retrying,omitzero"`
+	Records           []RecordLink             `json:"records,omitempty"`
+	File              *ChatFile                `json:"file,omitempty"`
+	Documents         []Document               `json:"documents,omitempty"`
+	BriefLinks        []BriefLink              `json:"briefLinks,omitempty"`
+	FromMainChat      bool                     `json:"fromMainChat,omitzero"`
+	Requests          []Request                `json:"requests,omitempty"`
+	ScheduleLinks     []ScheduleLink           `json:"scheduleLinks,omitempty"`
+	TopicLinks        []string                 `json:"topicLinks,omitempty"`
+	TopicID           string                   `json:"topicId,omitempty"`
+	ID                string                   `json:"id"`
+	Seq               int64                    `json:"seq"`
+	Author            string                   `json:"author"`
+	Body              string                   `json:"body"`
+	CreatedAt         time.Time                `json:"createdAt"`
+	ReplyTo           *string                  `json:"replyTo,omitempty"`
+	State             *string                  `json:"state,omitempty"`
+}
+
+// ProtocolMode is the fixed v1 handshake value used by existing clients
+// and optimistic concurrency tags. It is no longer a deployment choice.
+const ProtocolMode = "codex"
+
+// ReplyChange is a revision of a previously delivered owner message.
+// The content and attachment never have to cross the wire a second time.
+type ReplyChange struct {
+	Call        *CallInfo `json:"call,omitempty"`
+	SteeredInto string    `json:"steeredInto,omitempty"`
+	ID          string    `json:"id"`
+	Seq         int64     `json:"seq"`
+	Rev         int64     `json:"rev"`
+	State       string    `json:"state"`
+	CanRetry    bool      `json:"canRetry,omitzero"`
+	Retrying    bool      `json:"retrying,omitzero"`
+}
+
+// ClientCapabilities describes wire support. It never grants permission or
+// implies that a provider is connected. Each request still carries its kind.
+type ClientCapabilities struct {
+	Features        []string       `json:"features,omitempty"`
+	Contract        string         `json:"contract"`
+	Presentations   map[string]int `json:"presentations"`
+	FeedbackModes   []string       `json:"feedbackModes"`
+	DecisionActions []string       `json:"decisionActions"`
+}
+
+type Page struct {
+	AppPreview   string              `json:"appPreview,omitempty"`
+	Approvals    []ToolApproval      `json:"approvals,omitzero"`
+	Apps         *AppCatalog         `json:"apps,omitempty"`
+	Trace        *MessageTrace       `json:"trace,omitempty"`
+	Capabilities *ClientCapabilities `json:"capabilities,omitempty"`
+	ReviewParts  []ReviewPart        `json:"reviewParts,omitempty"`
+	Today        *DayPlan            `json:"today,omitempty"`
+	ReplyChanges []ReplyChange       `json:"replyChanges,omitzero"`
+	Evidence     *Evidence           `json:"evidence,omitempty"`
+	Records      *RecordList         `json:"records,omitempty"`
+	Lab          *Lab                `json:"lab,omitempty"`
+	Usage        *Usage              `json:"usage,omitempty"`
+	Part         *FilePart           `json:"part,omitempty"`
+	Decisions    *Decisions          `json:"decisions,omitempty"`
+	Document     *Document           `json:"document,omitempty"`
+	PushEnabled  bool                `json:"pushEnabled,omitempty"`
+	Activity     *Activity           `json:"activity,omitempty"`
+	Workspace    *Workspace          `json:"workspace,omitempty"`
+	TopicMemory  *MemorySnapshot     `json:"topicMemory,omitempty"`
+	Memory       *MemorySnapshot     `json:"memory,omitempty"`
+	ChatID       string              `json:"chatId"`
+	Messages     []Message           `json:"messages"`
+	More         bool                `json:"more"`
+	Mode         string              `json:"mode"`
+}
+
+type Command struct {
+	VoiceRequest  bool      `json:"voiceRequest,omitzero"`
+	QuoteID       string    `json:"quoteId,omitempty"`
+	CorrectionFor string    `json:"correctionFor,omitempty"`
+	File          *FileSpec `json:"file,omitempty"`
+	TopicID       string    `json:"topicId,omitempty"`
+	CommandID     string    `json:"commandId"`
+	Body          string    `json:"body"`
+}
+
+func (p Page) Tag() string { return fmt.Sprintf(`"%s:%s"`, p.ChatID, p.Mode) }
+
+var ErrChanged = errors.New("chat identity or mode changed")
+var ErrConflict = errors.New("command ID already used")
+
+func (s *Store) Ready(ctx context.Context) error {
+	var ok bool
+	err := s.db.QueryRow(ctx, `SELECT current_user IN ('chat_login','runtime_login')
+        AND (SELECT count(*) FROM schema_versions WHERE version BETWEEN 1 AND $1 AND checksum IS NOT NULL)=$1
+        AND (SELECT max(version) FROM schema_versions)=$1 AND $1>0
+        AND EXISTS (SELECT FROM chat_memory m JOIN topics t ON t.id=m.chat_id WHERE t.is_chat)
+        AND (SELECT count(*) FROM topics WHERE is_chat)=1
+        AND EXISTS (SELECT FROM sync_clock)
+        AND has_table_privilege('chat_entries','INSERT')`, migrations.Version).Scan(&ok)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("chat database not ready")
+	}
+	return nil
+}
+
+// Reuse the original owner input only while it is still the latest request.
+// A later answer, task, or correction must never be overtaken by an old retry.
+const retryableReply = `m.author='owner' AND e.state='failed' AND t.state='active'
+    AND NOT e.memory_command AND e.steered_into IS NULL
+    AND NOT EXISTS (SELECT FROM messages WHERE reply_to=m.id)
+    AND NOT EXISTS (SELECT FROM chat_entries n JOIN messages newer ON newer.id=n.message_id
+        WHERE n.conversation=m.topic_id AND n.seq>e.seq AND (newer.author='owner' OR n.state IS NOT NULL))
+    AND NOT EXISTS (SELECT FROM chat_requests WHERE topic_id=m.topic_id AND response_seq>e.seq)`
+
+const messageBase = `SELECT ` + callProjection + `,e.memories_saved,e.memories_suggested,coalesce(e.steered_into::text,''),m.id::text, e.seq, m.author, m.body, m.rev,
+       CASE WHEN e.state='failed' THEN ` + retryableReply + ` ELSE false END,
+       e.retried AND coalesce(e.state IN ('queued','running'),false),
+       date_trunc('second',m.created_at),m.reply_to::text,CASE WHEN m.author='owner' THEN e.state END,CASE WHEN t.is_chat THEN '' ELSE m.topic_id::text END,
+       ARRAY(SELECT l.topic_id::text FROM chat_topic_links l JOIN topics dest ON dest.id=l.topic_id
+             WHERE l.message_id=m.id AND dest.in_workspace ORDER BY l.topic_id),
+       ` + recordLinks + `,
+       ` + scheduleLinks + `,
+       (SELECT jsonb_agg(` + documentInfo + ` ORDER BY d.id) FROM chat_documents d WHERE d.message_id=m.id OR d.id IN (SELECT document_id FROM document_history WHERE message_id=m.id)),
+       (SELECT jsonb_agg(jsonb_build_object('id',source_id,'kind',kind) ORDER BY kind,source_id) FROM brief_sources WHERE message_id=m.id),
+       (SELECT jsonb_agg(` + requestCard + ` ORDER BY r.created_at,r.id)
+        FROM chat_requests r WHERE r.message_id=m.id),
+       (SELECT ` + fileInfo + ` FROM chat_files f WHERE f.id=m.id),
+       EXISTS(SELECT FROM steering_notes n WHERE n.note_id=m.id),
+       (SELECT jsonb_object_agg(l.topic_id,jsonb_build_object('id',d.id,'seq',de.seq,'request',d.author='owner'))
+        FROM chat_topic_links l JOIN messages d ON d.id=l.destination_id AND d.topic_id=l.topic_id
+        JOIN chat_entries de ON de.message_id=d.id JOIN topics dest ON dest.id=l.topic_id
+        WHERE l.message_id=m.id AND dest.in_workspace AND d.erased_at IS NULL AND d.author IN ('owner','assistant')),
+       (SELECT jsonb_build_object('id',src.id,'seq',se.seq)
+        FROM chat_topic_links l JOIN messages src ON src.id=l.message_id JOIN topics orig ON orig.id=src.topic_id
+        JOIN chat_entries se ON se.message_id=src.id
+        WHERE l.destination_id=m.id AND l.topic_id=m.topic_id AND orig.is_chat AND src.erased_at IS NULL
+        ORDER BY se.seq LIMIT 1),
+       ` + hasSources + `,` + quoteInfo + `, (SELECT panel FROM chat_panels WHERE message_id=m.id), (SELECT content FROM chat_briefs WHERE message_id=m.id)
+       FROM chat_entries e JOIN messages m ON m.id=e.message_id
+       JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
+       AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id) AND NOT EXISTS (SELECT FROM chat_requests WHERE legacy_turn_id=m.id)`
+
+const readMessages = messageBase + " AND m.topic_id=$1"
+
+func scanMessage(row pgx.Row) (Message, error) {
+	var m Message
+	err := row.Scan(&m.Call, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief)
+	m.CreatedAt = m.CreatedAt.UTC()
+	return m, err
+}
+
+type Window struct {
+	Scope     string
+	Workspace bool
+	Limit     int
+	Cursor    int64
+	Forward   bool
+}
+
+func (s *Store) History(ctx context.Context, w Window) (Page, error) {
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return Page{}, err
+	}
+	defer rollback(ctx, tx)
+	p := Page{Mode: ProtocolMode, Messages: []Message{}, PushEnabled: s.pushEnabled}
+	err = tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID)
+	if err != nil {
+		return Page{}, err
+	}
+	order := " AND e.seq < $2 ORDER BY e.seq DESC LIMIT $3"
+	if w.Forward {
+		order = " AND e.seq > $2 ORDER BY e.seq LIMIT $3"
+	}
+	query := readMessages
+	topic := p.ChatID
+	if w.Workspace {
+		if w.Scope == "" {
+			query = messageBase + " AND (m.topic_id=$1 OR t.in_workspace)"
+		} else {
+			topic = w.Scope
+			query = readMessages + " AND (t.is_chat OR t.in_workspace)"
+		}
+	}
+	rows, err := tx.Query(ctx, query+order, topic, w.Cursor, w.Limit+1)
+	if err != nil {
+		return Page{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if len(p.Messages) == w.Limit {
+			p.More = true
+			break
+		}
+		m, err := scanMessage(rows)
+		if err != nil {
+			return Page{}, err
+		}
+		p.Messages = append(p.Messages, m)
+	}
+	if !w.Forward {
+		slices.Reverse(p.Messages)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return Page{}, err
+	}
+	if w.Workspace && w.Scope == "" {
+		// A non-nil list advertises incremental status updates, even when
+		// initially empty.
+		p.ReplyChanges = []ReplyChange{}
+		if w.Forward {
+			rows, err := tx.Query(ctx, `SELECT `+callProjection+`,coalesce(e.steered_into::text,''),m.id::text,e.seq,m.rev,e.state,
+                 CASE WHEN e.state='failed' THEN `+retryableReply+` ELSE false END,
+                 e.retried AND e.state IN ('queued','running')
+               FROM chat_entries e JOIN messages m ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
+               WHERE e.reply_seq>$1 AND e.seq<=$1 AND m.author='owner' AND (t.is_chat OR t.in_workspace)
+                 AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
+                 AND NOT EXISTS(SELECT FROM chat_requests WHERE legacy_turn_id=m.id)`, w.Cursor)
+			if err != nil {
+				return Page{}, err
+			}
+			p.ReplyChanges, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ReplyChange])
+			if err != nil {
+				return Page{}, err
+			}
+		}
+	}
+	if w.Workspace {
+		p.Capabilities = &ClientCapabilities{
+			Contract: "1.3.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "reviewControls", "decisionHistory", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+			Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1},
+			FeedbackModes:   []string{"text", "single", "multiple"},
+			DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
+		}
+		p.Workspace, err = readWorkspace(ctx, tx)
+		if err != nil {
+			return Page{}, err
+		}
+	}
+	p.Memory, err = readMemory(ctx, tx, p.ChatID)
+	if err == nil && topic != p.ChatID {
+		p.TopicMemory, err = readMemory(ctx, tx, topic)
+		if errors.Is(err, pgx.ErrNoRows) {
+			p.TopicMemory = nil
+			err = nil
+		}
+	}
+	if err != nil {
+		return Page{}, err
+	}
+	return p, tx.Commit(ctx)
+}
+
+// All writers take the sync clock before allocating a cursor. Sequence order
+// therefore matches commit order even when two devices submit concurrently.
+func lockClock(ctx context.Context, tx pgx.Tx) error {
+	var head int64
+	return tx.QueryRow(ctx, "SELECT head FROM sync_clock WHERE singleton FOR UPDATE").Scan(&head)
+}
+
+// CheckCall rejects stale pairings and inactive topics before starting a paid session.
+func (s *Store) CheckCall(ctx context.Context, main, topic string) (CallProfile, error) {
+	var name string
+	var valid bool
+	err := s.db.QueryRow(ctx, `SELECT identity_key, EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat AND state='active')
+ AND ($2::text='' OR EXISTS(SELECT FROM topics WHERE id=nullif($2,'')::uuid AND in_workspace AND codex_visible AND state='active')) FROM chat_automation`, main, topic).Scan(&name, &valid)
+	if err != nil {
+		return CallProfile{}, err
+	}
+	if !valid {
+		return CallProfile{}, ErrChanged
+	}
+	identity, err := readIdentity(name)
+	if err != nil {
+		return CallProfile{}, err
+	}
+	name = identity.Name
+	if name == "" {
+		name = "Pip"
+	}
+	profile := CallProfile{Name: name}
+	rows, err := s.db.Query(ctx, `SELECT content_key FROM memory_records
+   WHERE book=$1 AND origin='owner' AND category='communication' AND area='' AND NOT disputed AND expires_at IS NULL
+   ORDER BY observed_at,id`, main)
+	if err != nil {
+		return CallProfile{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var text string
+		if err := rows.Scan(&text); err != nil {
+			return CallProfile{}, err
+		}
+		if err := content.Memory.Load(&text); err != nil {
+			return CallProfile{}, err
+		}
+		profile.applyVoiceOptions(Note{Body: text, Origin: "owner", Category: "communication"})
+	}
+	return profile, rows.Err()
+}
+
+func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, error) {
+	p := Page{Mode: ProtocolMode}
+	if c.File != nil && c.File.Kind == "meeting" && (c.QuoteID != "" || !agenttools.Text(c.Body, 240) || currentOnly(c.Body)) {
+		return Page{}, ErrWorkInvalid
+	}
+	if c.VoiceRequest && (c.QuoteID != "" || c.File != nil) {
+		return Page{}, ErrWorkInvalid
+	}
+	if c.QuoteID != "" && !ValidID(c.QuoteID) || c.CorrectionFor != "" && (!ValidID(c.CorrectionFor) || c.QuoteID == "") {
+		return Page{}, ErrWorkInvalid
+	}
+	inserted := false
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lockClock(ctx, tx); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID); err != nil {
+			return err
+		}
+		if expected != "" && expected != p.Tag() {
+			return ErrChanged
+		}
+		topic := p.ChatID
+		if c.TopicID != "" {
+			if c.TopicID == p.ChatID {
+				return ErrWorkInvalid
+			}
+			topic = c.TopicID
+		}
+		m, err := scanMessage(tx.QueryRow(ctx, messageBase+" AND m.id=$1", c.CommandID))
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			if err := activeTopic(ctx, tx, topic); err != nil {
+				return err
+			}
+			inserted = true
+			state := "queued"
+			cmd, remember := parseMemoryCommand(c.Body)
+			if remember && c.File == nil && c.QuoteID == "" {
+				state = "completed"
+			}
+			m, err = appendMessage(ctx, tx, topic, c.CommandID, c.Body, &state, nil)
+			if err == nil && c.VoiceRequest {
+				_, err = tx.Exec(ctx, "UPDATE chat_entries SET voice_request=true WHERE message_id=$1", m.ID)
+			}
+			if err == nil && c.QuoteID != "" {
+				if err = c.recordQuote(ctx, tx, topic); err != nil {
+					return err
+				}
+				m, err = scanMessage(tx.QueryRow(ctx, readMessages+" AND m.id=$2", topic, c.CommandID))
+			}
+			if err == nil && c.File != nil {
+				m.File = &ChatFile{FileSpec: *c.File, ID: c.CommandID, Topic: topic, Rev: 1}
+				err = m.File.store(ctx, tx)
+			}
+			if err == nil && state == "completed" {
+				book := topic
+				dest := &p.TopicMemory
+				if topic == p.ChatID || cmd.global {
+					book = p.ChatID
+					dest = &p.Memory
+				}
+				*dest, err = cmd.commit(ctx, tx, book, topic, m.ID)
+			} else if err == nil && state == "queued" && currentOnly(c.Body) {
+				_, err = tx.Exec(ctx, "UPDATE chat_entries SET private_input=true,steer_until=seq WHERE message_id=$1", m.ID)
+			}
+			if err != nil {
+				return err
+			}
+		case err != nil:
+			return err
+		case (m.Quote == nil) != (c.QuoteID == "") || m.Quote != nil && (m.Quote.ID != c.QuoteID || m.Quote.CorrectionFor != c.CorrectionFor):
+			return ErrConflict
+		case m.Author != "owner" || m.Body != c.Body || m.TopicID != c.TopicID || (c.File == nil) != (m.File == nil):
+			return ErrConflict
+		case c.File != nil && (c.File.Name != m.File.Name || c.File.Digest != m.File.Digest || c.File.Kind != m.File.Kind || c.File.Size != m.File.Size):
+			return ErrConflict
+		}
+		if !inserted {
+			var voice bool
+			if err := tx.QueryRow(ctx, "SELECT voice_request FROM chat_entries WHERE message_id=$1", m.ID).Scan(&voice); err != nil {
+				return err
+			}
+			if voice != c.VoiceRequest {
+				return ErrConflict
+			}
+		}
+		p.Messages = []Message{m}
+		return nil
+	})
+	if err == nil && inserted {
+		s.Metrics.Count("chat_send", "new")
+		s.changes.notify()
+	} else if err == nil {
+		s.Metrics.Count("chat_send", "duplicate")
+	}
+	return p, err
+}
+
+func appendMessage(ctx context.Context, tx pgx.Tx, topic, id, body string, state, replyTo *string) (Message, error) {
+	author := "owner"
+	// A question placed in a different topic is a standalone assistant entry.
+	if state == nil {
+		author = "assistant"
+	}
+	tag, err := tx.Exec(ctx, `INSERT INTO messages(id,topic_id,author,body,reply_to,created_at)
+        VALUES($1,$2,$3,$4,$5,clock_timestamp()) ON CONFLICT (id) DO NOTHING`, id, topic, author, body, replyTo)
+	if err != nil {
+		return Message{}, err
+	}
+	// Hidden or erased messages can still own the command ID.
+	if tag.RowsAffected() == 0 {
+		return Message{}, ErrConflict
+	}
+	if _, err = tx.Exec(ctx, `UPDATE topics SET rev=rev+1,last_activity_at=clock_timestamp() WHERE id=$1`, topic); err != nil {
+		return Message{}, err
+	}
+	seq, err := publish(ctx, tx, id, replyTo)
+	if err != nil {
+		return Message{}, err
+	}
+	if author == "assistant" {
+		if _, err = tx.Exec(ctx, "UPDATE topics SET last_reply_seq=$2 WHERE id=$1 AND in_workspace", topic, seq); err != nil {
+			return Message{}, err
+		}
+	}
+	// Only a local memory command is already complete at insertion.
+	local := state != nil && *state == "completed"
+	if _, err = tx.Exec(ctx, `INSERT INTO chat_entries(message_id,seq,state,memory_command) VALUES($1,$2,$3,$4)`, id, seq, state, local); err != nil {
+		return Message{}, err
+	}
+	return scanMessage(tx.QueryRow(ctx, readMessages+" AND m.id=$2", topic, id))
+}
+
+// Only references belong in the change log. Read the current message body at delivery.
+func publish(ctx context.Context, tx pgx.Tx, id string, also *string) (int64, error) {
+	var seq int64
+	err := tx.QueryRow(ctx, `WITH tick AS (UPDATE sync_clock SET head=head+1 RETURNING head)
+        INSERT INTO sync_batches(seq,refs)
+        SELECT head,(SELECT jsonb_agg(jsonb_build_object('kind','message','id',id,'rev',rev::text))
+        FROM messages WHERE id=$1 OR id=$2) FROM tick RETURNING seq`, id, also).Scan(&seq)
+	if err != nil {
+		return 0, fmt.Errorf("publish chat change: %w", err)
+	}
+	return seq, nil
+}
+
+// A deferred rollback is a no-op after commit. On failure preserve the
+// operation error that caused the transaction to be abandoned.
+func rollback(ctx context.Context, tx pgx.Tx) { _ = tx.Rollback(ctx) }

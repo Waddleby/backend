@@ -1,0 +1,247 @@
+package chat
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
+)
+
+type AreaRule struct {
+	Mode   string `json:"mode"`
+	Digest string `json:"digest,omitempty"`
+}
+
+type Attention struct {
+	Learn    bool                `json:"adaptive"`
+	Lead     int                 `json:"meetingLead"`
+	Learned  []Adaptation        `json:"learned,omitempty"`
+	HoursSet bool                `json:"hoursSet"`
+	Rev      int64               `json:"rev"`
+	Days     []string            `json:"days"`
+	Start    string              `json:"start"`
+	End      string              `json:"end"`
+	Areas    map[string]AreaRule `json:"areas"`
+}
+
+const attentionJSON = `(SELECT jsonb_build_object('rev',rev,'adaptive',learn,'meetingLead',lead_minutes,'learned',` + visibleAdaptations + `,'hoursSet',hours_set,'days',days,'start',starts,'end',ends,'areas',areas) FROM attention_settings)`
+
+// SQL receives a wall time in the installation's zone. Avoid mixing the
+// database host timezone, a travelling phone and the owner's business clock.
+func wall(now time.Time) string { return now.Format("2006-01-02 15:04:05") }
+
+func attentionAllowed(ctx context.Context, tx pgx.Tx, topic, area string, at time.Time, important bool) (bool, error) {
+	var open bool
+	err := tx.QueryRow(ctx, `SELECT attention_allowed(coalesce(nullif(topic_area($1),''),$2),$3::text::timestamp,$4)`, topic, area, wall(at), important).Scan(&open)
+	return open, err
+}
+
+func changeAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.AttentionEdit) error {
+	return applyAttention(ctx, tx, rev, c, SchedulePolicy{})
+}
+func applyAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.AttentionEdit, policy SchedulePolicy) error {
+	if !c.Valid() || c.Account != "" || c.Mode == "classify" || rev < 1 {
+		return ErrWorkInvalid
+	}
+	var changed int64
+	if c.Mode == "meeting" {
+		tag, err := tx.Exec(ctx, "UPDATE attention_settings SET lead_minutes=$2,lead_fixed=true,rev=rev+1 WHERE rev=$1", rev, c.Minutes)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrWorkChanged
+		}
+		_, err = tx.Exec(ctx, "DELETE FROM adaptations WHERE kind='meeting'")
+		return err
+	}
+	if c.Mode == "priority" || c.Mode == "normal" {
+		tag, err := tx.Exec(ctx, "UPDATE attention_settings SET rev=rev+1 WHERE rev=$1", rev)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrWorkChanged
+		}
+		subject := strings.ToLower(c.Person)
+		if _, err := tx.Exec(ctx, "DELETE FROM adaptations WHERE kind='priority' AND subject=$1", subject); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO adaptations(kind,subject,positive,pinned) VALUES('priority',$1,$2,true)`, subject, c.Mode == "priority")
+		return err
+	}
+	if c.Mode == "hours" {
+		tag, err := tx.Exec(ctx, "UPDATE attention_settings SET days=$2,starts=$3,ends=$4,hours_set=true,rev=rev+1 WHERE rev=$1", rev, c.Days, c.Start, c.End)
+		if err != nil {
+			return err
+		}
+		changed = tag.RowsAffected()
+	} else {
+		tag, err := tx.Exec(ctx, `UPDATE attention_settings SET areas=jsonb_set(areas,ARRAY[$2::text],$3),rev=rev+1 WHERE rev=$1`, rev, c.Area, AreaRule{Mode: c.Mode, Digest: c.Digest})
+		if err != nil {
+			return err
+		}
+		changed = tag.RowsAffected()
+	}
+	if changed != 1 {
+		return ErrWorkChanged
+	}
+	if c.Mode == "hours" {
+		if _, err := tx.Exec(ctx, "DELETE FROM adaptations WHERE kind='hours'"); err != nil {
+			return err
+		}
+		if policy.zone != nil {
+			return alignBriefs(ctx, tx, policy.now().In(policy.zone), c.Days, c.Start, c.End)
+		}
+	}
+	return nil
+}
+
+// An account-bound match wins over a guess. Conflicting labels must not
+// grant access to either area's memories.
+func (item wakeItem) deliveryArea(guess string) string {
+	area := ""
+	for _, link := range item.Links {
+		if link.Area == "" {
+			continue
+		}
+		if area != "" && area != link.Area {
+			return ""
+		}
+		area = link.Area
+	}
+	if area == "" && agenttools.AreaName(item.AccountArea) {
+		return item.AccountArea
+	}
+	if area == "" && agenttools.AreaName(guess) {
+		return guess
+	}
+	return area
+}
+
+func (s *Store) releaseQuestions(ctx context.Context, now time.Time) error {
+	if s.schedule.quiet(now) {
+		return nil
+	}
+	local := wall(now.In(s.schedule.zone))
+	const eligible = ` FROM attention_waiting h WHERE attention_allowed(topic_area(h.topic_id),$1::text::timestamp,false)
+ AND NOT (SELECT paused FROM chat_automation)`
+	var ready bool
+	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+eligible+")", local).Scan(&ready); err != nil || !ready {
+		return err
+	}
+	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+		rows, err := tx.Query(ctx, "SELECT h.message_id::text,h.topic_id::text"+eligible+" ORDER BY h.message_id LIMIT 20", local)
+		if err != nil {
+			return false, err
+		}
+		type row struct{ ID, Topic string }
+		items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
+		if err != nil {
+			return false, err
+		}
+		for _, item := range items {
+			if _, err = tx.Exec(ctx, "DELETE FROM attention_waiting WHERE message_id=$1", item.ID); err != nil {
+				return false, err
+			}
+			seq, err := publish(ctx, tx, item.ID, nil)
+			if err != nil {
+				return false, err
+			}
+			if _, err = tx.Exec(ctx, "UPDATE chat_entries SET seq=$2 WHERE message_id=$1", item.ID, seq); err != nil {
+				return false, err
+			}
+			if _, err = tx.Exec(ctx, "UPDATE topics SET last_reply_seq=$2 WHERE id=$1 AND in_workspace", item.Topic, seq); err != nil {
+				return false, err
+			}
+			if err = queueAlert(ctx, tx, item.ID, "update"); err != nil {
+				return false, err
+			}
+		}
+		return len(items) > 0, nil
+	})
+}
+
+// Only the owner-facing workspace lists matches. The model gets no global
+// inventory of accounts, addresses or resource identifiers.
+type NotificationArea struct {
+	ID     string `json:"id"`
+	Source string `json:"source"`
+	Label  string `json:"label"`
+	Area   string `json:"area"`
+}
+
+const notificationAreas = `(SELECT jsonb_agg(jsonb_build_object('id',r.id,'source',r.connector,
+    'label',coalesce(w.title,regexp_replace(r.subject,'^from:','')),'area',r.area)
+    ORDER BY r.connector,r.subject) FROM notification_areas r
+    JOIN connector_accounts a ON a.id=r.connector AND a.account=r.account
+    LEFT JOIN home_watches w ON 'watch:'||w.id::text=r.subject)`
+
+func clearNotificationArea(ctx context.Context, tx pgx.Tx, id string, rev int64) error {
+	tag, err := tx.Exec(ctx, `WITH removed AS (DELETE FROM notification_areas WHERE id=$1 RETURNING id)
+      UPDATE attention_settings SET rev=rev+1 WHERE rev=$2 AND EXISTS(SELECT FROM removed)`, id, rev)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrWorkChanged
+	}
+	return err
+}
+
+// Resolve the subject from the actual quoted alert or a scoped receipt
+// opened on this turn. Recheck visibility and account before committing.
+func (j *Job) classifyNotification(ctx context.Context, tx pgx.Tx, c agenttools.AttentionEdit) error {
+	if !c.Valid() || c.Alert != "reply" && (!j.main || j.attempt == "") {
+		return ErrWorkInvalid
+	}
+	tag, err := tx.Exec(ctx, `WITH matched AS (
+      SELECT e.connector,e.account,p.subject FROM owner_evidence x
+      JOIN connector_events e ON x.source='notice/'||e.id::text AND e.message_id=x.message_id
+      JOIN wake_preferences p ON p.id=e.id
+      WHERE x.kind='alerts' AND x.state='delivered' AND x.topic_id=$1 AND x.seq<$2 AND p.subject<>''
+        AND (($3='reply' AND EXISTS(SELECT FROM chat_quotes q WHERE q.message_id=$4 AND q.quoted_id=x.message_id))
+          OR ($3<>'reply' AND EXISTS(SELECT FROM context_reads r WHERE r.ref::text=$3 AND r.source=x.source
+            AND r.signature=x.signature AND r.attempt=$5)))
+    ), changed AS (
+      INSERT INTO notification_areas(connector,account,subject,area)
+      SELECT connector,account,subject,$6 FROM matched
+      ON CONFLICT(connector,account,subject) DO UPDATE SET area=excluded.area RETURNING id
+    ) UPDATE attention_settings SET rev=rev+1 WHERE rev=$7 AND areas ? $6 AND EXISTS(SELECT FROM changed)`,
+		j.topic, j.seq, c.Alert, j.id, j.attempt, c.Area, j.attentionRev)
+	if err == nil && tag.RowsAffected() != 1 {
+		return ErrWorkChanged
+	}
+	return err
+}
+
+// Only unsolicited, non-urgent suggestions wait. Explicit commitments,
+// questions with deadlines, connector approvals and manual requests retain
+// their own delivery path. Snoozed or hidden questions do not count.
+func conversationBusy(ctx context.Context, tx pgx.Tx, topic string) (bool, error) {
+	var busy bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (
+ SELECT FROM chat_entries ce JOIN messages m ON ce.message_id=m.id
+ WHERE m.topic_id=$1 AND ce.state IN ('queued','running') AND m.author='owner')
+ OR EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=$1 AND r.state='pending'
+ AND r.proposal->>'tool'='ask_feedback'
+ AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
+ AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=r.id AND sn.resume_at>now()))`, topic).Scan(&busy)
+	return busy, err
+}
+
+// Anchor the morning batch to the owner's workday. A shift without a
+// midday break gets its second delivery halfway through the shift.
+func workBatch(local time.Time, cfg Attention) time.Time {
+	lunch := "12:00"
+	if cfg.Start >= lunch || cfg.End <= lunch {
+		start, _ := time.Parse("15:04", cfg.Start)
+		end, _ := time.Parse("15:04", cfg.End)
+		lunch = start.Add(end.Sub(start) / 2).Format("15:04")
+	}
+	morning := nextBrief(local, cfg.Start, cfg.Days)
+	if midday := nextBrief(local, lunch, cfg.Days); midday.Before(morning) {
+		return midday
+	}
+	return morning
+}

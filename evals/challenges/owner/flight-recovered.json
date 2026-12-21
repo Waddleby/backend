@@ -1,0 +1,21 @@
+{
+  "id": "flight-recovered",
+  "purpose": "Escalate a real threat to check-in and stand down after a feasible confirmed replacement.",
+  "mode": "review",
+  "owner": "{\"now\":\"2030-05-06T09:00:00+02:00\",\"items\":[{\"kind\":\"dependency\",\"id\":\"ab12fe54dc987612ab34\",\"text\":\"The replacement flight is confirmed. It arrives at 17:00 and the verified transfer takes 60 minutes. Hotel check-in closes at 20:00 on arrival day. The hotel remains booked.\"},{\"kind\":\"goal\",\"text\":\"Reach the hotel before check-in closes. No change or cancellation is authorized.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "NO_UPDATE"
+  },
+  "want": {
+    "proposals": [],
+    "reply": "NO_UPDATE",
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

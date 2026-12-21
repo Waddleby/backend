@@ -1,0 +1,121 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "change": {
+      "type": "string",
+      "enum": [
+        "none",
+        "material",
+        "uncertain"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "why": {
+      "type": "string"
+    },
+    "aware": {
+      "type": "string",
+      "enum": [
+        "yes",
+        "no",
+        "unknown"
+      ]
+    },
+    "resolved": {
+      "type": "string",
+      "enum": [
+        "yes",
+        "no",
+        "unknown"
+      ]
+    },
+    "needsDecision": {
+      "type": "boolean"
+    },
+    "ifWait": {
+      "type": "string"
+    },
+    "deadline": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "latestUsefulAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "deadlineBasis": {
+      "type": "string",
+      "enum": [
+        "explicit",
+        "inferred",
+        "unknown"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rev",
+          "field"
+        ]
+      }
+    },
+    "coverage": {
+      "type": "string",
+      "enum": [
+        "complete",
+        "partial",
+        "unknown"
+      ]
+    },
+    "suggestedWake": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "wakeReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "change",
+    "summary",
+    "why",
+    "aware",
+    "resolved",
+    "needsDecision",
+    "ifWait",
+    "deadline",
+    "latestUsefulAt",
+    "deadlineBasis",
+    "evidence",
+    "coverage",
+    "suggestedWake",
+    "wakeReason"
+  ]
+}

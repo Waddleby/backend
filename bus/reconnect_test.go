@@ -1,0 +1,122 @@
+package bus
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"waddleby.local/waddleby/api"
+	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/turn"
+)
+
+// Keep the WebSocket open while its API loses and restores the NATS link.
+func TestReconnectWithOpenSocket(t *testing.T) {
+	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
+		t.Skip("run deploy/chat-test.sh")
+	}
+	password, err := os.ReadFile("/run/secrets/bus_api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Connect("nats://nats:4222", "api", string(password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	store := &chat.Store{}
+	srv := api.New(store)
+	if err := b.Attach(store.Invalidate, srv.Preview); err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("a", 64)
+	server := httptest.NewServer(srv.Handler(token))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, server.URL+"/v1/chat/socket", &websocket.DialOptions{
+		HTTPHeader: http.Header{"X-Waddleby-Contract": {"v1"}, "Authorization": {"Bearer " + token}, "X-Waddleby-Stream": {"1"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.CloseNow() }()
+	read := func() string {
+		t.Helper()
+		_, frame, err := conn.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(frame)
+	}
+	if read() != "ready" {
+		t.Fatal("socket not ready")
+	}
+	srv.Preview("pending", "", turn.Reading)
+	if !strings.Contains(read(), `"phase":"reading"`) {
+		t.Fatal("missing initial preview")
+	}
+	if err := b.nc.ForceReconnect(); err != nil {
+		t.Fatal(err)
+	}
+	events := map[string]bool{read(): true, read(): true}
+	if !events["changed"] || !events[`{"event":"chat.preview.clear"}`] {
+		t.Fatal("missed catch-up after reconnect", events)
+	}
+
+	// The API can stay connected while a worker misses its SQL commit hint.
+	password, err = os.ReadFile("/run/secrets/bus_worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker, err := Connect("nats://nats:4222", "worker", string(password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer worker.Close()
+	if err := worker.Attach(func() {}, nil); err != nil {
+		t.Fatal(err)
+	}
+	worker.progress(Preview+"ending", turn.Writing)
+	if !strings.Contains(read(), `"phase":"writing"`) {
+		t.Fatal("missing worker preview")
+	}
+	if err := worker.nc.ForceReconnect(); err != nil {
+		t.Fatal(err)
+	}
+	events = map[string]bool{read(): true, read(): true}
+	if !events["changed"] || !events[`{"event":"chat.preview.clear"}`] {
+		t.Fatal("missed catch-up after worker reconnect", events)
+	}
+}
+
+func TestGatewayBus(t *testing.T) {
+	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
+		t.Skip("run deploy/chat-test.sh")
+	}
+	ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stop()
+	open := func(role string) *Bus {
+		pw, err := os.ReadFile("/run/secrets/bus_" + role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := Connect("nats://nats:4222", role, string(pw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		return b
+	}
+	worker := open("worker")
+	out, err := worker.Gateway(ctx, turn.Scope{Scheduled: true}, turn.ToolQuery{Action: "list_mcp_tools"})
+	if err != nil || out != "[]" {
+		t.Fatal("scoped gateway failed", err)
+	}
+}

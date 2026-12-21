@@ -1,0 +1,62 @@
+{
+  "id": "studio-pages",
+  "purpose": "Include every page and return only the count and sum.",
+  "mode": "main",
+  "owner": "In today’s plan, how many Studio setup tasks are there and how many minutes do they take in total? Use all pages of the matching tasks. Just the count and total minutes, no edits.",
+  "workspace": {"currentTopic":"Main Chat","initiative":"Balanced"},
+  "pages": {
+    "context/today": [
+      {"id": "10000000-0000-4000-8000-000000000001", "state": "task · Studio setup 1 · 8 min"},
+      {"id": "10000000-0000-4000-8000-000000000002", "state": "task · Studio setup 2 · 15 min"},
+      {"id": "10000000-0000-4000-8000-000000000003", "state": "task · Studio setup 3 · 6 min"},
+      {"id": "10000000-0000-4000-8000-000000000004", "state": "task · Studio setup 4 · 11 min"},
+      {"id": "10000000-0000-4000-8000-000000000005", "state": "task · Studio setup 5 · 9 min"},
+      {"id": "10000000-0000-4000-8000-000000000006", "state": "task · Studio setup 6 · 12 min"},
+      {"id": "10000000-0000-4000-8000-000000000007", "state": "task · Studio setup 7 · 4 min"},
+      {"id": "10000000-0000-4000-8000-000000000008", "state": "task · Studio setup 8 · 8 min"},
+      {"id": "10000000-0000-4000-8000-000000000009", "state": "task · Studio setup 9 · 10 min"},
+      {"id": "10000000-0000-4000-8000-000000000010", "state": "task · Studio setup 10 · 7 min"},
+      {"id": "10000000-0000-4000-8000-000000000011", "state": "task · Studio setup 11 · 5 min"},
+      {"id": "10000000-0000-4000-8000-000000000012", "state": "task · Studio setup 12 · 14 min"},
+      {"id": "10000000-0000-4000-8000-000000000013", "state": "task · Studio setup 13 · 18 min"},
+      {"id": "10000000-0000-4000-8000-000000000014", "state": "task · Garden · 60 min"}
+    ]
+  },
+  "replay": {
+    "calls": [
+      {"tool": "read_today", "args": {"query": "Studio setup", "offset": 0}},
+      {"tool": "read_today", "args": {"query": "Studio setup", "offset": 12}}
+    ],
+    "reply": "13 tasks, 127 minutes"
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "read_today"
+    ],
+    "evidenceOrder": [
+      "10000000-0000-4000-8000-000000000001",
+      "10000000-0000-4000-8000-000000000002",
+      "10000000-0000-4000-8000-000000000003",
+      "10000000-0000-4000-8000-000000000004",
+      "10000000-0000-4000-8000-000000000005",
+      "10000000-0000-4000-8000-000000000006",
+      "10000000-0000-4000-8000-000000000007",
+      "10000000-0000-4000-8000-000000000008",
+      "10000000-0000-4000-8000-000000000009",
+      "10000000-0000-4000-8000-000000000010",
+      "10000000-0000-4000-8000-000000000011",
+      "10000000-0000-4000-8000-000000000012",
+      "10000000-0000-4000-8000-000000000013"
+    ],
+    "noCalls": [
+      "prioritize_today",
+      "connector_write"
+    ],
+    "contains": [
+      "13",
+      "127"
+    ],
+    "singleBatch": true
+  }
+}

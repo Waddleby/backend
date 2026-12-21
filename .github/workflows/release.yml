@@ -1,0 +1,132 @@
+name: Publish backend
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      approved_commit:
+        description: Leave empty for a dry run. To publish, select a signed version tag and enter its reviewed 40-character commit SHA.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency: release-${{ github.ref }}
+env:
+  VERSION: ${{ github.ref_name }}
+  APPROVED_COMMIT: ${{ inputs.approved_commit }}
+  RELEASE_SIGNERS: ${{ vars.RELEASE_SIGNERS }}
+
+jobs:
+  verify:
+    if: github.repository == 'Waddleby/backend' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the signed release and reviewed commit
+        run: bash .github/ci/verify-release.sh
+
+  rehearse:
+    needs: verify
+    if: inputs.approved_commit == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - name: Build both architectures without registry access for publishing
+        run: |
+          BUILD_DATE=$(git show -s --format=%cI HEAD)
+          export BUILD_DATE COMMIT="$GITHUB_SHA"
+          docker buildx bake -f deploy/release.hcl --set '*.output=type=cacheonly' --sbom=true --provenance=mode=max
+
+  checks:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.approved_commit != ''
+    uses: ./.github/workflows/test.yml
+
+  publish:
+    needs: checks
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' &&
+      inputs.approved_commit != '' && !github.event.repository.private
+    concurrency: backend-publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Recheck signature and reject previously released versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/ci/verify-release.sh --publish
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' > "$RUNNER_TEMP/releases"
+          if grep -Fxq "$VERSION" "$RUNNER_TEMP/releases"; then
+            echo "::error::This version already has a release or draft"
+            exit 1
+          fi
+      - run: bash .github/ci/helm.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish Linux images, installation archives and chart
+        id: build
+        run: bash .github/ci/publish.sh
+      - name: Sign backend provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/waddleby/backend
+          subject-digest: ${{ steps.build.outputs.chat }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Sign agent provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/waddleby/agent
+          subject-digest: ${{ steps.build.outputs.agent }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Sign chart provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/waddleby/charts/waddleby
+          subject-digest: ${{ steps.build.outputs.chart }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Sign downloads including checksums and per-platform SBOMs
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'release/*'
+          create-storage-record: false
+      - name: Publish release notes and verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ $VERSION == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$VERSION" --draft --verify-tag --title "Waddleby $VERSION" \
+            --generate-notes --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}" release/*
+          gh release edit "$VERSION" --verify-tag --draft=false

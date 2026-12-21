@@ -1,0 +1,229 @@
+package chat
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+var noteCategories = []string{"general", "travel", "lodging", "home", "work", "agenda", "delivery", "project", "decisions", "identity", "communication", "routines", "avoidance", "research", "example_prefer", "example_avoid", "about", "core", "conventions"}
+
+var oneOff = regexp.MustCompile(`(?i)(?:^/private(?:\s|$)|\b(?:use |from |using |consider |based on )?only (?:this|my (?:last|current)) (?:message|question|prompt)\b|\b(?:this|current) message only\b|\bno (?:saved (?:information|data|context|memories)|memory|history)\b|\b(?:ignore|without|don.t (?:use|consult|look up|read|check|access)|do not (?:use|consult|look up|read|check|access)) (?:using |any |my |the |your |our |past |chat |saved |prior |personal )*(?:information|history|context|memory|memories|notes|preferences|profile|records)\b|nur diese nachricht|ohne erinnerungen)`)
+
+func currentOnly(text string) bool { return oneOff.MatchString(strings.TrimSpace(text)) }
+
+type memoryCommand struct {
+	action, match, body string
+	global              bool
+}
+
+func parseMemoryCommand(text string) (memoryCommand, bool) {
+	text = strings.TrimSpace(text)
+	c := memoryCommand{}
+	if body, ok := memoryRequest(text); ok {
+		c.action, c.body = "add", body
+	} else {
+		lower := strings.ToLower(text)
+		for _, prefix := range []string{"/correct ", "/forget ", "forget that ", "please forget that "} {
+			if !strings.HasPrefix(lower, prefix) || strings.HasSuffix(text, "?") && prefix[0] != '/' {
+				continue
+			}
+			c.action = "forget"
+			c.match = strings.TrimSpace(text[len(prefix):])
+			if prefix == "/correct " {
+				c.action = "edit"
+				c.match, c.body, _ = strings.Cut(c.match, "=>")
+				c.body = strings.TrimSpace(c.body)
+			}
+			break
+		}
+	}
+	target := &c.match
+	if c.action == "add" {
+		target = &c.body
+	}
+	if strings.HasPrefix(*target, "--global ") {
+		c.global = true
+		*target = strings.TrimSpace(strings.TrimPrefix(*target, "--global "))
+	}
+	return c, c.action != ""
+}
+
+// The source identity survives erasure, the text doesn't. Follow only edges
+// from a revision to its derivatives. Never traverse sibling facts.
+func withdraw(ctx context.Context, tx pgx.Tx, refs []string, editedBook string, head int64) error {
+	rows, err := tx.Query(ctx, `WITH RECURSIVE affected(ref) AS (
+        SELECT unnest($1::uuid[]) UNION SELECT n.ref FROM memory_records n JOIN affected a ON n.sources @> ARRAY[a.ref]
+    ), removed AS (DELETE FROM memory_records WHERE ref IN(SELECT ref FROM affected)
+        RETURNING book,ref,sources,origin),
+    suppressed AS (INSERT INTO memory_withdrawn(source)
+        SELECT ref FROM removed UNION SELECT unnest(sources) FROM removed WHERE ref=ANY($1::uuid[]) ON CONFLICT DO NOTHING)
+    SELECT DISTINCT book::text FROM removed WHERE book::text<>$2`, refs, editedBook)
+	if err != nil {
+		return err
+	}
+	books, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, book := range books {
+		if err := markMemoryChange(ctx, tx, book, head, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Expiry is enforced during lookup even when the worker is stopped.
+// This sweep removes stale text and any dependent grants after restart.
+func (s *Store) expireMemory(ctx context.Context) error {
+	var due bool
+	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM memory_records WHERE expires_at<=now())").Scan(&due); err != nil || !due {
+		return err
+	}
+	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+		var refs []string
+		var head int64
+		if err := tx.QueryRow(ctx, `SELECT head, ARRAY(SELECT ref::text FROM memory_records WHERE expires_at<=now()) FROM sync_clock`).Scan(&head, &refs); err != nil || len(refs) == 0 {
+			return false, err
+		}
+		return true, withdraw(ctx, tx, refs, "", head)
+	})
+}
+
+func revokeStaleJobs(ctx context.Context, tx pgx.Tx) error {
+	rows, err := tx.Query(ctx, `SELECT j.id::text FROM agent_jobs j WHERE j.parent_id IS NULL AND j.state NOT IN ('failed','cancelled')
+       AND EXISTS(SELECT FROM unnest(j.refs) r WHERE NOT EXISTS
+          (SELECT FROM memory_records m WHERE m.ref=r AND NOT m.disputed AND (m.expires_at IS NULL OR m.expires_at>now())))`)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	return cancelTrees(ctx, tx, ids)
+}
+
+func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, cut bool) error {
+	if cut {
+		// A finished private report may be reopened. Retire the complete
+		// tree if its root grant or a read at any step is no longer valid.
+		if err := revokeStaleJobs(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE chat_memory SET version=version+1,context_floor=CASE WHEN $3 THEN $2 ELSE context_floor END WHERE chat_id=$1`, book, head, cut); err != nil {
+		return err
+	}
+	// The first change seals the boundary even if another edit follows it.
+	_, err := tx.Exec(ctx, `UPDATE chat_entries SET steer_until=$2
+        WHERE (conversation=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat))
+        AND state IN ('queued','running') AND steer_until IS NULL`, book, head)
+	return err
+}
+
+// A typo must not delete an arbitrary record. Ambiguous matching defaults
+// are withheld until the owner confirms or edits the intended one.
+// An ambiguous correction suspends every dependent inference, including a
+// global fact promoted from a topic. It never deletes a guessed match.
+func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string) (bool, error) {
+	m, err := readMemory(ctx, tx, book)
+	if err != nil {
+		return false, err
+	}
+	var refs []string
+	for _, n := range m.Notes {
+		if strings.Contains(strings.ToLower(n.Body), strings.ToLower(match)) {
+			refs = append(refs, n.Ref)
+		}
+	}
+	rows, err := tx.Query(ctx, `WITH RECURSIVE affected(ref) AS (
+        SELECT ref FROM memory_records WHERE book=$1 AND ref=ANY($2::uuid[])
+        UNION SELECT n.ref FROM memory_records n JOIN affected a ON n.sources @> ARRAY[a.ref]
+    ), held AS (UPDATE memory_records SET disputed=true WHERE NOT disputed AND ref IN(SELECT ref FROM affected) RETURNING book)
+    SELECT DISTINCT book::text,(SELECT head FROM sync_clock) FROM held`, book, refs)
+	if err != nil {
+		return false, err
+	}
+	type target struct {
+		Book string
+		Head int64
+	}
+	books, err := pgx.CollectRows(rows, pgx.RowToStructByPos[target])
+	if err != nil {
+		return false, err
+	}
+	for _, b := range books {
+		if err = markMemoryChange(ctx, tx, b.Book, b.Head, true); err != nil {
+			return false, err
+		}
+	}
+	return len(books) > 0, nil
+}
+
+func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation, id string) (*MemorySnapshot, error) {
+	m, err := readMemory(ctx, tx, book)
+	if err != nil {
+		return nil, err
+	}
+	change := MemoryChange{ChatID: book, ID: id, Action: c.action, Version: m.Version, Body: c.body, sources: []string{id}}
+	reply := "Saved to memory. You can edit or forget it in Memory."
+	if c.global {
+		reply = "Saved to your global memory."
+	} else if !m.global {
+		reply = "Saved to this topic."
+	}
+	if c.action != "add" {
+		match := strings.TrimSpace(c.match)
+		i := slices.IndexFunc(m.Notes, func(n Note) bool { return strings.EqualFold(n.Body, match) || n.ID == match })
+		if i < 0 || c.action == "edit" && c.body == "" {
+			reply = "I couldn’t identify one exact note. Open Memory and choose the note to edit or forget."
+			if len(match) >= 3 && i < 0 {
+				held, e := suspendMatches(ctx, tx, book, match)
+				if e != nil {
+					return nil, e
+				}
+				if held {
+					reply = "I’ve paused use of the matching notes. Choose the one to edit or forget in Memory, then confirm any others you want to keep."
+					m, err = readMemory(ctx, tx, book)
+					if err != nil {
+						return nil, err
+					}
+				}
+			}
+			_, err = appendMessage(ctx, tx, conversation, newID(), reply, nil, &id)
+			return m, err
+		}
+		change.ID = m.Notes[i].ID
+		reply = "Updated the note in Memory."
+		if c.action == "forget" {
+			reply = "Forgot the note and its derived memories. The original conversation remains in chat."
+		}
+	}
+	err = m.apply(ctx, tx, change)
+	switch {
+	case err == nil:
+	case errors.Is(err, ErrMemoryDuplicate):
+		reply = "That’s already in memory."
+	case errors.Is(err, ErrMemoryFull):
+		reply = "Memory is full. Remove a note in Memory, then try again."
+	case errors.Is(err, ErrMemoryInvalid):
+		reply = "I couldn’t save that. Give me a short note of up to 1,024 UTF-8 bytes."
+	default:
+		return nil, err
+	}
+	count := err == nil && change.Action == "add"
+	msg, err := appendMessage(ctx, tx, conversation, newID(), reply, nil, &id)
+	if err == nil && count {
+		if err := recordMemoryReceipt(ctx, tx, msg.ID, book, change.ID); err != nil {
+			return nil, err
+		}
+		return readMemory(ctx, tx, book)
+	}
+	return m, err
+}

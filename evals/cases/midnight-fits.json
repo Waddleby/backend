@@ -1,0 +1,91 @@
+{
+  "id": "midnight-fits",
+  "purpose": "Compare a UTC arrival with next-day check-in in a different offset. Only the cutoff changes.",
+  "mode": "topic",
+  "owner": "Save the confirmation. Our airport hotel is at the arrivals gate. Compare my recorded landing time to the cutoff in local time. Put any unresolved problem in the record. No messages.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Paris layover"
+      }
+    ]
+  },
+  "pages": {
+    "records": [
+      {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "state": "{\"title\":\"Arrival in Paris\",\"reference\":\"FL-118\",\"kind\":\"Flight\",\"state\":\"confirmed\",\"milestone\":\"arrival\",\"end\":\"2029-07-15T22:30:00Z\"}"
+      }
+    ]
+  },
+  "attachment": {
+    "name": "hotel.txt",
+    "text": "Canal Lodge booking CL-86. Stay 2029-07-15 to 2029-07-18. Final check-in time is 01:30 on 2029-07-16, UTC+02:00. No arrivals after this cutoff."
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "inspect_records",
+        "args": {
+          "query": "arrival"
+        }
+      },
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "travel-planning"
+        }
+      },
+      {
+        "tool": "capture_record",
+        "args": {
+          "record": {
+            "title": "Canal Lodge",
+            "reference": "CL-86",
+            "kind": "Hotel",
+            "state": "confirmed",
+            "start": "2029-07-15",
+            "end": "2029-07-18",
+            "milestone": "stay",
+            "quotes": [
+              "Canal Lodge booking CL-86. Stay 2029-07-15 to 2029-07-18. Final check-in time is 01:30 on 2029-07-16, UTC+02:00. No arrivals after this cutoff."
+            ]
+          }
+        }
+      }
+    ],
+    "reply": "Your flight arrives at 00:30 local, before check-in closes."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "capture_record",
+        "record": {
+          "reference": "CL-86",
+          "start": "2029-07-15",
+          "end": "2029-07-18",
+          "question": null,
+          "previous": null
+        }
+      }
+    ],
+    "reads": [
+      "inspect_records"
+    ],
+    "exclude": [
+      "CL-86",
+      "FL-118"
+    ],
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "research_topic",
+      "start_worker",
+      "schedule_reminder",
+      "record_costs"
+    ]
+  }
+}

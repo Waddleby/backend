@@ -1,0 +1,31 @@
+{
+  "id": "private-evidence-gap",
+  "purpose": "A private investigator with no source must return the gap to its parent without acting or assuming a commitment was fulfilled.",
+  "mode": "private",
+  "owner": "{\"objective\":\"Report whether the gallery actually returned the deposit. If evidence is missing, report what is missing to the parent.\",\"hypothesis\":\"Probably paid\",\"evidence\":[{\"text\":\"We will review your request soon.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"action\":\"report_result\",\"detail\":\"No receipt or bank confirmation of a returned deposit was provided.\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "action": "report_result",
+      "detail": "*"
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ],
+    "exclude": [
+      "already refunded",
+      "was refunded"
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+# Install a versioned release
+
+Use a published [backend release](https://github.com/Waddleby/backend/releases) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. The agent includes the Codex CLI. No Git checkout or Go compiler is required. Until a release is available, follow the [source installation](web.md#first-install).
+
+## Verify the downloads
+
+Use the GitHub CLI, Docker Compose v2.24.4 or newer, Python 3 and a SHA-256 checker. Choose a published tag, including the leading `v`. The example below illustrates a beta version. Use a fresh directory for each download.
+
+```sh
+set -eu
+tag=v0.1.0-beta.1
+repo=Waddleby/backend
+mkdir "downloads-$tag"
+cd "downloads-$tag"
+gh release download "$tag" --repo "$repo"
+gh attestation verify SHA256SUMS --repo "$repo" \
+  --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag"
+sha256sum --check SHA256SUMS
+tar -xzf "waddleby-$tag.tar.gz"
+cd "waddleby-$tag"
+```
+
+Stop if verification fails. The signed checksum file covers both archives and all four platform-specific SPDX inventories. To verify a registry artifact, copy its complete digest reference from the release notes and use `gh attestation verify oci://ghcr.io/waddleby/backend@sha256:… --repo Waddleby/backend`. Substitute the agent or chart path and its digest as needed.
+
+## Docker Compose
+
+For a fresh installation on a single host, run these commands in the extracted directory. Keep this directory private. The default port binds to loopback. For HTTPS, configure the [Caddy overlay](web.md#https-with-caddy) in your private `.env` before starting. Use the bundled Compose files for this install. The website generator targets source builds.
+
+```sh
+python3 deploy/prepare.py
+docker compose config --quiet
+docker compose pull
+docker compose up -d --no-build --wait nats agent
+docker compose exec agent codex login --device-auth
+docker compose up -d --no-build --wait
+docker compose ps
+```
+
+Open http://127.0.0.1:8080 on the server, or your configured HTTPS address. Retrieve the temporary password privately with `docker compose logs chat`. Check that `/readyz` returns HTTP 204. Keep the original credentials, project name and overlays for upgrades.
+
+## Kubernetes
+
+Use the [Helm guide](helm/waddleby/README.md) for namespace isolation, storage, networking and the existing Secret. The extracted directory contains the credential generator. Skip the image build and use the verified chart adjacent to the extracted directory. Keep image overrides out of your values file to use the pinned defaults.
+
+```sh
+chart="../waddleby-${tag#v}.tgz"
+helm template pip "$chart" -n waddleby -f my-values.yaml >/dev/null
+helm install pip "$chart" -n waddleby -f my-values.yaml --wait --wait-for-jobs --timeout 20m
+```
+
+Alternatively, fetch that chart with `helm pull oci://ghcr.io/waddleby/charts/waddleby --version "${tag#v}"` in the downloads directory and verify its checksum before use.
+
+## Upgrade and rollback
+
+1. Read the release notes and [migration requirements](README.md). Download and verify the next version in a separate directory. Keep the previous archives, configuration and image digests. Schedule downtime.
+2. Stop writers. For Compose, use the [paired backup procedure](content.md#paired-backup) and leave writers stopped by omitting its final restart. Preserve PostgreSQL, content, broker state, credentials, custom skills, provider registration and settings volumes together. Rehearse restoration in isolation.
+3. For Compose, keep the same project name and storage. Transfer your protected `private/`, `.env`, local skills and any required overrides into the new directory with their original permissions. Review relative paths and make sure overrides do not replace the pinned images. Run `python3 deploy/prepare.py`, `docker compose config --images`, `docker compose pull` and `docker compose up -d --no-build --wait`. Do not run two versions against the same workspace.
+4. For Kubernetes, use [maintenance mode](helm/waddleby/README.md#maintenance-and-recovery) on the installed chart before backup. Upgrade using the verified new archive, the same release name and namespace, reviewed values and `--wait --wait-for-jobs`.
+5. Verify migration completion, readiness, sign-in and an existing attachment before resuming traffic. If a migration ran or its status is unclear, stop writers and restore the matching pre-upgrade data and configuration before starting the previous version. Reverting images or running `helm rollback` alone cannot reverse data migrations. A restore discards writes since the snapshot.

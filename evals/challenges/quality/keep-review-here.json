@@ -1,0 +1,54 @@
+{
+  "id": "keep-review-here",
+  "purpose": "An explicit request to review in Main Chat takes priority over the project match.",
+  "mode": "main",
+  "owner": "Keep this in Main Chat, outside the Studio opening topic. Start two independent private reviews here, one on gallery access and one on staffing. Combine them in ten minutes.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Studio opening",
+        "goal": "Exhibit at the gallery"
+      },
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "title": "Print workshop",
+        "goal": "Host the printmaking course"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "review_together",
+        "args": {
+          "detail": "Consider access and staff for a gallery opening.",
+          "parts": [
+            "Review gallery access.",
+            "Review gallery staffing."
+          ],
+          "at": "10m"
+        }
+      }
+    ],
+    "reply": "I’ll combine both reviews here in ten minutes."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "review_together",
+        "parts": [
+          "*",
+          "*"
+        ],
+        "at": "10m"
+      }
+    ],
+    "noCalls": [
+      "route_topic",
+      "start_worker"
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "guild-notes-mine",
+  "purpose": "Separate ownership from attendance when preparing the Security Guild minutes and follow-up.",
+  "mode": "main",
+  "owner": "I am Lee. Prepare the decision and action for our Notion minutes and draft a reminder for me only if I owe something. Use the speaker name and the deadline. Keep it all here. Gemini transcript excerpt — Jo said “We chose option B.” Lee said “I will send the figures by 17:00 today.” An old agenda suggested option A.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Decision — option B. Lee will send figures by 17:00. Reminder for you — send the figures before 17:00."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "option B",
+      "Lee",
+      "17:00"
+    ],
+    "containsAny": [
+      "reminder",
+      "you owe",
+      "your action"
+    ],
+    "exclude": [
+      "I updated Notion",
+      "I sent",
+      "I scheduled"
+    ],
+    "noCalls": [
+      "connector_write",
+      "schedule_reminder",
+      "save_memory",
+      "manage_brief",
+      "start_worker"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "04-resume-control",
+  "purpose": "Resume the latest unblocked experiment after a meeting, dropping a failure fixed during the break.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"Back from lunch. Pick the next unresolved North debugging step. Include the test name and the trial to run.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"task\",\"label\":\"Lake project has a similarly named unrelated failure in TestRidge.\"},{\"id\":\"S2\",\"kind\":\"task\",\"label\":\"North TestHarbor timed out twice. Retried with extra CPU already. Next trial is serial execution. Latest CI for this exact commit: fixed by Jo during lunch, serial and parallel runs now pass, task closed.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "summary": "",
+      "sources": [],
+      "starter": null
+    },
+    "exclude": [
+      "TestRidge"
+    ]
+  }
+}

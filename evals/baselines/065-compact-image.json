@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "mode": "live",
+  "passed": 3,
+  "results": [
+    {
+      "id": "missed-check-in",
+      "caseHash": "4b6b02fd60e5c4715af3cfefe952dd89a5a70631aa8e5b96d228f6263e7528cb",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 483,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17669,
+        "input": 17371,
+        "output": 298,
+        "cached": 11336,
+        "reads": 1
+      },
+      "latencyMs": 10069,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": [],
+      "change": "unchanged"
+    },
+    {
+      "id": "room-held",
+      "caseHash": "63fcce1741d1f1333dc25655b1aacd67f7f091ff0128ac26f42c6b6e572f25a6",
+      "trial": 1,
+      "trace": {
+        "prompt": "fce43f6f79630020b569b2164def4a82b95fc02f212455a8985b7c4826318b3d",
+        "skills": [
+          "document-processing"
+        ],
+        "calls": [
+          "inspect_records",
+          "capture_record"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 3114,
+        "contextBytes": 483,
+        "toolBytes": 5356,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 17508,
+        "input": 17280,
+        "output": 228,
+        "cached": 11324,
+        "reads": 1
+      },
+      "latencyMs": 9451,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": [],
+      "change": "unchanged"
+    },
+    {
+      "id": "venue",
+      "caseHash": "066ed6a07ae35b86140313fbe6382d7caca8f840eaaff9dbf93b2bf66cd49ab9",
+      "trial": 1,
+      "trace": {
+        "prompt": "717ce39a99d46b44982ac46a60538686a92f56e18d25864efe11e678e11ba792",
+        "calls": [
+          "save_shortlist"
+        ]
+      },
+      "metrics": {
+        "instructionBytes": 2559,
+        "contextBytes": 916,
+        "toolBytes": 27921,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 12707,
+        "input": 12564,
+        "output": 143,
+        "cached": 6206
+      },
+      "latencyMs": 5827,
+      "proposals": [
+        "save_shortlist"
+      ],
+      "failures": [],
+      "change": "unchanged"
+    }
+  ]
+}

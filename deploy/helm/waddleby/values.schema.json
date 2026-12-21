@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["images","existingSecret","secretRevision","maintenance","timezone","provider","planBackground","triage","connectors","push","voice","storage","web","network","metrics","resources"],
+  "definitions": {
+    "labels": {"type":"object","additionalProperties":{"type":"string"}},
+    "name": {"type":"string","minLength":1,"maxLength":253,"pattern":"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"},
+    "volume": {
+      "type":"object","additionalProperties":false,"required":["size"],
+      "properties":{
+        "size":{"type":"string","minLength":1},
+        "existingClaim":{"type":"string"},
+        "className":{"type":"string"},
+        "accessMode":{"enum":["ReadWriteMany","ReadWriteOnce"]}
+      }
+    },
+    "image":{"type":"string","minLength":1,"pattern":"^[^\\s]+$"}
+  },
+  "properties": {
+    "images":{
+      "type":"object","additionalProperties":false,
+      "required":["chat","agent","nats","postgres","pullPolicy"],
+      "properties":{
+        "chat":{"$ref":"#/definitions/image"},
+        "agent":{"$ref":"#/definitions/image"},
+        "nats":{"$ref":"#/definitions/image"},
+        "postgres":{"$ref":"#/definitions/image"},
+        "pullSecrets":{"type":"array","items":{"type":"object","required":["name"],"properties":{"name":{"$ref":"#/definitions/name"}},"additionalProperties":false}},
+        "pullPolicy":{"enum":["Never","Always","IfNotPresent"]}
+      }
+    },
+    "existingSecret":{"$ref":"#/definitions/name"},
+    "secretRevision":{"type":"string","minLength":1},
+    "provider":{"enum":["codex","plan"]},
+    "maintenance":{"type":"boolean"},
+    "planBackground":{"type":"boolean"},
+    "timezone":{"type":"string","minLength":1},
+    "triage":{"enum":["local","shadow","filter"]},
+    "voice":{"type":"boolean"},
+    "connectors":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "googleRedirectURI":{"type":"string"},"meetTopic":{"type":"string"},"meetSubscription":{"type":"string"},
+        "slackRedirectURI":{"type":"string"},"github":{"type":"boolean"},"linear":{"type":"boolean"},"notion":{"type":"boolean"}
+      }
+    },
+    "push":{
+      "type":"object","additionalProperties":false,
+      "properties":{"topic":{"type":"string"},"team":{"type":"string"},"keyID":{"type":"string"},"sandbox":{"type":"boolean"}}
+    },
+    "storage":{
+      "type":"object","required":["settings","content","postgres","agent","nats"],
+      "propertyNames":{"enum":["settings","content","postgres","agent","nats"]},
+      "additionalProperties":{"$ref":"#/definitions/volume"}
+    },
+    "web":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "origin":{"type":"string","pattern":"^$|^https://[a-zA-Z0-9.-]+(:[0-9]+)?$"},
+        "proxyNamespace":{"type":"string"},"proxyLabels":{"$ref":"#/definitions/labels"}
+      }
+    },
+    "metrics":{
+      "type":"object","additionalProperties":false,"required":["enabled"],
+      "properties":{"enabled":{"type":"boolean"},"namespace":{"type":"string"},"podLabels":{"$ref":"#/definitions/labels"}}
+    },
+    "network":{
+      "type":"object","additionalProperties":false,"required":["apiHTTPS","agentHTTPS"],
+      "properties":{
+        "dnsNamespace":{"type":"string"},"dnsLabels":{"$ref":"#/definitions/labels"},
+        "dnsCIDR":{"type":"string"},"excludeCIDRs":{"type":"array","items":{"type":"string"}},
+        "agentHTTPS":{"type":"boolean"},"apiHTTPS":{"type":"boolean"}
+      }
+    },
+    "resources":{
+      "type":"object","required":["api","agent","worker","triage","migrate","postgres","nats"],
+      "additionalProperties":{"type":"object","required":["requests","limits"]}
+    }
+  }
+}

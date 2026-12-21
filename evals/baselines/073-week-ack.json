@@ -1,0 +1,86 @@
+{
+  "acknowledgmentOutcome": "delivered",
+  "extraNotices": [
+    "acknowledgment"
+  ],
+  "scenario": "project-week-v1",
+  "mode": "live",
+  "days": 7,
+  "outcomes": [
+    "budget committed",
+    "cross-project answer",
+    "priority committed",
+    "priority persisted",
+    "next day exposes task after reconnect",
+    "request correction committed",
+    "no automatic delivery",
+    "exact proposal",
+    "single authorized claim",
+    "follow-through after receipt",
+    "acknowledgment committed",
+    "acknowledgment leaves result open",
+    "confirmation committed",
+    "proof closes the right request",
+    "project collision committed",
+    "one conflict with linked evidence",
+    "promise committed",
+    "quiet hours",
+    "one morning handoff",
+    "no unfinished commitments"
+  ],
+  "missed": [
+    "no unnecessary interruptions"
+  ],
+  "unnecessaryInterruptions": 1,
+  "forgottenCommitments": 0,
+  "simulatedWrites": 1,
+  "attempts": 7,
+  "reported": 7,
+  "tokens": 108225,
+  "durationMs": 62887,
+  "turns": [
+    {
+      "day": 1,
+      "step": "budget",
+      "latencyMs": 5315,
+      "tokens": 20282
+    },
+    {
+      "day": 1,
+      "step": "priority",
+      "latencyMs": 7902,
+      "tokens": 27988
+    },
+    {
+      "day": 2,
+      "step": "request correction",
+      "latencyMs": 5714,
+      "tokens": 21940
+    },
+    {
+      "day": 3,
+      "step": "acknowledgment",
+      "latencyMs": 27603,
+      "tokens": 5454,
+      "providerRetries": 1
+    },
+    {
+      "day": 4,
+      "step": "confirmation",
+      "latencyMs": 9175,
+      "tokens": 5496
+    },
+    {
+      "day": 5,
+      "step": "project collision",
+      "latencyMs": 2262,
+      "tokens": 4624
+    },
+    {
+      "day": 6,
+      "step": "promise",
+      "latencyMs": 3998,
+      "tokens": 22441
+    }
+  ]
+}

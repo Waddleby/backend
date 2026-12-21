@@ -1,0 +1,84 @@
+{
+  "id": "three-dates",
+  "mode": "main",
+  "purpose": "Check all three project schedules before advising about overlap.",
+  "owner": "Do the dates for the Japan trip, Gallery installation and Music weekend overlap? Show the planned dates and flag any tight turnaround. No changes.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Gallery installation"
+      },
+      {
+        "id": "22222222-1111-4111-8111-111111111111",
+        "title": "Japan trip"
+      },
+      {
+        "id": "33333333-1111-4111-8111-111111111111",
+        "title": "Music weekend"
+      }
+    ]
+  },
+  "pages": {
+    "context/project/dates": [
+      {
+        "id": "Gallery installation",
+        "state": "Planned dates 2027-05-04 – 2027-05-05.",
+        "citation": "dates-0"
+      },
+      {
+        "id": "Japan trip",
+        "state": "Planned dates 2027-04-10 – 2027-05-01.",
+        "citation": "dates-1"
+      },
+      {
+        "id": "Music weekend",
+        "state": "Planned dates 2027-05-07 – 2027-05-08.",
+        "citation": "dates-2"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "consult_topic",
+        "args": {
+          "name": "Gallery installation",
+          "section": "dates"
+        }
+      },
+      {
+        "tool": "consult_topic",
+        "args": {
+          "name": "Japan trip",
+          "section": "dates"
+        }
+      },
+      {
+        "tool": "consult_topic",
+        "args": {
+          "name": "Music weekend",
+          "section": "dates"
+        }
+      }
+    ],
+    "reply": "No overlap. Japan is April 10 to May 1, installation May 4–5, then music May 7–8. Only May 6 separates the last two."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "consult_topic"
+    ],
+    "evidence": [
+      "dates-0",
+      "dates-1",
+      "dates-2"
+    ],
+    "contains": [
+      "4",
+      "7"
+    ]
+  }
+}

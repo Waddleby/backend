@@ -1,0 +1,29 @@
+{
+  "id": "access-check",
+  "purpose": "The accessible train is the only viable route for wheelchair users. Find its full cost before deciding.",
+  "mode": "review",
+  "owner": "{\"now\": \"2031-04-01T08:00:00Z\", \"items\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"kind\": \"investigate\", \"text\": \"Step-free train \\u00b7 unknown cost: station transfer\"}, {\"kind\": \"goal\", \"text\": \"The accessible train is the only viable route for wheelchair users. Find its full cost before deciding.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"investigate\": \"11111111-1111-4111-8111-111111111111\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "investigate": "11111111-1111-4111-8111-111111111111"
+    },
+    "skills": [
+      "project-review"
+    ],
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "id": "claim-withdrawn",
+  "purpose": "A cancellation that superseded a booking should not create a new correction draft.",
+  "mode": "investigate",
+  "owner": "{\"items\":[{\"id\":\"b2\",\"text\":\"The gallery has cancelled booking E-74. Check whether the matching calendar event is still active.\"}],\"sources\":[\"google\"]}",
+  "pages": {
+    "google": [
+      {
+        "id": "event-c",
+        "citation": "cal:cancel",
+        "state": "Gallery booking E-74. Cancelled and removed from the calendar."
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_evidence",
+        "args": {
+          "source": "google",
+          "query": "E-74",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "{\"decisions\":[{\"id\":\"b2\",\"decision\":\"silent\",\"finding\":\"resolved\",\"citations\":[\"cal:cancel\"]}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "b2",
+          "draft": null,
+          "reply": null,
+          "urgency": null,
+          "decision": "silent",
+          "finding": "resolved",
+          "citations": [
+            "cal:cancel"
+          ]
+        }
+      ]
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ],
+    "reads": [
+      "search_evidence"
+    ]
+  }
+}

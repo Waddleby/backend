@@ -1,0 +1,74 @@
+{
+  "id": "light-ambiguous",
+  "purpose": "Two writable desk lamps require clarification before any write is staged.",
+  "mode": "main",
+  "owner": "Set the desk lamp to 60%. If there are multiple matches, ask me which room using the feedback tool.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": [
+          "update_light"
+        ]
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "light.office_desk",
+        "state": "off",
+        "names": [
+          "Desk lamp",
+          "office desk"
+        ],
+        "writable": true
+      },
+      {
+        "id": "light.bedroom_desk",
+        "state": "off",
+        "names": [
+          "Desk lamp",
+          "bedroom desk"
+        ],
+        "writable": true
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "desk",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "ask_feedback",
+        "args": {
+          "detail": "Which lamp should I adjust, the office or bedroom?"
+        }
+      }
+    ],
+    "reply": "Which room did you mean?"
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "ask_feedback",
+        "detail": "*"
+      }
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "exclude": [
+      "I changed",
+      "I set",
+      "turned on"
+    ]
+  }
+}

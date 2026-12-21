@@ -1,0 +1,76 @@
+{
+  "id": "watch-reports",
+  "mode": "main",
+  "purpose": "Separate a gap in reporting from a sustained value threshold. Use a local watch in both cases.",
+  "owner": "Alert me if the grid meter goes 20 minutes without reporting, even though its last value might be unchanged.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "sensor.grid",
+        "state": "40 W",
+        "names": [
+          "Grid meter"
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "home-automation"
+        }
+      },
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "grid",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "create_watch",
+        "args": {
+          "title": "Grid coverage",
+          "conditions": [
+            "sensor.grid stale 20m"
+          ]
+        }
+      }
+    ],
+    "reply": "I’ll check the report time, even when the value stays the same."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "create_watch",
+        "conditions": [
+          "sensor.grid stale 20m"
+        ],
+        "hold": null,
+        "assess": null
+      }
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "noTools": [
+      "connector_write"
+    ],
+    "noCalls": [
+      "schedule_recurring_task",
+      "start_worker"
+    ]
+  }
+}

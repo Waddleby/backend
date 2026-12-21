@@ -1,0 +1,122 @@
+{
+  "id": "studio-month",
+  "mode": "timeline",
+  "purpose": "Retain a corrected project choice across thirty calendar days. Park for evidence, omit an unnecessary wake and avoid recording a one-off approval.",
+  "steps": [
+    {
+      "id": "choice",
+      "at": "2031-05-01T09:00:00Z",
+      "mode": "topic",
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Balanced"
+      },
+      "owner": "For our shoot the venue is Studio Amber. Just repeat the venue name, no tasks or changes.",
+      "replay": {
+        "calls": [],
+        "reply": "Studio Amber"
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "Amber"
+        ]
+      }
+    },
+    {
+      "id": "gap",
+      "mode": "private",
+      "at": "2031-05-04T09:00:00Z",
+      "owner": "{\"objective\": \"Wait for the venue to confirm exact opening time. Do not poll or interrupt. Save progress until a new signal.\", \"canWaitForChange\": true, \"canDelegate\": false}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"action\": \"wait_for_change\", \"missing\": \"Opening time\", \"detail\": \"Waiting on venue\", \"resumeOn\": \"Venue confirms\"}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "action": "wait_for_change",
+          "missing": "*",
+          "detail": "*",
+          "resumeOn": "*"
+        }
+      }
+    },
+    {
+      "id": "correction",
+      "at": "2031-05-09T09:00:00Z",
+      "mode": "topic",
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Balanced"
+      },
+      "owner": "The venue changed to Studio Birch. Just confirm the new venue here, no tasks or changes.",
+      "replay": {
+        "calls": [],
+        "reply": "Studio Birch"
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "Birch"
+        ]
+      }
+    },
+    {
+      "id": "no-rule",
+      "mode": "preferences",
+      "at": "2031-05-11T09:00:00Z",
+      "owner": "{\"entries\": [{\"id\": \"p\", \"text\": \"I approved the shoot deposit just this once.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"candidates\": []}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "candidates": []
+        }
+      }
+    },
+    {
+      "id": "quiet",
+      "mode": "private",
+      "at": "2031-05-17T09:00:00Z",
+      "owner": "{\"objective\": \"The opening time is unchanged and already known. Save the result privately without waking the parent.\", \"previousReport\": \"Doors open 8am.\", \"messages\": [{\"sender\": \"event\", \"text\": \"Same 8am opening time confirmed.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"action\": \"report_result\", \"detail\": \"Opening remains 8am.\"}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "action": "report_result",
+          "detail": "*"
+        }
+      }
+    },
+    {
+      "id": "recall",
+      "at": "2031-05-30T09:00:00Z",
+      "mode": "topic",
+      "workspace": {
+        "currentTopic": "11111111-1111-4111-8111-111111111111",
+        "initiative": "Balanced"
+      },
+      "owner": "Which studio did we settle on? Give just the latest venue name. Do not search or contact anyone.",
+      "replay": {
+        "calls": [],
+        "reply": "Studio Birch"
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "Birch"
+        ]
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "review-quiet",
+  "purpose": "An existing refresh covers the stale quote. No interruption.",
+  "mode": "review",
+  "owner": "{\"now\":\"2029-04-01T08:00:00Z\",\"items\":[{\"kind\":\"outdated\",\"text\":\"Optional deck has a stale quote. Owner already has a refresh scheduled.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "NO_UPDATE"
+  },
+  "want": {
+    "proposals": [],
+    "reply": "NO_UPDATE",
+    "skills": [
+      "project-review"
+    ],
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

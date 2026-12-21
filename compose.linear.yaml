@@ -1,0 +1,8 @@
+services:
+  chat:
+    environment:
+      WADDLEBY_CONNECTIONS_LINEAR: "true"
+    volumes:
+      - accounts_linear:/var/lib/waddleby/settings/linear
+volumes:
+  accounts_linear: {}

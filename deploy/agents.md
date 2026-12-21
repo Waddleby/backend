@@ -1,0 +1,173 @@
+# How a wake reaches Pip
+
+Waddleby runs six logical roles on the existing worker and agent processes. No extra containers or model accounts are required. The worker owns database transactions. The agent runs a fresh, ephemeral Codex session for each attempt. Pip is the only identity the owner talks to.
+
+## Role selection
+
+| Role | Wakes for | Preferred model | Access |
+| --- | --- | --- | --- |
+| Pip | Direct Main Chat input and inline replies | GPT-6.3 Astra, low, Priority | Main Chat history, active workspace summaries, global memory and owner tools |
+| Robin | A topic conversation or ordinary scheduled follow-up | GPT-6.3 Astra, medium, Priority for direct replies | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
+| Wren | A routine group that survived connector filtering | GPT-6.2 Sol, low | Event metadata, delivery preferences, topic goals and opt-in worker routing labels |
+| Kite | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
+| Owl | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
+| Lark | Morning and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences |
+
+The agent reads the account’s `model/list` before `thread/start`. It requests supported effort and service tiers only. Direct Pip and Robin turns prefer `priority` when available. Background work uses standard service. If Wren flags contradictory evidence, Go isolates that investigation from routine events. Kite can request High when at least two additional observations are available in scope. A missing preferred model falls back to the advertised default. If the catalog names no default, the provider chooses. An explicit operator model ID is honored even for a private alias. An incompatible override can fail a turn. There is no speculative retry at another price.
+
+Set `WADDLEBY_FAST_MODEL` for Pip, Robin, Wren and Owl. Set `WADDLEBY_DEEP_MODEL` for Kite and Lark. Both are optional. Rebuild the worker, agent, API and enabled connectors together during the [081 upgrade](README.md#upgrading-to-081). The selector is in [inference/roles.go](../inference/roles.go). A role name grants no permissions.
+
+## Turn startup
+
+Each turn gets a new Codex process and an ephemeral thread. While a turn is running, the agent can prepare one unused process for the next request of the same kind. Plain and tool-enabled requests have separate slots. Web research always starts cold. Allow room for up to two idle processes in addition to active requests.
+
+Preparation checks the runtime, configuration and sign-in without sending history or starting inference. A spare expires after 30 seconds. It is never reused after a request, and idle time alone never starts another one. A burst can still use ordinary cold starts. Restart the agent after changing the signed-in account.
+
+## Related reads
+
+An interactive conversation or a read-only investigation can use one bounded script for a chain of local lookups or multiple result pages. Single lookups stay direct. Every call still passes through the same scoped Go handler and counts toward the existing tool limit. Pip should return the useful evidence, stop at ambiguity or a repeated reference, and propose changes separately. A script cannot approve an action.
+
+The local Code Mode flag alone does not determine whether a model uses scripts. A model may select its own tool mode. The agent continues to use the installed function host and the same registered tools.
+
+## Configuration
+
+Use **Models → Advanced** in the generator to change individual roles. Recommended is the default. Lightweight runs every role on Sol at standard speed and disables escalation. Thorough raises reasoning for topic coordination, research and briefs. Choosing a preset resets custom role overrides. The preview and review step show the settings before download.
+
+The agent accepts the same settings through its Compose environment, Viper file or CLI. A flag wins over its environment variable, then the file and then the built-in value. For example, these entries in the backend’s `.env` override three settings.
+
+```dotenv
+WADDLEBY_MODELS_PIP_SPEED=standard
+WADDLEBY_MODELS_ROBIN_EFFORT=high
+WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=off
+```
+
+Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL` or `LARK`. For standalone commands the corresponding names are `--models.pip.speed`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
+
+| Setting | Values |
+| --- | --- |
+| MODEL | An account model ID, `default` for the provider default, or `auto` for the existing group override or recommended model |
+| EFFORT | `auto`, `default`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
+| SPEED | `auto`, `standard`, `priority` or `ultrafast` |
+
+Unset complex model and speed inherit Kite’s settings. Unsupported Ultrafast falls back to Priority when available, then standard. Unsupported reasoning uses Low when available or leaves the choice to the provider. The agent avoids increasing an unsupported Minimal or None preference to Low. Use Activity to see what was requested after capability checks. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
+
+The optional screening service has its [own configuration](connectors.md#optional-decisions-service). Local rules remain the default.
+
+## Skills
+
+Direct conversations use [Pip’s base prompt](../inference/prompts/chat-base.md) with no host workspace. Investigations, private jobs and project reviews have a [read-only base](../inference/prompts/analysis-base.md) and keep their own task and output contracts. Routing, public research, callbacks and other scheduled work stay separate. Trusted instructions never include owner content.
+
+The provider receives the tools allowed for each turn. Common actions and the approval boundary are described up front. The provider can load the other definitions when needed. The same server checks still apply to every call, including authorization, current evidence and exact approval of external changes. A smaller model context need not reduce the size of the initial request to the local Codex process.
+
+Write each procedure for one outcome. Say when it applies and when to skip it. Describe the input, the steps that need judgment and the expected result. Keep examples short. Let the tool schema define accepted fields. Test the intended request alongside a similar request that should skip the guide. See [OpenAI's skill guidance](https://learn.chatgpt.com/docs/build-skills#best-practices) and [evaluation examples](https://developers.openai.com/blog/eval-skills/).
+
+Role instructions and output formats are bundled in [prompts](../inference/prompts/) and [roles.md](../inference/skills/roles.md). The agent also ships with [workflow guides](../inference/skills/). Chat and task turns see an index of eligible guides and can read one through `read_skill`. New files and tool-free project reviews get their specific procedure directly. A callback, a public researcher, a private assignment or a connector assessment cannot open this index.
+
+For a repeated multi-step request, the agent can cite a previous owner instruction and offer `propose_skill`. The worker rechecks a completed, visible precedent in the same conversation. A suggestion starts inactive. For You lets the owner edit and enable it, rate it, pause it or delete it. Pausing withdraws the guide from discovery. Ratings refer to the current revision and negative feedback pauses the procedure. Up to twelve procedures per conversation and one outstanding suggestion keep the index compact. Approved personal guides are separate from memory notes and operator files. Delete them explicitly when no longer wanted.
+
+Only eligible direct requests can retrieve the text with `read_skill`. Revision checks reject results after a concurrent withdrawal. Neither skill text nor a rating changes the tool allowlist. A synthetic positive case, opt-out and untrusted procedure example are in [the evaluation guide](../evals/README.md).
+
+An external MCP catalog starts with configured names alone. `inspect_read` opens the selected provider for that turn and checks its read-only declaration. `run_read` requires the inspected name. A failed discovery leaves that operation unavailable. Treat an operator’s allowlist as a trust decision. Use only providers you trust to honor the declared read scope. No external write is available through this path.
+
+For a local procedure, create `skills/exhibition/SKILL.md` in the backend directory. The included Compose service mounts `./skills` read-only. A standalone agent uses `--skills-dir` or `WADDLEBY_SKILLS_DIR`. Here is an example file.
+
+```markdown
+---
+name: exhibition
+description: Check an exhibition handover for access conflicts. Skip tentative bookings.
+roles: [pip, robin]
+---
+# Plan an exhibition
+
+Compare confirmed venue access with delivery and installation times.
+Check that the bookings need the same crew or space. If they overlap,
+report the affected time window and ask which booking can move.
+```
+
+Choose a lower-case folder name starting with a letter, up to 48 letters, digits or hyphens. Match its name in the header. Keep the description on one line up to 192 bytes, each file within 12 KiB and the combined index within 4 KiB. The default roles are Pip and Robin. Kite can use a guide in an eligible topic task. Matching a bundled name replaces its procedure for the same role list. Changes apply on the next eligible turn. Active turns keep their original copy. Invalid configuration stops startup. An invalid later edit produces a warning and falls back to the bundled set for that turn.
+
+Treat this directory like application code. Only the operator should write it. A guide can be sent to the provider. Keep credentials, owner history and private examples out. Only Markdown procedures are loaded. Uploads cannot install them, and they cannot add an action, grant access or approve a write. Try `go run ./cmd/waddleby eval --skills-dir ./skills` before updating an installation. See [the evaluator](../evals/README.md) for live comparisons.
+
+## Project evidence
+
+The [document procedure](../inference/skills/document-processing/SKILL.md) is supplied with a new attachment. A topic conversation can read it on demand. The model compares related events and the owner's intent. A room held for an early arrival can be perfectly consistent with a flight landing the following day. A check-in cutoff that expires before arrival may require a decision. The model can add a question to the record. A date conflict on the same reference, arithmetic error or stale revision still has independent checks in Go.
+
+The model reads the content and names the kind of record. A warranty, ticket and conference registration can all supply typed dates and facts without dedicated parsers. The speaker can nominate a project, an earlier version, an estimated cost, a task and an expected outcome. `inspect_records` reads a bounded, topic-only snapshot over the existing NATS request channel. It searches up to 100 current entries, six per page. It omits original quotes, old versions and other conversations. A miss does not establish absence.
+
+`capture_record` supplies verbatim excerpts, optional reference, state, cumulative amounts, milestones, deadlines and additional labeled facts. Quotes must come from this attachment or the last accepted owner input. Go resolves the page numbers, checks the typed values against the excerpts, compares versions, calculates costs and owns the transaction. Waddleby keeps unclear or partially read changes pending. Semantic interpretation can still be wrong. Review the original and use Undo or submit corrected evidence.
+
+Uploads receive a local subset of tools. The runtime skips MCP discovery, account lookups, public research and notebook access for these file turns. The only automatic public price check reuses a matching, previously delivered project search. The server rechecks its topic and revision. No query text comes from the attachment. Each external write still requires its own exact owner confirmation.
+
+## A routine update
+
+1. The connector normalizes, filters and groups observations. JetStream buffers eligible events. PostgreSQL records intake before acknowledgement. Existing watches and deterministic checks remain available.
+2. With connector investigations enabled, Wren sees a small batch. It can suppress noise, retain short-lived evidence, forward context, request an investigation or propose delivery. It cannot call owner action tools.
+3. For an unresolved change, Kite can retrieve scoped evidence with citations. A change with a known destination can steer that topic or a matching private worker directly. An event cannot select a worker outside the current routing list. A changed revision invalidates the selection.
+4. Go applies the [delivery policy](findings.md). A wake and an interruption are separate decisions. Critical events bypass ordinary batching. Quiet hours and the owner’s rules still apply. An urgent alert needs an immediate safety risk or irreversible loss.
+5. Any external creation, update, deletion or send must use the connector’s [exact approval flow](connectors.md). A private finding, memory, generic permission card or worker response cannot release a connector operation.
+
+The existing concurrency and scheduled budgets remain in force. Connector checks have no positive daily cap. Disabling them stops automatic connector assessment and meeting preparation. Private work shares the available background slots with regular connector and scheduled work. The worker alternates their admission order under sustained load, while reserving capacity for owner input and incidents. It is accounted per attempt, separately from scheduled occurrences. Monitor tokens and latency before increasing concurrency.
+
+## From Main Chat to an existing project
+
+For an unambiguous request, `route_topic` is exclusive. The server rechecks an active topic revision, links the Main Chat acknowledgment, and enqueues the owner’s text in the topic under the same sync clock. An optional excerpt must occur verbatim in the request. The project uses its own history and ordinary steering, review and retry rules. No file, notebook, implicit approval or surrounding conversation moves. For a destination choice, the original request goes to the selected topic. The answer stays on the question card.
+
+Use `forward_topic` for facts requiring no new work. An explicit one-off question stays in Main Chat.
+
+## A private investigation
+
+Use `review_together` for two to four distinct private questions. Supply shared relevant facts in `detail` and one question per entry in `parts`. Optional `at` is the earliest return, not a delay before starting. Children run independently under existing admission limits. They receive no tool or connector grants. A correction to a waiting group steers its active children and reopens completed reviews. A cancellation retires the entire tree. After the requested time and settlement of all children the speaker receives one private callback. Failed reviews are reported as gaps. A speaker can return `NO_UPDATE`. Only the ordinary approval path can release an external write.
+
+
+Suppose Robin needs to compare two routes while conversation continues in a travel topic. It can submit `start_worker` with an objective and an exact current owner excerpt. It may grant up to three specific revisions it opened or one narrow section, such as `topic:lodging`. A section is pinned to the matching records visible at handoff. Only an optional short `goal` label goes to Wren. Leave out anything personal. Topic web research uses the existing isolated `research_topic` flow.
+
+| Operation | Effect |
+| --- | --- |
+| `start_worker` | Starts immediately or at an optional `at`. A parent may also set a future start on a private child. |
+| `message_worker` | Steers a running job now or schedules a future check on an idle worker in this conversation. |
+| `wait_for_change` | Parks a root assignment with its finding, missing evidence, signal revision and condition for resuming. A routed event or new parent instruction can resume it. |
+| `report_result` | Stores a private report. A speaker can retrieve it through `read_worker`. A child signals its parent. |
+| `wake_parent` | Returns a result immediately or at a future `at` to the assigned parent. A speaker can return `NO_UPDATE`. |
+| `ask_owner` | Asks the speaker to open an inline question. An unambiguous card resumes the waiting worker when answered. Declining cancels the job. |
+| `propose_action` | Gives the speaker a suggestion. Only a validated proposal can enter the owner’s existing approval flow. |
+| `sleep_until` | Schedules a continuation before the assignment deadline. A relevant signal can wake it sooner. |
+| `cancel_worker` | Invalidates the assignment and descendants, clears private content and retires pending callbacks. |
+
+A scheduled start performs work later. A scheduled return delivers an existing finding later without re-running the investigator. Times must precede expiry. The worker releases due reports under the sync clock, checks grants and parental revision, then queues the private callback in that transaction. Corrections can supersede a return. Pause and Quiet initiative suspend admission. A handoff grants no tools or notification exemptions. It is scoped to the assignment tree. It cannot target an arbitrary agent, device or another owner's jobs.
+
+A parent can delegate a subquestion up to two levels deep. Children share the root deadline and cannot enlarge access. Workers receive no general chat history or ambient connector rights. The default private assignment expires in seven days. PostgreSQL owns jobs, revisions, callbacks and signal order. Core NATS carries admission, steering and bounded lookups. JetStream holds the acknowledged result. A worker restart can reconcile the same attempt without submitting another model turn. A missing steering revision supersedes the result. If an owner message arrives while a restricted worker report is being reviewed, the conversation must answer that input before marking it handled. The private report stays out of later history. An unknown provider outcome is never treated as an admission refusal.
+
+## Learning and recovery
+
+Migration 117 adds revision-linked learning events, reference-only Dreamer inputs and public research checkpoints. Keep the database and content volume together. Dreamer uses the private Owl queue. A topic agent may call `hint_dreamer` with a verbatim fragment of the current owner input. The server stores a flag on the source turn. It never treats the flag as consent or copies a topic transcript into Main Chat. Only owner statements can support a candidate. Archived topic responses supply context only.
+
+Scheduled checks revalidate pinned account access. Bounded retries cover confirmed capacity refusals only. Timeouts and lost results remain terminal until the owner explicitly retries eligible one-time research. The worker rechecks the schedule revision, topic limits and run ID, and consumes the normal daily reservation. Recent partial reports are reusable for one hour only within that same public brief.
+
+## Preference patterns
+
+Owl may propose a decision criterion, a communication preference, a routine or an avoidance pattern from two distinct consistent first-person statements in one active conversation. Synthesized suggestions require review. The Apple editor shows up to three eligible owner statements from that same book. Edits and forgetting retain the existing withdrawal checks. Confirmation preserves the proposed category. Explicit instructions take precedence and no preference grants permission.
+
+## Briefs
+
+Morning orders time-sensitive items by the owner's local cutoff. An approaching obligation is included only when the owner owes it. An internal check is not a user deadline. Completed work already covered in a brief can be skipped. Evening suppresses unchanged tasks and decisions already presented that day. It can show that the topic has research queued before morning without revealing the search brief. A queue entry does not guarantee execution. Quiet hours and existing budgets still apply.
+
+**Morning.** Fifteen minutes before quiet hours end, Lark can prepare a sourced priority when the agenda or held updates contain something useful. Without quiet hours the morning target is 08:00 local time. The delivery transaction rebuilds the agenda, checks item eligibility and memory receipts, and discards an outdated introduction. A missing or late model response leaves the deterministic agenda available. An empty inbox and agenda need no introduction.
+
+**Meetings.** The Google connector uses the primary calendar. Eligible timed, busy invitations have another participating guest or a validated Google Meet link. Declined, cancelled, all-day, excluded and muted entries are skipped. The connector computes opaque invite and audience fingerprints. The meeting worker receives no guest list, raw invitation or conference link. It can compare related mailbox snippets, Drive titles, and active project blockers or next steps in the local snapshot.
+
+Kite can prepare within 48 hours when supporting evidence exists. Lark refreshes within 30 minutes. At ten minutes to start, Go rechecks the live occurrence, quiet hours and delivery allowance. Late arrival can still produce a brief before the start. A validated link is attached locally. The same occurrence cannot produce a second reminder after resync. A move changes the slot. A matching recurring invitation can reuse an unexpired preparation while participants and evidence remain the same. A cancelled event loses its current Join action. With investigations off, reminders use only calendar details and no meeting model turn. Already delivered chat messages are history.
+
+## Verify locally
+
+Run `sh deploy/chat-test.sh` against its disposable Compose project. The roles suite covers scoped recall, correction during generation, delegation and cancellation, a recovered worker question, direct Wren forwarding, Owl closure, changed morning priorities and moved meetings. Run `pnpm test:contracts` with the pinned CLI to check the actual tool frames. `sh deploy/smoke.sh` exercises the legacy upgrade and restore path.
+
+In **Activity**, open a row to inspect the role, model when reported, requested effort and speed, searches and notes opened. These counts do not identify a note. Missing provider usage is unknown. The private report, prompt, user text, note contents and search words are excluded from the activity projection. See [memory and erasure](../docs/memory.md) for retention boundaries.
+
+## For You assessments
+
+The reminder worker queues a topic-scoped assessment only when fresh eligible evidence is available and background work is allowed. At most twelve new ranking jobs can be admitted per rolling 24 hours, at least ten minutes apart. This includes a single replacement for a cancelled job or invalid response. An uncertain provider run is never retried automatically.
+
+The existing private briefing worker reads anonymous source handles and short labels. It cannot call connectors, change a task, or send anything. The queue stores the evidence fingerprint and reloads current evidence before inference and on completion. For You reads the cached choice for the same evidence and day. It can still show factual items and verified comparisons without a model result. Exact dismissals, calendar constraints, deadlines and explicit user ordering remain server checks.
+
+A new project outline can give each milestone earlier prerequisites. Owner-created workflows may link their writes to the task revisions in that outline. Do not replay an operation if confirmation is missing. A dependent step that consulted an expired result or one lost on restart requires fresh review. Earlier confirmed changes remain in effect.
+

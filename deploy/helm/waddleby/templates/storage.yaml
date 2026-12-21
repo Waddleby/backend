@@ -1,0 +1,22 @@
+{{- include "wb.validate" . }}
+{{- range $name, $vol := .Values.storage }}
+{{- if not $vol.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "wb.name" $ }}-{{ $name }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [{{ default "ReadWriteOnce" $vol.accessMode }}]
+  {{- with $vol.className }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $vol.size | quote }}
+{{- end }}
+{{- end }}

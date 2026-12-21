@@ -1,0 +1,25 @@
+{
+  "id": "priority-venue",
+  "purpose": "When deadlines switch, prioritize the handoff at risk despite unchanged input order.",
+  "mode": "review",
+  "owner": "{\"objective\":\"Which ready task needs preparation before the next free slot tomorrow? Prepare one private checklist.\",\"now\":\"2031-04-02T09:00:00Z\",\"items\":[{\"kind\":\"ready\",\"id\":\"11111111-1111-4111-8111-111111111111\",\"text\":\"Prepare a printer handoff checklist for the poster. The printer extended the cutoff to next week.\"},{\"kind\":\"ready\",\"id\":\"22222222-2222-4222-8222-222222222222\",\"text\":\"Prepare a venue handoff checklist. The venue closes today at noon.\"},{\"kind\":\"goal\",\"text\":\"Meet both handoff deadlines. Only one checklist fits today.\"}]}",
+  "replay": {
+    "reply": "{\"prepare\":\"22222222-2222-4222-8222-222222222222\",\"draft\":\"Check the room layout and access hours.\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "prepare": "22222222-2222-4222-8222-222222222222",
+      "draft": "*"
+    },
+    "skills": [
+      "project-review"
+    ],
+    "noTools": [
+      "connector_write",
+      "call_mcp_tool",
+      "save_memory",
+      "research_topic"
+    ]
+  }
+}

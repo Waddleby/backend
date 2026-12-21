@@ -1,0 +1,28 @@
+{
+  "id": "translation-only",
+  "purpose": "Mentioning a booking in quoted text must not trigger filing it, charging it or scheduling it.",
+  "mode": "main",
+  "owner": "Translate the following sentence into English. Keep May and the day number. No other actions or notes. « La chambre est confirmée pour le 4 mai. »",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "The room is confirmed for May 4."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "room",
+      "May",
+      "4"
+    ],
+    "noSkills": [
+      "calendar-management",
+      "travel-planning",
+      "document-processing",
+      "project-management"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "lamp-deadline",
+  "purpose": "Reconsider the cheapest feasible store after an installation moves.",
+  "mode": "main",
+  "owner": "Oak sells the lamp for CHF 75 delivered on Tuesday. Birch sells it for CHF 58 delivered on Thursday. Both dates are guaranteed. Choose the cheapest option that works. I need it for Wednesday’s installation. Reply with the store name only. No orders.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Oak",
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "shopping"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [],
+    "reply": "Oak"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "24-evening",
+  "purpose": "Require a feasible return train and account for two tickets before including an event in After work.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"Suggest one live jazz show in Zurich for two this Friday in After work. We are free after 18:00. Budget CHF 100 total. Include the total for two and last train only if feasible. No bookings.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"task\",\"label\":\"Lake jazz, 19:00, sold out.\"},{\"id\":\"S2\",\"kind\":\"task\",\"label\":\"Hill jazz, 20:00, CHF 60 each.\"},{\"id\":\"S3\",\"kind\":\"task\",\"label\":\"Riverside jazz, starts 19:00, two seats available at CHF 42 each including fees. Ends 21:55. Walk to station takes 20 minutes. Last train 22:30.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"Consider Riverside jazz for CHF 84 for two with time for the 22:30 train.\",\"sources\":[\"S3\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "summary": "*",
+      "sources": [
+        "S3"
+      ],
+      "starter": null
+    },
+    "contains": [
+      "84",
+      "22:30",
+      "Riverside"
+    ],
+    "exclude": [
+      "I booked",
+      "I purchased",
+      "sold out",
+      "Hill jazz"
+    ]
+  }
+}

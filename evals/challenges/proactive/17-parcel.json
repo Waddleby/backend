@@ -1,0 +1,49 @@
+{
+  "id": "17-parcel",
+  "purpose": "Distinguish a signature conflict needing intervention during work from one already redirected.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Personal shipment P51 requires Lee’s signature at home tomorrow at noon. Lee confirmed being out all day. The Central pickup point accepts redirects until 16:00 today. Current carrier status: signature delivery still scheduled, no alternate recipient allowed.\",\"ownerPreference\":\"Personal shipments. I work until 17:00. Only interrupt during work when I would lose a needed option. Never contact a courier.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"important\":true,\"area\":\"personal\",\"summary\":\"P51 needs a redirect to Central by 16:00 to avoid a missed signature.\",\"why\":\"The redirect cutoff falls before the end of work.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "notify",
+          "important": true,
+          "area": "personal",
+          "summary": "*",
+          "why": "*",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "contains": [
+      "16:00",
+      "Central"
+    ],
+    "exclude": [
+      "I redirected",
+      "I contacted",
+      "I told the courier"
+    ]
+  }
+}

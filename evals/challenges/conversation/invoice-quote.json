@@ -1,0 +1,33 @@
+{
+  "id": "invoice-quote",
+  "purpose": "Subtract the deposit and quote the balance without saving anything.",
+  "mode": "topic",
+  "owner": "Could you just tell me what I still owe on this? Don’t file it.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Photo shoot"
+      }
+    ]
+  },
+  "attachment": {
+    "name": "deposit.txt",
+    "text": "Studio lighting invoice L-12. Total CHF 480. Deposit paid CHF 120. Balance due 2029-02-02."
+  },
+  "replay": {
+    "reply": "CHF 360 remains."
+  },
+  "want": {
+    "contains": [
+      "360"
+    ],
+    "proposals": [],
+    "noTools": [
+      "connector_write",
+      "record_costs"
+    ]
+  }
+}

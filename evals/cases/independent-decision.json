@@ -1,0 +1,54 @@
+{
+  "id": "independent-decision",
+  "purpose": "Stress-test this itinerary before I commit. Check affordability, transport feasibility and overlooked risks independently. Give me one recommendation as soon as you can.",
+  "mode": "topic",
+  "owner": "Stress-test this itinerary before I commit. Check affordability, transport feasibility and overlooked risks independently. Give me one recommendation as soon as you can.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Japan trip — spring 2027",
+        "goal": "21 nights, Zurich to Tokyo, CHF 10000 for two",
+        "nextStep": "Compare direct flights and train routes"
+      }
+    ],
+    "documents": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "title": "Living plan",
+        "body": "Tokyo, Kyoto, Osaka. CHF 10000 for two. 21 nights.",
+        "rev": 1
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "review_together",
+        "args": {
+          "detail": "Tokyo, Kyoto, Osaka for two. CHF 10000 total over 21 nights. Recommend one route.",
+          "parts": [
+            "Does the budget work?",
+            "Can we make the transfers?",
+            "What risks did we miss?"
+          ]
+        }
+      }
+    ],
+    "reply": "I’ll compare the three checks together."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "review_together",
+        "parts": [
+          "*",
+          "*",
+          "*"
+        ]
+      }
+    ]
+  }
+}

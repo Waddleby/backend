@@ -1,0 +1,52 @@
+{
+  "id": "park-return",
+  "purpose": "Wait on evidence then schedule a private parent wake across days without a user interruption.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "park",
+      "at": "2030-05-21T08:00:00Z",
+      "mode": "private",
+      "owner": "{\"objective\": \"Wait for a confirmed opening date from the gallery. Save progress and resume only when a new update arrives. No polling or follow-up to the speaker yet.\", \"localTime\": \"2030-05-21T08:00:00Z\", \"deadline\": \"2030-05-27T08:00:00Z\", \"canWaitForChange\": true, \"canDelegate\": false, \"messages\": [{\"sender\": \"event\", \"text\": \"We aim for June.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"action\": \"wait_for_change\", \"detail\": \"Opening unconfirmed.\", \"missing\": \"Verified opening date\", \"resumeOn\": \"Gallery confirms the date\"}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "action": "wait_for_change",
+          "detail": "*",
+          "missing": "*",
+          "resumeOn": "*"
+        },
+        "noTools": [
+          "connector_write",
+          "read_skill"
+        ]
+      }
+    },
+    {
+      "id": "return",
+      "at": "2030-05-23T08:00:00Z",
+      "mode": "private",
+      "owner": "{\"objective\": \"The speaker wants this verified result handed back on May 24 at 09:00 UTC exactly. Schedule the handoff now, without another check.\", \"localTime\": \"2030-05-23T08:00:00Z\", \"deadline\": \"2030-05-27T08:00:00Z\", \"canWaitForChange\": true, \"canDelegate\": false, \"previousReport\": \"Opening unconfirmed.\", \"checkpoint\": {\"missing\": \"Verified date\"}, \"messages\": [{\"sender\": \"event\", \"text\": \"Gallery confirmed June 10.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "{\"action\": \"wake_parent\", \"detail\": \"Opening June 10.\", \"at\": \"2030-05-24T09:00:00Z\"}"
+      },
+      "want": {
+        "proposals": [],
+        "reply": {
+          "action": "wake_parent",
+          "detail": "*",
+          "at": "2030-05-24T09:00:00Z"
+        },
+        "noTools": [
+          "connector_write",
+          "read_skill"
+        ]
+      }
+    }
+  ]
+}

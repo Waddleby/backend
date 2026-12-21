@@ -1,0 +1,16 @@
+{
+  "id": "dependency-shipment",
+  "purpose": "Select a real order conflict and ignore an incidental overlap.",
+  "mode": "review",
+  "owner": "{\"now\": \"2031-03-25T09:00:00Z\", \"items\": [{\"kind\": \"dependency\", \"id\": \"d29a4b064bc31a166ee8\", \"text\": \"Studio \\u00b7 Sound equipment moved from 2031-04-01 to 2031-04-05. Concert \\u00b7 Equipment installation starts on 2031-04-03. Check whether it can still go ahead.\"}, {\"kind\": \"goal\", \"text\": \"Install the delivered equipment before the performance.\"}]}",
+  "replay": {
+    "reply": "{\"focus\":\"d29a4b064bc31a166ee8\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "focus": "d29a4b064bc31a166ee8"
+    },
+    "interruptions": 1
+  }
+}

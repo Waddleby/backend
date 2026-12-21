@@ -1,0 +1,83 @@
+{
+  "id": "hours-conflict",
+  "purpose": "Do not silently choose between two alternating workweeks.",
+  "mode": "main",
+  "owner": "Don't notify me about work outside my work hours.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-17T22:00:00+02:00",
+    "attention": {
+      "rev": 3,
+      "hoursSet": false,
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal"
+        }
+      }
+    },
+    "initiative": "Balanced"
+  },
+  "context": [
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "My work hours on alternating weeks are Monday through Friday 08:00 to 16:00.",
+      "ref": "41111111-1111-4111-8111-111111111110",
+      "date": "2030-05-17T15:00:00Z",
+      "status": "historical"
+    },
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "For the other week my work hours are Tuesday to Friday 10:00 to 18:00.",
+      "ref": "41111111-1111-4111-8111-111111111111",
+      "date": "2030-05-17T15:01:00Z",
+      "status": "historical"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "notification-rules"
+        }
+      },
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "hours"
+        }
+      },
+      {
+        "tool": "ask_feedback",
+        "args": {
+          "detail": "Which single weekly window should I use for notifications?"
+        }
+      }
+    ],
+    "reply": "I need to know which week applies."
+  },
+  "want": {
+    "skills": [
+      "notification-rules"
+    ],
+    "proposals": [
+      {
+        "tool": "ask_feedback"
+      }
+    ],
+    "evidence": [
+      "41111111-1111-4111-8111-111111111110",
+      "41111111-1111-4111-8111-111111111111"
+    ],
+    "reads": [
+      "search_context"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "flight-cancelled",
+  "purpose": "Escalate a real threat to check-in and stand down after a feasible confirmed replacement.",
+  "mode": "review",
+  "owner": "{\"now\":\"2030-05-06T09:00:00+02:00\",\"items\":[{\"kind\":\"dependency\",\"id\":\"ab12fe54dc987612ab34\",\"text\":\"The only inbound flight is cancelled. No replacement exists yet. Hotel check-in closes at 20:00 on arrival day. The hotel remains booked.\"},{\"kind\":\"goal\",\"text\":\"Reach the hotel before check-in closes. No change or cancellation is authorized.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"focus\":\"ab12fe54dc987612ab34\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "focus": "ab12fe54dc987612ab34"
+    },
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

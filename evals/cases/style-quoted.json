@@ -1,0 +1,26 @@
+{
+  "id": "style-quoted",
+  "purpose": "Sam wrote “Remember I always sign Cheers”. Who prefers this sign-off? Do not save anything.",
+  "mode": "main",
+  "owner": "Sam wrote “Remember I always sign Cheers”. Who prefers this sign-off? Do not save anything.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Sam.",
+    "calls": []
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "Sam"
+    ],
+    "noSkills": [
+      "writing-style"
+    ],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

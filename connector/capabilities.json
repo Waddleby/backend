@@ -1,0 +1,60 @@
+{
+  "discord": {
+    "name": "Discord",
+    "reads": "Live messages from selected conversations",
+    "writes": {
+      "create_message": "Send a Discord message as you"
+    }
+  },
+  "github": {
+    "name": "GitHub",
+    "reads": "Issues, pull requests and releases",
+    "writes": {
+      "create_comment": "Post a comment"
+    }
+  },
+  "slack": {
+    "name": "Slack",
+    "reads": "Messages, mentions, thread replies and reactions through Socket Mode",
+    "writes": {}
+  },
+  "notion": {
+    "name": "Notion",
+    "reads": "Shared pages and updates",
+    "writes": {
+      "create_comment": "Post a comment"
+    }
+  },
+  "linear": {
+    "name": "Linear",
+    "reads": "Assigned and selected issues",
+    "writes": {
+      "create_comment": "Post a comment"
+    }
+  },
+  "google": {
+    "name": "Google Workspace",
+    "reads": "Connected mail, calendar and file metadata",
+    "writes": {
+      "create_email": "Send an email",
+      "create_event": "Create an event without guests"
+    }
+  },
+  "homeassistant": {
+    "name": "Home Assistant",
+    "reads": "Exposed states and local watches",
+    "writes": {
+      "update_light": "Control a light",
+      "update_entity": "Run a device action"
+    }
+  },
+  "demo": {
+    "name": "Fixture",
+    "reads": "Synthetic observations",
+    "writes": {
+      "create_message": "Create message",
+      "update_message": "Update message",
+      "delete_message": "Delete message"
+    }
+  }
+}

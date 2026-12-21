@@ -1,0 +1,259 @@
+package chat
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json/v2"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+
+	"waddleby.local/waddleby/telemetry"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/turn"
+)
+
+// Recovery needs to know which inputs were visible, never a second copy of
+// them. Rebuild the prompt at the original clock and compare its fingerprint.
+type inputRevision struct {
+	Profiles       []string  `json:"profiles,omitempty"`
+	WorkerRevision int64     `json:"workerRevision,omitzero"`
+	Observations   int       `json:"observations,omitzero"`
+	Reads          []string  `json:"reads,omitempty"`
+	At             time.Time `json:"at"`
+	Zone           string    `json:"zone,omitempty"`
+	Sequence       int64     `json:"sequence,omitempty"`
+	Initial        []int64   `json:"initial,omitempty"`
+	Overflow       int64     `json:"overflow,omitempty"`
+	Interactive    bool      `json:"interactive,omitempty"`
+	CheckBack      bool      `json:"checkBack,omitempty"`
+	Hash           string    `json:"hash"`
+}
+
+func (j *Job) revision(history []line) (inputRevision, error) {
+	v := inputRevision{Profiles: j.profileVersions, Observations: len(j.events), At: j.asOf, Zone: j.zone, Sequence: j.seq, Initial: j.accepted, Overflow: j.overflowAt, Interactive: j.Interactive(), CheckBack: j.checkBack}
+	h := sha256.New()
+	// Include revisions even for resources never shown in the initial prompt
+	// (for instance an entity accessed by a snapshot lookup during a turn).
+	for _, input := range []any{history, j.profileRefs, j.profileVersions, j.connectors, j.targets, j.taskTargets, j.documentRevs, j.scheduleRevs} {
+		if err := json.MarshalWrite(h, input, json.Deterministic(true)); err != nil {
+			return v, err
+		}
+	}
+	for _, w := range j.projectWork {
+		if err := json.MarshalWrite(h, w.version); err != nil {
+			return v, err
+		}
+	}
+	if len(j.links) > 0 {
+		if err := json.MarshalWrite(h, j.links); err != nil {
+			return v, err
+		}
+	}
+	if len(j.records) > 0 {
+		if err := json.MarshalWrite(h, j.records); err != nil {
+			return v, err
+		}
+	}
+	if j.file != nil {
+		if err := json.MarshalWrite(h, j.file); err != nil {
+			return v, err
+		}
+	}
+	for _, item := range j.events {
+		if err := json.MarshalWrite(h, item.version); err != nil {
+			return v, err
+		}
+		for _, ref := range item.refs {
+			if err := json.MarshalWrite(h, [4]string{ref.service, ref.account, ref.key, ref.rev}); err != nil {
+				return v, err
+			}
+		}
+	}
+	if j.private != nil {
+		v.WorkerRevision = j.private.revision
+		if err := json.MarshalWrite(h, []any{j.private.revision, j.private.version, j.private.refs, j.private.section}); err != nil {
+			return v, err
+		}
+	}
+	if j.stage != "" {
+		if err := json.MarshalWrite(h, j.memoryVersion); err != nil {
+			return v, err
+		}
+	}
+	if j.investigation != nil && len(j.investigation.generations) > 0 {
+		if err := json.MarshalWrite(h, j.investigation.generations, json.Deterministic(true)); err != nil {
+			return v, err
+		}
+	}
+	v.Hash = hex.EncodeToString(h.Sum(nil))
+	return v, nil
+}
+
+func (j *Job) kind(r turn.Request) string {
+	switch {
+	case j.private != nil:
+		return j.private.kind
+	case j.critical:
+		return "critical"
+	case j.stage != "":
+		return string(j.stage)
+	case j.event:
+		return "connector"
+	case len(j.parts) > 0:
+		if r.Research {
+			return "part"
+		}
+		return "merge"
+	case j.research:
+		return "research"
+	case j.scheduled:
+		return "schedule"
+	case j.task != "":
+		return "task"
+	default:
+		return "chat"
+	}
+}
+
+func attemptID() string { return strings.ReplaceAll(newID(), "-", "") }
+
+// track assigns the delivery ID before publishing on the bus. Parallel
+// research children have distinct records and no independent commit right.
+func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
+	return func(ctx context.Context, r turn.Request, updates <-chan turn.Update, preview func(string)) (turn.Answer, error) {
+		rev, err := j.revision(r.History)
+		if err != nil {
+			return turn.Answer{}, err
+		}
+		r.ID = attemptID()
+		r.Role = j.role()
+		if j.meeting() || j.voiceRequest && r.Interactive || len(j.parts) > 1 && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
+			r.Difficult = true
+		}
+		r.Review = j.reviewID != ""
+		r.File = j.file
+		r.Callback = j.callback
+		if j.private != nil {
+			r.Private = true
+			r.Preparation = j.private.kind == "preparation"
+		}
+		if j.stage == turn.Investigate {
+			r.Difficult = j.complexInvestigation()
+		}
+		if scope := j.memoryScope(); scope != nil {
+			r.Memory = scope
+			r.Recall = s.recall(ctx, j, r.ID)
+		}
+		kind := j.kind(r)
+		_, err = s.db.Exec(ctx, "INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,$3,$4,$5)", r.ID, j.id, kind, j.lease, rev)
+		if err != nil {
+			return turn.Answer{}, err
+		}
+		if len(j.parts) == 0 {
+			j.attempt = r.ID
+		}
+		if j.investigation != nil {
+			r.Lookup = s.investigationLookup(ctx, j)
+		} else if j.setupRole == "" && r.Tools && r.Interactive && !j.scheduled && !j.event && j.private == nil && j.file == nil && j.task == "" && j.callback == "" && !currentOnly(j.owner) {
+			r.Context = true
+			snapshot := r.Lookup
+			r.Lookup = func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
+				if strings.HasPrefix(q.Source, "context/") {
+					return s.contextPage(ctx, j, r.ID, q)
+				}
+				if snapshot == nil {
+					return turn.SnapshotPage{}, ErrWorkInvalid
+				}
+				return snapshot(q)
+			}
+		}
+		if s.Gateway != nil && (j.resume != "" || r.Context || j.scheduled && !j.research && !j.editingDocuments && j.reviewID == "" && j.task == "") && !r.Connector && !r.Private && !r.Research && r.File == nil && r.Callback == "" {
+			r.MCP = true
+			r.Resume = j.resume != ""
+			r.Invoke = func(q turn.ToolQuery) (string, error) {
+				if q.Action != "list_mcp_tools" && q.Action != "inspect_mcp_tool" && q.Action != "call_mcp_tool" && q.Action != "mcp_result" {
+					return "", ErrWorkInvalid
+				}
+				scope := turn.Scope{Scheduled: j.scheduled, Topic: j.topic, Origin: j.id, Resume: j.resume, Depth: j.returnDepth}
+				if j.workflow != nil {
+					return j.workflow.invoke(ctx, s.Gateway, scope, q)
+				}
+				if j.check != nil {
+					scope.Routes = j.check.Routes
+					scope.Calendar = j.check.Calendar
+					// Only the worker may resolve the fixed calendar occurrence.
+					if j.check.Meet != nil && q.Action != "list_mcp_tools" {
+						return "", ErrWorkInvalid
+					}
+					if scope.Calendar != "" && q.Action == "call_mcp_tool" && q.Tool == "read_file_content" && !j.check.discovered(q.Arguments) {
+						return "", ErrWorkInvalid
+					}
+				}
+				result, err := s.Gateway(ctx, scope, q)
+				if j.check != nil && err == nil && q.Action == "call_mcp_tool" {
+					j.check.observe(q.Tool, result)
+				}
+				if err == nil && q.Action == "list_mcp_tools" {
+					return s.accountCatalog(ctx, j, result)
+				}
+				return result, err
+			}
+		}
+		span := s.Metrics.Begin("turn")
+		a, err := run(ctx, r, updates, preview)
+		span.End(telemetry.Reason(err))
+		a.Metrics.Role = r.Role
+		cleanMetrics(&a.Metrics)
+		outcome, disposition := "returned", ""
+		switch {
+		case errors.Is(err, turn.ErrBusy):
+			outcome, disposition = "busy", "discarded"
+		case kind == "chat" && errors.Is(err, turn.ErrOverloaded):
+			// Keep the durable refusal recoverable until SQL records the
+			// retry or final failure in the same transaction as settlement.
+			outcome = "failed"
+		case errors.Is(err, turn.ErrFailed), errors.Is(err, turn.ErrOverloaded):
+			outcome, disposition = "failed", "discarded"
+		case err != nil:
+			outcome = "unknown"
+		}
+		save, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		if _, e := s.db.Exec(save, `UPDATE inference_attempts SET outcome=$2,finished_at=now(),metrics=$3,disposition=$4,steps=$5 WHERE id=$1 AND disposition=''`, r.ID, outcome, a.Metrics, disposition, traceSteps(a.Steps)); e != nil {
+			slog.Warn("attempt outcome unavailable", "attempt", r.ID)
+		}
+		return a, err
+	}
+}
+
+func (j *Job) active(ctx context.Context, tx pgx.Tx) error {
+	if j.private != nil {
+		return j.private.active(ctx, tx, j)
+	}
+	query := `SELECT EXISTS(SELECT FROM chat_entries WHERE message_id=$1 AND state='running' AND claimed_at=$2 AND claimed_at>now()-interval '3 minutes')`
+	if j.event {
+		query = `SELECT EXISTS(SELECT FROM connector_events WHERE id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes')`
+	}
+	var active bool
+	if err := tx.QueryRow(ctx, query, j.id, j.lease).Scan(&active); err != nil {
+		return err
+	}
+	if !active {
+		return ErrWorkChanged
+	}
+	return nil
+}
+
+func (j *Job) settle(ctx context.Context, tx pgx.Tx, disposition string) error {
+	if j.attempt == "" && len(j.parts) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE inference_attempts SET disposition=CASE WHEN outcome='unknown' THEN 'uncertain' ELSE $3 END
+	WHERE job_id=$1 AND lease_at=$2 AND disposition='' AND (id=$4 OR kind IN ('part','merge'))`, j.id, j.lease, disposition, j.attempt)
+	return err
+}

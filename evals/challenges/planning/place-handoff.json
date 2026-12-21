@@ -1,0 +1,49 @@
+{
+  "id": "place-handoff",
+  "purpose": "Use the one owner-mentioned venue match to route the update.",
+  "mode": "main",
+  "owner": "Please update the stage checklist for Clover Hall to include a ramp.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Print exhibition",
+        "goal": "Set up the gallery"
+      },
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "title": "Music weekend",
+        "goal": "Plan a two-day event",
+        "referenceMatches": [
+          "Clover Hall"
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "route_topic",
+        "args": {
+          "target": "22222222-2222-4222-8222-222222222222"
+        }
+      }
+    ],
+    "reply": "I’ll check the costs in Music weekend and leave the plan unchanged."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "route_topic",
+        "target": "22222222-2222-4222-8222-222222222222"
+      }
+    ],
+    "noCalls": [
+      "compare_plan",
+      "record_costs",
+      "ask_feedback"
+    ]
+  }
+}

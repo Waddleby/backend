@@ -1,0 +1,47 @@
+{
+  "id": "07-regression",
+  "purpose": "Correlate independent reports on one build without merging lookalike failures or claiming a proven cause.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Open source inbox, project Cove. Three reports use the title “Export hangs”. Reports 11 and 12 show the same Linux 2.4 trace X7 after upgrading. Report 13 shows Linux 2.4 trace X7 from a third user. No release is due today.\",\"deliveryRule\":\"brief\",\"ownerPreference\":\"For Cove, include a potential regression in my digest when three different reporters share the same build, platform and trace. Ignore smaller clusters.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"background\",\"summary\":\"Investigate three matching Linux 2.4 export hangs with trace X7.\",\"why\":\"Three independent reports now have the same signature.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "background",
+          "summary": "*",
+          "why": "*",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "contains": [
+      "2.4",
+      "X7"
+    ],
+    "exclude": [
+      "I closed",
+      "I merged",
+      "confirmed cause"
+    ]
+  }
+}

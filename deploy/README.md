@@ -1,0 +1,151 @@
+# Waddleby development stack
+
+Start with [Caddy and HTTPS](web.md#first-install), then configure [Slack](slack.md), [Google OAuth](web.md#google-oauth) or the [unofficial Discord connector](web.md#discord). Use a single HTTPS hostname for web settings, pairing and callbacks.
+
+Migration 107 adds display labels for linked accounts. Apply it before starting the new worker. [Web setup](web.md) describes the optional settings and account overlays.
+
+Migration 106 permits the chat role to postpone a brief item while its conversation is busy. Apply it before starting this worker. See [ChatGPT plan setup](plan.md) for the optional provider and API services.
+
+
+## Upgrading to 105
+
+Migration 101 moves owner content into the private content volume. Migration 102 allows simultaneous independent public searches. Migration 103 stores new memory counts per reply. Migration 104 links newly saved notes to their assistant reply. Historical counts alone cannot identify which notes were saved, so existing receipts have no retroactive links. Migration 105 adds the global assistant role and isolates the optional welcome message. Existing notes retain their categories. Pull a new profile checkout after upgrading. Stop writers and verify a backup before upgrading. Rebuild the Compose configuration and all services together. See [file layout, backup and recovery](content.md).
+
+## Optional live voice
+
+The default stack supports on-device dictation without an OpenAI API key. For two-way calls, enable **Live voice calls** in the generator or add `compose.voice.yaml` to the existing Compose files. Set `WADDLEBY_LIVE_VOICE_API_KEY` in the private Compose environment. Recreate chat after rotating the key. The project needs access to [GPT-Live 1.2](https://developers.openai.com/api/docs/guides/live/) and an available API balance. A Codex login alone does not start a voice session.
+
+Recreate the chat service with the updated configuration. Removing the overlay and recreating chat disables new calls. The Apple app checks authenticated `GET /v1/chat/voice` for enablement. This does not verify billing or model access. After consent, one authenticated POST exchanges a WebRTC audio and data offer for an SDP answer. Only chat receives the key. Keep SDP and HTTP bodies out of proxy logs. The device needs WebRTC connectivity to OpenAI. A new session is billable, so the app does not recreate it automatically after failure.
+
+Live voice uses client delegation. The Apple client sends requests over the existing chat transport. PostgreSQL remains authoritative for submitted work, with the same requirement for explicit owner approval of external mutations. Migration 115 stores completed call metadata and recaps in PostgreSQL. The content volume holds immutable transcript JSON under `calls/`. Back up both. No raw audio is saved by Waddleby. The configured background model receives bounded transcript excerpts to generate a recap. Normal interactive turns in the same chat can use the last three recaps and retrieve relevant passages through scoped context search. Check [API pricing](https://developers.openai.com/api/docs/pricing/) and [subscription credits](https://developers.openai.com/api/docs/guides/chatgpt-api-credits).
+
+
+From the project root, run these commands with Docker Compose and Python 3.
+
+```sh
+python3 deploy/prepare.py
+docker compose -f compose.yaml up -d --wait postgres
+docker compose -f compose.yaml run --rm --build -T migrate
+```
+
+Preparation creates random credentials and a private NATS configuration in the owner-only `private/` directory. Keep that directory private and back it up separately. Compose mounts individual files read-only for the non-root service users. Running preparation again preserves existing files. Replacing a file alone does not rotate an existing database password.
+
+Postgres listens only inside the internal Compose network. Use `postgres:5432`, database `assistant`, and the login and secret for the specific service. The default search path is `assistant,public`. Published migrations are frozen in `migrations/`. Their SHA-256 hashes are checked against the manifest and recorded in the database. See the [Main Chat guide](chat.md) for the service configuration. Add each new migration as a separate consecutive SQL file and append its SHA-256 digest and filename to `migrations/SHA256SUMS`. Rebuild all roles together. The embedded runner takes the deployment lock, verifies the full history, and applies pending scripts in order.
+
+The upgrade to 014 removes the redundant SQL outbox and its triggers. The pending messages stay in `chat_entries`. Existing legacy logins and nonempty queue schemas remain intact. New installations provision only chat, runtime, broker and dump logins. The old `WADDLEBY_INPUT` stream is no longer used. Existing volumes are left in place.
+
+Migration 015 records the first memory change after each pending Main Chat input. Earlier overwritten cutoffs cannot be reconstructed. The upgrade treats pending messages at or before the last memory reset as separate turns. Let pending turns finish before upgrading to preserve grouped corrections.
+
+Migration 016 adds timing and optional usage metadata to chat turns. Activity can show existing schedule runs, decisions and forwarded notes. Timing and token reporting start with new runs.
+
+Migration 017 adds the [connector inbox, one-time write approvals and optional push delivery](connectors.md). Provider adapters and APNs signing credentials are separate from the default deployment.
+
+Migration 018 adds selected connector states and binds approved changes to the observed resource revision. The [Home Assistant connector](homeassistant.md) is optional.
+
+Migration 020 adds independent wake decisions, delivery checks, task handoffs and bounded follow-ups. Rebuild connector services along with the core roles. Upgrade the API, worker and agent together before enabling Home Assistant controls.
+
+## Upgrading to Waddleby
+
+Keep the existing Compose project name and volumes. Regenerate the Compose files together with the new binaries. Use the `WADDLEBY_` prefix in the host environment and `.env` before running Compose. Keep existing secrets and add `--connector homeassistant` to the preparation step if enabled. Recreate NATS to load the updated subject permissions and restart all roles together. Rebuild the native client separately. The native bundle identifier is `app.waddleby`. Update the APNs topic and provisioning profile if you use push.
+
+Migrations 021 through 024 add Home Assistant watches, notification preferences, a daily brief checkpoint and saved documents. Include them in backups with the rest of the database. Follow the [connector setup](connectors.md#work-accounts) to add optional work accounts.
+
+Migration 025 adds delivery rules, topic plans, connector batch details and revision references for related Linear issues. Existing topics start with empty plan fields. Older observations have no priority flag. Upgrade the Home Assistant and work connectors with the backend for full event metadata.
+
+Migrations 026 through 029 add feedback and brief tracking, grouped research reservations, document history and sender-specific feedback. Existing saved documents become version one.
+
+Migrations 030 and 031 add Home Assistant results, one-use retry tracking and cross-connector evidence references. Rebuild the connector containers alongside the worker.
+
+Migration 032 records critical events, screening outcomes and monthly token usage. Existing queued events stay eligible. Refresh the bus permissions and rebuild the connectors. The optional [Decisions service](connectors.md#optional-decisions-service) needs a separate API key. Local grouping works without one.
+
+Migrations 033–037 keep the existing chat and schedule history. The new [connector and decision records](findings.md) distinguish completed reads from heartbeats, bind consent to evidence, track booking revisions, and record work separately from notices.
+
+Migration 038 adds a second, read-only assessment for selected connector events. It stores the routing stage, investigation results with versioned references, and optional draft text held for the brief. Existing reviews retain their approval requirements. The default `WADDLEBY_INVESTIGATION_MODE=sources` lets the configured model request matching excerpts from other connected sources. Only `history` adds recent Main Chat messages. For the previous single-pass behavior set `off` on the new worker. See [what Pip can investigate](findings.md#what-pip-can-investigate).
+
+Migration 039 converts the legacy Main Chat notebook into individually versioned records. It preserves owner IDs, visibility cutoffs and the latest notebook version. It also creates an empty notebook for each existing workspace topic. Migration 040 adds private jobs, signal and read receipts, reflection sources and meeting delivery records. Include these tables in backups. Read [agent roles and verification](agents.md) and [memory and erasure](../docs/memory.md) before connecting the clients.
+
+Migrations 041 through 045 add tracked commitments, private chat files, connector status, delivery feedback and an intake-time index. Files are stored with the chat database. Allow for their size in the backup. A conversation’s published attachment includes the original and a limited model representation. Unpublished parts expire after 24 hours. Locally stored drafts and model prices stay on the device.
+
+Migrations 046 through 050 add local telemetry summaries, counterfactual comparisons and missed updates, account-bound relationships, condition timers and task dependencies. They retain the existing topics, task states and watch definitions. The next automatic step requires a plan. No migration turns ordinary to-do items into background jobs. See [event review, routines and task plans](planning.md).
+
+Migrations 051–053 add project decisions and invalidation, document tracking and public observations. Existing documents stay fixed until the owner opts in. The migration does not start searches, create new accounts or change connector access. See [topic updates](planning.md#correct-a-project).
+
+Migrations 054–057 add event prerequisites, private shortlists with quote history, project requirements and dismissed recommendations. Existing plans keep their manual and scheduled behaviour. Nothing is armed, shared with web research or sent to another app by upgrading.
+
+Migrations 058 through 062 add project budgets, scenarios, single-price research, reversible decisions and continuous reviews. No additional provider, configuration switch or container is required. Existing projects start with one person and no expense entries. Previously recorded preferences stay intact. New selections can add forecast lines. Balanced runs local reviews. Proactive can use existing scheduled capacity for new material issues.
+
+Migration 063 adds source-linked project records, review state and local undo information. Migration 064 links reminders and public price checks to their evidence. Existing attachments and messages are left alone. The upgrade does not import old records or start retrospective jobs. No account, connector or additional service is needed.
+
+Migration 065 lets an open task refer to the decision that can resolve it and allows specific deadline labels for unfamiliar documents. Existing tasks start unlinked. No old task is closed or reminder rearmed by the migration. The agent mounts `./skills` read-only. The bundled procedures work with an empty directory. See [skills](agents.md#skills) and [synthetic evaluations](../evals/README.md).
+
+Migrations 066–069 add retry status on the sync clock, source references for history lookups, feedback on delivered research and the policy used for each new alert. The history views use existing visible records. No new model, account, service or credential is required. Old notices may lack policy details.
+
+Migration 070 adds project lookup receipts. Migration 071 adds dated dependency checks to project reviews. Migration 072 links confirmed deliveries to commitments and makes a follow-up subject to a new approval. Migration 073 stores local-day priorities and the fingerprint of the plan consulted by a turn.
+
+## Upgrading to 091
+
+From 088, pause writers, take a protected backup and verify a restore. Keep the existing volumes, settings and pairing. Run migrations, then restart the enabled services on one build. Migration 089 adds same-conversation quotes, 090 adds inert message panels and 091 records project decision context. Older clients retain the message body and typed feedback. Upgrade clients to use the new controls. A database reset is unnecessary for this upgrade.
+
+## Upgrading to 088
+
+From 087, keep your volumes and settings. Pause writers, verify a recoverable backup, apply migrations and restart the enabled roles together. Migration 088 stores the option IDs chosen on a feedback card. Existing questions and answers remain readable. Upgrade the Apple apps to use selectable options. Older clients can type an answer using the numbered list. No additional connector permissions are needed.
+
+## Upgrading to 087
+
+From 086, keep the current Compose files and volumes. Pause writers, verify a protected backup, migrate and restart all enabled roles with the new build. Migration 087 adds attention snoozes and their current-item views. The worker checks for expiry on the existing reminder clock. Pending questions, approvals and existing commitment notices can be queued for a fresh notification, subject to the usual eligibility and device rules. Task, skill and record review snoozes return in-app. No inference is required.
+
+## Upgrading to 086
+
+From 085, keep the same Compose project, configuration, credentials and volumes. Stop writers, take a protected dump and verify a restore. Apply 086 with the migration service before restarting the updated API, worker, agent and enabled connectors. The migration adds owner feedback on shortlist choices, independent feedback revisions and scoped evidence. It leaves existing choices and budgets intact. Use the matching client to edit feedback. Verify feedback synchronization and the option restore flow before resuming normal use.
+
+## Upgrading to 081
+
+From 080, back up with writers stopped and retain the existing Compose project and volumes. Apply 081 before updating the worker, API, agent and Home Assistant together. It adds the position of a private review within a group. Single-worker jobs retain their old lifecycle. Update Apple clients for the new research presentation. Upgrade existing installs in place unless intentionally resetting a test workspace.
+
+### Earlier upgrades
+
+From 078 retain the project name, volumes, connector selection and credentials. Stop writers and take a verified backup. Migration 079 adds a private draft to each project review. Migration 080 extends memory categories. Apply both before starting the updated chat, worker, agent and enabled connectors. Install matching native clients. No new service, NATS permission or model setting is required. To roll back use the previous images and restore the pre-upgrade database separately.
+
+From 076, keep the Compose project, volumes and credentials. Stop writers, back up and verify a restore. Apply 077 (dismissed suggestions) and 078 (skill feedback by revision) together. Upgrade chat, worker, agent and enabled connectors before reopening the Apple clients. The inference protocol and NATS grants are unchanged. Keep old workers stopped once jobs can hold scheduled returns. A rollback requires the pre-upgrade database and matching binaries.
+
+From 073, back up with writes stopped. Keep the same Compose project and volumes. Apply 074–076 together and update the agent, worker, API, enabled connectors and Apple client. The NATS permissions are unchanged. Verify the restored ledger against the original manifest before migrating. Rolling back requires a fresh database restored from the pre-upgrade backup.
+
+074 adds personal procedures and revisioned use receipts. 075 adds one prepared starting point per task. 076 adds outcome criteria and blockers, then extends evidence lookup. Existing tasks, approvals and message IDs are preserved. No new login, credential or model setting is needed.
+
+When upgrading from 069, retain the Compose project name, volumes, settings, enabled services and credentials. Back up while writes are stopped. Apply the migration and update the worker, API, agent and enabled connectors together. The receipt format now supports mail thread identity. Existing sends do not create retroactive commitments. Update the Apple apps for today’s plan, linked reviews and follow-up drafts. The NATS permissions from 069 still apply.
+
+Regenerate the Compose bundle and upgrade the API, worker, agent and enabled connectors together. Update the Apple apps to see topic overviews, current documents, public monitors and task plans. Keep an existing single-repository GitHub configuration until you have a classic token for the notifications inbox. Use the new generator to choose repository and Notion page filters. Check each action switch when upgrading. An action can be requested only if enabled and still requires individual approval.
+
+The following applies when upgrading from any earlier version, including 050.
+
+**Before upgrading**, check provider histories for any outstanding deliveries. Let connectors report their receipts and stop the enabled sidecars before stopping the worker. Migration 035 expires all pending and approved but unclaimed external actions from earlier versions. They lack an approval fingerprint. Request a new preview and approve again if the action is still wanted. Previously completed and uncertain sends retain their receipts. Update the Apple clients with the server. Older clients cannot submit the required fingerprint.
+
+Use a maintenance window. Update all backend roles together. Stop writes and take a dump using the command below before applying migrations. Keep the previous release and its private configuration with the backup.
+
+Let active turns finish. Stop the services, refresh permissions and run the migration. The enable script recreates NATS with the new `waddleby.v1.infer.*` permissions and verifies a live reply before starting chat and the worker.
+
+```sh
+docker compose stop chat worker agent
+python3 deploy/prepare.py
+docker compose run --rm --build -T migrate
+./deploy/enable-ai.sh
+docker compose up -d --build --wait
+```
+
+Keep the same project name and preserve all existing account volumes. Use the [current overlay instructions](web.md#deploy-connectors) for Slack, Google and Discord. All three run in chat. Keep Caddy last in the source file list. For generated deployments regenerate the complete bundle and use its setup script.
+
+The base file includes chat, worker, the agent and NATS. Remove the obsolete Codex overlay from older Compose file lists before upgrading. Check readiness before resuming traffic.
+
+Rollback requires the previous release, its configuration and the pre-upgrade backup restored into a fresh database. Never attach an older release to a newer schema.
+
+For reproducible release images, set `WADDLEBY_VERSION`, `WADDLEBY_COMMIT` and `WADDLEBY_BUILD_DATE` to a release identifier, commit and fixed commit date before building. Local builds default to `dev`.
+
+## Verify recovery
+
+```sh
+./deploy/smoke.sh
+```
+
+The script creates two uniquely named Compose projects and removes their containers, networks and volumes on exit. It uses the local password files and fresh database volumes. It restarts the first database, repeats bootstrap, dumps a synthetic dataset using the restricted dump login and restores into an empty database on the second cluster. It also upgrades a copy of schema 013 with queued messages across memory changes, checks the active logins and exercises checksum drift detection. Successful execution ends with a PASS line before cleanup.
+
+Follow the [paired backup procedure](content.md#paired-backup) for current deployments. A database dump alone is incomplete.

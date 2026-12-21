@@ -1,0 +1,72 @@
+{
+  "id": "window-watch",
+  "purpose": "Resolve the entity and create one local continuous-condition watch instead of polling with AI.",
+  "mode": "main",
+  "owner": "Notify me if the studio window stays open for ten minutes. Don't control the window.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.studio_window",
+        "state": "off",
+        "names": [
+          "Studio window"
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "home-automation"
+        }
+      },
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "studio window",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "create_watch",
+        "args": {
+          "title": "Studio window open",
+          "conditions": [
+            "binary_sensor.studio_window = on"
+          ],
+          "hold": "10m"
+        }
+      }
+    ],
+    "reply": "I’ll let you know if the studio window stays open for ten minutes."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "create_watch",
+        "conditions": [
+          "binary_sensor.studio_window = on"
+        ],
+        "hold": "10m"
+      }
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

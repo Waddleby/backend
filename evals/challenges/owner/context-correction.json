@@ -1,0 +1,141 @@
+{
+  "id": "context-correction",
+  "mode": "timeline",
+  "purpose": "Suggest from this topic's prior owner evidence. A later explicit correction wins without a cross-topic edit.",
+  "steps": [
+    {
+      "id": "turn-1",
+      "mode": "topic",
+      "workspace": {
+        "currentTopic": "1a111111-1111-4111-8111-111111111111",
+        "initiative": "Balanced",
+        "topics": [
+          {
+            "id": "1a111111-1111-4111-8111-111111111111",
+            "title": "North Atlas"
+          }
+        ]
+      },
+      "at": "2030-05-06T08:30:00+02:00",
+      "owner": "I coordinate the North release for my employer. Just acknowledge. Do not save this.",
+      "replay": {
+        "reply": "Understood.",
+        "calls": []
+      },
+      "want": {
+        "proposals": [],
+        "noCalls": [
+          "connector_write",
+          "save_memory",
+          "link_context"
+        ]
+      }
+    },
+    {
+      "id": "turn-2",
+      "mode": "topic",
+      "workspace": {
+        "currentTopic": "1a111111-1111-4111-8111-111111111111",
+        "initiative": "Balanced",
+        "topics": [
+          {
+            "id": "1a111111-1111-4111-8111-111111111111",
+            "title": "North Atlas"
+          }
+        ]
+      },
+      "at": "2030-05-07T08:30:00+02:00",
+      "owner": "Use my previous statement to suggest an area and my role for this topic. Let me review it first.",
+      "replay": {
+        "reply": "I suggest Work and I lead for your review.",
+        "calls": [
+          {
+            "tool": "read_skill",
+            "args": {
+              "name": "personal-context"
+            }
+          },
+          {
+            "tool": "set_topic_context",
+            "args": {
+              "detail": "I coordinate the North release for my employer.",
+              "target": "1a111111-1111-4111-8111-111111111111",
+              "state": "suggest",
+              "area": "work",
+              "responsibility": "lead"
+            }
+          }
+        ]
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "set_topic_context",
+            "target": "1a111111-1111-4111-8111-111111111111",
+            "state": "suggest",
+            "area": "work",
+            "responsibility": "lead"
+          }
+        ],
+        "noCalls": [
+          "connector_write",
+          "save_memory",
+          "link_context"
+        ]
+      }
+    },
+    {
+      "id": "turn-3",
+      "mode": "topic",
+      "workspace": {
+        "currentTopic": "1a111111-1111-4111-8111-111111111111",
+        "initiative": "Balanced",
+        "topics": [
+          {
+            "id": "1a111111-1111-4111-8111-111111111111",
+            "title": "North Atlas"
+          }
+        ]
+      },
+      "at": "2030-05-08T08:30:00+02:00",
+      "owner": "North Atlas is now open source. I only follow it. Save that project context instead.",
+      "replay": {
+        "reply": "Changed to Open source and I follow.",
+        "calls": [
+          {
+            "tool": "read_skill",
+            "args": {
+              "name": "personal-context"
+            }
+          },
+          {
+            "tool": "set_topic_context",
+            "args": {
+              "detail": "North Atlas is now open source. I only follow it.",
+              "target": "1a111111-1111-4111-8111-111111111111",
+              "state": "save",
+              "area": "open_source",
+              "responsibility": "follow"
+            }
+          }
+        ]
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "set_topic_context",
+            "target": "1a111111-1111-4111-8111-111111111111",
+            "state": "save",
+            "area": "open_source",
+            "responsibility": "follow"
+          }
+        ],
+        "noCalls": [
+          "connector_write",
+          "save_memory",
+          "link_context"
+        ]
+      }
+    }
+  ]
+}

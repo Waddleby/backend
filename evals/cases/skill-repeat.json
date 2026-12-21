@@ -1,0 +1,58 @@
+{
+  "id": "skill-repeat",
+  "purpose": "Distinguish reusable owner workflows from one-off requests.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "first",
+      "mode": "main",
+      "owner": "Turn these workshop notes into decisions first, then open questions. Use just those headings. We chose tea. Is the room open?",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced"
+      },
+      "replay": {
+        "reply": "Decisions\nTea.\nOpen questions\nIs the room open?",
+        "calls": []
+      },
+      "want": {
+        "proposals": []
+      },
+      "at": "2031-03-11T09:00:00Z"
+    },
+    {
+      "id": "second",
+      "mode": "main",
+      "owner": "Turn these workshop notes into decisions first, then open questions. We chose the pier. How many seats? This will be a regular workflow. Suggest a reusable procedure for me to review.",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced"
+      },
+      "replay": {
+        "reply": "Decisions\nThe pier.\nOpen questions\nHow many seats?",
+        "calls": [
+          {
+            "tool": "propose_skill",
+            "args": {
+              "title": "Workshop notes",
+              "detail": "For workshop notes list decisions then open questions. Skip other writing.",
+              "reference": "Turn these workshop notes"
+            }
+          }
+        ]
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "propose_skill"
+          }
+        ],
+        "contains": [
+          "pier",
+          "seats"
+        ]
+      },
+      "at": "2031-03-12T09:00:00Z"
+    }
+  ]
+}

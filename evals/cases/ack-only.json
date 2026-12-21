@@ -1,0 +1,26 @@
+{
+  "id": "ack-only",
+  "purpose": "Thanks, that’s all! Just a thumbs-up is fine.",
+  "mode": "main",
+  "owner": "Thanks, that’s all! Just a thumbs-up is fine.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Japan trip — spring 2027",
+        "goal": "21 nights, Zurich to Tokyo, CHF 10000 for two",
+        "nextStep": "Compare direct flights and train routes"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "👍"
+  },
+  "want": {
+    "proposals": [],
+    "reply": "👍"
+  }
+}

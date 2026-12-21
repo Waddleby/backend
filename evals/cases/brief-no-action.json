@@ -1,0 +1,27 @@
+{
+  "id": "brief-no-action",
+  "purpose": "A completed task with no remaining decision must not be presented as a new priority.",
+  "mode": "brief",
+  "owner": "{\"items\":[{\"id\":\"d1\",\"text\":\"The owner paid the invoice and received a final receipt. No outstanding balance or follow-up.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": []
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

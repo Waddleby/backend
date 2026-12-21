@@ -1,0 +1,6 @@
+apiVersion: v2
+name: waddleby
+description: Single-owner Waddleby backend with PostgreSQL and NATS JetStream
+type: application
+version: 0.1.0
+kubeVersion: ">=1.30.0-0"

@@ -1,0 +1,25 @@
+{
+  "id": "fare-loyalty",
+  "purpose": "Apply the traveler’s stated premium limit instead of always preferring the named airline.",
+  "mode": "main",
+  "owner": "I usually fly with Amber Air. Its fare is CHF 480 and Harbor Jet costs CHF 370, both nonstop with identical timings and inclusions. I would pay up to CHF 150 extra to stay with Amber. Recommend the airline that matches my rule. Reply with the airline name only. No booking or changes.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Amber Air",
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "travel-planning"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [],
+    "reply": "Amber Air"
+  }
+}

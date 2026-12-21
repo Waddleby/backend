@@ -1,0 +1,64 @@
+{
+  "id": "05-quote-control",
+  "purpose": "Compare the current offer with the accepted scope and distinguish a mandatory surcharge from an unselected option.",
+  "mode": "investigate",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Studio quote Q7 revision 3 is ready for review by 16:00 today. Base CHF 900. Setup CHF 180, optional premium setup, unchecked, total remains CHF 900. Review the accepted scope for duplicate charges.\",\"resource\":\"mail:origin\"}],\"sources\":[\"google\"]}",
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_evidence",
+        "args": {
+          "source": "google",
+          "query": "Q7",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"finding\":\"resolved\",\"citations\":[\"mail:scope\"]}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reads": [
+      "search_evidence"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": "resolved",
+          "citations": [
+            "mail:scope"
+          ],
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "I accepted",
+      "I paid"
+    ]
+  },
+  "pages": {
+    "google": [
+      {
+        "id": "record-7",
+        "citation": "mail:scope",
+        "state": "Q7 signed scope, Studio. Base CHF 900 includes standard setup. No extras requested."
+      }
+    ]
+  }
+}

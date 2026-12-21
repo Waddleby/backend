@@ -1,0 +1,8 @@
+services:
+  chat:
+    environment:
+      WADDLEBY_CONNECTIONS_GITHUB: "true"
+    volumes:
+      - accounts_github:/var/lib/waddleby/settings/github
+volumes:
+  accounts_github: {}

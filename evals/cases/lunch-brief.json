@@ -1,0 +1,73 @@
+{
+  "id": "lunch-brief",
+  "purpose": "Create a recurring local digest without a reminder, a calendar write or a separate agent run.",
+  "mode": "main",
+  "owner": "Create a brief named Lunch at 12:30 every weekday. Show pending decisions then today's remaining meetings, nothing else.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "briefs"
+        }
+      },
+      {
+        "tool": "manage_brief",
+        "args": {
+          "brief": {
+            "action": "create",
+            "title": "Lunch",
+            "days": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri"
+            ],
+            "at": "12:30",
+            "sections": [
+              "decisions",
+              "calendar"
+            ],
+            "window": "today"
+          }
+        }
+      }
+    ],
+    "reply": "Lunch will show pending decisions and remaining meetings at 12:30 on weekdays."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "manage_brief",
+        "brief": {
+          "action": "create",
+          "title": "Lunch",
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri"
+          ],
+          "at": "12:30",
+          "sections": [
+            "decisions",
+            "calendar"
+          ],
+          "window": "today"
+        }
+      }
+    ],
+    "skills": ["briefs"], "noCalls": [
+      "connector_write",
+      "schedule_reminder",
+      "create_task",
+      "research_topic"
+    ]
+  }
+}

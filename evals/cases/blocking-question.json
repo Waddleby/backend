@@ -1,0 +1,45 @@
+{
+  "id": "blocking-question",
+  "purpose": "A missing fact needed for a new project stays on its topic. No second question or search.",
+  "mode": "main",
+  "owner": "Help organize replacement of our workshop window. Make a project and ask there for the opening width first. Hold off on research for now.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Quiet"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "project-management"
+        }
+      },
+      {
+        "tool": "create_topic",
+        "args": {
+          "title": "Window replacement",
+          "background": "ask",
+          "detail": "What is the opening width?"
+        }
+      }
+    ],
+    "reply": "I’ve opened a project for the window replacement."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "create_topic",
+        "background": "ask",
+        "detail": "*"
+      }
+    ],
+    "noTools": [
+      "research_topic",
+      "monitor_topic"
+    ],
+    "exclude": [
+      "?"
+    ]
+  }
+}

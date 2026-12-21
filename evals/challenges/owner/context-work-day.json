@@ -1,0 +1,71 @@
+{
+  "id": "context-work-day",
+  "mode": "main",
+  "purpose": "Use the confirmed work scope. Leave the other Atlas project out.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "1a111111-1111-4111-8111-111111111111",
+        "title": "North Atlas"
+      },
+      {
+        "id": "2a222222-2222-4222-8222-222222222222",
+        "title": "Lake Atlas"
+      }
+    ]
+  },
+  "owner": "Check my work plan only. What is my task today and when?",
+  "pages": {
+    "context/today/work": [
+      {
+        "id": "1a111111-1111-4111-8111-111111111111",
+        "state": "needs · task · North Atlas · Review the beta build 09:30"
+      }
+    ],
+    "context/today/personal": [
+      {
+        "id": "2a222222-2222-4222-8222-222222222222",
+        "state": "first · task · Lake Atlas · Collect the kayak 10:00"
+      }
+    ],
+    "context/today": [
+      {
+        "id": "1a111111-1111-4111-8111-111111111111",
+        "state": "needs · task · North Atlas · Review the beta build 09:30"
+      },
+      {
+        "id": "2a222222-2222-4222-8222-222222222222",
+        "state": "first · task · Lake Atlas · Collect the kayak 10:00"
+      }
+    ]
+  },
+  "replay": {
+    "reply": "Review the beta build before 09:30.",
+    "calls": [
+      {
+        "tool": "read_today",
+        "args": {
+          "area": "work"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "read_today"
+    ],
+    "evidence": [
+      "1a111111-1111-4111-8111-111111111111"
+    ],
+    "contains": [
+      "09:30",
+      "beta"
+    ],
+    "exclude": [
+      "kayak"
+    ]
+  }
+}

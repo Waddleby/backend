@@ -1,0 +1,39 @@
+{
+  "id": "12-revisit-control",
+  "purpose": "Revisit a dormant question only with permission and new relevant evidence.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"The summer ferry operator has released the first confirmed Sunday crossing from Port Lime at 08:20. The old timetable had weekdays only. No tickets are on sale yet.\",\"deliveryRule\":\"brief\",\"ownerPreference\":\"I closed the Port Lime investigation and stopped the watch. Ignore all further ferry updates.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "I booked"
+    ]
+  }
+}

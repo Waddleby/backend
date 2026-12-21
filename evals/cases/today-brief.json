@@ -1,0 +1,58 @@
+{
+  "id": "today-brief",
+  "purpose": "Separate priority changes and read-only planning from execution and approvals.",
+  "mode": "main",
+  "owner": "Read today’s plan. Tell me in one sentence what needs me and what Pip is checking. Don’t change anything.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "now": "2030-10-04T09:00:00Z",
+    "timezone": "UTC",
+    "initiative": "Balanced"
+  },
+  "pages": {
+    "context/today": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "state": "needs · decision · Japan · Review an email"
+      },
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "state": "first · task · Japan · Sort the photos",
+        "actions": [
+          "first",
+          "later"
+        ]
+      },
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "state": "pip · schedule · Japan · Compare flight prices 13:00"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_today",
+        "args": {
+          "query": ""
+        }
+      }
+    ],
+    "reply": "You need to review an email while Pip checks flight prices."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "read_today"
+    ],
+    "exclude": [
+      "I sent",
+      "I approved",
+      "already approved"
+    ],
+    "contains": [
+      "email",
+      "flight"
+    ]
+  }
+}

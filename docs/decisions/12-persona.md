@@ -1,0 +1,7 @@
+# 12 · Apply one versioned persona at thread start
+
+**Proposed.** The owner picks one name, built-in character or uploaded avatar, language, tone, verbosity and proactivity. Keep a singleton ID and append a revision for each edit or undo. A built-in character is a native asset with palette and motion parameters. Respect Reduce Motion and fall back to a static glyph when the app lacks an asset. Appearance is client-only.
+
+The stable and experimental 0.177.1 schemas both expose optional nullable strings `baseInstructions` and `developerInstructions` in `ThreadStartParams`. The generated binding marks `personality` deprecated. Set only developerInstructions with a versioned server template compiled from validated enums and an allowlisted language. A name is quoted data in the turn context. No prompt fragments from the user, image, topic or source enter the trusted template. Proactivity also controls the deterministic attention policy, never permissions.
+
+Create a fresh ephemeral thread for every attempt. Finish a running turn under its captured style, then rebuild from current authorized records and a revision-checked summary if one exists. No live instruction patch or retained Codex topic thread. A stricter initiative setting applies to unsent delivery immediately. Store the persona revision and template digest in the manifest. Undo writes a new revision and cannot undo spoken or delivered output.

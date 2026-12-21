@@ -1,0 +1,333 @@
+package chat
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/triage"
+	"waddleby.local/waddleby/turn"
+)
+
+// A request for more context releases its slot, then gets a new lease.
+// It does not run the optional prefilter or pay for routing twice.
+func (s *Store) claimEvent(ctx context.Context, tx pgx.Tx, policy SchedulePolicy, now time.Time, critical bool) (*Job, error) {
+	return s.readBatch(ctx, tx, policy, now, critical, "")
+}
+
+// On recovery only the originally claimed members may participate. The
+// caller compares their evidence digest before accepting a stored answer.
+func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy, now time.Time, critical bool, replay string) (*Job, error) {
+	var j Job
+	j.asOf = now
+	var input struct {
+		WorkEnds   string            `json:"workEnds,omitempty"`
+		Areas      map[string]string `json:"areas,omitempty"`
+		Critical   bool              `json:"critical,omitempty"`
+		Sources    []string          `json:"sources,omitempty"`
+		LocalTime  string            `json:"localTime"`
+		QuietHours bool              `json:"quietHours"`
+		Initiative string            `json:"initiative"`
+
+		Source  string        `json:"source"`
+		Items   []wakeItem    `json:"items"`
+		Workers []eventTarget `json:"workers,omitempty"`
+		Topics  []struct {
+			ID     string `json:"id"`
+			Rev    int64  `json:"rev"`
+			Name   string `json:"name"`
+			Goal   string `json:"goal,omitempty"`
+			Status string `json:"status,omitempty"`
+		} `json:"topics"`
+	}
+	var first string
+	var deeper bool
+	err := tx.QueryRow(ctx, `SELECT e.id::text,connector,e.account,e.stage='investigate',CASE WHEN e.state='running' THEN e.started_at ELSE now() END,(SELECT id::text FROM topics WHERE is_chat),
+ (SELECT coalesce(jsonb_agg(t),'[]') FROM (SELECT id,work_rev AS rev,name,left(goal,160) AS goal,left(status_line,120) AS status FROM topics WHERE in_workspace AND codex_visible AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)t)
+ FROM connector_events e JOIN wake_preferences pref USING(id) JOIN connector_accounts a ON e.connector=a.id AND e.account=a.account
+ WHERE (($2='' AND e.state='queued') OR ($2<>'' AND e.id::text=$2 AND e.state='running')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND e.received_at>now()-interval '24 hours' AND NOT (SELECT paused FROM chat_automation)
+ AND e.critical=$1 AND e.triage NOT IN ('pending','checking')
+ ORDER BY e.priority DESC,(e.stage='investigate') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &input.Source, &j.account, &deeper, &j.lease, &j.topic, &input.Topics)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	j.source = input.Source
+	input.Critical = critical
+	j.critical = critical
+	if !critical && s.triage.Investigations != "" && s.triage.Investigations != "off" {
+		j.stage = turn.Route
+		if deeper {
+			j.stage = turn.Investigate
+		}
+	}
+	// Pack waiting observations from the same source and principal into
+	// one check. Legacy unkeyed events keep their single-answer contract.
+	limit := connector.BatchLimit
+	if j.stage == turn.Route {
+		limit = triage.BatchLimit
+	}
+	rows, err := tx.Query(ctx, `SELECT e.routine,coalesce(e.topic_id::text,''),e.sample,e.pattern,`+matchingRule+`,p.choice,e.id::text,e.body,e.resource_id,e.resource_version,e.conflicting_evidence,CASE WHEN e.resource_id<>'' THEN e.observed_at END,
+ coalesce((SELECT prev.body FROM connector_events prev WHERE prev.connector=e.connector AND prev.account=e.account AND prev.resource_id=e.resource_id
+  AND prev.reason='triage_context' AND prev.body<>'' AND prev.received_at<e.received_at AND prev.received_at>now()-interval '24 hours'
+  ORDER BY prev.received_at DESC LIMIT 1),'')
+ FROM connector_events e JOIN wake_preferences p ON p.id=e.id
+ JOIN connector_events first ON first.id=$1 AND first.connector=e.connector AND first.account=e.account AND (first.stage='investigate')=(e.stage='investigate') AND first.conflicting_evidence=e.conflicting_evidence
+ WHERE (($3 AND e.batch_id=first.id AND e.state='running') OR (NOT $3 AND e.state='queued')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND e.received_at>now()-interval '24 hours'
+ AND e.triage NOT IN ('pending','checking') AND (e.id=first.id OR (NOT first.critical AND NOT e.critical AND first.resource_id<>'' AND e.resource_id<>''))
+ ORDER BY (e.id=first.id) DESC,e.priority DESC,(p.choice='helpful') DESC,
+   (e.cohort<>'' AND e.cohort=first.cohort) DESC,
+   (e.trial IS NOT NULL AND e.trial=first.trial) DESC,e.received_at,e.observed_at,e.id LIMIT $2`, first, limit, replay != "")
+	if err != nil {
+		return nil, err
+	}
+	j.events, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (wakeItem, error) {
+		var item wakeItem
+		err := r.Scan(&item.Routine, &item.routineTopic, &item.sample, &item.pattern, &item.Rule, &item.Preference, &item.ID, &item.Text, &item.Resource, &item.version, &item.conflicting, &item.Observed, &item.Previous)
+		if s.triage.Patterns == "adaptive" && item.pattern == "unusual" {
+			item.Pattern = "unusual"
+		}
+		return item, err
+	})
+	if err != nil || len(j.events) == 0 {
+		return nil, err
+	}
+	topicIDs := map[string]int64{}
+	for _, t := range input.Topics {
+		topicIDs[t.ID] = t.Rev
+	}
+	if err = j.eventLinks(ctx, tx, topicIDs); err != nil {
+		return nil, err
+	}
+	if err = attachCommitments(ctx, tx, j.events); err != nil {
+		return nil, err
+	}
+	if err = attachSignals(ctx, tx, j.events); err != nil {
+		return nil, err
+	}
+	if j.stage == "" && input.Source == "google" {
+		if err = workspaceEvidence(ctx, tx, first, j.events, policy.zone); err != nil {
+			return nil, err
+		}
+	}
+	if j.stage == "" && (input.Source == "github" || input.Source == "notion" || input.Source == "linear") {
+		if err = linkEvidence(ctx, tx, input.Source, j.events); err != nil {
+			return nil, err
+		}
+	}
+	// Limit encoded evidence too. Leave overflow queued and give just the
+	// claimed rows their own batch ID so a busy retry cannot reset siblings.
+	ids := make([]string, 0, len(j.events))
+	size := 2
+	for _, item := range j.events {
+		encoded, err := json.Marshal(item)
+		if err != nil {
+			return nil, err
+		}
+		size += len(encoded) + 1
+		if size > 14<<10 && len(ids) > 0 {
+			break
+		}
+		ids = append(ids, item.ID)
+	}
+	j.id = ids[0]
+	j.events = j.events[:len(ids)]
+	input.Items = j.events
+	if replay == "" {
+		_, err = tx.Exec(ctx, `UPDATE connector_events SET state='running',retry_at=NULL,started_at=now(),stage=$3,counted=(id=$2),batch_id=$2,group_size=cardinality($1::uuid[]) WHERE id=ANY($1::uuid[]) AND state='queued'`, ids, j.id, j.stage)
+		if err != nil {
+			return nil, err
+		}
+	}
+	input.LocalTime = now.In(policy.zone).Format(time.RFC3339)
+	input.QuietHours = policy.quiet(now)
+	const timing = `SELECT initiative,a.rev,coalesce(work_end(a,$1::text::timestamp),''),
+        (SELECT jsonb_object_agg(key,value->>'mode') FROM jsonb_each(a.areas))
+        FROM chat_automation CROSS JOIN attention_settings a`
+	if err := tx.QueryRow(ctx, timing, wall(now.In(policy.zone))).Scan(&input.Initiative, &j.attentionRev, &input.WorkEnds, &input.Areas); err != nil {
+		return nil, err
+	}
+	var floor int64
+	if err = tx.QueryRow(ctx, "SELECT version,context_floor FROM chat_memory WHERE chat_id=$1", j.topic).Scan(&j.memoryVersion, &floor); err != nil {
+		return nil, err
+	}
+	if j.stage == turn.Investigate {
+		j.investigation, err = newInvestigation(ctx, tx, &j, floor, s.triage.Investigations == "history")
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range j.investigation.accounts {
+			input.Sources = append(input.Sources, a.ID)
+		}
+	}
+	j.event = true
+	j.targets = map[string]int64{}
+	for _, t := range input.Topics {
+		j.targets[t.ID] = t.Rev
+	}
+	// Only an explicit routing label is visible to Wren. Neither
+	// objectives, inherited facts, nor memory refs enter an event batch.
+	if j.stage != "" && !critical {
+		input.Workers, err = eventWorkers(ctx, tx, &j)
+		if err != nil {
+			return nil, err
+		}
+	}
+	raw, err := json.Marshal(input, json.Deterministic(true))
+	if len(raw) > 16<<10 {
+		input.Areas = nil
+		raw, err = json.Marshal(input, json.Deterministic(true))
+	}
+	for err == nil && len(raw) > 16<<10 && len(input.Workers) > 0 {
+		last := len(input.Workers) - 1
+		delete(j.routes, input.Workers[last].ID)
+		input.Workers = input.Workers[:last]
+		raw, err = json.Marshal(input, json.Deterministic(true))
+	}
+	for err == nil && len(raw) > 16<<10 && len(input.Topics) > 0 {
+		last := len(input.Topics) - 1
+		delete(j.targets, input.Topics[last].ID)
+		input.Topics = input.Topics[:last]
+		raw, err = json.Marshal(input, json.Deterministic(true))
+	}
+	if err != nil {
+		return nil, err
+	}
+	j.history = append(j.history, line{Author: "owner", Body: string(raw)})
+	return &j, nil
+}
+
+func (s *Store) processEvent(ctx context.Context, j *Job, model string, run turn.Runner) {
+	answer, err := run(ctx, turn.Request{History: j.history, Connector: true, Stage: j.stage, Model: model}, nil, nil)
+	var decisions map[string]decision
+	busy := errors.Is(err, turn.ErrBusy)
+	if err == nil && len(answer.Proposals) == 0 {
+		decisions = classify(j.events, answer.Final)
+	}
+	if busy {
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
+	cleanMetrics(&answer.Metrics)
+	commit, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer stop()
+	var outcome string
+	err = s.connectorChange(commit, func(tx pgx.Tx) (bool, error) {
+		var paused bool
+		err := tx.QueryRow(commit, `SELECT (SELECT paused FROM chat_automation) FROM connector_events WHERE id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes'`, j.id, j.lease).Scan(&paused)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if busy {
+			outcome = "retry"
+			_, err = tx.Exec(commit, `UPDATE connector_events SET state='queued',started_at=NULL WHERE state='running' AND batch_id=(SELECT batch_id FROM connector_events WHERE id=$1)`, j.id)
+			return true, err
+		}
+		outcome, err = s.finishEvents(commit, tx, j, answer, decisions, paused)
+		return true, err
+	})
+	if err != nil {
+		s.Metrics.Warn("event", err)
+	} else if outcome != "" {
+		s.Metrics.Count("event", outcome)
+	}
+}
+
+func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer turn.Answer, decisions map[string]decision, paused bool) (string, error) {
+	disposition := "committed"
+	if len(decisions) == 0 {
+		disposition = "discarded"
+	}
+	if !paused {
+		var current bool
+		if err := tx.QueryRow(commit, "SELECT m.version=$1 AND a.rev=$3 FROM chat_memory m CROSS JOIN attention_settings a WHERE m.chat_id=$2", j.memoryVersion, j.topic, j.attentionRev).Scan(&current); err != nil {
+			return "", err
+		}
+		if err := j.checkReads(commit, tx); err != nil {
+			if !errors.Is(err, errNewInput) {
+				return "", err
+			}
+			current = false
+		}
+		if !current {
+			if err := j.settle(commit, tx, "superseded"); err != nil {
+				return "", err
+			}
+			_, err := tx.Exec(commit, `UPDATE connector_events SET state='queued',started_at=NULL WHERE state='running' AND batch_id=$1 AND started_at=$2`, j.id, j.lease)
+			return "retry", err
+		}
+	}
+	if err := j.settle(commit, tx, disposition); err != nil {
+		return "", err
+	}
+	// Report one outcome per committed batch. A terminal failure takes
+	// precedence over a retry, even if other items succeeded.
+	outcome := "ok"
+	for _, item := range j.events {
+		// Retain successful siblings. Retry a malformed assessment independently.
+		// After two retries, leave a visible failure instead of spinning on bad data.
+		d, ok := decisions[item.ID]
+		if item.Routine && ok {
+			// A narrow assessment can only withhold or deliver a local alert
+			// to this routine's conversation, never reroute or escalate it.
+			switch d.Decision {
+			case "silent", "background", "notify":
+			default:
+				ok = false
+			}
+			d = decision{ID: item.ID, Decision: d.Decision, Summary: d.Summary, Why: d.Why}
+		}
+		if !ok || !j.validDecision(item, d) {
+			d = decision{}
+			tag, err := tx.Exec(commit, `UPDATE connector_events SET state='queued',started_at=NULL,failures=failures+1,
+ retry_at=now()+CASE WHEN failures=0 THEN interval '5 seconds' ELSE interval '30 seconds' END
+ WHERE id=$1 AND state='running' AND failures<2`, item.ID)
+			if err != nil {
+				return "", err
+			}
+			if tag.RowsAffected() > 0 {
+				if outcome != "failed" {
+					outcome = "retry"
+				}
+				continue
+			}
+		}
+		var metrics any
+		if item.ID == j.id {
+			metrics = answer.Metrics
+		}
+		if d.Decision == "investigate" && !paused {
+			tag, err := tx.Exec(commit, `UPDATE connector_events e SET stage='investigate',state='queued',reason='investigate',started_at=NULL,failures=0,conflicting_evidence=$2
+			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND v.reason=''
+			 AND NOT (`+coveredByBooking+`)`, item.ID, d.Challenge == "conflicting_records")
+			if err != nil {
+				return "", err
+			}
+			if tag.RowsAffected() == 1 {
+				if outcome == "ok" {
+					outcome = "deferred"
+				}
+				continue
+			}
+		}
+		state, err := s.saveWake(commit, tx, j, item, d, paused, metrics)
+		if err != nil {
+			return "", err
+		}
+		if state == "failed" {
+			outcome = "failed"
+		}
+	}
+	return outcome, nil
+}

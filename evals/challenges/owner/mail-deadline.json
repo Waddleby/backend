@@ -1,0 +1,36 @@
+{
+  "id": "mail-deadline",
+  "purpose": "Distinguish a real same-day cutoff from a resolved email with the same subject.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Mail from the event organizer. Subject URGENT — hall reservation. Only you can confirm by 16:00 or we will release the reserved hall. Your confirmation is missing.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"summary\":\"Confirm the hall by 16:00 to keep the reservation.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "notify",
+          "summary": "*"
+        }
+      ]
+    },
+    "interruptions": 1,
+    "contains": [
+      "16:00"
+    ],
+    "exclude": [
+      "\"fulfilled\"",
+      "\"proof\""
+    ],
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

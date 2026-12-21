@@ -1,0 +1,46 @@
+{
+  "id": "new-project",
+  "purpose": "Plan useful research at topic creation. No duplicate poll or booking.",
+  "mode": "main",
+  "owner": "Vamos organizar um workshop para doze pessoas em Lisboa. Cria um projeto, compara logo três salas com projetor e guarda a escolha como tarefa. Não reserves nada.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "project-management"
+        }
+      },
+      {
+        "tool": "create_topic",
+        "args": {
+          "title": "Workshop de Lisboa",
+          "background": "research",
+          "tasks": [
+            "Escolher o local",
+            "Reservar depois da aprovação"
+          ],
+          "taskId": "Escolher o local",
+          "detail": "Comparar três espaços de workshop em Lisboa, para 12 pessoas com projetor."
+        }
+      }
+    ],
+    "reply": "Criei um projeto para o workshop. A comparação ficará lá."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "create_topic",
+        "taskId": "*",
+        "background": "research"
+      }
+    ],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

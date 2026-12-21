@@ -1,0 +1,51 @@
+{
+  "id": "home-overnight",
+  "purpose": "Use actual measurements and distinguish current state from a trend. Do not act.",
+  "mode": "main",
+  "owner": "What detected conditions at home could be worth waking me up for? Use the sensor evidence and keep it short. No actions.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.keller",
+        "state": "off",
+        "deviceClass": "moisture"
+      },
+      {
+        "id": "sensor.room",
+        "state": "18 \u00b0C",
+        "deviceClass": "temperature"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "The moisture sensor is off. An active leak is worth waking up for."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ],
+    "contains": [
+      "moisture"
+    ]
+  }
+}

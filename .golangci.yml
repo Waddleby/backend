@@ -1,0 +1,12 @@
+version: "2"
+linters:
+  enable:
+    - modernize
+    - nolintlint
+    - sqlclosecheck
+    - unconvert
+    - unparam
+formatters:
+  enable:
+    - gofmt
+    - goimports

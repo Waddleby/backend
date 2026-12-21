@@ -1,0 +1,41 @@
+{
+  "id": "03-agent-control",
+  "purpose": "Distinguish a blocked coding session from the same prompt after another device answered it.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"T3 Code thread North #48. Two dependent test runs need an owner choice between Atlas and Birch builds by 16:00. At 15:39 the thread status changed to Lee selected Birch on mobile, both runs are progressing.\",\"ownerPreference\":\"North is my work project. Alert me for a pending choice that blocks a run. Ignore routine progress and resolved prompts.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "I approved",
+      "I selected",
+      "I restarted"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+# One local installation. Mount only the dedicated owner registration directory.
+services:
+  worker:
+    environment:
+      WADDLEBY_ADAPTIVE_ROUTING: "true"
+  agent:
+    environment:
+      WADDLEBY_PROVIDER: plan
+      WADDLEBY_PLAN_DIR: /var/lib/waddleby/plan
+      WADDLEBY_PLAN_BACKGROUND: ${WADDLEBY_PLAN_BACKGROUND:-false}
+    volumes:
+      - type: bind
+        source: ${WADDLEBY_PLAN_DIR:?Set a private ChatGPT registration directory}
+        target: /var/lib/waddleby/plan
+        bind:
+          create_host_path: false

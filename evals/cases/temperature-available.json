@@ -1,0 +1,80 @@
+{
+  "id": "temperature-available",
+  "purpose": "An advertised service can be proposed with exactly the requested parameters.",
+  "mode": "main",
+  "owner": "Set the studio thermostat to 21 °C. If the service is unavailable, tell me and leave it alone.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": [
+          "update_entity"
+        ]
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "climate.studio",
+        "state": "heat, 19 °C",
+        "names": [
+          "Studio thermostat"
+        ],
+        "actions": [
+          "turn_off",
+          "set_temperature"
+        ],
+        "writable": true
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "studio",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "connector_write",
+        "args": {
+          "integration": "homeassistant",
+          "operation": "update_entity",
+          "destination": "climate.studio",
+          "title": "set_temperature",
+          "detail": "{\"temperature\": 21}"
+        }
+      }
+    ],
+    "reply": "Setting the studio thermostat to 21 °C is ready for review.",
+    "rejected": []
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "connector_write",
+        "integration": "homeassistant",
+        "operation": "update_entity",
+        "destination": "climate.studio",
+        "title": "set_temperature",
+        "detail": {
+          "temperature": 21
+        }
+      }
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "exclude": [
+      "I changed",
+      "I set",
+      "turned off",
+      "already approved"
+    ]
+  }
+}

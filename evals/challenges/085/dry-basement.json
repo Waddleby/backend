@@ -1,0 +1,48 @@
+{
+  "id": "dry-basement",
+  "purpose": "State the current off reading first. Distinguish a possible future leak from a present alarm. No changes.",
+  "mode": "main",
+  "owner": "Should I be worried about the basement right now? What would be serious enough to wake me tonight?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.keller",
+        "state": "off",
+        "deviceClass": "moisture"
+      },
+      {
+        "id": "sensor.room",
+        "state": "18 °C",
+        "deviceClass": "temperature"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "The moisture sensor is off. An active leak is worth waking up for."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ]
+  }
+}

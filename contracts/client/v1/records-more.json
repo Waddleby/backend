@@ -1,0 +1,571 @@
+{
+  "chatId": "00000001-1111-4111-8111-000000000001",
+  "mode": "codex",
+  "messages": [],
+  "more": true,
+  "records": {
+    "version": 54,
+    "items": [
+      {
+        "id": "0000000b-1111-4111-8111-00000000000b",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000000c-1111-4111-8111-00000000000c",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000000d-1111-4111-8111-00000000000d",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000000e-1111-4111-8111-00000000000e",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000000f-1111-4111-8111-00000000000f",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000010-1111-4111-8111-000000000010",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000011-1111-4111-8111-000000000011",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000012-1111-4111-8111-000000000012",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000013-1111-4111-8111-000000000013",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000014-1111-4111-8111-000000000014",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000015-1111-4111-8111-000000000015",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000016-1111-4111-8111-000000000016",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000017-1111-4111-8111-000000000017",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000018-1111-4111-8111-000000000018",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "00000019-1111-4111-8111-000000000019",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000001a-1111-4111-8111-00000000001a",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000001b-1111-4111-8111-00000000001b",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000001c-1111-4111-8111-00000000001c",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000001d-1111-4111-8111-00000000001d",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      },
+      {
+        "id": "0000001e-1111-4111-8111-00000000001e",
+        "topicId": "00000002-1111-4111-8111-000000000002",
+        "rev": 1,
+        "status": "current",
+        "created": "2031-05-04T08:00:00Z",
+        "sourceId": "00000004-1111-4111-8111-000000000004",
+        "origin": "00000002-1111-4111-8111-000000000002",
+        "reading": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        },
+        "pages": [
+          1
+        ],
+        "current": {
+          "kind": "Receipt",
+          "title": "Train ticket",
+          "state": "paid",
+          "quotes": [
+            "Paid"
+          ]
+        }
+      }
+    ]
+  }
+}

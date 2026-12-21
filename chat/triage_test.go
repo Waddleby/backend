@@ -1,0 +1,222 @@
+package chat
+
+import (
+	"context"
+	"encoding/json/v2"
+	"io"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"waddleby.local/waddleby/telemetry"
+
+	"waddleby.local/waddleby/bus"
+	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/triage"
+	"waddleby.local/waddleby/turn"
+)
+
+func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bus.Bus, client connector.Client) {
+	old, policy := s.triage, s.schedule
+	defer func() { s.triage = old; s.schedule = policy }()
+	s.schedule = overnightPolicy()
+	s.schedule.connectorLimit = -1
+	cfg := TriageConfig{Mode: "filter", Window: 2 * time.Minute, MonthlyTokens: 500000, Decide: worker.Decide}
+	if err := s.ConfigureTriage(cfg); err != nil {
+		t.Fatal(err)
+	}
+	serving, cancel := context.WithCancel(ctx)
+	entered := make(chan triage.Batch, 1)
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- scorer.ServeTriage(serving, func(c context.Context, b triage.Batch) (triage.Result, error) {
+			entered <- b
+			select {
+			case <-release:
+			case <-c.Done():
+				return triage.Result{}, c.Err()
+			}
+			votes := map[string]string{}
+			for i := range b.Items {
+				votes[triage.Name(i)] = "ignore"
+			}
+			return triage.Result{Votes: votes, Tokens: 200}, nil
+		})
+	}()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	publish := func(e connector.Event) {
+		t.Helper()
+		if err := client.Publish(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := connector.Event{ID: newID(), Text: "routine"}
+	publish(first)
+	second := connector.Event{ID: newID(), Text: "routine from another connector"}
+	if _, err := s.Exchange(ctx, connector.Call{Account: connector.Account{ID: "example", User: "owner"}, Event: &second}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := s.screen(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	state := func(id, want string) {
+		t.Helper()
+		var got string
+		if err := s.db.QueryRow(ctx, "SELECT state||'/'||triage FROM connector_events WHERE remote_id=$1", id).Scan(&got); err != nil || got != want {
+			t.Fatal(got, want, err)
+		}
+	}
+	state(first.ID, "queued/pending")
+	screened := make(chan error, 1)
+	go func() { screened <- s.screen(ctx, now.Add(cfg.Window)) }()
+	select {
+	case b := <-entered:
+		if len(b.Items) != 2 || b.Items[0].Source == b.Items[1].Source {
+			t.Fatal("routine items not combined")
+		}
+	case err := <-screened:
+		t.Fatal("did not contact triage", err)
+	case <-time.After(time.Second * 3):
+		t.Fatal("scoring service unavailable")
+	}
+	// The blocked scorer must not hold the database lock or an inference slot.
+	incident := connector.Observation{Critical: true, ID: newID(), Resource: "alarm", Version: "one", At: now, Text: "incident"}
+	ordinary := connector.Observation{ID: newID(), Resource: "room", Version: "two", At: now, Text: "routine"}
+	event := connector.Event{ID: newID(), Text: "mixed batch", Items: []connector.Observation{ordinary, incident}}
+	publish(event)
+	publish(event)
+	j, err := s.NextJob(ctx, false)
+	if err != nil || j == nil || !j.event || len(j.events) != 1 || j.events[0].Resource != "alarm" {
+		t.Fatal("no isolated direct wake", err)
+	}
+	s.Process(ctx, j, "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		var evidence struct {
+			Critical bool `json:"critical"`
+		}
+		if !r.Connector || r.Tools || r.Interactive || len(r.History) != 1 || json.Unmarshal([]byte(r.History[0].Body), &evidence) != nil || !evidence.Critical {
+			t.Fatal("wrong critical scope")
+		}
+		return turn.Answer{Final: `{"decision":"notify","summary":"An incident happened.","historical":true}`}, nil
+	}, nil)
+	state(incident.ID, "deferred/direct")
+	state(ordinary.ID, "queued/pending")
+	close(release)
+	if err := <-screened; err != nil {
+		t.Fatal(err)
+	}
+	state(first.ID, "silent/filter")
+	state(second.ID, "silent/filter")
+	s.triage.Mode = "shadow"
+	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
+		t.Fatal(err)
+	}
+	state(ordinary.ID, "queued/shadow")
+	s.triage.MonthlyTokens = 1
+	publish(connector.Event{ID: "overbudget", Text: "another"})
+	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
+		t.Fatal(err)
+	}
+	state("overbudget", "queued/budget")
+	s.triage = cfg
+	s.triage.Decide = func(context.Context, triage.Batch) (triage.Result, error) {
+		return triage.Result{}, context.DeadlineExceeded
+	}
+	publish(connector.Event{ID: "fallback", Text: "unavailable"})
+	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
+		t.Fatal(err)
+	}
+	state("fallback", "queued/fallback")
+	s.triage.Mode = "local"
+	publish(connector.Event{ID: "local", Text: "local"})
+	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
+		t.Fatal(err)
+	}
+	state("local", "queued/local")
+
+	// A standalone incident skips screening but still respects an explicit pause.
+
+	direct := connector.Event{ID: "direct", Text: "incident", Critical: true}
+	publish(direct)
+	s.schedule.connectorLimit = 0
+	if j, err := s.dispatchDue(ctx, time.Now(), false, true); err != nil || j != nil {
+		t.Fatal("bypassed disabled checks", err)
+	}
+	state(direct.ID, "queued/direct")
+	s.schedule.connectorLimit = -1
+	j, err = s.NextJob(ctx, false)
+	if err != nil || j == nil || !j.event || len(j.events) != 1 || j.events[0].Text != "incident" {
+		t.Fatal("routine backlog won over incident", err)
+	}
+	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{Final: `{"decision":"silent"}`}, nil
+	}, nil)
+	state(direct.ID, "silent/direct")
+	s.triage = cfg
+	s.triage.SelfHosted = true
+	s.triage.MonthlyTokens = 0
+	s.triage.Decide = func(_ context.Context, b triage.Batch) (triage.Result, error) {
+		out := triage.Result{Votes: map[string]string{}}
+		for i, item := range b.Items {
+			out.Votes[triage.Name(i)] = item.Text
+		}
+		return out, nil
+	}
+	changes := connector.Event{ID: newID(), Text: "model"}
+	for _, vote := range []string{"remember", "digest", "urgent", "wake"} {
+		changes.Items = append(changes.Items, connector.Observation{ID: newID(), Resource: vote, Version: "v1", Text: vote, At: now})
+	}
+	publish(changes)
+	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
+		t.Fatal(err)
+	}
+	state(changes.Items[0].ID, "silent/filter")
+	state(changes.Items[1].ID, "deferred/filter")
+	state(changes.Items[2].ID, "queued/filter")
+	state(changes.Items[3].ID, "queued/filter")
+	var present bool
+	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM brief_items b JOIN connector_events e ON b.source_id=e.id WHERE e.remote_id=$1 AND b.kind='event' AND release_at>now())", changes.Items[1].ID).Scan(&present); err != nil || !present {
+		t.Fatal("missing digest", err)
+	}
+	// A failed, tool-free assessment retries without repeating its peers.
+	retry := connector.Event{ID: newID(), Critical: true, Text: "incident"}
+	publish(retry)
+	j, err = s.NextIncident(ctx)
+	if err != nil || j == nil || !j.Incident() {
+		t.Fatal("no incident", err)
+	}
+	previous := s.Metrics
+	s.Metrics = telemetry.New("worker", io.Discard)
+	defer func() { s.Metrics = previous }()
+	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{}, context.DeadlineExceeded
+	}, nil)
+	state(retry.ID, "queued/direct")
+	if j, err = s.NextIncident(ctx); err != nil || j != nil {
+		t.Fatal("retry ignored backoff", err)
+	}
+	if _, err := s.db.Exec(ctx, "UPDATE connector_events SET retry_at=now() WHERE remote_id=$1", retry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if j, err = s.NextIncident(ctx); err != nil || j == nil {
+		t.Fatal("lost retry", err)
+	}
+	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{Final: `{"decision":"silent"}`}, nil
+	}, nil)
+	state(retry.ID, "silent/direct")
+	out := httptest.NewRecorder()
+	s.Metrics.Handler().ServeHTTP(out, httptest.NewRequest("GET", "/metrics", nil))
+	for _, result := range []string{"retry", "ok"} {
+		if !strings.Contains(out.Body.String(), "waddleby_operations_total{operation=\"event\",outcome=\""+result+"\"} 1\n") {
+			t.Errorf("expected one %s incident assessment", result)
+		}
+	}
+}

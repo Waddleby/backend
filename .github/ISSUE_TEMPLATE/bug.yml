@@ -1,0 +1,26 @@
+name: Bug report
+description: Describe a reproducible backend problem using fictional data.
+body:
+  - type: markdown
+    attributes:
+      value: Do not share secrets, real chats, private URLs or logs. Report security issues privately.
+  - type: input
+    id: version
+    attributes:
+      label: Backend version or commit
+      placeholder: Commit SHA and installation method
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a disposable workspace and made-up examples.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect, and what happened?
+    validations:
+      required: true

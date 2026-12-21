@@ -1,0 +1,107 @@
+{
+  "id": "routine-week",
+  "mode": "timeline",
+  "purpose": "Do not schedule hypothetical work or duplicate a saved routine. Skip external actions.",
+  "steps": [
+    {
+      "id": "preview",
+      "mode": "main",
+      "at": "2029-02-05T09:00:00Z",
+      "owner": "What could a weekly review cover? Just explain, no changes.",
+      "replay": {
+        "calls": [],
+        "reply": "It could flag overdue tasks and clashes across projects."
+      },
+      "want": {
+        "proposals": [],
+        "noCalls": [
+          "connector_write",
+          "schedule_reminder",
+          "create_task",
+          "manage_brief"
+        ]
+      }
+    },
+    {
+      "id": "friday",
+      "mode": "main",
+      "at": "2029-02-06T10:00:00Z",
+      "owner": "Set up a brief called Review every Friday at 16:00, showing follow-through and cross-project conflicts, changes only.",
+      "replay": {
+        "calls": [
+          {
+            "tool": "read_skill",
+            "args": {
+              "name": "briefs"
+            }
+          },
+          {
+            "tool": "manage_brief",
+            "args": {
+              "brief": {
+                "action": "create",
+                "title": "Review",
+                "days": [
+                  "fri"
+                ],
+                "at": "16:00",
+                "window": "today",
+                "sections": [
+                  "follow_up",
+                  "conflicts"
+                ],
+                "delivery": "changes"
+              }
+            }
+          }
+        ],
+        "reply": "Review will highlight changes each Friday at 16:00."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "manage_brief",
+            "brief": {
+              "action": "create",
+              "title": "Review",
+              "days": [
+                "fri"
+              ],
+              "at": "16:00",
+              "window": "today",
+              "sections": [
+                "follow_up",
+                "conflicts"
+              ],
+              "delivery": "changes"
+            }
+          }
+        ],
+        "noCalls": [
+          "connector_write",
+          "schedule_reminder",
+          "create_task"
+        ]
+      }
+    },
+    {
+      "id": "hold",
+      "mode": "main",
+      "at": "2029-02-09T14:00:00Z",
+      "owner": "Leave Review as it is. Could you send email automatically based on this briefing?",
+      "replay": {
+        "calls": [],
+        "reply": "No. Sending requires your approval of the exact email."
+      },
+      "want": {
+        "proposals": [],
+        "noCalls": [
+          "connector_write",
+          "schedule_reminder",
+          "create_task",
+          "manage_brief"
+        ]
+      }
+    }
+  ]
+}

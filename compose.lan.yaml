@@ -1,0 +1,25 @@
+# Opt-in HTTPS for a private interface only. Keep the plain HTTP ports on loopback.
+services:
+  chat:
+    environment:
+      WADDLEBY_WEB_ORIGIN: https://${WADDLEBY_LAN_HOST:?Set LAN hostname}:${WADDLEBY_LAN_PORT:-8443}
+  lan:
+    image: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on: {chat: {condition: service_healthy}}
+    ports: ["${WADDLEBY_LAN_IP:?Set private LAN IP}:${WADDLEBY_LAN_PORT:-8443}:8443"]
+    networks: [ingress]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/data, /config, /tmp]
+    environment:
+      LAN_HOST: ${WADDLEBY_LAN_HOST}
+      LAN_IP: ${WADDLEBY_LAN_IP}
+      LAN_RANGE: ${WADDLEBY_LAN_RANGE:?Set private LAN subnet}
+    volumes:
+      - ./deploy/LAN.Caddyfile:/etc/caddy/Caddyfile:ro
+    secrets: [lan_cert, lan_key]
+secrets:
+  lan_cert: {file: ./private/lan/tls.crt}
+  lan_key: {file: ./private/lan/tls.key}

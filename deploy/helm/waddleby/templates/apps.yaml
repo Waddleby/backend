@@ -1,0 +1,195 @@
+{{- $name := include "wb.name" . }}
+{{- $v := .Values }}
+{{- $c := $v.connectors }}
+{{- $apiKeys := list "chat_token" "chat_db" "bus_api" }}
+{{- if $c.googleRedirectURI }}{{ $apiKeys = append $apiKeys "google_oauth" }}{{ end }}
+{{- if $c.meetTopic }}{{ $apiKeys = append $apiKeys "google_pubsub" }}{{ end }}
+{{- if $v.push.topic }}{{ $apiKeys = append $apiKeys "apns_key" }}{{ end }}
+{{- $roles := dict "api" $apiKeys "worker" (list "runtime_db" "bus_worker") "agent" (list "bus_agent") }}
+{{- if ne $v.triage "local" }}{{ $_ := set $roles "triage" (list "bus_triage") }}{{ end }}
+{{- if not $v.maintenance }}{{ $_ := set $roles "migrate" (list "admin" "chat_db" "runtime_db" "broker_db" "dump_db") }}{{ end }}
+{{- range $role, $keys := $roles }}
+{{- $job := eq $role "migrate" }}
+{{- $api := eq $role "api" }}
+{{- $agent := eq $role "agent" }}
+{{- $db := has $role (list "api" "worker" "migrate") }}
+{{- $volume := ternary "settings" "agent" $api }}
+---
+apiVersion: {{ ternary "batch/v1" "apps/v1" $job }}
+kind: {{ ternary "Job" "Deployment" $job }}
+metadata:
+  name: {{ $name }}-{{ $role }}{{ if $job }}-{{ $.Release.Revision }}{{ end }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  {{- if $job }}
+  activeDeadlineSeconds: 900
+  backoffLimit: 8
+  {{- else }}
+  replicas: {{ ternary 0 1 $v.maintenance }}
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "wb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "wb.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $role }}
+      annotations:
+        waddleby.app/credential-revision: {{ $v.secretRevision | quote }}
+    spec:
+      {{- include "wb.pod" (dict "root" $ "uid" 10001) | nindent 6 }}
+      {{- if $job }}
+      restartPolicy: OnFailure
+      {{- end }}
+      {{- if or $api $agent }}
+      # The application images have no shell. Use the pinned Alpine image already
+      # used by the bus, without its credentials or the shared content mount.
+      initContainers:
+        - name: prepare-state
+          image: {{ $v.images.nats | quote }}
+          imagePullPolicy: IfNotPresent
+          {{- include "wb.harden" $ | nindent 10 }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              for dir in {{ if $api }}access mcp github notion linear google slack discord homeassistant{{ else }}.codex plan{{ end }}; do
+                mkdir -p "/state/$dir"
+                chmod 0700 "/state/$dir"
+              done
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+      {{- end }}
+      containers:
+        - name: {{ $role }}
+          image: {{ ternary $v.images.agent $v.images.chat $agent | quote }}
+          imagePullPolicy: {{ $v.images.pullPolicy }}
+          args: [{{ $role }}]
+          {{- include "wb.harden" $ | nindent 10 }}
+          resources:
+            {{- index $v.resources $role | toYaml | nindent 12 }}
+          {{- if not $job }}
+          {{- if or $api $v.metrics.enabled }}
+          ports:
+            {{- if $api }}
+            - {name: api, containerPort: 8080}
+            {{- end }}
+            {{- if $v.metrics.enabled }}
+            - {name: metrics, containerPort: 9090}
+            {{- end }}
+          {{- end }}
+          readinessProbe:
+            exec:
+              command: ["/bin/waddleby", "probe", "--role", {{ $role | quote }}]
+            timeoutSeconds: 4
+            periodSeconds: 10
+          {{- end }}
+          env:
+            {{- if $db }}
+            - name: WADDLEBY_DATABASE_URL
+              value: "host={{ $name }}-postgres dbname=assistant connect_timeout=4 pool_max_conns=4 sslmode=disable"
+            {{- if not $job }}
+            - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
+            {{- end }}
+            {{- end }}
+            {{- if not $job }}
+            - {name: WADDLEBY_NATS_URL, value: "nats://{{ $name }}-nats:4222"}
+            {{- if $v.metrics.enabled }}
+            - name: POD_IP
+              valueFrom:
+                fieldRef: {fieldPath: status.podIP}
+            - {name: WADDLEBY_METRICS_ADDR, value: "$(POD_IP):9090"}
+            {{- end }}
+            {{- end }}
+            {{- if $agent }}
+            - {name: WADDLEBY_PROVIDER, value: {{ $v.provider | quote }}}
+            - {name: WADDLEBY_PLAN_DIR, value: /home/waddleby/plan}
+            - {name: WADDLEBY_PLAN_BACKGROUND, value: {{ $v.planBackground | quote }}}
+            {{- else if eq $role "worker" }}
+            - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
+            - {name: WADDLEBY_ADAPTIVE_ROUTING, value: {{ eq $v.provider "plan" | quote }}}
+            {{- else if eq $role "triage" }}
+            - name: WADDLEBY_DECISIONS_API_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: decisions_api_key}
+            {{- else if $api }}
+            - {name: WADDLEBY_WEB, value: "true"}
+            - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
+            {{- range $provider := list "github" "linear" "notion" }}
+            - {name: WADDLEBY_CONNECTIONS_{{ upper $provider }}, value: {{ index $c $provider | quote }}}
+            {{- end }}
+            {{- if $c.googleRedirectURI }}
+            - {name: WADDLEBY_GOOGLE_REDIRECT_URI, value: {{ $c.googleRedirectURI | quote }}}
+            {{- end }}
+            {{- if $c.meetTopic }}
+            - {name: WADDLEBY_MEET_EVENTS_TOPIC, value: {{ $c.meetTopic | quote }}}
+            - {name: WADDLEBY_MEET_EVENTS_SUBSCRIPTION, value: {{ $c.meetSubscription | quote }}}
+            {{- end }}
+            {{- if $c.slackRedirectURI }}
+            - {name: WADDLEBY_CONNECTIONS_SLACK, value: "true"}
+            - {name: WADDLEBY_SLACK_REDIRECT_URI, value: {{ $c.slackRedirectURI | quote }}}
+            {{- range $key := list "slack_client_id" "slack_client_secret" "slack_app_token" }}
+            - name: WADDLEBY_{{ upper $key }}
+              valueFrom:
+                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: {{ $key }}, optional: {{ eq $key "slack_app_token" }}}
+            {{- end }}
+            {{- end }}
+            {{- if $v.voice }}
+            - {name: WADDLEBY_LIVE_VOICE, value: "true"}
+            - name: WADDLEBY_LIVE_VOICE_API_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: live_voice_api_key}
+            {{- end }}
+            {{- if $v.push.topic }}
+            - {name: WADDLEBY_APNS_TOPIC, value: {{ $v.push.topic | quote }}}
+            - {name: WADDLEBY_APNS_TEAM, value: {{ $v.push.team | quote }}}
+            - {name: WADDLEBY_APNS_KEY_ID, value: {{ $v.push.keyID | quote }}}
+            - {name: WADDLEBY_APNS_SANDBOX, value: {{ $v.push.sandbox | quote }}}
+            {{- end }}
+            {{- end }}
+          volumeMounts:
+            - {name: secrets, mountPath: /run/secrets, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            {{- if $db }}
+            - {name: content, mountPath: /var/lib/waddleby/content}
+            {{- end }}
+            {{- if $api }}
+            - {name: state, mountPath: /var/lib/waddleby/settings}
+            - {name: skills, mountPath: /opt/waddleby/skills, readOnly: true}
+            {{- else if $agent }}
+            - {name: state, mountPath: /home/waddleby}
+            {{- end }}
+      volumes:
+        - name: secrets
+          secret:
+            secretName: {{ $v.existingSecret | quote }}
+            defaultMode: 288
+            items:
+              {{- range $key := $keys }}
+              - {key: {{ $key }}, path: {{ $key }}}
+              {{- end }}
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 96Mi}
+        {{- if $db }}
+        - name: content
+          persistentVolumeClaim:
+            claimName: {{ include "wb.claim" (dict "root" $ "name" "content") }}
+        {{- end }}
+        {{- if $api }}
+        - name: skills
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        {{- end }}
+        {{- if or $agent $api }}
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ include "wb.claim" (dict "root" $ "name" $volume) }}
+        {{- end }}
+{{- end }}

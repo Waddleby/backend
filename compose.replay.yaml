@@ -1,0 +1,13 @@
+services:
+  broker:
+    build:
+      context: .
+      target: replay
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [db]
+    secrets: [broker_db]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"

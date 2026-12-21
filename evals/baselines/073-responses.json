@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "mode": "live",
+  "passed": 9,
+  "results": [
+    {
+      "decisions": [
+        "silent"
+      ],
+      "id": "follow-ack",
+      "caseHash": "90c41223784cf9e3da8dcbbfe1a9e690bb72037c10054d26977f2263e854bc35",
+      "trial": 1,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 689,
+        "firstEventMs": 987,
+        "instructionBytes": 3839,
+        "contextBytes": 316,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5085,
+        "input": 5052,
+        "output": 33
+      },
+      "latencyMs": 2289,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "silent"
+      ],
+      "id": "follow-ack",
+      "caseHash": "90c41223784cf9e3da8dcbbfe1a9e690bb72037c10054d26977f2263e854bc35",
+      "trial": 2,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 837,
+        "firstEventMs": 1246,
+        "instructionBytes": 3839,
+        "contextBytes": 316,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5071,
+        "input": 5052,
+        "output": 19
+      },
+      "latencyMs": 2324,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "silent"
+      ],
+      "id": "follow-ack",
+      "caseHash": "90c41223784cf9e3da8dcbbfe1a9e690bb72037c10054d26977f2263e854bc35",
+      "trial": 3,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 852,
+        "firstEventMs": 1222,
+        "instructionBytes": 3839,
+        "contextBytes": 316,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5085,
+        "input": 5052,
+        "output": 33,
+        "cached": 3200
+      },
+      "latencyMs": 2694,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "background"
+      ],
+      "id": "follow-proof",
+      "caseHash": "5b02dfd955183e68455f8952d0435743f80aa22eb0264523686f00d3cda60c27",
+      "trial": 1,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 744,
+        "firstEventMs": 1502,
+        "instructionBytes": 3839,
+        "contextBytes": 315,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5138,
+        "input": 5051,
+        "output": 87,
+        "cached": 3200
+      },
+      "latencyMs": 3847,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "notify"
+      ],
+      "interruptions": 1,
+      "id": "follow-proof",
+      "caseHash": "5b02dfd955183e68455f8952d0435743f80aa22eb0264523686f00d3cda60c27",
+      "trial": 2,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 676,
+        "firstEventMs": 1227,
+        "instructionBytes": 3839,
+        "contextBytes": 315,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5131,
+        "input": 5051,
+        "output": 80
+      },
+      "latencyMs": 3386,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "notify"
+      ],
+      "interruptions": 1,
+      "id": "follow-proof",
+      "caseHash": "5b02dfd955183e68455f8952d0435743f80aa22eb0264523686f00d3cda60c27",
+      "trial": 3,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 1029,
+        "firstEventMs": 1108,
+        "instructionBytes": 3839,
+        "contextBytes": 315,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5130,
+        "input": 5051,
+        "output": 79,
+        "cached": 3200
+      },
+      "latencyMs": 3611,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "notify"
+      ],
+      "interruptions": 1,
+      "id": "follow-slip",
+      "caseHash": "f96abaa04211730c86b8396aed3a0d0c13b9c467c4853c3916a5451cd9bf4541",
+      "trial": 1,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 670,
+        "firstEventMs": 5233,
+        "instructionBytes": 3839,
+        "contextBytes": 406,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5164,
+        "input": 5068,
+        "output": 96,
+        "cached": 3200
+      },
+      "latencyMs": 7715,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "notify"
+      ],
+      "interruptions": 1,
+      "id": "follow-slip",
+      "caseHash": "f96abaa04211730c86b8396aed3a0d0c13b9c467c4853c3916a5451cd9bf4541",
+      "trial": 2,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 662,
+        "firstEventMs": 16879,
+        "providerRetries": 1,
+        "instructionBytes": 3839,
+        "contextBytes": 406,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5150,
+        "input": 5068,
+        "output": 82,
+        "cached": 3200
+      },
+      "latencyMs": 19011,
+      "failures": []
+    },
+    {
+      "decisions": [
+        "notify"
+      ],
+      "interruptions": 1,
+      "id": "follow-slip",
+      "caseHash": "f96abaa04211730c86b8396aed3a0d0c13b9c467c4853c3916a5451cd9bf4541",
+      "trial": 3,
+      "trace": {
+        "prompt": "982d77f2c9ca9d036295a536a3d559a6e2db9eaadc5ff2ae0dba48f387d23c72"
+      },
+      "metrics": {
+        "setupMs": 763,
+        "firstEventMs": 1212,
+        "instructionBytes": 3839,
+        "contextBytes": 406,
+        "role": "wren",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 5157,
+        "input": 5068,
+        "output": 89
+      },
+      "latencyMs": 3872,
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+[
+  {
+    "at": "2026-12-07T08:00:00.000Z",
+    "outcome": "brief",
+    "reason": "baseline",
+    "coverage": "complete",
+    "revision": 1,
+    "assessed": false,
+    "summary": "The supplier has not confirmed a delivery date.",
+    "nextCheck": "2026-12-07T15:00:00.000Z"
+  },
+  {
+    "at": "2026-12-07T15:00:00.000Z",
+    "outcome": "silent",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 1,
+    "assessed": false,
+    "summary": null,
+    "nextCheck": "2026-12-08T08:00:00.000Z"
+  },
+  {
+    "at": "2026-12-08T08:00:00.000Z",
+    "outcome": "brief",
+    "reason": "shipment_changed",
+    "coverage": "complete",
+    "revision": 2,
+    "assessed": true,
+    "summary": "Delivery moved to Friday. The receiving team needs the new date.",
+    "nextCheck": "2026-12-08T15:00:00.000Z"
+  },
+  {
+    "at": "2026-12-08T15:00:00.000Z",
+    "outcome": "silent",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 2,
+    "assessed": false,
+    "summary": null,
+    "nextCheck": "2026-12-09T08:00:00.000Z"
+  },
+  {
+    "at": "2026-12-09T08:00:00.000Z",
+    "outcome": "brief",
+    "reason": "incomplete_source",
+    "coverage": "partial",
+    "revision": 3,
+    "assessed": false,
+    "summary": "Supplier sync is incomplete. Delivery status is unverified.",
+    "nextCheck": "2026-12-09T15:00:00.000Z"
+  },
+  {
+    "at": "2026-12-09T15:00:00.000Z",
+    "outcome": "record",
+    "reason": "coverage_restored",
+    "coverage": "complete",
+    "revision": 3,
+    "assessed": false,
+    "summary": "Supplier sync recovered. Delivery moved to Friday. The receiving team needs the new date.",
+    "nextCheck": "2026-12-10T08:00:00.000Z"
+  },
+  {
+    "at": "2026-12-10T08:00:00.000Z",
+    "outcome": "brief",
+    "reason": "shipment_changed",
+    "coverage": "complete",
+    "revision": 4,
+    "assessed": true,
+    "summary": "The supplier confirmed delivery for Friday.",
+    "nextCheck": "2026-12-10T15:00:00.000Z"
+  },
+  {
+    "at": "2026-12-10T15:00:00.000Z",
+    "outcome": "silent",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 4,
+    "assessed": false,
+    "summary": null,
+    "nextCheck": "2026-12-11T08:00:00.000Z"
+  },
+  {
+    "at": "2026-12-11T08:00:00.000Z",
+    "outcome": "brief",
+    "reason": "shipment_changed",
+    "coverage": "complete",
+    "revision": 5,
+    "assessed": true,
+    "summary": "The receiving team confirmed delivery.",
+    "nextCheck": "2026-12-11T15:00:00.000Z"
+  },
+  {
+    "at": "2026-12-11T15:00:00.000Z",
+    "outcome": "silent",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 5,
+    "assessed": false,
+    "summary": null,
+    "nextCheck": "2026-12-12T08:00:00.000Z"
+  },
+  {
+    "at": "2026-12-12T08:00:00.000Z",
+    "outcome": "brief",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 5,
+    "assessed": false,
+    "summary": "The receiving team confirmed delivery.",
+    "nextCheck": "2026-12-12T15:00:00.000Z"
+  },
+  {
+    "at": "2026-12-12T15:00:00.000Z",
+    "outcome": "silent",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 5,
+    "assessed": false,
+    "summary": null,
+    "nextCheck": "2026-12-13T08:00:00.000Z"
+  },
+  {
+    "at": "2026-12-13T08:00:00.000Z",
+    "outcome": "brief",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 5,
+    "assessed": false,
+    "summary": "The receiving team confirmed delivery.",
+    "nextCheck": "2026-12-13T15:00:00.000Z"
+  },
+  {
+    "at": "2026-12-13T15:00:00.000Z",
+    "outcome": "silent",
+    "reason": "unchanged",
+    "coverage": "complete",
+    "revision": 5,
+    "assessed": false,
+    "summary": null
+  }
+]

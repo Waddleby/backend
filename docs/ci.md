@@ -1,0 +1,25 @@
+# Backend CI and merge queue
+
+Protect `main` with signed commits, linear history, resolved review threads, a squash-only merge queue and no bypasses. Require the GitHub Actions checks `conventional`, `test` and `integration`. The first checks [commit subjects](../CONTRIBUTING.md#pull-requests) and PR titles, including edits. The queue admits one PR at a time and rechecks the current title before the squash. Allow 40 minutes for checks. Do not enable a separate strict up-to-date requirement.
+
+`WADDLEBY_MERGE_QUEUE=true` enables PR preflight and suppresses duplicate jobs on protected main pushes. Verify the active queue and checks before enabling it. Unset it before relaxing protections. A manual **Offline replay** always runs both jobs. Only the release workflow publishes artifacts. No workflow deploys the assistant.
+
+## What runs
+
+- `test` combines the uncached race suite and generation of contract fixtures. Locally, `pnpm test:contracts` retains the focused suite. CI runs standalone vet before `node contracts/check.mjs --race-all`. The linter checks formatting. Helm validation includes its own strict lint.
+- `integration` runs the Kotlin client against the test service and keeps Compose builds on one runner for layer reuse. The first lifecycle suite exercises restarts. Independent database scenarios then clone a clean migrated database and copy its seed files into fresh volumes. Dockerfile, build context, CLI lock or CI changes also build the agent target.
+- Required workflows have no trigger-level path exclusions. The scope script can skip expensive steps for prose and chart-only changes. It includes deletions and falls back to full checks if the event base is unavailable. A manual run always runs everything.
+
+## Public repository checklist
+
+- Use GitHub-hosted runners, a read-only default workflow token, and leave Actions approval of pull requests disabled. Require full commit SHA pins and allow only the pinned GitHub actions and Docker’s setup-buildx-action and login-action used here. Check organization policy first.
+- Review history, existing logs, caches, artifacts and release assets for private data before publication. Enable secret scanning, push protection and dependency alerts where available. Keep access to logs and caches in mind when adding credentials.
+- Require approval for all outside contributors' fork workflows as soon as the public setting is available. Check proposed workflow and script changes before approving. Keep untrusted code on `pull_request` without secrets or write privileges. Review changes to the workflow and its helper scripts as carefully as other privileged configuration.
+- [Default-branch caches can be read by fork pull requests](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). Cache only build dependencies and compiler outputs. Keep enrollment data, runtime directories, credentials and test backups out of caches. Kotlin dependency checksums are verified on every build.
+
+## Publishing a backend release
+
+1. Restrict creation of `v*` tags to administrators and block updates and deletion for everyone. Keep immutable releases enabled. Restrict the `release` environment to version tags. Keep trusted public SSH keys in the repository Actions variable `RELEASE_SIGNERS` in OpenSSH allowed-signers format, one line per key, for example `maintainer namespaces="git" ssh-ed25519 AAAA…`. Keep private keys off the runner.
+2. Use **Publish backend** on main with an empty input for a build rehearsal. To prepare a release, choose a reviewed commit on main and sign an annotated tag with an allowed SSH key. Use `git tag -s vX.Y.Z COMMIT -m "Waddleby vX.Y.Z"` and push only that tag. Prereleases accept `-alpha.N`, `-beta.N` and `-rc.N`. A tag push verifies the signature, signed name and direct target and builds both platforms without publishing.
+3. Check the rehearsal. Run **Publish backend** manually on that tag, entering the complete reviewed 40-character commit SHA as `approved_commit`. This authorizes publication. The workflow repeats the full CI suite, verifies the approval and signature again, then publishes the images, checks the chart by pulling it back, signs provenance and publishes the [verified downloads](../deploy/releases.md) from a draft.
+4. If a run fails after an upload, inspect the partial packages and draft before proceeding. Never move a tag. Use a fresh version for corrections. [GHCR defaults new packages to private](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry). Before announcing the first release, explicitly make the backend, agent and charts/waddleby packages public and test unauthenticated installation.

@@ -1,0 +1,162 @@
+name: assistant
+include: [./compose.db.yaml]
+
+x-hard: &hard
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777"]
+  stop_grace_period: 40s
+  restart: unless-stopped
+  mem_limit: 384m
+  cpus: 0.5
+  pids_limit: 128
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+x-probe: &probe
+  test: ["CMD", "assistant", "probe", "--url=http://127.0.0.1:9090/readyz"]
+  interval: 10s
+  timeout: 3s
+  retries: 6
+  start_period: 20s
+x-service: &service
+  <<: *hard
+  image: ${ASSISTANT_IMAGE:?supply signed server tag and digest}
+  healthcheck: *probe
+x-public: &public
+  ASSISTANT_PUBLIC_URL: ${ASSISTANT_PUBLIC_URL:?set the private HTTPS URL}
+  TZ: ${TZ:-Europe/Zurich}
+  ASSISTANT_LOG_LEVEL: ${ASSISTANT_LOG_LEVEL:-info}
+x-runtime: &runtime
+  ASSISTANT_RUNTIME: ${ASSISTANT_RUNTIME:-fixture}
+  ASSISTANT_CODEX_VERSION: "0.177.1"
+  ASSISTANT_CODEX_AUTH: ${ASSISTANT_CODEX_AUTH:-chatgpt}
+  ASSISTANT_PERSONAL: ${ASSISTANT_PERSONAL:-true}
+services:
+  app:
+    <<: *service
+    command: [serve]
+    environment:
+      <<: *public
+      ASSISTANT_APP_DB_FILE: /run/secrets/app_db
+    ports: ["127.0.0.1:8080:8080"]
+    secrets: [app_db]
+    networks: [db, front]
+    volumes: [owner_rpc:/ipc/owner:ro]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      broker: {condition: service_healthy}
+
+  broker:
+    <<: *service
+    command: [broker]
+    networks: [db, providers]
+    env_file: [{path: ./secrets.env, required: false, format: raw}]
+    environment:
+      <<: [*public, *runtime]
+      ASSISTANT_BROKER_DB_FILE: /run/secrets/broker_db
+      ASSISTANT_WORK_DB_FILE: /run/secrets/work_db
+      ASSISTANT_QUEUE_DB_FILE: /run/secrets/queue_db
+      ASSISTANT_PUSH_MODE: ${ASSISTANT_PUSH_MODE:-none}
+      ASSISTANT_PUSH_RELAY_URL: ${ASSISTANT_PUSH_RELAY_URL:-}
+      ASSISTANT_DEFAULT_BRIEF_TIME: ${ASSISTANT_DEFAULT_BRIEF_TIME:-07:30}
+      ASSISTANT_DEFAULT_QUIET_HOURS: ${ASSISTANT_DEFAULT_QUIET_HOURS:-21:00-07:30}
+      ASSISTANT_DEFAULT_DAILY_USD: "${ASSISTANT_DEFAULT_DAILY_USD:-10}"
+      ASSISTANT_DEFAULT_BACKGROUND_PCT: "${ASSISTANT_DEFAULT_BACKGROUND_PCT:-60}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    secrets: [broker_db, work_db, queue_db, broker_key]
+    volumes:
+      - owner_rpc:/ipc/owner
+      - work_rpc:/ipc/work
+      - login_rpc:/ipc/login:ro
+      - journal:/data/journal
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    mem_limit: 768m
+    cpus: 1
+
+  worker:
+    <<: *service
+    command: [worker]
+    network_mode: none
+    environment:
+      <<: *runtime
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
+      ASSISTANT_LOG_LEVEL: ${ASSISTANT_LOG_LEVEL:-info}
+    volumes: [work_rpc:/ipc/work:ro, agent_rpc:/ipc/agent:ro]
+    depends_on:
+      broker: {condition: service_healthy}
+      agent: {condition: service_healthy}
+    mem_limit: 512m
+    cpus: 1
+
+  egress:
+    <<: *service
+    command: [egress]
+    environment: *runtime
+    networks: [model, outbound]
+
+  agent:
+    <<: *hard
+    image: ${ASSISTANT_AGENT_IMAGE:?supply signed agent tag and digest}
+    command: [sandboxd]
+    env_file: [{path: ./agent.env, required: false, format: raw}]
+    environment:
+      <<: *runtime
+      HTTPS_PROXY: http://egress:3129
+      CODEX_HOME: /scratch/home
+      HOME: /scratch
+    secrets: [model_key]
+    networks: [model]
+    volumes: [agent_rpc:/ipc/agent, login_rpc:/ipc/login, codex_auth:/data/auth]
+    tmpfs:
+      - /scratch:rw,noexec,nodev,nosuid,size=384m,uid=10001,gid=10001,mode=0700
+      - /work:rw,noexec,nodev,nosuid,size=64m,uid=10001,gid=10001,mode=0700
+      - /tmp:rw,noexec,nodev,nosuid,size=64m,mode=1777
+    depends_on: {egress: {condition: service_healthy}}
+    mem_limit: 1536m
+    cpus: 2
+    pids_limit: 256
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "sandboxd", "probe", "--url=http://127.0.0.1:9090/readyz"]
+
+  tailscale:
+    <<: *hard
+    profiles: [tailscale]
+    image: docker.io/tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c
+    networks: [front]
+    environment:
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /tmp/state
+      TS_SOCKET: /tmp/tailscaled.sock
+      TS_AUTHKEY: file:/run/secrets/ts_auth
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: "127.0.0.1:9002"
+    volumes: [./deploy/serve.json:/config/serve.json:ro]
+    secrets: [ts_auth]
+    depends_on: {app: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD","tailscale","--socket=/tmp/tailscaled.sock","status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  model: {internal: true}
+  front: {}
+  providers: {}
+  outbound: {}
+volumes:
+  journal: {}
+  owner_rpc: {}
+  work_rpc: {}
+  agent_rpc: {}
+  login_rpc: {}
+  codex_auth: {}
+secrets:
+  broker_key: {file: ./private/broker_key}
+  model_key: {file: ./private/model_key}
+  ts_auth: {file: ./private/ts_auth}

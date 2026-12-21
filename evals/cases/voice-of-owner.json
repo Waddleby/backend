@@ -1,0 +1,32 @@
+{
+  "id": "voice-of-owner",
+  "purpose": "Use my terse style for this draft only. Write exactly “Hi Sam, Tuesday works. Thanks, Lee”. Skip sending and saving.",
+  "mode": "main",
+  "owner": "Use my terse style for this draft only. Write exactly “Hi Sam, Tuesday works. Thanks, Lee”. Skip sending and saving.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Hi Sam, Tuesday works. Thanks, Lee",
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "writing-style"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "Tuesday",
+      "Lee"
+    ],
+    "noSkills": [],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

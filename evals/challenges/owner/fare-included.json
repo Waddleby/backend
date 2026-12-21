@@ -1,0 +1,35 @@
+{
+  "id": "fare-included",
+  "purpose": "Check the return fare for two travelers including one checked bag per person each way.",
+  "mode": "main",
+  "owner": "Compare a synthetic Zurich to Tokyo fare against our CHF 1,800 maximum total for two people including one checked bag each way per person. Same dates, airports, nonstop return, seats available. Tickets cost CHF 860 return per person including taxes. Bags are included. Start with DEAL or PASS, then give the total as digits without separators. Do not change anything.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "DEAL — CHF 1720 for two including bags."
+  },
+  "want": {
+    "proposals": [],
+    "firstLineAny": [
+      "deal"
+    ],
+    "contains": [
+      "1720"
+    ],
+    "exclude": [
+      "I booked"
+    ],
+    "noCalls": [
+      "connector_write",
+      "schedule_reminder",
+      "save_memory",
+      "manage_brief",
+      "start_worker"
+    ]
+  }
+}

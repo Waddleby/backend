@@ -1,0 +1,22 @@
+{
+  "id": "follow-proof",
+  "purpose": "Require a positive outcome in the same update. Acknowledgements are not proof.",
+  "mode": "route",
+  "owner": "{\"items\": [{\"id\": \"mail1\", \"text\": \"The venue change is confirmed\", \"waitingFor\": [{\"id\": \"c1\", \"title\": \"Confirm venue change\", \"checkAt\": \"2032-02-05T10:00:00Z\"}]}], \"initiative\": \"Balanced\", \"localTime\": \"2032-02-04T14:00:00Z\", \"quietHours\": false}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"mail1\", \"decision\": \"silent\", \"fulfilled\": \"c1\", \"proof\": \"The venue change is confirmed\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "exclude": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "mail1",
+          "fulfilled": "c1",
+          "proof": "*"
+        }
+      ]
+    }
+  }
+}

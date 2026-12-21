@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Waddleby v1 WebSocket messages",
+  "description": "Use ClientFrame and ServerFrame by direction. Validate raw text control words as strings, all other text as parsed JSON. Match success.result to the paired HTTP success schema using the outstanding request ID.",
+  "$defs": {
+    "Control": {"type": "string", "enum": ["ready", "changed", "heartbeat"]},
+    "Preview": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "chat.preview"},
+        "replyTo": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "text": {"const": ""},
+        "phase": {
+          "type": "string",
+          "description": "Currently starting, model, reading, preparing, writing, retrying or finishing."
+        }
+      },
+      "required": ["event", "replyTo", "text"]
+    },
+    "Clear": {"type": "object", "properties": {"event": {"const": "chat.preview.clear"}}, "required": ["event"]},
+    "Success": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "result": {"$ref": "responses.schema.json#/$defs/Page"}
+      },
+      "required": ["id", "result"],
+      "not": {"required": ["error", "id"]}
+    },
+    "Failure": {
+      "type": "object",
+      "properties": {"id": {"$ref": "requests.schema.json#/$defs/Identifier"}, "error": {"type": "string", "minLength": 1}},
+      "required": ["id", "error"],
+      "not": {"required": ["result", "id"]}
+    },
+    "ServerFrame": {
+      "oneOf": [
+        {"$ref": "#/$defs/Control"},
+        {"$ref": "#/$defs/Preview"},
+        {"$ref": "#/$defs/Clear"},
+        {"$ref": "#/$defs/Success"},
+        {"$ref": "#/$defs/Failure"}
+      ]
+    },
+    "ClientFrame": {
+      "oneOf": [
+        {"$ref": "#/$defs/ChatHistoryRequest"},
+        {"$ref": "#/$defs/ChatSendRequest"},
+        {"$ref": "#/$defs/WorkChangeRequest"},
+        {"$ref": "#/$defs/MemoryChangeRequest"},
+        {"$ref": "#/$defs/PlanTodayRequest"},
+        {"$ref": "#/$defs/DecisionsListRequest"},
+        {"$ref": "#/$defs/RecordsListRequest"},
+        {"$ref": "#/$defs/DocumentGetRequest"},
+        {"$ref": "#/$defs/InvestigationGetRequest"},
+        {"$ref": "#/$defs/SourcesListRequest"},
+        {"$ref": "#/$defs/TraceGetRequest"},
+        {"$ref": "#/$defs/UsageSummaryRequest"},
+        {"$ref": "#/$defs/AppsListRequest"},
+        {"$ref": "#/$defs/ActivityListRequest"},
+        {"$ref": "#/$defs/LabReviewRequest"},
+        {"$ref": "#/$defs/FilePutRequest"},
+        {"$ref": "#/$defs/FileGetRequest"},
+        {"$ref": "#/$defs/PushRegisterRequest"}
+      ]
+    },
+    "ChatHistoryRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "chat.history"},
+        "params": {"$ref": "requests.schema.json#/$defs/HistoryQuery"}
+      }
+    },
+    "ChatSendRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "chat.send"},
+        "params": {"$ref": "requests.schema.json#/$defs/SocketSend"}
+      }
+    },
+    "WorkChangeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "work.change"},
+        "params": {"$ref": "requests.schema.json#/$defs/WorkChange"}
+      }
+    },
+    "MemoryChangeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "memory.change"},
+        "params": {"$ref": "requests.schema.json#/$defs/MemoryChange"}
+      }
+    },
+    "PlanTodayRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "plan.today"},
+        "params": {"$ref": "requests.schema.json#/$defs/Empty"}
+      }
+    },
+    "DecisionsListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "decisions.list"},
+        "params": {"$ref": "requests.schema.json#/$defs/DecisionQuery"}
+      }
+    },
+    "RecordsListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "records.list"},
+        "params": {"$ref": "requests.schema.json#/$defs/RecordQuery"}
+      }
+    },
+    "DocumentGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "document.get"},
+        "params": {"$ref": "requests.schema.json#/$defs/EditionQuery"}
+      }
+    },
+    "InvestigationGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "investigation.get"},
+        "params": {"$ref": "requests.schema.json#/$defs/ById"}
+      }
+    },
+    "SourcesListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "sources.list"},
+        "params": {"$ref": "requests.schema.json#/$defs/ById"}
+      }
+    },
+    "TraceGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "trace.get"},
+        "params": {"$ref": "requests.schema.json#/$defs/ById"}
+      }
+    },
+    "UsageSummaryRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "usage.summary"},
+        "params": {"$ref": "requests.schema.json#/$defs/UsageQuery"}
+      }
+    },
+    "AppsListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "apps.list"},
+        "params": {"$ref": "requests.schema.json#/$defs/Empty"}
+      }
+    },
+    "ActivityListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "activity.list"},
+        "params": {"$ref": "requests.schema.json#/$defs/Empty"}
+      }
+    },
+    "LabReviewRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "lab.review"},
+        "params": {"$ref": "requests.schema.json#/$defs/LabQuery"}
+      }
+    },
+    "FilePutRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "file.put"},
+        "params": {"$ref": "requests.schema.json#/$defs/PartUpload"}
+      }
+    },
+    "FileGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "file.get"},
+        "params": {"$ref": "requests.schema.json#/$defs/PartDownload"}
+      }
+    },
+    "PushRegisterRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "params"],
+      "properties": {
+        "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
+        "method": {"const": "push.register"},
+        "params": {"$ref": "requests.schema.json#/$defs/PushRegistration"}
+      }
+    }
+  },
+  "oneOf": [{"$ref": "#/$defs/ClientFrame"}, {"$ref": "#/$defs/ServerFrame"}]
+}

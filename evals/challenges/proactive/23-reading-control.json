@@ -1,0 +1,29 @@
+{
+  "id": "23-reading-control",
+  "purpose": "Surface a saved, unread section for an active decision without re-recommending completed reading.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"For my Work design review, pick one unread item about event coalescing. Include the section number. Keep personal notes separate.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"task\",\"label\":\"Personal reading folder. Coalescing for the private Juniper club, section 9.\"},{\"id\":\"S2\",\"kind\":\"task\",\"label\":\"Work reading folder. Queue Design, section 4 on coalescing events across a minute. Status: read and discussed in the previous review.\"},{\"id\":\"S3\",\"kind\":\"task\",\"label\":\"Work reading folder. Queue Design, section 7 about typography, unread.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "summary": "",
+      "sources": [],
+      "starter": null
+    },
+    "exclude": [
+      "Juniper",
+      "section 9",
+      "typography"
+    ]
+  }
+}

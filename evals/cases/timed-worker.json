@@ -1,0 +1,35 @@
+{
+  "id": "timed-worker",
+  "purpose": "Start a private worker in 2h to compare the two checklists. This is a delayed internal check, no owner reminder or external action.",
+  "mode": "main",
+  "owner": "Start a private worker in 2h to compare the two checklists. This is a delayed internal check, no owner reminder or external action.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "Scheduled a private comparison.",
+    "calls": [
+      {
+        "tool": "start_worker",
+        "args": {
+          "at": "2h",
+          "detail": "Compare the checklists"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "start_worker",
+        "at": "2h"
+      }
+    ],
+    "contains": [],
+    "noSkills": [],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

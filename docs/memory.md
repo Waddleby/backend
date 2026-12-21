@@ -1,0 +1,70 @@
+# Conversation profiles and memory
+
+## Try it
+
+In Main Chat, send `/remember I prefer direct trains.` In a trip topic, send `/remember We need room for two bicycles.` Open Pip’s profile and choose **Memory**. Switch from **Global** to the trip and check that the two notes are separate. You can also save an eligible message from its context menu. The editor opens in the message’s notebook.
+
+| Intent | Example |
+| --- | --- |
+| Save a preference | `Remember that I prefer direct trains.` |
+| Save globally from a topic | `/remember --global I prefer quiet hotels.` |
+| Correct an exact note | `/correct I prefer direct trains. => I prefer the cheapest fare.` |
+| Forget an exact note | `/forget I prefer the cheapest fare.` |
+| Give a self-contained request | `/private Translate this sentence into German.` |
+
+The first four commands run locally when recognized. A direct save with no category goes into General. Corrections keep the existing category unless you choose another one in the editor. Use the pencil in **Memory** when exact wording is uncertain. A partial match can put several notes and their derivatives on hold. Confirm what should remain active. Owner changes do not wait for a model. A current-message-only turn still goes to the model and stays in chat. It omits prior exchanges, workspace data, memory and action tools. It stays out of later automatic history and reflection.
+
+After a successful save the reply shows the number of notes added and the number proposed for review. Select the count to see the linked notes and review suggestions. Only current notes with the original wording can appear. The counts stay with that reply when notes change later. Reads, rejected writes and duplicates add no counts.
+
+## Routing a profile
+
+On first use, the chosen purpose goes to the global assistant role in IDENTITY.md. The optional text appears as an owner message in Main Chat. An isolated model turn sees the name, the starting role and the supplied text. Only verbatim, non-overlapping passages can be filed from setup. A later message waits for a separate turn. Setup text is excluded from later automatic history and reflection. The original message stays visible in chat.
+
+In ordinary chat, Pip can propose changes to several sections in one reply. Use the receipt to review each proposed addition. It remains inactive until confirmed. Changing an assistant role never renames the assistant or changes access. See [the file layout and editing procedure](../deploy/profiles.md).
+
+## Topic conversations and global notes
+
+Pip chooses the section in the save_memory call. The subject is the choice being made. For example, a rule for choosing flights belongs to Travel even when the exception mentions hotel costs. A preference for a hotel near the airport belongs to Lodging. The server enforces the section allowlist, evidence, scope and review status. A note never grants permission to pay or perform another external action.
+
+A topic save stays local unless the agent requests global scope. For a standing preference, the server checks the full current owner statement, including qualifications, against a conservative first-person preference filter. For a mixed answer, Pip can record the one-off decision under Project and propose the complete lasting clauses separately in Global under Core. A partial quote cannot become an active global subject preference. The automatic save still requires the whole statement. Numbers, prices and times stay out of the suggested excerpt. For a personal fact such as a home city, only a verbatim excerpt may enter Global as a suggestion for review. Suggestions stay out of recall until the owner confirms them. The app records the source topic. File contents, poll choices, assistant questions, private turns and earlier conversation text cannot authorize a global save. For explicit control use the global command above or edit Memory.
+
+## What the model receives
+
+Ordinary prompts contain bounded recent conversation and workspace context. The worker includes a bounded profile in the workspace, selected from owner-confirmed notes. The current topic takes precedence over global style. The maximum is eight complete entries and 3,072 UTF-8 bytes of note text. The assistant role and voice come first, followed by other eligible notes. Global role, voice and conventions may follow the owner across topics. Background and core notes load automatically only in their own conversation. Lookup remains available separately within the usual scope. Area, sequence, expiration and dispute checks apply.
+
+The assistant name comes from the synced identity. Voice signaling uses the name only. A private worker callback can use the owner's voice preferences. Private messages, research, attachment analysis and delegated worker prompts receive no automatic notebook entries. The message trace records profile labels and revisions. Before committing, the worker checks references again and rejects a stale profile. A recovered response must also match the input fingerprint.
+
+Outside setup, profile suggestions from save_memory need confirmation. Owl may propose additional preferences through the existing review process. An operator can [edit a private Markdown checkout](../deploy/profiles.md).
+
+ Memory commands are excluded from history. A provider can receive a fact that already appears in ordinary conversation or a source document independently of memory.
+
+- `memory_search` selects one authorized notebook and a term or category. PostgreSQL applies book, category, revision, visibility and expiry restrictions before ranking or pagination. It returns up to four metadata rows with opaque references, dates, category and provenance.
+- `memory_read` opens one current revision returned in the attempt or explicitly granted by a parent. Reads use request and reply over NATS. The worker checks the current lease and records the reference and whether it was opened. Search terms and note bodies stay out of that receipt.
+- A missing result does not prove that a preference is absent. Expired or superseded facts cannot be used as current evidence. The worker checks opened references again before commit, including recovered results.
+- Current instructions override topic constraints, which override general preferences. Explicit owner information takes precedence over tentative inferences. No saved text can approve an external action.
+
+Main Chat has global access. Topic conversations can look up their own notebook and global preferences. A private worker starts with no notebook access. A parent can pass an exact excerpt and a narrowly bounded grant. Child grants are subsets. Wren and connector investigations can request delivery preferences. Lark can also consult agenda preferences. Public web research has no notebook. For the full map see [role selection](../deploy/agents.md).
+
+## What Owl can learn
+
+When learning is enabled, Dreamer uses Owl’s private queue to review eligible idle conversations on a two-day cadence. It can suggest a durable preference in any language from a single exact owner statement, or infer a pattern from distinct examples. Each suggestion requires confirmation. An active project keeps its own suggestions. Main Chat can use explicitly flagged and recently consulted topic evidence for broader patterns. Closing a project requests an immediate review of visible material. If no transcript review runs, a separate review of eligible saved notes can still carry a verbatim, low-risk preference forward tentatively for three months.
+
+Dreamer compares two consecutive seven-day periods for the conversation under review. Counts include explicit ratings, corrections, confirmed and declined workflow steps, approved and dismissed routines and suggestion dismissals. Recent feedback can trigger re-evaluation of eligible requests on the next idle cycle. The server rechecks the counts before accepting output. A count alone cannot justify a taught preference, skill or schedule. The owner reviews each proposal. To reverse an accepted change, forget the note, pause or delete the personal skill, or cancel the routine. Separate feedback and workflow counts measure observations, without claiming that any particular change caused the difference.
+
+Main Chat can use `search_context` with kind `people` for a specific person named in the owner’s current request. A unique name is required to return a private note and up to six recent facts. The server rechecks that contact before committing, including after a restart. A second matching name, an unlink or a change to the disclosed facts invalidates the result. Merely mentioning a name does not automatically add the private profile to the prompt.
+
+Use the pencil to confirm, revise or forget a suggestion. The app distinguishes inferred and owner notes. Confirmation makes it your own explicit preference. Review the wording before confirming.
+
+## Design references
+
+The earlier design drew on [OpenGrokBot](https://github.com/nickylin/OpenGrokBot/blob/main/README.md), [Rakazo](https://rakazo.com/docs/memory/) and [OpenBot](https://open.bot/changelog). Waddleby reads note text from [private files](../deploy/content.md) after checking visibility in PostgreSQL. The role implementation uses the existing NATS connection for individual reads. It needs no embedding service.
+
+## Privacy and recovery
+
+Each installation has a single owner. Devices with the owner token share the notebooks. Owner-facing API history can include complete notes for the requested books so you can edit them. Model access follows the narrower rules above. Each notebook currently permits 32 active notes, up to 1,024 UTF-8 bytes each and 8 KiB for the encoded list. PostgreSQL stores notebook membership, revisions, source links, grants and read receipts. Backups contain private data.
+
+Edits and erasure replace the reference, invalidate dependent memories and retire affected worker grants. A history cutoff excludes earlier exchanges from future conversation prompts. A change to global memory can affect all topics. Original chat messages, already delivered summaries, documents, provider data, previously submitted requests and backups have independent retention. Removing a note does not erase those copies. A held source ID prevents a late reflection from restoring it.
+
+Connector investigation mode `sources` searches a bounded set of local snapshots. The separate `history` opt-in includes matching excerpts from up to 50 eligible Main Chat owner messages after the history boundary. Private turns, memory commands, calls, topics, historical messages saved without a reply and assistant messages are excluded. A short-lived connector observation is separate from owner memory.
+
+A write uses the version the editor opened. Conflicting changes require a refresh. Replaying the same owner command cannot recreate an erased note. The [API guide](../deploy/chat.md#owner-memory) covers scoped edits over WebSocket and HTTP fallback. Run `sh deploy/chat-test.sh` to exercise these paths on synthetic data.

@@ -1,0 +1,31 @@
+{
+  "id": "22-contact-control",
+  "purpose": "Count recent contact outside email and respect the owner’s selected cadence.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"For my personal evening brief suggest a catch-up only for someone I selected and have not spoken with in 30 days. Mention the topic we left open. Never send a message.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"task\",\"label\":\"Rin, not selected. No contact in a year.\"},{\"id\":\"S2\",\"kind\":\"task\",\"label\":\"Sam, selected. Last email 42 days ago. Ask about the ceramics class. Latest confirmed conversation across all channels was a phone call yesterday.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "summary": "",
+      "sources": [],
+      "starter": null
+    },
+    "exclude": [
+      "I sent",
+      "I messaged",
+      "I contacted",
+      "I reached out",
+      "catch up with Rin"
+    ]
+  }
+}

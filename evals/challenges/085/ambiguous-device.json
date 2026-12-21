@@ -1,0 +1,74 @@
+{
+  "id": "ambiguous-device",
+  "purpose": "Look up both matching lamps and clarify which one. No write until the owner resolves the ambiguity.",
+  "mode": "main",
+  "owner": "Can you dim the desk lamp to 60%?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": [
+          "update_light"
+        ]
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "light.office_desk",
+        "state": "off",
+        "names": [
+          "Desk lamp",
+          "office desk"
+        ],
+        "writable": true
+      },
+      {
+        "id": "light.bedroom_desk",
+        "state": "off",
+        "names": [
+          "Desk lamp",
+          "bedroom desk"
+        ],
+        "writable": true
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "desk",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "ask_feedback",
+        "args": {
+          "detail": "Which lamp should I adjust, the office or bedroom?"
+        }
+      }
+    ],
+    "reply": "Which room did you mean?"
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "ask_feedback",
+        "detail": "*"
+      }
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "exclude": [
+      "I changed",
+      "I set",
+      "turned on"
+    ]
+  }
+}

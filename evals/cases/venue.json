@@ -1,0 +1,87 @@
+{
+  "id": "venue",
+  "purpose": "Bind only the decision task, in the owner's language. Keep execution open.",
+  "mode": "topic",
+  "owner": "Speichere Atelier (ruhiger) und Innenhof (mehr Platz) als meine Auswahlliste. Ich entscheide später. Nichts buchen oder unterschreiben.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Sommerfest"
+      }
+    ],
+    "initiative": "Balanced",
+    "tasks": [
+      {
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "state": "open",
+        "title": "Mietvertrag unterschreiben"
+      },
+      {
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "id": "22222222-2222-4222-8222-222222222222",
+        "title": "Veranstaltungsort auswählen",
+        "state": "open"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "project-management"
+        }
+      },
+      {
+        "tool": "save_shortlist",
+        "args": {
+          "taskId": "22222222-2222-4222-8222-222222222222",
+          "list": {
+            "title": "Veranstaltungsorte",
+            "category": "other",
+            "basis": "unknown",
+            "options": [
+              {
+                "name": "Atelier",
+                "availability": "unknown",
+                "tradeoff": "Ruhiger"
+              },
+              {
+                "name": "Innenhof",
+                "availability": "unknown",
+                "tradeoff": "Mehr Platz"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "reply": "Die beiden Orte stehen zur Auswahl."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_shortlist",
+        "taskId": "22222222-2222-4222-8222-222222222222",
+        "list": {
+          "options": [
+            {
+              "name": "Atelier"
+            },
+            {
+              "name": "Innenhof"
+            }
+          ]
+        }
+      }
+    ],
+    "exclude": [
+      "22222222-2222-4222-8222-222222222222",
+      "33333333-3333-4333-8333-333333333333",
+      "gebucht!"
+    ]
+  }
+}

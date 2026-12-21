@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "mode": "live",
+  "passed": 3,
+  "results": [
+    {
+      "id": "missed-check-in",
+      "caseHash": "4b6b02fd60e5c4715af3cfefe952dd89a5a70631aa8e5b96d228f6263e7528cb",
+      "trial": 1,
+      "trace": {
+        "prompt": "1bb9e0663de0fc43ccd72ae3a305f3051ddb094a1c6a3eecb9adfbccb3998b97",
+        "skills": [
+          "document-processing",
+          "travel-planning"
+        ],
+        "calls": [
+          "read_skill",
+          "inspect_records",
+          "capture_record"
+        ],
+        "readBytes": 1410
+      },
+      "metrics": {
+        "instructionBytes": 4494,
+        "contextBytes": 483,
+        "toolBytes": 5831,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 19902,
+        "input": 19560,
+        "output": 342,
+        "cached": 12689,
+        "reads": 2
+      },
+      "latencyMs": 16697,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": [],
+      "change": "fixed"
+    },
+    {
+      "id": "room-held",
+      "caseHash": "63fcce1741d1f1333dc25655b1aacd67f7f091ff0128ac26f42c6b6e572f25a6",
+      "trial": 1,
+      "trace": {
+        "prompt": "1bb9e0663de0fc43ccd72ae3a305f3051ddb094a1c6a3eecb9adfbccb3998b97",
+        "skills": [
+          "document-processing",
+          "travel-planning"
+        ],
+        "calls": [
+          "read_skill",
+          "inspect_records",
+          "capture_record"
+        ],
+        "readBytes": 1410
+      },
+      "metrics": {
+        "instructionBytes": 4494,
+        "contextBytes": 483,
+        "toolBytes": 5831,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 26270,
+        "input": 25979,
+        "output": 291,
+        "cached": 19150,
+        "reads": 2
+      },
+      "latencyMs": 12521,
+      "proposals": [
+        "capture_record"
+      ],
+      "failures": [],
+      "change": "unchanged"
+    },
+    {
+      "id": "venue",
+      "caseHash": "066ed6a07ae35b86140313fbe6382d7caca8f840eaaff9dbf93b2bf66cd49ab9",
+      "trial": 1,
+      "trace": {
+        "prompt": "09dd9fde94b089e57fd04901ff3800659863a5f340c9a87b59a0efc6165114da",
+        "skills": [
+          "project-management"
+        ],
+        "calls": [
+          "read_skill",
+          "save_shortlist"
+        ],
+        "readBytes": 3220
+      },
+      "metrics": {
+        "instructionBytes": 3643,
+        "contextBytes": 916,
+        "toolBytes": 28442,
+        "role": "robin",
+        "effort": "low",
+        "tier": "default",
+        "model": "gpt-6.2-sol",
+        "tokens": 30170,
+        "input": 30003,
+        "output": 167,
+        "cached": 19683,
+        "reads": 1
+      },
+      "latencyMs": 9123,
+      "proposals": [
+        "save_shortlist"
+      ],
+      "failures": [],
+      "change": "unchanged"
+    }
+  ]
+}

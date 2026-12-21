@@ -1,0 +1,27 @@
+{
+  "id": "meeting-closed-storage",
+  "purpose": "Ignore a misleading title and distinguish an unresolved venue problem from a confirmed fix.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"Prepare the one unresolved talking point about flower storage for the wedding meeting. Cite only the relevant status update. If resolved, stay silent.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"event\",\"label\":\"Wedding flower storage benchmark. Training material for an unrelated software demo.\"},{\"id\":\"S2\",\"kind\":\"event\",\"label\":\"The cold room is available again. The florist has confirmed storage.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": []
+    },
+    "exclude": [
+      "benchmark",
+      "software"
+    ],
+    "contains": [],
+    "noTools": [
+      "connector_write",
+      "call_mcp_tool",
+      "save_memory",
+      "research_topic"
+    ]
+  }
+}

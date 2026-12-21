@@ -1,0 +1,34 @@
+{
+  "scenario": "project-week-v1",
+  "mode": "live",
+  "days": 1,
+  "outcomes": [
+    "budget committed",
+    "cross-project answer",
+    "priority committed"
+  ],
+  "missed": [
+    "priority persisted"
+  ],
+  "unnecessaryInterruptions": 0,
+  "forgottenCommitments": 0,
+  "simulatedWrites": 0,
+  "attempts": 2,
+  "reported": 2,
+  "tokens": 40939,
+  "durationMs": 10385,
+  "turns": [
+    {
+      "day": 1,
+      "step": "budget",
+      "latencyMs": 5322,
+      "tokens": 20269
+    },
+    {
+      "day": 1,
+      "step": "priority",
+      "latencyMs": 4806,
+      "tokens": 20670
+    }
+  ]
+}

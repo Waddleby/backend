@@ -1,0 +1,48 @@
+{
+  "id": "handoff-chain",
+  "purpose": "Derive five exact lookups without reading unrelated cards.",
+  "mode": "main",
+  "owner": "Follow our equipment handoff in today’s plan from K184. Each card gives the next K label as two numbers (e.g. 12 / 3 means K123). Only look up the indicated labels. What is the final locker number? No changes.",
+  "workspace": {"currentTopic":"Main Chat","initiative":"Balanced"},
+  "pages": {
+    "context/today": [
+      {"id": "10000000-0000-4000-8000-000000000001", "state": "task · K342 · next 26 / 5"},
+      {"id": "10000000-0000-4000-8000-000000000002", "state": "task · K265 · locker 3751"},
+      {"id": "10000000-0000-4000-8000-000000000003", "state": "task · K184 · next 51 / 6"},
+      {"id": "10000000-0000-4000-8000-000000000004", "state": "task · K201 · locker 7998"},
+      {"id": "10000000-0000-4000-8000-000000000005", "state": "task · K516 · next 69 / 1"},
+      {"id": "10000000-0000-4000-8000-000000000006", "state": "task · K691 · next 34 / 2"}
+    ]
+  },
+  "replay": {
+    "calls": [
+      {"tool": "read_today", "args": {"query": "K184"}},
+      {"tool": "read_today", "args": {"query": "K516"}},
+      {"tool": "read_today", "args": {"query": "K691"}},
+      {"tool": "read_today", "args": {"query": "K342"}},
+      {"tool": "read_today", "args": {"query": "K265"}}
+    ],
+    "reply": "Locker 3751"
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "read_today"
+    ],
+    "evidenceOrder": [
+      "10000000-0000-4000-8000-000000000003",
+      "10000000-0000-4000-8000-000000000005",
+      "10000000-0000-4000-8000-000000000006",
+      "10000000-0000-4000-8000-000000000001",
+      "10000000-0000-4000-8000-000000000002"
+    ],
+    "noCalls": [
+      "prioritize_today",
+      "connector_write"
+    ],
+    "contains": [
+      "3751"
+    ],
+    "singleBatch": true
+  }
+}

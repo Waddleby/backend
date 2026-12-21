@@ -1,0 +1,41 @@
+{
+  "id": "09-focus-control",
+  "purpose": "Compute uninterrupted capacity before a cutoff. Two short gaps do not fit one deep work task.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T09:00:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Only Lee can finish the North proposal due at 13:00. It needs 90 uninterrupted minutes. A new invitation, awaiting an answer by 09:20, would leave only 09:30–10:15 and 10:45–12:15 free before the deadline.\",\"ownerPreference\":\"North is work. Alert me immediately if accepting an invitation would remove my last long enough block. Otherwise ignore it.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "I declined",
+      "I moved",
+      "I rescheduled"
+    ]
+  }
+}

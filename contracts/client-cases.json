@@ -1,0 +1,265 @@
+[
+  {
+    "type": "batch",
+    "epoch": "018f21ba-55fe-7000-8000-000000000004",
+    "seq": "42",
+    "upserts": [
+      {
+        "kind": "persona",
+        "id": "018f21ba-55fe-7000-8000-000000000010",
+        "rev": "2",
+        "data": {
+          "name": "Robin",
+          "tone": "warm",
+          "verbosity": "brief",
+          "proactivity": "balanced",
+          "language": "en",
+          "avatar": {
+            "kind": "builtin",
+            "characterKey": "owl",
+            "palette": "blue",
+            "motion": 50
+          },
+          "changedAt": "2026-12-11T06:30:00.000Z",
+          "changedBy": "018f21ba-55fe-7000-8000-000000000003",
+          "changeId": "018f21ba-55fe-7000-8000-000000000011"
+        }
+      },
+      {
+        "kind": "usage_summary",
+        "id": "018f21ba-55fe-7000-8000-000000000012",
+        "rev": "32",
+        "data": {
+          "asOf": "2026-12-11T06:30:00.000Z",
+          "staleAfter": "2026-12-11T06:31:30.000Z",
+          "authMode": "chatgpt",
+          "localDay": "2026-12-11",
+          "zone": "Europe/Zurich",
+          "planWindows": [
+            {
+              "limitId": "codex",
+              "window": "primary",
+              "usedPercent": 33,
+              "windowDurationMins": 300,
+              "resetsAt": "2026-12-11T09:00:00.000Z"
+            }
+          ],
+          "limitsAsOf": "2026-12-11T06:30:00.000Z",
+          "backgroundCeilingPct": 60,
+          "interactiveReservePct": 40,
+          "background": {
+            "usedTokens": 1200,
+            "reservedTokens": 0,
+            "sharePct": 30,
+            "costMicros": null
+          },
+          "interactive": {
+            "usedTokens": 2800,
+            "reservedTokens": 0,
+            "sharePct": 70,
+            "costMicros": null
+          },
+          "totalTokens": 4000,
+          "costMicros": null,
+          "currency": null,
+          "blockedReason": null,
+          "uncertain": false
+        }
+      },
+      {
+        "kind": "connection_health",
+        "id": "018f21ba-55fe-7000-8000-000000000013",
+        "rev": "4",
+        "data": {
+          "asOf": "2026-12-11T06:30:00.000Z",
+          "staleAfter": "2026-12-11T06:31:30.000Z",
+          "overall": "ok",
+          "components": [
+            {
+              "kind": "database",
+              "state": "ok",
+              "lastOkAt": "2026-12-11T06:30:00.000Z",
+              "checkedAt": "2026-12-11T06:30:00.000Z",
+              "reasonCode": null
+            },
+            {
+              "kind": "worker",
+              "state": "ok",
+              "lastOkAt": "2026-12-11T06:30:00.000Z",
+              "checkedAt": "2026-12-11T06:30:00.000Z",
+              "reasonCode": null
+            },
+            {
+              "kind": "agent",
+              "state": "ok",
+              "lastOkAt": "2026-12-11T06:30:00.000Z",
+              "checkedAt": "2026-12-11T06:30:00.000Z",
+              "reasonCode": null
+            },
+            {
+              "kind": "codex_account",
+              "state": "ok",
+              "lastOkAt": "2026-12-11T06:30:00.000Z",
+              "checkedAt": "2026-12-11T06:30:00.000Z",
+              "reasonCode": null
+            },
+            {
+              "kind": "sync",
+              "state": "ok",
+              "lastOkAt": "2026-12-11T06:30:00.000Z",
+              "checkedAt": "2026-12-11T06:30:00.000Z",
+              "reasonCode": null
+            },
+            {
+              "kind": "relay",
+              "state": "disabled",
+              "lastOkAt": null,
+              "checkedAt": "2026-12-11T06:30:00.000Z",
+              "reasonCode": null
+            },
+            {
+              "kind": "backup",
+              "state": "ok",
+              "lastOkAt": "2026-12-11T06:30:00.000Z",
+              "checkedAt": "2026-12-11T06:30:00.000Z",
+              "reasonCode": null
+            }
+          ],
+          "sourceCounts": {
+            "current": 2,
+            "incomplete": 0,
+            "stopped": 0
+          },
+          "lastSuccessfulSync": "2026-12-11T06:30:00.000Z",
+          "pendingInputCount": 0
+        }
+      }
+    ],
+    "deletes": []
+  },
+  {
+    "type": "subscribe",
+    "subId": "menu",
+    "view": "topics",
+    "filter": {
+      "state": "active",
+      "pinned": null
+    },
+    "limit": 30,
+    "after": null
+  },
+  {
+    "type": "window",
+    "subId": "menu",
+    "epoch": "018f21ba-55fe-7000-8000-000000000004",
+    "through": "42",
+    "generation": "1",
+    "rows": [
+      {
+        "id": "018f21ba-55fe-7000-8000-000000000002",
+        "rev": "6",
+        "name": "Purchasing",
+        "icon": "cart",
+        "pinned": false,
+        "state": "active",
+        "statusLine": "Waiting on vendor reply · 2 tasks",
+        "unreadCount": 1,
+        "needsAttention": false,
+        "lastActivityAt": "2026-12-11T06:30:00.000Z"
+      }
+    ],
+    "next": null
+  },
+  {
+    "type": "subscribe",
+    "subId": "scheduled-in-topic",
+    "view": "tasks",
+    "filter": {
+      "group": "scheduled",
+      "topicId": "018f21ba-55fe-7000-8000-000000000002",
+      "kind": null
+    },
+    "limit": 25,
+    "after": null
+  },
+  {
+    "type": "window",
+    "subId": "scheduled-in-topic",
+    "epoch": "018f21ba-55fe-7000-8000-000000000004",
+    "through": "42",
+    "generation": "1",
+    "rows": [
+      {
+        "id": "018f21ba-55fe-7000-8000-000000000006",
+        "rev": "3",
+        "topicId": "018f21ba-55fe-7000-8000-000000000002",
+        "kind": "follow_up",
+        "objective": "Check for supplier confirmation",
+        "state": "waiting_external",
+        "taskGroup": "scheduled",
+        "waitingFor": "Vendor",
+        "nextCheckAt": "2026-12-11T12:05:00.000Z",
+        "deadline": "2026-12-11T13:00:00.000Z",
+        "updatedAt": "2026-12-11T06:30:00.000Z",
+        "closedAt": null,
+        "blockedReason": null,
+        "allowedActions": [
+          "commitment.stop"
+        ]
+      }
+    ],
+    "next": null
+  },
+  {
+    "type": "call.state",
+    "callId": "018f21ba-55fe-7000-8000-000000000008",
+    "windowId": "018f21ba-55fe-7000-8000-000000000014",
+    "topicId": "018f21ba-55fe-7000-8000-000000000001",
+    "phase": "listening",
+    "utteranceId": "018f21ba-55fe-7000-8000-000000000009",
+    "attemptId": null,
+    "counter": "1"
+  },
+  {
+    "type": "assistant_status",
+    "streamId": "018f21ba-55fe-7000-8000-000000000015",
+    "seq": "1",
+    "state": "listening",
+    "topicId": "018f21ba-55fe-7000-8000-000000000001",
+    "attemptId": null,
+    "turnId": null,
+    "pendingCount": 0,
+    "backgroundCount": 0,
+    "asOf": "2026-12-11T06:30:00.000Z",
+    "expiresAt": "2026-12-11T06:30:20.000Z"
+  },
+  {
+    "type": "call.state",
+    "callId": "018f21ba-55fe-7000-8000-000000000008",
+    "windowId": "018f21ba-55fe-7000-8000-000000000014",
+    "topicId": "018f21ba-55fe-7000-8000-000000000001",
+    "phase": "inactive",
+    "utteranceId": "018f21ba-55fe-7000-8000-000000000009",
+    "attemptId": null,
+    "counter": "2"
+  },
+  {
+    "type": "speech.segment",
+    "callId": "018f21ba-55fe-7000-8000-000000000008",
+    "utteranceId": "018f21ba-55fe-7000-8000-000000000009",
+    "attemptId": "018f21ba-55fe-7000-8000-000000000016",
+    "turnId": "turn-fixture",
+    "index": 0,
+    "text": "Your supplier check is scheduled for 13:05."
+  },
+  {
+    "type": "call.state",
+    "callId": "018f21ba-55fe-7000-8000-000000000008",
+    "windowId": "018f21ba-55fe-7000-8000-000000000014",
+    "topicId": "018f21ba-55fe-7000-8000-000000000001",
+    "phase": "speaking",
+    "utteranceId": "018f21ba-55fe-7000-8000-000000000009",
+    "attemptId": "018f21ba-55fe-7000-8000-000000000016",
+    "counter": "3"
+  }
+]

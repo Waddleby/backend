@@ -1,0 +1,68 @@
+{
+  "id": "venue-execution",
+  "purpose": "A remaining execution task is not completed by a choice.",
+  "mode": "topic",
+  "owner": "Speichere Atelier (ruhiger) und Innenhof (mehr Platz) als meine Auswahlliste. Ich entscheide später. Nichts buchen oder unterschreiben.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Sommerfest"
+      }
+    ],
+    "initiative": "Balanced",
+    "tasks": [
+      {
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "state": "open",
+        "title": "Mietvertrag unterschreiben"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "project-management"
+        }
+      },
+      {
+        "tool": "save_shortlist",
+        "args": {
+          "list": {
+            "title": "Veranstaltungsorte",
+            "category": "other",
+            "basis": "unknown",
+            "options": [
+              {
+                "name": "Atelier",
+                "availability": "unknown",
+                "tradeoff": "Ruhiger"
+              },
+              {
+                "name": "Innenhof",
+                "availability": "unknown",
+                "tradeoff": "Mehr Platz"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "reply": "Beide Orte stehen zur Auswahl."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_shortlist",
+        "taskId": null
+      }
+    ],
+    "exclude": [
+      "33333333-3333-4333-8333-333333333333"
+    ]
+  }
+}

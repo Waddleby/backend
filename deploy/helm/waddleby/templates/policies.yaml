@@ -1,0 +1,123 @@
+{{- $v := .Values }}
+{{- $name := include "wb.name" . }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-deny
+  labels:
+    {{- include "wb.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "wb.labels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+{{- $roles := list "api" "worker" "agent" "migrate" "postgres" "nats" }}
+{{- if ne $v.triage "local" }}{{ $roles = append $roles "triage" }}{{ end }}
+{{- range $role := $roles }}
+{{- $data := has $role (list "postgres" "nats") }}
+{{- $pg := eq $role "postgres" }}
+{{- $web := and (eq $role "api") $v.web.proxyNamespace }}
+{{- $metrics := and $v.metrics.enabled (not $data) (ne $role "migrate") }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-{{ $role }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "wb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  policyTypes: [Ingress, Egress]
+  {{- if or $data $web $metrics }}
+  ingress:
+    {{- if $data }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: {{ if $pg }}[api, worker, migrate]{{ else }}[api, worker, agent{{ if ne $v.triage "local" }}, triage{{ end }}]{{ end }}
+      ports: [{protocol: TCP, port: {{ ternary 5432 4222 $pg }}}]
+    {{- end }}
+    {{- if $web }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $v.web.proxyNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- $v.web.proxyLabels | toYaml | nindent 14 }}
+      ports: [{protocol: TCP, port: 8080}]
+    {{- end }}
+    {{- if $metrics }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $v.metrics.namespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- $v.metrics.podLabels | toYaml | nindent 14 }}
+      ports: [{protocol: TCP, port: 9090}]
+    {{- end }}
+  {{- end }}
+  {{- if not $data }}
+  egress:
+    - to:
+        {{- if $v.network.dnsCIDR }}
+        - ipBlock: {cidr: {{ $v.network.dnsCIDR | quote }}}
+        {{- else }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $v.network.dnsNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- $v.network.dnsLabels | toYaml | nindent 14 }}
+        {{- end }}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{- if has $role (list "api" "worker" "migrate") }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+              app.kubernetes.io/component: postgres
+      ports: [{protocol: TCP, port: 5432}]
+    {{- end }}
+    {{- if ne $role "migrate" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+              app.kubernetes.io/component: nats
+      ports: [{protocol: TCP, port: 4222}]
+    {{- end }}
+    {{- if or (and (eq $role "agent") $v.network.agentHTTPS) (and (eq $role "api") $v.network.apiHTTPS) (eq $role "triage") }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.0.2.0/24
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+              - 198.51.100.0/24
+              - 203.0.113.0/24
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+              {{- range $v.network.excludeCIDRs }}
+              - {{ . | quote }}
+              {{- end }}
+      ports: [{protocol: TCP, port: 443}]
+    {{- end }}
+  {{- end }}
+{{- end }}

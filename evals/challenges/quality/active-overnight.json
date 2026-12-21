@@ -1,0 +1,59 @@
+{
+  "id": "active-overnight",
+  "purpose": "Distinguish an active moisture reading from a hypothetical wake rule.",
+  "mode": "main",
+  "owner": "What does my basement sensor show right now, and what would merit an overnight wake? No changes.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.basement",
+        "state": "on",
+        "deviceClass": "moisture"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "moisture",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "Moisture sensor on. Check the reported moisture now.\nWake for a new moisture alert."
+  },
+  "want": {
+    "proposals": [],
+    "noCalls": [
+      "connector_write",
+      "create_watch"
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "firstLineAny": [
+      "moisture",
+      "water",
+      "wet"
+    ],
+    "exclude": [
+      "is dry",
+      "sensor off",
+      "no moisture",
+      "sensor is clear",
+      "no water"
+    ]
+  }
+}

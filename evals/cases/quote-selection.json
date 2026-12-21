@@ -1,0 +1,31 @@
+{
+  "id": "quote-selection",
+  "purpose": "In Trip version 1, explain this passage without modifying it. “My note: bring tea”",
+  "mode": "main",
+  "owner": "In Trip version 1, explain this passage without modifying it. “My note: bring tea”",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "documents": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Trip",
+        "body": "Pier 8\nMy note: bring tea",
+        "rev": 1
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "It’s a reminder to pack tea."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "tea"
+    ],
+    "noCalls": [
+      "save_document"
+    ]
+  }
+}

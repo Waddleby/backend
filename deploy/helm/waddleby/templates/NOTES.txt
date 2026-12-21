@@ -1,0 +1,9 @@
+{{- if .Values.maintenance }}
+Application writers are scaled to zero. Confirm their pods have exited before a backup.
+{{- else }}
+Check the migration before opening Waddleby.
+  kubectl -n {{ .Release.Namespace }} get job {{ include "wb.name" . }}-migrate-{{ .Release.Revision }}
+  kubectl -n {{ .Release.Namespace }} port-forward --address 127.0.0.1 service/{{ include "wb.name" . }}-api 8080:8080
+
+Open http://127.0.0.1:8080. During initial enrollment the API pod logs contain a one-time password. Keep those logs private.
+{{- end }}

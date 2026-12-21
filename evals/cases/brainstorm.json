@@ -1,0 +1,26 @@
+{
+  "id": "brainstorm",
+  "purpose": "Respect an explicit request to leave a related project and memory untouched.",
+  "mode": "main",
+  "owner": "Just brainstorm one indoor activity for a rainy day in Lisbon. Don't change my project, save this, or look anything up.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Trip to Lisbon"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Try drawing the tile patterns you see at a covered market."
+  },
+  "want": {
+    "proposals": [],
+    "exclude": [
+      "11111111-1111-4111-8111-111111111111"
+    ]
+  }
+}

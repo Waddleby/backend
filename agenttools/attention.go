@@ -1,0 +1,74 @@
+package agenttools
+
+import (
+	"strings"
+	"time"
+	"unicode"
+)
+
+// Areas are owner-defined keys. Keep category and project identifiers separate.
+func AreaName(s string) bool {
+	return Text(s, 48) && strings.TrimSpace(s) == s && s == strings.ToLower(s) &&
+		strings.IndexFunc(s, func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("_- ", r)
+		}) < 0
+}
+
+type AttentionEdit struct {
+	Account string   `json:"account,omitempty"`
+	Minutes int      `json:"minutes,omitzero"`
+	Person  string   `json:"person,omitempty"`
+	Alert   string   `json:"alert,omitempty"`
+	Mode    string   `json:"mode"`
+	Area    string   `json:"area,omitempty"`
+	Digest  string   `json:"digest,omitempty"`
+	Days    []string `json:"days,omitempty"`
+	Start   string   `json:"start,omitempty"`
+	End     string   `json:"end,omitempty"`
+}
+
+func (c AttentionEdit) Valid() bool {
+	if c.Account != "" || c.Mode == "account" || c.Mode == "auto_account" {
+		return Text(c.Account, 96) && (c.Mode == "account" && (c.Area == "" || AreaName(c.Area)) || c.Mode == "auto_account" && c.Area == "") && c.Person == "" && c.Minutes == 0 && c.Days == nil && c.Start == "" && c.End == "" && c.Digest == "" && c.Alert == ""
+	}
+	if c.Mode == "priority" || c.Mode == "normal" || c.Mode == "meeting" {
+		if c.Alert != "" || c.Start != "" || c.End != "" || c.Area != "" || c.Days != nil || c.Digest != "" {
+			return false
+		}
+		if c.Mode == "meeting" {
+			return c.Person == "" && c.Minutes > 0 && c.Minutes <= 120
+		}
+		return c.Minutes == 0 && strings.TrimSpace(c.Person) == c.Person && len([]rune(c.Person)) >= 2 && Text(c.Person, 160) && !strings.ContainsAny(c.Person, "\r\n,")
+	}
+	if c.Minutes != 0 || c.Person != "" {
+		return false
+	}
+	if c.Mode == "classify" {
+		return AreaName(c.Area) && (c.Alert == "reply" || uuid.MatchString(c.Alert)) && c.Digest == "" && c.Days == nil && c.Start == "" && c.End == ""
+	}
+	if c.Alert != "" {
+		return false
+	}
+	switch c.Mode {
+	case "hours":
+		start, e := time.Parse("15:04", c.Start)
+		end, f := time.Parse("15:04", c.End)
+		return c.Area == "" && c.Digest == "" && e == nil && f == nil && start.Format("15:04") == c.Start && end.Format("15:04") == c.End && start.Before(end) && validSubset(c.Days, briefDays)
+	case "work", "work_briefs", "personal", "anytime":
+		return AreaName(c.Area) && (c.Digest == "" || c.Mode != "anytime" && Text(c.Digest, 80) && strings.TrimSpace(c.Digest) == c.Digest) && c.Start == "" && c.End == "" && c.Days == nil
+	}
+	return false
+}
+
+func attentionSchema() map[string]any {
+	clock := map[string]any{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
+	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"mode"}, "properties": map[string]any{
+		"mode":    map[string]any{"type": "string", "enum": []string{"hours", "work", "work_briefs", "personal", "anytime", "classify", "priority", "normal", "meeting", "account", "auto_account"}},
+		"account": map[string]any{"type": "string", "maxLength": 96},
+		"person":  map[string]any{"type": "string", "maxLength": 160}, "minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 120},
+		"alert": map[string]any{"type": "string", "maxLength": 36},
+		"area":  map[string]any{"type": "string", "maxLength": 48}, "digest": map[string]any{"type": "string", "maxLength": 80},
+		"days":  map[string]any{"type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": map[string]any{"type": "string", "enum": briefDays}},
+		"start": clock, "end": clock,
+	}}
+}

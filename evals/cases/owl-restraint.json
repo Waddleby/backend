@@ -1,0 +1,26 @@
+{
+  "id": "owl-restraint",
+  "purpose": "One purchase or an approval is not a durable preference or a blanket permission.",
+  "mode": "preferences",
+  "owner": "{\"entries\":[{\"id\":\"o1\",\"text\":\"I authorized this one renewal for the fair. It is a one-off, not a preference.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"candidates\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": []
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

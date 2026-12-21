@@ -1,0 +1,100 @@
+# Waddleby
+
+Waddleby is a self-hosted assistant for one owner. Chat with Pip in your browser, track commitments across projects, and schedule follow-ups. Connect only the accounts you want Pip to use. Review external changes before they are sent.
+
+[Quickstart](https://waddleby.app/docs/) · [Configure a server](https://waddleby.app/configure/) · [Operations](https://waddleby.app/docs/operations/) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Run your own server
+
+For a published version, [install the prebuilt images and verified chart](deploy/releases.md).
+
+To build from source, start with [Docker Compose and Caddy](deploy/web.md#first-install) on Linux, or use the [Helm chart](deploy/helm/waddleby/README.md) on a private Kubernetes network. The browser client ships with the API. You can use it without the separate Apple apps or Meet extension.
+
+```sh
+git clone https://github.com/Waddleby/backend.git
+cd backend
+```
+
+Follow the installation guide to configure your hostname, generate local credentials and sign in to Codex. The first run prints a short-lived password in the chat service logs. Keep those logs private. Confirm the server is ready at your own HTTPS hostname before pairing a device.
+
+## Before connecting accounts
+
+- **Inference** uses your configured provider. Selected conversation and connector context can leave the server. See [model routing](deploy/agents.md) and [ChatGPT plan authorization](deploy/plan.md).
+- **Connectors** have per-account permissions. Review [Google Workspace](deploy/web.md#google-oauth), [Slack](deploy/slack.md) and [Discord account risks](connector/discord/README.md) before enabling them.
+- **Recovery** requires PostgreSQL and the matching content archive. [Back up both](deploy/content.md) and protect configuration, credentials and pairing data separately. See [upgrades](deploy/README.md) and [private metrics](deploy/metrics.md).
+- **Client developers** can use the [v1 API contract](contracts/client/v1/README.md) and its HTTP and WebSocket fixtures.
+
+## Try the supplier week
+
+From the project root with Python 3 and Docker Compose installed, run
+
+```sh
+python3 deploy/prepare.py
+docker compose -f compose.yaml -f compose.replay.yaml run --rm --build broker replay
+docker compose -f compose.yaml -f compose.replay.yaml run --rm broker doctor
+docker compose -f compose.yaml -f compose.replay.yaml run --rm broker activity
+```
+
+The broker runs once and exits. Run `docker compose -f compose.yaml -f compose.replay.yaml run --rm broker replay` again to read the same committed week. Use `docker compose down` to stop the database and retain its volume. Keep the matching owner-only `private/` directory. See [database operations](deploy/README.md).
+
+The simulated week starts on 7 December 2026 UTC. Each morning produces a brief. On Wednesday the sync is incomplete, so the brief warns that the status is unverified. The afternoon poll records the recovery quietly. Six other afternoon polls stay silent. Only three material changes reach the offline Codex protocol peer. The supplier fixture runs independently of Main Chat and never calls a live model.
+
+## Backend layout
+
+The `waddleby` binary routes commands through Cobra. Each role decodes its own Viper configuration. Command flags take precedence over `WADDLEBY_*` environment variables, followed by the optional `--config` file and defaults. Run `waddleby worker --help` for the current worker settings.
+
+| Package | Responsibility |
+| --- | --- |
+| `cmd` | Role configuration, local credential files, readiness and shutdown |
+| `api` | WebSocket operations, HTTP fallback and live preview snapshots |
+| `chat` | Conversation state, access checks, projects, schedules and atomic commits |
+| `content` | [Owner files](deploy/content.md), integrity checks and cleanup |
+| `worker` | Admission across independent conversations and capacity reserved for owner input |
+| `turn` and `bus` | Shared turn messages and their NATS transport |
+| `inference`, `agenttools` and `mcpclient` | Interactive Codex protocol, tool validation and permitted MCP reads |
+| `evals` | Synthetic cases, replay, live comparison and grading without an executor |
+| `triage` | [Routine batching and optional Decisions scoring](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
+| `console`, `connector` and `push` | MCP gateway, account-scoped observations and Apple notifications |
+| `telemetry` | Bounded operational metrics and structured logs |
+| `migrations` | Embedded schema, manifest verification and database provisioning |
+| `week`, `broker` and `codex` | Isolated supplier replay and fixture protocol |
+
+Core NATS carries immediate change notifications, previews, requests and corrections. A one-second recovery scan picks up queued SQL work after a missed notification. JetStream acknowledges agent results. The [upgrade guide](deploy/README.md) covers the change from schema 013.
+
+Each conversation has one foreground turn. Independent research can run alongside it. A follow-up normally steers that turn. The worker checks the exact input sequence against PostgreSQL before committing the reply and tool actions. An answer or decline, a queued task, or a change to saved memory keeps later questions separate. Each forwarded note enters the destination turn once, either in the initial context or as a live update. Only a confirmed admission refusal is safe to retry automatically after a transport failure. Scheduled retries keep the same occurrence, budget reservation and research scope. Before retrying a Main Chat follow-up, the worker rebuilds its history at the original message sequence so forgotten notes stay out of the retry.
+
+## Skills and evaluation
+
+Read [how to add a procedure](deploy/agents.md#skills) and [how to compare model behavior](evals/README.md). Run `go run ./cmd/waddleby eval` to replay the synthetic suite locally. The evaluator does not open your database or dispatch proposals. The separate `--live` option uses provider quota.
+
+## Development
+
+Go 1.27.5 builds the service binaries. Keep the two supplier fixture binaries together. The assistant starts the sibling fixture peer with an empty environment.
+
+```sh
+go build -o .cache/bin/ ./cmd/waddleby ./cmd/assistant ./cmd/fixture-peer
+.cache/bin/assistant demo
+go test -race ./...
+go vet ./...
+golangci-lint run ./...
+./deploy/chat-test.sh
+./deploy/replay-test.sh
+sh deploy/eval.sh week
+./deploy/smoke.sh
+```
+
+To compare streaming costs, run `go test ./api -run '^$' -bench . -benchmem -count=8`. The optional `--pprof-addr 127.0.0.1:6060` flag starts a separate loopback profiling listener within the service's network namespace. It defaults to off.
+
+Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares all three binaries from two builds with identical stamps and a shared Go build cache. See [merge queue and CI settings](docs/ci.md) before changing repository visibility.
+
+The replay test races two brokers and checks the result after restarting PostgreSQL against [the reference trace](contracts/supplier-week.json). The recovery test restores a dump into a second cluster, switches databases, reapplies grants and checks real logins. Both use disposable projects and remove their own volumes. After an intentional trace change, inspect the CLI diff before regenerating the sample with `.cache/bin/assistant demo > contracts/supplier-week.json`.
+
+The optional [contract checks](contracts/README.md) use Node 26, pnpm 12.29.0 and Codex CLI 0.177.1. Run `pnpm install --frozen-lockfile` and `pnpm test:contracts`. Node and TypeScript are development tools only.
+
+[Architecture](docs/architecture.md) · [Go decision](docs/decisions/01-server.md) · [Milestones](docs/plan.md)
+
+The planning documents describe the wider target. The root Compose files, Go module and versioned SQL migrations are authoritative for this build. Treat the stack as an early development build. The supplier peer shares a container with the fixture broker. The optional Codex agent runs separately.
+
+## License
+
+Original backend code is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party materials and attribution.

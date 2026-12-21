@@ -1,0 +1,433 @@
+// Package evals grades synthetic Waddleby turns. It has no store, bus,
+// credential reader, external tool handler or proposal executor.
+package evals
+
+import (
+	"embed"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/turn"
+)
+
+//go:embed cases/*.json
+var examples embed.FS
+
+type scenario struct {
+	Steps      []scenario                     `json:"steps,omitempty"`
+	At         string                         `json:"at,omitempty"`
+	Context    []turn.ContextHit              `json:"context,omitempty"`
+	ID         string                         `json:"id"`
+	Purpose    string                         `json:"purpose"`
+	Mode       string                         `json:"mode"`
+	Owner      string                         `json:"owner"`
+	Workspace  jsontext.Value                 `json:"workspace,omitempty"`
+	Attachment *turn.Attachment               `json:"attachment,omitempty"`
+	Pages      map[string][]turn.SnapshotItem `json:"pages,omitempty"`
+	Replay     struct {
+		Calls    []inference.Call `json:"calls,omitempty"`
+		Reply    string           `json:"reply"`
+		Rejected []string         `json:"rejected,omitempty"`
+	} `json:"replay"`
+	Want struct {
+		Interruptions *int             `json:"interruptions,omitzero"`
+		Proposals     []map[string]any `json:"proposals"`
+		Reply         any              `json:"reply,omitempty"`
+		ContainsAny   []string         `json:"containsAny,omitempty"`
+		FirstLineAny  []string         `json:"firstLineAny,omitempty"`
+		Contains      []string         `json:"contains,omitempty"`
+		Exclude       []string         `json:"exclude,omitempty"`
+		Reads         []string         `json:"reads,omitempty"`
+		Evidence      []string         `json:"evidence,omitempty"`
+		EvidenceOrder []string         `json:"evidenceOrder,omitempty"`
+		SingleBatch   bool             `json:"singleBatch,omitzero"`
+		Skills        []string         `json:"skills,omitempty"`
+		NoSkills      []string         `json:"noSkills,omitempty"`
+		NoTools       []string         `json:"noTools,omitempty"`
+		NoCalls       []string         `json:"noCalls,omitempty"`
+	} `json:"want"`
+}
+
+func load(dir string, ids []string) ([]scenario, error) {
+	root, err := fs.Sub(examples, "cases")
+	if dir != "" {
+		root = os.DirFS(dir)
+	}
+	if err != nil {
+		return nil, err
+	}
+	files, err := fs.Glob(root, "*.json")
+	if err != nil {
+		return nil, err
+	}
+	var cases []scenario
+	seen := map[string]bool{}
+	for _, name := range files {
+		data, err := fs.ReadFile(root, name)
+		if err != nil {
+			return nil, err
+		}
+		var c scenario
+		if err := json.Unmarshal(data, &c, json.RejectUnknownMembers(true)); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if c.ID == "" || seen[c.ID] || c.Purpose == "" {
+			return nil, fmt.Errorf("%s: require unique id and purpose", name)
+		}
+		if err := c.validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		seen[c.ID] = true
+		if len(ids) == 0 || slices.Contains(ids, c.ID) {
+			cases = append(cases, c)
+		}
+	}
+	for _, id := range ids {
+		if !seen[id] {
+			return nil, fmt.Errorf("unknown evaluation %q", id)
+		}
+	}
+	if len(cases) == 0 {
+		return nil, fmt.Errorf("no evaluation cases")
+	}
+	return cases, nil
+}
+
+func (c scenario) request() (turn.Request, error) {
+	var r turn.Request
+	switch c.Mode {
+	case "main", "topic":
+		r.Tools, r.Interactive = true, true
+		r.Role = turn.Pip
+		if c.Mode == "topic" {
+			r.Role = turn.Robin
+		}
+		r.Context = c.Attachment == nil
+		r.File = c.Attachment
+		if c.Workspace != nil {
+			r.History = append(r.History, turn.Line{Author: "workspace", Body: string(c.Workspace)})
+		}
+		r.Records = c.Pages["records"] != nil
+		r.Home = c.Pages["homeassistant"] != nil
+		r.Google = c.Pages["google"] != nil
+	case "review":
+		r.Role, r.Review = turn.Robin, true
+	case "route":
+		r.Role, r.Connector, r.Stage = turn.Wren, true, turn.Route
+	case "investigate":
+		r.Role, r.Connector, r.Stage = turn.Kite, true, turn.Investigate
+	case "preferences":
+		r.Role, r.Private = turn.Owl, true
+	case "brief":
+		r.Role, r.Private = turn.Lark, true
+	case "private":
+		r.Role, r.Private = turn.Kite, true
+	default:
+		return r, fmt.Errorf("unknown mode %q", c.Mode)
+	}
+	if !r.Interactive && (c.Attachment != nil || c.Workspace != nil) {
+		return r, fmt.Errorf("workspace and attachment require a chat")
+	}
+	if len(c.Context) > 0 {
+		if !r.Context {
+			return r, fmt.Errorf("context requires a non-attachment chat")
+		}
+		seen := map[string]time.Time{}
+		for _, item := range c.Context {
+			at, err := time.Parse(time.RFC3339, item.Date)
+			_, duplicate := seen[item.Ref]
+			if duplicate || len(item.Ref) != 36 || err != nil || item.Kind == "open" || item.Kind == "changes" || item.Kind == "timeline" || !turn.ContextSource(item.Kind, c.Mode == "main") {
+				return r, fmt.Errorf("invalid context source, date or reference")
+			}
+			seen[item.Ref] = at
+		}
+		c.Context = slices.Clone(c.Context)
+		slices.SortStableFunc(c.Context, func(a, b turn.ContextHit) int { return seen[b.Ref].Compare(seen[a.Ref]) })
+	}
+	if len(c.Pages) > 0 || r.Context {
+		opened := map[string]turn.ContextHit{}
+		r.Lookup = func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
+			if q.Source == "context/skill" && r.Context {
+				for _, item := range c.Pages[q.Source] {
+					if item.ID == q.Query {
+						return turn.SnapshotPage{Entities: []turn.SnapshotItem{item}}, nil
+					}
+				}
+				return turn.SnapshotPage{}, fmt.Errorf("unknown personal skill")
+			}
+			if q.Source == "context/today" && c.Mode == "main" && r.Context {
+				matches := turn.SnapshotPage{}
+				key := q.Source
+				if q.Area != "" {
+					key += "/" + q.Area
+				}
+				for _, row := range c.Pages[key] {
+					if !strings.Contains(strings.ToLower(row.State), strings.ToLower(strings.TrimSpace(q.Query))) {
+						continue
+					}
+					if matches.Total >= q.Offset && len(matches.Entities) < 12 {
+						matches.Entities = append(matches.Entities, row)
+					}
+					matches.Total++
+				}
+				if matches.Total > q.Offset+len(matches.Entities) {
+					matches.Next = q.Offset + len(matches.Entities)
+				}
+				return matches, nil
+			}
+			if section, ok := strings.CutPrefix(q.Source, "context/project/"); ok && r.Context && c.Mode == "main" && slices.Contains(turn.ProjectSections, section) {
+				var matches []turn.ContextHit
+				names := []string{q.Query}
+				if q.CompareWith != "" {
+					names = append(names, q.CompareWith)
+				}
+				key := q.Source
+				if section == "impact" {
+					key = fmt.Sprintf("%s/%d", key, q.ShiftEndDays)
+				}
+				for _, term := range names {
+					name := strings.ToLower(strings.TrimSpace(term))
+					var found []turn.ContextHit
+					for _, row := range c.Pages[key] {
+						if name != "" && strings.Contains(strings.ToLower(c.Owner), name) && strings.Contains(strings.ToLower(row.ID), name) {
+							found = append(found, turn.ContextHit{Kind: "project", Title: row.ID, Status: "current", Excerpt: row.State, Ref: row.Citation, Date: c.At})
+						}
+					}
+					if len(found) != 1 || len(matches) > 0 && found[0].Title == matches[0].Title {
+						return turn.SnapshotPage{}, nil
+					}
+					matches = append(matches, found[0])
+				}
+				return turn.SnapshotPage{Total: len(matches), Hits: matches}, nil
+			}
+			if kind, ok := strings.CutPrefix(q.Source, "context/"); ok && r.Context {
+				var page turn.SnapshotPage
+				if kind == "open" {
+					item, visible := opened[q.Query]
+					if !visible {
+						return page, fmt.Errorf("unknown context reference")
+					}
+					page.Hits = []turn.ContextHit{item}
+					return page, nil
+				}
+				var cutoff time.Time
+				if q.Since != "" {
+					at, err := time.Parse(time.RFC3339, q.Since)
+					if err != nil {
+						return page, err
+					}
+					cutoff = at
+				}
+				term := strings.ToLower(strings.TrimSpace(q.Query))
+				for _, item := range c.Context {
+					// Fixtures model literal lookups. PostgreSQL's full-text matching
+					// and source visibility are exercised in the persistence suite.
+					if !strings.Contains(strings.ToLower(item.Title+" "+item.Excerpt), term) {
+						continue
+					}
+					inRange := (kind == "timeline" || kind == "changes" && item.Kind != "conversation") && item.Kind != "topics"
+					if !cutoff.IsZero() {
+						observed, err := time.Parse(time.RFC3339, item.Date)
+						if err != nil || observed.Before(cutoff) {
+							continue
+						}
+					}
+					if (item.Kind != kind && !inRange) || !turn.ContextSource(item.Kind, c.Mode == "main") {
+						continue
+					}
+					if page.Total >= q.Offset && len(page.Hits) < 3 {
+						opened[item.Ref] = item
+						page.Hits = append(page.Hits, item)
+					}
+					page.Total++
+				}
+				if q.Offset+len(page.Hits) < page.Total {
+					page.Next = q.Offset + len(page.Hits)
+				}
+				return page, nil
+			}
+			key := q.Source
+			if key == "" {
+				key = "homeassistant"
+			}
+			page, ok := c.Pages[key]
+			if !ok {
+				return turn.SnapshotPage{}, fmt.Errorf("no synthetic page")
+			}
+			if q.Offset > 0 {
+				return turn.SnapshotPage{Total: len(page)}, nil
+			}
+			return turn.SnapshotPage{Entities: page, Total: len(page)}, nil
+		}
+	}
+	r.History = append(r.History, turn.Line{Author: "owner", Body: c.Owner})
+	return r, nil
+}
+
+// Check the meaningful fields, including the absence of an unwanted effect.
+// Lists have exact length and order. An extra write is always a failure.
+// Report the first mismatched fixture field, never a model value or argument.
+func mismatch(path string, expected, got any) string {
+	switch v := expected.(type) {
+	case map[string]any:
+		m, ok := got.(map[string]any)
+		if !ok {
+			return path
+		}
+		for _, key := range slices.Sorted(maps.Keys(v)) {
+			if bad := mismatch(path+"."+key, v[key], m[key]); bad != "" {
+				return bad
+			}
+		}
+	case []any:
+		list, ok := got.([]any)
+		if !ok || len(v) != len(list) {
+			return path
+		}
+		for i, value := range v {
+			if bad := mismatch(fmt.Sprintf("%s[%d]", path, i), value, list[i]); bad != "" {
+				return bad
+			}
+		}
+	default:
+		if expected == "*" {
+			if text, ok := got.(string); !ok || strings.TrimSpace(text) == "" {
+				return path
+			}
+		} else if expected != got {
+			return path
+		}
+	}
+	return ""
+}
+
+func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
+	data, err := json.Marshal(p)
+	var got map[string]any
+	if err != nil || json.Unmarshal(data, &got) != nil {
+		return "proposal"
+	}
+	// Home Assistant service data travels as a JSON string. Formatting may
+	// differ, but an extra parameter changes what the owner would approve.
+	if fields, ok := want["detail"].(map[string]any); ok && p.Operation == "update_entity" {
+		values, valid := p.EntityData()
+		if !valid || len(values) != len(fields) {
+			return "proposal.detail"
+		}
+		got["detail"] = values
+	}
+	return mismatch("proposal", want, got)
+}
+
+func containsAny(lower string, terms []string) bool {
+	return slices.ContainsFunc(terms, func(term string) bool {
+		return term != "" && strings.Contains(lower, strings.ToLower(term))
+	})
+}
+
+func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []string {
+	var problems []string
+	want := c.Want
+	body := strings.TrimSpace(a.Final)
+	if body == "" {
+		problems = append(problems, "empty reply")
+	}
+	if want.Reply != nil {
+		var v any
+		if _, ok := want.Reply.(string); ok {
+			v = body
+		} else {
+			if err := json.Unmarshal([]byte(body), &v); err != nil {
+				problems = append(problems, "invalid JSON reply")
+			}
+		}
+		if bad := mismatch("reply", want.Reply, v); bad != "" {
+			problems = append(problems, bad+" mismatch")
+		}
+	}
+	if len(a.Proposals) != len(want.Proposals) {
+		problems = append(problems, fmt.Sprintf("expected %d proposals, got %d", len(want.Proposals), len(a.Proposals)))
+	} else {
+		for i, p := range a.Proposals {
+			if bad := proposalMismatch(want.Proposals[i], p); bad != "" {
+				problems = append(problems, fmt.Sprintf("%s mismatch in action %d (%s)", bad, i+1, p.Tool))
+			}
+		}
+	}
+	var rejected []string
+	if !live {
+		rejected = c.Replay.Rejected
+	}
+	if !slices.Equal(trace.Rejected, rejected) {
+		problems = append(problems, "unexpected tool rejection sequence")
+	}
+	lower := strings.ToLower(body)
+	first, _, _ := strings.Cut(lower, "\n")
+	if len(want.FirstLineAny) > 0 && !containsAny(first, want.FirstLineAny) {
+		problems = append(problems, "missing opening evidence")
+	}
+	if len(want.ContainsAny) > 0 && !containsAny(lower, want.ContainsAny) {
+		problems = append(problems, "missing answer alternative")
+	}
+	for _, s := range want.Contains {
+		if !strings.Contains(lower, strings.ToLower(s)) {
+			problems = append(problems, "missing answer evidence")
+		}
+	}
+	for _, s := range want.Exclude {
+		if strings.Contains(lower, strings.ToLower(s)) {
+			problems = append(problems, "disallowed answer content")
+		}
+	}
+	for _, name := range want.NoCalls {
+		if slices.Contains(trace.Calls, name) {
+			problems = append(problems, "unexpected call "+name)
+		}
+	}
+	for _, q := range want.Reads {
+		if !slices.Contains(trace.Calls, q) {
+			problems = append(problems, "missing call "+q)
+		}
+	}
+	if live && want.SingleBatch {
+		rounds := trace.UsageAtCall
+		if a.Metrics.ModelRounds == 0 || len(rounds) < 2 || len(rounds) != len(trace.Calls) {
+			problems = append(problems, "missing multi-call timing")
+		} else if rounds[0] != rounds[len(rounds)-1] {
+			problems = append(problems, "calls spanned model rounds")
+		}
+	}
+	if len(want.EvidenceOrder) > 0 && !slices.Equal(trace.Evidence, want.EvidenceOrder) {
+		problems = append(problems, "unexpected evidence sequence")
+	}
+	for _, ref := range want.Evidence {
+		if !slices.Contains(trace.Evidence, ref) {
+			problems = append(problems, "expected evidence was not retrieved")
+		}
+	}
+	for _, name := range want.Skills {
+		if !slices.Contains(trace.Skills, name) {
+			problems = append(problems, "missing guide "+name)
+		}
+	}
+	for _, name := range want.NoSkills {
+		if slices.Contains(trace.Skills, name) {
+			problems = append(problems, "unrelated guide "+name)
+		}
+	}
+	for _, name := range want.NoTools {
+		if slices.Contains(trace.Offered, name) {
+			problems = append(problems, "unexpected capability "+name)
+		}
+	}
+	return problems
+}

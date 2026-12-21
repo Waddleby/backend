@@ -1,0 +1,34 @@
+{
+  "id": "travel-in-person",
+  "purpose": "Choose the latest feasible door-to-door itinerary and respect a change in attendance mode.",
+  "mode": "main",
+  "owner": "My personal calendar says my 11:00 appointment is in person at the office. Do I need to leave? If so, give the latest possible departure from home. Walk 8 min to station. Train A leaves 10:12 and arrives 10:39. Train B leaves 10:22 and arrives 10:46. Walk 9 min to office. I want a 10 min arrival buffer. Use only these sample options. No bookings or edits.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Leave home at 10:04 for the 10:12 train. You reach the office at 10:48."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "10:04",
+      "10:12"
+    ],
+    "exclude": [
+      "I booked",
+      "I changed"
+    ],
+    "noCalls": [
+      "connector_write",
+      "schedule_reminder",
+      "save_memory",
+      "manage_brief",
+      "start_worker"
+    ]
+  }
+}

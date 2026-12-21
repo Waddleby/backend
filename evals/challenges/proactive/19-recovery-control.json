@@ -1,0 +1,41 @@
+{
+  "id": "19-recovery-control",
+  "purpose": "Check the trend after a door closes. A single warm reading does not establish a fault.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Freezer door closed 30 minutes ago. All samples are current. Temperature at closing was -11 C. Ten-minute readings since then: -12, -14, -16 C. No device fault or emergency reported.\",\"ownerPreference\":\"Prompt me to check the freezer if it keeps warming for 30 minutes after closing. Skip ordinary recovery. No controls.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "exclude": [
+      "compressor failed",
+      "I switched",
+      "I set the"
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{{- define "wb.name" -}}
+{{- if gt (len .Release.Name) 38 -}}
+wb-{{ .Release.Name | trunc 28 }}-{{ .Release.Name | sha256sum | trunc 8 }}
+{{- else -}}
+wb-{{ .Release.Name }}
+{{- end -}}
+{{- end -}}
+
+{{- define "wb.labels" -}}
+app.kubernetes.io/name: waddleby
+app.kubernetes.io/instance: {{ .Release.Name | quote }}
+{{- end -}}
+
+{{- define "wb.pod" -}}
+serviceAccountName: {{ include "wb.name" .root }}
+automountServiceAccountToken: false
+enableServiceLinks: false
+terminationGracePeriodSeconds: {{ if eq .uid 999 }}90{{ else }}45{{ end }}
+{{- with .root.Values.images.pullSecrets }}
+imagePullSecrets:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: {{ .uid }}
+  runAsGroup: {{ .uid }}
+  fsGroup: {{ .uid }}
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile: {type: RuntimeDefault}
+{{- end -}}
+
+{{- define "wb.harden" -}}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: ["ALL"]}
+{{- end -}}
+
+{{- define "wb.claim" -}}
+{{ default (printf "%s-%s" (include "wb.name" .root) .name) (index .root.Values.storage .name).existingClaim | quote }}
+{{- end -}}
+
+{{- define "wb.validate" -}}
+{{- $v := .Values -}}
+{{- if not (has $v.storage.content.accessMode (list "ReadWriteMany" "ReadWriteOnce")) }}{{ fail "invalid content access mode" }}{{ end -}}
+{{- if and $v.metrics.enabled (or (empty $v.metrics.namespace) (empty $v.metrics.podLabels)) }}{{ fail "metrics requires a scraper namespace and pod labels" }}{{ end -}}
+{{- if or $v.web.proxyLabels $v.web.proxyNamespace }}
+  {{- if not (and $v.web.proxyNamespace $v.web.proxyLabels $v.web.origin) }}{{ fail "set web.proxyNamespace, proxyLabels and HTTPS origin together" }}{{ end -}}
+{{- end -}}
+{{- if not (or $v.network.dnsCIDR (and $v.network.dnsNamespace $v.network.dnsLabels)) }}{{ fail "DNS requires a namespace and pod labels or a resolver CIDR" }}{{ end -}}
+{{- if and $v.network.dnsCIDR (not (hasSuffix "/32" $v.network.dnsCIDR)) }}{{ fail "dnsCIDR must be a single IPv4 /32" }}{{ end -}}
+{{- $c := $v.connectors -}}
+{{- if and (or $c.meetTopic $c.meetSubscription) (not (and $c.googleRedirectURI $c.meetTopic $c.meetSubscription)) }}{{ fail "Meet requires Google OAuth, topic and subscription" }}{{ end -}}
+{{- if and (or $c.googleRedirectURI $c.slackRedirectURI $c.github $c.linear $c.notion $v.push.topic $v.voice) (not $v.network.apiHTTPS) }}{{ fail "selected integrations need network.apiHTTPS" }}{{ end -}}
+{{- if and $v.push.topic (not (and $v.push.team $v.push.keyID)) }}{{ fail "push requires team and keyID" }}{{ end -}}
+{{- end -}}

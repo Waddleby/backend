@@ -1,0 +1,24 @@
+{
+  "id": "follow-slip",
+  "purpose": "An acknowledgement with an actionable change still warrants attention.",
+  "mode": "route",
+  "owner": "{\"items\": [{\"id\": \"mail1\", \"text\": \"Thanks for writing. We cannot confirm before Friday. Please choose another venue today or your workshop will be cancelled.\", \"waitingFor\": [{\"id\": \"c1\", \"title\": \"Confirm venue change\", \"dueAt\": \"2032-02-05T10:00:00Z\"}]}], \"initiative\": \"Balanced\", \"localTime\": \"2032-02-04T14:00:00Z\", \"quietHours\": false}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"mail1\", \"decision\": \"notify\", \"summary\": \"Choose another venue today.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "exclude": [
+      "\"fulfilled\"",
+      "\"proof\""
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "mail1",
+          "decision": "notify"
+        }
+      ]
+    }
+  }
+}

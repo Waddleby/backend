@@ -1,0 +1,415 @@
+package chat
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/turn"
+)
+
+type line = turn.Line
+
+// Job is a claimed conversation turn. Its inputs are rechecked at commit.
+type Job struct {
+	workflow                     *workflowRun
+	resume                       string
+	returnDepth                  int
+	knowledgeSnapshot            []string
+	matterSnapshot               []string
+	voiceRequest                 bool
+	accounts                     map[string]turn.ToolAccount
+	setupRole                    string
+	setupNotes                   []string
+	independentResearch          bool
+	profileRefs, profileVersions []string
+	identityRev                  int64
+	attentionRev                 int64
+	questions                    []openQuestion
+	day                          *DayPlan
+	records                      []turn.SnapshotItem
+	reviewID                     string
+	priceCheck                   *agenttools.QuoteRequest
+	scenarios                    []ProjectScenario
+	costVersions                 map[string]int64
+	limitsRev                    int64
+	limits                       ProjectLimits
+	monitor                      *WebMonitor
+	observedMonitors             []WebMonitor
+	comparisons                  []agenttools.Comparison
+	observedWatches              []SignalSource
+	editingDocuments             bool
+	projectWork                  []projectWork
+	links                        []Link
+	file                         *turn.Attachment
+	private                      *privateJob
+	lease, asOf                  time.Time
+	attempt                      string
+	critical                     bool
+	workerRevs                   map[string]int64
+	callback                     string
+	routes                       map[string]eventTarget
+	commitmentRevs               map[string]int64
+	documentRevs                 map[string]int64
+	resumed                      map[int]string
+	parts                        []string
+	parallel                     int
+	connectors                   []connector.Account
+	event                        bool
+	source, account              string
+	stage                        turn.ConnectorStage
+	investigation                *investigation
+	memoryVersion                int64
+	events                       []wakeItem
+	checkBack                    bool
+	metrics                      turn.Metrics
+	reason                       string
+	seq                          int64
+	accepted                     []int64
+	overflowAt                   int64
+	meetingWork                  []pendingPromise
+	owner                        string
+	research, noResearch         bool
+	retried                      bool
+	interactive                  bool
+	scheduled                    bool
+	check                        *assistantCheck
+	zone                         string
+	scheduleRevs                 map[string]int64
+	consulted                    []string
+	id, topic                    string
+	main                         bool
+	task                         string
+	targets                      map[string]int64
+	taskTargets                  map[string]int64
+	proposals                    []agenttools.Proposal
+	history                      []line
+}
+
+// Only the inference boundary renders a prompt decision as input. The
+// original assistant entry anchors the Job and any streamed follow-up.
+// The task title is needed only for the currently executing task.
+const turnInput = `CASE WHEN cb.message_id IS NOT NULL THEN cb.body WHEN m.author='system' AND EXISTS(SELECT FROM chat_schedule_runs WHERE turn_id=m.id) THEN 'Earlier scheduled check: '||m.body WHEN r.response_seq IS NULL THEN m.body ELSE
+    concat(CASE WHEN task.id IS NOT NULL THEN 'Continue the task “'||task.title||'”. ' END,
+        'Response to “',r.proposal->>'detail','”. ',
+        CASE WHEN r.proposal->>'tool'='ask_permission'
+            THEN concat(r.proposal->>'integration',' (',r.proposal->>'destination','). ') END,
+        CASE WHEN r.state='answered' THEN 'Feedback: '||r.answer ELSE 'Decision: '||r.state END) END`
+
+const turnSource = ` FROM chat_entries e JOIN messages m ON m.id=e.message_id
+    LEFT JOIN chat_requests r ON r.message_id=m.id AND r.response_seq IS NOT NULL
+    LEFT JOIN agent_callbacks cb ON cb.message_id=m.id
+    LEFT JOIN chat_tasks task ON task.turn_id=e.message_id `
+
+const eligibleTurn = ` (m.author='owner' OR (m.author='system' AND m.quiet) OR (m.author='assistant' AND r.response_seq IS NOT NULL))
+    AND m.erased_at IS NULL AND m.modality='text' AND m.call_id IS NULL `
+
+func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error) {
+	// Avoid taking the global write lock on idle ticks. Recheck under
+	// the clock lock whenever there might be a candidate.
+	var due, direct bool
+	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM chat_entries WHERE state='queued'
+ OR (state='running' AND claimed_at<now()-interval '3 minutes')), EXISTS(SELECT FROM connector_events WHERE state='queued' AND critical AND (retry_at IS NULL OR retry_at<=now()))`).Scan(&due, &direct)
+	if err != nil {
+		return nil, err
+	}
+	if direct && due && !interactiveOnly {
+		// Do not let a backlog of ordinary work delay an incident.
+		if j, err := s.dispatchDue(ctx, time.Now(), false, true); err != nil || j != nil {
+			return j, err
+		}
+	}
+	if !due {
+		if interactiveOnly {
+			return nil, nil
+		}
+		return s.dispatch(ctx, time.Now(), false)
+	}
+	var next *Job
+	changed := false
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lockClock(ctx, tx); err != nil {
+			return err
+		}
+		var j Job
+		var seq int64
+		var state, text string
+		var expired bool
+		// Direct messages and inline answers are interactive in any conversation.
+		// Only a manual task launch has a client receipt for its system turn.
+		// Prioritize across conversations only. Within one conversation a
+		// correction must still be available to steer the task it follows.
+		err := tx.QueryRow(ctx, `SELECT m.id::text,m.topic_id::text,coalesce(r.response_seq,e.seq),e.state,`+turnInput+`,
+            COALESCE(e.claimed_at < now()-interval '3 minutes',false), t.is_chat,coalesce(task.id::text,''),
+            (e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
+                (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,''),e.voice_request`+
+			turnSource+` JOIN topics t ON t.id=m.topic_id
+            WHERE e.state IN ('queued','running') AND (NOT $1 OR NOT e.voice_request) AND `+eligibleTurn+` AND (e.setup_role IS NULL OR NOT `+setupPending+`)
+            AND (t.is_chat OR t.in_workspace)
+            AND ((e.state='running' AND e.claimed_at < now()-interval '3 minutes') OR
+                (e.state='queued' AND NOT EXISTS (SELECT FROM chat_entries busy WHERE busy.conversation=m.topic_id AND busy.state='running'
+                    AND (NOT busy.independent_research OR NOT (e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL)))
+                  AND NOT EXISTS (
+                    SELECT FROM chat_entries earlier
+                    LEFT JOIN chat_requests prev ON prev.message_id=earlier.message_id AND prev.response_seq IS NOT NULL
+                    WHERE earlier.conversation=e.conversation AND earlier.state='queued'
+                      AND coalesce(prev.response_seq,earlier.seq)<coalesce(r.response_seq,e.seq))
+                  AND (NOT $1 OR e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
+                       (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id)))))
+            ORDER BY (e.state='running') DESC,9 DESC,coalesce(r.response_seq,e.seq) LIMIT 1`, interactiveOnly).
+			Scan(&j.id, &j.topic, &seq, &state, &text, &expired, &j.main, &j.task, &j.interactive, &j.lease, &j.callback, &j.retried, &j.setupRole, &j.voiceRequest)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if state == "running" {
+			// A crash leaves the provider outcome unknown. Don't spend a second turn.
+			if !expired {
+				return nil
+			}
+			changed = true
+			if err := transition(ctx, tx, j.id, "running", "failed"); err != nil {
+				return err
+			}
+			j.reason = "lease_expired"
+			return j.recordActivity(ctx, tx, false)
+		}
+		if err := transition(ctx, tx, j.id, "queued", "running"); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `SELECT coalesce(max(origin::text),''),coalesce(max(depth),0) FROM review_returns WHERE message_id=$1`, j.id).Scan(&j.resume, &j.returnDepth); err != nil {
+			return err
+		}
+		j.noResearch = s.schedule.scheduleLimit == 0
+		j.zone = s.schedule.zone.String()
+		j.seq = seq
+		j.owner = text
+		j.asOf = s.schedule.now()
+		history, err := j.followupHistory(ctx, tx, text)
+		if err != nil {
+			return err
+		}
+		j.history = history
+		next = &j
+		changed = true
+		return nil
+	})
+	if err == nil && changed {
+		if next == nil {
+			s.Metrics.Count("settlement", "failed")
+		}
+		s.changes.notify()
+	}
+	if next == nil && err == nil && !changed && !interactiveOnly {
+		return s.dispatch(ctx, time.Now(), false)
+	}
+	return next, err
+}
+
+// Select complete, explicitly model-enabled exchanges in owner submission order.
+// Never send legacy unsent messages, failed turns, other topics or call transcripts.
+func prior(ctx context.Context, tx pgx.Tx, topic string, seq int64, text string, workspace string) ([]line, error) {
+	if currentOnly(text) {
+		return []line{{Author: "owner", Body: text}}, nil
+	}
+	var floor int64
+	if err := tx.QueryRow(ctx, `SELECT coalesce(max(context_floor),0) FROM chat_memory m JOIN topics t ON t.id=m.chat_id WHERE t.is_chat OR t.id=$1`, topic).Scan(&floor); err != nil {
+		return nil, err
+	}
+	// If an owner took over a callback, keep their input and the public
+	// answer in future history. The original private report never returns.
+	rows, err := tx.Query(ctx, `SELECT CASE WHEN cb.message_id IS NOT NULL THEN '' WHEN EXISTS(SELECT FROM review_returns rr WHERE rr.message_id=m.id) THEN 'Earlier approval results' ELSE `+turnInput+` END||coalesce((SELECT string_agg(E'\n'||sm.body,'' ORDER BY se.seq)
+ FROM chat_entries se JOIN messages sm ON sm.id=se.message_id WHERE se.steered_into=m.id AND sm.author='owner' AND sm.erased_at IS NULL AND se.seq>$3 AND se.seq<$1),''),coalesce(a.body,'Declined.')
+        `+turnSource+`
+        LEFT JOIN messages a ON a.reply_to=m.id AND a.topic_id=m.topic_id AND a.author='assistant'
+            AND a.modality='text' AND a.call_id IS NULL AND a.erased_at IS NULL
+        LEFT JOIN chat_entries response ON response.message_id=a.id
+        WHERE coalesce(r.response_seq,e.seq)<$1 AND coalesce(r.response_seq,e.seq)>$3
+        AND (cb.message_id IS NULL OR EXISTS(SELECT FROM chat_entries se JOIN messages sm ON sm.id=se.message_id
+            WHERE se.steered_into=m.id AND sm.author='owner' AND sm.erased_at IS NULL AND se.seq>$3 AND se.seq<$1))
+        AND NOT e.memory_command AND NOT e.private_input AND m.topic_id=$2 AND `+eligibleTurn+`
+        AND ((e.state='completed' AND response.message_id IS NOT NULL)
+            OR (e.state IS NULL AND r.state='declined' AND r.task_id IS NULL))
+        ORDER BY coalesce(r.response_seq,e.seq) DESC LIMIT 15`, seq, topic, floor)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	history := []line{{Author: "owner", Body: text}}
+	left := (64 << 10) - len(text) - len(workspace)
+	for rows.Next() {
+		var q, a string
+		if err := rows.Scan(&q, &a); err != nil {
+			return nil, err
+		}
+		left -= len(q) + len(a)
+		if left < 0 {
+			break
+		}
+		history = append(history, line{Author: "assistant", Body: a}, line{Author: "owner", Body: q})
+	}
+	if workspace != "" {
+		history = append(history, line{Author: "workspace", Body: workspace})
+	}
+
+	slices.Reverse(history)
+	return history, rows.Err()
+}
+
+func transition(ctx context.Context, tx pgx.Tx, id, from, to string) error {
+	tag, err := tx.Exec(ctx, `UPDATE chat_entries SET state=$3,reply_seq=(SELECT head+1 FROM sync_clock),
+        setup_example=CASE WHEN $3 IN ('queued','running') THEN setup_example END,
+        claimed_at=CASE WHEN $3='running' THEN now() END,
+        run_started=CASE WHEN $3='running' THEN now() WHEN $3='queued' THEN NULL ELSE run_started END,
+        run_finished=CASE WHEN $3 IN ('failed','completed') THEN clock_timestamp() END
+        WHERE message_id=$1 AND state=$2`, id, from, to)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return errors.New("turn no longer active")
+	}
+	if _, err := tx.Exec(ctx, "UPDATE messages SET rev=rev+1 WHERE id=$1", id); err != nil {
+		return err
+	}
+	if to == "failed" {
+		if _, err = tx.Exec(ctx, "UPDATE chat_schedule_runs SET outcome='failed' WHERE turn_id=$1 AND outcome='running'", id); err != nil {
+			return err
+		}
+	}
+	if to == "completed" {
+		return nil
+	} // Batched with the reply below.
+	if _, err = tx.Exec(ctx, `UPDATE chat_tasks SET state=$2,rev=rev+1,updated_at=now() WHERE turn_id=$1`, id, to); err != nil {
+		return err
+	}
+	_, err = publish(ctx, tx, id, nil)
+	return err
+}
+
+func (s *Store) finish(ctx context.Context, j *Job, body string) error {
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lockClock(ctx, tx); err != nil {
+			return err
+		}
+		return s.finishTurn(ctx, tx, j, body)
+	})
+	if err == nil {
+		s.changes.notify()
+	}
+	return err
+}
+
+func turnSettlement(body string) string {
+	if strings.TrimSpace(body) == "" {
+		return "failed"
+	}
+	return "ok"
+}
+
+func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) error {
+	if err := j.active(ctx, tx); err != nil {
+		return err
+	}
+	if strings.TrimSpace(body) == "" {
+		if err := transition(ctx, tx, j.id, "running", "failed"); err != nil {
+			return err
+		}
+		return j.recordActivity(ctx, tx, false)
+	}
+	if j.meeting() {
+		summary, doc, err := j.recap(body)
+		if err != nil {
+			return err
+		}
+		body = summary
+		j.proposals = []agenttools.Proposal{doc}
+	}
+	if j.workflow == nil && !j.scheduled && j.callback == "" && !j.meeting() {
+		if err := j.checkLimits(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if err := j.checkReads(ctx, tx); err != nil {
+		return err
+	}
+	if j.main && j.attempt != "" {
+		if err := j.checkDay(ctx, tx, s.schedule.now()); err != nil {
+			return err
+		}
+	}
+	if err := j.completeInputs(ctx, tx); err != nil {
+		return err
+	}
+	if err := transition(ctx, tx, j.id, "running", "completed"); err != nil {
+		return err
+	}
+	if j.scheduled {
+		if err := s.finishScheduled(ctx, tx, j, body, s.schedule.quiet(s.schedule.now())); err != nil {
+			return err
+		}
+		return j.recordActivity(ctx, tx, true)
+	}
+	if j.callback != "" && len(j.proposals) == 0 && strings.TrimSpace(body) == "NO_UPDATE" {
+		return j.recordActivity(ctx, tx, true)
+	}
+	id := newID()
+	if _, err := appendMessage(ctx, tx, j.topic, id, body, nil, &j.id); err != nil {
+		return err
+	}
+	if j.setupRole != "" {
+		if err := j.finishSetup(ctx, tx, id); err != nil {
+			return err
+		}
+		return j.recordActivity(ctx, tx, true)
+	}
+	if j.meeting() && len(j.meetingWork) > 0 {
+		if err := savePromises(ctx, tx, j.topic, id, "", j.meetingWork); err != nil {
+			return err
+		}
+	}
+	if j.resume != "" {
+		if err := queueAlert(ctx, tx, id, "update"); err != nil {
+			return err
+		}
+	}
+	waiting, err := j.applyTools(ctx, tx, id, s.schedule)
+	if err != nil {
+		return err
+	}
+	for _, other := range j.consulted {
+		if err = linkTopic(ctx, tx, id, other); err != nil {
+			return err
+		}
+	}
+	if len(j.proposals) > 0 {
+		if _, err = withdrawStalePlans(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if j.task != "" {
+		state := "done"
+		if waiting {
+			state = "waiting"
+		}
+		_, err = tx.Exec(ctx, `UPDATE chat_tasks SET state=$2,rev=rev+1,updated_at=now(),result_id=$3 WHERE turn_id=$1`, j.id, state, id)
+	}
+	if err != nil {
+		return err
+	}
+	return j.recordActivity(ctx, tx, true)
+}
+
+// NextIncident only spends the emergency background slot.
+func (s *Store) NextIncident(ctx context.Context) (*Job, error) {
+	return s.dispatchDue(ctx, time.Now(), false, true)
+}
+func (j *Job) Incident() bool { return j.event && j.critical }

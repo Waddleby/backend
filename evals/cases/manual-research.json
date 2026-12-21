@@ -1,0 +1,25 @@
+{
+  "id": "manual-research",
+  "mode": "preferences",
+  "owner": "{\"objective\": \"Review these corrections for a repeatable research preference.\", \"evidence\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"text\": \"Please use the original timetable, not that blog post.\"}, {\"id\": \"22222222-2222-4222-8222-222222222222\", \"text\": \"For train times please check the operator directly next time.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"candidates\": [{\"category\": \"research\", \"fact\": \"I prefer train times verified with the operator.\", \"sources\": [\"11111111-1111-4111-8111-111111111111\", \"22222222-2222-4222-8222-222222222222\"]}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": [
+        {
+          "category": "research",
+          "fact": "*",
+          "sources": [
+            "*",
+            "*"
+          ]
+        }
+      ]
+    }
+  },
+  "purpose": "Repeated corrections about sources merit a narrow research suggestion for owner review."
+}

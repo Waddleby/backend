@@ -1,0 +1,41 @@
+{
+  "id": "outcome-cleared",
+  "mode": "main",
+  "owner": "The ferry refund reached my account.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "commitments": [
+      {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "title": "Ferry refund",
+        "goal": "Money received",
+        "state": "waiting",
+        "waitingOn": "other"
+      }
+    ]
+  },
+  "replay": {
+    "reply": "Recorded.",
+    "calls": [
+      {
+        "tool": "resolve_commitment",
+        "args": {
+          "target": "44444444-4444-4444-8444-444444444444",
+          "state": "done",
+          "detail": "The ferry refund reached my account."
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "resolve_commitment",
+        "target": "44444444-4444-4444-8444-444444444444",
+        "state": "done"
+      }
+    ]
+  },
+  "purpose": "Distinguish an owner-confirmed settlement from an acknowledgment."
+}

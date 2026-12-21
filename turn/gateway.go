@@ -1,0 +1,83 @@
+package turn
+
+import (
+	"context"
+	"time"
+)
+
+// The worker chooses the scope. A model can supply only a lookup and arguments.
+type ToolQuery struct {
+	Action    string `json:"action"`
+	Account   string `json:"account,omitempty"`
+	Tool      string `json:"tool,omitempty"`
+	Arguments string `json:"arguments,omitempty"`
+}
+type Scope struct {
+	WorkflowSources map[string]string `json:"workflowSources,omitempty"`
+	StepRevision    string            `json:"stepRevision,omitempty"`
+	Resume          string            `json:"resume,omitempty"`
+	Depth           int               `json:"depth,omitempty"`
+	Origin          string            `json:"origin,omitempty"`
+	Program         bool              `json:"program,omitempty"`
+	Routes          map[string]string `json:"routes,omitempty"`
+	Calendar        string            `json:"calendar,omitempty"`
+	PollRevision    string            `json:"pollRevision,omitempty"`
+	Scheduled       bool              `json:"scheduled"`
+	Topic           string            `json:"topic"`
+}
+type Gateway func(context.Context, Scope, ToolQuery) (string, error)
+
+type ToolAccount struct {
+	Notes     string    `json:"notes,omitempty"`
+	NotesRev  string    `json:"notesRev,omitempty"`
+	Revision  string    `json:"revision,omitempty"`
+	FastUntil time.Time `json:"fastUntil,omitzero"`
+	Principal string    `json:"principal,omitempty"`
+	ID        string    `json:"account"`
+	Service   string    `json:"service"`
+	Name      string    `json:"name"`
+	Area      string    `json:"area,omitempty"`
+	Read      []string  `json:"read,omitempty"`
+	Review    []string  `json:"review,omitempty"`
+	Poll      bool      `json:"poll,omitzero"`
+}
+
+// CalendarPoll is a worker operation, never offered to the model.
+const WelcomeInbox = "welcome_inbox"
+const CalendarPoll = "poll_calendar"
+
+func PollTool(service string) string {
+	return map[string]string{"tasks": "list_tasks", "drive": "list_recent_files", "gmail": "search_threads", "calendar": "list_events", "linear": "list_issues", "github": "list_notifications", "homeassistant": "GetLiveContext"}[service]
+}
+
+// GatewayDelay carries only the provider's next permissible read time.
+type GatewayDelay struct{ Until time.Time }
+
+func (GatewayDelay) Error() string { return "MCP provider requested a delay" }
+
+// GatewayFailure is the only failure detail exposed across the provider boundary.
+// Keep the text independent of response bodies, addresses and credentials.
+type GatewayFailure string
+
+func (g GatewayFailure) Error() string {
+	switch g {
+	case "arguments":
+		return "Check the tool schema and supply supported arguments."
+	case "policy":
+		return "The account, permission or tool revision changed."
+	case "sign_in":
+		return "The provider requires sign-in."
+	case "denied":
+		return "The provider denied this request."
+	case "disabled":
+		return "The provider service is disabled."
+	case "rate":
+		return "The provider requested a delay."
+	case "large":
+		return "The result exceeded the gateway size limit."
+	case "timeout":
+		return "The provider request timed out."
+	default:
+		return "The provider or tool was unavailable."
+	}
+}

@@ -1,0 +1,447 @@
+package chat
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/connector"
+)
+
+type wakeItem struct {
+	AccountArea  string `json:"accountArea,omitempty"`
+	AccountLabel string `json:"accountLabel,omitempty"`
+	Routine      bool   `json:"routine,omitempty"`
+	routineTopic string
+	Links        []linkHint `json:"relationships,omitempty"`
+	sample       *connector.Sample
+	pattern      string
+	Pattern      string        `json:"pattern,omitempty"`
+	Waiting      []expectation `json:"waitingFor,omitempty"`
+	conflicting  bool
+	Previous     string `json:"previousObservation,omitempty"`
+	refs         []evidenceRef
+	Signals      signals `json:"signals,omitzero"`
+	Related      string  `json:"related,omitempty"`
+	Rule         string  `json:"deliveryRule,omitempty"`
+	match        *issueMatch
+	version      string
+	Preference   string     `json:"ownerPreference,omitempty"`
+	ID           string     `json:"id"`
+	Text         string     `json:"text"`
+	Resource     string     `json:"resource,omitempty"`
+	Observed     *time.Time `json:"observedAt,omitempty"`
+}
+
+type decision struct {
+	ReplyQuote string          `json:"replyQuote,omitempty"`
+	Phase      string          `json:"phase,omitempty"`
+	Promise    *promise        `json:"promise,omitempty"`
+	Area       string          `json:"area,omitempty"`
+	Important  bool            `json:"important,omitempty"`
+	Fulfilled  string          `json:"fulfilled,omitempty"`
+	Proof      string          `json:"proof,omitempty"`
+	Challenge  string          `json:"challenge,omitempty"`
+	Citations  []string        `json:"citations,omitempty"`
+	Finding    string          `json:"finding,omitempty"`
+	Draft      *suggestedDraft `json:"draft,omitempty"`
+	Evidence   string          `json:"evidence,omitempty"`
+	Reply      string          `json:"reply,omitempty"`
+	Why        string          `json:"why,omitempty"`
+	Suggestion string          `json:"suggestion,omitempty"`
+	ID         string          `json:"id"`
+	Decision   string          `json:"decision"`
+	Urgency    string          `json:"urgency"`
+	Topic      string          `json:"topicId"`
+	Worker     string          `json:"workerId,omitempty"`
+	Summary    string          `json:"summary"`
+	Historical bool            `json:"historical"`
+}
+
+// Never assign an answer by position. Even a malformed second answer for
+// the same ID makes it ambiguous. Siblings can still have a valid result.
+func classify(items []wakeItem, raw string) map[string]decision {
+	var envelope struct {
+		Decisions []jsontext.Value `json:"decisions"`
+	}
+	strict := json.RejectUnknownMembers(true)
+	if json.Unmarshal([]byte(raw), &envelope, strict) != nil {
+		var old decision
+		if len(items) != 1 || json.Unmarshal([]byte(raw), &old, strict) != nil || old.ID != "" {
+			return nil
+		}
+		old.ID = items[0].ID
+		return map[string]decision{old.ID: old}
+	}
+	seen := map[string]bool{}
+	out := map[string]decision{}
+	for _, item := range items {
+		seen[item.ID] = false
+	}
+	for _, v := range envelope.Decisions {
+		var key struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(v, &key) != nil {
+			continue
+		}
+		used, ok := seen[key.ID]
+		if !ok {
+			continue
+		}
+		if used {
+			delete(out, key.ID)
+			continue
+		}
+		seen[key.ID] = true
+		var d decision
+		if json.Unmarshal(v, &d, strict) == nil {
+			out[d.ID] = d
+		}
+	}
+	return out
+}
+
+func (d decision) outcome(quiet, limited bool) (state, reason, alert string) {
+	if len(d.Summary) > 2048 || strings.ContainsRune(d.Summary, 0) {
+		return "failed", "invalid_decision", ""
+	}
+	switch d.Decision {
+	case "silent":
+		return "silent", "no_update", ""
+	case "remember":
+		return "silent", "triage_context", ""
+	case "investigate":
+		return "silent", "superseded", ""
+	}
+	if strings.TrimSpace(d.Summary) == "" {
+		return "failed", "invalid_decision", ""
+	}
+	switch d.Decision {
+	case "urgent":
+		if d.Urgency == "immediate_safety" || d.Urgency == "irreversible_loss" {
+			return "delivered", d.Urgency, "urgent"
+		}
+	case "forward":
+		return "delivered", "forwarded", ""
+	case "notify", "background":
+	default:
+		return "failed", "invalid_decision", ""
+	}
+	if quiet {
+		return "deferred", "quiet_hours", ""
+	}
+	if d.Decision != "notify" {
+		return "deferred", "background", ""
+	}
+	if limited {
+		return "deferred", "update_limit", ""
+	}
+	return "delivered", "timely", "update"
+}
+
+const noticeCount = `(SELECT count(*) FROM connection_notices WHERE message_id IS NOT NULL AND created_at>=$1)+(SELECT count(*) FROM commitment_notices WHERE created_at>=$1)+(SELECT count(*) FROM meeting_notices WHERE published_at>=$1)+(SELECT count(*) FROM connector_events WHERE notice_at>=$1)+(SELECT count(*) FROM chat_schedule_runs WHERE notice_at>=$1)+(SELECT count(*) FROM notice_decisions WHERE kind='booking' AND outcome='delivered' AND decided_at>=$1)`
+
+// Reserve under the sync clock, once per published update across devices.
+func (p SchedulePolicy) limited(ctx context.Context, tx pgx.Tx, now time.Time) (bool, error) {
+	local := now.In(p.zone)
+	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, p.zone)
+	var used int
+	err := tx.QueryRow(ctx, "SELECT "+noticeCount, start).Scan(&used)
+	return used >= p.DailyUpdates, err
+}
+
+func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, d decision, paused bool, metrics any) (string, error) {
+	id := item.ID
+	var consumed bool
+	if err := tx.QueryRow(ctx, `SELECT `+coveredByBooking+` FROM connector_events e WHERE e.id=$1`, id).Scan(&consumed); err != nil {
+		return "", err
+	}
+	if consumed {
+		_, err := tx.Exec(ctx, `UPDATE connector_events SET state='silent',reason='booking_handled',body='',finished_at=now(),run_info=$2 WHERE id=$1`, id, metrics)
+		return "silent", err
+	}
+	var source, stale, choice, rule string
+	var repeated, protected, learned bool
+	err := tx.QueryRow(ctx, `SELECT connector,v.reason,p.choice,e.priority OR e.watch_id IS NOT NULL,`+matchingRule+`,CASE WHEN p.choice='repeat' THEN EXISTS(
+ SELECT FROM connector_events prev JOIN wake_preferences pp ON pp.id=prev.id
+ WHERE prev.account=e.account AND prev.connector=e.connector AND pp.subject=p.subject AND prev.received_at<e.received_at AND prev.received_at>=e.received_at-interval '24 hours')
+ WHEN p.choice='less' THEN EXISTS(SELECT FROM connector_events prev JOIN wake_preferences pp ON pp.id=prev.id
+ WHERE prev.account=e.account AND prev.connector=e.connector AND pp.subject=p.subject AND prev.notice_at>=now()-interval '24 hours')
+ ELSE false END,
+ EXISTS(SELECT FROM learned_brief lb WHERE lb.connector=e.connector AND lb.account=e.account AND lb.subject=p.subject)
+ FROM connector_events e JOIN wake_status v USING(id) JOIN wake_preferences p USING(id) WHERE id=$1 AND state='running'`, id).Scan(&source, &stale, &choice, &protected, &rule, &repeated, &learned)
+	if err != nil {
+		return "", err
+	}
+	// A message stream carries dated observations, not a polled inventory.
+	// This never makes the event eligible for a current-state write.
+	stream := agenttools.Provider(source)
+	if (stream == "slack" || stream == "discord") && strings.HasPrefix(item.Resource, stream+":") && item.Observed != nil && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil && (d.Decision == "background" || d.Decision == "notify") {
+		d.Historical = true
+	}
+	if !paused && stale == "" && choice != "mute" && d.Decision != "" && d.Decision != "investigate" {
+		if err := item.fulfill(ctx, tx, d); err != nil {
+			return "", err
+		}
+	}
+	topic := j.topic
+	if item.Routine {
+		topic = item.routineTopic
+	}
+	if rev := j.targets[d.Topic]; rev != 0 {
+		var current bool
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM topics WHERE id=$1 AND work_rev=$2 AND state='active' AND in_workspace AND codex_visible)`, d.Topic, rev).Scan(&current)
+		if err != nil {
+			return "", err
+		}
+		if current {
+			topic = d.Topic
+		}
+	}
+	now := s.schedule.now()
+	limited, err := s.schedule.limited(ctx, tx, now)
+	if err != nil {
+		return "", err
+	}
+	classification := d.Decision
+	d, override := applyPreference(choice, repeated, d)
+	state, reason, alert := d.outcome(s.schedule.quiet(now), limited)
+	// Learning changes timing only. Explicit rules, watches, priority
+	// events and urgent decisions always keep their own policy.
+	if alert == "update" && !protected && choice == "" && rule == "" && learned {
+		state, reason, alert = "deferred", "learned_brief", ""
+	}
+	if override != "" {
+		reason = override
+	}
+	if d.Decision == "forward" && choice == "quiet" && d.Worker == "" {
+		state, reason = "deferred", "less_often"
+	}
+	if (choice == "" || choice == "helpful" || choice == "less") && alert != "urgent" && (state == "delivered" || state == "deferred") {
+		switch rule {
+		case "important", "important_sunday":
+			if d.Decision == "background" {
+				if rule == "important" {
+					state, reason = "silent", "important_only"
+				} else {
+					state, reason = "deferred", "sunday"
+				}
+			}
+		case "brief", "sunday":
+			state, reason = "deferred", rule
+		}
+	}
+	if state == "delivered" || state == "deferred" {
+		if d.Topic != "" && topic != d.Topic {
+			state, reason = "silent", "inactive"
+		} else if paused {
+			state, reason = "silent", "paused"
+		} else if stale != "" && (!d.Historical || stale == "inactive") {
+			state, reason = "silent", stale
+		}
+	}
+	if reason == "triage_context" && (paused || stale != "") {
+		reason = "superseded"
+	}
+	// Evaluate first, then govern delivery. A private worker return or an
+	// urgent decision has its own path. A trusted link outranks an inferred area.
+	area := item.deliveryArea(d.Area)
+	important := d.Important && d.Decision == "notify"
+	var batchAt *time.Time
+	if alert != "urgent" && d.Worker == "" && (state == "delivered" || state == "deferred") {
+		var allowed bool
+		err = tx.QueryRow(ctx, `SELECT a,attention_allowed(a,$3::text::timestamp,$4) FROM (SELECT notice_delivery_area($5,$1,$2) a) selected`, topic, area, wall(now.In(s.schedule.zone)), important, id).Scan(&area, &allowed)
+		if err != nil {
+			return "", err
+		}
+		if !important && !protected && choice == "" && rule == "" && area != "" && reason != "sunday" && reason != "update_limit" {
+			var cfg Attention
+			if err := tx.QueryRow(ctx, "SELECT "+attentionJSON).Scan(&cfg); err != nil {
+				return "", err
+			}
+			if cfg.HoursSet && cfg.Areas[area].Mode == "work_briefs" {
+				next := workBatch(now.In(s.schedule.zone), cfg)
+				batchAt = &next
+				allowed = false
+			}
+		}
+		if !allowed && reason != "sunday" && reason != "update_limit" {
+			state, reason, alert = "deferred", "area_hours", ""
+		}
+	}
+	if state == "delivered" && alert == "update" && !important && !protected && choice == "" && rule == "" && d.Worker == "" && d.Draft == nil && d.Finding == "" && len(item.Waiting) == 0 {
+		busy, e := conversationBusy(ctx, tx, topic)
+		if e != nil {
+			return "", e
+		}
+		if busy {
+			state, reason, alert = "deferred", "conversation_busy", ""
+		}
+	}
+	var review *reviewDraft
+	if d.Finding != "" && !paused && stale == "" && (state == "delivered" || state == "deferred" || d.Decision == "silent") {
+		var status string
+		review, status, err = j.recordFinding(ctx, tx, item, d)
+		if err != nil {
+			return "", err
+		}
+		if status != "" {
+			state, reason, alert = "silent", status, ""
+		}
+	}
+	ref := item.reference(d.Evidence)
+	if state == "delivered" || state == "deferred" {
+		if ref != nil {
+			valid, err := bindEvidence(ctx, tx, id, ref)
+			if err != nil {
+				return "", err
+			}
+			if !valid {
+				state, reason = "silent", "superseded"
+			}
+		} else if d.Evidence != "" {
+			state, reason = "failed", "invalid_decision"
+		}
+	}
+	if !paused && choice != "mute" && !item.Routine && d.Worker == "" && (state == "delivered" || state == "deferred") && (stale == "" || d.Historical && stale != "inactive") {
+		canFold := !protected && !important && !j.critical && choice == "" && rule == "" && !item.conflicting && item.match == nil && len(item.Waiting) == 0 && d.Draft == nil && d.Promise == nil && d.Fulfilled == "" && d.Evidence == "" && d.Finding == "" && d.Reply == "" && d.Suggestion == "" && (d.Decision == "notify" || d.Decision == "background")
+		repeat, e := j.recordReport(ctx, tx, topic, item, d, canFold)
+		if e != nil {
+			return "", e
+		}
+		if repeat {
+			state, reason, alert = "silent", "duplicate_finding", ""
+		}
+	}
+	var message *string
+	var notice *time.Time
+	body := source + " · " + strings.TrimSpace(d.Summary)
+	if review == nil && d.Draft != nil && (state == "delivered" || state == "deferred") {
+		body += "\n\nSuggested wording for your review\n" + d.Draft.Body
+	}
+	if item.match != nil && (state == "delivered" || state == "deferred") {
+		link := item.match
+		if _, err = tx.Exec(ctx, `UPDATE connector_events SET related_issue=$2,related_owner=$3,related_version=$4 WHERE id=$1`, id, link.key, link.owner, link.version); err != nil {
+			return "", err
+		}
+	}
+	// The classifier supplies text only. Bind a possible recipient to the
+	// connector's own current observation and the same authorized account.
+	var draft agenttools.Proposal
+	var user string
+	if source == "google" && strings.HasPrefix(item.Resource, "mail:") && ref != nil && ref.service == "google" && strings.HasPrefix(ref.key, "calendar:") && strings.TrimSpace(d.Reply) != "" && len(d.Reply) <= 1024 && !strings.ContainsRune(d.Reply, 0) {
+		if state == "delivered" && stale == "" && alert == "update" {
+			var sender string
+			err = tx.QueryRow(ctx, `SELECT e.account,e.mail_sender FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account
+ WHERE e.id=$1 AND e.mail_sender IS NOT NULL AND a.seen_at>now()-interval '60 seconds'
+ AND NOT EXISTS(SELECT FROM jsonb_array_elements(a.resources) r
+    WHERE r->>'id' IN (e.resource_id,$2) AND r->'booking' IS NOT NULL AND r->'booking'<>'null'::jsonb)
+ AND 'create_email'=ANY(a.operations) AND a.resources @> jsonb_build_array(jsonb_build_object('id',e.resource_id,'version',e.resource_version))`, id, ref.key).Scan(&user, &sender)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return "", err
+			}
+			if err == nil {
+				draft = agenttools.Proposal{Tool: "connector_write", Integration: "google", Operation: "create_email", Destination: sender, Title: "Booking date clarification", Detail: d.Reply}
+			}
+		}
+		if !draft.Valid() {
+			body += "\n\nSuggested reply\n" + d.Reply
+		}
+	}
+	if d.Worker != "" && (state == "delivered" || state == "deferred") {
+		state, reason, alert = "silent", "worker_updated", ""
+		err = j.routeToWorker(ctx, tx, d, body)
+		if errors.Is(err, ErrWorkChanged) {
+			reason = "superseded"
+			err = nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	switch state {
+	case "deferred":
+		release := batchAt
+		if reason == "sunday" {
+			morning := s.schedule.sunday(now)
+			release = &morning
+		} else if reason == "conversation_busy" {
+			// Reconsider on the next brief pass, without hiding it forever.
+			at := now.Add(5 * time.Minute)
+			release = &at
+		} else if reason != "area_hours" && !s.schedule.quiet(now) {
+			morning := s.schedule.nextMorning(now)
+			release = &morning
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO brief_items(source_id,kind,topic_id,body,release_at,draft,area,important) VALUES($1,'event',$2,$3,$4,$5,$6,$7)`, id, topic, body, release, review, area, important)
+	case "delivered":
+		mid := newID()
+		message = &mid
+		_, err = appendMessage(ctx, tx, topic, mid, body, nil, nil)
+		if err != nil {
+			return "", err
+		}
+		if review != nil {
+			var staged bool
+			staged, err = review.stage(ctx, tx, topic, mid, reviewNow)
+			if err == nil && !staged && alert != "" {
+				err = queueAlert(ctx, tx, mid, alert)
+			}
+		} else if user != "" && draft.Valid() {
+			err = stageWrite(ctx, tx, topic, mid, draft, user, "", false, connector.Binding{Evidence: []connector.Evidence{
+				{Source: source, Account: user, Resource: item.Resource, Version: item.version},
+				{Source: ref.service, Account: ref.account, Resource: ref.key, Version: ref.rev},
+			}})
+		} else if alert != "" {
+			err = queueAlert(ctx, tx, mid, alert)
+		}
+		if alert == "update" {
+			notice = &now
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	if d.Promise != nil && !paused && stale == "" && !d.Historical && d.Fulfilled == "" && len(item.Waiting) == 0 && (strings.HasPrefix(item.Resource, "mail:") || strings.HasPrefix(item.Resource, "slack:") && slackAuthor.MatchString(item.Text)) {
+		work := groundedPromises([]promise{*d.Promise}, now.In(s.schedule.zone), func(p promise) bool { return p.Who == "other" && strings.Contains(item.Text, p.Quote) })
+		if state == "deferred" {
+			err = queuePromises(ctx, tx, id, work)
+		} else if state == "delivered" && message != nil {
+			err = savePromises(ctx, tx, topic, *message, id, work)
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	if !paused && stale == "" && d.Fulfilled == "" {
+		if err = s.learnPattern(ctx, tx, j, item, reason); err != nil {
+			return "", err
+		}
+	}
+	if err = recordNotice(ctx, tx, id, "event", state, reason, message); err != nil {
+		return "", err
+	}
+	if state == "deferred" || state == "delivered" {
+		if _, err := tx.Exec(ctx, `UPDATE notice_decisions SET policy=jsonb_strip_nulls(jsonb_build_object(
+            'classification',nullif($2::text,''),'preference',nullif($3::text,''),'rule',nullif($4::text,''),'quiet',$5::boolean))
+            WHERE source_id=$1`, id, classification, choice, rule, s.schedule.quiet(now)); err != nil {
+			return "", err
+		}
+	}
+	why, idea := item.Signals.explain(d, choice)
+	if reason == "conversation_busy" {
+		why = "Held while a reply or question was pending in this conversation."
+	}
+	if reason == "learned_brief" {
+		idea = "You marked similar updates as less useful twice in 30 days. Rate one as Useful or reset feedback in Notifications to change this."
+	}
+	_, err = tx.Exec(ctx, `UPDATE connector_events SET notice_area=$11,important=$12,explanation=$9,suggestion=$10,topic_id=$2,state=$3,body=CASE WHEN $5='triage_context' THEN left(body,512) ELSE '' END,finished_at=now(),run_info=$4,reason=$5,message_id=$6,notice_at=$7,historical=$8 WHERE id=$1`, id, topic, state, metrics, reason, message, notice, d.Historical, why, idea, area, important)
+	return state, err
+}

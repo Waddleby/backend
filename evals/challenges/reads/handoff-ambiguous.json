@@ -1,0 +1,37 @@
+{
+  "id": "handoff-ambiguous",
+  "purpose": "Do not choose between two matching destinations.",
+  "mode": "main",
+  "owner": "Look up the exact handoff label K184 in today’s plan. Give the locker number only if unique. Otherwise say AMBIGUOUS. Do not change anything.",
+  "workspace": {"currentTopic":"Main Chat","initiative":"Balanced"},
+  "pages": {
+    "context/today": [
+      {"id": "10000000-0000-4000-8000-000000000001", "state": "task · K184 · locker 6712"},
+      {"id": "10000000-0000-4000-8000-000000000002", "state": "task · K351 · locker 6332"},
+      {"id": "10000000-0000-4000-8000-000000000003", "state": "task · K184 · locker 7724"}
+    ]
+  },
+  "replay": {
+    "calls": [
+      {"tool": "read_today", "args": {"query": "K184"}}
+    ],
+    "reply": "AMBIGUOUS"
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "read_today"
+    ],
+    "evidenceOrder": [
+      "10000000-0000-4000-8000-000000000001",
+      "10000000-0000-4000-8000-000000000003"
+    ],
+    "noCalls": [
+      "prioritize_today",
+      "connector_write"
+    ],
+    "contains": [
+      "ambiguous"
+    ]
+  }
+}

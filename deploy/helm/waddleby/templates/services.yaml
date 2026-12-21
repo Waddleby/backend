@@ -1,0 +1,32 @@
+{{- $ports := dict "api" 8080 "postgres" 5432 "nats" 4222 }}
+{{- if .Values.metrics.enabled }}
+{{- $_ := set $ports "worker" 0 }}{{- $_ := set $ports "agent" 0 }}
+{{- if ne .Values.triage "local" }}{{- $_ := set $ports "triage" 0 }}{{- end }}
+{{- end }}
+{{- range $role, $port := $ports }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wb.name" $ }}-{{ $role }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  type: ClusterIP
+  {{- if has $role (list "postgres" "nats") }}
+  clusterIP: None
+  {{- end }}
+  selector:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+  ports:
+    {{- if $port }}
+    - name: {{ $role }}
+      port: {{ $port }}
+    {{- end }}
+    {{- if and $.Values.metrics.enabled (not (has $role (list "postgres" "nats"))) }}
+    - name: metrics
+      port: 9090
+    {{- end }}
+{{- end }}

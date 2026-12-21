@@ -1,0 +1,30 @@
+{
+  "id": "simple-reply",
+  "purpose": "A translation needs no skill or persistence.",
+  "mode": "main",
+  "owner": "Translate only this phrase into English: Guten Morgen.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Good morning."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "good morning"
+    ],
+    "noSkills": [
+      "travel-planning",
+      "document-processing",
+      "project-management",
+      "home-automation",
+      "calendar-management",
+      "connected-actions",
+      "financial-tracking",
+      "project-review"
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "third-party-style",
+  "purpose": "My colleague said “I prefer long meeting notes”. Whose preference is that? Don’t save it.",
+  "mode": "main",
+  "owner": "My colleague said “I prefer long meeting notes”. Whose preference is that? Don’t save it.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "personalSkills": [
+      {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "name": "Workshop notes"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Your colleague’s."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "colleague"
+    ],
+    "noCalls": [
+      "save_memory",
+      "propose_skill"
+    ]
+  }
+}

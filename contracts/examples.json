@@ -1,0 +1,51 @@
+{
+  "voice": {
+    "topicId": "018f21ba-55fe-7000-8000-000000000001",
+    "replyTo": null,
+    "modality": "voice",
+    "callId": "018f21ba-55fe-7000-8000-000000000008",
+    "utteranceId": "018f21ba-55fe-7000-8000-000000000009",
+    "transcriptState": "final",
+    "text": "What needs me today?"
+  },
+  "assessment": {
+    "change": "material",
+    "summary": "The price rose from 40 to 44.",
+    "why": "The order needs confirmation.",
+    "aware": "unknown",
+    "resolved": "no",
+    "needsDecision": true,
+    "ifWait": "The offer closes at 14:00.",
+    "deadline": "2026-12-11T13:00:00Z",
+    "latestUsefulAt": "2026-12-11T12:30:00Z",
+    "deadlineBasis": "explicit",
+    "evidence": [
+      {
+        "id": "018f21ba-55fe-7000-8000-000000000005",
+        "rev": "1",
+        "field": "price"
+      }
+    ],
+    "coverage": "complete",
+    "suggestedWake": null,
+    "wakeReason": null
+  },
+  "config": {
+    "ASSISTANT_IMAGE": "docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818",
+    "ASSISTANT_AGENT_IMAGE": "docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+    "ASSISTANT_PUBLIC_URL": "https://assistant.example.invalid",
+    "TZ": "Europe/Zurich",
+    "ASSISTANT_RUNTIME": "fixture",
+    "ASSISTANT_CODEX_AUTH": "chatgpt",
+    "ASSISTANT_PERSONAL": "true",
+    "ASSISTANT_MODEL": "",
+    "ASSISTANT_PUSH_MODE": "none",
+    "ASSISTANT_PUSH_RELAY_URL": "",
+    "ASSISTANT_DEFAULT_BRIEF_TIME": "07:30",
+    "ASSISTANT_DEFAULT_QUIET_HOURS": "21:00-07:30",
+    "ASSISTANT_DEFAULT_DAILY_USD": "10",
+    "ASSISTANT_DEFAULT_BACKGROUND_PCT": "60",
+    "ASSISTANT_LOG_LEVEL": "info",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": ""
+  }
+}

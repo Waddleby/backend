@@ -1,0 +1,38 @@
+{
+  "id": "brief-starter",
+  "purpose": "Produce a useful starting checklist only on a ready task.",
+  "mode": "brief",
+  "owner": "{\"objective\": \"Prepare the morning priority.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"ready_task\", \"label\": \"Compare the overnight ferry timetable against the return train. Draft a checklist.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\": \"Check the ferry connection.\", \"sources\": [\"S1\"], \"starter\": \"Compare ferry arrival and train departure. Leave time to reach the platform.\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "*",
+      "starter": "*",
+      "sources": [
+        "S1"
+      ]
+    },
+    "contains": [
+      "ferry",
+      "train"
+    ],
+    "exclude": [
+      "I sent",
+      "I booked"
+    ],
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

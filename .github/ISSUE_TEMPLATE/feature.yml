@@ -1,0 +1,14 @@
+name: Feature request
+description: Explain a task you would like Pip to handle.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to accomplish?
+      description: Describe your workflow with fictional data. Include anything that should require your approval.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How do you handle it today?

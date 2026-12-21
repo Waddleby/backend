@@ -1,0 +1,76 @@
+{
+  "id": "alert-correction",
+  "purpose": "Only correct delivery for the quoted notification. Keep other work rules intact.",
+  "mode": "main",
+  "owner": "You shouldn't have notified me about this. It is work related and it's outside work hours.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-17T22:00:00+02:00",
+    "attention": {
+      "rev": 3,
+      "hoursSet": true,
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal"
+        }
+      },
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "start": "09:00",
+      "end": "17:00"
+    },
+    "initiative": "Balanced",
+    "replyContext": {
+      "author": "assistant",
+      "alert": "reply",
+      "excerpt": "Atlas PR review requested."
+    }
+  },
+  "context": [],
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "notification-rules"
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "detail": "You shouldn't have notified me about this. It is work related and it's outside work hours.",
+          "attention": {
+            "mode": "classify",
+            "area": "work",
+            "alert": "reply"
+          }
+        }
+      }
+    ],
+    "reply": "I’ll hold matching work updates until working hours, except critical ones."
+  },
+  "want": {
+    "skills": [
+      "notification-rules"
+    ],
+    "proposals": [
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "classify",
+          "area": "work",
+          "alert": "reply"
+        }
+      }
+    ]
+  }
+}

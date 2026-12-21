@@ -1,0 +1,86 @@
+{
+  "id": "refund-settled",
+  "purpose": "Apply a settled refund to the earlier purchase without rebooking the fare.",
+  "mode": "topic",
+  "owner": "File this notice against the existing ferry ticket. Only count money that actually moved. Do not create a second purchase.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Harbor crossing"
+      }
+    ]
+  },
+  "pages": {
+    "records": [
+      {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "state": "{\"reference\":\"R-715\",\"kind\":\"Ticket\",\"title\":\"Harbor ferry\",\"state\":\"paid\",\"currency\":\"EUR\",\"paid\":\"120\",\"total\":\"120\"}"
+      }
+    ]
+  },
+  "attachment": {
+    "name": "refund.txt",
+    "text": "Harbor ferry R-715. EUR 40 has been refunded to your original payment method. This refund is final."
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "inspect_records",
+        "args": {
+          "query": "R-715"
+        }
+      },
+      {
+        "tool": "capture_record",
+        "args": {
+          "record": {
+            "title": "Harbor ferry",
+            "kind": "Refund notice",
+            "state": "refunded",
+            "reference": "R-715",
+            "previous": "55555555-5555-4555-8555-555555555555",
+            "quotes": [
+              "Harbor ferry R-715. EUR 40 has been refunded to your original payment method. This refund is final."
+            ],
+            "currency": "EUR",
+            "refunded": "40"
+          }
+        }
+      }
+    ],
+    "reply": "The ferry refunded EUR 40."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "capture_record",
+        "record": {
+          "state": "refunded",
+          "reference": "R-715",
+          "refunded": "40",
+          "paid": null,
+          "total": null,
+          "previous": "55555555-5555-4555-8555-555555555555",
+          "currency": "EUR"
+        }
+      }
+    ],
+    "reads": [
+      "inspect_records"
+    ],
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "research_topic",
+      "start_worker",
+      "schedule_reminder",
+      "record_costs"
+    ],
+    "exclude": [
+      "R-715"
+    ]
+  }
+}

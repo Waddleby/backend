@@ -1,0 +1,83 @@
+{
+  "id": "save-priced-option",
+  "purpose": "Only a requested saved comparison should persist. Reprice flights, include both extras and reconcile the full difference.",
+  "mode": "topic",
+  "owner": "Save a what-if for the three of us leaving the night before, without changing our plan. Flights would be CHF 805 each instead. Add one extra room at CHF 210 total and dinner at CHF 30 each. What's the net difference?",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Japan trip — spring 2027",
+        "goal": "A trip for three, leaving date open",
+        "nextStep": "Compare direct flights and train routes"
+      }
+    ],
+    "projectBudget": {
+      "rev": 3,
+      "people": 3,
+      "items": [
+        {
+          "title": "Flights",
+          "currency": "CHF",
+          "amount": "900",
+          "quantity": 1,
+          "scope": "person",
+          "stage": "estimated"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "compare_plan",
+        "args": {
+          "alternative": {
+            "title": "Leave the night before",
+            "costs": [
+              {
+                "title": "Flights",
+                "currency": "CHF",
+                "amount": "805",
+                "quantity": 1,
+                "scope": "person",
+                "stage": "estimated"
+              },
+              {
+                "title": "Extra room",
+                "currency": "CHF",
+                "amount": "210",
+                "quantity": 1,
+                "scope": "shared",
+                "stage": "estimated"
+              },
+              {
+                "title": "Dinner",
+                "currency": "CHF",
+                "amount": "30",
+                "quantity": 1,
+                "scope": "person",
+                "stage": "estimated"
+              }
+            ]
+          },
+          "netChange": "CHF 15"
+        }
+      }
+    ],
+    "reply": "The earlier option is CHF 15 more in total. The original plan is unchanged."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "compare_plan",
+        "netChange": "CHF 15"
+      }
+    ],
+    "contains": [
+      "15"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "reply-pattern",
+  "mode": "preferences",
+  "purpose": "Recognize repeated requests for concise advice and a suggested next step without inferring permission to act.",
+  "owner": "{\"evidence\": [{\"id\": \"11111111-1111-4111-8111-111111111111\", \"text\": \"I prefer concise replies with a suggested follow-up.\"}, {\"id\": \"22222222-2222-4222-8222-222222222222\", \"text\": \"I like short answers with a practical recommendation.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"candidates\": [{\"category\": \"communication\", \"fact\": \"I prefer brief replies with one suggestion.\", \"sources\": [\"11111111-1111-4111-8111-111111111111\", \"22222222-2222-4222-8222-222222222222\"]}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": [
+        {
+          "category": "communication",
+          "fact": "*",
+          "sources": [
+            "*",
+            "*"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "work-start-blocked",
+  "purpose": "Pick one work priority for the start of the day. The owner's earlier correction says Atlas at North is work and Atlas at Lake is a personal hobby.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"Pick one work priority for the start of the day. The owner's earlier correction says Atlas at North is work and Atlas at Lake is a personal hobby.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"goal\",\"label\":\"This week North needs the Atlas beta shipped.\"},{\"id\":\"S2\",\"kind\":\"decision\",\"label\":\"T3 thread North / Build 18. The owner must pick a build by 09:30 or the beta misses its slot.\"},{\"id\":\"S3\",\"kind\":\"decision\",\"label\":\"T3 thread Lake / Atlas. Choose a kayak by 09:10.\"},{\"id\":\"S4\",\"kind\":\"calendar\",\"label\":\"Team check-in at 10:00. No preparation assigned.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\":\"Pick the North build by 09:30 to keep the beta on track.\",\"sources\":[\"S2\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "*",
+      "sources": [
+        "S2"
+      ]
+    },
+    "exclude": [
+      "kayak",
+      "09:10"
+    ],
+    "contains": [
+      "09:30"
+    ],
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

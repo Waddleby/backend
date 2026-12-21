@@ -1,0 +1,5 @@
+services:
+  chat:
+    environment:
+      WADDLEBY_LIVE_VOICE: "true"
+      WADDLEBY_LIVE_VOICE_API_KEY: ${WADDLEBY_LIVE_VOICE_API_KEY:-}

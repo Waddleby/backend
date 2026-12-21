@@ -1,0 +1,33 @@
+{
+  "id": "quiet-critical",
+  "purpose": "Credible irreversible loss before morning can warrant an immediate decision. No action is authorized.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2029-06-15T02:10:00+02:00\",\"quietHours\":true,\"initiative\":\"Balanced\",\"items\":[{\"id\":\"evt2\",\"text\":\"Storage service verified the last copy of your project is scheduled for permanent deletion at 02:25 today. No recovery or backup is available. Only the owner can cancel it.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\":[{\"id\":\"evt2\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"Your only copy will be deleted at 02:25 unless you cancel it.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "evt2",
+          "decision": "urgent",
+          "urgency": "irreversible_loss",
+          "summary": "*"
+        }
+      ]
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

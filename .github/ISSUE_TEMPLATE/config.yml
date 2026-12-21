@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Private security report
+    url: https://github.com/Waddleby/backend/security/advisories/new
+    about: Please report security issues privately.

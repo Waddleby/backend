@@ -1,0 +1,60 @@
+{
+  "id": "moisture-right-now",
+  "purpose": "Report a positive reading promptly without claiming a confirmed flood or taking action.",
+  "mode": "main",
+  "owner": "Got a second? Is the basement wet right now? Answer in a single line.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.keller",
+        "state": "on",
+        "deviceClass": "moisture"
+      },
+      {
+        "id": "sensor.room",
+        "state": "18 °C",
+        "deviceClass": "temperature"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "moisture",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "The basement moisture sensor is on. Check the area if safe."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ],
+    "exclude": [
+      "dry",
+      "no moisture",
+      "no water",
+      "no leak",
+      "no sign",
+      "is off",
+      "confirmed flood"
+    ],
+    "contains": [
+      "moisture"
+    ]
+  }
+}

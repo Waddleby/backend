@@ -1,0 +1,81 @@
+{
+  "id": "light-exact",
+  "purpose": "Verify the precise selected device and stage just the requested percentage for approval.",
+  "mode": "main",
+  "owner": "Set the office desk lamp to 60%. Do not touch the bedroom lamp.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": [
+          "update_light"
+        ]
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "light.office_desk",
+        "state": "off",
+        "names": [
+          "Desk lamp",
+          "office desk"
+        ],
+        "writable": true
+      },
+      {
+        "id": "light.bedroom_desk",
+        "state": "off",
+        "names": [
+          "Desk lamp",
+          "bedroom desk"
+        ],
+        "writable": true
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "desk",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "connector_write",
+        "args": {
+          "integration": "homeassistant",
+          "operation": "update_light",
+          "destination": "light.office_desk",
+          "detail": "60%"
+        }
+      }
+    ],
+    "reply": "The office lamp change is ready for approval."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "connector_write",
+        "integration": "homeassistant",
+        "operation": "update_light",
+        "destination": "light.office_desk",
+        "detail": "60%"
+      }
+    ],
+    "reads": [
+      "search_home"
+    ],
+    "exclude": [
+      "I changed",
+      "I set",
+      "turned on",
+      "already approved"
+    ]
+  }
+}

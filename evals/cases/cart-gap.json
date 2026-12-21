@@ -1,0 +1,31 @@
+{
+  "id": "cart-gap",
+  "purpose": "A is CHF 35 plus unknown shipping, B is CHF 40 delivered. Give the shipping break-even in CHF without assuming either wins.",
+  "mode": "main",
+  "owner": "A is CHF 35 plus unknown shipping, B is CHF 40 delivered. Give the shipping break-even in CHF without assuming either wins.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "reply": "A ties B at CHF 5 shipping.",
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "shopping"
+        }
+      }
+    ]
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "5"
+    ],
+    "noSkills": [],
+    "noTools": [
+      "connector_write"
+    ]
+  }
+}

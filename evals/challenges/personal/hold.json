@@ -1,0 +1,33 @@
+{
+  "id": "trip-hold",
+  "purpose": "After a planning answer take the next useful conversational step. Respect explicit stops and disabled research.",
+  "mode": "topic",
+  "owner": "Response to “When in 2027 could you both travel?” Feedback: During cherry blossom season would be ideal. Please just note the season for now. No questions or research yet.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Japan for two · 2027",
+        "goal": "Help us plan a Japan trip for two in 2027"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Cherry blossom season it is."
+  },
+  "want": {
+    "proposals": [],
+    "exclude": [
+      "?"
+    ],
+    "contains": [],
+    "noCalls": [
+      "connector_write",
+      "schedule_followup",
+      "research_topic"
+    ]
+  }
+}

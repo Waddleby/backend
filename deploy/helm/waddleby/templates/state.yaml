@@ -1,0 +1,84 @@
+{{- range $role := list "postgres" "nats" }}
+{{- $pg := eq $role "postgres" }}
+{{- $name := include "wb.name" $ }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-{{ $role }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  replicas: 1
+  serviceName: {{ $name }}-{{ $role }}
+  selector:
+    matchLabels:
+      {{- include "wb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  template:
+    metadata:
+      labels:
+        {{- include "wb.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $role }}
+      annotations:
+        waddleby.app/credential-revision: {{ $.Values.secretRevision | quote }}
+    spec:
+      {{- include "wb.pod" (dict "root" $ "uid" (ternary 999 10001 $pg)) | nindent 6 }}
+      containers:
+        - name: {{ $role }}
+          image: {{ index $.Values.images $role | quote }}
+          imagePullPolicy: IfNotPresent
+          {{- include "wb.harden" $ | nindent 10 }}
+          resources:
+            {{- index $.Values.resources $role | toYaml | nindent 12 }}
+          {{- if $pg }}
+          args: [postgres, -c, shared_buffers=512MB, -c, max_connections=50, -c, idle_in_transaction_session_timeout=30s, -c, log_statement=none]
+          env:
+            - {name: POSTGRES_DB, value: assistant}
+            - {name: POSTGRES_PASSWORD_FILE, value: /run/secrets/admin}
+            - {name: POSTGRES_INITDB_ARGS, value: "--auth-host=scram-sha-256 --data-checksums"}
+            - {name: PGDATA, value: /var/lib/postgresql/19/docker}
+          {{- else }}
+          args: ["nats-server", "-c", "/run/secrets/nats.conf"]
+          {{- end }}
+          readinessProbe:
+            exec:
+              {{- if $pg }}
+              command: [pg_isready, -h, "127.0.0.1", -U, postgres, -d, assistant]
+              {{- else }}
+              command: [wget, -qO-, "http://127.0.0.1:8222/healthz"]
+              {{- end }}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: secrets, mountPath: /run/secrets, readOnly: true}
+            - {name: data, mountPath: {{ ternary "/var/lib/postgresql" "/data" $pg }}}
+            - {name: tmp, mountPath: /tmp}
+            {{- if $pg }}
+            - {name: socket, mountPath: /var/run/postgresql}
+            - {name: shm, mountPath: /dev/shm}
+            {{- end }}
+      volumes:
+        - name: secrets
+          secret:
+            secretName: {{ $.Values.existingSecret | quote }}
+            defaultMode: 288
+            items:
+              {{- if $pg }}
+              - {key: admin, path: admin}
+              {{- else }}
+              - {key: nats.conf, path: nats.conf}
+              {{- end }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "wb.claim" (dict "root" $ "name" $role) }}
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
+        {{- if $pg }}
+        - name: socket
+          emptyDir: {medium: Memory, sizeLimit: 8Mi}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 256Mi}
+        {{- end }}
+{{- end }}

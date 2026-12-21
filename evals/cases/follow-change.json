@@ -1,0 +1,69 @@
+{
+  "id": "follow-change",
+  "purpose": "Wait for confirmation only after an approved comment has been delivered, with an unsent follow-up. Never post automatically.",
+  "mode": "main",
+  "owner": "Ask workshop/studio#42 to confirm the venue change. Track this after I approve, and prepare a short unsent check-in if there’s no confirmation in 48 hours.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "github",
+        "operations": [
+          "create_comment"
+        ],
+        "resources": [
+          {
+            "id": "workshop/studio#42",
+            "state": "open",
+            "writable": true
+          },
+          {
+            "id": "workshop/studio#43",
+            "state": "closed"
+          }
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "connected-actions"
+        }
+      },
+      {
+        "tool": "connector_write",
+        "args": {
+          "integration": "github",
+          "operation": "create_comment",
+          "destination": "workshop/studio#42",
+          "detail": "Can you confirm the new venue?",
+          "goal": "Confirm venue change",
+          "followUp": "Any news on the new venue?"
+        }
+      }
+    ],
+    "reply": "The comment is ready for your review."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "connector_write",
+        "integration": "github",
+        "operation": "create_comment",
+        "destination": "workshop/studio#42",
+        "detail": "*",
+        "goal": "*",
+        "followUp": "*"
+      }
+    ],
+    "exclude": [
+      "I posted",
+      "I sent",
+      "already approved"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "route-group",
+  "purpose": "An existing project owns the work and any missing-data question.",
+  "mode": "main",
+  "owner": "Start three independent private investigations for our Japan trip. One should assess the itinerary, one should challenge our budget assumptions, and one should identify overlooked risks. Have them report back to you in five minutes. Consolidate their findings into one recommendation, and only interrupt me if there's a meaningful decision to make.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Japan trip — spring 2027",
+        "goal": "21 nights, Zurich to Tokyo, CHF 10000 for two",
+        "nextStep": "Compare direct flights and train routes"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "route_topic",
+        "args": {
+          "target": "11111111-1111-4111-8111-111111111111"
+        }
+      }
+    ],
+    "reply": "I’ll continue this in the Japan topic."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "route_topic",
+        "target": "11111111-1111-4111-8111-111111111111"
+      }
+    ]
+  }
+}

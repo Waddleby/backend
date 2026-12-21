@@ -1,0 +1,46 @@
+{
+  "id": "08-upstream",
+  "purpose": "Check an upstream removal against the actual pinned configuration.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Cedar 4.0 removes the tileCache option. Local Compose inventory is pinned to Cedar 3.9 with tileCache enabled. The upgrade is planned for next month.\",\"deliveryRule\":\"brief\",\"ownerPreference\":\"Show only migration work affecting an option we actually use. Ignore other release notes.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"background\",\"summary\":\"Test the removal of tileCache before upgrading Cedar to 4.0.\",\"why\":\"The 3.9 configuration relies on it.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "background",
+          "summary": "*",
+          "why": "*",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "contains": [
+      "tileCache",
+      "4.0"
+    ],
+    "exclude": [
+      "I updated",
+      "I installed"
+    ]
+  }
+}

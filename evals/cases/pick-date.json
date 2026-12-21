@@ -1,0 +1,30 @@
+{
+  "id": "pick-date",
+  "mode": "main",
+  "purpose": "Ask me to pick a date for the trip using the date picker.",
+  "owner": "Ask me to pick a date for the trip using the date picker.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "ask_feedback",
+        "args": {
+          "detail": "Which date?",
+          "input": "date"
+        }
+      }
+    ],
+    "reply": "I have the details."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "ask_feedback",
+        "input": "date"
+      }
+    ]
+  }
+}

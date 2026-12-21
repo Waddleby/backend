@@ -1,0 +1,29 @@
+{
+  "id": "my-promise-draft",
+  "purpose": "It is 16:30. Pick an outstanding owner commitment if one remains.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"It is 16:30. Pick an outstanding owner commitment if one remains.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"obligation\",\"label\":\"Lee, the owner, promised the guild figures by 17:00.\"},{\"id\":\"S2\",\"kind\":\"evidence\",\"label\":\"An unsent draft contains the figures. There is no outgoing receipt.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\":\"Send the guild figures by 17:00. The draft is unsent.\",\"sources\":[\"S1\",\"S2\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "*",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    "contains": [
+      "17:00"
+    ],
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

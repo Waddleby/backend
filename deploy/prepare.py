@@ -1,0 +1,71 @@
+"""Initialize the dedicated host directory without replacing existing material."""
+import argparse
+import re
+import json
+import os
+from pathlib import Path
+import secrets
+
+root = Path(__file__).resolve().parents[1]
+os.umask(0o077)
+private = root / "private"
+private.mkdir(mode=0o700, exist_ok=True)
+if private.is_symlink() or private.stat().st_mode & 0o077:
+    raise SystemExit("private/ must be a real directory accessible only to its owner")
+parser = argparse.ArgumentParser()
+parser.add_argument("--connector", action="append", default=[], help="Provision a scoped integration ID")
+ids = set(parser.parse_args().connector)
+ids.update(p.name.removeprefix("bus_connector_") for p in private.glob("bus_connector_*"))
+if any(not re.fullmatch("[a-z][a-z0-9_]{0,31}", key) for key in ids):
+    raise SystemExit("Invalid connector ID")
+for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_agent", "bus_triage"):
+    path = private / name
+    if path.is_symlink():
+        raise SystemExit(f"Refusing secret symlink {path}")
+    if path.exists():
+        if not path.is_file() or not path.read_bytes().strip():
+            raise SystemExit(f"Invalid secret file {path}")
+        if path.stat().st_mode & 0o777 != 0o444:
+            raise SystemExit(f"Expected mode 0444 on {path} inside owner-only private/")
+        continue
+    with path.open("x") as stream:
+        stream.write(secrets.token_hex(32) + "\n")
+    # Compose bind mounts retain file modes. The 0700 parent protects host access.
+    path.chmod(0o444)
+
+# NATS reads one private configuration. Each application receives only its own password.
+event_permissions = []
+for lane in ("CRITICAL", "PRIORITY", "ROUTINE"):
+    stream = "WADDLEBY_EVENTS_" + lane
+    event_permissions.extend(f"$JS.API.STREAM.{verb}.{stream}" for verb in ("CREATE", "UPDATE", "INFO"))
+    event_permissions += [f"$JS.API.CONSUMER.CREATE.{stream}.ingest",
+                          f"$JS.API.CONSUMER.INFO.{stream}.ingest",
+                          f"$JS.API.CONSUMER.MSG.NEXT.{stream}.ingest",
+                          f"$JS.ACK.{stream}.ingest.>"]
+permissions = {
+    "api": (["waddleby.v1.sync","_WADDLEBY_GATEWAY.*","waddleby.v1.plan"], ["_WADDLEBY_LOGIN.*","waddleby.v1.gateway","_INBOX.>", "waddleby.v1.sync", "waddleby.v1.preview.*"]),
+    "worker": (
+        ["waddleby.v1.gateway", *event_permissions, "$JS.API.STREAM.CREATE.WADDLEBY_RESULT", "$JS.API.STREAM.UPDATE.WADDLEBY_RESULT",
+         "$JS.API.STREAM.INFO.WADDLEBY_RESULT", "$JS.API.STREAM.MSG.GET.WADDLEBY_RESULT",
+         "waddleby.v1.triage", "_WADDLEBY_CONNECTOR.>", "_WADDLEBY_AGENT.>", "waddleby.v1.sync", "waddleby.v1.infer.*", "waddleby.v1.control.*", "waddleby.v1.preview.*"],
+        ["_WADDLEBY_GATEWAY.*", "_INBOX.>", "waddleby.v1.sync", "waddleby.v1.delta.*", "waddleby.v1.connector.*"],
+    ),
+    "triage": (["_INBOX.>"], ["waddleby.v1.triage"]),
+    "agent": (["_WADDLEBY_LOGIN.*","_INBOX.>", "waddleby.v1.delta.*", "waddleby.v1.result.*"], ["waddleby.v1.plan","_INBOX.>", "_WADDLEBY_AGENT.>", "waddleby.v1.infer.*", "waddleby.v1.control.*"]),
+}
+for key in sorted(ids):
+    permissions["connector_" + key] = (["waddleby.v1.connector." + key, "waddleby.events." + key + ".*"], ["_WADDLEBY_CONNECTOR." + key + ".>"])
+users = []
+for role, (publish, subscribe) in permissions.items():
+    users.append(dict(user=role, password=(private / ("bus_" + role)).read_text().strip(),
+                      permissions=dict(publish=publish, subscribe=subscribe)))
+config = 'port: 4222\nhttp: 8222\njetstream { store_dir: "/data", max_file_store: 512MB }\nauthorization { users: ' + json.dumps(users) + ' }\n'
+path = private / "nats.conf"
+if path.is_symlink():
+    raise SystemExit("Refusing NATS config symlink")
+if not path.exists() or path.read_text() != config:
+    temp = private / ("nats." + secrets.token_hex(8))
+    with temp.open("x") as stream:
+        stream.write(config)
+    temp.chmod(0o444)
+    temp.replace(path)

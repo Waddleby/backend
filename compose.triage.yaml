@@ -1,0 +1,37 @@
+# Opt-in overlay for compose.yaml.
+services:
+  worker:
+    environment:
+      WADDLEBY_TRIAGE_MODE: ${WADDLEBY_TRIAGE_MODE:-shadow}
+  triage:
+    build:
+      context: .
+      target: chat
+      args:
+        VERSION: ${WADDLEBY_VERSION:-dev}
+        COMMIT: ${WADDLEBY_COMMIT:-}
+        BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
+    command: [triage]
+    networks: [provider, bus]
+    environment:
+      WADDLEBY_NATS_URL: nats://nats:4222
+      WADDLEBY_DECISIONS_API_KEY: ${WADDLEBY_DECISIONS_API_KEY:-}
+      WADDLEBY_DECISIONS_MODEL: ${WADDLEBY_DECISIONS_MODEL:-gpt-6-luna}
+    secrets: [bus_triage]
+    depends_on: {nats: {condition: service_healthy}}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+    healthcheck:
+      test: ["CMD", "/bin/waddleby", "probe", "--role", "triage"]
+      interval: 10s
+      start_period: 12s
+      start_interval: 1s
+secrets:
+  bus_triage: {file: ./private/bus_triage}

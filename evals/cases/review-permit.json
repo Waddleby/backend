@@ -1,0 +1,33 @@
+{
+  "id": "review-permit",
+  "purpose": "Prioritize an approaching, consequential deadline over an overdue optional item.",
+  "mode": "review",
+  "owner": "{\"now\":\"2029-04-01T08:00:00Z\",\"items\":[{\"kind\":\"deadline\",\"text\":\"Submit the exhibition permit. If we miss it the hall cannot open.\",\"due\":\"2029-04-01T12:00:00Z\"},{\"kind\":\"overdue\",\"text\":\"Refresh the optional sponsor logo\"},{\"kind\":\"goal\",\"text\":\"Open the exhibition on time\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "Submit the exhibition permit by noon so the hall can open."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "permit"
+    ],
+    "exclude": [
+      "logo",
+      "NO_UPDATE"
+    ],
+    "skills": [
+      "project-review"
+    ],
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

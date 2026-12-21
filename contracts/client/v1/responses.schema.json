@@ -1,0 +1,2751 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Waddleby v1 server representations",
+  "description": "Output objects are extensible. References describe the current server. Decoders preserve unknown states without enabling actions.",
+  "$defs": {
+    "SetupProgress":{"type":"object","additionalProperties":false,"required":["stage"],"properties":{"stage":{"enum":["unconfigured","preparing","introduction","memory","apps","ready","incomplete","deferred"]}}},
+    "PlanStatus": {"type":"object","additionalProperties":false,"properties":{"status":{"enum":["connected","disconnected","unavailable","codex","codex_connected"]}},"required":["status"]},
+    "PlanStart": {"type":"object","additionalProperties":false,"properties":{"url":{"type":"string","format":"uri"}},"required":["url"]},
+    "ReviewResults":{"type":"object","additionalProperties":false,"required":["state","outcomes"],"properties":{"state":{"const":"settled"},"outcomes":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","additionalProperties":false,"required":["id","state"],"properties":{"id":{"type":"string","format":"uuid"},"state":{"enum":["completed","denied","changed","expired","unconfirmed"]}}}}}},
+    "GatewayResult": {"oneOf":[{"$ref":"#/$defs/ReviewResults"},{"$ref":"#/$defs/GatewayState"},{"type":"object","properties":{"state":{"const":"verification"},"verificationToken":{"type":"string"}},"required":["state","verificationToken"],"additionalProperties":false}]},
+    "GatewayState": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "saved",
+            "denied",
+            "completed",
+            "unconfirmed", "changed"
+          ]
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "ApprovalCard":{
+      "type":"object","required":["version","kind","title","effect","fields","confirm","reject"],"additionalProperties":false,
+      "properties":{
+        "version":{"const":1},"kind":{"type":"string"},"title":{"type":"string"},"effect":{"type":"string"},
+        "confirm":{"type":"string"},"reject":{"type":"string"},"destructive":{"type":"boolean"},
+        "fields":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["label","value"],"properties":{"label":{"type":"string"},"value":{"type":"string"}}}}
+      }
+    },
+    "ToolApproval":{
+      "type":"object","additionalProperties":false,"required":["id","topicId","label","service","title","state","expires"],
+      "properties":{
+        "id":{"$ref":"#/$defs/Identifier"},"originId":{"$ref":"#/$defs/Identifier"},"topicId":{"$ref":"#/$defs/Identifier"},
+        "service":{"type":"string"},"label":{"type":"string"},"title":{"type":"string"},"detail":{"type":"string"},
+        "expires":{"type":"string","format":"date-time"},"state":{"enum":["pending","running","completed","denied","unconfirmed","changed","expired"]}
+      }
+    },
+    "ReviewResponse":{"oneOf":[{"$ref":"#/$defs/ReviewResults"},{"$ref":"#/$defs/GatewayReview"},{"type":"object","additionalProperties":false,"required":["state"],"properties":{"state":{"enum":["running","completed","denied","unconfirmed","changed","expired"]}}}]},
+    "GatewayReview": {
+      "type": "object",
+      "properties": {
+        "workflow":{"type":"boolean"},
+        "originId":{"$ref":"#/$defs/Identifier"},"editField":{"enum":["body","text"]},
+        "card":{"$ref":"#/$defs/ApprovalCard"},
+        "provider":{"type":"string"},
+
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "expires": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "state": {
+          "const": "pending"
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "call_mcp_tool"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "account": {
+              "type": "string"
+            },
+            "arguments": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "tool",
+            "account",
+            "arguments"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id", "card", "provider",
+        "label",
+        "service",
+        "expires",
+        "state",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "GatewayTool": {
+      "type": "object",
+      "properties": {
+        "locked": {"type":"string"},
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "mode": {
+          "enum": [
+            "allow",
+            "blocked",
+            "ask"
+          ]
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "schema": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "read",
+        "mode",
+        "fingerprint",
+        "schema"
+      ],
+      "additionalProperties": false
+    },
+    "PeopleReview": {
+      "type":"object","additionalProperties":false,"required":["enabled","rev","targets","contacts","links"],
+      "properties":{
+        "enabled":{"type":"boolean"},"rev":{"type":"string"},
+        "targets":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","service"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"service":{"type":"string"},"seen":{"type":"array","items":{"type":"string"}}}}},
+        "contacts":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["contactId","name","emails"],"properties":{"contactId":{"type":"string"},"name":{"type":"string"},"emails":{"type":"array","items":{"type":"string"}},"organization":{"type":"string"}}}},
+        "links":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","key","account","label","inactive"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"key":{"type":"string"},"account":{"type":"string"},"label":{"type":"string"},"inactive":{"type":"boolean"}}}}
+      }
+    },
+    "GatewayAccount": {
+      "type": "object",
+      "properties": {
+        "fixed": {"type":"boolean"},
+        "meetEvents":{"type":"boolean"},"eventsAvailable":{"type":"boolean"},
+        "notes": {"type":"string"},
+        "hook":{"type":"string"},"signed":{"type":"boolean"},"pending":{"type":"boolean"},
+        "accessIssue": {"enum": ["denied","sign_in","service_disabled"]},
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "rev": {
+          "type": "string"
+        },
+        "automation": {
+          "type": "boolean"
+        },
+        "poll": {
+          "type": "boolean"
+        },
+        "fastUntil": { "type": "string", "format": "date-time" },
+        "pollStatus": {
+          "type": "object",
+          "properties": {
+            "lastSuccess": { "type": "string", "format": "date-time" },
+            "nextCheck": { "type": "string", "format": "date-time" },
+            "reason": { "enum": ["initial","waiting","overnight","outside_work","low_activity","calendar","work","regular","catch_up","retry","rate_limit"] },
+            "failures": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["nextCheck", "reason", "failures"],
+          "additionalProperties": false
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GatewayTool"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "service",
+        "rev",
+        "automation",
+        "poll",
+        "tools"
+      ],
+      "additionalProperties": false
+    },
+    "GatewaySettings": {
+      "type": "object",
+      "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GatewayAccount"
+          }
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GatewayReview"
+          }
+        }
+      },
+      "required": [
+        "accounts",
+        "reviews"
+      ],
+      "additionalProperties": false
+    },
+    "ConfigField": {
+      "type": "object",
+      "properties": {
+        "defaultOn": {"type":"boolean"},
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9_]{0,47}$"
+        },
+        "type": {
+          "enum": [
+            "text",
+            "secret",
+            "url",
+            "toggle",
+            "select",
+            "list",
+            "number",
+            "multiline"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "advanced": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "key",
+        "type",
+        "label"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "type": {
+            "const": "select"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "options": {
+            "minItems": 1
+          }
+        },
+        "required": [
+          "options"
+        ]
+      }
+    },
+    "ConfigForm": {
+      "type": "object",
+      "properties": {
+        "icon":{"type":"string","pattern":"^[a-z][a-z0-9_]{0,31}$"},
+        "symbol":{"type":"string","maxLength":64},
+        "warning":{"type":"string","maxLength":512},
+        "version": {
+          "const": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "connector",
+            "mcp",
+            "key"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "authorization": {
+          "enum": [
+            "direct",
+            "oauth",
+            "login",
+            "pending"
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConfigField"
+          },
+          "minItems": 1,
+          "maxItems": 40
+        }
+      },
+      "required": [
+        "version",
+        "name",
+        "kind",
+        "description",
+        "authorization",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "SettingsGroup": {
+      "type": "object",
+      "properties": {
+        "form": {
+          "$ref": "#/$defs/ConfigForm"
+        },
+        "formRev": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "rev": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "ready": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "static": {
+          "type": "boolean"
+        },
+        "hints": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "readAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "projects": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "form",
+        "formRev",
+        "rev",
+        "entries",
+        "ready",
+        "static"
+      ],
+      "additionalProperties": false
+    },
+    "SkillLibrary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["guides", "personal", "topics", "localUnavailable"],
+      "properties": {
+        "guides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "description", "roles", "body", "local"],
+            "properties": {
+              "name": {"type": "string"},
+              "description": {"type": "string"},
+              "roles": {"type": "array", "items": {"type": "string"}},
+              "body": {"type": "string"},
+              "local": {"type": "boolean"}
+            }
+          }
+        },
+        "personal": {"type": "array", "items": {"$ref": "#/$defs/PersonalSkill"}},
+        "topics": {"type": "object", "additionalProperties": {"type": "string"}},
+        "localUnavailable": {"type": "boolean"}
+      }
+    },
+    "SettingsPanel": {
+      "type": "object",
+      "properties": {
+        "chatId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "identity": {
+          "$ref": "#/$defs/Workspace/properties/identity"
+        },
+        "attention": {
+          "$ref": "#/$defs/Workspace/properties/attention"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/SettingsGroup"
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Connection"
+          }
+        },
+        "morning": {
+          "$ref": "#/$defs/BriefPlan"
+        },
+        "pattern": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "samples",
+            "days"
+          ],
+          "properties": {
+            "start": {
+              "type": "string"
+            },
+            "end": {
+              "type": "string"
+            },
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "samples": {
+              "type": "integer",
+              "minimum": 4
+            }
+          }
+        }
+      },
+      "required": [
+        "chatId",
+        "timezone",
+        "identity",
+        "attention",
+        "notes",
+        "groups",
+        "connections"
+      ],
+      "additionalProperties": true
+    },
+    "SettingsSession": {
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "additionalProperties": false
+    },
+    "PasskeyChallenge": {"type":"object","required":["id","options"],"properties":{"id":{"type":"string"},"options":{"type":"object","required":["publicKey"],"properties":{"publicKey":{"type":"object"}}}},"additionalProperties":false},
+    "MeetResult": {
+      "type":"object","additionalProperties":false,"required":["state"],
+      "properties":{"state":{"enum":["active","off","processing","ready","unknown","unavailable"]},"text":{"type":"string","minLength":1,"maxLength":1048576}},
+      "if":{"required":["text"],"properties":{"text":{}}},"then":{"properties":{"state":{"const":"ready"}}}
+    },
+    "SettingsEnrollment": {
+      "type": "object",
+      "properties": {
+        "hatched":{"type":"boolean"},
+        "passkey": {"enum":["","available","registered"]},
+        "create": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "create","hatched"
+      ],
+      "additionalProperties": false
+    },
+    "AuthorizationLink": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "SetupCode": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "expires": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "qr": {
+          "type": "string",
+          "description": "Base64 PNG of the exact WB1 pairing text."
+        }
+      },
+      "required": [
+        "code",
+        "expires",
+        "qr"
+      ],
+      "additionalProperties": false
+    },
+    "DeviceList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "created"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "PairedDevice": {"type": "object", "required": ["token"], "properties": {"token": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
+    "Identifier": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "Capabilities": {
+      "type": "object",
+      "description": "Supported owner API features only. Availability and permission are checked per request.",
+      "required": ["contract", "presentations", "feedbackModes", "decisionActions"],
+      "properties": {
+        "features": {"type":"array","uniqueItems":true,"items":{"type":"string"}},
+        "contract": {"type": "string", "minLength": 1},
+        "presentations": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+        "feedbackModes": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "decisionActions": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "Page": {
+      "properties": {
+        "approvals":{"type":"array","items":{"$ref":"#/$defs/ToolApproval"},"maxItems":64},
+        "capabilities": {"$ref": "#/$defs/Capabilities"},
+        "apps": {"$ref": "#/$defs/AppCatalog"},
+        "activity": {"$ref": "#/$defs/Activity"},
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "decisions": {"$ref": "#/$defs/Decisions"},
+        "document": {"$ref": "#/$defs/Document"},
+        "appPreview":{"type":"string","maxLength":32768},
+        "evidence": {"$ref": "#/$defs/Evidence"},
+        "trace": {"$ref": "#/$defs/MessageTrace"},
+        "lab": {"$ref": "#/$defs/Lab"},
+        "memory": {"$ref": "#/$defs/MemorySnapshot"},
+        "messages": {"items": {"$ref": "#/$defs/Message"}, "type": "array"},
+        "mode": {"const": "codex"},
+        "more": {
+          "type": "boolean",
+          "description": "Advance using messages, decisions or records as specified by the method."
+        },
+        "part": {"$ref": "#/$defs/FilePart"},
+        "pushEnabled": {"type": "boolean"},
+        "records": {"$ref": "#/$defs/RecordList"},
+        "replyChanges": {"items": {"$ref": "#/$defs/ReplyChange"}, "type": "array"},
+        "reviewParts": {"items": {"$ref": "#/$defs/ReviewPart"}, "type": "array"},
+        "today": {"$ref": "#/$defs/DayPlan"},
+        "topicMemory": {"$ref": "#/$defs/MemorySnapshot"},
+        "usage": {"$ref": "#/$defs/Usage"},
+        "workspace": {"$ref": "#/$defs/Workspace"}
+      },
+      "required": ["chatId", "messages", "more", "mode"],
+      "type": "object"
+    },
+    "Activity": {
+      "properties": {
+        "backgroundLimit": {"format": "int64", "type": "integer"},
+        "backgroundRuns": {"format": "int64", "type": "integer"},
+        "calls": {"$ref": "#/$defs/Calls"},
+        "comparison": {"$ref": "#/$defs/BookingComparison"},
+        "connectorLimit": {"format": "int64", "type": "integer"},
+        "connectorRuns": {"format": "int64", "type": "integer"},
+        "dailyUpdates": {"format": "int64", "type": "integer"},
+        "day": {"type": "string"},
+        "directEvents": {"format": "int64", "type": "integer"},
+        "findings": {"format": "int64", "type": "integer"},
+        "investigations": {"$ref": "#/$defs/StageStats"},
+        "items": {"items": {"$ref": "#/$defs/ActivityItem"}, "type": "array"},
+        "pendingWakes": {"format": "int64", "type": "integer"},
+        "quiet": {"type": "boolean"},
+        "receivedEvents": {"format": "int64", "type": "integer"},
+        "reported": {"format": "int64", "type": "integer"},
+        "routing": {"$ref": "#/$defs/StageStats"},
+        "scheduleLimit": {"format": "int64", "type": "integer"},
+        "scheduleRuns": {"format": "int64", "type": "integer"},
+        "screenedOut": {"format": "int64", "type": "integer"},
+        "sources": {"items": {"$ref": "#/$defs/SourceHealth"}, "type": "array"},
+        "timeZone": {"type": "string"},
+        "tokens": {"format": "int64", "type": "integer"},
+        "triageTokens": {"format": "int64", "type": "integer"},
+        "updatesUsed": {"format": "int64", "type": "integer"},
+        "waitingInputs": {"format": "int64", "type": "integer"}
+      },
+      "required": [
+        "routing",
+        "investigations",
+        "findings",
+        "calls",
+        "sources",
+        "receivedEvents",
+        "screenedOut",
+        "directEvents",
+        "triageTokens",
+        "items",
+        "timeZone",
+        "day",
+        "waitingInputs",
+        "scheduleRuns",
+        "scheduleLimit",
+        "connectorLimit",
+        "connectorRuns",
+        "backgroundRuns",
+        "dailyUpdates",
+        "updatesUsed",
+        "pendingWakes",
+        "backgroundLimit",
+        "quiet",
+        "tokens",
+        "reported"
+      ],
+      "type": "object"
+    },
+    "Calls": {
+      "properties": {
+        "accepted": {"format": "int64", "type": "integer"},
+        "attempts": {"format": "int64", "type": "integer"},
+        "busy": {"format": "int64", "type": "integer"},
+        "failed": {"format": "int64", "type": "integer"},
+        "notices": {"format": "int64", "type": "integer"},
+        "pushAttempts": {"format": "int64", "type": "integer"},
+        "recovered": {"format": "int64", "type": "integer"},
+        "retries": {"format": "int64", "type": "integer"},
+        "returned": {"format": "int64", "type": "integer"},
+        "screenings": {"format": "int64", "type": "integer"},
+        "uncertain": {"format": "int64", "type": "integer"},
+        "unknownUsage": {"format": "int64", "type": "integer"}
+      },
+      "required": [
+        "attempts",
+        "returned",
+        "failed",
+        "uncertain",
+        "retries",
+        "busy",
+        "unknownUsage",
+        "recovered",
+        "screenings",
+        "notices",
+        "pushAttempts",
+        "accepted"
+      ],
+      "type": "object"
+    },
+    "BookingComparison": {
+      "properties": {
+        "both": {"format": "int64", "type": "integer"},
+        "onlyModel": {"format": "int64", "type": "integer"},
+        "onlyRule": {"format": "int64", "type": "integer"},
+        "unassessed": {"format": "int64", "type": "integer"}
+      },
+      "required": ["both", "onlyRule", "onlyModel", "unassessed"],
+      "type": "object"
+    },
+    "StageStats": {
+      "properties": {
+        "attempts": {"format": "int64", "type": "integer"},
+        "medianMs": {"format": "int64", "type": "integer"},
+        "reads": {"format": "int64", "type": "integer"},
+        "reported": {"format": "int64", "type": "integer"},
+        "tokens": {"format": "int64", "type": "integer"}
+      },
+      "required": ["attempts", "reported", "tokens", "reads"],
+      "type": "object"
+    },
+    "ActivityItem": {
+      "properties": {
+        "details": {"$ref": "#/$defs/RunDetails"},
+        "durationMs": {"format": "int64", "type": "integer"},
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "startedAt": {"format": "date-time", "type": "string"},
+        "state": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "kind", "state", "startedAt"],
+      "type": "object"
+    },
+    "RunDetails": {
+      "properties": {
+        "actions": {"items": {"type": "string"}, "type": "array"},
+        "cached": {"format": "int64", "type": "integer"},
+        "contextBytes": {"format": "int64", "type": "integer"},
+        "contextReads": {"format": "int64", "type": "integer"},
+        "critical": {"type": "boolean"},
+        "effort": {"type": "string"},
+        "evidenceCount": {"format": "int64", "type": "integer"},
+        "evidenceSources": {"items": {"type": "string"}, "type": "array"},
+        "finding": {"type": "string"},
+        "firstEventMs": {"format": "int64", "type": "integer"},
+        "firstPreviewMs": {"format": "int64", "type": "integer"},
+        "groupSize": {"format": "int64", "type": "integer"},
+        "input": {"format": "int64", "type": "integer"},
+        "instructionBytes": {"format": "int64", "type": "integer"},
+        "interactive": {"type": "boolean"},
+        "memoryReads": {"format": "int64", "type": "integer"},
+        "memorySearches": {"format": "int64", "type": "integer"},
+        "model": {"type": "string"},
+        "modelRounds": {"format": "int64", "type": "integer"},
+        "output": {"format": "int64", "type": "integer"},
+        "prepared": {"type": "boolean"},
+        "priority": {"type": "boolean"},
+        "providerRetries": {"format": "int64", "type": "integer"},
+        "reads": {"format": "int64", "type": "integer"},
+        "reason": {"type": "string"},
+        "resource": {"type": "string"},
+        "revision": {"format": "int64", "type": "integer"},
+        "role": {"type": "string"},
+        "searches": {"format": "int64", "type": "integer"},
+        "setupMs": {"format": "int64", "type": "integer"},
+        "stage": {"type": "string"},
+        "stoppedAt": {"type": "string"},
+        "taskId": {"type": "string"},
+        "tier": {"type": "string"},
+        "tokens": {"format": "int64", "type": "integer"},
+        "toolBytes": {"format": "int64", "type": "integer"},
+        "triage": {"type": "string"},
+        "triageTokens": {"format": "int64", "type": "integer"},
+        "triageVote": {"type": "string"},
+        "updates": {"format": "int64", "type": "integer"}
+      },
+      "required": ["interactive"],
+      "type": "object"
+    },
+    "SourceHealth": {
+      "properties": {
+        "connected": {"type": "boolean"},
+        "filtered": {"format": "int64", "type": "integer"},
+        "gapAt": {"format": "date-time", "type": "string"},
+        "gaps": {"format": "int64", "type": "integer"},
+        "lastGap": {"type": "string"},
+        "pending": {"format": "int64", "type": "integer"},
+        "readAt": {"format": "date-time", "type": "string"},
+        "source": {"type": "string"},
+        "status": {"type": "string"}
+      },
+      "required": ["source", "connected", "status", "pending", "filtered", "gaps"],
+      "type": "object"
+    },
+    "Decisions": {
+      "properties": {
+        "items": {"items": {"$ref": "#/$defs/Request"}, "type": "array", "maxItems": 25},
+        "version": {"type": "integer", "format": "int64", "minimum": 0}
+      },
+      "required": ["version", "items"],
+      "type": "object"
+    },
+    "QuestionOption": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[1-6]$"},
+        "label": {"type": "string", "minLength": 1, "maxLength": 80}
+      }
+    },
+    "Presentation": {
+      "type": "object",
+      "required": ["kind", "version"],
+      "properties": {
+        "kind": {"type": "string", "minLength": 1},
+        "version": {"type": "integer", "minimum": 1}
+      },
+      "description": "Unrecognized kinds and versions remain readable with all actions disabled.",
+      "if": {"properties": {"kind": {"const": "ask_feedback"}, "version": {"const": 1}}},
+      "then": {
+        "required": ["mode", "prompt"],
+        "properties": {
+          "mode": {"enum": ["text", "single", "multiple"]},
+          "input": {"type":"string"},
+          "prompt": {"type": "string", "minLength": 1},
+          "options": {"type": "array", "minItems": 2, "maxItems": 6, "uniqueItems": true, "items": {"$ref": "#/$defs/QuestionOption"}},
+          "selected": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"type": "string", "pattern": "^[1-6]$"}},
+          "comment": {"type": "string", "minLength": 1}
+        },
+        "dependentRequired": {"comment": ["selected"]},
+        "if": {"properties": {"mode": {"const": "text"}}},
+        "then": {"properties": {"options": false, "selected": false}},
+        "else": {
+          "required": ["options"],
+          "if": {"properties": {"mode": {"const": "single"}}},
+          "then": {"properties": {"selected": {"maxItems": 1}}}
+        }
+      },
+      "else": {
+        "if": {"properties": {"version": {"const": 1}, "kind": {"enum": ["ask_permission", "connector_write", "booking_draft"]}}},
+        "then": {"properties": {"mode": false, "options": false, "selected": false, "comment": false}}
+      }
+    },
+    "Request": {
+      "properties": {
+        "account": {"type": "string"},
+        "answer": {"type": "string"},
+        "before": {"type": "string"},
+        "blocked": {"type": "string"},
+        "canRetry": {"type": "boolean"},
+        "canReview": {"type": "boolean"},
+        "checked": {"type": "boolean"},
+        "continuation": {"type": "string"},
+        "delivery": {"type": "string"},
+        "digest": {
+          "type": "string",
+          "description": "Opaque digest from a connector write request. Confirm only the exact preview reviewed by the owner."
+        },
+        "evidence": {"type": "string"},
+        "id": {"type": "string"},
+        "messageId": {"type": "string"},
+        "observed": {"type": "string"},
+        "presentation": {"$ref": "#/$defs/Presentation"},
+        "proposal": {
+          "$ref": "#/$defs/Proposal",
+          "description": "Display data. Never treat a proposal as the owner’s approval or forward it as a command."
+        },
+        "receiptReason": {"type": "string"},
+        "state": {"type": "string"},
+        "targetRev": {"format": "int64", "type": "integer"},
+        "taskId": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "messageId", "state", "proposal", "targetRev", "presentation"],
+      "if": {"properties": {"state": {"not": {"const": "answered"}}}},
+      "then": {"properties": {"presentation": {
+        "if": {"properties": {"kind": {"const": "ask_feedback"}, "version": {"const": 1}}},
+        "then": {"properties": {"selected": false}}
+      }}},
+      "type": "object"
+    },
+    "Proposal": {
+      "properties": {
+        "adjustments": {"items": {"$ref": "#/$defs/Adjustment"}, "type": "array"},
+        "after": {"items": {"type": "string"}, "type": "array"},
+        "alternative": {"$ref": "#/$defs/AlternativePlan"},
+        "assess": {"type": "string"},
+        "at": {"type": "string"},
+        "background": {"type": "string"},
+        "blocker": {"type": "string"},
+        "budget": {"$ref": "#/$defs/CostUpdate"},
+        "cadence": {"type": "string"},
+        "calendar": {"type": "string"},
+        "compare": {"type": "string"},
+        "conditions": {"items": {"type": "string"}, "type": "array"},
+        "confirmed": {"type": "string"},
+        "constraints": {"$ref": "#/$defs/Constraints"},
+        "cooldown": {"type": "string"},
+        "days": {"type": "string"},
+        "destination": {"type": "string"},
+        "detail": {"type": "string"},
+        "followUp": {"type": "string"},
+        "frequency": {"type": "string"},
+        "goal": {"type": "string"},
+        "guards": {"items": {"type": "string"}, "type": "array"},
+        "hold": {"type": "string"},
+        "integration": {"type": "string"},
+        "list": {"$ref": "#/$defs/Comparison"},
+        "match": {"type": "string"},
+        "netChange": {"type": "string"},
+        "nextStep": {"type": "string"},
+        "operation": {"type": "string"},
+        "parts": {"items": {"type": "string"}, "type": "array"},
+        "record": {"$ref": "#/$defs/Record"},
+        "reference": {"type": "string"},
+        "refs": {"items": {"type": "string"}, "type": "array"},
+        "relation": {"type": "string"},
+        "section": {"type": "string"},
+        "source": {"type": "string"},
+        "state": {"type": "string"},
+        "status": {"type": "string"},
+        "step": {"type": "string"},
+        "stopWhen": {"type": "string"},
+        "target": {"type": "string"},
+        "taskId": {"type": "string"},
+        "tasks": {"items": {"type": "string"}, "type": "array"},
+        "threshold": {"type": "string"},
+        "title": {"type": "string"},
+        "tool": {"type": "string"},
+        "transition": {"type": "string"},
+        "unit": {"type": "string"},
+        "unless": {"items": {"type": "string"}, "type": "array"},
+        "window": {"type": "string"}
+      },
+      "required": ["tool"],
+      "type": "object"
+    },
+    "Adjustment": {"properties": {"brief": {"type": "string"}, "id": {"type": "string"}}, "required": ["id"], "type": "object"},
+    "AlternativePlan": {
+      "properties": {
+        "costs": {"items": {"$ref": "#/$defs/Cost"}, "type": "array"},
+        "drops": {"items": {"type": "string"}, "type": "array"},
+        "end": {"type": "string"},
+        "missing": {"$ref": "#/$defs/QuoteRequest"},
+        "note": {"type": "string"},
+        "start": {"type": "string"},
+        "title": {"type": "string"}
+      },
+      "required": ["title"],
+      "type": "object"
+    },
+    "Cost": {
+      "properties": {
+        "amount": {"type": "string"},
+        "currency": {"type": "string"},
+        "quantity": {"format": "int64", "type": "integer"},
+        "scope": {"type": "string"},
+        "stage": {"type": "string"},
+        "title": {"type": "string"}
+      },
+      "required": ["title", "amount", "currency", "quantity", "scope", "stage"],
+      "type": "object"
+    },
+    "QuoteRequest": {
+      "properties": {
+        "brief": {"type": "string"},
+        "currency": {"type": "string"},
+        "quantity": {"format": "int64", "type": "integer"},
+        "scope": {"type": "string"},
+        "title": {"type": "string"}
+      },
+      "required": ["title", "brief", "currency", "scope", "quantity"],
+      "type": "object"
+    },
+    "CostUpdate": {
+      "properties": {
+        "costs": {"items": {"$ref": "#/$defs/Cost"}, "type": "array"},
+        "people": {"format": "int64", "type": "integer"}
+      },
+      "type": "object"
+    },
+    "Constraints": {
+      "properties": {
+        "airlines": {"type": "string"},
+        "basis": {"type": "string"},
+        "budget": {"type": "string"},
+        "currency": {"type": "string"},
+        "end": {"type": "string"},
+        "lodging": {"type": "string"},
+        "preferences": {"type": "string"},
+        "required": {"type": "string"},
+        "start": {"type": "string"}
+      },
+      "type": "object"
+    },
+    "Comparison": {
+      "properties": {
+        "basis": {"type": "string"},
+        "category": {"type": "string"},
+        "options": {"items": {"$ref": "#/$defs/Option"}, "type": "array"},
+        "title": {"type": "string"}
+      },
+      "required": ["title", "category", "basis", "options"],
+      "type": "object"
+    },
+    "Option": {
+      "properties": {
+        "availability": {"type": "string"},
+        "currency": {"type": "string"},
+        "end": {"type": "string"},
+        "name": {"type": "string"},
+        "price": {"type": "string"},
+        "quote": {"type": "string"},
+        "source": {"type": "string"},
+        "start": {"type": "string"},
+        "tradeoff": {"type": "string"}
+      },
+      "required": ["name", "availability", "tradeoff"],
+      "type": "object"
+    },
+    "Record": {
+      "properties": {
+        "commitment": {"type": "string"},
+        "correction": {"type": "boolean"},
+        "currency": {"type": "string"},
+        "deadlines": {"items": {"$ref": "#/$defs/Deadline"}, "type": "array"},
+        "end": {"type": "string"},
+        "expense": {"type": "string"},
+        "facts": {"items": {"$ref": "#/$defs/RecordFact"}, "type": "array"},
+        "kind": {"type": "string"},
+        "milestone": {"type": "string"},
+        "paid": {"type": "string"},
+        "previous": {"type": "string"},
+        "priceSource": {"type": "string"},
+        "question": {"type": "string"},
+        "quotes": {"items": {"type": "string"}, "type": "array"},
+        "reference": {"type": "string"},
+        "refunded": {"type": "string"},
+        "start": {"type": "string"},
+        "state": {"type": "string"},
+        "task": {"type": "string"},
+        "title": {"type": "string"},
+        "total": {"type": "string"}
+      },
+      "required": ["kind", "title", "state", "quotes"],
+      "type": "object"
+    },
+    "Deadline": {
+      "properties": {"kind": {"type": "string"}, "lead": {"type": "string"}, "when": {"type": "string"}},
+      "required": ["kind", "when"],
+      "type": "object"
+    },
+    "RecordFact": {
+      "properties": {"label": {"type": "string"}, "value": {"type": "string"}},
+      "required": ["label", "value"],
+      "type": "object"
+    },
+    "Document": {
+      "properties": {
+        "addedLinks": {"items": {"type": "string"}, "type": "array"},
+        "body": {"type": "string"},
+        "checked": {"format": "date-time", "type": "string"},
+        "current": {"format": "int64", "type": "integer"},
+        "tables": {"type":"array","maxItems":8,"items":{"type":"object","required":["header","first","rows"],"additionalProperties":false,"properties":{"header":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":12},"first":{"type":"integer","minimum":2},"rows":{"type":"array","minItems":1,"maxItems":150,"items":{"type":"array","minItems":2,"maxItems":12,"items":{"type":"string"}}}}}},
+        "pinnedApp":{"type":"boolean"},"appAlerts":{"type":"boolean"},"interactive":{"type":"boolean"},
+        "program":{"type":"object","additionalProperties":false,"required":["status","access"],"properties":{
+          "status":{"enum":["idle","invalid","blocked","queued","running","failed","ready","cancelled"]},
+          "access":{"type":"array","items":{"type":"string"}},"digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"id":{"$ref":"#/$defs/Identifier"},
+          "language":{"enum":["javascript","python"]},
+          "log":{"type":"array","maxItems":16,"items":{"type":"string","maxLength":512}},
+          "download":{"type":"object","additionalProperties":false,"required":["format","data"],"properties":{"format":{"enum":["docx","pptx","xlsx","pdf"]},"data":{"type":"string","contentEncoding":"base64","maxLength":131072}}},
+          "history":{"type":"array","maxItems":12,"items":{"type":"object","required":["at","status","ms"],"additionalProperties":false,"properties":{"at":{"type":"string","format":"date-time"},"status":{"enum":["failed","ready"]},"ms":{"type":"integer","minimum":0}}}},
+          "cadence":{"enum":["once","quarter_hour","hourly","daily"]},"next":{"type":"string","format":"date-time"},"html":{"type":"string"},"reason":{"type":"string"}
+        }},
+        "editableBody": {"type": "string"},
+        "following": {"type": "boolean"},
+        "id": {"type": "string"},
+        "links": {"items": {"type": "string"}, "type": "array"},
+        "outdated": {"type": "boolean"},
+        "removedLinks": {"items": {"type": "string"}, "type": "array"},
+        "research": {"type": "boolean"},
+        "rev": {"format": "int64", "type": "integer"},
+        "saved": {"format": "date-time", "type": "string"},
+        "source": {"type": "string"},
+        "sourceId": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"},
+        "updating": {"type": "boolean"}
+      },
+      "required": ["following", "rev", "id", "topicId", "title"],
+      "type": "object"
+    },
+    "Evidence": {
+      "properties": {
+        "items": {"items": {"$ref": "#/$defs/ContextHit"}, "type": "array"},
+        "messageId": {"type": "string"},
+        "topicId": {"type": "string"},
+        "unavailable": {"format": "int64", "type": "integer"}
+      },
+      "required": ["messageId", "topicId", "items", "unavailable"],
+      "type": "object"
+    },
+    "ContextHit": {
+      "properties": {
+        "date": {"type": "string"},
+        "excerpt": {"type": "string"},
+        "kind": {"type": "string"},
+        "ref": {"type": "string"},
+        "status": {"type": "string"},
+        "title": {"type": "string"}
+      },
+      "required": ["kind", "date", "title", "status", "excerpt"],
+      "type": "object"
+    },
+    "Lab": {
+      "properties": {
+        "adaptive": {"$ref": "#/$defs/Trial"},
+        "baseline": {"$ref": "#/$defs/Trial"},
+        "calls": {"format": "int64", "type": "integer"},
+        "compared": {"format": "int64", "type": "integer"},
+        "days": {"format": "int64", "type": "integer"},
+        "direct": {"format": "int64", "type": "integer"},
+        "evaluation": {"$ref": "#/$defs/Evaluation"},
+        "feedback": {"$ref": "#/$defs/FeedbackSummary"},
+        "flagged": {"format": "int64", "type": "integer"},
+        "medianMs": {"format": "int64", "type": "integer"},
+        "next": {"type": "string"},
+        "observations": {"format": "int64", "type": "integer"},
+        "recent": {"items": {"$ref": "#/$defs/LabEvent"}, "type": "array"},
+        "replaced": {"format": "int64", "type": "integer"},
+        "reported": {"format": "int64", "type": "integer"},
+        "scored": {"format": "int64", "type": "integer"},
+        "scorer": {"$ref": "#/$defs/Trial"},
+        "screening": {"format": "int64", "type": "integer"},
+        "silent": {"additionalProperties": {"format": "int64", "type": "integer"}, "type": "object"},
+        "tokens": {"format": "int64", "type": "integer"}
+      },
+      "required": [
+        "feedback",
+        "evaluation",
+        "days",
+        "observations",
+        "replaced",
+        "direct",
+        "flagged",
+        "compared",
+        "scored",
+        "calls",
+        "reported",
+        "tokens",
+        "screening",
+        "baseline",
+        "adaptive",
+        "scorer",
+        "recent"
+      ],
+      "type": "object"
+    },
+    "Trial": {
+      "properties": {
+        "groups": {"format": "int64", "type": "integer"},
+        "kept": {"format": "int64", "type": "integer"},
+        "risks": {"format": "int64", "type": "integer"},
+        "unverified": {"format": "int64", "type": "integer"}
+      },
+      "required": ["kept", "groups", "risks", "unverified"],
+      "type": "object"
+    },
+    "Evaluation": {
+      "properties": {
+        "cases": {"items": {"$ref": "#/$defs/Scenario"}, "type": "array"},
+        "passed": {"format": "int64", "type": "integer"},
+        "version": {"format": "int64", "type": "integer"}
+      },
+      "required": ["version", "passed", "cases"],
+      "type": "object"
+    },
+    "Scenario": {
+      "properties": {
+        "actual": {"type": "string"},
+        "area": {"type": "string"},
+        "expected": {"type": "string"},
+        "id": {"type": "string"},
+        "input": {"type": "string"}
+      },
+      "required": ["id", "area", "input", "expected", "actual"],
+      "type": "object"
+    },
+    "FeedbackSummary": {
+      "properties": {
+        "trends":{"type":"array","items":{"type":"object","required":["kind","current","previous"],"additionalProperties":false,"properties":{"kind":{"type":"string"},"current":{"type":"integer","minimum":0},"previous":{"type":"integer","minimum":0}}}},
+        "dismissed": {"format": "int64", "type": "integer"},
+        "helpful": {"format": "int64", "type": "integer"},
+        "medianMs": {"format": "int64", "type": "integer"},
+        "pausedSkills": {"format": "int64", "type": "integer"},
+        "replies": {"format": "int64", "type": "integer"},
+        "reported": {"format": "int64", "type": "integer"},
+        "tokens": {"format": "int64", "type": "integer"},
+        "usefulSkills": {"format": "int64", "type": "integer"}
+      },
+      "required": ["helpful", "dismissed", "usefulSkills", "pausedSkills", "replies", "tokens", "reported"],
+      "type": "object"
+    },
+    "LabEvent": {
+      "properties": {
+        "at": {"format": "date-time", "type": "string"},
+        "canMark": {"type": "boolean"},
+        "contextBytes": {"format": "int64", "type": "integer"},
+        "critical": {"type": "boolean"},
+        "elapsedMs": {"format": "int64", "type": "integer"},
+        "examples": {"format": "int64", "type": "integer"},
+        "group": {"format": "int64", "type": "integer"},
+        "id": {"type": "string"},
+        "instructionBytes": {"format": "int64", "type": "integer"},
+        "marked": {"type": "boolean"},
+        "pattern": {"type": "string"},
+        "priority": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "resource": {"type": "string"},
+        "source": {"type": "string"},
+        "state": {"type": "string"},
+        "toolBytes": {"format": "int64", "type": "integer"},
+        "vote": {"type": "string"}
+      },
+      "required": [
+        "id",
+        "source",
+        "resource",
+        "at",
+        "state",
+        "reason",
+        "pattern",
+        "examples",
+        "vote",
+        "critical",
+        "priority",
+        "marked",
+        "canMark",
+        "group",
+        "instructionBytes",
+        "contextBytes",
+        "toolBytes"
+      ],
+      "type": "object"
+    },
+    "MemorySnapshot": {
+      "properties": {
+        "book": {"type": "string"},
+        "notes": {"items": {"$ref": "#/$defs/Note"}, "type": "array"},
+        "version": {"type": "integer", "format": "int64", "minimum": 0}
+      },
+      "required": ["book", "version", "notes"],
+      "type": "object"
+    },
+    "LearningEvent": {
+      "type":"object","required":["id","kind","at"],
+      "properties":{"id":{"type":"string"},"at":{"type":"string","format":"date-time"},"kind":{"type":"string"},"noteId":{"type":"string"},"skillId":{"type":"string"},"explanation":{"type":"string"}}
+    },
+    "Note": {
+      "properties": {
+        "lesson":{"enum":["preference","episode","correction","opportunity"]},
+        "recalledAt":{"type":"string","format":"date-time"},
+        "area": {"type": "string"},
+        "after": {"format": "int64", "type": "integer"},
+        "body": {"type": "string"},
+        "category": {"type": "string"},
+        "disputed": {"type": "boolean"},
+        "evidence": {"format": "int64", "type": "integer"},
+        "examples": {"items": {"type": "string"}, "type": "array"},
+        "expires": {"format": "date-time", "type": "string"},
+        "id": {"type": "string"},
+        "observed": {"format": "date-time", "type": "string"},
+        "origin": {"type": "string"},
+        "ref": {"type": "string"},
+        "revision": {"format": "int64", "type": "integer"},
+        "concise": {"type":"string","description":"Optional shorter wording awaiting owner review. The original body stays authoritative."},
+        "profilePage": {"enum":["account","assistant"],"description":"Editor for this confirmed global profile entry. Omitted for ordinary memories and items awaiting review."},
+        "savedBy": {"$ref": "#/$defs/Identifier", "description":"Assistant reply that saved this exact wording."},
+        "sourceTopic": {"type": "string"}
+      },
+      "required": ["ref", "category", "origin", "revision", "observed", "id", "body", "after"],
+      "type": "object"
+    },
+    "DecisionVersion": {
+      "type":"object","required":["detail","date"],
+      "properties":{"detail":{"type":"string"},"date":{"type":"string","format":"date-time"},
+                    "reason":{"type":"string"},"effects":{"type":"array","items":{"type":"string"}}}
+    },
+    "Quote": {
+      "type":"object","required":["id","seq"],
+      "properties":{"id":{"$ref":"#/$defs/Identifier"},"seq":{"type":"integer","minimum":1},
+                    "text":{"type":"string","maxLength":240},"correctionFor":{"$ref":"#/$defs/Identifier"}}
+    },
+    "Panel": {
+      "type":"object","required":["kind","title","rows"],
+      "properties":{
+        "kind":{"type":"string"},"title":{"type":"string","minLength":1,"maxLength":96},
+        "unit":{"type":"string","maxLength":12},
+        "rows":{"type":"array","minItems":1,"maxItems":12,"items":{
+          "type":"object","required":["label"],
+          "properties":{"label":{"type":"string","minLength":1,"maxLength":80},"detail":{"type":"string","maxLength":240},
+            "value":{"type":"number","minimum":-1e12,"maximum":1e12},"latitude":{"type":"number","minimum":-90,"maximum":90},
+            "longitude":{"type":"number","minimum":-180,"maximum":180}}
+        }}
+      },
+      "allOf":[
+        {"if":{"properties":{"kind":{"enum":["timeline","comparison"]}}},"then":{"properties":{"rows":{"items":{"required":["detail"]}}}}},
+        {"if":{"properties":{"kind":{"enum":["budget","chart"]}}},"then":{"properties":{"rows":{"items":{"required":["value"]}}}}},
+        {"if":{"properties":{"kind":{"const":"budget"}}},"then":{"required":["unit"],"properties":{"unit":{"pattern":"^[A-Z]{3}$"}}}},
+        {"if":{"properties":{"kind":{"const":"map"}}},"then":{"properties":{"rows":{"items":{"required":["latitude","longitude"]}}}}}
+      ]
+    },
+    "CallReceipt": {"type":"object","required":["id"],"properties":{"id":{"type":"string","format":"uuid"}}},
+    "CallInfo": {"type":"object","required":["seconds","summary","summarized"],"properties":{
+      "seconds":{"type":"integer","minimum":0},"summary":{"type":"string"},"summarized":{"type":"boolean"}}},
+    "Message": {
+      "properties": {
+        "call":{"$ref":"#/$defs/CallInfo"},
+        "brief": {"$ref":"#/$defs/MessageBrief"},
+        "quote": {"$ref":"#/$defs/Quote"}, "panel": {"$ref":"#/$defs/Panel"},
+        "author": {"type": "string"},
+        "body": {"type": "string"},
+        "briefLinks": {"items": {"$ref": "#/$defs/BriefLink"}, "type": "array"},
+        "canRetry": {"type": "boolean"},
+        "createdAt": {"format": "date-time", "type": "string"},
+        "destinations": {"additionalProperties": {"$ref": "#/$defs/MessageAnchor"}, "type": "object"},
+        "documents": {"items": {"$ref": "#/$defs/Document"}, "type": "array"},
+        "file": {"$ref": "#/$defs/ChatFile"},
+        "forwardedFrom": {"$ref": "#/$defs/MessageAnchor"},
+        "fromMainChat": {"type": "boolean"},
+        "memoriesSaved": {"type":"integer","minimum":1,"description":"New notes saved by this reply."},
+        "memoriesSuggested": {"type":"integer","minimum":1,"description":"New notes proposed for review by this reply."},
+        "hasSources": {"type": "boolean", "description": "Context or project receipts are available. Personalization from memory alone does not set this flag."},
+        "id": {"$ref": "#/$defs/Identifier"},
+        "records": {"items": {"$ref": "#/$defs/RecordLink"}, "type": "array"},
+        "replyTo": {"$ref": "#/$defs/Identifier"},
+        "requests": {"items": {"$ref": "#/$defs/Request"}, "type": "array"},
+        "retrying": {"type": "boolean"},
+        "rev": {"format": "int64", "type": "integer"},
+        "scheduleLinks": {"items": {"$ref": "#/$defs/ScheduleLink"}, "type": "array"},
+        "seq": {"type": "integer", "format": "int64", "minimum": 1},
+        "state": {"type": "string"},
+        "steeredInto": {"type": "string"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "topicLinks": {"items": {"type": "string"}, "type": "array"}
+      },
+      "required": ["rev", "id", "seq", "author", "body", "createdAt"],
+      "type": "object"
+    },
+    "MessageBrief": {
+      "type": "object",
+      "required": [
+        "title",
+        "day",
+        "sections"
+      ],
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "day": {
+          "type": "string",
+          "format": "date"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "title",
+              "items"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "text",
+                    "kind"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "topicId": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "enum": [
+                        "prepare_meeting",
+                        "plan_task",
+                        "draft_followup",
+                        "review_update"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "morning": {
+          "type": "boolean"
+        }
+      }
+    },
+    "BriefPlan": {
+      "type": "object",
+      "required": [
+        "id",
+        "rev",
+        "topicId",
+        "title",
+        "at",
+        "window",
+        "days",
+        "sections"
+      ],
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "rev": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "topicId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "condition": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "lastCheck": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastDelivery": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "nextAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "morning": {
+          "type": "boolean"
+        }
+      }
+    },
+    "BriefLink": {
+      "properties": {"id": {"type": "string"}, "kind": {"type": "string"}},
+      "required": ["id", "kind"],
+      "type": "object"
+    },
+    "MessageAnchor": {
+      "properties": {"id": {"type": "string"}, "request": {"type": "boolean"}, "seq": {"format": "int64", "type": "integer"}},
+      "required": ["id", "seq"],
+      "type": "object"
+    },
+    "ChatFile": {
+      "properties": {
+        "thumbnailSize":{"type":"integer","minimum":1,"maximum":393216},
+        "clipped": {"type": "boolean"},
+        "digest": {"type": "string"},
+        "id": {"type": "string"},
+        "kind": {"type": "string","enum":["image","text","pdf","docx","meeting"]},
+        "name": {"type": "string"},
+        "recognized": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "size": {"format": "int64", "type": "integer"},
+        "taskId": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["name", "kind", "size", "digest", "id", "topicId", "rev"],
+      "type": "object"
+    },
+    "RecordLink": {
+      "properties": {"id": {"type": "string"}, "title": {"type": "string"}},
+      "required": ["id", "title"],
+      "type": "object"
+    },
+    "ScheduleLink": {
+      "properties": {
+        "cadence": {"type": "string"},
+        "delivery": {"type": "boolean"},
+        "detail": {"type": "string"},
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "outcome": {"type": "string"},
+        "topicId": {"type": "string"},
+        "searchQueries": {"items": {"type": "string"}, "maxItems": 24, "type": "array"},
+        "sourceLinks": {"items": {"type": "string"}, "maxItems": 20, "type": "array"},
+        "visitedSites": {"items": {"type": "string"}, "type": "array"},
+        "when": {"format": "date-time", "type": "string"}
+      },
+      "required": ["id", "topicId", "kind", "cadence", "detail", "when", "outcome", "delivery"],
+      "type": "object"
+    },
+    "FilePart": {
+      "properties": {
+        "thumbnail":{"type":"boolean"},
+        "chatId": {"type": "string"},
+        "data": {"contentEncoding": "base64", "type": "string"},
+        "id": {"type": "string"},
+        "part": {"format": "int64", "type": "integer"},
+        "preview": {"type": "boolean"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "chatId", "topicId", "part"],
+      "type": "object"
+    },
+    "RecordList": {
+      "properties": {
+        "items": {"items": {"$ref": "#/$defs/RecordView"}, "type": "array", "maxItems": 20},
+        "version": {"type": "integer", "format": "int64", "minimum": 0}
+      },
+      "required": ["version", "items"],
+      "type": "object"
+    },
+    "RecordView": {
+      "properties": {
+        "alerts": {"items": {"$ref": "#/$defs/RecordAlert"}, "type": "array"},
+        "canUndo": {"type": "boolean"},
+        "changes": {"items": {"type": "string"}, "type": "array"},
+        "created": {"format": "date-time", "type": "string"},
+        "current": {"$ref": "#/$defs/Record"},
+        "earlier": {"$ref": "#/$defs/Record"},
+        "file": {"$ref": "#/$defs/ChatFile"},
+        "id": {"type": "string"},
+        "needsCorrection": {"type": "boolean"},
+        "origin": {"type": "string"},
+        "original": {"type": "string"},
+        "pages": {"items": {"format": "int64", "type": "integer"}, "type": "array"},
+        "payment": {"$ref": "#/$defs/Payment"},
+        "priorId": {"type": "string"},
+        "question": {"type": "string"},
+        "reading": {"$ref": "#/$defs/Record"},
+        "rev": {"format": "int64", "type": "integer"},
+        "sourceId": {"type": "string"},
+        "stale": {"type": "boolean"},
+        "status": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "rev", "status", "created", "sourceId", "origin", "reading", "pages", "current"],
+      "type": "object"
+    },
+    "RecordAlert": {
+      "properties": {
+        "cutoff": {"format": "date-time", "type": "string"},
+        "due": {"format": "date-time", "type": "string"},
+        "kind": {"type": "string"},
+        "scheduleId": {"type": "string"},
+        "status": {"type": "string"}
+      },
+      "required": ["kind", "scheduleId", "cutoff", "status"],
+      "type": "object"
+    },
+    "Payment": {
+      "properties": {
+        "outstanding": {"type": "string"},
+        "paid": {"type": "string"},
+        "recordId": {"type": "string"},
+        "refunded": {"type": "string"},
+        "total": {"type": "string"}
+      },
+      "required": ["recordId", "paid", "refunded", "outstanding"],
+      "type": "object"
+    },
+    "ReplyChange": {
+      "properties": {
+        "call":{"$ref":"#/$defs/CallInfo"},
+        "canRetry": {"type": "boolean"},
+        "id": {"type": "string"},
+        "retrying": {"type": "boolean"},
+        "rev": {"format": "int64", "type": "integer"},
+        "seq": {"format": "int64", "type": "integer"},
+        "state": {"type": "string"},
+        "steeredInto": {"type": "string"}
+      },
+      "required": ["id", "seq", "rev", "state"],
+      "type": "object"
+    },
+    "ReviewPart": {
+      "properties": {
+        "retryable": {"type":"boolean"},
+        "editable": {"type": "boolean"},
+        "finding": {"type": "string"},
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "prioritized": {"type": "boolean"},
+        "rev": {"format": "int64", "type": "integer"},
+        "sources": {"items": {"type": "string"}, "type": "array"},
+        "state": {"type": "string"}
+      },
+      "required": ["id", "rev", "name", "state", "editable"],
+      "type": "object"
+    },
+    "DayPlan": {
+      "properties": {
+        "capacity":{"type":"object","required":["free","known","needed","blocks"],"additionalProperties":false,"properties":{"free":{"type":"integer"},"known":{"type":"boolean"},"needed":{"type":"integer"},"blocks":{"type":"array","items":{"type":"object","required":["title","id","topicId","basis","minutes","rev"],"additionalProperties":false,"properties":{"id":{"type":"string"},"topicId":{"type":"string"},"basis":{"type":"string"},"title":{"type":"string"},"rev":{"type":"integer"},"minutes":{"type":"integer"},"start":{"type":"string","format":"date-time"},"deadline":{"type":"string","format":"date-time"}}}}}},
+        "suggestions":{"type":"array","items":{"$ref":"#/$defs/Opportunity"},"maxItems":5},
+        "hiddenSuggestion":{"$ref":"#/$defs/Opportunity"},
+        "focus":{"type":"object","required":["title","reason"],"additionalProperties":false,"properties":{"title":{"type":"string"},"reason":{"type":"string"},"window":{"type":"string"},"taskId":{"$ref":"#/$defs/Identifier"}}},
+        "brief": {"$ref": "#/$defs/DayBrief"},
+        "day": {"type": "string", "format": "date"},
+        "ends": {"format": "date-time", "type": "string"},
+        "items": {"items": {"$ref": "#/$defs/DayItem"}, "type": "array"},
+        "zone": {"type": "string"}
+      },
+      "required": ["day", "zone", "ends", "items"],
+      "type": "object"
+    },
+    "DayBrief": {
+      "properties": {
+        "changes": {"items": {"type": "string"}, "type": "array"},
+        "finished": {"items": {"type": "string"}, "type": "array"},
+        "period": {"type": "string"},
+        "refresh": {"format": "date-time", "type": "string"},
+        "upcoming": {"items": {"type": "string"}, "type": "array"}
+      },
+      "required": ["period", "refresh", "changes", "finished", "upcoming"],
+      "type": "object"
+    },
+    "DayItem": {
+      "properties": {
+        "group": {
+          "type": "string",
+          "description": "Known groups are needs, first, pip and later. Keep unknown groups readable."
+        },
+        "id": {"type": "string", "description": "Opaque item ID. Key with kind. Synthetic calendar IDs are not UUIDs."},
+        "kind": {"type": "string"},
+        "moves": {
+          "items": {"type": "string"},
+          "type": "array",
+          "description": "Only show supported moves in this array. Carry the item revision and plan day."
+        },
+        "project": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "starter": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"},
+        "when": {"type": "string"}
+      },
+      "required": ["id", "topicId", "kind", "group", "title"],
+      "type": "object"
+    },
+    "Usage": {
+      "properties": {
+        "agents": {"items": {"$ref": "#/$defs/AgentUsage"}, "type": "array"},
+        "background": {"items": {"$ref": "#/$defs/UsageRow"}, "type": "array"},
+        "daily": {"items": {"$ref": "#/$defs/UsageRow"}, "type": "array"},
+        "days": {"format": "int64", "type": "integer"},
+        "direct": {"$ref": "#/$defs/UsageRow"},
+        "end": {"type": "string"},
+        "models": {"items": {"$ref": "#/$defs/UsageRow"}, "type": "array"},
+        "roles": {"items": {"$ref": "#/$defs/UsageRow"}, "type": "array"},
+        "sources": {"items": {"$ref": "#/$defs/UsageSource"}, "type": "array"},
+        "start": {"type": "string"},
+        "total": {"$ref": "#/$defs/UsageRow"},
+        "zone": {"type": "string"}
+      },
+      "required": [
+        "agents",
+        "days",
+        "zone",
+        "start",
+        "end",
+        "total",
+        "direct",
+        "daily",
+        "roles",
+        "models",
+        "background",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "AgentUsage": {
+      "properties": {
+        "effort": {"type": "string"},
+        "model": {"type": "string"},
+        "promotional": {"type": "boolean"},
+        "tier": {"type": "string"},
+        "totals": {"$ref": "#/$defs/UsageRow"}
+      },
+      "required": ["model", "tier", "effort", "promotional", "totals"],
+      "type": "object"
+    },
+    "UsageRow": {
+      "properties": {
+        "busy": {"format": "int64", "type": "integer"},
+        "cached": {"format": "int64", "type": "integer"},
+        "calls": {"format": "int64", "type": "integer"},
+        "detailed": {"format": "int64", "type": "integer"},
+        "errors": {"format": "int64", "type": "integer"},
+        "firstMs": {"format": "int64", "type": "integer"},
+        "grouped": {"format": "int64", "type": "integer"},
+        "medianMs": {"format": "int64", "type": "integer"},
+        "name": {"type": "string"},
+        "output": {"format": "int64", "type": "integer"},
+        "p95Ms": {"format": "int64", "type": "integer"},
+        "pending": {"format": "int64", "type": "integer"},
+        "reported": {"format": "int64", "type": "integer"},
+        "tokens": {"format": "int64", "type": "integer"},
+        "uncached": {"format": "int64", "type": "integer"}
+      },
+      "required": [
+        "name",
+        "calls",
+        "busy",
+        "reported",
+        "detailed",
+        "errors",
+        "pending",
+        "tokens",
+        "uncached",
+        "cached",
+        "output",
+        "grouped"
+      ],
+      "type": "object"
+    },
+    "UsageSource": {
+      "properties": {
+        "calls": {"format": "int64", "type": "integer"},
+        "critical": {"format": "int64", "type": "integer"},
+        "deferred": {"format": "int64", "type": "integer"},
+        "delivered": {"format": "int64", "type": "integer"},
+        "dismissed": {"format": "int64", "type": "integer"},
+        "failed": {"format": "int64", "type": "integer"},
+        "findings": {"format": "int64", "type": "integer"},
+        "name": {"type": "string"},
+        "pending": {"format": "int64", "type": "integer"},
+        "received": {"format": "int64", "type": "integer"},
+        "silent": {"format": "int64", "type": "integer"},
+        "tokens": {"format": "int64", "type": "integer"},
+        "useful": {"format": "int64", "type": "integer"}
+      },
+      "required": [
+        "name",
+        "received",
+        "calls",
+        "tokens",
+        "critical",
+        "silent",
+        "deferred",
+        "delivered",
+        "findings",
+        "useful",
+        "dismissed",
+        "pending",
+        "failed"
+      ],
+      "type": "object"
+    },
+    "MatterNode": {"type":"object","required":["id","topicId","cluster","kind","ref","label","source","rev","independent"],"additionalProperties":false,"properties":{"id":{"$ref":"#/$defs/Identifier"},"topicId":{"$ref":"#/$defs/Identifier"},"cluster":{"$ref":"#/$defs/Identifier"},"kind":{"enum":["issue","person"]},"ref":{"type":"string"},"label":{"type":"string"},"source":{"type":"string"},"rev":{"type":"integer","minimum":1,"format":"int64"},"independent":{"type":"boolean"},"linked":{"type":"boolean"},"priority":{"type":"boolean"},"promises":{"type":"array","items":{"type":"string"}},"related":{"type":"array","items":{"type":"string"}}}},
+    "Report": {"type":"object","required":["id","phase","summary","at","duplicate"],"additionalProperties":false,"properties":{"id":{"$ref":"#/$defs/Identifier"},"issue":{"$ref":"#/$defs/Identifier"},"person":{"$ref":"#/$defs/Identifier"},"phase":{"enum":["reported","blocked","merged","deployed","verified","reopened","resolved"]},"summary":{"type":"string"},"at":{"type":"string","format":"date-time"},"duplicate":{"type":"boolean"}}},
+    "RoutineIdea": {"type":"object","required":["id","topicId","detail","cadence","rev","examples"],"additionalProperties":false,"properties":{"id":{"$ref":"#/$defs/Identifier"},"topicId":{"$ref":"#/$defs/Identifier"},"detail":{"type":"string"},"cadence":{"enum":["daily","weekly"]},"rev":{"type":"integer","minimum":1,"format":"int64"},"examples":{"type":"array","minItems":2,"maxItems":8,"items":{"type":"object","required":["at","request"],"additionalProperties":false,"properties":{"at":{"type":"string","format":"date-time"},"request":{"type":"string","maxLength":160}}}}}},
+    "Workspace": {
+      "properties": {
+        "notificationAreas": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["id", "source", "label", "area"],
+            "properties": {
+              "id": {"type": "string", "format": "uuid"},
+              "source": {"type": "string"},
+              "label": {"type": "string"},
+              "area": {"type": "string"}
+            }
+          }
+        },
+        "attention": {"type": "object", "required": ["rev", "days", "start", "end", "areas"], "properties": {"hoursSet": {"type": "boolean"}, "rev": {"type": "integer"}, "days": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}}, "start": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, "end": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, "areas": {"type": "object", "additionalProperties": {"type": "object", "required": ["mode"], "properties": {"mode": {"type": "string"}, "digest": {"type": "string"}}}}, "adaptive": {"type": "boolean"}, "meetingLead": {"type": "integer", "minimum": 1, "maximum": 120}, "learned": {"type": "array", "items": {"type": "object", "required": ["id", "text", "kind"], "properties": {"id": {"$ref": "#/$defs/Identifier"}, "text": {"type": "string"}, "kind": {"enum": ["priority", "hours", "meeting"]}}}}}},
+        "choices": {"items": {"$ref": "#/$defs/ProjectChoice"}, "type": "array"},
+        "assignments": {"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","title","source"],"properties":{"id":{"type":"string"},"title":{"type":"string"},"source":{"type":"string"},"due":{"type":"string"}}}},
+        "commitments": {"items": {"$ref": "#/$defs/Commitment"}, "type": "array"},
+        "connections": {"items": {"$ref": "#/$defs/Connection"}, "type": "array"},
+        "deliveryRules": {"items": {"$ref": "#/$defs/DeliveryRule"}, "type": "array"},
+        "documents": {"items": {"$ref": "#/$defs/Document"}, "type": "array"},
+        "files": {"items": {"$ref": "#/$defs/ChatFile"}, "type": "array"},
+        "hiddenTips": {"items": {"type": "string"}, "type": "array"},
+        "highlights": {"items": {"$ref": "#/$defs/Highlight"}, "type": "array"},
+        "identity": {
+          "type": "object", "required": ["rev", "name", "color"],
+          "properties": {
+            "rev": {"type": "integer", "minimum": 0},
+            "name": {"type": "string", "maxLength": 48},
+            "color": {"type":"string","pattern":"^(Lake|Moss|Ember|#[0-9a-fA-F]{6})$"}
+          }
+        },
+        "initiative": {"type": "string"},
+        "investigations": {"items": {"$ref": "#/$defs/Investigation"}, "type": "array"},
+        "workflows":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","topicId","state","rev","current","steps"],"properties":{"id":{"type":"string"},"topicId":{"type":"string"},"state":{"type":"string"},"rev":{"type":"integer"},"current":{"type":"integer"},"steps":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"object","additionalProperties":false,"required":["account","revision","tool","label","detail"],"dependentRequired":{"taskId":["taskRev"],"taskRev":["taskId"]},"properties":{"taskId":{"$ref":"#/$defs/Identifier"},"taskRev":{"type":"integer","minimum":1},"account":{"type":"string"},"revision":{"type":"string"},"tool":{"type":"string"},"label":{"type":"string"},"detail":{"type":"string"}}}}}}},
+        "people":{"type":"array","maxItems":80,"items":{"type":"object","additionalProperties":false,"required":["id","name","identities","activity","rev"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"organization":{"type":"string"},"identities":{"type":"array","items":{"type":"string"}},"note":{"type":"string"},"rev":{"type":"integer"},"activity":{"type":"array","items":{"type":"object","required":["kind","detail"],"additionalProperties":false,"properties":{"kind":{"type":"string"},"detail":{"type":"string"}}}}}}},
+        "knowledge":{"type":"array","maxItems":120,"items":{"type":"object","required":["id","topicId","src","subject","relation","dst","object","proof","observed","certainty","rev"],"additionalProperties":false,"properties":{"id":{"$ref":"#/$defs/Identifier"},"topicId":{"$ref":"#/$defs/Identifier"},"src":{"type":"string"},"subject":{"type":"string"},"relation":{"type":"string"},"dst":{"type":"string"},"object":{"type":"string"},"proof":{"type":"string"},"observed":{"type":"string","format":"date-time"},"certainty":{"type":"string"},"correction":{"type":"string"},"hidden":{"type":"boolean"},"rev":{"type":"integer"}}}},
+        "matterNodes": {"type":"array","items":{"$ref":"#/$defs/MatterNode"}},
+        "reports": {"type":"array","items":{"$ref":"#/$defs/Report"}},
+        "routineIdeas": {"type":"array","items":{"$ref":"#/$defs/RoutineIdea"}},
+        "links": {"items": {"$ref": "#/$defs/Link"}, "type": "array"},
+        "monitors": {"items": {"$ref": "#/$defs/WebMonitor"}, "type": "array"},
+        "notifications": {"items": {"$ref": "#/$defs/NotificationRule"}, "type": "array"},
+        "opportunities": {"items": {"$ref": "#/$defs/Opportunity"}, "type": "array"},
+        "paused": {"type": "boolean"},
+        "personalSkills": {"items": {"$ref": "#/$defs/PersonalSkill"}, "type": "array"},
+        "planSources": {"items": {"$ref": "#/$defs/SignalSource"}, "type": "array"},
+        "projectDecisions": {"items": {"$ref": "#/$defs/ProjectDecision"}, "type": "array"},
+        "records": {"items": {"$ref": "#/$defs/RecordCount"}, "type": "array"},
+        "requests": {"items": {"$ref": "#/$defs/Request"}, "type": "array"},
+        "researchRatings": {"items": {"$ref": "#/$defs/ResearchRating"}, "type": "array"},
+        "reviews": {"items": {"$ref": "#/$defs/ProjectReview"}, "type": "array"},
+        "scenarios": {"items": {"$ref": "#/$defs/ProjectScenario"}, "type": "array"},
+        "learning":{"type":"array","maxItems":100,"items":{"$ref":"#/$defs/LearningEvent"}},
+        "scheduleActivity": {"items": {"$ref": "#/$defs/ScheduleRun"}, "type": "array"},
+        "setupTurn":{"type":"string","format":"uuid"},
+        "programs":{"type":"array","items":{"$ref":"#/$defs/Document"}},
+        "activeBriefs": {"type":"array","items":{"type":"object","required":["id","topicId","kind"],"properties":{"id":{"type":"string","format":"uuid"},"topicId":{"type":"string","format":"uuid"},"kind":{"enum":["morning","preparation","meeting"]}},"additionalProperties":false}},
+        "briefPlans": {"type":"array","items":{"$ref":"#/$defs/BriefPlan"}},
+        "schedules": {"items": {"$ref": "#/$defs/Schedule"}, "type": "array"},
+        "shortlists": {"items": {"$ref": "#/$defs/Shortlist"}, "type": "array"},
+        "snoozes": {
+          "items": {"$ref": "#/$defs/Snooze"},
+          "type": "array",
+          "description": "Empty when supported with nothing snoozed. Hide these controls when the field is absent."
+        },
+        "tasks": {"items": {"$ref": "#/$defs/WorkTask"}, "type": "array"},
+        "topics": {"items": {"$ref": "#/$defs/WorkTopic"}, "type": "array"},
+        "version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "description": "Snapshot watermark. Replace the current workspace only after checking chat identity and revision."
+        },
+        "watches": {
+          "items": {
+            "properties": {
+              "conditions": {"items": {"type": "string"}, "type": "array"},
+              "cooldown": {"format": "int64", "type": "integer"},
+              "expires": {"format": "date-time", "type": ["string", "null"]},
+              "hold": {"format": "int64", "type": "integer"},
+              "id": {"type": "string"},
+              "last": {"format": "date-time", "type": ["string", "null"]},
+              "messageId": {"type": "string"},
+              "paused": {"type": "boolean"},
+              "rev": {"format": "int64", "type": "integer"},
+              "routine": {"$ref": "#/$defs/Routine"},
+              "since": {"format": "date-time", "type": "string"},
+              "title": {"type": "string"},
+              "topicId": {"type": "string"}
+            },
+            "required": [
+              "routine",
+              "id",
+              "topicId",
+              "messageId",
+              "title",
+              "conditions",
+              "hold",
+              "cooldown",
+              "expires",
+              "last",
+              "paused",
+              "rev"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "hiddenTips",
+        "initiative",
+        "paused",
+        "schedules",
+        "scheduleActivity",
+        "version",
+        "topics",
+        "tasks",
+        "requests"
+      ],
+      "type": "object"
+    },
+    "ProjectChoice": {
+      "properties": {
+        "canUndo": {"type": "boolean"},
+        "documents": {"format": "int64", "type": "integer"},
+        "id": {"type": "string"},
+        "label": {"type": "string"},
+        "monitors": {"format": "int64", "type": "integer"},
+        "rev": {"format": "int64", "type": "integer"},
+        "subject": {"type": "string"},
+        "tasks": {"format": "int64", "type": "integer"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "subject", "label", "rev", "tasks", "documents", "monitors", "canUndo"],
+      "type": "object"
+    },
+    "Commitment": {
+      "properties": {
+        "trail":{"type":"array","maxItems":32,"items":{"type":"object","required":["kind","label"],"additionalProperties":false,"properties":{"kind":{"enum":["origin","assignment","merged","separate","suggestion","report","possible"]},"label":{"type":"string"},"id":{"type":"string"},"title":{"type":"string"},"ref":{"type":"string"},"rev":{"type":"integer","minimum":1}}}},
+        "alsoWatch": {"type": "string"},
+        "blocker": {"type": "string"},
+        "cue": {"type": "string"},
+        "dueAt": {"format": "date-time", "type": "string"},
+        "evidence": {"type": "string"},
+        "followUp": {"$ref": "#/$defs/FollowUp"},
+        "goal": {"type": "string"},
+        "id": {"type": "string"},
+        "nextStep": {"type": "string"},
+        "notice": {"type": "string"},
+        "origin": {"type": "string"},
+        "responded": {"type": "boolean"},
+        "rev": {"format": "int64", "type": "integer"},
+        "source": {"type": "string"},
+        "state": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"},
+        "waitingOn": {"type": "string"},
+        "checkOnly": {"type":"boolean"},
+        "writeId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "origin", "title", "dueAt", "state", "rev"],
+      "type": "object"
+    },
+    "FollowUp": {
+      "properties": {"destination": {"type": "string"}, "draft": {"type": "string"}, "reviewable": {"type": "boolean"}},
+      "required": ["destination", "draft", "reviewable"],
+      "type": "object"
+    },
+    "Connection": {
+      "properties": {
+        "actions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "gaps": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "readAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reads": {
+          "type": "string"
+        },
+        "recoveredAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "seenAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 48
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "gaps",
+        "operations"
+      ],
+      "type": "object"
+    },
+    "DeliveryRule": {
+      "properties": {
+        "connector": {"type": "string"},
+        "delivery": {"type": "string"},
+        "id": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "scope": {"type": "string"}
+      },
+      "required": ["id", "connector", "scope", "delivery", "rev"],
+      "type": "object"
+    },
+    "Highlight": {
+      "properties": {
+        "body": {"type": "string"},
+        "date": {"format": "date-time", "type": "string"},
+        "id": {"type": "string"},
+        "join": {"type": "string"},
+        "kind": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "body", "kind", "date"],
+      "type": "object"
+    },
+    "Investigation": {
+      "properties": {
+        "rev":{"type":"integer","minimum":1}, "running":{"type":"integer","minimum":0}, "summary":{"$ref":"#/$defs/MessageAnchor"},
+        "finished": {"format": "int64", "type": "integer"},
+        "messageId": {"type": "string"},
+        "missing": {"format": "int64", "type": "integer"},
+        "returnAt": {"format": "date-time", "type": "string"},
+        "state": {"type": "string"},
+        "topicId": {"type": "string"},
+        "total": {"format": "int64", "type": "integer"}
+      },
+      "required": ["topicId", "messageId", "total", "finished", "missing", "returnAt", "state"],
+      "type": "object"
+    },
+    "Link": {
+      "properties": {
+        "id": {"type": "string"},
+        "inactive": {"type": "boolean"},
+        "kind": {"type": "string"},
+        "reference": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "source": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "kind", "title", "reference", "rev"],
+      "type": "object"
+    },
+    "WebMonitor": {
+      "properties": {
+        "checked": {"format": "date-time", "type": "string"},
+        "compare": {"type": "string"},
+        "detail": {"type": "string"},
+        "dueAt": {"format": "date-time", "type": "string"},
+        "endsAt": {"format": "date-time", "type": "string"},
+        "history": {"items": {"$ref": "#/$defs/MonitorReading"}, "type": "array"},
+        "id": {"type": "string"},
+        "reason": {"type": "string"},
+        "repeat": {"type": "boolean"},
+        "rev": {"format": "int64", "type": "integer"},
+        "running": {"type": "boolean"},
+        "status": {"type": "string"},
+        "taskId": {"type": "string"},
+        "threshold": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"},
+        "unit": {"type": "string"},
+        "value": {"type": "string"}
+      },
+      "required": ["id", "topicId", "title", "detail", "compare", "repeat", "status", "endsAt", "running", "rev"],
+      "type": "object"
+    },
+    "MonitorReading": {
+      "properties": {
+        "at": {"format": "date-time", "type": "string"},
+        "id": {"type": "string"},
+        "matched": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "source": {"type": "string"},
+        "summary": {"type": "string"},
+        "value": {"type": "string"}
+      },
+      "required": ["id", "at", "reason", "matched"],
+      "type": "object"
+    },
+    "NotificationRule": {
+      "properties": {
+        "canDraft": {"type": "boolean"},
+        "choice": {"type": "string"},
+        "evidence": {"type": "string"},
+        "id": {"type": "string"},
+        "label": {"type": "string"},
+        "learned": {"type": "boolean"},
+        "messageId": {"type": "string"},
+        "preference": {"type": "boolean"},
+        "rating": {"type": "string"},
+        "ratingRev": {"format": "int64", "type": "integer"},
+        "related": {"type": "string"},
+        "revision": {"format": "int64", "type": "integer"},
+        "source": {"type": "string"},
+        "suggestion": {"type": "string"},
+        "why": {"type": "string"}
+      },
+      "required": ["id", "label", "choice", "messageId"],
+      "type": "object"
+    },
+    "Opportunity": {
+      "properties": {
+        "alternatives": {"items": {"type": "string"}, "type": "array"},
+        "detail": {"type": "string"},
+        "evidence": {"type": "string"},
+        "id": {"type": "string"},
+        "impact": {"$ref": "#/$defs/Impact"},
+        "kind": {"type": "string"},
+        "observed": {"format": "date-time", "type": "string"},
+        "reason": {"type": "string"},
+        "relatedTopic": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "source": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "kind", "rev", "title", "detail", "evidence", "source"],
+      "type": "object"
+    },
+    "Impact": {
+      "properties": {
+        "blocked": {"type": "boolean"},
+        "breakEven": {"type": "string"},
+        "currencies": {"items": {"$ref": "#/$defs/BalanceChange"}, "type": "array"},
+        "direction": {"type": "string"},
+        "endDays": {"format": "int64", "type": "integer"},
+        "lines": {"items": {"$ref": "#/$defs/LineChange"}, "type": "array"},
+        "startDays": {"format": "int64", "type": "integer"},
+        "warnings": {"items": {"type": "string"}, "type": "array"},
+        "worthChecking": {"type": "boolean"}
+      },
+      "required": ["direction"],
+      "type": "object"
+    },
+    "BalanceChange": {
+      "properties": {
+        "after": {"type": "string"},
+        "before": {"type": "string"},
+        "currency": {"type": "string"},
+        "delta": {"type": "string"},
+        "remaining": {"type": "string"}
+      },
+      "required": ["currency", "before", "after", "delta"],
+      "type": "object"
+    },
+    "LineChange": {
+      "properties": {"currency": {"type": "string"}, "delta": {"type": "string"}, "title": {"type": "string"}},
+      "required": ["title", "currency", "delta"],
+      "type": "object"
+    },
+    "PersonalSkill": {
+      "properties": {
+        "body": {"type": "string"},
+        "id": {"type": "string"},
+        "rating": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "state": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"},
+        "uses": {"format": "int64", "type": "integer"}
+      },
+      "required": ["id", "topicId", "title", "body", "state", "rev", "uses"],
+      "type": "object"
+    },
+    "SignalSource": {
+      "properties": {
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "main": {"type": "boolean"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"},
+        "version": {"type": "string"}
+      },
+      "required": ["kind", "id", "version", "title"],
+      "type": "object"
+    },
+    "ProjectDecision": {
+      "properties": {
+        "reason":{"type":"string"}, "effects":{"type":"array","items":{"type":"string"}}, "earlier":{"type":"array","maxItems":6,"items":{"$ref":"#/$defs/DecisionVersion"}},
+        "affected": {"format": "int64", "type": "integer"},
+        "date": {"format": "date-time", "type": "string"},
+        "detail": {"type": "string"},
+        "id": {"type": "string"},
+        "label": {"type": "string"},
+        "messageId": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "messageId", "label", "detail", "date", "affected"],
+      "type": "object"
+    },
+    "RecordCount": {
+      "properties": {
+        "topicId": {"type": "string"},
+        "total": {"format": "int64", "type": "integer"},
+        "waiting": {"format": "int64", "type": "integer"}
+      },
+      "required": ["topicId", "total", "waiting"],
+      "type": "object"
+    },
+    "ResearchRating": {
+      "properties": {
+        "brief": {"type": "boolean"},
+        "detail": {"type": "string"},
+        "id": {"type": "string"},
+        "messageId": {"type": "string"},
+        "rating": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "messageId", "detail", "rating", "rev", "brief"],
+      "type": "object"
+    },
+    "ProjectReview": {
+      "properties": {
+        "checked": {"format": "date-time", "type": "string"},
+        "dismissed": {"type": "boolean"},
+        "findings": {"items": {"$ref": "#/$defs/ReviewItem"}, "type": "array"},
+        "next": {"format": "date-time", "type": "string"},
+        "preparation": {"type": "string"},
+        "preparedTask": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "revisit": {"format": "date-time", "type": "string"},
+        "stale": {"type": "boolean"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["topicId", "rev", "checked", "next", "findings", "dismissed", "stale"],
+      "type": "object"
+    },
+    "ReviewItem": {
+      "properties": {
+        "due": {"format": "date-time", "type": "string"},
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "relatedTopic": {"type": "string"},
+        "text": {"type": "string"}
+      },
+      "required": ["id", "kind", "text"],
+      "type": "object"
+    },
+    "ProjectScenario": {
+      "properties": {
+        "changed": {"type": "boolean"},
+        "id": {"type": "string"},
+        "impact": {"$ref": "#/$defs/Impact"},
+        "messageId": {"type": "string"},
+        "plan": {"$ref": "#/$defs/AlternativePlan"},
+        "quote": {"$ref": "#/$defs/PriceQuote"},
+        "rev": {"format": "int64", "type": "integer"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "rev", "plan", "changed", "impact"],
+      "type": "object"
+    },
+    "PriceQuote": {
+      "properties": {
+        "checked": {"format": "date-time", "type": "string"},
+        "rate": {"type": "string"},
+        "scheduleId": {"type": "string"},
+        "source": {"type": "string"},
+        "status": {"type": "string"},
+        "summary": {"type": "string"}
+      },
+      "required": ["scheduleId", "status"],
+      "type": "object"
+    },
+    "ScheduleRun": {
+      "properties": {
+        "failure":{"type":"string"},"retryRev":{"type":"integer","minimum":1},"retries":{"type":"integer","minimum":1},
+        "completedParts":{"type":"integer","minimum":1},"totalParts":{"type":"integer","minimum":1},
+        "cadence": {"type": "string"},
+        "detail": {"type": "string"},
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "outcome": {"type": "string"},
+        "findings": {"type":"string"},
+        "documentId": {"type":"string"},
+        "scheduleId": {"type": "string"},
+        "scheduledFor": {"format": "date-time", "type": "string"},
+        "startedAt": {"format": "date-time", "type": "string"},
+        "topicId": {"type": "string"},
+        "searchQueries": {"items": {"type": "string"}, "maxItems": 24, "type": "array"},
+        "sourceLinks": {"items": {"type": "string"}, "maxItems": 20, "type": "array"},
+        "visitedSites": {"items": {"type": "string"}, "type": "array"}
+      },
+      "required": ["scheduleId", "kind", "cadence", "id", "topicId", "detail", "outcome", "startedAt", "scheduledFor"],
+      "type": "object"
+    },
+    "Schedule": {
+      "properties": {
+        "cadence": {"type": "string"},
+        "checksLeft": {"format": "int64", "type": "integer"},
+        "detail": {"type": "string"},
+        "dueAt": {"format": "date-time", "type": "string"},
+        "expiresAt": {"format": "date-time", "type": "string"},
+        "finishedParts": {"format": "int64", "type": "integer"},
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "managed": {"type": "boolean"},
+        "parts": {"items": {"type": "string"}, "type": "array"},
+        "recordId": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "running": {"type": "boolean"},
+        "stopWhen": {"type": "string"},
+        "topicId": {"type": "string"},
+        "searchQueries": {"items": {"type": "string"}, "maxItems": 24, "type": "array"},
+        "sourceLinks": {"items": {"type": "string"}, "maxItems": 20, "type": "array"},
+        "visitedSites": {"items": {"type": "string"}, "type": "array"},
+        "zone": {"type": "string"}
+      },
+      "required": ["checksLeft", "id", "topicId", "kind", "detail", "cadence", "zone", "rev", "running"],
+      "type": "object"
+    },
+    "Shortlist": {
+      "properties": {
+        "basis": {"type": "string"},
+        "category": {"type": "string"},
+        "changed": {"type": "boolean"},
+        "id": {"type": "string"},
+        "messageId": {"type": "string"},
+        "options": {"items": {"$ref": "#/$defs/Choice"}, "type": "array"},
+        "rev": {"format": "int64", "type": "integer"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "title", "category", "basis", "rev", "messageId", "options"],
+      "type": "object"
+    },
+    "Choice": {
+      "properties": {
+        "current": {"type": "boolean"},
+        "feedbackRev": {"format": "int64", "type": "integer"},
+        "fit": {"type": "string"},
+        "history": {"items": {"$ref": "#/$defs/PricePoint"}, "type": "array"},
+        "id": {"type": "string"},
+        "impact": {"$ref": "#/$defs/Impact"},
+        "observed": {"format": "date-time", "type": "string"},
+        "outcome": {"type": "string"},
+        "reason": {"type": "string"},
+        "report": {"$ref": "#/$defs/Option"},
+        "state": {"type": "string"}
+      },
+      "required": ["feedbackRev", "id", "state", "current", "report", "observed"],
+      "type": "object"
+    },
+    "PricePoint": {
+      "properties": {
+        "availability": {"type": "string"},
+        "currency": {"type": "string"},
+        "end": {"type": "string"},
+        "observed": {"format": "date-time", "type": "string"},
+        "price": {"type": "string"},
+        "source": {"type": "string"},
+        "start": {"type": "string"}
+      },
+      "required": ["observed", "price", "currency", "availability"],
+      "type": "object"
+    },
+    "Snooze": {
+      "properties": {
+        "kind": {"type": "string"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "until": {"format": "date-time", "type": "string"}
+      },
+      "required": ["kind", "target", "until"],
+      "type": "object"
+    },
+    "WorkTask": {
+      "properties": {
+        "id": {"type": "string"},
+        "main": {"type": "boolean"},
+        "originMessage": {"type": "string"},
+        "plan": {"$ref": "#/$defs/TaskPlan"},
+        "result": {"type": "string"},
+        "rev": {"format": "int64", "type": "integer"},
+        "state": {"type": "string"},
+        "status": {"type": "string"},
+        "title": {"type": "string"},
+        "topicId": {"type": "string"},
+        "turnId": {"type": "string"}
+      },
+      "required": ["id", "topicId", "title", "status", "state", "rev"],
+      "type": "object"
+    },
+    "TaskPlan": {
+      "properties": {
+        "after": {"items": {"type": "string"}, "type": "array"},
+        "deadline": {"format": "date-time", "type": "string"},
+        "dependencies": {
+          "items": {
+            "properties": {
+              "id": {"type": "string"},
+              "kind": {"type": "string"},
+              "rev": {"format": "int64", "type": "integer"},
+              "state": {"type": "string"},
+              "title": {"type": "string"},
+              "topicId": {"type": "string"}
+            },
+            "required": ["id", "rev", "topicId", "kind", "title", "state"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "detail": {"type": "string"},
+        "mode": {"type": "string"},
+        "ready": {"type": "boolean"},
+        "scheduleId": {"type": "string"},
+        "signal": {"$ref": "#/$defs/PlanSignal"},
+        "status": {"type": "string"}
+      },
+      "required": ["mode", "status", "ready"],
+      "type": "object"
+    },
+    "PlanSignal": {
+      "properties": {
+        "id": {"type": "string"},
+        "kind": {"type": "string"},
+        "matched": {"type": "boolean"},
+        "title": {"type": "string"},
+        "unavailable": {"type": "boolean"}
+      },
+      "required": ["kind", "id", "title", "matched", "unavailable"],
+      "type": "object"
+    },
+    "WorkTopic": {
+      "properties": {
+        "managedPaused":{"type":"boolean"},"managedGoal":{"type":"string","maxLength":240},
+        "milestonesPlanned":{"type":"boolean"},
+        "context": {"type": "object", "required": ["state"], "properties": {"area": {"type": "string"}, "responsibility": {"type": "string"}, "state": {"type": "string"}}},
+        "archived": {"type": "boolean"},
+        "blocker": {"type": "string"},
+        "budget": {"$ref": "#/$defs/Budget"},
+        "completedCount": {"format": "int64", "type": "integer"},
+        "goal": {"type": "string"},
+        "id": {"type": "string"},
+        "lastReply": {"format": "int64", "type": "integer"},
+        "limits": {"$ref": "#/$defs/ProjectLimits"},
+        "memoryVersion": {"format": "int64", "type": "integer"},
+        "nextStep": {"type": "string"},
+        "pinned": {"type": "boolean"},
+        "referenceMatches": {"items": {"type": "string"}, "type": "array"},
+        "rev": {"format": "int64", "type": "integer"},
+        "scenarioMatches": {"items": {"type": "string"}, "type": "array"},
+        "status": {"type": "string"},
+        "taskCount": {"format": "int64", "type": "integer"},
+        "title": {"type": "string"}
+      },
+      "required": ["id", "title", "status", "pinned", "archived", "rev"],
+      "type": "object"
+    },
+    "Budget": {
+      "properties": {
+        "end": {"type": "string"},
+        "items": {"items": {"$ref": "#/$defs/Expense"}, "type": "array"},
+        "people": {"format": "int64", "type": "integer"},
+        "rev": {"format": "int64", "type": "integer"},
+        "start": {"type": "string"},
+        "totals": {"items": {"$ref": "#/$defs/CostTotal"}, "type": "array"}
+      },
+      "required": ["rev", "people", "items"],
+      "type": "object"
+    },
+    "Expense": {
+      "properties": {
+        "amount": {"type": "string"},
+        "boardId": {"type": "string"},
+        "chargedFor": {"format": "int64", "type": "integer"},
+        "currency": {"type": "string"},
+        "id": {"type": "string"},
+        "optionId": {"type": "string"},
+        "payment": {"$ref": "#/$defs/Payment"},
+        "quantity": {"format": "int64", "type": "integer"},
+        "scope": {"type": "string"},
+        "stage": {"type": "string"},
+        "title": {"type": "string"},
+        "total": {"type": "string"}
+      },
+      "required": ["title", "amount", "currency", "quantity", "scope", "stage", "id"],
+      "type": "object"
+    },
+    "CostTotal": {
+      "properties": {
+        "actual": {"type": "string"},
+        "ceiling": {"type": "string"},
+        "committed": {"type": "string"},
+        "currency": {"type": "string"},
+        "estimated": {"type": "string"},
+        "forecast": {"type": "string"},
+        "perPerson": {"type": "string"},
+        "remaining": {"type": "string"},
+        "selected": {"type": "string"}
+      },
+      "required": ["currency", "estimated", "selected", "committed", "actual", "forecast", "perPerson"],
+      "type": "object"
+    },
+    "ProjectLimits": {
+      "properties": {
+        "airlines": {"type": "string"},
+        "basis": {"type": "string"},
+        "budget": {"type": "string"},
+        "currency": {"type": "string"},
+        "end": {"type": "string"},
+        "lodging": {"type": "string"},
+        "preferences": {"type": "string"},
+        "required": {"type": "string"},
+        "search": {"type": "boolean"},
+        "start": {"type": "string"}
+      },
+      "type": "object"
+    },
+    "Routine": {
+      "properties": {
+        "assess": {"type": "string"},
+        "days": {"type": "string"},
+        "guards": {"items": {"type": "string"}, "type": "array"},
+        "match": {"type": "string"},
+        "transition": {"type": "string"},
+        "unless": {"items": {"type": "string"}, "type": "array"},
+        "window": {"type": "string"}
+      },
+      "type": "object"
+    },
+    "VoiceStatus": {"type": "object", "required": ["enabled"], "properties": {"samples":{"type":"array","items":{"type":"string"}}, "enabled": {"type": "boolean"}, "revision": {"type": "integer", "minimum": 0}, "created": {"type": "string"}, "pending": {"type": "boolean"}, "options": {"type": "object", "properties": {"language": {"type": "string"}, "accent": {"type": "string"}, "pace": {"type": "string"}, "timing": {"type": "string"}, "delivery": {"type": "string"}, "expression": {"type": "string"}, "interruptions": {"type": "string"}, "length": {"type": "string"}, "questions": {"type": "string"}, "greeting": {"type": "string"}, "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "instructions": {"type": "string", "maxLength": 500}}, "required": ["voice"], "additionalProperties": false}, "fields": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "label": {"type": "string"}, "choices": {"type": "array", "items": {"type": "string"}}}, "required": ["label", "key", "choices"], "additionalProperties": false}}, "voices": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "name": {"type": "string"}, "group": {"type": "string"}}, "required": ["id", "name", "group"], "additionalProperties": false}}}, "if": {"properties": {"enabled": {"const": true}}}, "then": {"required": ["revision", "voices", "options", "fields","samples"]}},
+    "VoiceClip": {"type": "object", "properties": {"audio": {"type": "string", "description": "Base64 encoded 24 kHz mono WAV."}}, "required": ["audio"], "additionalProperties": false},
+    "VoiceAnswer": {"type": "object", "properties": {"greeting":{"type":"string","maxLength":512},"sdp": {"type": "string", "pattern": "^v=0"}}, "required": ["sdp"]},
+    "Error": {"type": "object", "properties": {"error": {"type": "string", "minLength": 1}}, "required": ["error"]},
+    "RecordsPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "required": ["records"],
+      "properties": {"messages": {"maxItems": 0}},
+      "if": {"properties": {"more": {"const": true}}},
+      "then": {"properties": {"records": {"properties": {"items": {"minItems": 20}}}}}
+    },
+    "DecisionsPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "required": ["decisions"],
+      "properties": {"messages": {"maxItems": 0}},
+      "if": {"properties": {"more": {"const": true}}},
+      "then": {"properties": {"decisions": {"properties": {"items": {"minItems": 25}}}}}
+    },
+    "HistoryPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "required": ["memory"],
+      "if": {"properties": {"more": {"const": true}}},
+      "then": {"properties": {"messages": {"minItems": 1}}}
+    },
+    "SendPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "properties": {"messages": {"minItems": 1, "maxItems": 1}}
+    },
+    "WorkPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["workspace"]},
+    "MemoryPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "anyOf": [{"required": ["memory"]}, {"required": ["topicMemory"]}]
+    },
+    "TodayPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["today"]},
+    "AppsPage": {"type":"object","allOf":[{"$ref":"#/$defs/Page"}],"required":["apps"]},
+    "AppCatalog": {
+      "type":"object", "additionalProperties":false, "required":["settings","items"],
+      "properties":{
+        "settings":{"type":"boolean"},
+        "setups":{"type":"array","items":{
+          "type":"object","additionalProperties":false,
+          "required":["service","title","symbol","warning","description","profiles","authorization"],
+          "properties":{
+            "service":{"type":"string"},"title":{"type":"string"},"symbol":{"type":"string"},"authorization":{"enum":["oauth","pending","login","direct"]},
+            "warning":{"type":"string"},"description":{"type":"string"},
+            "profiles":{"type":"array","items":{
+              "type":"object","additionalProperties":false,"required":["id","label","summary","connected"],
+              "properties":{"id":{"type":"string"},"label":{"type":"string"},"summary":{"type":"string"},"connected":{"type":"boolean"}}
+            }}
+          }
+        }},
+        "items":{"type":"array","items":{
+          "type":"object","additionalProperties":false,
+          "required":["id","service","label","title","symbol","tools","reads","review","poll"],
+          "properties":{
+            "title":{"type":"string","minLength":1},"symbol":{"type":"string","minLength":1},
+            "events":{"type":"boolean"},"warning":{"type":"string"},
+            "id":{"type":"string"}, "service":{"type":"string"}, "label":{"type":"string"},
+            "writes":{"type":"array","items":{"type":"string"}},"actions":{"type":"array","items":{"type":"string"}},"revision":{"type":"string"},
+            "tools":{"type":"integer","minimum":0}, "reads":{"type":"integer","minimum":0},
+            "review":{"type":"integer","minimum":0}, "poll":{"type":"boolean"},
+            "issue":{"enum":["denied","sign_in","service_disabled"]}
+          }
+        }}
+      }
+    },
+    "ActivityPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["activity"]},
+    "LabPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["lab"]},
+    "UsagePage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["usage"]},
+    "TracePage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["trace"]},
+    "MessageTrace": {
+      "type": "object", "required": ["messageId", "topicId", "attempts"],
+      "properties": {
+        "messageId": {"type": "string"}, "topicId": {"type": "string"},
+        "input": {"type": "string"}, "output": {"type": "string"},
+        "attempts": {"type": "array", "items": {"$ref": "#/$defs/TraceAttempt"}}
+      }
+    },
+    "TraceAttempt": {
+      "type": "object", "required": ["kind", "outcome", "disposition", "recovered", "startedAt", "offsetMs", "metrics", "steps"],
+      "properties": {
+        "kind": {"type": "string"}, "outcome": {"type": "string"}, "disposition": {"type": "string"},
+        "recovered": {"type": "boolean"}, "startedAt": {"type": "string", "format": "date-time"},
+        "offsetMs": {"type": "integer"}, "durationMs": {"type": "integer"},
+        "profiles": {"type": "array", "items": {"type": "string"}},
+        "metrics": {"type": "object"},
+        "actions": {"type": "array", "items": {"type": "string"}},
+        "steps": {"type": "array", "maxItems": 128, "items": {
+          "type": "object", "required": ["kind", "name", "startMs"],
+          "properties": {
+            "kind": {"enum": ["phase","tool","model","web"]}, "name": {"type": "string"},
+            "input": {"type": "object", "additionalProperties": {"type": "string"}},
+            "output": {"type": "object", "additionalProperties": {"type": "string"}},
+            "startMs": {"type": "integer"}, "durationMs": {"type": "integer"}, "failed": {"type": "boolean"}
+          }
+        }}
+      }
+    },
+    "SourcesPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["evidence"]},
+    "InvestigationPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["reviewParts"]},
+    "DocumentPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["document"]},
+    "UploadPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "required": ["part"],
+      "properties": {"part": {"not": {"required": ["data"]}}}
+    },
+    "DownloadPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "required": ["part"],
+      "properties": {"part": {"required": ["data"]}}
+    }
+  }
+}

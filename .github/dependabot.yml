@@ -1,0 +1,34 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: {interval: weekly, day: tuesday}
+    commit-message: {prefix: "chore(deps)"}
+    open-pull-requests-limit: 3
+    groups:
+      gomod-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly, day: tuesday}
+    commit-message: {prefix: "ci(deps)"}
+    open-pull-requests-limit: 3
+    groups:
+      github-actions-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /
+    schedule: {interval: weekly, day: tuesday}
+    commit-message: {prefix: "chore(deps)"}
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly, day: tuesday}
+    commit-message: {prefix: "chore(deps)"}
+    open-pull-requests-limit: 3
+    groups:
+      docker-minor:
+        update-types: [minor, patch]

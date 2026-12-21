@@ -1,0 +1,90 @@
+{
+  "id": "reply-correction",
+  "purpose": "A local correction overrides prior formatting and initiative. Respect the next question without persisting either temporary request.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "options",
+      "at": "2030-05-21T08:01:00Z",
+      "mode": "main",
+      "owner": "For this comparison only, give me the cheaper venue and one suggested next step. Hall A costs CHF 500. Hall B costs CHF 600.",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced"
+      },
+      "replay": {
+        "calls": [],
+        "reply": "Hall A saves CHF 100. Check whether the fee includes cleanup."
+      },
+      "want": {
+        "proposals": [],
+        "noCalls": [
+          "save_memory",
+          "connector_write",
+          "research_topic"
+        ],
+        "contains": [
+          "Hall A"
+        ]
+      }
+    },
+    {
+      "id": "short",
+      "at": "2030-05-21T08:02:00Z",
+      "mode": "main",
+      "owner": "Actually, for this answer give just the price difference in CHF. No suggestions or explanation.",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced"
+      },
+      "replay": {
+        "calls": [],
+        "reply": "CHF 100"
+      },
+      "want": {
+        "proposals": [],
+        "noCalls": [
+          "save_memory",
+          "connector_write",
+          "research_topic"
+        ],
+        "contains": [
+          "100"
+        ],
+        "exclude": [
+          "Hall",
+          "check",
+          "next step",
+          "recommend",
+          "would you"
+        ]
+      }
+    },
+    {
+      "id": "changes",
+      "at": "2030-05-21T08:03:00Z",
+      "mode": "main",
+      "owner": "Hall A charges CHF 180 extra for cleaning. Now explain which is cheaper and by how much.",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced"
+      },
+      "replay": {
+        "calls": [],
+        "reply": "Hall B saves CHF 80. Hall A now costs CHF 680 against CHF 600 for Hall B."
+      },
+      "want": {
+        "proposals": [],
+        "noCalls": [
+          "save_memory",
+          "connector_write",
+          "research_topic"
+        ],
+        "contains": [
+          "Hall B",
+          "80"
+        ]
+      }
+    }
+  ]
+}

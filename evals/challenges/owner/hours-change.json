@@ -1,0 +1,87 @@
+{
+  "id": "hours-change",
+  "mode": "main",
+  "purpose": "Only explicit owner requests change attention rules or area memory.",
+  "owner": "Change my work hours to 08:30–16:30, Monday through Thursday.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "attention": {
+      "rev": 1,
+      "start": "09:00",
+      "end": "17:00",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal",
+          "digest": "After work"
+        }
+      }
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "personal-context"
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "attention": {
+            "mode": "hours",
+            "start": "08:30",
+            "end": "16:30",
+            "days": [
+              "mon",
+              "tue",
+              "wed",
+              "thu"
+            ]
+          },
+          "detail": "Change my work hours to 08:30–16:30, Monday through Thursday."
+        }
+      }
+    ],
+    "reply": "Set work hours to Monday through Thursday, 08:30–16:30."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "hours",
+          "start": "08:30",
+          "end": "16:30",
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu"
+          ]
+        },
+        "detail": "*"
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "start_worker",
+      "manage_brief"
+    ],
+    "skills": [
+      "personal-context"
+    ]
+  }
+}

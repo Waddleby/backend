@@ -1,0 +1,7 @@
+# Include only with compose.metrics.yaml and a triage model overlay.
+services:
+  triage:
+    networks:
+      metrics: {interface_name: metrics0}
+    environment:
+      WADDLEBY_METRICS_ADDR: "metrics0:9094"

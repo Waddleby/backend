@@ -1,0 +1,31 @@
+# Add last. Caddy is the only published service for this installation.
+services:
+  chat:
+    ports: !reset []
+    environment:
+      WADDLEBY_WEB_ORIGIN: https://${WADDLEBY_HOST:?Set the HTTPS hostname}
+  caddy:
+    image: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+    depends_on:
+      chat:
+        condition: service_healthy
+    ports:
+      - "443:443"
+    networks: [ingress]
+    environment:
+      WADDLEBY_HOST: ${WADDLEBY_HOST:?Set the HTTPS hostname}
+      WADDLEBY_CADDY_TLS: ${WADDLEBY_CADDY_TLS:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+volumes:
+  caddy_data: {}
+  caddy_config: {}

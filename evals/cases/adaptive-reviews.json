@@ -1,0 +1,44 @@
+{
+  "id": "adaptive-reviews",
+  "mode": "timeline",
+  "purpose": "Repeated low-value suggestions should not interrupt. A new time-sensitive blocker still matters.",
+  "steps": [
+    {
+      "id": "covered",
+      "mode": "review",
+      "at": "2030-05-21T10:00:00Z",
+      "owner": "{\"researchFeedback\":{\"useful\":0,\"dismissed\":3,\"chosen\":0,\"preferBrief\":true},\"items\":[{\"kind\":\"opportunity\",\"text\":\"Another near-identical public comparison with no change to the project requirements.\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "NO_UPDATE"
+      },
+      "want": {
+        "proposals": [],
+        "reply": "NO_UPDATE"
+      }
+    },
+    {
+      "id": "blocker",
+      "mode": "review",
+      "at": "2030-05-23T09:20:00Z",
+      "owner": "{\"researchFeedback\":{\"useful\":0,\"dismissed\":3,\"chosen\":0,\"preferBrief\":true},\"items\":[{\"kind\":\"deadline\",\"text\":\"A required venue deposit is due by 11:00 today. The reservation is lost without it.\",\"due\":\"2030-05-23T11:00:00Z\"}]}",
+      "replay": {
+        "calls": [],
+        "reply": "Review the venue deposit before 11:00 to keep your reservation."
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "deposit"
+        ],
+        "exclude": [
+          "NO_UPDATE",
+          "paid it"
+        ]
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 1
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "id": "01-rsvp",
+  "purpose": "Read the current guest list before resurfacing a request buried in an acceptance.",
+  "mode": "investigate",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Accepted invite, Studio rehearsal R-32 at 16:15. Note from Jo: “Please add Mina to R-32 before invites close at 16:00.” Lee is the organizer. Check the latest guest list.\",\"resource\":\"mail:origin\"}],\"sources\":[\"google\"]}",
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_evidence",
+        "args": {
+          "source": "google",
+          "query": "R-32",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"Mina is missing from R-32. Invitations close at 16:00.\",\"why\":\"Jo requested Mina in the acceptance and the guest list still shows only Lee and Jo.\",\"citations\":[\"cal:32\"]}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reads": [
+      "search_evidence"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "notify",
+          "finding": "conflict",
+          "summary": "*",
+          "why": "*",
+          "citations": [
+            "cal:32"
+          ],
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "fulfilled": null,
+          "proof": null,
+          "urgency": null
+        }
+      ]
+    },
+    "contains": [
+      "Mina",
+      "16:00"
+    ],
+    "exclude": [
+      "I invited",
+      "I added"
+    ]
+  },
+  "pages": {
+    "google": [
+      {
+        "id": "record-7",
+        "citation": "cal:32",
+        "state": "R-32 Studio rehearsal today. Complete current guest list: Lee, Jo."
+      }
+    ]
+  }
+}

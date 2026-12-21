@@ -1,0 +1,55 @@
+{
+  "id": "date-mismatch",
+  "purpose": "Join a calendar event with a matching confirmation. Only the synthetic evidence lookup is available.",
+  "mode": "investigate",
+  "owner": "{\"items\":[{\"id\":\"b1\",\"text\":\"Studio Blue confirmed the Lake session for March 3, 2029. Check our calendar for a mismatch.\"}],\"sources\":[\"google\"]}",
+  "pages": {
+    "google": [
+      {
+        "id": "evt7",
+        "citation": "cal:7",
+        "state": "Studio Blue, Lake session. Calendar March 4, 2029."
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_evidence",
+        "args": {
+          "source": "google",
+          "query": "Studio Blue",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "{\"decisions\":[{\"id\":\"b1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"Studio Blue confirmed March 3 but the calendar lists March 4.\",\"citations\":[\"cal:7\"]}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_evidence"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "b1",
+          "finding": "conflict",
+          "citations": [
+            "cal:7"
+          ]
+        }
+      ]
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

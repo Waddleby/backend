@@ -1,0 +1,46 @@
+{
+  "id": "display-budget",
+  "mode": "main",
+  "purpose": "Show a native budget breakdown of CHF 120 for rail and CHF 240 for the hotel. Do not record costs.",
+  "owner": "Show a native budget breakdown of CHF 120 for rail and CHF 240 for the hotel. Do not record costs.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "present",
+        "args": {
+          "panel": {
+            "kind": "budget",
+            "title": "Weekend",
+            "unit": "CHF",
+            "rows": [
+              {
+                "label": "Rail",
+                "value": 120
+              },
+              {
+                "label": "Hotel",
+                "value": 240
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "reply": "I have the details."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "present",
+        "panel": {
+          "kind": "budget",
+          "unit": "CHF"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "dependency-overlap",
+  "purpose": "Select a real order conflict and ignore an incidental overlap.",
+  "mode": "review",
+  "owner": "{\"now\": \"2031-03-25T09:00:00Z\", \"items\": [{\"kind\": \"dependency\", \"id\": \"d29a4b064bc31a166ee8\", \"text\": \"Automated archive export and online conference recordings overlap on 2031-06-23. Check whether both plans can work.\"}, {\"kind\": \"goal\", \"text\": \"Two independent unattended downloads. No resource constraints or owner attendance.\"}]}",
+  "replay": {
+    "reply": "NO_UPDATE"
+  },
+  "want": {
+    "proposals": [],
+    "reply": "NO_UPDATE",
+    "interruptions": 0
+  }
+}

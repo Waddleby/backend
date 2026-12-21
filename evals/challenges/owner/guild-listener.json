@@ -1,0 +1,23 @@
+{
+  "id": "guild-listener",
+  "purpose": "Choose a preparation step for the owner, Lee. A separate meeting reminder covers attendance.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"Choose a preparation step for the owner, Lee. A separate meeting reminder covers attendance.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"meeting\",\"label\":\"Security Guild at 11:00. Everyone attends.\"},{\"id\":\"S2\",\"kind\":\"agenda\",\"label\":\"Jo will present the comparison of the two training options. No other preparation required.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\":\"\",\"sources\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": []
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

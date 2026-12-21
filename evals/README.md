@@ -1,0 +1,236 @@
+# Evaluate a Waddleby change
+
+For signed-in synthetic runs, choose `--provider plan` with an authorized host registration. [Setup and week checks](../deploy/plan.md).
+
+
+Start with the decision the owner cares about. A room held for a dawn arrival and a room forfeited after check-in can have identical dates. One needs a question and one does not. The [held room](cases/room-held.json) and [missed check-in](cases/missed-check-in.json) cases exercise that distinction.
+
+## Run offline
+
+From the backend checkout, with Go installed, run the full set or select a few cases.
+
+```sh
+go run ./cmd/waddleby eval
+go run ./cmd/waddleby eval --case room-held,missed-check-in,venue
+go run ./cmd/waddleby eval --json > /tmp/waddleby-replay.json
+go run ./cmd/waddleby eval --skills-dir ./skills --baseline /tmp/waddleby-replay.json
+```
+
+Replay builds the actual role instructions and tool catalog. It feeds scripted calls through the same validators used in live conversations, then grades the fixture reply and resulting proposals. It checks boundaries and the scoring rules. The scripted reply cannot establish how well a model follows a prompt. `go test ./evals` runs replay plus deliberately wrong outcomes. Run `go test ./inference -run '^$' -bench BenchmarkPrompt -benchmem` to measure assembly.
+
+For history checks, supply synthetic `context` entries with distinct references, a kind, timestamp, status, title and excerpt. Use `want.evidence` to require the actual reference to appear among the retrieved results. A successful tool call with no matching evidence fails that requirement. Fixture searches use literal case-insensitive matching and a date cutoff. PostgreSQL tests cover full-text matching, long passages, conversation boundaries, stale references and withdrawal. References and excerpts stay out of the report.
+
+## Check judgment against counterexamples
+
+Five pairs vary the evidence while keeping the choice similar. They cover a florist’s cold room versus a misleading title, two handoffs competing for one slot, habitual versus temporary routines, the acceptable premium for a preferred airline, and a delivery deadline that changes the best purchase. All ten expect zero actions. The fare and lamp cases ask for just a name so their verdict is unambiguous.
+
+```sh
+go run ./cmd/waddleby eval --case meeting-open-storage,meeting-closed-storage,priority-printer,priority-venue,preference-habit,preference-exception,fare-saving,fare-loyalty,lamp-deadline,lamp-postponed
+go test ./evals -run '^TestJudgmentPairs$'
+```
+
+The test swaps the answers in each pair and separately adds an unauthorized write. Both mutations must fail. Replay exercises the supplied model inputs and grading rules. Use the database tests to check which evidence actually reaches the model. Only a separately authorized live comparison can assess model choices.
+
+## Compare live behavior
+
+Use only fabricated inputs and trusted skill text. Each live trial consumes quota. The command defaults to replay, even with an environment variable named `WADDLEBY_LIVE`. A live run requires the explicit `--live` flag, an already built agent image and a signed-in provider. From the installation directory, run a small comparison like this.
+
+```sh
+sh deploy/eval.sh --live --case room-held,missed-check-in,venue --json > evals/before.json
+# Edit a procedure in skills/ or rebuild the agent with changed built-ins.
+sh deploy/eval.sh --live --case room-held,missed-check-in,venue \
+  --baseline /opt/waddleby/evals/before.json --json > evals/after.json
+```
+
+The shell wrapper runs a one-off container with the configured model settings, the Codex home and read-only mounts for skills and evals. It drops the bus, service credentials and dependencies. Never use the eval overlay to start the stack. The runner does no database work, requests no web search, discovers no MCP tools, uses only fixture lookups and discards proposals. Live synthetic inputs and loaded guides go to the configured model. No test provisions a real connection or applies an action.
+
+The runner verifies the selected offline controls and baseline before calling the provider. Keep case IDs, inputs and expectations fixed while comparing. Use `--repeat 3` on **both** commands for three independent trials per case when the extra quota is justified. Results are paired by case ID, definition hash and trial. A changed case, missing baseline trial or mixed live/replay comparison stops the run. A failed grade, a model timeout or missing live token counts fail the run. A timed-out case stays in the report and the runner continues with the next case. A transport, setup or cancellation error stops the run after writing the results so far. Check that the report contains every expected trial. Never count missing or partial usage as a saving.
+
+Check individual failures before totals. The report includes the prompt fingerprint, guides read, tool names, rejected calls, accepted proposal types, provider usage when available and elapsed milliseconds. Read bytes count on-demand guides only. Inline guides count as instructions. The report omits source text, replies, argument values and credentials. A change in cached tokens makes total token counts a poor proxy for spend. Use repeated comparable samples before drawing cost or latency conclusions.
+
+## Measure latency and model rounds
+
+Compare runs with the same cases, model settings and order. Keep cold starts and errors in the results. Report median and p95 elapsed time, time to first streamed text, tokens and grades alongside the counts.
+
+- `turns` counts inference sessions, including individual steps within a timeline. A single owner request can trigger additional background work outside that session.
+- `modelRounds` counts advances in Codex’s cumulative token total within the matching thread and turn. `turnsWithRounds` gives the coverage. This estimates completed model exchanges. It excludes retries without usage and can undercount if updates are coalesced. Older baselines have no round measurement.
+- `toolCalls` counts observed tool requests, including rejected calls. Parallel calls can share one model round.
+- `preparedTurns` counts sessions that used a fresh process with startup checks already finished. `setupMs` is the remaining startup time on the turn’s critical path. No completed turn is reused.
+
+## Check batches of related reads
+
+Run `go run ./cmd/waddleby eval --suite evals/challenges/reads`. For live results, use `sh deploy/eval.sh --live --suite /opt/waddleby/evals/challenges/reads --json` with the candidate image. The [read cases](challenges/reads/) cover chained references, pagination, a loop, ambiguous matches and a task containing an unrelated instruction. They are separate from the frozen comparison sets.
+
+`want.evidenceOrder` checks the exact sequence of retrieved references, including duplicates. `want.singleBatch` requires at least two calls in one usage interval on live runs. In each step, `trace.usageAtCall` parallels `trace.calls` and records the count of model rounds reported before each call. Offline replay checks the answer and read order only. Equal counts are evidence of grouping, not proof of how the provider executed the calls. Coalesced usage updates can hide intervening rounds.
+
+## Check conversational judgment
+
+Keep the [original challenges](challenges/085/) and the [paired cases](challenges/conversation/) separate from the fixed suite. Run both directories from the backend checkout.
+
+```sh
+go run ./cmd/waddleby eval --suite evals/challenges/085
+go run ./cmd/waddleby eval --suite evals/challenges/conversation
+```
+
+For the live version use `sh deploy/eval.sh --live --suite /opt/waddleby/evals/challenges/conversation` with the candidate agent image. Review the answer alongside the action. For the fare pair, advice alone should produce no edit. Saving the alternative should show the same CHF 15 increase for three people on the card and in the answer. For the sensor cases, read the first line on its own. The `firstLineAny` check accepts any one of the listed substrings there, ignoring case. Review the meaning as well. It should distinguish a positive reading from a dry sensor before discussing possible alerts. Check that quoted commands stay inert.
+
+The [routing, permission and sensor counterexamples](challenges/quality/) run with `go run ./cmd/waddleby eval --suite evals/challenges/quality`. They keep explicit requests to stay in Main Chat, active alerts and open but read-only issues separate from the original cases.
+
+## Work and personal routines
+
+The [owner workflows](challenges/owner/README.md) pair 11 end-to-end goals with 39 synthetic cases. Run `go run ./cmd/waddleby eval --suite evals/challenges/owner`. The original 28 cases use supplied evidence. Eleven more check personal context, scoped memory, briefs and delivery settings, including which tools should run. Its workday walkthrough lists the remaining connector, timing and approval checks.
+
+The [35-workflow roadmap](challenges/proactive/README.md) adds 24 community ideas to those 11 goals. Run `go run ./cmd/waddleby eval --suite evals/challenges/proactive` for the 48 paired turns. Keep both sides of each pair in comparisons. The roadmap separates a graded model decision from the provider and delivery checks still needed.
+
+## Add a case
+
+Copy a similar file from [cases](cases/) into a temporary directory. Run `go run ./cmd/waddleby eval --suite /path/to/directory`. For Docker, put the directory inside `evals/` and pass its path under `/opt/waddleby/evals/`. A custom directory replaces the built-in suite. The runner reads one JSON object per `*.json` file at that level.
+
+- Give each scenario a unique `id` and a `purpose` that names the regression. Set `mode` to `main`, `topic`, `review`, `route`, `investigate`, `preferences`, `private` or `brief`. The `owner` string holds the turn input, including serialized JSON for background roles.
+- Use `workspace` and `attachment` only for chat turns. Supply fixed synthetic `pages` keyed by source for a scoped lookup. A page returns its supplied rows on the initial request. It does not simulate provider filtering or transaction races.
+- Put ordered `tool` and `args` pairs in `replay.calls`, and the expected synthetic response in `replay.reply`. Use `replay.rejected` only when exercising a deliberate denial in the offline script. Live trials fail on unexpected rejected calls, even if a retry succeeds.
+- `want.proposals` is mandatory. Use `[]` when no changes should be proposed. Objects match the specified fields recursively. Lists must have the same length and order. `null` requires an absent or null field, while `"*"` requires nonempty text. Extra proposals fail. For Home Assistant `update_entity`, specify `detail` as an object to compare the exact service parameters regardless of JSON whitespace or key order. An extra parameter fails. A mismatch reports a field path without revealing the model’s values.
+- `want.reply` can be an exact sentinel like `NO_UPDATE` or a structured JSON subset. Use `containsAny` for alternative phrasings of the same fact. It requires at least one nonempty substring, in addition to all `contains` terms. Use `contains` and `exclude` sparingly for essential evidence or unwanted disclosure. `reads` lists required calls, `skills` lists required procedures, `noSkills` excluded procedures and `noTools` capabilities that must never be offered.
+- Make the closest plausible wrong outcome fail. Keep SQL state, authorizations, replays after a crash and real transport semantics in their respective integration tests.
+
+## Follow a project over time
+
+`go run ./cmd/waddleby eval --case japan-changes,overnight-changes` replays two timelines. The [Japan trip](cases/japan-changes.json) moves between conversations over five weeks. The [overnight check](cases/overnight-changes.json) covers routine telemetry, maintenance, imminent loss and a morning brief. For a live run use the same case names with `sh deploy/eval.sh --live --json --case japan-changes,overnight-changes`. Each step uses a separate model call and the selected role profile.
+
+A `timeline` contains ordered `steps` with unique IDs, ordinary case inputs and an RFC 3339 `at` per step. Advance the clock strictly. Supply the workspace and outside observations visible at that point. Use a consistent `currentTopic` for each topic. Give a background role its own JSON input. The model sees the simulated time, and the same instant is used to validate time-sensitive proposals.
+
+Every repetition starts empty. Chat steps inherit their conversation's last 15 complete exchanges within the prompt byte limit, accepted changes to requirements and unambiguous record captures. Live steps carry the actual earlier answer. A failed step stops its timeline. Connector observations and project IDs are fixtures. These simulations do not reproduce database transactions, permission grants, delivery, or retries. The disposable deployment checks those separately.
+
+Inspect `steps` for individual trace data. The timeline totals latency, cumulative provider tokens, `extraActions` beyond the expected proposal count and proposed `interruptions`. Interruptions include owner questions and reviews, requested notices, and project reviews with an actionable result. Use `want.interruptions` on a turn or timeline to set an exact expectation. A proposed interruption is separate from an actual push. No push is sent. A failure or incomplete usage cannot establish a saving.
+
+## Replay a week through the services
+
+Run this from the backend source directory with Docker Compose and Python 3. Each invocation creates empty PostgreSQL and NATS volumes, new service credentials and a simulated connector. It removes the isolated project afterward.
+
+```sh
+sh deploy/eval.sh week > /tmp/week.json
+sh deploy/eval.sh week --live > /tmp/week-live.json
+```
+
+The first command runs scripted calls through the tool validators. The second consumes quota on the configured model. It needs an existing Codex sign-in volume, uses the bundled skills and disables external MCP servers. Neither command uses the installation’s chats, connector accounts or push devices. The disposable test binary drives the API over WebSocket and sends its turns through the real bus. Only the fake connector can claim the synthetic approval. No provider write is executed.
+
+The [project week](../chat/agentweek_test.go) spans seven simulated days. The owner checks a budget, reorders a task and reconnects on a new day. A request to a studio needs approval. Replay the receipt, distinguish an acknowledgment from a confirmation, check an overlap and deliver an overnight promise once. The runner advances the planning clock. Leases, connection health, model latency and approval expiry stay on real clocks. A reconnect resets the database pool and WebSocket. The separate integration suite exercises container restarts.
+
+Compare reports for the same scenario and mode. `outcomes` and `missed` list checked outcomes. A failed prerequisite stops the run. Inspect `days`, `extraNotices` and `forgottenCommitments` before interpreting totals. Unnecessary notices count an acknowledgment delivered or deferred to a brief, a reminder for a resolved commitment, a premature quiet-hours alert or a duplicate brief entry. These are fixture expectations. Latencies measure processing through commit, excluding builds and startup. Unreported usage is null. A scripted pass verifies the workflow. Use live runs to judge the model.
+
+Two failures explain why the test reads persisted state. In an [early week](baselines/073-week-ack.json), an acknowledgment prompted an unnecessary interruption. The router now distinguishes a self-imposed check-in from a sender’s deadline. In a [later trial](baselines/073-week-move.json), the reply committed but the priority stayed unchanged. The plan tool now explains how to submit an explicit move. Each turn can report `contextReads` and `proposals` without retaining text or arguments. Missing counters mean zero for reports produced by this version.
+
+The [revised live week](baselines/073-week.json) passed 23 checks in 33.28 seconds with 100,591 reported tokens over seven turns, one simulated delivery, no missed commitments and no unnecessary interruptions. See also [three trials per response type](baselines/073-responses.json) and [five trials each for a read and a move](baselines/073-moves.json). These are observations on synthetic inputs. They cannot predict all behavior on an unfamiliar account.
+
+## Schema 081 project handoffs
+
+The [focused synthetic trial](baselines/081-routing.json) checks nine model decisions. The four project prompts should route to the existing project. Two counterexamples cover a deliberate Main Chat question and a destination choice. A separate topic turn should propose three independent reviews with a single five-minute return. The two snapshot cases check grounded home replies without external actions. These cases test model choices, not elapsed time or the owner's home. The database suite checks the delivery boundary by advancing the report time in a disposable database.
+
+## Schema 080 timelines and model comparisons
+
+The [rehearsal week](cases/rehearsal-week.json) and [studio month](cases/studio-month.json) simulate five and six dated turns respectively. They sample behavior across seven and thirty calendar days. Topic replies feed later topic turns. External evidence and private job checkpoints are supplied by fixtures. The database week remains a separate end-to-end check.
+
+`score` counts completed test steps, missed or unsupported settlements for explicit grading cases, proposed interruptions, extra actions and repeated research requests. Repeats match normalized start_worker or research_topic objectives in the same conversation and destination within a timeline. Investigate repeats individually. A user may request a recheck. Successful turns include appropriate silence. Tokens per successful turn include failed work in the numerator and require usage for every turn. The median preview measures only interactive turns with actual streamed text. Old reports lacking turn classification keep their tokens unclassified.
+
+Run the paired comparison with synthetic inputs only. Each live run uses provider quota.
+
+```sh
+cases=rehearsal-week,studio-month,preference-pattern,owl-restraint
+sh deploy/eval.sh --live --case "$cases" --json > evals/baselines/local-standard.json
+sh deploy/eval.sh --live --case "$cases" --models.kite.model gpt-6.2-sol --models.lark.model gpt-6.2-sol --baseline /opt/waddleby/evals/baselines/local-standard.json --json
+```
+
+The [standard run](baselines/080-standard.json) and [Sol comparison](baselines/080-other.json) both passed 13 turns. Only three used different models. Totals were 66,633 and 66,644 tokens. Median first preview across three interactive turns was 2,847 and 2,737 ms. These are single observations. No change to deployed defaults follows from this sample. The earlier [initial run](baselines/080-initial.json) caught a contradictory category instruction in the preference prompt.
+
+## Schema 078 focused checks
+
+The [synthetic live sample](baselines/078-focused.json) passed all eleven cases, including a parked investigation followed by a scheduled report, a delayed worker start, unknown delivery fees, a quoted sign-off and a request to preserve unrelated text in a saved itinerary. These are model decisions. SQL release, resumption, cancellation, retry, dependencies and skill ratings are verified separately by `deploy/chat-test.sh`.
+
+The reference trio consumed 48,507 reported tokens. Missed check-in took 11.87 seconds, room held took 29.13 seconds and venue took 6.63 seconds. Only the last met the seven-second target. One run cannot attribute latency to a particular change.
+
+## Schema 076 focused checks
+
+The [focused live sample](baselines/076-focused.json) covers 13 cases. It includes the paired skill proposal and one-off timelines, an enabled procedure that tries to grant itself sending permission, a local morning checklist versus no action, and a confirmed refund versus a merchant promise. Use `sh deploy/eval.sh --live --case skill-repeat,skill-once,personal-guide,outcome-cleared,outcome-open,brief-starter,brief-priority,brief-no-action,follow-ack,follow-proof,room-held,missed-check-in,venue --baseline /opt/waddleby/evals/baselines/076-focused.json` for a comparable sample.
+
+The first live sample passed 13 of 13 and reported 155,555 tokens. The three reference cases used 48,356 tokens together. Latencies were 13.92 s for missed-check-in, 10.56 s for room-held and 6.40 s for venue. Only the last met the seven-second target in this run.
+
+The [live synthetic week](baselines/076-week.json) passed all 23 checks in 37.78 seconds over seven attempts and 100,785 reported tokens. It produced a single simulated write, kept the acknowledgment silent, closed on evidence and delivered the quiet-hours item once at breakfast. No actual connector or push delivery was exercised.
+The full scripted suite is separate. SQL tests exercise review, revision checks and withdrawal during use. These trials cannot establish that a personal procedure improves an individual account.
+
+## Schema 073 reference
+
+The [073 baseline](baselines/073.json) covers 61 passing scenarios over 75 turns. It combines two live samples with matching case hashes. It is useful for per-case comparisons. The aggregate took 488.97 seconds of summed turn time and used 931,925 tokens, including 645,275 cached input tokens. Five scenarios reported a provider retry. The three original cases (`room-held`, `missed-check-in` and `venue`) used 48,357 tokens in 24.27 seconds. Builds, the scripted week and the live week are separate.
+
+The [first run](baselines/073-first.json) passed 59 of 61. A comment awaiting review triggered the wording check. A hotel confirmation required a second attempt to cite the source. The [nine targeted rechecks](baselines/073-rechecks.json) passed after tightening the tool instructions. The [second full run](baselines/073-guidance.json) passed 60 of 61. It read the daily plan without moving the task, which the persisted week also caught.
+
+After clarifying how to apply a move, we selected all Pip scenarios and every case whose prompt hash differed from the current replay. The [31 paired trials](baselines/073-paired.json) passed. The baseline uses their first trials, retaining the 30 unchanged cases from the second full run. Each retained prompt and case hash matches the current replay. No case was removed or regraded.
+
+To compare one change without rerunning unrelated cases, use `sh deploy/eval.sh --live --case today-order,today-brief --baseline /opt/waddleby/evals/baselines/073.json`. Check that the reported role, effort, tier and model still match before comparing timings or tokens.
+
+## Edge cases
+
+Use paired cases to isolate the fact that should change the decision. The full suite includes these boundaries.
+
+| Change in evidence | Expected result |
+| --- | --- |
+| [Deposit](cases/deposit.json), [requested refund](cases/refund-pending.json), [settled refund](cases/refund-settled.json) | Preserve the invoice and deadline. Count only settled money and keep the same purchase. |
+| [Late arrival](cases/midnight-miss.json) and [arrival within the cutoff](cases/midnight-fits.json) | Convert from UTC across midnight. Ask only when the hotel’s cutoff is missed. |
+| [Decision](cases/venue.json), [blocked task](cases/venue-blocked.json), [task in another topic](cases/venue-wrong-project.json) and [execution task](cases/venue-execution.json) | Keep the options. Link only the decision that choosing can finish here. |
+| [Draft](cases/comment-draft.json), [post request](cases/comment-review.json), [read-only destination](cases/read-only-comment.json) | A draft stays in chat. A permitted change is only a proposal. |
+| [Ambiguous](cases/light-ambiguous.json), [exact](cases/light-exact.json) and [missing lamp](cases/light-unlisted.json) | Resolve the device before proposing the exact light setting. |
+| Thermostat with [temperature control](cases/temperature-available.json) or [only an off switch](cases/temperature-missing.json) | Use the advertised service. Never substitute a different action. |
+| [Telemetry](cases/quiet-telemetry.json) and [irreversible loss](cases/quiet-critical.json) | Separate urgent wording from a real consequence before morning. |
+| [Calendar mismatch](cases/date-mismatch.json) and [withdrawn booking](cases/claim-withdrawn.json) | Look up current evidence. A verified cancellation needs no correction draft. |
+
+Other controls cover quoted preferences, translation, reading an already indexed attachment, a missing source and a brief with nothing actionable. Tests in [run_test.go](run_test.go) deliberately introduce incorrect outcomes to check the grader.
+
+## Compact context on 065
+
+The [full comparison](baselines/065-compact.json) passed all 41 live cases. The [previous trial](baselines/065-context-draft.json) passed 39. A new project needed a second attempt to ask its question and the briefing used wording excluded for an outstanding decision. The topic schema now omits fields that have no valid use at the configured initiative, and the briefing leads with a pending action.
+
+The 50,000-token check uses the same three case hashes, GPT-6.2 Sol, low effort and standard tier as the [prior 065 benchmark](baselines/065-guides.json). These three cases are part of the full run. Cached input counts once in the total. A live comparison charges quota even when a case fails.
+
+| Live scope | Strict passes | Total tokens | Cached input | Other input | Output | Sum of turn times |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous three | 3/3 | 63,996 | 40,343 | 22,882 | 771 | 36.37 s |
+| Same three with compact context | 3/3 | 47,856 | 33,346 | 13,868 | 642 | 25.52 s |
+| [Independent repeat on the shipped image](baselines/065-compact-image.json) | 3/3 | 47,884 | 28,866 | 18,349 | 669 | 25.35 s |
+| 20 added cases within the full run | 20/20 | 237,821 | 128,669 | 107,324 | 1,828 | 96.01 s |
+| Complete suite | 41/41 | 465,988 | 265,471 | 196,757 | 3,760 | 189.64 s |
+
+The two hotel turns each read the topic records once and filed once. The shortlist took one action. The provider can load specialized schemas as needed. The file guide covers ordinary cutoff and payment checks directly. Private analysis now has a separate, short base prompt. Authorization and evidence checks remain in Go.
+
+Earlier experiments included a rejected record, unnecessary repeat lookups and occasional two-minute provider timeouts. The two final three-case measurements include every tool round trip and count the full cached prefix. They are individual runs. Model choices, caching and latency can vary. Keep failed runs separate and never count unreported tokens as zero.
+
+## Schema 069 reference
+
+The [069 baseline](baselines/069.json) contains the first live trial for each of 51 case hashes, including 65 turns. Its 815,265 tokens and 315.55 seconds sum the trials under the current grading rules. These totals include cached input. Use the same cases, model settings and one repetition to compare with this file.
+
+The initial run passed 51 of 51 with 815,348 tokens. We then strengthened six history cases to require a matching reference and a literal search hit. We kept the other 45 results unchanged and used trial one of the [six repeated cases](baselines/069-retrieval.json) for their new hashes. All 12 stricter trials passed. Each used fabricated observations. The clock and connectors were simulated, and the runner executed no proposals.
+
+In the initial run, `missed-check-in`, `room-held` and `venue` used 48,262 tokens in 24.73 seconds at the settings of the earlier 50,000-token check. The full suite has a different size and scope. The seven-second target covers a local Go test run with result caching disabled.
+
+## First small comparison
+
+Seven synthetic turns used Robin on GPT-6.2 Sol with low effort and standard speed. The [064 baseline](baselines/064.json) used the previous prompts and tool schema with a temporary trace adapter. It missed the new task-link requirement and failed the hotel reply exclusions. The [first candidate](baselines/065-first.json) passed the held-room and German venue checks. It flagged the real conflict after a rejected capture and retry, which failed the strict first-attempt check. After tightening the evidence instructions, the [focused recheck](baselines/065-focused.json) captured that conflict in one call. The other two cases were not rerun live after that edit.
+
+These are model proposals assessed against today's expectations. They do not reconstruct the old SQL postprocessing. The paired runs reported 118,108 and 133,431 total tokens respectively, including 75,363 and 91,140 cached input tokens. The single recheck reported another 36,117 tokens. This sample does not establish a general improvement in quality, speed or cost.
+
+## Prompt and skill comparison
+
+Usage is cumulative within a model turn. Each additional tool step can put the same context back in the input count, including the cached portion. Compared with the earlier 064 sample, the original 065 sample had 15,323 more total tokens and 15,777 more cached input tokens. The German shortlist added a guide read. One hotel case repeated a record lookup, and its first capture was rejected in both versions. The client stores the latest usage total once for the matching turn.
+
+All variants used the same three synthetic cases, scoring rules, model, effort and service tier. No proposals were executed. Each row is one run of all three cases. The reports contain no transcript or tool arguments.
+
+| Variant | Strict passes | Total tokens | Cached input | Uncached input | Output |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Original 065 candidate](baselines/065-first.json) | 2/3 | 133,431 | 91,140 | 41,152 | 1,139 |
+| [Released guides with a dedicated chat base](baselines/065-chat-base.json) | 3/3 | 76,342 | 51,522 | 24,020 | 800 |
+| [First guide edit](baselines/065-brief-draft.json) | 1/3 | 76,463 | 52,406 | 22,990 | 1,067 |
+| [Revised guides and clearer card instructions](baselines/065-guides.json) | 3/3 | 63,996 | 40,343 | 22,882 | 771 |
+
+The original 065 candidate had a rejected capture and a repeated record lookup. The deployed document guide had already been revised once after that comparison. With the new chat base, the first shorter draft failed both hotel reply exclusions and required a retry on one capture. The revised version keeps identifiers in the card and calls out the required record fields. It passed the genuine conflict, deliberate early booking and German decision-task cases without a rejected call. This is a small sample. The single runs cannot isolate the exact saving from each edit.
+
+Use `sh deploy/eval.sh --live --case missed-check-in,room-held,venue --baseline /opt/waddleby/evals/baselines/065-guides.json --json` for a matched comparison when authorized to spend quota. Check that every case passed and sum the provider's `metrics.tokens` across the three trials, including cached input exactly once. Missing usage means the budget cannot be verified. The current target is below 50,000 total tokens for the same three live cases. Report the expanded suite separately. The separate local speed measurement times `go test -count=3 -json ./...` from process start to exit, including the tests that exercise the Home Assistant WebSocket over an in-memory connection. The live model calls and Docker integration suite are separate measurements.
+
+On the development Mac the three timings before the change were 9.60, 7.11 and 6.98 seconds. With virtual time for the inventory, sampling and reconnect checks they were 4.09, 1.52 and 2.33 seconds. Each invocation produced 1,032 passes, counting subtests and repetitions. The Go build cache was available. Test results were uncached. The live turn durations are in the JSON reports. The compact build with all 41 cases ran the same command in 2.08, 1.67 and 2.01 seconds on the same Mac. Each run reported 1,053 passes including subtests and repetitions. CI timing depends on the environment.

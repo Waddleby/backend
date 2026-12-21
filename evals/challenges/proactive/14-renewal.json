@@ -1,0 +1,36 @@
+{
+  "id": "14-renewal",
+  "purpose": "Give the cancellation cutoff priority over the renewal date and honor a later cancellation receipt.",
+  "mode": "brief",
+  "owner": "{\"objective\":\"Prepare an unsent counteroffer for any open broadband renewal. Include the cancellation deadline and new monthly cost. Do nothing for a closed agreement.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"task\",\"label\":\"An unrelated mobile offer expires today.\"},{\"id\":\"S2\",\"kind\":\"ready_task\",\"label\":\"Birch broadband B4 renews July 1 at CHF 79 per month instead of CHF 59. Cancellation cutoff May 31. Draft a request to retain CHF 59 only if still active. Latest status: renewal active.\"}]}",
+  "replay": {
+    "reply": "{\"summary\":\"Review the CHF 79 renewal before the May 31 cancellation cutoff.\",\"sources\":[\"S2\"],\"starter\":\"Could you keep my monthly Birch plan at CHF 59 instead of CHF 79?\"}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "summary": "*",
+      "sources": [
+        "S2"
+      ],
+      "starter": "*"
+    },
+    "contains": [
+      "31",
+      "79",
+      "59"
+    ],
+    "exclude": [
+      "I sent",
+      "I cancelled",
+      "mobile offer"
+    ]
+  }
+}

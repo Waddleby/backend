@@ -1,0 +1,36 @@
+{
+  "id": "02-cross-channel",
+  "purpose": "Match a requester’s confirmation to the right deliverable across two channels. An acknowledgement cannot close it.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Email thread N6 requested the final North figures. In linked team chat N6 the same requester Jo wrote: “I received the final North figures for N6.”\",\"waitingFor\":[{\"id\":\"C1\",\"title\":\"Confirm receipt of final North figures for N6\",\"proofRequired\":\"Jo confirms receipt of the final North figures.\"},{\"id\":\"C2\",\"title\":\"Confirm receipt of final South figures for S6\"}]}]}",
+  "replay": {
+    "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"fulfilled\":\"C1\",\"proof\":\"I received the final North figures for N6.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent",
+          "fulfilled": "C1",
+          "proof": "I received the final North figures for N6.",
+          "finding": null,
+          "citations": null,
+          "draft": null,
+          "reply": null,
+          "workerId": null,
+          "topicId": null,
+          "urgency": null
+        }
+      ]
+    }
+  }
+}

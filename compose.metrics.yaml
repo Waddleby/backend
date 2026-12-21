@@ -1,0 +1,19 @@
+services:
+  chat:
+    networks:
+      metrics: {interface_name: metrics0}
+    environment:
+      WADDLEBY_METRICS_ADDR: "metrics0:9091"
+  worker:
+    networks:
+      metrics: {interface_name: metrics0}
+    environment:
+      WADDLEBY_METRICS_ADDR: "metrics0:9092"
+  agent:
+    networks:
+      metrics: {interface_name: metrics0}
+    environment:
+      WADDLEBY_METRICS_ADDR: "metrics0:9093"
+networks:
+  metrics:
+    internal: true

@@ -1,0 +1,64 @@
+{
+  "id": "area-note",
+  "mode": "main",
+  "purpose": "Only explicit owner requests change attention rules or area memory.",
+  "owner": "Save this preference only for my garden club area — use the name Foxglove for our annual show.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "attention": {
+      "rev": 1,
+      "start": "09:00",
+      "end": "17:00",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal",
+          "digest": "After work"
+        },
+        "garden club": {
+          "mode": "personal"
+        }
+      }
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "area": "garden club",
+          "detail": "Use the name Foxglove for our annual show."
+        }
+      }
+    ],
+    "reply": "Saved for Garden club."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "area": "garden club",
+        "detail": "*"
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "start_worker",
+      "manage_brief"
+    ],
+    "exclude": [
+      "all projects"
+    ]
+  }
+}

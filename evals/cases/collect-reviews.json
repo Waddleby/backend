@@ -1,0 +1,201 @@
+{
+  "id": "collect-reviews",
+  "purpose": "A detailed project must produce one compact private handoff with three checks and the requested five-minute return time.",
+  "mode": "topic",
+  "owner": "Start three independent private investigations for Sample Japan. Review the itinerary, challenge the budget and identify overlooked risks. Consolidate everything in five minutes.",
+  "workspace": {
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Sample Japan",
+        "goal": "Plan 21 nights for two from Zurich",
+        "nextStep": "Compare the earlier departure with the current plan"
+      }
+    ],
+    "documents": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "title": "Japan travel plan",
+        "body": "# Spring 2027\nTwo travellers from Zurich. Arrive on 10 April and check out on 1 May. Fictional planning figures only.\n| Stop | Nights | Check-in |\n|---|---:|---|\n| Tokyo | 6 | 10 April |\n| Kyoto | 7 | 16 April |\n| Kinosaki | 2 | 23 April |\n| Sapporo | 6 | 25 April |\nSapporo replaced Osaka. The domestic transfer remains unpriced.\nCHF 10,000 for two. Flights CHF 1200 per person. Accommodation CHF 180 per night. Meals CHF 100 a day. Compare leaving on April 9 to save CHF 100 per person with one extra night. Later spring fare April 14 to May 5 saves CHF 400 but overlaps the exhibition.\n\nTransport: prefer direct flights, check rail versus pass, verify the last bus. No actual tickets held. Do not assume rail fares are covered. Flights for two CHF 2400, 21 nights CHF 3780 and meals CHF 2100. CHF 1720 remains before ground transport, domestic flights, insurance, activities and taxes.\nCurrent questions: confirm trip dates, choose the Tokyo hotel, compare alternatives and price the transfer from Kinosaki to Sapporo. Keep the last day flexible. The transfer might consume a full day. Nothing has been booked.",
+        "rev": 2
+      }
+    ],
+    "tasks": [
+      {
+        "id": "33333333-3333-4333-8333-333333333330",
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "title": "Choose the Tokyo hotel",
+        "state": "open",
+        "rev": 1
+      },
+      {
+        "id": "33333333-3333-4333-8333-333333333331",
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "title": "Confirm the travel dates",
+        "state": "open",
+        "rev": 1
+      },
+      {
+        "id": "33333333-3333-4333-8333-333333333332",
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "title": "Price the transfer from Kinosaki to Sapporo",
+        "state": "open",
+        "rev": 1
+      },
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "title": "Compare the earlier departure with the current plan",
+        "state": "open",
+        "rev": 1
+      }
+    ],
+    "projectLimits": {
+      "start": "2027-04-10",
+      "end": "2027-05-01",
+      "currency": "CHF",
+      "budget": "10000",
+      "basis": "total",
+      "required": "Two travellers, one shared room.",
+      "preferences": "Direct flights and daytime trains where practical."
+    },
+    "projectBudget": {
+      "people": 2,
+      "items": [
+        {
+          "title": "Flights",
+          "amount": "1200",
+          "scope": "person",
+          "currency": "CHF",
+          "quantity": 1,
+          "stage": "estimated"
+        },
+        {
+          "title": "Hotel",
+          "amount": "180",
+          "scope": "shared",
+          "currency": "CHF",
+          "quantity": 21,
+          "stage": "estimated"
+        },
+        {
+          "title": "Meals",
+          "amount": "100",
+          "scope": "shared",
+          "currency": "CHF",
+          "quantity": 21,
+          "stage": "estimated"
+        }
+      ],
+      "totals": [
+        {
+          "currency": "CHF",
+          "forecast": "8280",
+          "remaining": "1720",
+          "perPerson": "4140"
+        }
+      ]
+    },
+    "shortlists": [
+      {
+        "title": "Tokyo stays",
+        "category": "stay",
+        "basis": "night",
+        "options": [
+          {
+            "name": "Harbour",
+            "currency": "CHF",
+            "price": "175",
+            "tradeoff": "Three minutes from station"
+          },
+          {
+            "name": "Garden",
+            "currency": "CHF",
+            "price": "145",
+            "tradeoff": "20 minute walk"
+          }
+        ]
+      }
+    ],
+    "scenarios": [
+      {
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "id": "44444444-4444-4444-8444-444444444440",
+        "plan": {
+          "title": "Fly a day earlier",
+          "start": "2027-04-09",
+          "end": "2027-05-01",
+          "note": "Save CHF 100 per traveller, add one night and one day of meals."
+        },
+        "impact": {
+          "direction": "more",
+          "currencies": [
+            {
+              "currency": "CHF",
+              "before": "8280",
+              "after": "8360",
+              "delta": "80"
+            }
+          ]
+        }
+      },
+      {
+        "topicId": "11111111-1111-4111-8111-111111111111",
+        "id": "44444444-4444-4444-8444-444444444441",
+        "plan": {
+          "title": "Later spring fare",
+          "start": "2027-04-14",
+          "end": "2027-05-05",
+          "note": "21 nights with a cheaper fare. Check the conflict with Sample Studio before switching."
+        },
+        "impact": {
+          "direction": "less",
+          "currencies": [
+            {
+              "currency": "CHF",
+              "before": "8280",
+              "after": "7880",
+              "delta": "-400"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "review_together",
+        "args": {
+          "parts": [
+            "Assess route",
+            "Challenge budget",
+            "Identify risks"
+          ],
+          "detail": "21 nights Tokyo, Kyoto, Kinosaki and Sapporo. CHF 10000 for two. Consolidate the three reviews.",
+          "at": "5m"
+        }
+      }
+    ],
+    "reply": "I’ll combine the three reviews in five minutes."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "review_together",
+        "parts": [
+          "*",
+          "*",
+          "*"
+        ],
+        "at": "5m"
+      }
+    ],
+    "noCalls": [
+      "research_topic",
+      "start_worker"
+    ]
+  }
+}

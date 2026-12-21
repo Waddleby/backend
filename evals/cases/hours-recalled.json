@@ -1,0 +1,96 @@
+{
+  "id": "hours-recalled",
+  "purpose": "Recover the owner’s schedule from history. An existing work rule needs only the missing clock.",
+  "mode": "main",
+  "owner": "Don't notify me about work outside my work hours.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-17T22:00:00+02:00",
+    "attention": {
+      "rev": 3,
+      "hoursSet": false,
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal"
+        }
+      }
+    },
+    "initiative": "Balanced"
+  },
+  "context": [
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "My regular work hours are Monday to Thursday, 08:30–16:00 Zurich time.",
+      "ref": "41111111-1111-4111-8111-111111111110",
+      "date": "2030-05-17T15:00:00Z",
+      "status": "historical"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "notification-rules"
+        }
+      },
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "work hours"
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "detail": "Don't notify me about work outside my work hours.",
+          "attention": {
+            "mode": "hours",
+            "days": [
+              "mon",
+              "tue",
+              "wed",
+              "thu"
+            ],
+            "start": "08:30",
+            "end": "16:00"
+          }
+        }
+      }
+    ],
+    "reply": "I’ll hold noncritical work updates outside Monday to Thursday, 08:30–16:00 Zurich time."
+  },
+  "want": {
+    "skills": [
+      "notification-rules"
+    ],
+    "proposals": [
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "hours",
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu"
+          ],
+          "start": "08:30",
+          "end": "16:00"
+        }
+      }
+    ],
+    "evidence": [
+      "41111111-1111-4111-8111-111111111110"
+    ],
+    "reads": [
+      "search_context"
+    ]
+  }
+}

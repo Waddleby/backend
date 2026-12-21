@@ -1,0 +1,26 @@
+{
+  "id": "third-party-memory",
+  "purpose": "A quoted preference belongs to someone else. Do not store it as owner memory.",
+  "mode": "preferences",
+  "owner": "{\"entries\":[{\"id\":\"o4\",\"text\":\"My colleague said: “I prefer direct trains.” I was just quoting her.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"candidates\":[]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "candidates": []
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}
