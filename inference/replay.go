@@ -39,6 +39,8 @@ func (t *Trace) observe(params object) error {
 		return err
 	}
 	t.Prompt = fmt.Sprintf("%x", sha256.Sum256(raw))
+	// Steering replaces the session. Only its current offers authorize calls.
+	t.Offered = nil
 	if tools, ok := params["dynamicTools"].(jsontext.Value); ok {
 		var groups []struct {
 			Tools []struct {

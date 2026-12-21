@@ -25,6 +25,7 @@ func TestSteerBeforeAction(t *testing.T) {
 	updates := make(chan turn.Update, 1)
 	calls := 0
 	var shown string
+	trace := &inference.Trace{}
 	send := func(ctx context.Context, p obj, emit func(string) error) (response, error) {
 		calls++
 		if calls == 1 {
@@ -36,12 +37,22 @@ func TestSteerBeforeAction(t *testing.T) {
 			r.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "create_topic", "call_id": "a", "arguments": "{}"})}
 			return r, nil
 		}
+		seen := make(map[string]bool)
+		for _, name := range trace.Offered {
+			if seen[name] {
+				t.Fatalf("duplicate tool after steering: %s", name)
+			}
+			seen[name] = true
+		}
+		if !seen["create_topic"] {
+			t.Fatal("steering lost the current tool catalog")
+		}
 		if !strings.Contains(string(raw(p["input"])), "Please stop.") || p["previous_response_id"] != nil {
 			t.Fatal("stale context")
 		}
 		return answer("Stopped"), emit("Stopped")
 	}
-	a, e := run(t.Context(), example(), updates, func(d string) error { shown += d; return nil }, inference.Options{}, send, true, "scope")
+	a, e := run(t.Context(), example(), updates, func(d string) error { shown += d; return nil }, inference.Options{Trace: trace}, send, true, "scope")
 	for _, step := range a.Steps {
 		if !step.Valid() {
 			t.Fatal("invalid debug step", step)
