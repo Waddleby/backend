@@ -331,17 +331,17 @@ func lockClock(ctx context.Context, tx pgx.Tx) error {
 
 // Start timing after a pool connection is available. Record the hold through
 // transaction completion, including rollback on a stale or invalid command.
-func (s *Store) withClock(ctx context.Context, change func(pgx.Tx) error) error {
+func (s *Store) withClock(ctx context.Context, writer string, change func(pgx.Tx) error) error {
 	var hold telemetry.Span
 	defer func() { hold.End("closed") }()
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		wait := s.Metrics.Begin("clock_wait")
+		wait := s.Metrics.BeginClock("clock_wait", writer)
 		err := lockClock(ctx, tx)
 		wait.End(telemetry.Reason(err))
 		if err != nil {
 			return err
 		}
-		hold = s.Metrics.Begin("clock_hold")
+		hold = s.Metrics.BeginClock("clock_hold", writer)
 		return change(tx)
 	})
 }
@@ -399,7 +399,11 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 		return Page{}, ErrWorkInvalid
 	}
 	inserted := false
-	err := s.withClock(ctx, func(tx pgx.Tx) error {
+	writer := "send"
+	if c.File != nil {
+		writer = "attachment"
+	}
+	err := s.withClock(ctx, writer, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID); err != nil {
 			return err
 		}

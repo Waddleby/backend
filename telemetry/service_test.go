@@ -25,11 +25,15 @@ func TestServicePrivacy(t *testing.T) {
 	}
 	m.log.Warn("mock", "error", errors.New(secret), "attempt", secret)
 	m.Count(secret, secret)
+	m.BeginClock("clock_hold", secret).End("closed")
+	m.BeginClock("clock_wait", "attachment").End("ok")
 	data := scrape(t, m.Handler())
 	if strings.Contains(data+logs.String(), secret) || strings.Count(logs.String(), "operation failed") != 1 {
 		t.Fatal("private or repeated warning")
 	}
 	for _, want := range []string{
+		`waddleby_sync_clock_duration_seconds_count{phase="clock_hold",writer="other"} 1`,
+		`waddleby_sync_clock_duration_seconds_count{phase="clock_wait",writer="attachment"} 1`,
 		"go_goroutines ", "waddleby_nats_connected 1", "waddleby_nats_reconnects_total 3",
 		`waddleby_operations_total{operation="http_hooks",outcome="4xx"} 1`,
 		`waddleby_operations_total{operation="claim",outcome="error"} 20`,

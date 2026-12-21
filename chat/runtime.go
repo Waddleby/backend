@@ -397,7 +397,7 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 			case <-ctx.Done():
 			}
 		}
-		err = s.withClock(save, func(tx pgx.Tx) error {
+		err = s.withClock(save, "requeue", func(tx pgx.Tx) error {
 			if err := j.active(save, tx); err != nil {
 				return err
 			}

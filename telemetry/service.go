@@ -17,6 +17,7 @@ import (
 type serviceMetrics struct {
 	events     *prometheus.CounterVec
 	latency    *prometheus.HistogramVec
+	clock      *prometheus.HistogramVec
 	running    *prometheus.GaugeVec
 	slots      *prometheus.GaugeVec
 	tokens     *prometheus.CounterVec
@@ -27,9 +28,10 @@ type serviceMetrics struct {
 func (m *Metrics) registerService(role string) {
 	m.events = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_operations_total", Help: "Completed operations by fixed stage and outcome."}, []string{"operation", "outcome"})
 	m.latency = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "waddleby_operation_duration_seconds", Help: "Wall time by service operation.", Buckets: []float64{.001, .005, .025, .1, .25, .5, 1, 2.5, 5, 10, 20, 45, 90, 120, 130}}, []string{"operation"})
+	m.clock = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "waddleby_sync_clock_duration_seconds", Help: "Sync clock query and lock lifetime by writer.", Buckets: []float64{.0001, .0005, .001, .005, .025, .1, .25, .5, 1, 2.5, 5, 10, 30}}, []string{"phase", "writer"})
 	m.running = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "waddleby_operations_in_flight", Help: "Service operations executing now."}, []string{"operation"})
 	m.slots = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "waddleby_slots", Help: "Configured or reserved inference slots by lane."}, []string{"lane"})
-	m.registry.MustRegister(m.events, m.latency, m.running, m.slots, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector())
+	m.registry.MustRegister(m.events, m.latency, m.clock, m.running, m.slots, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector())
 	// rate() needs a zero sample before an infrequent first failure.
 	if role == "worker" {
 		for _, op := range []string{"claim", "turn", "settlement", "event", "poll", "poll_cycle", "screen", "triage_rpc", "nats", "recovery", "recovery_lookup", "result_lookup", "reminder", "preferences", "area", "snooze", "connections", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry"} {
@@ -102,9 +104,10 @@ func (m *Metrics) Count(op, result string) {
 }
 
 type Span struct {
-	m     *Metrics
-	op    string
-	start time.Time
+	m      *Metrics
+	op     string
+	start  time.Time
+	writer string
 }
 
 func (m *Metrics) Begin(op string) Span {
@@ -113,14 +116,32 @@ func (m *Metrics) Begin(op string) Span {
 	}
 	op = stage(op)
 	m.running.WithLabelValues(op).Inc()
-	return Span{m, op, time.Now()}
+	return Span{m: m, op: op, start: time.Now()}
 }
+
+// BeginClock preserves the aggregate operation series. Bound the additional
+// dimension here so command IDs and other request data cannot become labels.
+func (m *Metrics) BeginClock(phase, writer string) Span {
+	span := m.Begin(phase)
+	switch writer {
+	case "send", "attachment", "work", "exchange", "background", "worker_report", "dispatch", "memory_review", "memory", "push", "recall", "recovery", "requeue", "claim", "finish":
+		span.writer = writer
+	default:
+		span.writer = "other"
+	}
+	return span
+}
+
 func (s Span) End(result string) {
 	if s.m == nil {
 		return
 	}
 	s.m.running.WithLabelValues(s.op).Dec()
-	s.m.latency.WithLabelValues(s.op).Observe(time.Since(s.start).Seconds())
+	elapsed := time.Since(s.start).Seconds()
+	s.m.latency.WithLabelValues(s.op).Observe(elapsed)
+	if s.writer != "" {
+		s.m.clock.WithLabelValues(s.op, s.writer).Observe(elapsed)
+	}
 	s.m.events.WithLabelValues(s.op, status(result)).Inc()
 }
 

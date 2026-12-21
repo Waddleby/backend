@@ -133,7 +133,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 	}
 	var next *Job
 	changed := false
-	err = s.withClock(ctx, func(tx pgx.Tx) error {
+	err = s.withClock(ctx, "claim", func(tx pgx.Tx) error {
 		var j Job
 		var seq int64
 		var state, text string
@@ -304,7 +304,7 @@ func transition(ctx context.Context, tx pgx.Tx, id, from, to string) error {
 }
 
 func (s *Store) finish(ctx context.Context, j *Job, body string) error {
-	err := s.withClock(ctx, func(tx pgx.Tx) error {
+	err := s.withClock(ctx, "finish", func(tx pgx.Tx) error {
 		return s.finishTurn(ctx, tx, j, body)
 	})
 	if err == nil {

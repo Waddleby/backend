@@ -50,7 +50,7 @@ func (s *Store) RegisterPush(ctx context.Context, data []byte) (Page, error) {
 	if _, err := time.LoadLocation(r.Zone); err != nil {
 		return Page{}, ErrWorkInvalid
 	}
-	err := s.withClock(ctx, func(tx pgx.Tx) error {
+	err := s.withClock(ctx, "push", func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "DELETE FROM push_devices WHERE lower(token)=$1 AND id<>$2", token, r.Device); err != nil {
 			return err
 		}

@@ -57,7 +57,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 	var next *Job
 
 	changed := false
-	err := s.withClock(ctx, func(tx pgx.Tx) error {
+	err := s.withClock(ctx, "dispatch", func(tx pgx.Tx) error {
 		remaining := 0
 		canSchedule, canCheckConnector := true, false
 		if !reminder {

@@ -136,7 +136,7 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 		}
 	}
 	changed := false
-	err = s.withClock(ctx, func(tx pgx.Tx) error {
+	err = s.withClock(ctx, "work", func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID); err != nil {
 			return err
 		}

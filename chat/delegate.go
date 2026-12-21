@@ -50,7 +50,7 @@ func (s *Store) workerReport(ctx context.Context, j *Job, q turn.SnapshotQuery) 
 	ctx, stop := context.WithTimeout(ctx, 2*time.Second)
 	defer stop()
 	var text string
-	err := s.withClock(ctx, func(tx pgx.Tx) error {
+	err := s.withClock(ctx, "worker_report", func(tx pgx.Tx) error {
 		if err := j.active(ctx, tx); err != nil {
 			return err
 		}
