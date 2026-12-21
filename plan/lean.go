@@ -3,6 +3,8 @@ package plan
 import (
 	"encoding/json"
 	"slices"
+
+	"waddleby.local/waddleby/agenttools"
 )
 
 // Keep common definitions at the front. Varying permissions and per-topic
@@ -54,21 +56,21 @@ For reminders and bookings load calendar-management first, for shortlists projec
 
 // Only these local proposals can finish a turn with their draft. Never
 // accept a tool name from the argument payload or wrap an external write.
-func localAction(name string) bool {
+func localLimit(name string) int {
 	switch name {
-	case "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
-		return true
+	case "record_booking":
+		// At most one calendar record and one confirmation for the same booking.
+		return min(2, agenttools.Limit)
+	case "schedule_reminder", "save_shortlist", "set_constraints":
+		return 1
 	}
-	return false
+	return 0
 }
 func finishSchema(spec obj) obj {
 	name := spec["name"].(string)
-	if !localAction(name) {
+	n := localLimit(name)
+	if n == 0 {
 		return spec
-	}
-	n := 1
-	if name == "record_booking" {
-		n = 8
 	}
 	return obj{"name": "finish_" + name, "type": "function", "strict": false,
 		"description": spec["description"].(string) + " Use this final call alone. Include the proposed records in order and the final owner-facing reply. Describe intent, never claim completion or permission.",

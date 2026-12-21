@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/inference"
 	"waddleby.local/waddleby/turn"
 )
@@ -62,6 +64,34 @@ func TestSteerBeforeAction(t *testing.T) {
 		t.Fatal(a, e)
 	}
 }
+func TestTerminalBatchLimit(t *testing.T) {
+	for _, size := range []int{agenttools.Limit, agenttools.Limit + 1} {
+		r := example()
+		var notes []obj
+		var facts []string
+		for i := range size {
+			fact := fmt.Sprintf("Route %d is my preferred connection.", i)
+			notes = append(notes, obj{"section": "travel", "detail": fact})
+			facts = append(facts, fact)
+		}
+		r.History[0].Body = strings.Join(facts, " ")
+		trace := &inference.Trace{}
+		s, err := inference.NewPlanSession(t.Context(), r, inference.Options{Trace: trace}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data := raw(obj{"reply": "Understood.", "save_memory": notes})
+		_, err = closeTurn(s, trace, r.History[0].Body, "finish_reply", string(data), 1)
+		if size == agenttools.Limit {
+			if err != nil || len(s.Answer().Proposals) != size {
+				t.Fatal("valid batch rejected", err)
+			}
+		} else if err == nil || len(s.Answer().Proposals) != 0 {
+			t.Fatal("oversize batch partially applied", err)
+		}
+	}
+}
+
 func TestNoReplayAfterUncertainFailure(t *testing.T) {
 	count := 0
 	_, err := run(t.Context(), example(), nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {

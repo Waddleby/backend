@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/inference"
 )
 
@@ -29,7 +30,7 @@ func bundle(tools []obj, allowed map[string]bool) bool {
 		case "save_memory":
 			terminal = "finish_reply"
 			desc = "Quote exact owner wording including all qualifications. Return the notes with the final reply. Do not encode tasks, permissions or pending requests as notes."
-			arg = obj{"type": "array", "minItems": 1, "maxItems": 8, "description": spec["description"], "items": spec["parameters"]}
+			arg = obj{"type": "array", "minItems": 1, "maxItems": agenttools.Limit, "description": spec["description"], "items": spec["parameters"]}
 		case "ask_feedback":
 			terminal = "finish_question"
 			desc = "Ask one trackable question. Use when blocked or the owner asks for choices. Wait for the answer before changing anything. " + spec["description"].(string)
@@ -54,7 +55,7 @@ type finalPlan struct {
 
 func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, kind, raw string, round int) (string, error) {
 	var plan finalPlan
-	if !json.Valid([]byte(raw)) || jsonv2.Unmarshal([]byte(raw), &plan, jsonv2.RejectUnknownMembers(true)) != nil || strings.TrimSpace(plan.Text) == "" || len(plan.Text) > 32<<10 || len(plan.Notes) > 8 {
+	if !json.Valid([]byte(raw)) || jsonv2.Unmarshal([]byte(raw), &plan, jsonv2.RejectUnknownMembers(true)) != nil || strings.TrimSpace(plan.Text) == "" || len(plan.Text) > 32<<10 || len(plan.Notes) > agenttools.Limit {
 		return "", errors.New("invalid final plan")
 	}
 	if kind == "finish_question" && (plan.Question == nil || plan.Notes != nil) || kind == "finish_reply" && (len(plan.Notes) == 0 || plan.Question != nil) {
@@ -83,7 +84,7 @@ func closeLocal(session *inference.PlanSession, trace *inference.Trace, kind, ra
 		Reply     string           `json:"reply"`
 	}
 	name, ok := strings.CutPrefix(kind, "finish_")
-	if !ok || !localAction(name) || jsonv2.Unmarshal([]byte(raw), &draft, jsonv2.RejectUnknownMembers(true)) != nil || len(draft.Proposals) < 1 || len(draft.Proposals) > 8 || len(draft.Proposals) > 1 && name != "record_booking" || strings.TrimSpace(draft.Reply) == "" || len(draft.Reply) > 2048 {
+	if !ok || jsonv2.Unmarshal([]byte(raw), &draft, jsonv2.RejectUnknownMembers(true)) != nil || len(draft.Proposals) < 1 || len(draft.Proposals) > localLimit(name) || strings.TrimSpace(draft.Reply) == "" || len(draft.Reply) > 2048 {
 		return "", errors.New("invalid local proposal")
 	}
 	var calls []inference.Call
@@ -95,6 +96,9 @@ func closeLocal(session *inference.PlanSession, trace *inference.Trace, kind, ra
 
 func checkedReply(session *inference.PlanSession, trace *inference.Trace, round int, calls []inference.Call, text string) (string, error) {
 	before := len(session.Answer().Proposals)
+	if before+len(calls) > agenttools.Limit {
+		return "", errors.New("proposal batch exceeds remaining limit")
+	}
 	rejected := len(trace.Rejected)
 	for _, c := range calls {
 		if c.Args.Kind() != '{' {
