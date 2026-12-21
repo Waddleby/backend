@@ -76,7 +76,9 @@ The simulated week starts on 7 December 2026 UTC. Each morning produces a brief.
 
 ![Clients connect to the API. NATS links the API, worker, MCP gateway and agent. The API and worker share PostgreSQL and the content volume.](docs/images/architecture.svg)
 
-The API authenticates devices and receives chat messages. The separate MCP gateway holds connector credentials, checks tool permissions and executes approved actions. The worker schedules and commits work. The agent receives selected context over NATS and calls the model provider. It has no direct mount of the owner’s files. [Trace a request from chat to an approved action](https://waddleby.app/docs/architecture/).
+The API authenticates your device and saves your message in PostgreSQL. The worker picks up the request and uses NATS to send selected context to the agent and tool requests to the MCP gateway. Results and live updates travel back over NATS.
+
+The agent calls the model provider. The gateway holds connector credentials, checks permissions and requires your approval before making changes in connected apps. Only the API and worker have direct access to PostgreSQL and your private files. [Trace a request from chat to an approved action](https://waddleby.app/docs/architecture/).
 
 The `waddleby` binary routes commands through Cobra. Each role decodes its own Viper configuration. Command flags take precedence over `WADDLEBY_*` environment variables, followed by the optional `--config` file and defaults. Run `waddleby worker --help` for the current worker settings.
 
