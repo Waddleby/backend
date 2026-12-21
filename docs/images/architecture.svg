@@ -1,45 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460" width="1000" height="460" role="img" aria-labelledby="title desc">
-  <title id="title">How Waddleby handles a request</title>
-  <desc id="desc">Devices connect to the API. NATS connects the API, worker, MCP gateway and agent. Only the API and worker access PostgreSQL and private files. The gateway checks permissions and communicates with connected apps. The agent calls the model provider.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 432" width="1000" height="432" role="img" aria-labelledby="title desc">
+  <title id="title">How Waddleby services communicate</title>
+  <desc id="desc">The API, worker, MCP gateway and agent exchange messages through NATS. Only the API and worker access PostgreSQL and the private content volume directly. Devices connect to the API, the gateway calls connected apps, and the agent calls the model provider.</desc>
   <defs>
-    <marker id="dot" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5"><circle cx="2.5" cy="2.5" r="2" fill="#5470a3"/></marker>
     <style>
-      text{font-family:system-ui,sans-serif;fill:#0b1d39;text-anchor:middle;font-size:18px;font-weight:650}
-      .label{font-size:13px;letter-spacing:2px;fill:#345486}
-      .note{font-size:15px;fill:#415a7f;font-weight:450}
-      .box{stroke:#bed1eb;fill:white}
-      .edge{fill:none;stroke:#5470a3;stroke-width:2;marker-start:url(#dot);marker-end:url(#dot)}
+      text{font-family:system-ui,sans-serif;text-anchor:middle;fill:#102544;font-size:19px;font-weight:650}
+      .note{font-size:16px;font-weight:450;fill:#425c7f}
+      .label{font-size:14px;letter-spacing:2px;fill:#345486}
+      .service{fill:white;stroke:#adc8ee;stroke-width:1.5}
+      .icon{fill:none;stroke:#345486;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+      .direct,.message{fill:none;stroke-width:2.5;marker-start:url(#arrow);marker-end:url(#arrow)}
+      .direct{stroke:#536b89}
+      .message{stroke:#2053d5;stroke-width:3;stroke-dasharray:6 4;stroke-dashoffset:3;marker-start:url(#blue);marker-end:url(#blue)}
+      .bus text{fill:white}
     </style>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="12" refX="7" refY="6" orient="auto-start-reverse">
+      <path d="M0 0 8 6 0 12Z" fill="#536b89"/>
+    </marker>
+    <marker id="blue" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="12" refX="7" refY="6" orient="auto-start-reverse">
+      <path d="M0 0 8 6 0 12Z" fill="#2053d5"/>
+    </marker>
   </defs>
-  <rect width="1000" height="460" rx="24" fill="#f3f8ff"/>
-  <rect x="18" y="126" width="964" height="316" rx="18" fill="#e2eeff" stroke="#acc7ee"/>
-  <text x="382" y="154" class="label">YOUR SERVER</text>
-  <g class="box">
-    <rect x="38" y="24" width="216" height="76" rx="14"/>
-    <rect x="510" y="24" width="216" height="76" rx="14"/>
-    <rect x="746" y="24" width="216" height="76" rx="14"/>
-    <rect x="38" y="176" width="216" height="80" rx="14"/>
-    <rect x="274" y="176" width="216" height="80" rx="14"/>
-    <rect x="510" y="176" width="216" height="80" rx="14"/>
-    <rect x="746" y="176" width="216" height="80" rx="14"/>
-    <rect x="38" y="344" width="452" height="76" rx="14"/>
+
+  <rect width="1000" height="432" rx="24" fill="#f5f9ff"/>
+  <rect x="192" y="16" width="616" height="400" rx="20" fill="#e2eeff" stroke="#aac8f2"/>
+  <text x="500" y="49" class="label">YOUR SERVER</text>
+
+  <!-- Direct connections outside the server -->
+  <g class="icon">
+    <rect x="69" y="78" width="32" height="22" rx="3"/>
+    <path d="M85 100v6m-9 0h18"/>
+    <rect x="94" y="87" width="14" height="22" rx="2" fill="#f5f9ff"/>
+    <path d="M100 105h2"/>
+    <rect x="897" y="77" width="13" height="13" rx="3"/>
+    <rect x="916" y="77" width="13" height="13" rx="3"/>
+    <rect x="897" y="96" width="13" height="13" rx="3"/>
+    <rect x="916" y="96" width="13" height="13" rx="3"/>
+    <path d="M913 299l16 9v18l-16 9-16-9v-18zM897 308l16 9 16-9m-16 9v18"/>
   </g>
-  <rect x="510" y="344" width="452" height="76" rx="14" fill="#193cb6"/>
-  <g class="edge">
-    <path d="M146 100V176"/><path d="M618 100V176"/><path d="M854 100V176"/>
-    <path d="M170 256V292H854V256"/>
-    <path d="M406 256V292"/><path d="M618 256V292"/><path d="M736 292V344"/>
-    <path d="M122 256V344"/>
-    <path d="M358 256V283Q375 292 358 301V344" style="stroke:#e2eeff;stroke-width:9;marker-start:none;marker-end:none"/>
-    <path d="M358 256V283Q375 292 358 301V344"/>
+  <text x="88" y="135">Your devices</text>
+  <text x="88" y="158" class="note">Browser or app</text>
+  <text x="913" y="135">Connected apps</text>
+  <text x="913" y="158" class="note">APIs and MCP</text>
+  <text x="913" y="361">Model provider</text>
+  <text x="913" y="384" class="note">Selected context</text>
+  <g class="direct">
+    <path d="M174 117H210"/>
+    <path d="M790 117H826"/>
+    <path d="M790 343H826"/>
   </g>
-  <text x="146" y="55">Your devices</text><text class="note" x="146" y="79">Browser or Apple client</text>
-  <text x="618" y="55">Connected apps</text><text class="note" x="618" y="79">APIs and MCP servers</text>
-  <text x="854" y="55">Model provider</text><text class="note" x="854" y="79">Selected context</text>
-  <text x="146" y="209">API</text><text class="note" x="146" y="234">Sign-in, chat and devices</text>
-  <text x="382" y="209">Worker</text><text class="note" x="382" y="234">Jobs and schedules</text>
-  <text x="618" y="209">MCP gateway</text><text class="note" x="618" y="234">Permissions and tools</text>
-  <text x="854" y="209">Agent</text><text class="note" x="854" y="234">Model requests</text>
-  <text x="264" y="375">PostgreSQL and private files</text><text class="note" x="264" y="399">Conversations, approvals and content</text>
-  <text x="736" y="375" style="fill:white">NATS</text><text class="note" x="736" y="399" style="fill:white">Requests, results and events</text>
+
+  <!-- Only these two services share the database and content volume. -->
+  <rect class="service" x="212" y="69" width="180" height="96" rx="14"/>
+  <text x="302" y="112">API</text>
+  <text x="302" y="138" class="note">Sign-in and chat</text>
+  <rect class="service" x="212" y="295" width="180" height="96" rx="14"/>
+  <text x="302" y="338">Worker</text>
+  <text x="302" y="364" class="note">Jobs and schedules</text>
+  <rect x="212" y="198" width="180" height="64" rx="12" fill="#f3f8ff" stroke="#adc8ee"/>
+  <text x="302" y="225" style="font-size:17px">PostgreSQL</text>
+  <text x="302" y="247" style="font-size:17px">and private files</text>
+  <path class="direct" d="M302 167V196"/>
+  <path class="direct" d="M302 264V293"/>
+
+  <rect class="service" x="608" y="69" width="180" height="96" rx="14"/>
+  <text x="698" y="112">MCP gateway</text>
+  <text x="698" y="138" class="note">Tool permissions</text>
+  <rect class="service" x="608" y="295" width="180" height="96" rx="14"/>
+  <text x="698" y="338">Agent</text>
+  <text x="698" y="364" class="note">Model requests</text>
+
+  <!-- Each service publishes and subscribes through NATS. -->
+  <rect x="436" y="69" width="128" height="322" rx="14" fill="#193cb6"/>
+  <g class="bus">
+    <text x="500" y="198" style="font-size:26px">NATS</text>
+    <text x="500" y="232" class="note">Requests</text>
+    <text x="500" y="256" class="note">Results</text>
+    <text x="500" y="280" class="note">Updates</text>
+  </g>
+  <g class="message">
+    <path d="M394 117H434"/>
+    <path d="M566 117H606"/>
+    <path d="M394 343H434"/>
+    <path d="M566 343H606"/>
+  </g>
+
+  <path class="message" d="M26 301H66"/>
+  <path class="direct" d="M26 343H66"/>
+  <text x="80" y="307" class="note" style="text-anchor:start">Via NATS</text>
+  <text x="80" y="349" class="note" style="text-anchor:start">Direct</text>
 </svg>
