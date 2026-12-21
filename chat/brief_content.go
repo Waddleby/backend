@@ -49,10 +49,10 @@ func (b *MessageBrief) add(title string, v briefItem) {
 			}
 		}
 	}
-	if v.kind == "deadline" {
-		v.kind = "task"
-	}
 	item := briefRow{required: v.required(), calendar: v.calendar, Text: v.body, Kind: v.kind, ID: v.id, Topic: v.topic}
+	if item.Kind == "deadline" {
+		item.Kind = "task"
+	}
 	for i := range b.Sections {
 		if b.Sections[i].Title == title {
 			b.Sections[i].Items = append(b.Sections[i].Items, item)

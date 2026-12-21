@@ -178,10 +178,7 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 		if json.Unmarshal([]byte(summary), &selected) != nil || selected.Sources == nil {
 			return false, nil
 		}
-		for i := range b.Sections {
-			b.Sections[i].Items = slices.DeleteFunc(b.Sections[i].Items, func(r briefRow) bool { return !r.required && !slices.Contains(selected.Sources, r.source) })
-		}
-		b.Sections = slices.DeleteFunc(b.Sections, func(section briefSection) bool { return len(section.Items) == 0 })
+		b.keepSelection(selected.Sources)
 		summary = selected.Summary
 		if selected.Starter != "" {
 			summary += "\n\nFor your review · Unsent\n" + selected.Starter
@@ -200,4 +197,11 @@ func finishPlanner(ctx context.Context, tx pgx.Tx, key string) error {
 	_, err := tx.Exec(ctx, `UPDATE agent_jobs SET state='done',inputs='{}',result='',objective='',claimed_at=NULL,updated_at=now()
  WHERE job_key=$1 AND state IN('queued','running','ready','failed')`, key)
 	return err
+}
+
+func (b *MessageBrief) keepSelection(sources []string) {
+	for i := range b.Sections {
+		b.Sections[i].Items = slices.DeleteFunc(b.Sections[i].Items, func(r briefRow) bool { return !r.required && !slices.Contains(sources, r.source) })
+	}
+	b.Sections = slices.DeleteFunc(b.Sections, func(section briefSection) bool { return len(section.Items) == 0 })
 }
