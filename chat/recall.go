@@ -83,7 +83,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 		read, stop := context.WithTimeout(ctx, 2*time.Second)
 		defer stop()
 		var result turn.MemoryPage
-		err := s.withClock(read, func(tx pgx.Tx) error {
+		err := s.withClock(read, "recall", func(tx pgx.Tx) error {
 			if err := j.active(read, tx); err != nil {
 				return err
 			}
