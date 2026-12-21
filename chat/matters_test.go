@@ -117,7 +117,10 @@ func TestMattersDatabase(t *testing.T) {
 	if len(people) != 2 || people[0].Cluster == people[1].Cluster {
 		t.Fatal("wrong person boundary", people)
 	}
-	if err := s.ReplacePeople(ctx, []PersonAlias{{slack.ID, slack.User, "u29", "same", "Pat", "Studio", ""}, {slack.ID, slack.User, "u30", "same", "Pat", "Studio", ""}}); err != nil {
+	if err := s.ReplacePeople(ctx, []PersonAlias{
+		{Connector: slack.ID, Principal: slack.User, Reference: "u29", Person: "same", Label: "Pat", Organization: "Studio"},
+		{Connector: slack.ID, Principal: slack.User, Reference: "u30", Person: "same", Label: "Pat", Organization: "Studio"},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	profiles := f.snapshot().People
@@ -186,7 +189,10 @@ func TestMattersDatabase(t *testing.T) {
 	if len(combined) != 2 || combined[0].Label != "Pat" || combined[0].Cluster != combined[1].Cluster || !combined[0].Linked {
 		t.Fatal("missing projection", combined)
 	}
-	if err := s.ReplacePeople(ctx, []PersonAlias{{slack.ID, slack.User, "u29", "same", "Pat Thi", "Studio", ""}, {slack.ID, slack.User, "u30", "other", "Pat Hall", "North", ""}}); err != nil {
+	if err := s.ReplacePeople(ctx, []PersonAlias{
+		{Connector: slack.ID, Principal: slack.User, Reference: "u29", Person: "same", Label: "Pat Thi", Organization: "Studio"},
+		{Connector: slack.ID, Principal: slack.User, Reference: "u30", Person: "other", Label: "Pat Hall", Organization: "North"},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.perform(f.send("", "Catch me up with Pat Thi"), turn.Pip, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
