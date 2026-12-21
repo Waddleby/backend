@@ -90,6 +90,22 @@ func TestDayContextDatabase(t *testing.T) {
 		mode(local, v.want)
 		allowed(false, v.choice == "work")
 	}
+	exec("UPDATE connector_accounts SET seen_at=now()-interval '2 minutes' WHERE id='google'")
+	if err := s.assessDay(ctx, local); err != nil {
+		t.Fatal(err)
+	}
+	mode(local, "ordinary")
+	mode(local.AddDate(0, 0, 3), "ordinary")
+	allowed(false, true)
+	exec("UPDATE connector_accounts SET seen_at=now(),read_at=now() WHERE id='google'")
+	if err := s.assessDay(ctx, local); err != nil {
+		t.Fatal(err)
+	}
+	mode(local, "vacation")
+	allowed(false, false)
+	if j, err := s.NextPrivate(ctx); err != nil || j != nil {
+		t.Fatal("repeated day classification", err)
+	}
 	exec("DELETE FROM brief_items WHERE routine_work")
 	exec("UPDATE connector_accounts SET resources='[]' WHERE id='google'")
 	if err := s.assessDay(ctx, local); err != nil {
