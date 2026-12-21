@@ -217,3 +217,21 @@ func BenchmarkSuggestConnections(b *testing.B) {
 		w.suggestConnections()
 	}
 }
+
+func TestConnectionSuggestions(t *testing.T) {
+	w := Workspace{
+		Commitments: []Commitment{{ID: "first", State: "waiting", Title: "Review studio budget ENG-12"}},
+		Assignments: []Assignment{
+			{ID: "same", Title: "Send ENG-12"},
+			{ID: "different", Title: "Review studio budget ENG-13"},
+			{ID: "overlap", Title: "Budget, STUDIO."},
+			{ID: "repetition", Title: "budget budget budget"},
+			{ID: "too broad", Title: "studio budget for the coming year"},
+		},
+	}
+	w.suggestConnections()
+	trail := w.Commitments[0].Trail
+	if len(trail) != 2 || trail[0].ID != "same" || trail[1].ID != "overlap" {
+		t.Fatal("incorrect connections", trail)
+	}
+}

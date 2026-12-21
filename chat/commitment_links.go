@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -61,18 +62,20 @@ const trailFields = `jsonb_build_object('trail', (
 
 type workTerms struct {
 	ref   string
-	words map[string]bool
+	words []string
 }
 
 func termsForWork(text string) workTerms {
-	words := map[string]bool{}
-	for word := range strings.FieldsSeq(strings.ToLower(text)) {
+	words := strings.Fields(strings.ToLower(text))
+	kept := words[:0]
+	for _, word := range words {
 		word = strings.Trim(word, " .,:;!?()")
 		if len(word) >= 3 {
-			words[word] = true
+			kept = append(kept, word)
 		}
 	}
-	return workTerms{workReference(text), words}
+	slices.Sort(kept)
+	return workTerms{workReference(text), slices.Compact(kept)}
 }
 
 // Shared words nominate candidates only. They never close or merge work.
@@ -80,21 +83,34 @@ func (a workTerms) related(b workTerms) bool {
 	if a.ref != "" && b.ref != "" {
 		return a.ref == b.ref
 	}
-	n := 0
-	for word := range a.words {
-		if b.words[word] {
-			n++
+	// Count distinct shared terms with a single pass over the sorted titles.
+	need := max(2, (max(len(a.words), len(b.words))+1)/2)
+	for len(a.words) >= need && len(b.words) >= need {
+		switch strings.Compare(a.words[0], b.words[0]) {
+		case -1:
+			a.words = a.words[1:]
+		case 1:
+			b.words = b.words[1:]
+		default:
+			need--
+			if need == 0 {
+				return true
+			}
+			a.words, b.words = a.words[1:], b.words[1:]
 		}
 	}
-	return n >= 2 && 2*n >= max(len(a.words), len(b.words))
+	return false
 }
 
 func (w *Workspace) suggestConnections() {
 	// A title can be compared against every open commitment in this snapshot.
-	index := make(map[string]workTerms)
+	var index map[string]workTerms
 	terms := func(title string) workTerms {
 		if t, ok := index[title]; ok {
 			return t
+		}
+		if index == nil {
+			index = make(map[string]workTerms, len(w.Commitments)+len(w.Assignments))
 		}
 		t := termsForWork(title)
 		index[title] = t
