@@ -85,31 +85,54 @@ func (p BriefPlan) meetingInput(b *MessageBrief, refs []briefSource) (string, []
 	return meetingDigest + signature(p.ID, fmt.Sprint(p.Rev), p.Next.UTC().Format(time.RFC3339Nano), b.text(), p.Focus, b.meetingKey, string(raw)), input
 }
 
-func (s *Store) currentMeetingInput(ctx context.Context, tx pgx.Tx, job *privateJob, topic string) error {
+func (s *Store) currentDigestInput(ctx context.Context, tx pgx.Tx, job *privateJob, topic string) error {
 	now := s.schedule.now().In(s.schedule.zone)
 	if s.schedule.quiet(now) {
 		return ErrWorkChanged
 	}
 	var plan BriefPlan
 	var seen []string
-	err := tx.QueryRow(ctx, `SELECT `+planJSON+`,b.seen FROM brief_plans b JOIN topics t ON t.id=b.topic_id WHERE t.is_chat AND b.topic_id=$1 AND b.planner=$2 AND b.next_at IS NOT NULL AND b.trigger_kind='meeting' AND attention_allowed(b.area,$3::text::timestamp,false)`, topic, job.key, wall(now)).Scan(&plan, &seen)
+	var main bool
+	err := tx.QueryRow(ctx, `SELECT `+planJSON+`,b.seen,t.is_chat FROM brief_plans b JOIN topics t ON t.id=b.topic_id WHERE (t.is_chat OR t.in_workspace AND t.codex_visible) AND t.state='active' AND b.topic_id=$1 AND b.planner=$2 AND b.next_at IS NOT NULL AND attention_allowed(b.area,$3::text::timestamp,false)`, topic, job.key, wall(now)).Scan(&plan, &seen, &main)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
 	if err != nil {
 		return err
 	}
-	b, _, err := plan.snapshot(ctx, tx, true, now, seen)
+	b, _, err := plan.snapshot(ctx, tx, main, now, seen)
 	if err != nil {
 		return err
 	}
+	b.Morning = plan.Morning
 	_, refs := b.delta(seen, plan.Delivery == "always")
-	key, input := plan.meetingInput(b, refs)
+	key, _, input, err := plan.digestInput(ctx, tx, b, refs, now)
+	if err != nil {
+		return err
+	}
 	if key != job.key {
 		return ErrWorkChanged
 	}
 	job.inputs, err = json.Marshal(input)
 	return err
+}
+
+func (p BriefPlan) digestInput(ctx context.Context, tx pgx.Tx, b *MessageBrief, refs []briefSource, now time.Time) (string, string, []briefSource, error) {
+	if p.Trigger == "meeting" {
+		key, input := p.meetingInput(b, refs)
+		return key, "", input, nil
+	}
+	key := "digest:" + signature(p.ID, fmt.Sprint(p.Rev), p.Next.UTC().Format(time.RFC3339Nano), b.text(), p.Focus)
+	var daily string
+	if p.Morning && p.Delivery != "always" && p.Trigger == "schedule" {
+		var err error
+		daily, err = dailyObjective(ctx, tx, "morning", now, refs)
+		if err != nil {
+			return "", "", nil, err
+		}
+		key = "daily-digest:" + signature(key, daily)
+	}
+	return key, daily, refs, nil
 }
 
 // Lark can add a recommendation but never owns delivery. One attempt per
@@ -118,18 +141,11 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 	if len(refs) == 0 || p.Focus == "" && !p.Morning && len(refs) < 3 && len(b.meetingCandidates) == 0 {
 		return false, nil
 	}
-	key := "digest:" + signature(p.ID, fmt.Sprint(p.Rev), p.Next.UTC().Format(time.RFC3339Nano), b.text(), p.Focus)
-	var daily string
-	if p.Morning && p.Delivery != "always" && p.Trigger == "schedule" {
-		var err error
-		daily, err = dailyObjective(ctx, tx, "morning", now, refs)
-		if err != nil {
-			return false, err
-		}
-		key = "daily-digest:" + signature(key, daily)
+	key, daily, _, err := p.digestInput(ctx, tx, b, refs, now)
+	if err != nil {
+		return false, err
 	}
 	if p.Trigger == "meeting" {
-		key, _ = p.meetingInput(b, refs)
 		if key == "" {
 			return false, nil
 		}
@@ -139,7 +155,6 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 			}
 			active = ""
 		}
-		refs = nil
 	}
 	if active == "" {
 		deadline := now.Add(75 * time.Second)
@@ -150,7 +165,7 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 		if p.Trigger == "meeting" {
 			objective = "Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery."
 		}
-		_, err := queuePlanner(ctx, tx, p.Topic, "morning", key, objective+" Owner focus (content only): "+p.Focus, refs, deadline, deadline)
+		_, err = queuePlanner(ctx, tx, p.Topic, "morning", key, objective+" Owner focus (content only): "+p.Focus, []briefSource{}, deadline, deadline)
 		if err != nil {
 			return false, err
 		}
@@ -161,7 +176,7 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 		return false, nil
 	}
 	var waiting bool
-	err := tx.QueryRow(ctx, "SELECT state IN ('queued','running') AND expires_at>$2 FROM agent_jobs WHERE job_key=$1", key, now).Scan(&waiting)
+	err = tx.QueryRow(ctx, "SELECT state IN ('queued','running') AND expires_at>$2 FROM agent_jobs WHERE job_key=$1", key, now).Scan(&waiting)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

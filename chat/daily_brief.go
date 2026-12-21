@@ -63,8 +63,38 @@ func queueDaily(ctx context.Context, tx pgx.Tx, period string, due time.Time, pl
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO agent_jobs(job_key,kind,topic_id,objective,inputs,version,due_at,expires_at)
         SELECT $1,'morning',id,$2,$3,$4,$5,$6 FROM topics WHERE is_chat ON CONFLICT(job_key) DO NOTHING`,
-		period+":"+due.Format(time.DateOnly), objective, refs, signature(morningVersion(plan, items), objective), due, due.Add(3*time.Hour))
+		period+":"+due.Format(time.DateOnly), objective, []briefSource{}, signature(morningVersion(plan, items), objective), due, due.Add(3*time.Hour))
 	return tag.RowsAffected() == 1, err
+}
+
+// Reopen eligible sources rather than trusting the labels from queue time.
+// A changed agenda falls back to local delivery without another paid turn.
+func (s *Store) resolveDaily(ctx context.Context, tx pgx.Tx, p *privateJob) error {
+	due := p.due.In(s.schedule.zone)
+	period, _, _ := strings.Cut(p.key, ":")
+	var plan, items []briefItem
+	var err error
+	switch period {
+	case "morning":
+		plan, items, err = morningInputs(ctx, tx, due)
+	case "evening":
+		plan, err = s.eveningAgenda(ctx, tx, due)
+	default:
+		return ErrWorkChanged
+	}
+	if err != nil {
+		return err
+	}
+	refs := morningSources(plan, items)
+	objective, err := dailyObjective(ctx, tx, period, due, refs)
+	if err != nil {
+		return err
+	}
+	if len(refs) == 0 || p.objective != objective || p.version != signature(morningVersion(plan, items), objective) {
+		return ErrWorkChanged
+	}
+	p.inputs, err = json.Marshal(refs)
+	return err
 }
 
 // A selection can omit routine items, never a decision, reminder, deadline,

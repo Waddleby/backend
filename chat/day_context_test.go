@@ -98,13 +98,23 @@ func TestDayContextDatabase(t *testing.T) {
 	mode(local, "ordinary")
 	// An empty answer is deliberate silence. Preserve a deadline even if
 	// the model preferred to skip the entire digest.
+	f.do(WorkChange{Action: "create_task", Title: "Tidy reading list"}, nil)
 	for i := range 2 {
 		at := local.AddDate(0, 0, i)
-		plan := []briefItem{{kind: "task", body: "Tidy reading list", id: newID()}}
 		if i == 1 {
-			plan = append(plan, briefItem{kind: "deadline", body: "Submit permit", id: newID()})
+			id := newID()
+			f.do(WorkChange{Action: "create_task", CommandID: id, Title: "Submit permit"}, nil)
+			exec("INSERT INTO task_plans(task_id,mode,deadline) VALUES($1,'manual',$2)", id, at.AddDate(0, 0, 1))
 		}
-		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) { return queueDaily(ctx, tx, "evening", at, plan, nil) }); err != nil {
+		var plan []briefItem
+		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+			var err error
+			plan, err = s.eveningAgenda(ctx, tx, at)
+			if err != nil {
+				return false, err
+			}
+			return queueDaily(ctx, tx, "evening", at, plan, nil)
+		}); err != nil {
 			t.Fatal(err)
 		}
 		j := f.private("morning")
