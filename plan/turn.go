@@ -94,7 +94,7 @@ func reveal(s *inference.PlanSession, p obj, allowed map[string]bool, names []st
 			if allowed[name] || name == "ask_feedback" || name == "save_memory" || !slices.Contains(names, name) {
 				continue
 			}
-			if localAction(name) && allowed["finish_reply"] {
+			if localLimit(name) > 0 && allowed["finish_reply"] {
 				spec = finishSchema(spec)
 				name = spec["name"].(string)
 			}
@@ -381,7 +381,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 				if len(calls) != 1 {
 					return ans, errors.New("mixed terminal proposals")
 				}
-				if localAction(strings.TrimPrefix(it.Name, "finish_")) {
+				if localLimit(strings.TrimPrefix(it.Name, "finish_")) > 0 {
 					final, err = closeLocal(s, ext.Trace, it.Name, it.Arguments, round)
 				} else {
 					owner := r.Owner
