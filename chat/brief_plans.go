@@ -214,7 +214,7 @@ func (s *Store) namedBrief(ctx context.Context, now time.Time) error {
 		outcome := "delivered"
 		if len(marks) == 0 {
 			outcome = "empty"
-		} else if len(refs) == 0 {
+		} else if len(refs) == 0 || len(brief.Sections) == 0 {
 			outcome = "unchanged"
 		}
 		if marks == nil {

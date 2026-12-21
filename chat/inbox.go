@@ -33,8 +33,7 @@ const highlights = `(SELECT jsonb_agg(jsonb_build_object('id',h.id,'seq',h.seq,'
  WHERE m.erased_at IS NULL AND t.state='active' AND m.created_at>now()-interval '7 days'
  ORDER BY m.created_at DESC,m.id LIMIT 40) h)`
 
-// A local digest of finished tasks and tomorrow's commitments uses no model
-// call and does not consume items held for tomorrow's morning brief.
+// Evening planning never consumes tomorrow’s held notifications.
 func (s *Store) eveningBrief(ctx context.Context, now time.Time) error {
 	if s.schedule.quiet(now) {
 		return nil
@@ -53,8 +52,28 @@ func (s *Store) eveningBrief(ctx context.Context, now time.Time) error {
 		if err != nil || tag.RowsAffected() == 0 {
 			return false, err
 		}
-		start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location())
-		rows, err := tx.Query(ctx, `WITH period AS (SELECT $2::timestamptz AS starts,$3::timestamptz AS ends), entries AS (
+		items, err := s.eveningAgenda(ctx, tx, local)
+		if err != nil || !hasBriefItems(items) {
+			return false, err
+		}
+		items, intro, _, err := s.dailySelection(ctx, tx, "evening", local, items, nil)
+		if err != nil {
+			return false, err
+		}
+		var main string
+		if err = tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
+			return false, err
+		}
+		brief := newBrief("Evening brief", local)
+		brief.note("Overview", intro)
+		brief.agenda(items, []string{"decisions", "tasks", "reminders", "deadlines", "calendar", "completed"}, true)
+		return len(brief.Sections) > 0, postBrief(ctx, tx, main, "evening", brief)
+	})
+}
+
+func (s *Store) eveningAgenda(ctx context.Context, tx pgx.Tx, local time.Time) ([]briefItem, error) {
+	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location())
+	rows, err := tx.Query(ctx, `WITH period AS (SELECT $2::timestamptz AS starts,$3::timestamptz AS ends), entries AS (
  SELECT id,topic_id,'upcoming' AS kind,due_at AS stamp,detail AS label FROM chat_schedules WHERE NOT cancelled AND due_at>=$2 AND due_at<$3 AND kind NOT IN ('research','monitor') AND NOT document_update AND NOT project_review
  UNION ALL `+ownerDeadlines+`
  UNION ALL SELECT id,topic_id,'overnight',due_at,'Research queued' FROM chat_schedules
@@ -75,31 +94,24 @@ func (s *Store) eveningBrief(ctx context.Context, now time.Time) error {
  WHERE NOT EXISTS(SELECT FROM chat_briefs cb WHERE cb.message_id=b.message_id AND cb.period='custom') AND b.source_id=e.id AND m.created_at>=e.stamp AND m.created_at>=$1)) AND (t.is_chat OR (t.in_workspace AND t.codex_visible)))
  SELECT id::text,topic_id::text,kind,stamp,CASE WHEN is_chat THEN label ELSE name||' · '||label END FROM ranked
  WHERE pos<=CASE WHEN kind='task' THEN 1 ELSE 3 END ORDER BY kind,pos`, start, start.AddDate(0, 0, 1), start.AddDate(0, 0, 2), local, s.schedule.nextMorning(local), wall(local))
-		if err != nil {
-			return false, err
+	if err != nil {
+		return nil, err
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (briefItem, error) {
+		var b briefItem
+		var at time.Time
+		err := row.Scan(&b.id, &b.topic, &b.kind, &at, &b.body)
+		if b.kind == "upcoming" || b.kind == "deadline" || b.kind == "obligation" {
+			b.body = at.In(local.Location()).Format("15:04") + "  " + b.body
 		}
-		items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (briefItem, error) {
-			var b briefItem
-			var at time.Time
-			err := row.Scan(&b.id, &b.topic, &b.kind, &at, &b.body)
-			if b.kind == "upcoming" || b.kind == "deadline" || b.kind == "obligation" {
-				b.body = at.In(local.Location()).Format("15:04") + "  " + b.body
-			}
-			return b, err
-		})
-		if err != nil {
-			return false, err
-		}
-		calendar, err := calendarAgenda(ctx, tx, start.AddDate(0, 0, 1), start.AddDate(0, 0, 2))
-		if err != nil || len(items) == 0 && !hasBriefItems(calendar) {
-			return false, err
-		}
-		var main string
-		if err = tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
-			return false, err
-		}
-		brief := newBrief("Evening brief", local)
-		brief.agenda(append(items, calendar...), []string{"decisions", "tasks", "reminders", "deadlines", "calendar", "completed"}, true)
-		return true, postBrief(ctx, tx, main, "evening", brief)
+		return b, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	calendar, err := calendarAgenda(ctx, tx, start.AddDate(0, 0, 1), start.AddDate(0, 0, 2))
+	if err != nil {
+		return nil, err
+	}
+	return append(items, calendar...), nil
 }

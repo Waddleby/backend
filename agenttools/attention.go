@@ -1,6 +1,7 @@
 package agenttools
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -27,7 +28,12 @@ type AttentionEdit struct {
 	End     string   `json:"end,omitempty"`
 }
 
+var dayModes = []string{"work", "busy", "off", "travel", "vacation", "auto"}
+
 func (c AttentionEdit) Valid() bool {
+	if c.Mode == "today" {
+		return slices.Contains(dayModes, c.Area) && c.Account == "" && c.Person == "" && c.Alert == "" && c.Minutes == 0 && c.Digest == "" && c.Days == nil && c.Start == "" && c.End == ""
+	}
 	if c.Account != "" || c.Mode == "account" || c.Mode == "auto_account" {
 		return Text(c.Account, 96) && (c.Mode == "account" && (c.Area == "" || AreaName(c.Area)) || c.Mode == "auto_account" && c.Area == "") && c.Person == "" && c.Minutes == 0 && c.Days == nil && c.Start == "" && c.End == "" && c.Digest == "" && c.Alert == ""
 	}
@@ -63,7 +69,7 @@ func (c AttentionEdit) Valid() bool {
 func attentionSchema() map[string]any {
 	clock := map[string]any{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
 	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"mode"}, "properties": map[string]any{
-		"mode":    map[string]any{"type": "string", "enum": []string{"hours", "work", "work_briefs", "personal", "anytime", "classify", "priority", "normal", "meeting", "account", "auto_account"}},
+		"mode":    map[string]any{"type": "string", "enum": []string{"today", "hours", "work", "work_briefs", "personal", "anytime", "classify", "priority", "normal", "meeting", "account", "auto_account"}},
 		"account": map[string]any{"type": "string", "maxLength": 96},
 		"person":  map[string]any{"type": "string", "maxLength": 160}, "minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 120},
 		"alert": map[string]any{"type": "string", "maxLength": 36},

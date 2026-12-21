@@ -1,0 +1,27 @@
+{
+  "id": "day-quiet",
+  "purpose": "An already seen optional work task is not a reason to interrupt a day off.",
+  "mode": "brief",
+  "owner": "{\"objective\": \"Select a daily brief. Window: morning. Local date: Wednesday 2030-05-08. Day mode: off. Already shown: [S1].\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"task\", \"label\": \"Reorganize optional work reading list\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\": \"\", \"sources\": []}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": []
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

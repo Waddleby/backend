@@ -1,0 +1,27 @@
+{
+  "id": "day-vacation",
+  "purpose": "An explicit absence is evidence of time off.",
+  "mode": "brief",
+  "owner": "{\"objective\": \"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"all_day\", \"label\": \"All day  My annual leave\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"mode\": \"vacation\", \"source\": \"S1\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "mode": "vacation",
+      "source": "S1"
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

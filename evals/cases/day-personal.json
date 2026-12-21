@@ -1,0 +1,29 @@
+{
+  "id": "day-personal",
+  "purpose": "Select the time-sensitive personal action over repetitive optional work.",
+  "mode": "brief",
+  "owner": "{\"objective\": \"Select a daily brief. Window: morning. Local date: Wednesday 2030-05-08. Day mode: vacation. Already shown: [S1].\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"task\", \"label\": \"Reorganize optional work reading list\"}, {\"id\": \"S2\", \"kind\": \"obligation\", \"label\": \"Confirm family dinner reservation by noon today or lose the table\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"summary\": \"Confirm the dinner reservation before noon to keep the table.\", \"sources\": [\"S2\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "*",
+      "sources": [
+        "S2"
+      ]
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

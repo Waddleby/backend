@@ -1,0 +1,27 @@
+{
+  "id": "day-colleague",
+  "purpose": "A teammate’s vacation is not evidence of the owner being away.",
+  "mode": "brief",
+  "owner": "{\"objective\": \"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"all_day\", \"label\": \"All day  Mina on vacation • I am covering for her\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"mode\": \"ordinary\", \"source\": \"\"}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "mode": "ordinary",
+      "source": ""
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

@@ -32,7 +32,7 @@ type privateJob struct {
 }
 
 func (p *privateJob) scope() *turn.MemoryScope {
-	if p.ranking() || strings.HasPrefix(p.key, "conflict:") || p.onboarding() || p.memoryReview() || p.version == "call-summary" {
+	if p.classifiesDay() || p.ranking() || strings.HasPrefix(p.key, "conflict:") || p.onboarding() || p.memoryReview() || p.version == "call-summary" {
 		return nil
 	}
 	if p.section != "" {
@@ -209,6 +209,11 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 		}
 		if !valid || s.schedule.quiet(now) {
 			return nil, ErrWorkChanged
+		}
+	}
+	if p.classifiesDay() {
+		if err := p.resolveDay(ctx, tx, s.schedule.now().In(s.schedule.zone)); err != nil {
+			return nil, err
 		}
 	}
 	if p.kind == "morning" && !p.due.After(time.Now()) {
@@ -441,6 +446,10 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 					if e := s.currentPriorities(ctx, batch, p, j.topic); e != nil {
 						return e
 					}
+				}
+				if p.classifiesDay() {
+					state = "done"
+					return p.finishDay(ctx, batch, s.schedule.now().In(s.schedule.zone), a.Final)
 				}
 				state, result, e = j.briefResult(a.Final)
 			}

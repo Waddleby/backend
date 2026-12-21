@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -60,7 +59,7 @@ func morningSources(plan, items []briefItem) []briefSource {
 func morningVersion(plan, items []briefItem) string {
 	h := strings.Builder{}
 	for _, v := range slices.Concat(plan, items) {
-		fmt.Fprintf(&h, "%d\x00%s\x00", v.taskRev, v.taskTitle)
+		fmt.Fprintf(&h, "%d\x00%s\x00%v\x00", v.taskRev, v.taskTitle, v.calendar)
 		h.WriteString(v.kind + "\x00" + v.id + "\x00" + v.body + "\x00" + v.topic + "\x00")
 	}
 	return fingerprint(h.String())
@@ -84,6 +83,19 @@ func (s *Store) prepareBriefs(ctx context.Context, now time.Time) error {
        OR EXISTS(SELECT FROM agent_jobs WHERE kind IN ('preparation','meeting') AND state IN('queued','running','ready'))
        FROM chat_automation`).Scan(&enabled, &automatic, &calendar); err != nil || !enabled {
 		return err
+	}
+	if now.Second() < 15 && now.Minute()%3 == 0 {
+		if err := s.assessDay(ctx, now); err != nil {
+			return err
+		}
+	}
+	if now.Hour() == 17 && now.Minute() >= 45 && !s.schedule.quiet(now) {
+		evening := time.Date(now.Year(), now.Month(), now.Day(), 18, 0, 0, 0, now.Location())
+		if !s.schedule.quiet(evening) {
+			if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) { return s.prepareEvening(ctx, tx, evening) }); err != nil {
+				return err
+			}
+		}
 	}
 	if preflight && automatic {
 		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) { return prepareMorning(ctx, tx, due) }); err != nil {
@@ -125,7 +137,7 @@ func prepareMorning(ctx context.Context, tx pgx.Tx, due time.Time) (bool, error)
 	}
 	rows, err := tx.Query(ctx, `SELECT b.source_id::text,b.kind,b.topic_id::text,b.body,t.is_chat,b.draft
         FROM brief_items b JOIN topics t ON t.id=b.topic_id LEFT JOIN wake_status v ON v.id=b.source_id AND b.kind='event'
-        WHERE b.area='' AND attention_allowed(topic_area(b.topic_id),$2::text::timestamp,b.important) AND (release_at IS NULL OR release_at<=$1) AND t.state='active' AND coalesce(v.reason,'')=''
+        WHERE b.area='' AND brief_allowed(b,$2::text::timestamp) AND (release_at IS NULL OR release_at<=$1) AND t.state='active' AND coalesce(v.reason,'')=''
         ORDER BY b.saved_at,b.source_id LIMIT 100`, due, wall(due))
 	if err != nil {
 		return false, err
@@ -138,50 +150,7 @@ func prepareMorning(ctx context.Context, tx pgx.Tx, due time.Time) (bool, error)
 	if err != nil || len(items) == 0 && !hasBriefItems(plan) {
 		return false, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO agent_jobs(job_key,kind,topic_id,objective,inputs,version,due_at,expires_at)
-        SELECT $1,'morning',id,'Connect today’s time constraints with unresolved commitments and incoming updates. Recommend the most useful next step and prepare an unsent draft or checklist when supported.',$2,$3,$4,$5 FROM topics WHERE is_chat`,
-		key, morningSources(plan, items), morningVersion(plan, items), due, due.Add(3*time.Hour))
-	return err == nil, err
-}
-
-func preparedMorning(ctx context.Context, tx pgx.Tx, day string, plan, items []briefItem) (string, error) {
-	if day == "" {
-		return "", nil
-	}
-	for _, b := range items {
-		if !b.active || b.kind == "approval" && !b.pending {
-			return "", nil
-		}
-	}
-	var intro string
-	err := tx.QueryRow(ctx, `UPDATE agent_jobs j SET state='done',result='',inputs='{}',claimed_at=NULL,updated_at=now()
-        FROM (SELECT id,result,state,version FROM agent_jobs WHERE job_key=$1) old
-        WHERE j.id=old.id AND j.state IN ('queued','running','ready')
-        RETURNING CASE WHEN old.version=$2 AND old.state='ready' AND (SELECT initiative<>'Quiet' FROM chat_automation)
-        AND NOT EXISTS(SELECT FROM inference_attempts a JOIN memory_reads r ON r.attempt=a.id LEFT JOIN memory_records m ON r.ref=m.ref
-            WHERE a.job_id=j.id AND r.opened AND (m.id IS NULL OR m.disputed OR m.expires_at<=now()))
-        THEN old.result ELSE '' END`, "morning:"+day, morningVersion(plan, items)).Scan(&intro)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil || !strings.HasPrefix(intro, "{") {
-		return intro, err
-	}
-	var prepared morningAnswer
-	if json.Unmarshal([]byte(intro), &prepared) != nil || prepared.Starter == "" || len(prepared.Sources) == 0 {
-		return "", nil
-	}
-	for i, v := range plan {
-		if v.taskRev == 0 || prepared.Sources[0] != fmt.Sprintf("S%d", i+1) {
-			continue
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO morning_starters(task_id,task_rev,day,body) VALUES($1,$2,$3::text::date,$4)
- ON CONFLICT(task_id) DO UPDATE SET task_rev=excluded.task_rev,day=excluded.day,body=excluded.body`, v.id, v.taskRev, day, prepared.Starter); err != nil {
-			return "", err
-		}
-		return prepared.Summary + "\n\nPrepared · " + v.taskTitle + "\n" + prepared.Starter, nil
-	}
-	return "", nil
+	return queueDaily(ctx, tx, "morning", due, plan, items)
 }
 
 type morningAnswer struct {
@@ -190,8 +159,7 @@ type morningAnswer struct {
 	Starter string   `json:"starter,omitempty"`
 }
 
-// Lark never decides when or whether to publish. Even a valid empty result
-// is useful: the deterministic agenda and calendar still work without it.
+// Daily selections retain citations until delivery. Other planners consume text.
 func (j *Job) briefResult(final string) (string, string, error) {
 	if j.private.ranking() {
 		return j.private.priorityResult(final)
@@ -221,7 +189,14 @@ func (j *Job) briefResult(final string) (string, string, error) {
 		}
 		return "ready", answer.Summary, nil
 	}
+	daily := j.private.daily()
+	if daily && (answer.Sources == nil || (answer.Summary == "") != (len(answer.Sources) == 0)) {
+		return "", "", ErrWorkInvalid
+	}
 	if answer.Starter != "" {
+		if daily && strings.HasPrefix(j.private.key, "evening:") {
+			return "", "", ErrWorkInvalid
+		}
 		if j.private.kind != "morning" || answer.Summary == "" || len(answer.Sources) == 0 || !agenttools.Text(answer.Starter, 640) || strings.ContainsAny(answer.Starter, "@<>") || strings.Contains(answer.Starter, "://") {
 			return "", "", ErrWorkInvalid
 		}
@@ -236,10 +211,16 @@ func (j *Job) briefResult(final string) (string, string, error) {
 				if src.Label == "Topic update" {
 					return "", "", ErrWorkInvalid
 				}
+				if daily {
+					return "ready", strings.TrimSpace(final), nil
+				}
 				return "ready", answer.Summary + "\n\nFor your review · Unsent\n" + answer.Starter, nil
 			}
 		}
 		return "", "", ErrWorkInvalid
+	}
+	if daily {
+		return "ready", strings.TrimSpace(final), nil
 	}
 	return "ready", answer.Summary, nil
 }

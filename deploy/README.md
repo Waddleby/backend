@@ -12,6 +12,8 @@ Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual 
 
 ## Database upgrades
 
+Migration 130 adds local day context and a flag for routine work held for later. Back up the database and private content together before upgrading. Apply the migration before restarting the API, worker and agent with matching versions. See [daily briefs](agents.md#briefs) for worker behavior and model use.
+
 Migration 107 adds display labels for linked accounts. Apply it before starting the new worker. [Web setup](web.md) describes the optional settings and account overlays.
 
 Migration 106 permits the chat role to postpone a brief item while its conversation is busy. Apply it before starting this worker. See [ChatGPT plan setup](plan.md) for the optional provider and API services.
