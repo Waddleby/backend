@@ -43,7 +43,7 @@ func (s *Store) Recovery(ctx context.Context, lookup resultLookup) (func() error
 					return nil
 				}
 				read, stop := context.WithTimeout(ctx, 2*time.Second)
-				answer, found, err := lookup(read, o.ID, o.Kind == "chat" || o.Kind == "task")
+				answer, found, err := lookup(read, o.ID, !o.Revision.NoTools && (o.Kind == "chat" || o.Kind == "task"))
 				stop()
 				if found {
 					err = s.recoverOne(ctx, o, answer, err)
@@ -238,8 +238,7 @@ func (s *Store) restore(ctx context.Context, tx pgx.Tx, o orphan) (*Job, error) 
 		}
 		return j, j.scheduledHistory(ctx, tx, loc, detail, stopWhen)
 	}
-	j.history, err = j.followupHistory(ctx, tx, j.owner)
-	if err != nil {
+	if err := j.loadConversation(ctx, tx); err != nil {
 		return nil, err
 	}
 	if len(v.Initial) > 0 {
