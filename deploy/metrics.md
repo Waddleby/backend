@@ -6,7 +6,7 @@ API, worker, agent and optional triage services log JSON to stderr. The CLI keep
 
 Each process has its own Prometheus registry. The metrics listener is disabled by default. Only `GET /metrics` is available on that listener. Scraping reads in-process counters, Go runtime data and local client statistics. It makes no database, broker or provider requests.
 
-Add [compose.metrics.yaml](../compose.metrics.yaml) to the existing Compose file list. Keep the same project name, volumes and all other overlays. If using [hosted](../compose.triage.yaml) or [local](../compose.model.yaml) screening, also include [compose.metrics-triage.yaml](../compose.metrics-triage.yaml). Keep Caddy last. Recreate the affected services using that file list.
+Add [deploy/compose/metrics.yaml](compose/metrics.yaml) to the existing Compose file list. Keep the same project name, volumes and all other overlays. If using [hosted](compose/triage.yaml) or [local](compose/model.yaml) screening, also include [deploy/compose/metrics-triage.yaml](compose/metrics-triage.yaml). Keep Caddy last. Recreate the affected services using that file list.
 
 The overlay needs Docker Compose with `interface_name` support. It binds each listener only to the dedicated internal `metrics0` interface. No scrape ports are published to the host. This also works for the worker, which must stay on internal networks. Give only trusted scrapers access to the monitoring network. The endpoint has no authentication, and a network peer can reach any other listeners bound to all interfaces.
 

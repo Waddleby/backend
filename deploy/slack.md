@@ -30,10 +30,10 @@ WADDLEBY_SLACK_CLIENT_SECRET=replace-with-client-secret
 
 **Generated setup.** The generated Compose file already includes Caddy, the selected port, the callback and a private account volume. Follow its setup instructions. For an existing generated stack, regenerate with all previous selections, then use `docker compose -f compose.waddleby.yaml config --quiet` and `docker compose -f compose.waddleby.yaml up -d --build --wait`.
 
-**Source overlays.** Add `compose.slack.yaml` before `compose.caddy.yaml` in your existing `COMPOSE_FILE`. Keep all unrelated overlays. A fresh Slack-only example follows.
+**Source overlays.** Include `slack` in the [app selection](web.md#deploy-connectors). On a fresh Slack-only installation run `python3 deploy/prepare.py --apps slack` and set these values in `.env`.
 
 ```dotenv
-COMPOSE_FILE=compose.yaml:compose.slack.yaml:compose.caddy.yaml
+COMPOSE_FILE=compose.yaml:private/apps.json:deploy/compose/caddy.yaml
 WADDLEBY_HOST=pip.example.com
 WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 ```

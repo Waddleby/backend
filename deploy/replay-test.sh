@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 python3 deploy/prepare.py
 tmp=$(mktemp -d)
 project="waddlebyreplay$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
-compose() { docker compose -p "$project" -f compose.yaml -f compose.replay.yaml "$@"; }
+compose() { docker compose -p "$project" -f compose.yaml -f deploy/compose/replay.yaml "$@"; }
 cleanup() {
     compose down -v --rmi local --timeout 15
     python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$tmp"

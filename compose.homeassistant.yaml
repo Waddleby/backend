@@ -1,8 +1,0 @@
-services:
-  chat:
-    environment:
-      WADDLEBY_CONNECTIONS_HOMEASSISTANT: "true"
-    volumes:
-      - accounts_homeassistant:/var/lib/waddleby/settings/homeassistant
-volumes:
-  accounts_homeassistant: {}

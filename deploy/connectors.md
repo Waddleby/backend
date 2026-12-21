@@ -13,7 +13,7 @@ The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisio
 After the [upgrade](README.md#upgrading-to-081), supply an OpenAI API key as `WADDLEBY_DECISIONS_API_KEY` in the private Compose environment. Add the overlay after the base file, retaining any other overlays and project settings used for this installation.
 
 ```sh
-docker compose -f compose.yaml -f compose.triage.yaml up -d --build --wait triage worker
+docker compose -f compose.yaml -f deploy/compose/triage.yaml up -d --build --wait triage worker
 ```
 
 - Set `WADDLEBY_DECISIONS_MODEL` to an available Decisions model ID. It defaults to `gpt-6-luna`. A self-hosted endpoint uses `WADDLEBY_TRIAGE_MODEL` and `WADDLEBY_TRIAGE_TEMPERATURE` (0 by default, from 0 to 2). The generator exposes these options in **Routine → Advanced**. Selecting a scorer can disclose routine event excerpts to that endpoint.
@@ -28,10 +28,10 @@ Chat decisions work without push. APNs requires an Apple developer account, a si
 
 1. Put the APNs .p8 file at `private/apns_key`. Ensure the container user can read the file and keep the parent directory private. Do not put the key into an environment variable or the generated Compose file.
 2. Set `WADDLEBY_APNS_TOPIC` to the signed bundle ID, `WADDLEBY_APNS_TEAM` to the Apple team ID and `WADDLEBY_APNS_KEY_ID` to the APNs key ID. Set `WADDLEBY_APNS_SANDBOX=true` for development. Production is the default.
-3. After upgrading and enabling AI, include the push overlay whenever recreating the chat service.
+3. After upgrading and enabling AI, include `push` in the [app selection](web.md#deploy-connectors). Keep `private/apps.json` in `COMPOSE_FILE`.
 
 ```sh
-docker compose -f compose.yaml -f compose.push.yaml up -d --build --wait chat
+docker compose up -d --build --wait chat
 ```
 
 Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. If a ten-minute review expires during quiet hours it cannot be acted on later. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Delivery is best effort. The alert has generic text and opaque conversation and request or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval card appears in Chat and For You. Opening a notification cannot grant consent.

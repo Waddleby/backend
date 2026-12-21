@@ -1,9 +1,0 @@
-# Add after compose.google.yaml. Both Pub/Sub names are full projects/... paths.
-services:
-  chat:
-    environment:
-      WADDLEBY_MEET_EVENTS_TOPIC: ${WADDLEBY_MEET_EVENTS_TOPIC:?Set the dedicated Meet topic}
-      WADDLEBY_MEET_EVENTS_SUBSCRIPTION: ${WADDLEBY_MEET_EVENTS_SUBSCRIPTION:?Set the dedicated Meet pull subscription}
-    secrets: [google_pubsub]
-secrets:
-  google_pubsub: {file: "${WADDLEBY_GOOGLE_PUBSUB_FILE:-./private/google_pubsub.json}"}

@@ -14,10 +14,50 @@ if private.is_symlink() or private.stat().st_mode & 0o077:
     raise SystemExit("private/ must be a real directory accessible only to its owner")
 parser = argparse.ArgumentParser()
 parser.add_argument("--connector", action="append", default=[], help="Provision a scoped integration ID")
-ids = set(parser.parse_args().connector)
+parser.add_argument("--apps", nargs="+", help="Replace the list of enabled apps in private/apps.json")
+args = parser.parse_args()
+ids = set(args.connector)
 ids.update(p.name.removeprefix("bus_connector_") for p in private.glob("bus_connector_*"))
 if any(not re.fullmatch("[a-z][a-z0-9_]{0,31}", key) for key in ids):
     raise SystemExit("Invalid connector ID")
+
+# Share one Compose overlay across all selected apps. Keep the variable
+# references literal so credentials are resolved by Compose only at startup.
+apps_path = private / "apps.json"
+apps = args.apps
+if apps_path.is_symlink():
+    raise SystemExit("Refusing apps.json symlink")
+if apps_path.exists():
+    try:
+        previous = json.loads(apps_path.read_text())["x-waddleby-apps"]
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit("Refusing to replace an unmanaged private/apps.json") from None
+    if not isinstance(previous, list) or not all(isinstance(app, str) for app in previous):
+        raise SystemExit("Refusing to replace an unmanaged private/apps.json")
+    if apps is None:
+        apps = previous
+if apps is not None:
+    catalog = json.loads((root / "deploy/compose/apps.json").read_text())
+    apps = list(dict.fromkeys(apps))
+    if not apps or any(app not in catalog for app in apps):
+        parser.error("Choose apps from " + ", ".join(catalog))
+    if "meet-events" in apps and "google" not in apps:
+        parser.error("meet-events requires google")
+    chat = {"environment": {}, "volumes": []}
+    mounts = {}
+    for app in apps:
+        spec = catalog[app]
+        chat["environment"].update(spec["environment"])
+        chat["volumes"].extend(spec.get("volumes", []))
+        mounts.update(spec.get("secrets", {}))
+    chat["secrets"] = list(mounts)
+    overlay = {
+        "x-waddleby-apps": apps,
+        "services": {"chat": chat},
+        "volumes": {mount.split(":")[0]: {} for mount in chat["volumes"]},
+        "secrets": mounts,
+    }
+
 for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_agent", "bus_triage"):
     path = private / name
     if path.is_symlink():
@@ -69,3 +109,10 @@ if not path.exists() or path.read_text() != config:
         stream.write(config)
     temp.chmod(0o444)
     temp.replace(path)
+
+if apps is not None:
+    text = json.dumps(overlay, indent=2) + "\n"
+    if not apps_path.exists() or apps_path.read_text() != text:
+        temp = private / ("apps." + secrets.token_hex(8))
+        temp.write_text(text)
+        temp.replace(apps_path)

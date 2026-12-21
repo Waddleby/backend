@@ -7,7 +7,7 @@ Use Docker Compose v2.24.4 or newer, Python 3 and the matching backend checkout.
 If you used the [generator](https://waddleby.app/configure/), follow the generated commands with `-f compose.waddleby.yaml`. The resulting file already includes Caddy. For source overlays, create or edit a private `.env` beside `compose.yaml`. Keep its mode at 0600. Keep Caddy last so its port reset also applies to earlier overlays.
 
 ```dotenv
-COMPOSE_FILE=compose.yaml:compose.caddy.yaml
+COMPOSE_FILE=compose.yaml:deploy/compose/caddy.yaml
 WADDLEBY_HOST=pip.example.com
 ```
 
@@ -29,7 +29,7 @@ Name the egg to start setup. Each answer adds a crack. During the hatch, two sho
 
 ### HTTPS with Caddy
 
-[The Caddy overlay](../compose.caddy.yaml) mounts [deploy/Caddyfile](Caddyfile) and proxies the original host, WebSocket upgrades, health endpoint and connector callbacks to `chat:8080` on the ingress network. Use the HTTPS hostname for the browser, passkeys, Apple pairing and OAuth. The proxy rejects public client IPs and blocks the separate plan callback under `/auth/`. Keep the host firewall restricted to trusted clients. Container bridges or upstream proxies can hide client addresses. Never expose the owner console by forwarding public requests through a trusted private address.
+[The Caddy overlay](compose/caddy.yaml) mounts [deploy/Caddyfile](Caddyfile) and proxies the original host, WebSocket upgrades, health endpoint and connector callbacks to `chat:8080` on the ingress network. Use the HTTPS hostname for the browser, passkeys, Apple pairing and OAuth. The proxy rejects public client IPs and blocks the separate plan callback under `/auth/`. Keep the host firewall restricted to trusted clients. Container bridges or upstream proxies can hide client addresses. Never expose the owner console by forwarding public requests through a trusted private address.
 
 - **Publicly trusted certificate.** Point DNS at the server. Caddy must be able to reach the issuer, and the issuer must reach TCP 443 for [TLS-ALPN validation](https://caddyserver.com/docs/automatic-https). Use private DNS for owner access over the LAN or VPN. If you cannot expose 443 for validation, choose the private CA.
 - **Private certificate.** Set `WADDLEBY_CADDY_TLS="tls internal"` in the source deployment’s `.env`, or select **Use Caddy’s private CA** in the generator. Set up DNS on every client network. After startup copy the public root using the command below. Verify its fingerprint through a trusted channel and trust that root on the Mac, phone and other clients. Never distribute the signing key. Back up `caddy_data` securely along with the account volumes.
@@ -40,7 +40,7 @@ openssl x509 -in Waddleby-root.crt -noout -fingerprint -sha256
 curl --cacert ./Waddleby-root.crt -i https://pip.example.com/readyz
 ```
 
-For public certificates use `curl -i https://pip.example.com/readyz`. Expect HTTP 204. For generated files use `docker compose -f compose.waddleby.yaml` and include the selected HTTPS port if different from 443. Keep `caddy_config` and `caddy_data` across restarts. Do not combine the bundled Caddy service with `compose.lan.yaml` or another listener on the same port. For the ChatGPT plan provider, use the [host-side login](plan.md#connect).
+For public certificates use `curl -i https://pip.example.com/readyz`. Expect HTTP 204. For generated files use `docker compose -f compose.waddleby.yaml` and include the selected HTTPS port if different from 443. Keep `caddy_config` and `caddy_data` across restarts. Do not combine the bundled Caddy service with `deploy/compose/lan.yaml` or another listener on the same port. For the ChatGPT plan provider, use the [host-side login](plan.md#connect).
 
 ### First review and meeting handoffs
 
@@ -54,7 +54,7 @@ Account edits use the global owner profile in USER.md. Reply style uses an owner
 
 ## Live voice
 
-Enable `compose.voice.yaml` and set `WADDLEBY_LIVE_VOICE_API_KEY` in the server environment. Use an OpenAI project with GPT-Live-1.2 and prompt-generated voice access. Keep the key on the server. The chat service needs outbound HTTPS and WebSocket access to api.openai.com. Allow 100 seconds for voice creation through a reverse proxy. The chat binary embeds English stock WAVs for Marin, Cedar and Coral. Playing one requires no provider connection or credits. Explicit paid previews use the Live WebSocket with silent input and return one short WAV. Calls use audio-only WebRTC.
+Include `voice` in the [app selection](#deploy-connectors) and set `WADDLEBY_LIVE_VOICE_API_KEY` in the server environment. Use an OpenAI project with GPT-Live-1.2 and prompt-generated voice access. Keep the key on the server. The chat service needs outbound HTTPS and WebSocket access to api.openai.com. Allow 100 seconds for voice creation through a reverse proxy. The chat binary embeds English stock WAVs for Marin, Cedar and Coral. Playing one requires no provider connection or credits. Explicit paid previews use the Live WebSocket with silent input and return one short WAV. Calls use audio-only WebRTC.
 
 The chat service keeps the library, selected voice, voice-only instructions and revision in the web_access volume. Back it up with the deployment. Generated IDs are specific to the OpenAI project. If you switch projects, choose a built-in voice before calling. Generation saves an adult voice using a fixed description of selected traits. Raw owner data, chat, example replies and free-form instructions are excluded from creation. The description and ID are retained on the server. New calls receive explicit voice-only instructions and the assistant name.
 
@@ -74,33 +74,44 @@ Save COMPOSE_FILE in your private environment so subsequent commands select the 
 
 ## Deploy connectors
 
-The gateway runs in chat. Add each overlay before `compose.caddy.yaml`. Slack and Google use fixed Web API tools. Other providers can expose remote MCP tools. Keep all existing account volumes and credentials. For both Slack and Google, a source deployment could use the following private configuration alongside the Slack client ID and secret.
+The gateway runs in chat. For a manual installation, select all the apps you want together. For example, to enable Google and Slack, run
+
+```sh
+python3 deploy/prepare.py --apps google slack
+```
+
+This writes one `private/apps.json` with the selected mounts and environment references. Only chat receives them. Credentials stay in their original files or environment variables. Running setup again without `--apps` keeps the selection. Supplying `--apps` replaces the list, so include every app you want to keep. To disable all apps, remove `private/apps.json` from `COMPOSE_FILE`. Existing account volumes stay on disk.
+
+Add `private/apps.json` once after the base file in your private `.env`. Keep other overlays and place Caddy last. For this example, set the Slack credentials alongside the following values.
 
 ```dotenv
-COMPOSE_FILE=compose.yaml:compose.google.yaml:compose.slack.yaml:compose.caddy.yaml
+COMPOSE_FILE=compose.yaml:private/apps.json:deploy/compose/caddy.yaml
 WADDLEBY_HOST=pip.example.com
 WADDLEBY_GOOGLE_REDIRECT_URI=https://pip.example.com/oauth/google/callback
 WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 ```
 
-| Overlay | Account setup |
+| App | Account setup |
 | --- | --- |
-| compose.google.yaml | Web client JSON and redirect URI on the host, Google sign-in per account |
-| compose.discord.yaml | [Discord](#discord) · Unofficial personal sessions and live notifications |
-| compose.github.yaml | Personal access token for GitHub’s official remote MCP endpoint |
-| compose.slack.yaml | [Slack](slack.md) with browser OAuth and optional Socket Mode |
-| compose.linear.yaml | Linear API key for each workspace |
-| compose.notion.yaml | Browser OAuth with dynamic registration on the settings origin |
-| compose.homeassistant.yaml | Home Assistant origin and long-lived token. Enable its MCP Server and limit exposed tools there |
+| `google` | Web client JSON and redirect URI on the host, Google sign-in per account |
+| `discord` | [Discord](#discord) · Unofficial personal sessions and live notifications |
+| `github` | Personal access token for GitHub’s official remote MCP endpoint |
+| `slack` | [Slack](slack.md) with browser OAuth and optional Socket Mode |
+| `linear` | Linear API key for each workspace |
+| `notion` | Browser OAuth with dynamic registration on the settings origin |
+| `homeassistant` | Home Assistant origin and long-lived token. Enable its MCP Server and limit exposed tools there |
+| `meet-events` | [Google Meet events](meet-events.md) also require `google` |
+| `push` | [Apple push notifications](connectors.md#enable-approval-notifications) |
+| `voice` | Live voice calls using a dedicated project key |
 
 ### Discord
 
 **Account risk.** Discord [prohibits personal account automation](https://support.discord.com/hc/en-us/articles/115002192352-Automated-User-Accounts-Self-Bots) and may terminate accounts. QR sign-in grants a full session. Only enable this connector on a host the owner controls.
 
 - **Generated installation.** Choose Discord under Tools and regenerate the complete bundle. The generated Compose file already includes the switch and volume. Keep the same Compose project name when updating.
-- **Source installation.** Insert `compose.discord.yaml` before `compose.caddy.yaml` in the existing `COMPOSE_FILE`. Keep other overlays. Follow [first install](#first-install) or, on an existing server, run `docker compose config --quiet` and `docker compose up -d --build --wait chat`.
+- **Source installation.** Include `discord` in the [app selection](#deploy-connectors). Follow [first install](#first-install) or, on an existing server, run `docker compose config --quiet` and `docker compose up -d --build --wait chat`.
 - **Verification.** Only `chat` should have `WADDLEBY_CONNECTIONS_DISCORD=true` and mount `accounts_discord` at `/var/lib/waddleby/settings/discord`. Discord needs outbound HTTPS and WebSocket access. There’s no extra container, public callback, bot token or application ID. The switch makes Discord available in Settings. It does not sign in an account.
-- **Storage and removal.** Protect this volume and backups as credentials. They can contain full personal sessions. Sign out each profile before disabling the overlay. Removing a mount does not erase the volume or invalidate a Discord session. Review active devices in Discord if access is in doubt.
+- **Storage and removal.** Protect this volume and backups as credentials. They can contain full personal sessions. Sign out each profile before removing Discord from the list. Removing a mount does not erase the volume or invalidate a Discord session. Review active devices in Discord if access is in doubt.
 
 ### Google Contacts and identity links
 
@@ -133,7 +144,7 @@ For each service that needs editing, add its scope without `.readonly`, then ena
 1. Select the OAuth project and enable the APIs you use. For all nine, run `gcloud services enable gmail.googleapis.com calendar-json.googleapis.com drive.googleapis.com meet.googleapis.com people.googleapis.com tasks.googleapis.com docs.googleapis.com sheets.googleapis.com slides.googleapis.com` in Cloud Shell. Google MCP services and the AI agent option are unnecessary.
 2. Complete Google Auth Platform branding and contact information. Choose External for accounts from different organizations. In Testing add every address under Audience → Test users. Workspace administrator policy still applies. Under Data Access, use the prefix `https://www.googleapis.com/auth/` for each selected scope. Gmail starts with `gmail.readonly`, uses `gmail.modify` for mail management, and optionally adds `gmail.settings.basic` for filters. Calendar requests `calendar.calendarlist.readonly`, `calendar.events.freebusy` and either `calendar.events.readonly` or `calendar.events`. Google Tasks requests `tasks.readonly` or `tasks` for changes. Google Contacts requests `contacts.readonly`, with optional `contacts.other.readonly` and `directory.readonly` for those individual searches. The optional Meet connector uses `meetings.space.readonly` with its own sign-in and account permissions. Drive requests `drive.readonly` plus optional `drive.file` for files available to this app.
 3. Create a **Web application** client. In **Authorized redirect URIs** enter `https://pip.example.com/oauth/google/callback` with your real hostname and any nonstandard port. Use a domain you control with a public suffix, even when using private DNS. IP addresses and local-only suffixes can fail [Google’s validation](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation). Download the updated Web client JSON into `private/google_oauth.json`. Keep the parent directory mode 0700 and set the file to 0444 for the unprivileged container. Keep it out of logs and version control.
-4. Set `WADDLEBY_GOOGLE_REDIRECT_URI` to that exact callback and optionally `WADDLEBY_GOOGLE_OAUTH_FILE` to a different host path. Persist the environment and include `compose.google.yaml`. Validate with `docker compose config --quiet`, then `docker compose up -d --build --wait`.
+4. Set `WADDLEBY_GOOGLE_REDIRECT_URI` to that exact callback and optionally `WADDLEBY_GOOGLE_OAUTH_FILE` to a different host path. Persist the environment and include `google` in the [app selection](#deploy-connectors). Validate with `docker compose config --quiet`, then `docker compose up -d --build --wait`.
 5. Open settings from the registered origin. Choose **Connectors → Add → Connect account** and select Gmail, Google Calendar, Google Contacts, Google Tasks, Google Docs, Google Sheets, Google Slides, Google Meet or Google Drive. Enter a label and sign in. Allow offline access. Refresh the original tab. Repeat with a different label for each additional account. Testing grants can expire after seven days. Check permissions after reconnecting.
 
 The downloaded file must contain a `web` entry and the exact callback in `redirect_uris`. After editing the callback in Google Cloud, download a new export and recreate chat. Each grant is stored in `accounts_google`. For the generated stack, select Google Workspace, prepare `private/google_oauth.json` and run the generated script. It supplies the redirect automatically. Never paste the export into the generator.
@@ -171,7 +182,7 @@ Review personal skills in their original conversation or in web settings. Enabli
 ## Tools, keys and backup
 
 - Add an HTTPS MCP endpoint with a unique lowercase server name and an explicit list of trusted read tools. A token is optional. Use distinct names from operator-supplied servers and keep the combined catalog within eight servers. Discover tools and grant access in web settings. Treat a custom server’s read-only declarations as a trust decision.
-- Set `WADDLEBY_LIVE_VOICE_API_KEY` for `compose.voice.yaml` and `WADDLEBY_DECISIONS_API_KEY` for `compose.triage.yaml` in the private Compose environment. Remove the old shared-key and web-key overlays. Rotate by recreating the affected service. Keep the environment file mode 0600. Use `docker compose config --quiet` because expanded configuration and Docker inspection can reveal keys. Web settings manage connector accounts and permissions. Models, service keys and deployment switches remain on the host.
+- Set `WADDLEBY_LIVE_VOICE_API_KEY` for the `voice` app and `WADDLEBY_DECISIONS_API_KEY` for `deploy/compose/triage.yaml` in the private Compose environment. Remove the old shared-key and web-key overlays. Rotate by recreating the affected service. Keep the environment file mode 0600. Use `docker compose config --quiet` because expanded configuration and Docker inspection can reveal keys. Web settings manage connector accounts and permissions. Models, service keys and deployment switches remain on the host.
 - The enrollment password, deployment secrets and OAuth client configuration live under operator control. The selected identity and instructions use the same versioned workspace records as Apple. Managed credentials are stored as private files in named volumes, without application-level encryption. Each connector mounts its own volume. The agent mounts no MCP credential volume. Triage receives only its Decisions project key. The settings service has access to all enabled configuration volumes.
 - Protect host and Docker access. Back up `caddy_data`, `caddy_config`, the `accounts_*` and `web_*` volumes with the private directory and the [workspace backup](README.md) using encrypted storage. Stop configuration changes while backing up. Restore with the same project, volume names and ownership. Do not use `docker compose down -v` on an installation you want to keep.
 
