@@ -16,8 +16,10 @@ import yaml
 files = [
     "LICENSE", "NOTICE", "console/web/PDFJS-LICENSE.txt", "sandbox/PYTHON-PPTX-LICENSE",
     "sandbox/QJS-LICENSE", "sandbox/QUICKJS-LICENSE", "skills/README.md",
-    "deploy/prepare.py", "deploy/Caddyfile", "deploy/LAN.Caddyfile", "deploy/lan-cert.sh",
+    "deploy/prepare.py", "deploy/install.py", "deploy/Caddyfile", "deploy/LAN.Caddyfile", "deploy/lan-cert.sh",
     "deploy/slack-manifest.py", "console/slack-manifest.json", "deploy/releases.md",
+    "deploy/readiness.md", "deploy/content.md", "deploy/web.md", "deploy/README.md",
+    "deploy/helm/waddleby/README.md", "deploy/helm/waddleby/values.yaml",
     "compose.yaml", "deploy/compose/apps.json",
 ]
 files += [f"deploy/compose/{name}.yaml" for name in (

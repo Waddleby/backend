@@ -10,10 +10,10 @@ if [[ ${BASE_SHA:-} =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$BASE_SHA^{commit}"
         ':(exclude)deploy/*.md' ':(exclude)deploy/helm/**'; then
         backend=false
     fi
-    if git diff --quiet --no-renames "$BASE_SHA" HEAD -- deploy/helm deploy/compose deploy/prepare.py deploy/package.py deploy/release.hcl deploy/releases.md .github Dockerfile 'compose*.yaml'; then
+    if git diff --quiet --no-renames "$BASE_SHA" HEAD -- deploy/helm deploy/compose deploy/prepare.py deploy/install.py deploy/package.py deploy/release.hcl deploy/releases.md .github Dockerfile 'compose*.yaml'; then
         chart=false
     fi
-    if git diff --quiet --no-renames "$BASE_SHA" HEAD -- Dockerfile .dockerignore .github deploy/release.hcl contracts/codex.lock.json; then
+    if git diff --quiet --no-renames "$BASE_SHA" HEAD -- Dockerfile .dockerignore .github compose.yaml deploy/prepare.py deploy/install.py deploy/install-test.py deploy/licenses.sh deploy/release.hcl contracts/codex.lock.json; then
         image=false
     fi
 fi

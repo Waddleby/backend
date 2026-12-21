@@ -137,6 +137,6 @@ jobs:
       - name: Migration, backup and restore
         if: steps.scope.outputs.full == 'true'
         run: ./deploy/smoke.sh
-      - name: Agent image
+      - name: Fresh installation and enrollment
         if: steps.scope.outputs.image == 'true'
-        run: docker build --target agent .
+        run: python3 deploy/install-test.py

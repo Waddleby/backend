@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["images","existingSecret","secretRevision","maintenance","timezone","provider","planBackground","triage","connectors","push","voice","storage","web","network","metrics","resources"],
+  "required": ["images","existingSecret","secretRevision","maintenance","timezone","provider","planBackground","triage","usage","connectors","push","voice","storage","web","network","metrics","resources"],
   "definitions": {
     "labels": {"type":"object","additionalProperties":{"type":"string"}},
     "name": {"type":"string","minLength":1,"maxLength":253,"pattern":"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"},
@@ -38,6 +38,16 @@
     "timezone":{"type":"string","minLength":1},
     "triage":{"enum":["local","shadow","filter"]},
     "voice":{"type":"boolean"},
+    "usage":{
+      "type":"object","additionalProperties":false,
+      "required":["dailyAIRuns","dailyUpdates","connectorChecks","triageMonthlyTokens"],
+      "properties":{
+        "dailyAIRuns":{"type":"integer","minimum":0,"maximum":1000},
+        "dailyUpdates":{"type":"integer","minimum":0,"maximum":1000},
+        "connectorChecks":{"type":"boolean"},
+        "triageMonthlyTokens":{"type":"integer","minimum":0,"maximum":1000000000}
+      }
+    },
     "connectors":{
       "type":"object","additionalProperties":false,
       "properties":{

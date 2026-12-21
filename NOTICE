@@ -12,3 +12,8 @@ python-pptx        sandbox/PYTHON-PPTX-LICENSE
 See console/README.md for integration artwork sources. Product and service
 marks belong to their respective owners. This project is independent of the
 services it connects to.
+
+The chat and agent images include the Go toolchain license, the resolved
+production module list, and module license and notice files under
+/usr/share/doc/waddleby. The agent also includes the Codex CLI and code
+mode host from @openai/codex (Apache-2.0). See /usr/share/doc/codex/package.json.

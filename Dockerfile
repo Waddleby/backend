@@ -23,6 +23,7 @@ RUN go mod download
 COPY . .
 ARG TARGETOS TARGETARCH
 ENV GOOS=$TARGETOS GOARCH=$TARGETARCH
+RUN CGO_ENABLED=0 sh deploy/licenses.sh /licenses
 ARG VERSION=dev
 ARG COMMIT=""
 ARG BUILD_DATE=""
@@ -47,6 +48,7 @@ FROM scratch AS chat
 COPY --from=build --chown=10001:10001 /var/lib/waddleby /var/lib/waddleby
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /bin/waddleby /bin/
+COPY --from=build /licenses /usr/share/doc/waddleby
 USER 10001:10001
 ENTRYPOINT ["/bin/waddleby"]
 CMD ["api"]
@@ -60,6 +62,7 @@ COPY --from=cli /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificate
 COPY --from=cli --chown=10001:10001 /home/waddleby /home/waddleby
 COPY --from=cli --chown=10001:10001 /run/waddleby /run/waddleby
 COPY --from=build /bin/waddleby /bin/
+COPY --from=build /licenses /usr/share/doc/waddleby
 ENV HOME=/home/waddleby CODEX_HOME=/home/waddleby/.codex PATH=/bin
 WORKDIR /tmp
 USER 10001:10001

@@ -17,6 +17,12 @@ timezone: Europe/Zurich
 provider: plan
 planBackground: false
 triage: local
+# Scheduled work and notifications use the server's local day.
+usage:
+  dailyAIRuns: 8
+  dailyUpdates: 3
+  connectorChecks: true
+  triageMonthlyTokens: 50000000
 connectors:
   github: false
   linear: false

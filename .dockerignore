@@ -48,3 +48,6 @@
 !api/samples/*.wav
 !console/slack-manifest.json
 !telemetry/*.go
+!LICENSE
+!NOTICE
+!deploy/licenses.sh
