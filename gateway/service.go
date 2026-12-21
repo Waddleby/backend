@@ -79,9 +79,13 @@ func (c *Service) FirstReview(_ context.Context) (map[string]string, error) {
 	return c.firstReview()
 }
 func (c *Service) Groups(ctx context.Context) (jsontext.Value, error) {
+	suggestions, err := c.Store.AccountSuggestions(ctx)
+	if err != nil {
+		return nil, err
+	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	p, err := c.snapshot(ctx)
+	p, err := c.snapshot(suggestions)
+	c.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -120,12 +124,8 @@ type change struct {
 	Entry       settings.Values `json:"entry"`
 }
 
-func (c *Service) snapshot(ctx context.Context) (panel, error) {
+func (c *Service) snapshot(suggestions map[string]chat.AccountHints) (panel, error) {
 	var p panel
-	suggestions, err := c.Store.AccountSuggestions(ctx)
-	if err != nil {
-		return p, err
-	}
 	p.Groups = map[string]group{}
 	dirs, err := os.ReadDir(c.Root)
 	if err != nil {
@@ -211,7 +211,7 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	p, err := c.snapshot(r.Context())
+	p, err := c.snapshot(nil)
 	if err != nil {
 		w.WriteHeader(503)
 		return
@@ -253,6 +253,8 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 		case "slack":
 			c.beginSlack(w, r, in)
 		case "notion":
+			c.mu.Unlock()
+			defer c.mu.Lock()
 			c.beginNotion(w, r, in)
 		default:
 			c.begin(w, r, in)

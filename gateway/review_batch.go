@@ -99,7 +99,7 @@ func (c *Service) reserve(ctx context.Context, id string, choices []reviewChoice
 	var batch []*review
 	for _, choice := range choices {
 		v := c.reviews[choice.ID]
-		if v == nil || seen[v.ID] || v.State != "pending" || v.topic != anchor.topic || v.origin != anchor.origin || v != anchor && anchor.origin == "" {
+		if v == nil || v.creating || v.reserving || seen[v.ID] || v.State != "pending" || v.topic != anchor.topic || v.origin != anchor.origin || v != anchor && anchor.origin == "" {
 			return nil, settings.ErrConflict
 		}
 		seen[v.ID] = true
@@ -127,7 +127,23 @@ func (c *Service) reserve(ctx context.Context, id string, choices []reviewChoice
 	if !seen[id] {
 		return nil, errDenied
 	}
-	if err := c.record(ctx, "pending", batch...); err != nil {
+	// Keep the old snapshots visible but prevent duplicate decisions. The
+	// worker conditionally transitions the entire batch before dispatch.
+	for _, v := range batch {
+		c.reviews[v.ID].reserving = true
+	}
+	c.mu.Unlock()
+	err := c.record(ctx, "pending", batch...)
+	c.mu.Lock()
+	for _, v := range batch {
+		if old := c.reviews[v.ID]; old != nil {
+			old.reserving = false
+		} else if err == nil {
+			// A stopped workflow cannot be reconstructed from a stale reply.
+			err = settings.ErrConflict
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	for _, v := range batch {
@@ -181,28 +197,32 @@ func (c *Service) dispatchReview(ctx context.Context, v *review) string {
 		}
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	finished := *v
 	switch {
 	case !ready:
-		v.State = "expired"
+		finished.State = "expired"
 	case errors.Is(err, errEventChanged):
-		v.State = "changed"
+		finished.State = "changed"
 	case err != nil:
-		v.State = "unconfirmed"
+		finished.State = "unconfirmed"
 	default:
-		v.State = "completed"
-		v.result = result
+		finished.State = "completed"
+		finished.result = result
 		if (t.Service == "calendar" || t.Service == "tasks") && r.Read {
 			c.rememberEvents(v.topic, p, v.Query, result)
 		}
 	}
-	v.Expires = time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute)
+	finished.Expires = time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute)
+	c.mu.Unlock()
 	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer stop()
-	if err := c.record(save, "running", v); err != nil {
-		v.State = "unconfirmed"
-		v.result = ""
+	if err := c.record(save, "running", &finished); err != nil {
+		finished.State = "unconfirmed"
+		finished.result = ""
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	*v = finished
 	c.reviewChanged()
 	return v.State
 }

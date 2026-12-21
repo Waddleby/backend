@@ -313,6 +313,13 @@ func (c *Service) beginNotion(w http.ResponseWriter, r *http.Request, in change)
 		w.WriteHeader(502)
 		return
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	file, err := settings.Read[settings.File](c.accountDir(in.Service), "config")
+	if err != nil || file.Rev != in.Rev {
+		w.WriteHeader(http.StatusConflict)
+		return
+	}
 	if c.pending == nil {
 		c.pending = map[string]flow{}
 	}
