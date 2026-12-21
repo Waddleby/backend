@@ -220,6 +220,7 @@ func (s *Store) expireConnectors(ctx context.Context) error {
 	})
 	if err == nil {
 		s.Metrics.AddFailures("event", expiredBatches)
+		return s.pruneRefusals(ctx)
 	}
 	return err
 }

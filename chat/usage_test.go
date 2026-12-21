@@ -27,6 +27,28 @@ func checkUsage(t *testing.T, ctx context.Context, s *Store, server *httptest.Se
 	if err != nil {
 		t.Fatal(err)
 	}
+	job := newID()
+	_, err = s.db.Exec(ctx, `INSERT INTO inference_attempts(id,job_id,kind,lease_at,started_at,finished_at,outcome,disposition,inputs,metrics)
+ SELECT replace(gen_random_uuid()::text,'-',''),$1,'chat',stamp,stamp,stamp,result,disposition,'{}',meta::jsonb
+ FROM (VALUES (32,'busy','discarded','{"role":"pip"}'),(29,'busy','discarded','{}'),
+ (32,'busy','discarded','{"tokens":1}'),(32,'unknown','uncertain','{}'),
+ (32,'failed','discarded','{}')) t(age,result,disposition,meta)
+ CROSS JOIN LATERAL (SELECT now()-age*interval '1 day' AS stamp) d`, job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.pruneRefusals(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	if err = s.db.QueryRow(ctx, `SELECT array_agg(outcome ORDER BY outcome) FROM inference_attempts WHERE job_id=$1 AND
+ (outcome<>'busy' OR metrics ? 'tokens' OR finished_at>now()-interval '30 days')`, job).Scan(&kept); err != nil || !slices.Equal(kept, []string{"busy", "busy", "failed", "unknown"}) {
+		t.Fatal("lost recent or billable work", kept, err)
+	}
+	var total int
+	if err = s.db.QueryRow(ctx, "SELECT count(*) FROM inference_attempts WHERE job_id=$1", job).Scan(&total); err != nil || total != 4 {
+		t.Fatal("old refusal retained", total, err)
+	}
 	for _, days := range []int{1, 7, 30} {
 		p, err := s.Usage(ctx, days)
 		if err != nil {
