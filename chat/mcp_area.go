@@ -144,3 +144,16 @@ func (j *Job) changeAccountArea(ctx context.Context, tx pgx.Tx, p agenttools.Pro
 	_, err = tx.Exec(ctx, `UPDATE connector_accounts SET owner_context=jsonb_set(owner_context,'{area}',to_jsonb(mcp_area($1,$2))) WHERE id=split_part($1,'.',1) AND account=$2`, a.ID, principal)
 	return err
 }
+
+// Services added through one Google account share a stored record, but the
+// owner assigns an area to each service. Never use the last one polled.
+func serviceArea(ctx context.Context, tx pgx.Tx, source, principal, resource, shared string) (string, error) {
+	kind, _, _ := strings.Cut(resource, ":")
+	service := map[string]string{"mail": "gmail", "calendar": "calendar", "task": "tasks", "drive": "drive"}[kind]
+	if service == "" || agenttools.Provider(source) != "google" || !strings.HasPrefix(principal, "mcp:") {
+		return shared, nil
+	}
+	var area string
+	err := tx.QueryRow(ctx, "SELECT mcp_area($1,$2)", source+"."+service, principal).Scan(&area)
+	return area, err
+}

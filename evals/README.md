@@ -105,7 +105,9 @@ go run ./cmd/waddleby eval --suite evals/challenges/connected
 
 The [live baseline](baselines/137-connected.json) passed 50 of 50 timelines over five trials each. The previous version, given the inputs it actually sent, passed 40. It silently ignored the moved meeting every time because it received only the new time. These are observations on synthetic inputs.
 
-The [core](baselines/136-core.json), [proactive](baselines/136-proactive.json) and [week](baselines/136-week.json) baselines precede that change and passed 123 of 125, 42 of 48 and 23 of 23 checks. The week uses a connector that pushes its updates, so it could not notice that decisions on scheduled gateway reads were discarded before delivery. `TestPolledEventsDatabase` covers that path from the first read to the notice. A [later proactive run](baselines/137-proactive.json) passed 41 of 48. Repeating the one additional failure eight times on each version gave 5 and 4 passes, so treat single flips in that suite as noise.
+The [core](baselines/136-core.json), [proactive](baselines/136-proactive.json) and [week](baselines/136-week.json) baselines precede that change and passed 123 of 125, 42 of 48 and 23 of 23 checks. The week uses a connector that pushes its updates, so it could not notice that decisions on scheduled gateway reads were discarded before delivery. `TestPolledEventsDatabase` covers that path from the first read to the notice.
+
+The [current proactive baseline](baselines/137-proactive.json) passed 47 of 48. Two changes separate it from the earlier run. Five cases rejected sound answers, such as an extra supporting citation or an update held for the brief, and now check only the outcome that matters. The other failures were real. Asked for wording, Lark wrote the letter as the summary because its instructions offered a separate draft only for morning briefs. With the same graders, the 16 brief cases passed 36 of 48 trials before that rule and 48 of 48 after it. Single flips still occur, so repeat a case before calling it a regression.
 
 ## Add a case
 

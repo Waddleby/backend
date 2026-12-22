@@ -21,7 +21,7 @@ type Highlight struct {
 const highlights = `(SELECT jsonb_agg(jsonb_build_object('id',h.id,'seq',h.seq,'topicId',h.topic_id,'kind',h.kind,'join',
     CASE WHEN h.kind='meeting' THEN (SELECT r.observation->'meeting'->>'join'
       FROM meeting_notices n JOIN investigation_resources r ON r.account=n.account AND r.resource=n.resource
-      WHERE n.message_id=h.id AND r.source='google' AND r.enabled AND r.fresh AND r.version=n.version AND n.starts_at>now()-interval '60 minutes') END,
+      WHERE n.message_id=h.id AND r.source ~ ` + googleAccounts + ` AND r.enabled AND r.fresh AND r.version=n.version AND n.starts_at>now()-interval '60 minutes' LIMIT 1) END,
     'body',CASE WHEN length(h.body)>4096 THEN left(h.body,4095)||'…' ELSE h.body END,'date',date_trunc('second',h.created_at)) ORDER BY h.created_at DESC) FROM (
  SELECT m.id,e.seq,m.topic_id,m.created_at,m.body,coalesce(b.period,s.kind,'notice') AS kind
  FROM (SELECT message_id FROM chat_briefs UNION SELECT n.message_id FROM connection_notices n JOIN connection_health h USING(incident) WHERE n.message_id IS NOT NULL UNION SELECT message_id FROM connector_events WHERE message_id IS NOT NULL AND state='delivered'

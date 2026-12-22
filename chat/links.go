@@ -195,7 +195,11 @@ func (j *Job) eventLinks(ctx context.Context, tx pgx.Tx, topics map[string]int64
 	}
 	for i := range j.events {
 		item := &j.events[i]
-		item.AccountArea = context.Area
+		area, err := serviceArea(ctx, tx, j.source, j.account, item.Resource, context.Area)
+		if err != nil {
+			return err
+		}
+		item.AccountArea = area
 		item.AccountLabel = label
 		for _, l := range all {
 			if !l.matches(item.Resource, item.Text) {
