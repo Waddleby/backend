@@ -29,9 +29,8 @@ type databaseConfig struct {
 	Profile         string     `mapstructure:"pprof-addr"`
 	Zone            string     `mapstructure:"timezone"`
 	Quiet           string     `mapstructure:"quiet-hours"`
-	Updates         int        `mapstructure:"daily-updates"`
-	Budget          int        `mapstructure:"daily-ai-runs"`
-	ConnectorBudget int        `mapstructure:"daily-connector-runs"`
+	ScheduledAI     bool       `mapstructure:"scheduled-ai"`
+	ConnectorChecks bool       `mapstructure:"connector-checks"`
 }
 
 func databaseURLFlag(c *cobra.Command) {
@@ -43,20 +42,15 @@ func databaseFlags(c *cobra.Command) {
 	databaseURLFlag(c)
 	f.String("timezone", "Europe/Zurich", "Schedule time zone")
 	f.String("quiet-hours", "22:00-07:00", "Local background quiet hours")
-	f.Int("daily-updates", 3, "Discretionary updates per local day")
-	f.Int("daily-ai-runs", 8, "Scheduled AI checks per local day")
-	f.Int("daily-connector-runs", -1, "Connector wakes (-1 unlimited, 0 disabled, positive legacy settings enable unlimited wakes)")
+	f.Bool("scheduled-ai", true, "Run scheduled AI work such as follow-ups, recurring tasks and research")
+	f.Bool("connector-checks", true, "Assess changes from connected apps automatically")
 }
 
 func (cfg databaseConfig) open(ctx context.Context, login, role string) (*chat.Store, *bus.Bus, func(), error) {
-	policy, err := chat.NewSchedulePolicy(cfg.Zone, cfg.Quiet, cfg.Budget, cfg.ConnectorBudget)
+	policy, err := chat.NewSchedulePolicy(cfg.Zone, cfg.Quiet, cfg.ScheduledAI, cfg.ConnectorChecks)
 	if err != nil {
-		return nil, nil, nil, startupError{err, "check time zone, quiet hours and daily budgets"}
+		return nil, nil, nil, startupError{err, "check time zone and quiet hours"}
 	}
-	if cfg.Updates < 0 || cfg.Updates > 1000 {
-		return nil, nil, nil, startupError{hint: "invalid WADDLEBY_DAILY_UPDATES"}
-	}
-	policy.DailyUpdates = cfg.Updates
 	db, err := pgxpool.ParseConfig(cfg.DSN)
 	if err != nil {
 		return nil, nil, nil, startupError{hint: "invalid PostgreSQL connection settings"}

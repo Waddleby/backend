@@ -90,7 +90,7 @@ func CheckAgentWeek(t *testing.T, handler func(*Store, string) http.Handler) {
 	}
 	w := &weekTrial{t: t, ctx: ctx, report: weekReport{Scenario: "project-week-v1", Mode: mode}}
 	w.at(1, 9)
-	policy, err := NewSchedulePolicy("UTC", "22:00-07:30", 8, -1)
+	policy, err := NewSchedulePolicy("UTC", "22:00-07:30", true, true)
 	if err != nil {
 		t.Fatal(err)
 	}

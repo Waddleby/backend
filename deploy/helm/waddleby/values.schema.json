@@ -40,10 +40,9 @@
     "voice":{"type":"boolean"},
     "usage":{
       "type":"object","additionalProperties":false,
-      "required":["dailyAIRuns","dailyUpdates","connectorChecks","triageMonthlyTokens"],
+      "required":["scheduledAI","connectorChecks","triageMonthlyTokens"],
       "properties":{
-        "dailyAIRuns":{"type":"integer","minimum":0,"maximum":1000},
-        "dailyUpdates":{"type":"integer","minimum":0,"maximum":1000},
+        "scheduledAI":{"type":"boolean"},
         "connectorChecks":{"type":"boolean"},
         "triageMonthlyTokens":{"type":"integer","minimum":0,"maximum":1000000000}
       }

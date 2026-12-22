@@ -17,10 +17,10 @@ import (
 func checkFindings(t *testing.T, ctx context.Context, s *Store, chatID string) {
 	for n, order := range []string{"mail first", "calendar first", "shadow", "lost receipt", "confirmed correction"} {
 		t.Run(order, func(t *testing.T) {
-			policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
-			policy.DailyUpdates = 1000
+			policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 			if n == 1 {
-				policy.DailyUpdates = 0
+				minute := time.Now().UTC().Hour()*60 + time.Now().UTC().Minute()
+				policy.start, policy.end = (minute+1430)%1440, (minute+10)%1440
 			}
 			store := NewStore(s.db, policy, nil)
 			f := workspaceFixture{t, ctx, store, chatID}

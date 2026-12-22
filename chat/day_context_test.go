@@ -29,7 +29,7 @@ func TestDayEvidence(t *testing.T) {
 func TestDayContextDatabase(t *testing.T) {
 	ctx, db := disposableChat(t)
 	local := time.Date(2030, 5, 10, 10, 0, 0, 0, time.UTC)
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	cfg.clock = func() time.Time { return local }
 	s := NewStore(db, cfg, nil)
 	var main string

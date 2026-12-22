@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.3.0 · Owner API**
+**Contract 1.4.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 

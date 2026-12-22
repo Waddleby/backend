@@ -199,7 +199,7 @@ func TestMorningCalendarDelta(t *testing.T) {
 func TestDailyBriefDatabase(t *testing.T) {
 	ctx, db := disposableChat(t)
 	morning := time.Date(2030, 5, 8, 8, 0, 0, 0, time.UTC)
-	cfg, err := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg, err := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,7 +314,7 @@ func TestBriefReservesTimedSlots(t *testing.T) {
 func TestBriefWithdrawalDatabase(t *testing.T) {
 	ctx, db := disposableChat(t)
 	now := time.Date(2030, 5, 10, 7, 50, 0, 0, time.UTC)
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	cfg.clock = func() time.Time { return now }
 	s := NewStore(db, cfg, nil)
 	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false,initiative='Balanced'"); err != nil {

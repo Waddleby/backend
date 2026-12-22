@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Waddleby client API",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
   },
   "security": [{"owner": [], "contract": []}],

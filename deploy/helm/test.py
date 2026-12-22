@@ -57,9 +57,8 @@ def check_release(values, extended=False):
         assert ("content" in {v["name"] for v in spec["volumes"]}) == (role in ("api", "worker", "migrate"))
         container_env = {item["name"]: item.get("value") for item in spec["containers"][0].get("env", [])}
         if role in ("api", "worker"):
-            assert container_env["WADDLEBY_DAILY_AI_RUNS"] == ("0" if extended else "8")
-            assert container_env["WADDLEBY_DAILY_UPDATES"] == ("1" if extended else "3")
-            assert container_env["WADDLEBY_DAILY_CONNECTOR_RUNS"] == ("0" if extended else "-1")
+            assert container_env["WADDLEBY_SCHEDULED_AI"] == str(not extended).lower()
+            assert container_env["WADDLEBY_CONNECTOR_CHECKS"] == str(not extended).lower()
         if role == "worker":
             assert container_env["WADDLEBY_TRIAGE_MONTHLY_TOKENS"] == ("0" if extended else "50000000")
         state = {v.get("subPath") for v in spec["containers"][0]["volumeMounts"] if v["name"] == "state"}
@@ -129,7 +128,7 @@ def check_release(values, extended=False):
 subprocess.run(["helm", "lint", "--strict", str(chart)], check=True)
 check_release({})
 check_release({
-    "usage": {"dailyAIRuns": 0, "dailyUpdates": 1, "connectorChecks": False, "triageMonthlyTokens": 0},
+    "usage": {"scheduledAI": False, "connectorChecks": False, "triageMonthlyTokens": 0},
     "triage": "shadow", "voice": True, "network": {"apiHTTPS": True, "gatewayHTTPS": True, "homeAssistant": {"cidr": "192.168.1.5/32"}},
     "web": {"origin":"https://assistant.example.org","proxyNamespace":"proxy","proxyLabels":{"app":"proxy"}},
     "metrics":{"enabled":True,"namespace":"monitor","podLabels":{"app":"monitor"}},
@@ -142,8 +141,8 @@ assert not any(d["kind"] == "Job" for d in paused)
 assert all(d["spec"]["replicas"] == 0 for d in paused if d["kind"] == "Deployment")
 assert not any(d["metadata"]["name"] == "wb-test-content" for d in paused)
 for bad in [
-    {"usage":{"dailyAIRuns":-1}}, {"usage":{"connectorChecks":"false"}},
-    {"usage":{"dailyUpdates":1001}}, {"usage":{"triageMonthlyTokens":1000000001}},
+    {"usage":{"dailyAIRuns":8}}, {"usage":{"connectorChecks":"false"}},
+    {"usage":{"scheduledAI":"false"}}, {"usage":{"triageMonthlyTokens":1000000001}},
     {"metrics":{"enabled":True,"namespace":"monitor"}},
     {"web":{"proxyNamespace":"proxy","origin":"https://assistant.example.org"}},
     {"network":{"dnsCIDR":"0.0.0.0/0"}}, {"network":{"apiHTTPS":"false"}},

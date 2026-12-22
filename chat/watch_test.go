@@ -61,7 +61,7 @@ func TestFeedback(t *testing.T) {
 	}
 }
 func TestBriefWindow(t *testing.T) {
-	p, _ := NewSchedulePolicy("UTC", "22:00-07:30", 5, 5)
+	p, _ := NewSchedulePolicy("UTC", "22:00-07:30", true, true)
 	for _, v := range []struct {
 		minute int
 		due    bool
@@ -74,7 +74,7 @@ func TestBriefWindow(t *testing.T) {
 }
 
 func TestBriefWithoutQuietHours(t *testing.T) {
-	p, err := NewSchedulePolicy("Europe/Zurich", "00:00-00:00", 5, 5)
+	p, err := NewSchedulePolicy("Europe/Zurich", "00:00-00:00", true, true)
 	if err != nil {
 		t.Fatal(err)
 	}

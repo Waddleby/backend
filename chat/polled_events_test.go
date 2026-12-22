@@ -32,7 +32,7 @@ func TestPolledEventsDatabase(t *testing.T) {
 	}
 	exec("UPDATE chat_automation SET paused=false,initiative='Balanced'")
 	now := time.Now().UTC().Truncate(time.Second)
-	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, DailyUpdates: 8, connectorLimit: 8}, nil)
+	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
 	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: 2 * time.Minute, Decide: func(context.Context, triage.Batch) (triage.Result, error) {
 		return triage.Result{}, ErrWorkInvalid
@@ -220,7 +220,7 @@ func TestPolledMeetingsDatabase(t *testing.T) {
 	}
 	exec("UPDATE chat_automation SET paused=false,initiative='Balanced'")
 	now := time.Now().UTC().Truncate(time.Second)
-	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, DailyUpdates: 8, connectorLimit: 8}, nil)
+	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
 	s.triage.Investigations = "sources"
 

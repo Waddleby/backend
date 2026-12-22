@@ -16,6 +16,23 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--connector", action="append", default=[], help="Provision a scoped integration ID")
 parser.add_argument("--apps", nargs="+", help="Replace the list of enabled apps in private/apps.json")
 args = parser.parse_args()
+
+# These settings were removed. A zero paused work, so ignoring it would silently
+# turn that work back on.
+removed = {
+    "WADDLEBY_DAILY_AI_RUNS": "Set WADDLEBY_SCHEDULED_AI=false to keep scheduled AI work paused",
+    "WADDLEBY_DAILY_CONNECTOR_RUNS": "Set WADDLEBY_CONNECTOR_CHECKS=false to keep connector checks paused",
+    "WADDLEBY_DAILY_UPDATES": "Pip now decides when to notify you, outside quiet hours",
+}
+env_path = root / ".env"
+if env_path.is_file():
+    for key, value in re.findall(r"(?m)^[ \t]*(?:export[ \t]+)?(WADDLEBY_DAILY_\w+)[ \t]*=[ \t]*[\"']?([^\"'\s#]*)", env_path.read_text()):
+        if key not in removed:
+            continue
+        if re.fullmatch("0+", value):
+            raise SystemExit(f"{key}=0 is no longer supported. {removed[key]}, then delete the old line from .env.")
+        print(f"{key} is no longer used. You can delete it from .env.")
+
 ids = set(args.connector)
 ids.update(p.name.removeprefix("bus_connector_") for p in private.glob("bus_connector_*"))
 if any(not re.fullmatch("[a-z][a-z0-9_]{0,31}", key) for key in ids):

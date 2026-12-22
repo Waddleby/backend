@@ -10,8 +10,7 @@ import (
 
 func checkPlans(f workspaceFixture) {
 	t, ctx := f.t, f.ctx
-	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", 1000, 0)
-	policy.DailyUpdates = 1000
+	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, false)
 	s := NewStore(f.store.db, policy, nil)
 	f.store = s
 	f.do(WorkChange{Action: "resume"}, nil)

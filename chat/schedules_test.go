@@ -6,7 +6,7 @@ import (
 )
 
 func TestSchedulePolicy(t *testing.T) {
-	p, err := NewSchedulePolicy("Europe/Zurich", "22:00-07:00", 2, 2)
+	p, err := NewSchedulePolicy("Europe/Zurich", "22:00-07:00", true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,9 +26,8 @@ func TestSchedulePolicy(t *testing.T) {
 	}
 	for _, bad := range []struct {
 		zone, hours string
-		budget      int
-	}{{"Local", "22:00-07:00", 1}, {"UTC", "22-7", 1}, {"", "22:00-07:00", 1}, {"UTC", "", 1}, {"UTC", "22:00-07:00", -1}} {
-		if _, err := NewSchedulePolicy(bad.zone, bad.hours, bad.budget, bad.budget); err == nil {
+	}{{"Local", "22:00-07:00"}, {"UTC", "22-7"}, {"", "22:00-07:00"}, {"UTC", ""}} {
+		if _, err := NewSchedulePolicy(bad.zone, bad.hours, true, true); err == nil {
 			t.Fatal(bad)
 		}
 	}
@@ -81,16 +80,5 @@ func TestMidnightGap(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestIndependentLimits(t *testing.T) {
-	for _, tc := range []struct{ scheduled, connector, want int }{
-		{0, -1, -1}, {8, -1, -1}, {0, 16, -1}, {8, 0, 0}, {8, 16, -1},
-	} {
-		p, err := NewSchedulePolicy("UTC", "22:00-07:00", tc.scheduled, tc.connector)
-		if err != nil || p.scheduleLimit != tc.scheduled || p.connectorLimit != tc.want {
-			t.Errorf("limits %+v: %+v, %v", tc, p, err)
-		}
 	}
 }

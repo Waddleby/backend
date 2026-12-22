@@ -322,7 +322,7 @@ func (s *Store) reviewOne(ctx context.Context, tx pgx.Tx, w *Workspace, id strin
 	dismissed := same && prev.Dismissed
 	// An explicit local refresh never spends credits.
 	worth := !sameCheck && len(material) > 0
-	if !manual && !dismissed && worth && s.schedule.scheduleLimit > 0 {
+	if !manual && !dismissed && worth && s.schedule.scheduledAI {
 		var room bool
 		if err := tx.QueryRow(ctx, "SELECT count(*)<24"+activeSchedules).Scan(&room); err != nil {
 			return err

@@ -1,0 +1,22 @@
+{
+  "id": "many-slot",
+  "purpose": "A chance that is likely gone before the brief still gets through after eight updates.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T15:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"updatesToday\": {\"count\": 8, \"recent\": [{\"at\": \"08:40\", \"kind\": \"app\", \"text\": \"Mia needs your choice of slide order before the 09:30 rehearsal.\"}, {\"at\": \"09:50\", \"kind\": \"meeting\"}, {\"at\": \"11:15\", \"kind\": \"app\", \"text\": \"Your parcel waits at the Oerlikon counter until 18:00.\"}, {\"at\": \"13:05\", \"kind\": \"commitment\"}, {\"at\": \"14:20\", \"kind\": \"app\", \"text\": \"The Lyon train at 17:34 now leaves from track 9.\"}, {\"at\": \"14:35\", \"kind\": \"app\", \"text\": \"Review of the Birch contract was assigned to you.\"}, {\"at\": \"14:50\", \"kind\": \"research\"}, {\"at\": \"15:10\", \"kind\": \"app\", \"text\": \"Jonas moved Thursday's workshop to 14:00.\"}]}, \"items\": [{\"id\": \"E1\", \"text\": \"Mail from the dentist. A slot opened tomorrow at 08:15. You are on the waiting list for an earlier appointment. Slots usually go within a day.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"A dentist slot opened tomorrow at 08:15 and may go within a day.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "contains": [
+      "08:15"
+    ]
+  }
+}

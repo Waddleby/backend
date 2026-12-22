@@ -182,7 +182,7 @@ func (c *recordChange) followUp(ctx context.Context, tx pgx.Tx, prior recordChan
 			return err
 		}
 	}
-	if until.After(now) && c.Effects.PublicSource != "" && policy.scheduleLimit > 0 {
+	if until.After(now) && c.Effects.PublicSource != "" && policy.scheduledAI {
 		// The model can point at an earlier search, never supply public text
 		// derived from a receipt. Check the exact topic, revision and success.
 		var brief string
@@ -226,7 +226,7 @@ func (c *recordChange) retire(ctx context.Context, tx pgx.Tx, a alertBinding) er
 func (c *recordChange) startWatch(ctx context.Context, tx pgx.Tx, brief string, until time.Time, p SchedulePolicy) error {
 	next := c.Resolved
 	if !agenttools.PublicBrief(brief) || scaled(next.Total) <= 0 || next.State == "cancelled" || next.State == "noted" || next.Refunded != "" ||
-		p.scheduleLimit == 0 || !until.After(time.Now().Add(15*time.Second)) {
+		!p.scheduledAI || !until.After(time.Now().Add(15*time.Second)) {
 		return ErrWorkBusy
 	}
 	var available bool

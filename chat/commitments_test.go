@@ -15,8 +15,7 @@ import (
 
 func checkCommitments(f workspaceFixture) {
 	t, ctx := f.t, f.ctx
-	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
-	p.DailyUpdates = 1000
+	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	f.store = NewStore(f.store.db, p, nil)
 	s := f.store
 	filterCalled := false
@@ -153,7 +152,7 @@ func (f workspaceFixture) commitment(title string) Commitment {
 func checkSecondWatch(f workspaceFixture) {
 	f = projectFixture(f)
 	t, ctx, s := f.t, f.ctx, f.store
-	s.schedule.connectorLimit = -1
+	s.schedule.connectorChecks = true
 	g := investigationFixture{f}
 	g.publish(connector.Account{ID: "google", User: "commitments@example.org"})
 	// A second, explicitly named service can settle the same promise.

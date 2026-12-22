@@ -33,7 +33,7 @@ func checkPersonalContext(f workspaceFixture) {
 	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Investigations: "sources"}); err != nil {
 		t.Fatal(err)
 	}
-	s.schedule.connectorLimit = -1
+	s.schedule.connectorChecks = true
 	s.schedule.clock = func() time.Time { return time.Date(2030, 5, 6, 10, 0, 0, 0, time.UTC) }
 	work, personal := newID(), newID()
 	f.do(WorkChange{Action: "create_topic", Title: "North Atlas", CommandID: work}, nil)

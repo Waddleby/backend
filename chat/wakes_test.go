@@ -30,7 +30,6 @@ func TestPartialClassification(t *testing.T) {
 func TestWakeReplay(t *testing.T) {
 	var calls, processed, alerts, missed, unwanted, held int
 	for day := range 100 {
-		used := 0
 		for batch := range 10 {
 			quiet := batch < 4
 			var items []wakeItem
@@ -56,15 +55,12 @@ func TestWakeReplay(t *testing.T) {
 			calls++
 			answers := classify(items, string(raw))
 			for i, item := range items {
-				state, _, alert := answers[item.ID].outcome(quiet, used >= 3)
+				state, _, alert := answers[item.ID].outcome(quiet)
 				processed++
 				if state == "deferred" {
 					held++
 				}
-				if alert == "update" {
-					used++
-				}
-				expected := i == 3 || i == 1 && batch >= 4 && batch < 7
+				expected := i == 3 || i == 1 && batch >= 4
 				if alert != "" {
 					alerts++
 					if !expected {
@@ -77,7 +73,7 @@ func TestWakeReplay(t *testing.T) {
 		}
 	}
 	t.Logf("items=%d scripted calls=%d alerts=%d held=%d missed=%d unnecessary=%d", processed, calls, alerts, held, missed, unwanted)
-	if missed+unwanted != 0 || alerts != 1300 || held != 1700 || processed != 12000 {
+	if missed+unwanted != 0 || alerts != 1600 || held != 1400 || processed != 12000 {
 		t.Fail()
 	}
 }
@@ -158,7 +154,7 @@ func checkWakeBatch(t *testing.T, f workspaceFixture, client connector.Client) {
 	if len(sent) != 0 {
 		t.Fatal("stale alert", sent)
 	}
-	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", 100, 100)
+	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	if err := s.morningBrief(ctx, time.Now()); err != nil {
 		t.Fatal(err)
 	}

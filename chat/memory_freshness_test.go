@@ -24,7 +24,7 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := NewStore(db, SchedulePolicy{zone: zone, scheduleLimit: 8, connectorLimit: 8, DailyUpdates: 8}, nil)
+	s := NewStore(db, SchedulePolicy{zone: zone, scheduledAI: true, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
 	var main string
 	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {

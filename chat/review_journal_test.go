@@ -13,7 +13,7 @@ func TestExpiredWorkflowDatabase(t *testing.T) {
 	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(db, cfg, nil)
 	f := workspaceFixture{t, ctx, s, main}
 	for _, tc := range []struct {

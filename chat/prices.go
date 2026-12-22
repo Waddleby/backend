@@ -107,7 +107,7 @@ const pendingPrices = ` FROM project_scenarios a JOIN topics t ON t.id=a.topic_i
  AND (SELECT NOT paused AND initiative<>'Quiet' FROM chat_automation)`
 
 func (s *Store) advancePriceChecks(ctx context.Context, now time.Time) error {
-	if s.schedule.scheduleLimit == 0 {
+	if !s.schedule.scheduledAI {
 		return nil
 	}
 	var ready bool
@@ -122,7 +122,7 @@ func (s *Store) advancePriceChecks(ctx context.Context, now time.Time) error {
 // An explicit owner request may also price a line with no break-even
 // point. Both paths share the topic lease and scheduled AI allowance.
 func (s *Store) queuePrice(ctx context.Context, tx pgx.Tx, now time.Time, id string, rev int64) (bool, error) {
-	if s.schedule.scheduleLimit == 0 {
+	if !s.schedule.scheduledAI {
 		return false, nil
 	}
 	var room bool

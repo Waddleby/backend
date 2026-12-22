@@ -106,7 +106,7 @@ Uploads receive a local subset of tools. The runtime skips MCP discovery, accoun
 4. Go applies the [delivery policy](findings.md). A wake and an interruption are separate decisions. Critical events bypass ordinary batching. Quiet hours and the owner’s rules still apply. An urgent alert needs an immediate safety risk or irreversible loss.
 5. Any external creation, update, deletion or send must use the connector’s [exact approval flow](connectors.md). A private finding, memory, generic permission card or worker response cannot release a connector operation.
 
-The existing concurrency and scheduled budgets remain in force. Connector checks have no positive daily cap. Disabling them stops automatic connector assessment and meeting preparation. Private work shares the available background slots with regular connector and scheduled work. The worker alternates their admission order under sustained load, while reserving capacity for owner input and incidents. It is accounted per attempt, separately from scheduled occurrences. Monitor tokens and latency before increasing concurrency.
+The existing concurrency limits remain in force. Checks have no daily cap. Disabling connector checks stops automatic connector assessment and meeting preparation. Private work shares the available background slots with regular connector and scheduled work. The worker alternates their admission order under sustained load, while reserving capacity for owner input and incidents. It is accounted per attempt, separately from scheduled occurrences. Monitor tokens and latency before increasing concurrency.
 
 ## From Main Chat to an existing project
 

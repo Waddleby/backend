@@ -298,7 +298,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 	}
 	if w.Workspace {
 		p.Capabilities = &ClientCapabilities{
-			Contract: "1.3.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "reviewControls", "decisionHistory", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+			Contract: "1.4.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "reviewControls", "decisionHistory", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 			Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1},
 			FeedbackModes:   []string{"text", "single", "multiple"},
 			DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},

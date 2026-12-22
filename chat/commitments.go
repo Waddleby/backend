@@ -275,7 +275,7 @@ func (s *Store) followCommitments(ctx context.Context, now time.Time) error {
 		}
 		if source != "" {
 			body = "I couldn’t confirm “" + title + "” in the updates I received. Is this done?"
-			if !healthy || s.schedule.connectorLimit == 0 {
+			if !healthy || !s.schedule.connectorChecks {
 				body = "I couldn’t verify “" + title + "” because I don’t have complete updates. Is this done?"
 			}
 		}
@@ -287,16 +287,12 @@ func (s *Store) followCommitments(ctx context.Context, now time.Time) error {
 		if next != "" {
 			body += "\n" + next
 		}
-		limited, err := s.schedule.limited(ctx, tx, now)
-		if err != nil {
-			return false, err
-		}
 		var notice *string
 		open, err := attentionAllowed(ctx, tx, topic, "", now.In(s.schedule.zone), true)
 		if err != nil {
 			return false, err
 		}
-		if !open || s.schedule.quiet(now) || limited {
+		if !open || s.schedule.quiet(now) {
 			var release *time.Time
 			if open {
 				release = new(s.schedule.nextMorning(now))
@@ -341,9 +337,6 @@ func (s *Store) upcomingCommitment(ctx context.Context, now time.Time) error {
 		return err
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
-		if limited, err := s.schedule.limited(ctx, tx, now); err != nil || limited {
-			return false, err
-		}
 		var id, topic, title, next string
 		var due time.Time
 		err := tx.QueryRow(ctx, `SELECT c.id::text,c.topic_id::text,c.title,c.next_step,c.due_at`+upcomingPromise+`

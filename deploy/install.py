@@ -69,17 +69,16 @@ def check(config, fresh):
         env = services["triage"]["environment"]
         if not env.get("WADDLEBY_TRIAGE_ENDPOINT") and not env.get("WADDLEBY_DECISIONS_API_KEY"):
             raise SystemExit("Set WADDLEBY_DECISIONS_API_KEY or disable hosted screening.")
-    for key, low, high in (("DAILY_AI_RUNS", 0, 1000), ("DAILY_UPDATES", 0, 1000),
-                           ("DAILY_CONNECTOR_RUNS", -1, 0), ("TRIAGE_MONTHLY_TOKENS", 0, 1000000000)):
-        name = "WADDLEBY_" + key
+    for name in ("WADDLEBY_SCHEDULED_AI", "WADDLEBY_CONNECTOR_CHECKS"):
         value = worker.get(name)
-        if value is None:
-            continue
-        if key == "DAILY_CONNECTOR_RUNS" and value not in ("0", "-1"):
-            raise SystemExit(f"Set {name} to 0 (paused) or -1 (uncapped). A positive value does not cap usage.")
-        if not re.fullmatch("-?[0-9]{1,10}", value) or not low <= int(value) <= high:
-            raise SystemExit(f"Set {name} between {low} and {high}.")
-        print(f"{key}: {value if value != '-1' else 'uncapped'}")
+        if value not in ("true", "false"):
+            raise SystemExit(f"Set {name} to true or false.")
+        print(f"{name}: {'on' if value == 'true' else 'paused'}")
+    tokens = worker.get("WADDLEBY_TRIAGE_MONTHLY_TOKENS")
+    if tokens is not None:
+        if not re.fullmatch("[0-9]{1,10}", tokens) or int(tokens) > 1000000000:
+            raise SystemExit("Set WADDLEBY_TRIAGE_MONTHLY_TOKENS between 0 and 1000000000.")
+        print(f"WADDLEBY_TRIAGE_MONTHLY_TOKENS: {tokens}")
 
     roles = [services[key] for key in ("chat", "gateway", "worker", "migrate", "agent", "triage") if key in services]
     source = all("build" in role for role in roles)

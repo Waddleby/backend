@@ -22,14 +22,15 @@ func (p SchedulePolicy) now() time.Time {
 }
 
 type SchedulePolicy struct {
-	clock                         func() time.Time
-	zone                          *time.Location
-	start, end                    int
-	scheduleLimit, connectorLimit int
-	DailyUpdates                  int
+	clock      func() time.Time
+	zone       *time.Location
+	start, end int
+	// Off switches, never quotas. Concurrency, provider backoff and the
+	// bounds on each schedule keep background work in check.
+	scheduledAI, connectorChecks bool
 }
 
-func NewSchedulePolicy(zone, hours string, budget, connectorBudget int) (SchedulePolicy, error) {
+func NewSchedulePolicy(zone, hours string, scheduledAI, connectorChecks bool) (SchedulePolicy, error) {
 	loc, err := time.LoadLocation(zone)
 	if err != nil || zone == "" || zone == "Local" {
 		return SchedulePolicy{}, errors.New("invalid WADDLEBY_TIMEZONE")
@@ -40,19 +41,8 @@ func NewSchedulePolicy(zone, hours string, budget, connectorBudget int) (Schedul
 	if e1 != nil || e2 != nil {
 		return SchedulePolicy{}, errors.New("invalid WADDLEBY_QUIET_HOURS")
 	}
-	if budget < 0 || budget > 1000 {
-		return SchedulePolicy{}, errors.New("invalid WADDLEBY_DAILY_AI_RUNS")
-	}
-	// Zero remains an explicit pause. Legacy positive values enable
-	// screening without imposing a quota or borrowing scheduled checks.
-	if connectorBudget < -1 {
-		return SchedulePolicy{}, errors.New("invalid WADDLEBY_DAILY_CONNECTOR_RUNS")
-	}
-	if connectorBudget > 0 {
-		connectorBudget = -1
-	}
 	return SchedulePolicy{zone: loc, start: a.Hour()*60 + a.Minute(), end: b.Hour()*60 + b.Minute(),
-		scheduleLimit: budget, connectorLimit: connectorBudget, DailyUpdates: 3}, nil
+		scheduledAI: scheduledAI, connectorChecks: connectorChecks}, nil
 }
 
 func (p SchedulePolicy) quiet(now time.Time) bool {

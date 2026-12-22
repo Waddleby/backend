@@ -30,8 +30,7 @@ func TestMattersDatabase(t *testing.T) {
 	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false,initiative='Proactive';UPDATE attention_settings SET learn=true"); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
-	cfg.DailyUpdates = 100
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(db, cfg, nil)
 	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
 		t.Fatal(err)

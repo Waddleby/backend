@@ -124,11 +124,10 @@ func (f investigationFixture) assertState(id, want, why string) {
 }
 
 func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main string) {
-	policy, err := NewSchedulePolicy("UTC", "00:00-00:00", 0, -1)
+	policy, err := NewSchedulePolicy("UTC", "00:00-00:00", false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy.DailyUpdates = 1000
 	s := NewStore(parent.db, policy, nil)
 	if err = s.ConfigureBookings("shadow"); err != nil {
 		t.Fatal(err)
@@ -145,13 +144,9 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 			quiet := strings.HasPrefix(tc, "morning") || strings.HasPrefix(tc, "quiet")
 			if quiet {
 				defer func() { s.schedule = policy }()
-				if tc == "quiet cancellation" {
-					now := time.Now().UTC()
-					minute := now.Hour()*60 + now.Minute()
-					s.schedule.start, s.schedule.end = (minute+1430)%1440, (minute+10)%1440
-				} else {
-					s.schedule.DailyUpdates = 0
-				}
+				now := time.Now().UTC()
+				minute := now.Hour()*60 + now.Minute()
+				s.schedule.start, s.schedule.end = (minute+1430)%1440, (minute+10)%1440
 			}
 			a := connector.Account{ID: "google", User: strings.ReplaceAll(tc, " ", "-") + "@example.org", Operations: []string{"create_email"}}
 			mail := connector.Resource{ID: "mail:m", State: "hall@example.org · Reservation for studio on 3 March", Version: "abc", Thread: "thread1"}
@@ -174,11 +169,7 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 			d := decision{Decision: "notify", Summary: "Studio date differs, 3 or 4 March?", Finding: "conflict", Draft: &suggestedDraft{Kind: "reply", Target: target, Subject: "Our studio date", Body: "Could we confirm the fourth?"}}
 			f.compare(j, "google", other.ID, d, ref)
 			if quiet {
-				want := "update_limit"
-				if tc == "quiet cancellation" {
-					want = "quiet_hours"
-				}
-				f.assertState(j.id, "deferred", want)
+				f.assertState(j.id, "deferred", "quiet_hours")
 				var pending bool
 				if err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM connector_writes WHERE binding->>'investigation'=$1)`, j.id).Scan(&pending); err != nil || pending {
 					t.Fatal("premature review", err)

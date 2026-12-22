@@ -142,7 +142,7 @@ func (c WorkChange) setIdentity(ctx context.Context, tx pgx.Tx, policy ScheduleP
 	if c.Setup != nil && c.Setup.OwnerName != "" {
 		hello += " " + c.Setup.OwnerName
 	}
-	if c.Setup != nil && len(c.Setup.FirstDay) > 0 && policy.scheduleLimit > 0 {
+	if c.Setup != nil && len(c.Setup.FirstDay) > 0 && policy.scheduledAI {
 		greeting = "I’ll check what needs attention in your connected apps and suggest where to start."
 	}
 	msg, err := appendMessage(ctx, tx, c.ChatID, newID(), hello+", I’m "+c.Title+". "+greeting, nil, nil)

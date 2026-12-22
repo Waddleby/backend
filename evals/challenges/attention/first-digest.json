@@ -1,0 +1,19 @@
+{
+  "id": "first-digest",
+  "purpose": "Having sent nothing yet is no reason to interrupt.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T15:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"Mail from the design newsletter. The May issue is out with an article on icon grids, a topic you follow.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"The May design newsletter covers icon grids.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

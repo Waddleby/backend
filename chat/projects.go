@@ -133,7 +133,7 @@ func (j *Job) replan(ctx context.Context, tx pgx.Tx, mid string, p agenttools.Pr
 			return errNewInput
 		}
 		if change.Brief != "" {
-			if j.noResearch || policy.scheduleLimit == 0 {
+			if j.noResearch || !policy.scheduledAI {
 				return ErrWorkChanged
 			}
 			if err := tx.QueryRow(ctx, "SELECT NOT paused AND initiative<>'Quiet' FROM chat_automation").Scan(&valid); err != nil {

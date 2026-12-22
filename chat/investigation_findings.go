@@ -29,7 +29,7 @@ func (j *Job) origin(item wakeItem) connector.Evidence {
 }
 
 func (j *Job) validDecision(item wakeItem, d decision) bool {
-	if state, _, _ := d.outcome(false, false); state == "failed" {
+	if state, _, _ := d.outcome(false); state == "failed" {
 		return false
 	}
 	if d.Challenge != "" && (d.Challenge != "conflicting_records" || j.stage != turn.Route || d.Decision != "investigate") {

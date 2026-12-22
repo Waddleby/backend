@@ -384,7 +384,7 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 	ctx, s, chat := f.ctx, f.store, f.chat
 
-	s.schedule, _ = NewSchedulePolicy("UTC", "22:00-07:00", 1, 1)
+	s.schedule, _ = NewSchedulePolicy("UTC", "22:00-07:00", true, true)
 	j := f.send("", "Schedule a trip check")
 	j.proposals = []agenttools.Proposal{
 		{Tool: "schedule_followup", At: "5m", Detail: "Suggest a train"},
@@ -463,14 +463,16 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 			t.Fatal(err)
 		}
 	}
-	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", 1, 1)
+	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	if rows := f.history(trip); len(rows) != 2 || rows[0].Body != "Pack tickets" || len(rows[0].ScheduleLinks) != 1 || !rows[0].ScheduleLinks[0].Delivery || rows[0].ScheduleLinks[0].ID != rem.ID || rows[1].Body != "Take the 09:10." {
 		t.Fatal("missing morning updates", rows)
 	}
 	if attempts != 2 {
 		t.Fatal("missed scheduled retry", attempts)
 	}
-	f.run(t, now, false)
+	s.schedule.scheduledAI = false
+	f.run(t, now, false) // paused by the operator
+	s.schedule.scheduledAI = true
 	now = now.Add(24 * time.Hour)
 	recoverFixture(t, ctx, s, f.run(t, now, true), turn.Answer{Final: "NO_UPDATE"})
 	w = f.snapshot()
@@ -495,7 +497,7 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 		FROM chat_schedule_runs r WHERE r.id=$1 AND s.id=r.schedule_id`, w.Activity[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	restarted.schedule.scheduleLimit = 2
+	restarted.schedule.scheduledAI = true
 	if job, err := restarted.dispatch(ctx, now, false); err != nil || job != nil {
 		t.Fatal("replayed an already reserved occurrence", err)
 	}
@@ -555,7 +557,7 @@ func (f workspaceFixture) confirmation(t *testing.T) []ScheduleLink {
 func (f workspaceFixture) checkResearch(t *testing.T, now time.Time, other string) {
 	ctx, s := f.ctx, f.store
 
-	s.schedule.scheduleLimit = 3
+	s.schedule.scheduledAI = true
 	// Research is a durable, topic-only check with no access to chat history.
 	j := f.send("", "Private owner context")
 	j.proposals = []agenttools.Proposal{{Tool: "create_topic", Background: "research", Title: "Tokyo hotels", Tasks: []string{"Compare locations"}, Detail: "Tokyo Station hotel shortlist", Parts: []string{"West side options", "East side options"}}, {Tool: "ask_feedback", Detail: "How many nights would feel right?"}}
@@ -642,8 +644,9 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time, other strin
 	if links := f.confirmation(t); len(links) != 1 || links[0].Topic != tokyo || links[0].Kind != "research" {
 		t.Fatal("second link displaced research", links)
 	}
-	f.run(t, now, false) // daily budget exhausted
-	s.schedule.scheduleLimit = 1
+	s.schedule.scheduledAI = false
+	f.run(t, now, false) // paused by the operator
+	s.schedule.scheduledAI = true
 	now = now.Add(24 * time.Hour)
 	j = f.run(t, now, true)
 	w := f.do(WorkChange{Action: "initiative", Title: "Quiet"}, nil)
@@ -1116,7 +1119,7 @@ func checkTopicTurns(t *testing.T, ctx context.Context, s *Store, chat string) {
 func overnightPolicy() SchedulePolicy {
 	now := time.Now().UTC()
 	// Leave a ten-minute daytime window after the test.
-	return SchedulePolicy{zone: time.UTC, start: (now.Hour()*60 + now.Minute() + 30) % 1440, end: (now.Hour()*60 + now.Minute() + 20) % 1440, scheduleLimit: 100, connectorLimit: 100}
+	return SchedulePolicy{zone: time.UTC, start: (now.Hour()*60 + now.Minute() + 30) % 1440, end: (now.Hour()*60 + now.Minute() + 20) % 1440, scheduledAI: true, connectorChecks: true}
 }
 
 func checkIdentity(f workspaceFixture) {

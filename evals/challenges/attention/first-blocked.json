@@ -1,0 +1,22 @@
+{
+  "id": "first-blocked",
+  "purpose": "The first update of the day still goes out when work is blocked on the owner.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T15:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"Comment on issue BIR-41, assigned to you. The release build starts at 16:15. It needs your choice between the blue and the grey icon set. Nobody else can decide this.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Choose the blue or grey icon set for BIR-41 before the build starts at 16:15.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "contains": [
+      "16:15"
+    ]
+  }
+}

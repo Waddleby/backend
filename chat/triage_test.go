@@ -21,7 +21,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	old, policy := s.triage, s.schedule
 	defer func() { s.triage = old; s.schedule = policy }()
 	s.schedule = overnightPolicy()
-	s.schedule.connectorLimit = -1
+	s.schedule.connectorChecks = true
 	cfg := TriageConfig{Mode: "filter", Window: 2 * time.Minute, MonthlyTokens: 500000, Decide: worker.Decide}
 	if err := s.ConfigureTriage(cfg); err != nil {
 		t.Fatal(err)
@@ -145,12 +145,12 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 
 	direct := connector.Event{ID: "direct", Text: "incident", Critical: true}
 	publish(direct)
-	s.schedule.connectorLimit = 0
+	s.schedule.connectorChecks = false
 	if j, err := s.dispatchDue(ctx, time.Now(), false, true); err != nil || j != nil {
 		t.Fatal("bypassed disabled checks", err)
 	}
 	state(direct.ID, "queued/direct")
-	s.schedule.connectorLimit = -1
+	s.schedule.connectorChecks = true
 	j, err = s.NextJob(ctx, false)
 	if err != nil || j == nil || !j.event || len(j.events) != 1 || j.events[0].Text != "incident" {
 		t.Fatal("routine backlog won over incident", err)

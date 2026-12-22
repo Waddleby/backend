@@ -53,7 +53,7 @@ func TestMeetingRecapDatabase(t *testing.T) {
 	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(db, cfg, nil)
 	f := workspaceFixture{t, ctx, s, main}
 	topic := newID()
@@ -129,7 +129,7 @@ func TestMeetingRecapDatabase(t *testing.T) {
 
 func checkScheduledRecovery(t *testing.T, ctx context.Context, s *Store) {
 	t.Helper()
-	s.schedule.scheduleLimit = 10
+	s.schedule.scheduledAI = true
 	if _, err := s.db.Exec(ctx, "UPDATE chat_automation SET paused=false,initiative='Balanced'"); err != nil {
 		t.Fatal(err)
 	}

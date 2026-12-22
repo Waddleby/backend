@@ -115,7 +115,7 @@ func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Ac
 		return false, err
 	}
 	mode := s.bookings
-	if mode == "" || s.schedule.connectorLimit == 0 || paused {
+	if mode == "" || !s.schedule.connectorChecks || paused {
 		mode = "off"
 	}
 	changed := false
@@ -201,22 +201,18 @@ func (s *Store) presentFinding(ctx context.Context, tx pgx.Tx, account, topic, k
 
 func (p SchedulePolicy) createDraft(ctx context.Context, tx pgx.Tx, topic, mid string, b booking, brief bool) (string, error) {
 	now := time.Now()
-	limited, err := p.limited(ctx, tx, now)
-	if err != nil {
-		return "", err
-	}
-	state, reason, _ := (decision{Decision: "notify", Summary: b.Title}).outcome(p.quiet(now), limited)
+	state, reason, _ := (decision{Decision: "notify", Summary: b.Title}).outcome(p.quiet(now))
 	if brief {
 		state, reason = "deferred", "preference"
 	}
 	if mid == "" {
 		mid = newID()
-		if _, err = appendMessage(ctx, tx, topic, mid, b.Title+" — the confirmation and calendar show different dates. I drafted a reply for you.", nil, nil); err != nil {
+		if _, err := appendMessage(ctx, tx, topic, mid, b.Title+" — the confirmation and calendar show different dates. I drafted a reply for you.", nil, nil); err != nil {
 			return "", err
 		}
 	}
 	id := newID()
-	_, err = tx.Exec(ctx, `INSERT INTO chat_requests(id,topic_id,message_id,proposal,target_rev,draft_rev) VALUES($1,$2,$3,$4,0,1)`, id, topic, mid, b.proposal())
+	_, err := tx.Exec(ctx, `INSERT INTO chat_requests(id,topic_id,message_id,proposal,target_rev,draft_rev) VALUES($1,$2,$3,$4,0,1)`, id, topic, mid, b.proposal())
 	if err != nil {
 		return "", err
 	}

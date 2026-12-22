@@ -97,6 +97,8 @@ Four of the original cases rejected sound answers, such as “9:30” for “09:
 
 The [35-workflow roadmap](challenges/proactive/README.md) adds 24 community ideas to those 11 goals. Run `go run ./cmd/waddleby eval --suite evals/challenges/proactive` for the 48 paired turns. Keep both sides of each pair in comparisons. The roadmap separates a graded model decision from the provider and delivery checks still needed.
 
+The [attention cases](challenges/attention/) check interruptions without a daily quota. Run `go run ./cmd/waddleby eval --suite evals/challenges/attention`. Each of the six pairs shows Pip what it already sent that day. One side can wait or repeats an earlier update. The other has a cutoff, a blocked decision or a preventable loss that must still get through, whatever the count.
+
 ## Follow connected events over several days
 
 The [connected scenarios](challenges/connected/) pair five situations with a lookalike that needs the opposite outcome. They cover a moved meeting and a watched train, a promise in chat, a meeting action settled by email, a trip mentioned in passing and an ordinary day with one disruption. Event text matches what the gateway stores. Calendar entries carry a time range and title. Mail carries only the sender and subject. Keep it that way, since richer fixtures hide what the model cannot see.

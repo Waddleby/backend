@@ -20,7 +20,7 @@ type meetCandidate struct {
 }
 
 func (s *Store) meetCandidates(ctx context.Context, tx pgx.Tx, a turn.ToolAccount, now time.Time) ([]meetCandidate, error) {
-	if s.schedule.scheduleLimit == 0 || a.Service != "calendar" || a.Revision == "" || !a.Poll || !strings.HasSuffix(a.Notes, ".meet") || a.NotesRev == "" {
+	if !s.schedule.scheduledAI || a.Service != "calendar" || a.Revision == "" || !a.Poll || !strings.HasSuffix(a.Notes, ".meet") || a.NotesRev == "" {
 		return nil, nil
 	}
 	principal := "mcp:" + a.Principal

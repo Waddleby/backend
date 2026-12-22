@@ -56,7 +56,7 @@ Open an existing task in **Tasks** and choose **Add a Plan**. Select prerequisit
 
 For example, in Main Chat ask Pip to link “Confirm leave” in a time-off project to “Compare direct flights” in Japan. Have a hotel comparison wait for those flights. Give each public step its own dates and route. Across topics only completion and revision information unlock a step. Research never substitutes a private result into a query. When essential details are missing, keep a manual milestone and update the brief when the details arrive.
 
-The `plan_task` action can use IDs from the visible workspace or exact titles of tasks created in this turn. Each task may have up to 12 distinct prerequisites. Cycles are rejected. Waiting consumes no model budget. The worker checks ready plans every 15 seconds, favors earlier deadlines and schedules at most one step per topic at once. Quiet initiative, a global pause and a zero scheduled allowance prevent new automatic work. The ordinary scheduled budget, conversation lease, quiet hours and delivery rules apply. A deadline is a cutoff for automatic work, not an alarm. Use a reminder for an alert at a fixed time.
+The `plan_task` action can use IDs from the visible workspace or exact titles of tasks created in this turn. Each task may have up to 12 distinct prerequisites. Cycles are rejected. Waiting consumes no model budget. The worker checks ready plans every 15 seconds, favors earlier deadlines and schedules at most one step per topic at once. Quiet initiative, a global pause and `WADDLEBY_SCHEDULED_AI=false` prevent new automatic work. The ordinary scheduled concurrency, conversation lease, quiet hours and delivery rules apply. A deadline is a cutoff for automatic work, not an alarm. Use a reminder for an alert at a fixed time.
 
 Only a delivered result completes a planned deliverable. A quiet-hours result waits for the brief. Reopening a dependency or changing a plan invalidates outstanding results. A stopped, failed or empty check stays visible for review and does not retry in a loop. Reopening or renaming the task removes its old plan. Review and save a new plan to restart work. Completing a task in Waddleby cannot send a message, make a booking or change an external service. Every enabled external mutation requires its own exact approval.
 
@@ -102,7 +102,7 @@ The conversation tools `record_costs` and `compare_plan` record owner-reported c
 
 Use **Look up a missing price** with one self-contained, public question about one unit. Give the currency, quantity and split. If the missing cost could reverse a saving or exceed a budget, the worker can schedule a single public check for this version. Otherwise the owner can request **Check Price**. A quiet or paused installation waits. No rate is assumed while the comparison is incomplete. The break-even amount is the total for the extra expense, even when several units are needed.
 
-The check uses the existing scheduled allowance and topic slot. The researcher receives a date, a question and a currency. Keep the question free of personal details. The worker checks the quote, currency and source. An unsupported result stays unresolved. The rate needs a fresh check after 24 hours. Editing and saving the scenario starts a new version. The server withdraws pending checks when inputs change and holds quiet-hours results until the brief.
+The check counts as scheduled AI work and uses the topic slot. The researcher receives a date, a question and a currency. Keep the question free of personal details. The worker checks the quote, currency and source. An unsupported result stays unresolved. The rate needs a fresh check after 24 hours. Editing and saving the scenario starts a new version. The server withdraws pending checks when inputs change and holds quiet-hours results until the brief.
 
 ## Apply and undo a decision
 
@@ -126,7 +126,7 @@ Each record keeps its source and supporting excerpts. A changed total, mismatche
 
 The reader chooses a reminder lead from the owner's instructions and the consequence of missing the cutoff. It can use a specific new deadline label, keep a date with `lead: off`, or request an interval such as `2h` or `168h`. Without a new lead, an existing one carries forward and the default for a new item is one day. For a date without a time, whole-day leads use 09:00 on the earlier local day. The worker handles the local time zone, quiet hours and cutoff. A repeated record cannot rearm a cancelled or delivered reminder for the same cutoff. An owner can still choose to be reminded separately.
 
-A confirmed, refundable price can use a matching, completed public research question to watch for a lower total. Without a suitable question use **Watch for a Lower Price** on the record. Only public information belongs in the question. The existing monitor checks comparable quotes within the scheduled allowance until the cancellation cutoff. It never rebooks anything. Check fees, taxes and availability with the provider.
+A confirmed, refundable price can use a matching, completed public research question to watch for a lower total. Without a suitable question use **Watch for a Lower Price** on the record. Only public information belongs in the question. The existing monitor checks comparable quotes as scheduled AI work until the cancellation cutoff. It never rebooks anything. Check fees, taxes and availability with the provider.
 
 ## Linked work
 
@@ -148,13 +148,13 @@ An unchanged finding stays dismissed. In Proactive mode, changed project facts c
 
 Balanced can use a scheduled review for a goal with an explicit next step. Proactive can consider a goal without an explicit next step. Both require an unblocked manual task. The reviewer gets a bounded snapshot, can prepare a draft or checklist and can choose silence. Nothing is sent, booked, researched publicly or marked complete by that review. The task, topic and evidence revisions gate the result. Dismiss it under Project Review. An unchanged assessment does not start a second search.
 
-For a real approaching deadline, the reviewer can defer the decision to a specific time strictly before it. One recheck per unchanged assessment uses the existing scheduled allowance. The normal admission rules still apply. Check Now remains local.
+For a real approaching deadline, the reviewer can defer the decision to a specific time strictly before it. One recheck per unchanged assessment counts as scheduled AI work. The normal admission rules still apply. Check Now remains local.
 
 ### Dependencies between plans
 
 The reviewer can compare the dates of active projects and current confirmed records, a correction that changes the order of two events, and a selected flight and stay a day apart. Only the relevant titles, dates and any comparable nightly quote are included. The reviewer can choose an existing item or stay silent. Go rechecks the dates, reconstructs the message from the current evidence and links the related project. A departure before check-in prompts a question because a flight might arrive the next day.
 
-Balanced can spend a scheduled check on a changed potential conflict. Proactive can also check the existing single-project findings. Checks share the scheduled allowance. Manual refresh stays local. Changes invalidate pending assessments and held notices. Already delivered messages stay in history.
+Balanced can spend a scheduled check on a changed potential conflict. Proactive can also check the existing single-project findings. Checks count as scheduled AI work. Manual refresh stays local. Changes invalidate pending assessments and held notices. Already delivered messages stay in history.
 
 ## Opportunities
 
@@ -196,7 +196,7 @@ The `monitor_topic` tool records the public question, comparison, end time, opti
 
 Numeric and availability watches default to one match. Change watches repeat by default. Repeated numeric matches must clear the condition before triggering again. A missing source or incomparable quote is unverified. Public websites can hide inventory, personalize prices or become outdated. Always check the linked source before relying on a result.
 
-Monitoring uses the scheduled allowance and the existing single turn per topic. The first check is eligible after 15 seconds. Stable values can back off to a week. Changes can bring the next check forward to 12 hours, and observations near a threshold or end time can shorten that to six hours. Missing evidence backs off. The next check is an eligibility time. Quiet initiative and global pause hold new checks. Quiet hours allow work but hold the alert for a brief. A newer contradictory observation can withdraw a held result.
+Monitoring is scheduled AI work with the existing single turn per topic. The first check is eligible after 15 seconds. Stable values can back off to a week. Changes can bring the next check forward to 12 hours, and observations near a threshold or end time can shorten that to six hours. Missing evidence backs off. The next check is an eligibility time. Quiet initiative and global pause hold new checks. Quiet hours allow work but hold the alert for a brief. A newer contradictory observation can withdraw a held result.
 
 The public observer receives the question, date and expected measurement format. The worker holds the threshold and previous reading. The current definition and latest comparable reading are rechecked for delivery. The newest eight observations per monitor are visible in the app. An alert never authorizes a booking, purchase, calendar change or message.
 

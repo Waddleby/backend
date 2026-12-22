@@ -15,8 +15,7 @@ func TestManagedDatabase(t *testing.T) {
 	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false, initiative='Balanced'"); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
-	cfg.DailyUpdates = 100
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(db, cfg, nil)
 	f := workspaceFixture{t, ctx, s, main}
 	id := newID()
@@ -139,12 +138,6 @@ func TestManagedRisk(t *testing.T) {
 	}
 	if managedIntervention(body, facts[:1]) != "" || managedIntervention(body, facts[1:]) != "" {
 		t.Fatal("ungrounded risk")
-	}
-}
-func TestResearchHeadroom(t *testing.T) {
-	parts := []string{"A", "B"}
-	if len(budgetResearch(parts, 4, 1, false)) != 2 || len(budgetResearch(parts, 3, 1, false)) != 0 || len(budgetResearch(parts, 10, 0, true)) != 0 {
-		t.Fatal("wrong schedule reservation")
 	}
 }
 func TestTableProjection(t *testing.T) {

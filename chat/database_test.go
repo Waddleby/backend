@@ -21,7 +21,7 @@ import (
 // Only deploy/chat-test.sh enables this against its disposable database.
 func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler, checkWorker func(*testing.T, *Store, *Store)) {
 	ctx, db := disposableChat(t)
-	policy, _ := NewSchedulePolicy("UTC", "22:00-07:00", 8, 8)
+	policy, _ := NewSchedulePolicy("UTC", "22:00-07:00", true, true)
 	store := Store{db: db, schedule: policy, Metrics: telemetry.New("worker", io.Discard)}
 	if err := store.Ready(ctx); err != nil {
 		t.Fatal(err)

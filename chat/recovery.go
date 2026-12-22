@@ -198,7 +198,7 @@ func (s *Store) restore(ctx context.Context, tx pgx.Tx, o orphan) (*Job, error) 
 	v := o.Revision
 	j := &Job{id: o.Job, lease: o.Lease, asOf: v.At, zone: v.Zone, seq: v.Sequence, interactive: v.Interactive, overflowAt: v.Overflow,
 		event: o.event(), scheduled: o.Kind == "schedule" || o.Kind == "research",
-		research: o.Kind == "research", checkBack: v.CheckBack, noResearch: s.schedule.scheduleLimit == 0}
+		research: o.Kind == "research", checkBack: v.CheckBack, noResearch: !s.schedule.scheduledAI}
 	switch o.Kind {
 	case "worker", "morning", "reflection", "meeting", "preparation":
 		return s.readPrivate(ctx, tx, j.id, j.lease)

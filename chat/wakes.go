@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,7 +109,7 @@ func classify(items []wakeItem, raw string) map[string]decision {
 	return out
 }
 
-func (d decision) outcome(quiet, limited bool) (state, reason, alert string) {
+func (d decision) outcome(quiet bool) (state, reason, alert string) {
 	if len(d.Summary) > 2048 || strings.ContainsRune(d.Summary, 0) {
 		return "failed", "invalid_decision", ""
 	}
@@ -140,22 +141,53 @@ func (d decision) outcome(quiet, limited bool) (state, reason, alert string) {
 	if d.Decision != "notify" {
 		return "deferred", "background", ""
 	}
-	if limited {
-		return "deferred", "update_limit", ""
-	}
 	return "delivered", "timely", "update"
 }
 
-const noticeCount = `(SELECT count(*) FROM connection_notices WHERE message_id IS NOT NULL AND created_at>=$1)+(SELECT count(*) FROM commitment_notices WHERE created_at>=$1)+(SELECT count(*) FROM meeting_notices WHERE published_at>=$1)+(SELECT count(*) FROM connector_events WHERE notice_at>=$1)+(SELECT count(*) FROM chat_schedule_runs WHERE notice_at>=$1)+(SELECT count(*) FROM notice_decisions WHERE kind='booking' AND outcome='delivered' AND decided_at>=$1)`
+// sentUpdates tells the model how often it has interrupted the owner today.
+// Only updates from connected apps carry text. Results from a conversation
+// stay private to it and appear as a time and a kind.
+type sentUpdates struct {
+	Count  int          `json:"count"`
+	Recent []sentUpdate `json:"recent,omitempty"`
+}
+type sentUpdate struct {
+	At   string `json:"at"`
+	Kind string `json:"kind"`
+	Text string `json:"text,omitempty"`
+}
 
-// Reserve under the sync clock, once per published update across devices.
-func (p SchedulePolicy) limited(ctx context.Context, tx pgx.Tx, now time.Time) (bool, error) {
+// Read only what was sent before now, so recovery rebuilds the same prompt.
+func (p SchedulePolicy) updatesToday(ctx context.Context, tx pgx.Tx, now time.Time) (*sentUpdates, error) {
 	local := now.In(p.zone)
 	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, p.zone)
-	var used int
-	err := tx.QueryRow(ctx, "SELECT "+noticeCount, start).Scan(&used)
-	return used >= p.DailyUpdates, err
+	rows, err := tx.Query(ctx, `WITH sent AS (
+ SELECT min(e.notice_at) AS at,'app' AS kind,left(regexp_replace(m.body,'\s+',' ','g'),160) AS text FROM connector_events e JOIN messages m ON m.id=e.message_id WHERE e.notice_at>=$1 GROUP BY m.id,m.body
+ UNION ALL SELECT created_at,'connection','' FROM connection_notices WHERE message_id IS NOT NULL AND created_at>=$1
+ UNION ALL SELECT created_at,'commitment','' FROM commitment_notices WHERE created_at>=$1
+ UNION ALL SELECT published_at,'meeting','' FROM meeting_notices WHERE published_at>=$1
+ UNION ALL SELECT notice_at,'research','' FROM chat_schedule_runs WHERE notice_at>=$1
+ UNION ALL SELECT decided_at,'draft','' FROM notice_decisions WHERE kind='booking' AND outcome='delivered' AND decided_at>=$1)
+ SELECT count(*) OVER (),at,kind,text FROM sent WHERE at<=$2 ORDER BY at DESC,kind,text LIMIT 8`, start, now)
+	if err != nil {
+		return nil, err
+	}
+	var out sentUpdates
+	var at time.Time
+	var u sentUpdate
+	_, err = pgx.ForEachRow(rows, []any{&out.Count, &at, &u.Kind, &u.Text}, func() error {
+		u.At = at.In(p.zone).Format("15:04")
+		out.Recent = append(out.Recent, u)
+		return nil
+	})
+	if err != nil || out.Count == 0 {
+		return nil, err
+	}
+	slices.Reverse(out.Recent)
+	return &out, nil
 }
+
+const noticeCount = `(SELECT count(*) FROM connection_notices WHERE message_id IS NOT NULL AND created_at>=$1)+(SELECT count(*) FROM commitment_notices WHERE created_at>=$1)+(SELECT count(*) FROM meeting_notices WHERE published_at>=$1)+(SELECT count(*) FROM connector_events WHERE notice_at>=$1)+(SELECT count(*) FROM chat_schedule_runs WHERE notice_at>=$1)+(SELECT count(*) FROM notice_decisions WHERE kind='booking' AND outcome='delivered' AND decided_at>=$1)`
 
 func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, d decision, paused bool, metrics any) (string, error) {
 	id := item.ID
@@ -206,13 +238,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		}
 	}
 	now := s.schedule.now()
-	limited, err := s.schedule.limited(ctx, tx, now)
-	if err != nil {
-		return "", err
-	}
 	classification := d.Decision
 	d, override := applyPreference(choice, repeated, d)
-	state, reason, alert := d.outcome(s.schedule.quiet(now), limited)
+	state, reason, alert := d.outcome(s.schedule.quiet(now))
 	// Learning changes timing only. Explicit rules, watches, priority
 	// events and urgent decisions always keep their own policy.
 	if alert == "update" && !protected && choice == "" && rule == "" && learned {
@@ -262,7 +290,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		if err != nil {
 			return "", err
 		}
-		if !important && !protected && choice == "" && rule == "" && area != "" && reason != "sunday" && reason != "update_limit" {
+		if !important && !protected && choice == "" && rule == "" && area != "" && reason != "sunday" {
 			var cfg Attention
 			if err := tx.QueryRow(ctx, "SELECT "+attentionJSON).Scan(&cfg); err != nil {
 				return "", err
@@ -291,7 +319,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 				allowed = false
 			}
 		}
-		if !allowed && reason != "sunday" && reason != "update_limit" {
+		if !allowed && reason != "sunday" {
 			state, reason, alert = "deferred", "area_hours", ""
 		}
 	}

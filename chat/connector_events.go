@@ -33,6 +33,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		LocalTime  string            `json:"localTime"`
 		QuietHours bool              `json:"quietHours"`
 		Initiative string            `json:"initiative"`
+		Updates    *sentUpdates      `json:"updatesToday,omitempty"`
 
 		Source  string        `json:"source"`
 		Items   []wakeItem    `json:"items"`
@@ -186,7 +187,14 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 			return nil, err
 		}
 	}
+	if input.Updates, err = policy.updatesToday(ctx, tx, now); err != nil {
+		return nil, err
+	}
 	raw, err := json.Marshal(input, json.Deterministic(true))
+	if len(raw) > 16<<10 && input.Updates != nil {
+		input.Updates.Recent = nil
+		raw, err = json.Marshal(input, json.Deterministic(true))
+	}
 	if len(raw) > 16<<10 {
 		input.Areas = nil
 		raw, err = json.Marshal(input, json.Deterministic(true))

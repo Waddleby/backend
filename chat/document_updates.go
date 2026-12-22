@@ -157,7 +157,7 @@ func (c WorkChange) trackDocument(ctx context.Context, tx pgx.Tx) error {
 // Reserve a bounded group of editions in a single topic. The scheduler
 // supplies normal admission, daily allowance, topic lease and crash recovery.
 func (s *Store) advanceDocuments(ctx context.Context, now time.Time) error {
-	if s.schedule.scheduleLimit == 0 {
+	if !s.schedule.scheduledAI {
 		return nil
 	}
 	var ready bool

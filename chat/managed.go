@@ -49,7 +49,7 @@ func (c WorkChange) manageProject(ctx context.Context, tx pgx.Tx, policy Schedul
 		}
 	}
 	if c.Status == "research" {
-		if paused || policy.scheduleLimit == 0 {
+		if paused || !policy.scheduledAI {
 			return ErrWorkChanged
 		}
 		var room bool

@@ -29,7 +29,7 @@ func TestReferenceBoundary(t *testing.T) {
 
 func checkLinks(f workspaceFixture) {
 	ctx, t := f.ctx, f.t
-	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(f.store.db, p, nil)
 	f.store = s
 	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second}); err != nil {

@@ -156,12 +156,15 @@ func (s *Store) reportConnection(ctx context.Context, tx pgx.Tx, c connectionChe
 	default:
 		body += "The connector is online but its data is out of date. Check the last successful read in Connections."
 	}
-	limited, err := s.schedule.limited(ctx, tx, now)
+	// A connection that keeps dropping starts a new incident each time.
+	// Interrupt once a day and leave the repeats for the brief.
+	var repeated bool
+	err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM connection_notices WHERE source=$1 AND message_id IS NOT NULL AND created_at>$2::timestamptz-interval '24 hours')", c.source, now).Scan(&repeated)
 	if err != nil {
 		return err
 	}
 	var message *string
-	if s.schedule.quiet(now) || limited {
+	if s.schedule.quiet(now) || repeated {
 		release := s.schedule.nextMorning(now)
 		if err = holdForBrief(ctx, tx, c.incident, "connection", topic, body, &release); err != nil {
 			return err

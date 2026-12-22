@@ -33,7 +33,7 @@ func (p SetupPlan) apply(ctx context.Context, tx pgx.Tx, policy SchedulePolicy, 
 	if len(p.Priority)+len(p.Guidance) > maxNoteBytes || strings.ContainsRune(p.Priority+p.Guidance, 0) || currentOnly(p.Priority) || currentOnly(p.Guidance) || len(p.ReplyExample) > maxNoteBytes || strings.ContainsRune(p.ReplyExample, 0) || currentOnly(p.ReplyExample) || p.OwnerName != "" && (!agenttools.Text(p.OwnerName, 48) || strings.ContainsAny(p.OwnerName, "[]<>*_`")) || len(p.Workflows) > 3 || len(p.Personality) > maxNoteBytes || strings.ContainsRune(p.Personality, 0) {
 		return "", ErrWorkInvalid
 	}
-	if len(p.FirstDay) > 0 && policy.scheduleLimit > 0 {
+	if len(p.FirstDay) > 0 && policy.scheduledAI {
 		for route, rev := range p.FirstDay {
 			if !agenttools.Text(route, 128) || !agenttools.Text(rev, 128) {
 				return "", ErrWorkInvalid
