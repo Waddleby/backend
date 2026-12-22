@@ -58,3 +58,73 @@ git update-ref refs/tags/v1.1.0 "$GITHUB_REF"
 GITHUB_REF_NAME=v1.1.0 GITHUB_REF=refs/tags/v1.1.0 reject verify
 git update-ref refs/remotes/origin/main "$base"
 reject verify
+
+# Exercise both image names and real Bake configuration without publishing.
+export BUILD_DATE=2026-01-01T00:00:00Z COMMIT="$GITHUB_SHA"
+for version in "sha-$GITHUB_SHA" v1.2.3 v1.2.3-beta.1; do
+    VERSION="$version" docker buildx bake -f "$ci/../../deploy/release.hcl" --print |
+      jq -e --arg version "$version" '
+        .target.chat.tags == ["ghcr.io/waddleby/backend:" + $version] and
+        .target.agent.tags == ["ghcr.io/waddleby/agent:" + $version] and
+        all(.target[]; .args.VERSION == $version and (.platforms | sort) == ["linux/amd64","linux/arm64"])
+      ' >/dev/null
+done
+
+export GITHUB_REPOSITORY=Waddleby/backend RUNNER_TEMP="$temp" GITHUB_OUTPUT="$temp/output"
+export CHAT_DIGEST="sha256:$(printf '%064d' 1)" AGENT_DIGEST="sha256:$(printf '%064d' 2)"
+export GITHUB_REF=refs/heads/main GITHUB_REF_PROTECTED=true GITHUB_EVENT_NAME=push
+export HEAD_SHA="$GITHUB_SHA" APPROVED_COMMIT="$GITHUB_SHA" VERSION=main
+cat >gh <<'EOF'
+#!/usr/bin/env bash
+case "$2" in
+    repos/Waddleby/backend/commits/main) echo "$HEAD_SHA" ;;
+    repos/Waddleby/backend/releases) printf '%s\n' v1.9.0 v1.10.0 v1.8.2 ;;
+    *) exit 1 ;;
+esac
+EOF
+cat >docker <<'EOF'
+#!/usr/bin/env bash
+set -eu
+case "$1 $2 ${3:-}" in
+    'buildx bake -f')
+        [[ $VERSION == "sha-$GITHUB_SHA" && $6 == "$RUNNER_TEMP/images.json" ]]
+        printf '{"chat":{"containerimage.digest":"%s"},"agent":{"containerimage.digest":"%s"}}\n' \
+            "$CHAT_DIGEST" "$AGENT_DIGEST" > "$6" ;;
+    'buildx imagetools create')
+        [[ $4 == --tag ]]
+        echo "$5 $6" >> promoted ;;
+    'buildx imagetools inspect')
+        [[ $4 == ghcr.io/waddleby/backend:* ]] && digest=$CHAT_DIGEST || digest=$AGENT_DIGEST
+        printf '{"digest":"%s"}\n' "${ACTUAL_DIGEST:-$digest}" ;;
+    *) exit 1 ;;
+esac
+EOF
+chmod +x gh docker
+export PATH="$temp:$PATH"
+bash "$ci/publish.sh"
+grep -Fxq "chat=$CHAT_DIGEST" output
+grep -Fxq "agent=$AGENT_DIGEST" output
+GITHUB_REF_PROTECTED=false reject bash "$ci/publish.sh"
+GITHUB_EVENT_NAME=workflow_dispatch reject bash "$ci/publish.sh"
+
+promote() { bash "$ci/promote-images.sh"; }
+expect_pair() {
+    printf 'ghcr.io/waddleby/backend:%s ghcr.io/waddleby/backend@%s\nghcr.io/waddleby/agent:%s ghcr.io/waddleby/agent@%s\n' \
+        "$1" "$CHAT_DIGEST" "$1" "$AGENT_DIGEST" | cmp - promoted
+    : > promoted
+}
+promote
+expect_pair main
+HEAD_SHA="$base" promote
+AGENT_DIGEST=invalid reject promote
+GITHUB_REF=refs/heads/other reject promote
+export GITHUB_EVENT_NAME=workflow_dispatch
+VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 reject promote
+VERSION=v1.11.0-beta.1 GITHUB_REF=refs/tags/v1.11.0-beta.1 promote
+VERSION=v1.9.0 GITHUB_REF=refs/tags/v1.9.0 promote
+[[ ! -s promoted ]]
+export VERSION=v1.10.0 GITHUB_REF=refs/tags/v1.10.0
+promote
+expect_pair latest
+ACTUAL_DIGEST="$AGENT_DIGEST" reject promote
+echo 'PASS image tags, publication guards, stable ordering and alias digest checks'

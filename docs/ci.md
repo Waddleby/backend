@@ -17,9 +17,24 @@ Protect `main` with signed commits, linear history, resolved review threads, a s
 - Require approval for all outside contributors' fork workflows as soon as the public setting is available. Check proposed workflow and script changes before approving. Keep untrusted code on `pull_request` without secrets or write privileges. Review changes to the workflow and its helper scripts as carefully as other privileged configuration.
 - [Default-branch caches can be read by fork pull requests](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). Cache only build dependencies and compiler outputs. Keep enrollment data, runtime directories, credentials and test backups out of caches. Kotlin dependency checksums are verified on every build.
 
+## Docker image tags
+
+The **Publish backend** workflow builds the Linux AMD64 and ARM64 indexes for `ghcr.io/waddleby/backend` and `ghcr.io/waddleby/agent`. Both use the same tag policy.
+
+| Tag | Updated when |
+| --- | --- |
+| `sha-<40-character commit SHA>` | A protected main push passes through the configured merge queue. |
+| `main` | Both commit images are signed and the commit is still the head of main. |
+| `v<version>` | An approved, signed version is published, including numbered alpha, beta and release candidate versions. |
+| `latest` | The highest stable semantic version is released. It stays absent until the first stable release. |
+
+Main publication requires `WADDLEBY_MERGE_QUEUE=true`. It does not create Git tags, charts or releases. The versioned release build embeds the release version. Moving aliases reuse the exact signed index digests. The two registry writes are independent. If a promotion fails, check both digests before using the alias. For reproducible installations use the digest pair from the release notes.
+
+GitHub stores signed image attestations. BuildKit includes SBOMs and provenance in the image indexes. Existing `sha256-…` registry entries are signing metadata. Verify a main build with `gh attestation verify oci://ghcr.io/waddleby/backend@sha256:… --repo Waddleby/backend --signer-workflow Waddleby/backend/.github/workflows/release.yml --source-ref refs/heads/main --source-digest COMMIT`.
+
 ## Publishing a backend release
 
 1. Restrict creation of `v*` tags to administrators and block updates and deletion for everyone. Keep immutable releases enabled. Restrict the `release` environment to version tags. Keep trusted public SSH keys in the repository Actions variable `RELEASE_SIGNERS` in OpenSSH allowed-signers format, one line per key, for example `maintainer namespaces="git" ssh-ed25519 AAAA…`. Keep private keys off the runner.
 2. Use **Publish backend** on main with an empty input for a build rehearsal. To prepare a release, choose a reviewed commit on main and sign an annotated tag with an allowed SSH key. Use `git tag -s vX.Y.Z COMMIT -m "Waddleby vX.Y.Z"` and push only that tag. Prereleases accept `-alpha.N`, `-beta.N` and `-rc.N`. A tag push verifies the signature, signed name and direct target and builds both platforms without publishing.
 3. Check the rehearsal. Run **Publish backend** manually on that tag, entering the complete reviewed 40-character commit SHA as `approved_commit`. This authorizes publication. The workflow repeats the full CI suite, verifies the approval and signature again, then publishes the images, checks the chart by pulling it back, signs provenance and publishes the [verified downloads](../deploy/releases.md) from a draft.
-4. If a run fails after an upload, inspect the partial packages and draft before proceeding. Never move a tag. Use a fresh version for corrections. [GHCR defaults new packages to private](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry). Before announcing the first release, explicitly make the backend, agent and charts/waddleby packages public and test unauthenticated installation.
+4. If a run fails after an upload, inspect the partial packages and draft before proceeding. Never move a version tag. Use a fresh version for corrections. [GHCR defaults new packages to private](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry). Before announcing the first release, explicitly make the backend, agent and charts/waddleby packages public and test unauthenticated installation.
