@@ -124,6 +124,11 @@ jobs:
         with:
           subject-path: 'release/*'
           create-storage-record: false
+      - name: Tag the signed images with the version
+        env:
+          CHAT_DIGEST: ${{ steps.build.outputs.chat }}
+          AGENT_DIGEST: ${{ steps.build.outputs.agent }}
+        run: bash .github/ci/promote-images.sh version
       - name: Publish release notes and verified downloads
         env:
           GH_TOKEN: ${{ github.token }}

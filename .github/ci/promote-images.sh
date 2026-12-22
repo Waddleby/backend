@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Only switch a moving tag after both platform indexes have been signed.
+# Tag images only after both platform indexes have been signed.
+# "version" adds the release tag. Without it, update main or latest.
 set -euo pipefail
 
 [[ $GITHUB_REPOSITORY == Waddleby/backend && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
@@ -19,18 +20,23 @@ case "$GITHUB_REF" in
     ;;
   refs/tags/v*)
     [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/tags/$VERSION" && $APPROVED_COMMIT == "$GITHUB_SHA" ]]
-    if [[ $VERSION == *-* ]]; then exit 0; fi
-    [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-    # A stable backport can be published after a newer release.
-    releases=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-      --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
-    grep -Fxq "$VERSION" <<<"$releases"
-    newest=$(printf '%s\n' "$releases" | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
-    if [[ $newest != "$VERSION" ]]; then
-      echo "Keeping latest on $newest."
+    if [[ ${1:-} == version ]]; then
+      alias=${VERSION#v}
+    elif [[ $VERSION == *-* ]]; then
       exit 0
+    else
+      [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      # A stable backport can be published after a newer release.
+      releases=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+        --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+      grep -Fxq "$VERSION" <<<"$releases"
+      newest=$(printf '%s\n' "$releases" | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
+      if [[ $newest != "$VERSION" ]]; then
+        echo "Keeping latest on $newest."
+        exit 0
+      fi
+      alias=latest
     fi
-    alias=latest
     ;;
   *) exit 1 ;;
 esac
