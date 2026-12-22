@@ -8,8 +8,7 @@ import (
 )
 
 func checkConnectionStatus(t *testing.T, f workspaceFixture) {
-	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
-	p.DailyUpdates = 1000
+	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(f.store.db, p, nil)
 	f.store = s
 	ctx := f.ctx
@@ -53,7 +52,6 @@ func checkConnectionStatus(t *testing.T, f workspaceFixture) {
 	}
 	g.publish(a)
 	check(time.Now(), "online")
-	s.schedule.DailyUpdates = 0
 	check(now.Add(20*time.Minute), "offline")
 	check(now.Add(25*time.Minute), "offline")
 	hasBrief := func(want bool) {

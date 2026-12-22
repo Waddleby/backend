@@ -131,7 +131,7 @@ class OwnerClient(private val origin: URI, token: String) : AutoCloseable {
             val page = socket?.call("chat.history",obj("after" to cursor,"workspace" to 1,"limit" to limit))
                 ?: request("?workspace=1&after=$cursor&limit=$limit")
             val capabilities = page.getJSONObject("capabilities")
-            check(capabilities.getString("contract") == "1.3.0" && page.has("replyChanges"))
+            check(capabilities.getString("contract") == "1.4.0" && page.has("replyChanges"))
             check(capabilities.getJSONArray("features").toList().containsAll(listOf("messageTrace", "researchQueries")))
             merge(page)
             val rows = page.getJSONArray("messages")

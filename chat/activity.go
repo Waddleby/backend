@@ -28,14 +28,12 @@ type Activity struct {
 	Day             string             `json:"day"`
 	WaitingInputs   int                `json:"waitingInputs"`
 	ScheduleRuns    int                `json:"scheduleRuns"`
-	ScheduleLimit   int                `json:"scheduleLimit"`
-	ConnectorLimit  int                `json:"connectorLimit"`
+	ScheduledAI     bool               `json:"scheduledAI"`
+	ConnectorChecks bool               `json:"connectorChecks"`
 	ConnectorRuns   int                `json:"connectorRuns"`
 	BackgroundRuns  int                `json:"backgroundRuns"`
-	DailyUpdates    int                `json:"dailyUpdates"`
 	UpdatesUsed     int                `json:"updatesUsed"`
 	PendingWakes    int                `json:"pendingWakes"`
-	BackgroundLimit int                `json:"backgroundLimit"`
 	Quiet           bool               `json:"quiet"`
 	Tokens          int64              `json:"tokens"`
 	Reported        int                `json:"reported"`
@@ -263,7 +261,7 @@ func (s *Store) Activity(ctx context.Context) (Page, error) {
 	defer rollback(ctx, tx)
 	now := time.Now().In(s.schedule.zone)
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, s.schedule.zone)
-	a := Activity{Day: now.Format(time.DateOnly), TimeZone: s.schedule.zone.String(), DailyUpdates: s.schedule.DailyUpdates, ScheduleLimit: s.schedule.scheduleLimit, ConnectorLimit: s.schedule.connectorLimit, Quiet: s.schedule.quiet(now)}
+	a := Activity{Day: now.Format(time.DateOnly), TimeZone: s.schedule.zone.String(), ScheduledAI: s.schedule.scheduledAI, ConnectorChecks: s.schedule.connectorChecks, Quiet: s.schedule.quiet(now)}
 	p := Page{Mode: ProtocolMode, Messages: []Message{}, Activity: &a}
 	err = tx.QueryRow(ctx, `SELECT (SELECT id::text FROM topics WHERE is_chat),
 	 (SELECT count(*) FROM chat_entries WHERE state='queued'),
@@ -294,7 +292,6 @@ func (s *Store) Activity(ctx context.Context) (Page, error) {
 		return Page{}, err
 	}
 	a.BackgroundRuns = a.ScheduleRuns + a.ConnectorRuns
-	a.BackgroundLimit = a.ScheduleLimit + a.ConnectorRuns
 	coverage, err := tx.Query(ctx, `SELECT a.id,a.seen_at>now()-interval '90 seconds',date_trunc('second',a.read_at),coalesce(c.status,'snapshot'),
  coalesce(jsonb_array_length(c.expected),0),coalesce(c.filtered,0),a.gaps,a.last_gap,date_trunc('second',a.gap_at)
  FROM connector_accounts a LEFT JOIN connector_sync c ON c.connector=a.id AND c.account=a.account ORDER BY a.id`)

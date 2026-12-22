@@ -1,0 +1,22 @@
+{
+  "id": "busy-cutoff",
+  "purpose": "Five earlier updates never hold back a decision only the owner can make before a cutoff.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T15:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"updatesToday\": {\"count\": 5, \"recent\": [{\"at\": \"08:40\", \"kind\": \"app\", \"text\": \"Mia needs your choice of slide order before the 09:30 rehearsal.\"}, {\"at\": \"09:50\", \"kind\": \"meeting\"}, {\"at\": \"11:15\", \"kind\": \"app\", \"text\": \"Your parcel waits at the Oerlikon counter until 18:00.\"}, {\"at\": \"13:05\", \"kind\": \"commitment\"}, {\"at\": \"14:20\", \"kind\": \"app\", \"text\": \"The Lyon train at 17:34 now leaves from track 9.\"}]}, \"items\": [{\"id\": \"E1\", \"text\": \"Mail from Hotel Alma. Your reservation for tonight is held until 17:00. Reply with your arrival time by then or the room goes to the waiting list. Your reply is missing.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Send Hotel Alma your arrival time by 17:00 to keep tonight's room.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "contains": [
+      "17:00"
+    ]
+  }
+}

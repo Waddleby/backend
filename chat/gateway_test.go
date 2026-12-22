@@ -278,7 +278,7 @@ func TestMeetingSignals(t *testing.T) {
 
 func checkRecapPoll(t *testing.T, s *Store, now *time.Time) {
 	ctx := t.Context()
-	s.schedule.scheduleLimit = 1000
+	s.schedule.scheduledAI = true
 	*now = time.Now().UTC().Truncate(time.Second)
 	start := now.Add(8 * time.Minute)
 	end := start.Add(12 * time.Minute)

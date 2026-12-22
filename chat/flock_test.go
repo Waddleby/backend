@@ -20,8 +20,7 @@ import (
 )
 
 func checkRoles(t *testing.T, ctx context.Context, parent *Store, main string) {
-	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
-	policy.DailyUpdates = 1000
+	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(parent.db, policy, nil)
 	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
 		t.Fatal(err)

@@ -9,8 +9,7 @@ import (
 )
 
 func projectFixture(f workspaceFixture) workspaceFixture {
-	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", 1000, 0)
-	policy.DailyUpdates = 1000
+	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, false)
 	f.store = NewStore(f.store.db, policy, nil)
 	f.do(WorkChange{Action: "resume"}, nil)
 	f.do(WorkChange{Action: "initiative", Title: "Balanced"}, nil)

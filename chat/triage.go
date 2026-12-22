@@ -71,7 +71,7 @@ const pendingTriage = ` FROM connector_events e JOIN connector_accounts a ON a.i
 
 func (s *Store) screen(ctx context.Context, now time.Time) error {
 	cfg := s.triage
-	if s.schedule.connectorLimit == 0 {
+	if !s.schedule.connectorChecks {
 		return nil
 	}
 	var due bool

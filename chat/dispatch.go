@@ -13,10 +13,9 @@ import (
 	"waddleby.local/waddleby/agenttools"
 )
 
-// Schedules reserve a daily allowance. Count each actual connector
-// attempt once, even when only part of a batch goes on to investigation.
-const scheduledChecks = `(SELECT coalesce(sum(reserved),0) FROM chat_schedule_runs WHERE turn_id IS NOT NULL AND started_at >= $1)`
-const checkCounts = scheduledChecks + `,
+// Count each actual connector attempt once, even when only part of a batch
+// goes on to investigation.
+const checkCounts = `(SELECT coalesce(sum(reserved),0) FROM chat_schedule_runs WHERE turn_id IS NOT NULL AND started_at >= $1),
  count(*) FILTER (WHERE kind IN ('route','investigate','connector','critical') AND outcome<>'busy')`
 
 const dueSchedule = ` FROM chat_schedules s JOIN topics t ON t.id=s.topic_id
@@ -47,7 +46,7 @@ func (s *Store) dispatch(ctx context.Context, now time.Time, reminder bool) (*Jo
 
 func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, criticalOnly bool) (*Job, error) {
 	policy := s.schedule
-	if !reminder && policy.scheduleLimit == 0 && policy.connectorLimit == 0 {
+	if !reminder && !policy.scheduledAI && !policy.connectorChecks {
 		return nil, nil
 	}
 	var due bool
@@ -58,12 +57,9 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 
 	changed := false
 	err := s.withClock(ctx, "dispatch", func(tx pgx.Tx) error {
-		remaining := 0
 		canSchedule, canCheckConnector := true, false
 		if !reminder {
-			local := now.In(policy.zone)
-			midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, policy.zone)
-			canCheckConnector = policy.connectorLimit != 0
+			canCheckConnector = policy.connectorChecks
 			if canCheckConnector {
 				var err error
 				next, err = s.claimEvent(ctx, tx, policy, now, true)
@@ -75,12 +71,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 			if criticalOnly {
 				return nil
 			}
-			var schedules int
-			if err := tx.QueryRow(ctx, "SELECT "+scheduledChecks, midnight).Scan(&schedules); err != nil {
-				return err
-			}
-			remaining = policy.scheduleLimit - schedules
-			canSchedule = remaining > 0
+			canSchedule = policy.scheduledAI
 			if !canSchedule && !canCheckConnector {
 				return nil
 			}
@@ -217,20 +208,17 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
            RETURNING claimed_at,independent_research`, msg, seq, kind == "research", id).Scan(&lease, &independent); err != nil {
 			return err
 		}
-		// Reserve the entire group before handing off any work. A limited
-		// day still permits a single search using the original complete brief.
+		// An owner who prefers research in the brief gets a single search
+		// using the original complete request. Decide once under the clock
+		// lock so recovery reuses the persisted reservation.
 		if len(parts) > 0 {
-			var upcoming int
-			var constrained bool
-			err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM chat_schedules q JOIN topics t ON t.id=q.topic_id
- WHERE q.id<>$1 AND NOT q.cancelled AND NOT q.superseded AND q.kind<>'reminder'
- AND t.state='active' AND q.due_at<$2),
- (SELECT learn FROM attention_settings) AND EXISTS(SELECT FROM research_signals WHERE topic_id=$3 AND prefer_brief)`,
-				id, nextDayStart(now.In(policy.zone)), topic).Scan(&upcoming, &constrained)
-			if err != nil {
+			var single bool
+			if err := tx.QueryRow(ctx, `SELECT (SELECT learn FROM attention_settings) AND EXISTS(SELECT FROM research_signals WHERE topic_id=$1 AND prefer_brief)`, topic).Scan(&single); err != nil {
 				return err
 			}
-			parts = budgetResearch(parts, remaining, upcoming, constrained)
+			if single {
+				parts = nil
+			}
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO chat_schedule_runs(schedule_id,detail,scheduled_for,started_at,outcome,turn_id,reserved,limits_rev)
     VALUES($1,$2,$3,$4,'running',$5,$6,(SELECT limits_rev FROM topics WHERE id=$7))`, id, detail, scheduled, now, msg, len(parts)+1, topic); err != nil {
@@ -560,14 +548,10 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 	quiet = quiet && !silentDelivery || !open
 	if discretionary && !quiet {
 		now := s.schedule.now()
-		limited, err := s.schedule.limited(ctx, tx, now)
-		if err != nil {
-			return err
-		}
 		morning := s.schedule.nextMorning(now)
 		// Re-read timing feedback at publication. A review near a deadline,
 		// requested research and explicit schedules retain their normal timing.
-		if !limited && len(reviewFacts) > 0 {
+		if len(reviewFacts) > 0 {
 			signals, err := recentResearch(ctx, tx, j.topic)
 			if err != nil {
 				return err
@@ -576,7 +560,7 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 				return f.Due != nil && !f.Due.After(morning)
 			})
 		}
-		if limited || learned {
+		if learned {
 			release = &morning
 		}
 	}
@@ -598,8 +582,6 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 			}
 			if learned {
 				j.reason = "research_brief"
-			} else if release != nil {
-				j.reason = "update_limit"
 			}
 			var run string
 			if err := tx.QueryRow(ctx, "UPDATE chat_schedule_runs SET outcome='deferred',result_hash=$2 WHERE turn_id=$1 AND outcome='running' RETURNING id::text", j.id, hash[:]).Scan(&run); err != nil {
@@ -669,14 +651,4 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 		}
 	}
 	return recordNotice(ctx, tx, run, "schedule", outcome, j.reason, result)
-}
-
-// A single pass still receives the entire approved brief. Parallel work
-// must leave a slot for each other scheduled check due today. Decide once
-// under the clock lock so recovery reuses the persisted reservation.
-func budgetResearch(parts []string, remaining, upcoming int, preferBrief bool) []string {
-	if preferBrief || remaining-upcoming < len(parts)+1 {
-		return nil
-	}
-	return parts
 }

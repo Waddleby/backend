@@ -71,8 +71,7 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	if err != nil || len(usage.Usage.Sources) != 1 || usage.Usage.Sources[0].Name != account.ID || usage.Usage.Sources[0].Received != 1 {
 		t.Fatal("usage should count a retried connector event once", err)
 	}
-	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", 100, 100)
-	s.schedule.DailyUpdates = 100 // Earlier scenarios already spent part of this installation's notice allowance.
+	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	job, err := s.dispatch(ctx, time.Now(), false)
 	if err != nil || job == nil || !job.event {
 		t.Fatal("event claim", err, job)
@@ -225,8 +224,7 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	checkBrief(t, f, account)
 	checkWakeBatch(t, f, client)
 	checkAutonomous(t, f)
-	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", 100, 100)
-	s.schedule.DailyUpdates = 100 // Earlier scenarios already spent part of this installation's notice allowance.
+	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	// Bind the exact observed version to an approved external change.
 	sidecar = connect("connector_homeassistant")
 	account = connector.Account{ID: "homeassistant", User: "https://home.example.org / owner"}
@@ -543,39 +541,40 @@ func checkDailyBudgets(t *testing.T, f workspaceFixture, client connector.Client
 		t.Fatal(err)
 	}
 
-	// Leave exactly one scheduled check and no connector checks.
-	s.schedule.scheduleLimit = before.ScheduleRuns + 1
-	s.schedule.connectorLimit = 0
+	// Each switch pauses its own work and nothing else.
+	s.schedule.scheduledAI = true
+	s.schedule.connectorChecks = false
 	now := time.Now()
 	scheduled := f.run(t, now, true)
 	if !scheduled.scheduled {
-		t.Fatal("connector cap blocked the schedule")
+		t.Fatal("paused connector checks blocked the schedule")
 	}
 	f.complete(scheduled, "NO_UPDATE")
+	s.schedule.scheduledAI = false
 	f.run(t, now, false)
 	if _, err := s.dispatch(ctx, now, true); err != nil {
 		t.Fatal(err)
 	}
-	if a := activity(); a.ScheduleRuns != a.ScheduleLimit || a.ConnectorRuns != before.ConnectorRuns || a.ConnectorLimit != 0 || a.PendingWakes != 1 {
+	if a := activity(); a.ScheduleRuns != before.ScheduleRuns+1 || a.ScheduledAI || a.ConnectorRuns != before.ConnectorRuns || a.ConnectorChecks || a.PendingWakes != 1 {
 		t.Fatal("unexpected usage after schedule", a.ScheduleRuns, a.ConnectorRuns, a.PendingWakes)
 	}
 	// Even with another due schedule, allow just the queued change.
-	s.schedule.connectorLimit = -1
+	s.schedule.connectorChecks = true
 	event := f.run(t, now, true)
 	if !event.event {
-		t.Fatal("schedule cap blocked the connector")
+		t.Fatal("paused schedules blocked the connector")
 	}
 	s.Process(ctx, event, "demo", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Final: `{"decision":"silent"}`}, nil
 	}, nil)
 	f.run(t, now, false)
 	a := activity()
-	if a.ScheduleRuns != before.ScheduleRuns+1 || a.ConnectorRuns != before.ConnectorRuns+1 || a.PendingWakes != 0 || a.ConnectorLimit != -1 || a.Received == 0 {
+	if a.ScheduleRuns != before.ScheduleRuns+1 || a.ConnectorRuns != before.ConnectorRuns+1 || a.PendingWakes != 0 || !a.ConnectorChecks || a.Received == 0 {
 		t.Fatal("wrong split or aggregate", a.ScheduleRuns, a.ConnectorRuns, a.PendingWakes)
 	}
-	// Raising only the scheduled limit releases the waiting occurrence
-	// without disturbing the connector count or the restart fixture.
-	s.schedule.scheduleLimit++
+	// Resuming releases the waiting occurrence without disturbing the
+	// connector count or the restart fixture.
+	s.schedule.scheduledAI = true
 	remaining := f.run(t, now, true)
 	if !remaining.scheduled {
 		t.Fatal("missing deferred scheduled check")
@@ -593,8 +592,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	s, ctx := f.store, f.ctx
 	original := s.schedule
 	defer func() { s.schedule = original }()
-	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", 1000, 1000)
-	s.schedule.DailyUpdates = 100
+	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	exchange := func(a connector.Account, e *connector.Event) {
 		t.Helper()
 		result, err := s.Exchange(ctx, connector.Call{Account: a, Event: e})
@@ -652,7 +650,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	ha.Resources[0].Version = "3"
 	publish(ha, now.Add(time.Second), true)
 	// Leave one check after exhausting the routine allowance.
-	s.schedule.connectorLimit = -1
+	s.schedule.connectorChecks = true
 	j = f.run(t, now, true)
 	if j.events[0].Rule != "important_sunday" {
 		t.Fatal("mixed rule missing")
@@ -662,7 +660,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	if err := s.db.QueryRow(ctx, "SELECT state='delivered' AND priority FROM connector_events WHERE id=$1", j.id).Scan(&delivered); err != nil || !delivered {
 		t.Fatal("priority delivery", err)
 	}
-	s.schedule.connectorLimit = -1
+	s.schedule.connectorChecks = true
 	f.do(WorkChange{Action: "edit_delivery", Target: rules[0].ID, Rev: rules[0].Rev, Status: "default"}, ErrWorkChanged)
 	f.do(WorkChange{Action: "edit_delivery", Target: rules[0].ID, Rev: rules[0].Rev + 1, Status: "default"}, nil)
 	ha.Resources[0].ID = "sensor.feedback"

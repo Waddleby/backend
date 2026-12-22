@@ -10,9 +10,8 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 | `WADDLEBY_BOOKING_MODE` | `shadow` | Compare explicit reservation references locally and keep evidence revisions. Choose `active` to show conflicts or `off` to stop comparing. |
 | `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. |
 | `WADDLEBY_TRIAGE_WINDOW` | `2m` | Collect routine changes across connectors before screening. Priority and critical events bypass routine screening. |
-| `WADDLEBY_DAILY_CONNECTOR_RUNS` | `-1` | No daily connector ceiling. Set `0` to pause. Older positive values also enable uncapped checks. |
-| `WADDLEBY_DAILY_AI_RUNS` | `8` | Separate scheduled AI allowance. |
-| `WADDLEBY_DAILY_UPDATES` | `3` | Limit immediate discretionary interruptions separately from assessments. |
+| `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
+| `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work, controlled separately. |
 
 Booking shadow mode is a local comparison. Ordinary wake processing continues, so the assistant may still discuss a message. Scorer shadow mode is a separate, optional remote service. Read the [data and billing implications](connectors.md#optional-decisions-service) before enabling it. Changing either mode needs a worker restart with the new configuration. A booking mode change re-evaluates existing evidence on the next successful read.
 

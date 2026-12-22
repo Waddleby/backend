@@ -300,3 +300,32 @@ func TestJudgmentPairs(t *testing.T) {
 		}
 	}
 }
+
+// The number of earlier updates must never decide alone. Each pair shares
+// the same history and needs opposite answers.
+func TestAttentionPairs(t *testing.T) {
+	for _, pair := range [][]string{
+		{"busy-cutoff", "busy-routine"},
+		{"repeat-changed", "repeat-same"},
+		{"many-payment", "many-renewed"},
+		{"many-assigned-now", "many-assigned"},
+		{"many-slot", "many-question"},
+		{"first-blocked", "first-digest"},
+	} {
+		cases, err := load("challenges/attention", pair)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, c := range cases {
+			t.Run(c.ID, func(t *testing.T) {
+				if v, err := (Config{}).evaluate(t.Context(), c, 1); err != nil || len(v.Failures) != 0 {
+					t.Fatal(v.Failures, err)
+				}
+				c.Replay.Reply = cases[1-i].Replay.Reply
+				if v, err := (Config{}).evaluate(t.Context(), c, 1); err != nil || len(v.Failures) == 0 {
+					t.Fatal("accepted the opposite decision", err)
+				}
+			})
+		}
+	}
+}

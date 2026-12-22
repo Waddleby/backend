@@ -13,8 +13,7 @@ import (
 // commands, consent, claims, deduplication and verification, is real.
 func checkFollowThrough(f workspaceFixture) {
 	t, ctx := f.t, f.ctx
-	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", 100, -1)
-	p.DailyUpdates = 1000
+	p, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	f.store = NewStore(f.store.db, p, nil)
 	s := f.store
 	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute, Investigations: "sources"}); err != nil {

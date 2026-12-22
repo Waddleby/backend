@@ -57,7 +57,7 @@ func TestRoleConfiguration(t *testing.T) {
 		if out, err := execute(t, root, tc.args...); err != nil {
 			t.Fatalf("%v: %v %s", tc.args, err, out)
 		}
-		if cfg.Total != tc.want || cfg.Reserved != 1 || cfg.Database.Zone != "UTC" || cfg.Database.Budget != 8 || cfg.Database.Connection.Dir != os.Getenv("WADDLEBY_SECRETS_DIR") {
+		if cfg.Total != tc.want || cfg.Reserved != 1 || cfg.Database.Zone != "UTC" || !cfg.Database.ScheduledAI || !cfg.Database.ConnectorChecks || cfg.Database.Connection.Dir != os.Getenv("WADDLEBY_SECRETS_DIR") {
 			t.Fatalf("unexpected settings: %+v", cfg)
 		}
 	}
@@ -122,9 +122,6 @@ func TestAPIStartupValidation(t *testing.T) {
 		{" \n", nil, "empty chat_token"},
 		{strings.Repeat("z", 64), nil, "invalid owner token"},
 		{strings.Repeat("a", 64) + "\n", []string{"--quiet-hours", "25:00-00:00"}, "QUIET_HOURS"},
-		{strings.Repeat("b", 64), []string{"--daily-updates", "1001"}, "DAILY_UPDATES"},
-		{strings.Repeat("b", 64), []string{"--daily-ai-runs", "-1"}, "DAILY_AI_RUNS"},
-		{strings.Repeat("b", 64), []string{"--daily-connector-runs", "-2"}, "DAILY_CONNECTOR_RUNS"},
 		{strings.Repeat("c", 64), nil, "chat_db"},
 	} {
 		if err := os.WriteFile(token, []byte(tc.value), 0600); err != nil {

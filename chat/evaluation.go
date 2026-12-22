@@ -47,10 +47,10 @@ func evaluatePolicies() Evaluation {
 
 	policy := SchedulePolicy{start: 21 * 60, end: 7*60 + 30, zone: time.UTC}
 	normalNotice := decision{Decision: "notify", Summary: "A fare changed."}
-	_, reason, _ := normalNotice.outcome(policy.quiet(now), false)
+	_, reason, _ := normalNotice.outcome(policy.quiet(now))
 	e.record("brief", "Delivery", "An ordinary update arrives at 03:10 during quiet hours.", "quiet_hours", reason)
 	urgent := decision{Decision: "urgent", Urgency: "irreversible_loss", Summary: "The verified deadline passes before morning."}
-	_, _, alert := urgent.outcome(policy.quiet(now), true)
+	_, _, alert := urgent.outcome(policy.quiet(now))
 	e.record("urgent", "Delivery", "A verified time-critical loss cannot wait until morning.", "urgent", alert)
 	preferred, _ := applyPreference("repeat", false, normalNotice)
 	e.record("repeat", "Delivery", "The owner wants a notice only after a second occurrence.", "silent", preferred.Decision)

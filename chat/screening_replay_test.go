@@ -20,7 +20,7 @@ import (
 // A perfect vote here is an upper bound, not a measurement of model quality.
 func checkScreeningReplay(t *testing.T, ctx context.Context, parent *Store) {
 	now := time.Now().UTC().Truncate(time.Minute)
-	policy, err := NewSchedulePolicy("UTC", "00:00-00:00", 0, -1)
+	policy, err := NewSchedulePolicy("UTC", "00:00-00:00", false, true)
 	if err != nil {
 		t.Fatal(err)
 	}

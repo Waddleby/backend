@@ -111,9 +111,8 @@ spec:
               value: "host={{ $name }}-postgres dbname=assistant connect_timeout=4 pool_max_conns=4 sslmode=disable"
             {{- if not $job }}
             - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
-            - {name: WADDLEBY_DAILY_AI_RUNS, value: {{ $v.usage.dailyAIRuns | quote }}}
-            - {name: WADDLEBY_DAILY_UPDATES, value: {{ $v.usage.dailyUpdates | quote }}}
-            - {name: WADDLEBY_DAILY_CONNECTOR_RUNS, value: {{ ternary "-1" "0" $v.usage.connectorChecks | quote }}}
+            - {name: WADDLEBY_SCHEDULED_AI, value: {{ $v.usage.scheduledAI | quote }}}
+            - {name: WADDLEBY_CONNECTOR_CHECKS, value: {{ $v.usage.connectorChecks | quote }}}
             {{- end }}
             {{- end }}
             {{- if not $job }}

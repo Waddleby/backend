@@ -37,8 +37,7 @@ func TestDayDatabase(t *testing.T) {
 	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false"); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
-	cfg.DailyUpdates = 100
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(db, cfg, nil)
 	f := investigationFixture{workspaceFixture{t, ctx, s, main}}
 	cmd := Command{CommandID: newID(), Body: "Kai will send the logo.", VoiceRequest: true}

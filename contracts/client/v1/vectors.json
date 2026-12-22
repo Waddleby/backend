@@ -1341,7 +1341,7 @@
     "schema": "responses.Capabilities",
     "valid": true,
     "value": {
-      "contract": "1.3.0",
+      "contract": "1.4.0",
       "features": ["personalContext","attentionRules","areaMemory","routines", "imageThumbnails", "briefPlans", "structuredBriefs"],
       "presentations": {
         "ask_feedback": 1,
@@ -1367,7 +1367,7 @@
     "schema": "responses.Capabilities",
     "valid": true,
     "value": {
-      "contract": "1.3.0",
+      "contract": "1.4.0",
       "presentations": {
         "ask_feedback": 1,
         "ask_permission": 1,
@@ -1393,7 +1393,7 @@
     "schema": "responses.Capabilities",
     "valid": false,
     "value": {
-      "contract": "1.3.0",
+      "contract": "1.4.0",
       "presentations": {
         "ask_feedback": 0
       },

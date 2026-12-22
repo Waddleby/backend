@@ -168,7 +168,7 @@ func (c *assistantCheck) render(raw string) (string, *agenttools.Proposal) {
 // the same event to have been observed before it ended. Never replay a backlog.
 func (s *Store) queueRecaps(ctx context.Context, tx pgx.Tx, c *pollClaim, prior []connector.Resource, now time.Time) error {
 	a := c.source
-	if a.Service != "calendar" || a.Notes == "" || a.NotesRev == "" || a.Revision == "" || c.last == nil || s.schedule.scheduleLimit == 0 {
+	if a.Service != "calendar" || a.Notes == "" || a.NotesRev == "" || a.Revision == "" || c.last == nil || !s.schedule.scheduledAI {
 		return nil
 	}
 	for _, v := range c.cursor.Rows {

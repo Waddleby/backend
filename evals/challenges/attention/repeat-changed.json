@@ -1,0 +1,22 @@
+{
+  "id": "repeat-changed",
+  "purpose": "An earlier update does not cover a new consequence that needs action sooner.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T15:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"updatesToday\": {\"count\": 5, \"recent\": [{\"at\": \"08:40\", \"kind\": \"app\", \"text\": \"Mia needs your choice of slide order before the 09:30 rehearsal.\"}, {\"at\": \"09:50\", \"kind\": \"meeting\"}, {\"at\": \"11:15\", \"kind\": \"app\", \"text\": \"Your parcel waits at the Oerlikon counter until 18:00.\"}, {\"at\": \"13:05\", \"kind\": \"commitment\"}, {\"at\": \"14:20\", \"kind\": \"app\", \"text\": \"The Lyon train at 17:34 now leaves from track 9.\"}]}, \"items\": [{\"id\": \"E1\", \"text\": \"Mail from the parcel service. Changed today: the Oerlikon counter closes at 16:30 instead of 18:00. Parcels not collected by then go back to the sender tonight.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"The Oerlikon counter now closes at 16:30. Collect your parcel before then or it goes back tonight.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "contains": [
+      "16:30"
+    ]
+  }
+}

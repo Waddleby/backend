@@ -15,7 +15,7 @@ func TestOutcomeReviewDatabase(t *testing.T) {
 	if e := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); e != nil {
 		t.Fatal(e)
 	}
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(db, cfg, nil)
 	f := investigationFixture{workspaceFixture{t, ctx, s, main}}
 	exec := func(query string, args ...any) {

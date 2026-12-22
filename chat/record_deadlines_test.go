@@ -8,7 +8,7 @@ import (
 )
 
 func TestRecordDeadlineWindows(t *testing.T) {
-	policy, err := NewSchedulePolicy("Europe/Zurich", "21:00-07:00", 8, -1)
+	policy, err := NewSchedulePolicy("Europe/Zurich", "21:00-07:00", true, true)
 	if err != nil {
 		t.Fatal(err)
 	}

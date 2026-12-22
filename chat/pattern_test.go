@@ -44,7 +44,7 @@ func TestPattern(t *testing.T) {
 }
 func checkPatterns(f workspaceFixture) {
 	t, ctx := f.t, f.ctx
-	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(f.store.db, policy, nil)
 	f.store = s
 	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second}); err != nil {

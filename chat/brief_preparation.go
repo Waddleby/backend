@@ -99,7 +99,7 @@ func (s *Store) prepareBriefs(ctx context.Context, now time.Time) error {
 			return err
 		}
 	}
-	if calendar && s.schedule.connectorLimit != 0 {
+	if calendar && s.schedule.connectorChecks {
 		if err := s.planMeetings(ctx, now); err != nil {
 			return err
 		}

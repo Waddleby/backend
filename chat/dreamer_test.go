@@ -20,7 +20,7 @@ func TestDreamerDatabase(t *testing.T) {
 	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false; UPDATE attention_settings SET learn=true"); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", 8, -1)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(db, cfg, nil)
 	f := investigationFixture{workspaceFixture{t, ctx, s, main}}
 	const work = "Routine work updates belong in morning and lunch briefs."

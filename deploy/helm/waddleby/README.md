@@ -102,14 +102,15 @@ During maintenance, stop the previous API and worker and verify your backup. Run
 
 ## Usage settings
 
-The API and worker use the same local day and limits. Set these in your private values file before installation or upgrade.
+The API and worker use the same settings. Set these in your private values file before installation or upgrade.
 
 | Setting | Default | Scope |
 | --- | --- | --- |
-| `usage.dailyAIRuns` | 8 | Scheduled AI work, from 0 to 1000. Zero pauses scheduled inference. |
-| `usage.dailyUpdates` | 3 | Discretionary immediate notifications, from 0 to 1000. |
-| `usage.connectorChecks` | true | Automatic connector wakes are uncapped when enabled. Set false to pause them. |
+| `usage.scheduledAI` | true | Scheduled AI work such as follow-ups, recurring tasks and research. Set false to pause it. Plain reminders still arrive. |
+| `usage.connectorChecks` | true | Automatic checks when connected apps report changes. Set false to pause them. |
 | `usage.triageMonthlyTokens` | 50000000 | Token allowance for hosted screening, from 0 to 1000000000. Zero skips hosted scoring. |
+
+Pip has no daily quota for scheduled work or notifications. It decides what is worth an interruption and sees what it already sent that day. Quiet hours still hold routine delivery. Charts up to v0.1.0-beta.5 used `usage.dailyAIRuns` and `usage.dailyUpdates`. Remove both keys before upgrading, because the chart rejects unknown values. If `dailyAIRuns` was 0, set `scheduledAI: false` to keep that work paused.
 
 These settings do not cap foreground chat, all model usage or provider charges. Keep `triage: local` and `voice: false` unless you intend to use those services. See [operating checks](../../readiness.md).
 

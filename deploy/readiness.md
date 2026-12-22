@@ -45,9 +45,9 @@ Run `python3 deploy/install.py --check` after preparation to validate the Compos
 
 Review Activity after enabling an account. Start with only the reads you need. Restrict sending and other external changes to reviewed actions. Pause background processing before disconnecting a provider during maintenance.
 
-- `WADDLEBY_DAILY_AI_RUNS` defaults to 8 scheduled AI attempts per local day. Zero pauses scheduled inference. Simple reminders can still run.
-- `WADDLEBY_DAILY_UPDATES` defaults to 3 discretionary immediate notifications. This controls interruptions, not inference costs.
-- `WADDLEBY_DAILY_CONNECTOR_RUNS` accepts 0 to pause automatic connector wakes or -1 for uncapped wakes. Older positive settings behave as unlimited in the runtime. The installer flags those settings so you can choose explicitly.
+- `WADDLEBY_SCHEDULED_AI=false` pauses scheduled inference. Simple reminders can still run.
+- Neither has a daily quota. Pip decides what is worth a notification and Activity shows how much ran today. Settings up to v0.1.0-beta.5 used `WADDLEBY_DAILY_AI_RUNS`, `WADDLEBY_DAILY_UPDATES` and `WADDLEBY_DAILY_CONNECTOR_RUNS`. Delete those lines from `.env`. `prepare.py` stops if one was set to zero, so paused work cannot restart unnoticed.
+- `WADDLEBY_CONNECTOR_CHECKS=false` pauses automatic connector wakes.
 - Hosted screening has a separate `WADDLEBY_TRIAGE_MONTHLY_TOKENS` allowance, defaulting to 50000000. Exhaustion skips hosted scoring. Ordinary inference may continue. Local grouping is the default.
 - Voice, direct chats, research, onboarding and background memory work can use other provider allowances. Use provider-side spending controls where available. No single Waddleby setting limits all spending.
 
