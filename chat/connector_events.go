@@ -75,7 +75,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		limit = triage.BatchLimit
 	}
 	rows, err := tx.Query(ctx, `SELECT e.routine,coalesce(e.topic_id::text,''),e.sample,e.pattern,`+matchingRule+`,p.choice,e.id::text,e.body,e.resource_id,e.resource_version,e.conflicting_evidence,CASE WHEN e.resource_id<>'' THEN e.observed_at END,
- coalesce((SELECT prev.body FROM connector_events prev WHERE prev.connector=e.connector AND prev.account=e.account AND prev.resource_id=e.resource_id
+ coalesce(nullif(e.prior_state,''),(SELECT prev.body FROM connector_events prev WHERE prev.connector=e.connector AND prev.account=e.account AND prev.resource_id=e.resource_id
   AND prev.reason='triage_context' AND prev.body<>'' AND prev.received_at<e.received_at AND prev.received_at>now()-interval '24 hours'
   ORDER BY prev.received_at DESC LIMIT 1),'')
  FROM connector_events e JOIN wake_preferences p ON p.id=e.id
@@ -143,6 +143,12 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	if replay == "" {
 		_, err = tx.Exec(ctx, `UPDATE connector_events SET state='running',retry_at=NULL,started_at=now(),stage=$3,counted=(id=$2),batch_id=$2,group_size=cardinality($1::uuid[]) WHERE id=ANY($1::uuid[]) AND state='queued'`, ids, j.id, j.stage)
 		if err != nil {
+			return nil, err
+		}
+	}
+	if j.stage == turn.Route {
+		// Name what a follow-up could check, never its contents.
+		if err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT DISTINCT source FROM investigation_resources WHERE fresh AND enabled ORDER BY source)`).Scan(&input.Sources); err != nil {
 			return nil, err
 		}
 	}

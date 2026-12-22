@@ -1,0 +1,57 @@
+{
+  "id": "mail-resolves",
+  "purpose": "An email closes the action item recorded in a meeting. Mail reaches the router as sender and subject only.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "quote",
+      "mode": "route",
+      "at": "2030-03-05T11:20:00+01:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"google_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"events@bistronord.example · Final quote for 14 March attached\", \"resource\": \"mail:q2\", \"waitingFor\": [{\"id\": \"quote\", \"title\": \"Get the final catering quote from Bistro Nord\", \"proofRequired\": \"Bistro Nord sends the final quote for 14 March\"}]}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"fulfilled\": \"quote\", \"proof\": \"Final quote for 14 March attached\", \"summary\": \"Bistro Nord sent the final quote for 14 March.\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "decisions": [
+            {
+              "id": "E1",
+              "fulfilled": "quote",
+              "proof": "*"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "settled",
+      "mode": "brief",
+      "at": "2030-03-06T07:30:00+01:00",
+      "owner": "{\"objective\": \"Select a daily brief. Window: morning. Local date: 2030-03-06. Day mode: ordinary. Already shown: [].\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"progress\", \"label\": \"Get the final catering quote from Bistro Nord · done 5 March\"}, {\"id\": \"S2\", \"kind\": \"progress\", \"label\": \"2 notes updated\"}]}",
+      "replay": {
+        "reply": "{\"summary\": \"\", \"sources\": []}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "summary": "",
+          "sources": []
+        }
+      }
+    }
+  ]
+}

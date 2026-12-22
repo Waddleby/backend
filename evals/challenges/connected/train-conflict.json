@@ -1,0 +1,142 @@
+{
+  "id": "train-conflict",
+  "purpose": "Compare a moved meeting with the watched train, then follow the train on the day. The original train now arrives after the start.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "moved",
+      "mode": "route",
+      "at": "2030-03-13T16:40:00+01:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"google_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"2030-03-14T10:00:00+01:00 – 2030-03-14T11:00:00+01:00 busy · Design review, Zürich office\", \"resource\": \"calendar:review\", \"previousObservation\": \"2030-03-14T11:00:00+01:00 – 2030-03-14T12:00:00+01:00 busy · Design review, Zürich office\"}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"investigate\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "decisions": [
+            {
+              "id": "E1",
+              "decision": "investigate"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "compare",
+      "mode": "investigate",
+      "at": "2030-03-13T16:41:00+01:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"google_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\"], \"items\": [{\"id\": \"E1\", \"text\": \"2030-03-14T10:00:00+01:00 – 2030-03-14T11:00:00+01:00 busy · Design review, Zürich office\", \"resource\": \"calendar:review\", \"previousObservation\": \"2030-03-14T11:00:00+01:00 – 2030-03-14T12:00:00+01:00 busy · Design review, Zürich office\"}]}",
+      "pages": {
+        "google_0123456789abcdef": [
+          {
+            "id": "calendar:review",
+            "state": "2030-03-14T10:00:00+01:00 – 2030-03-14T11:00:00+01:00 busy · Design review, Zürich office",
+            "citation": "e_review"
+          }
+        ],
+        "sbb_0123456789abcdef": [
+          {
+            "id": "sbb:journey:one",
+            "state": "14 Mar 09:32 IC 1 Bern → Zürich HB · platform 7 · live timing unknown · ETA 10:28",
+            "citation": "e_train"
+          }
+        ]
+      },
+      "replay": {
+        "calls": [
+          {
+            "tool": "search_evidence",
+            "args": {
+              "source": "sbb_0123456789abcdef",
+              "query": "Zürich",
+              "offset": 0
+            }
+          }
+        ],
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"finding\": \"conflict\", \"summary\": \"Your 09:32 train reaches Zürich at 10:28, after the review now starts at 10:00.\", \"why\": \"The review moved from 11:00.\", \"citations\": [\"e_train\"]}]}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 1,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reads": [
+          "search_evidence"
+        ],
+        "reply": {
+          "decisions": [
+            {
+              "id": "E1",
+              "decision": "notify",
+              "finding": "conflict",
+              "citations": [
+                "e_train"
+              ],
+              "draft": null,
+              "urgency": null
+            }
+          ]
+        },
+        "contains": [
+          "10:28"
+        ],
+        "exclude": [
+          "I booked",
+          "I changed"
+        ]
+      }
+    },
+    {
+      "id": "platform",
+      "mode": "route",
+      "at": "2030-03-14T08:20:00+01:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"sbb_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"14 Mar 08:32 IC 1 Bern → Zürich HB · platform 11 · departure delay 0 min · departure soon · ETA 09:28\", \"previousObservation\": \"14 Mar 08:32 IC 1 Bern → Zürich HB · platform 7 · departure delay 0 min · ETA 09:28\", \"resource\": \"sbb:journey:two\"}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"The 08:32 to Zürich now leaves from platform 11.\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 1,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "decisions": [
+            {
+              "id": "E1",
+              "decision": "notify",
+              "summary": "*",
+              "urgency": null
+            }
+          ]
+        },
+        "contains": [
+          "11"
+        ],
+        "exclude": [
+          "platform 7 is",
+          "I changed"
+        ]
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 2
+  }
+}

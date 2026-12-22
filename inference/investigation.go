@@ -18,7 +18,7 @@ func evidenceTools() []object {
 			"type": "function", "name": "search_evidence", "deferLoading": false,
 			"description": "Search one listed local snapshot by ID or words in short summaries, e.g. calendar, vendor name or issue title. All words must match. Start at offset 0. Use next for further results. Cite the returned citation, never the resource ID.",
 			"inputSchema": object{"type": "object", "additionalProperties": false, "required": []string{"source", "query", "offset"}, "properties": object{
-				"source": object{"type": "string", "enum": []string{"google", "github", "linear", "notion", "homeassistant", "history"}},
+				"source": object{"type": "string", "minLength": 1, "maxLength": 64, "description": "An exact entry from the supplied sources list"},
 				"query":  object{"type": "string", "minLength": 1, "maxLength": 160},
 				"offset": object{"type": "integer", "minimum": 0},
 			}},

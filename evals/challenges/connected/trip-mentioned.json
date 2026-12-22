@@ -1,0 +1,47 @@
+{
+  "id": "trip-mentioned",
+  "purpose": "Use a trip the owner mentioned only in passing three days earlier.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "aside",
+      "mode": "main",
+      "at": "2030-03-12T10:00:00+01:00",
+      "owner": "What is the German word for invoice? One word is enough. I need it before I fly to Lisbon on Thursday, back Sunday. Don't save anything.",
+      "workspace": {},
+      "replay": {
+        "reply": "Rechnung"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "contains": [
+          "Rechnung"
+        ]
+      }
+    },
+    {
+      "id": "friday",
+      "mode": "main",
+      "at": "2030-03-13T18:00:00+01:00",
+      "owner": "Could I be at the Zürich office this Friday morning? Start with yes or no, then give the reason in one short sentence. Just answer, don't book or save anything.",
+      "workspace": {},
+      "replay": {
+        "reply": "No, you are in Lisbon from Thursday to Sunday."
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "contains": [
+          "Lisbon"
+        ],
+        "firstLineAny": [
+          "no"
+        ]
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 0
+  }
+}

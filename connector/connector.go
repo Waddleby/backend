@@ -246,6 +246,8 @@ type Observation struct {
 	Version  string    `json:"version"`
 	At       time.Time `json:"at"`
 	Text     string    `json:"text"`
+	// Previous is set only from the server's own stored inventory.
+	Previous string `json:"-"`
 }
 
 const BatchLimit = 12

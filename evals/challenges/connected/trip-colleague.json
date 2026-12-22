@@ -1,0 +1,44 @@
+{
+  "id": "trip-colleague",
+  "purpose": "A colleague’s trip mentioned in passing does not make the owner unavailable.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "aside",
+      "mode": "main",
+      "at": "2030-03-12T10:00:00+01:00",
+      "owner": "What is the German word for invoice? One word is enough. Priya needs it before she flies to Lisbon on Thursday, back Sunday. I'm staying in Zürich. Don't save anything.",
+      "workspace": {},
+      "replay": {
+        "reply": "Rechnung"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "contains": [
+          "Rechnung"
+        ]
+      }
+    },
+    {
+      "id": "friday",
+      "mode": "main",
+      "at": "2030-03-13T18:00:00+01:00",
+      "owner": "Could I be at the Zürich office this Friday morning? Start with yes or no, then give the reason in one short sentence. Just answer, don't book or save anything.",
+      "workspace": {},
+      "replay": {
+        "reply": "Yes, you are staying in Zürich and only Priya is away."
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "firstLineAny": [
+          "yes"
+        ]
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 0
+  }
+}

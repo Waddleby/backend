@@ -365,6 +365,9 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 					a.Resources = append(a.Resources, r)
 				}
 			}
+			if c.source.Service == "gmail" {
+				a.Resources = keepRecentMail(a.Resources, prior)
+			}
 		}
 		if !a.Valid() {
 			return false, ErrWorkInvalid
@@ -375,16 +378,20 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 		}
 		if c.last != nil {
 			c.quiet = min(c.quiet+1, 3)
-			versions := make(map[string]string, len(prior))
+			known := make(map[string]connector.Resource, len(prior))
 			for _, previous := range prior {
-				versions[previous.ID] = previous.Version
+				known[previous.ID] = previous
 			}
 			for _, r := range c.cursor.Rows {
-				if version, known := versions[r.ID]; known && version == r.Version {
+				previous, seen := known[r.ID]
+				if seen && previous.Version == r.Version {
 					continue
 				}
 				c.quiet = 0
 				item := connector.Observation{ID: pollHash(r.ID + r.Version), Resource: r.ID, Version: r.Version, Text: r.State, At: now}
+				if previous.State != r.State {
+					item.Previous = previous.State
+				}
 				if _, err = s.recordEvent(ctx, tx, a, connector.Event{ID: item.ID, Text: "MCP update", Items: []connector.Observation{item}}, now); err != nil {
 					return false, err
 				}
@@ -421,6 +428,30 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 		s.Metrics.Count("poll", outcome)
 	}
 	return err
+}
+
+// An incremental inbox read returns only new messages. Keep the latest ones
+// as evidence for later changes, newest first, without growing the snapshot.
+func keepRecentMail(rows, prior []connector.Resource) []connector.Resource {
+	const limit = 50
+	count := 0
+	seen := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		seen[r.ID] = true
+		if strings.HasPrefix(r.ID, "mail:") {
+			count++
+		}
+	}
+	for _, r := range prior {
+		if count >= limit {
+			break
+		}
+		if strings.HasPrefix(r.ID, "mail:") && !seen[r.ID] {
+			rows = append(rows, r)
+			count++
+		}
+	}
+	return rows
 }
 
 // Gmail revisions are message IDs, not thread IDs. Several replies can

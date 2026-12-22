@@ -358,8 +358,8 @@ func (s *Store) recordEvent(ctx context.Context, tx pgx.Tx, a connector.Account,
 		case s.triage.Mode != "":
 			route = "pending"
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO connector_events(connector,account,remote_id,body,batch_id,resource_id,resource_version,observed_at,priority,mail_sender,critical,triage,received_at,sample,cohort)
-  SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,nullif($10,''),$11,$12,$13,$14,$15 WHERE NOT EXISTS(SELECT FROM notification_preferences WHERE connector=$1 AND account=$2 AND subject=coalesce('from:'||nullif($10,''),$6) AND choice='mute') ON CONFLICT DO NOTHING`, a.ID, a.User, item.ID, item.Text, batch, item.Resource, item.Version, item.At, item.Priority || item.Critical, sender, item.Critical, route, received, item.Sample, item.Related)
+		tag, err := tx.Exec(ctx, `INSERT INTO connector_events(connector,account,remote_id,body,batch_id,resource_id,resource_version,observed_at,priority,mail_sender,critical,triage,received_at,sample,cohort,prior_state)
+  SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,nullif($10,''),$11,$12,$13,$14,$15,$16 WHERE NOT EXISTS(SELECT FROM notification_preferences WHERE connector=$1 AND account=$2 AND subject=coalesce('from:'||nullif($10,''),$6) AND choice='mute') ON CONFLICT DO NOTHING`, a.ID, a.User, item.ID, item.Text, batch, item.Resource, item.Version, item.At, item.Priority || item.Critical, sender, item.Critical, route, received, item.Sample, item.Related, item.Previous)
 		if err != nil {
 			return false, err
 		}

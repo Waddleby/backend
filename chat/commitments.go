@@ -227,7 +227,7 @@ func (item wakeItem) fulfill(ctx context.Context, tx pgx.Tx, d decision) error {
  WHERE e.id=$1 AND c.id=$2 AND c.revision=$3 AND `+matchingCommitment+` AND v.reason=''
  AND (c.write_id IS NULL OR NOT EXISTS(SELECT FROM connector_writes w JOIN chat_requests q ON q.id=w.request_id WHERE w.request_id=c.write_id
      AND (w.binding ? 'reference' OR strpos(lower(q.proposal->>'detail'),lower($4))>0)))
- AND a.read_at>now()-interval '5 minutes' AND NOT (a.last_gap='read_failed' AND coalesce(a.gap_at>a.read_at,false))
+ AND (a.account LIKE 'mcp:%' OR a.read_at>now()-interval '5 minutes') AND NOT (a.last_gap='read_failed' AND coalesce(a.gap_at>a.read_at,false))
  AND a.resources @> jsonb_build_array(jsonb_build_object('id',e.resource_id,'version',e.resource_version))`, item.ID, c.ID, c.rev, d.Proof)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
