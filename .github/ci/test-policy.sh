@@ -63,9 +63,9 @@ reject verify
 export BUILD_DATE=2026-01-01T00:00:00Z COMMIT="$GITHUB_SHA"
 for version in "sha-$GITHUB_SHA" v1.2.3 v1.2.3-beta.1; do
     VERSION="$version" docker buildx bake -f "$ci/../../deploy/release.hcl" --print |
-      jq -e --arg version "$version" '
-        .target.chat.tags == ["ghcr.io/waddleby/backend:" + $version] and
-        .target.agent.tags == ["ghcr.io/waddleby/agent:" + $version] and
+      jq -e --arg version "$version" --arg tag "${version#v}" '
+        .target.chat.tags == ["ghcr.io/waddleby/backend:" + $tag] and
+        .target.agent.tags == ["ghcr.io/waddleby/agent:" + $tag] and
         all(.target[]; .args.VERSION == $version and (.platforms | sort) == ["linux/amd64","linux/arm64"])
       ' >/dev/null
 done
@@ -87,7 +87,7 @@ cat >docker <<'EOF'
 set -eu
 case "$1 $2 ${3:-}" in
     'buildx bake -f')
-        [[ $VERSION == "sha-$GITHUB_SHA" && $6 == "$RUNNER_TEMP/images.json" ]]
+        [[ $VERSION == "sha-$GITHUB_SHA" && $6 == "$RUNNER_TEMP/images.json" && $* == *contexts.binaries=bin/image ]]
         printf '{"chat":{"containerimage.digest":"%s"},"agent":{"containerimage.digest":"%s"}}\n' \
             "$CHAT_DIGEST" "$AGENT_DIGEST" > "$6" ;;
     'buildx imagetools create')
@@ -106,6 +106,8 @@ grep -Fxq "chat=$CHAT_DIGEST" output
 grep -Fxq "agent=$AGENT_DIGEST" output
 GITHUB_REF_PROTECTED=false reject bash "$ci/publish.sh"
 GITHUB_EVENT_NAME=workflow_dispatch reject bash "$ci/publish.sh"
+if VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 GITHUB_EVENT_NAME=workflow_dispatch bash "$ci/publish.sh" > republish; then exit 1; fi
+grep -Fq 'backend 2.0.0 is already published' republish
 
 promote() { bash "$ci/promote-images.sh"; }
 expect_pair() {

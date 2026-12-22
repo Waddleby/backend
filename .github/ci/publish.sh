@@ -4,14 +4,27 @@ export COMMIT="$GITHUB_SHA"
 if [[ $GITHUB_REF == refs/heads/main ]]; then
   [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_PROTECTED == true && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
   export VERSION="sha-$GITHUB_SHA"
+  # main-binaries.sh compiled these with a warm cache. Releases compile in Docker from scratch.
+  source=(--set "*.contexts.binaries=bin/image")
 else
   # The release job has already checked the tag signature and target.
   [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/tags/$VERSION" && $APPROVED_COMMIT == "$GITHUB_SHA" ]]
+  source=()
+  # An interrupted release may have pushed images already. Never replace them.
+  for image in backend agent; do
+    if found=$(docker buildx imagetools inspect "ghcr.io/waddleby/$image:${VERSION#v}" 2>&1); then
+      echo "::error::$image ${VERSION#v} is already published. Release a new version."
+      exit 1
+    elif [[ $found != *"not found"* ]]; then
+      echo "::error::Cannot check $image ${VERSION#v}: $found"
+      exit 1
+    fi
+  done
 fi
 BUILD_DATE=$(git show -s --format=%cI HEAD)
 export BUILD_DATE
 meta="$RUNNER_TEMP/images.json"
-docker buildx bake -f deploy/release.hcl --metadata-file "$meta" --sbom=true --provenance=mode=max --push
+docker buildx bake -f deploy/release.hcl --metadata-file "$meta" --sbom=true --provenance=mode=max --push "${source[@]}"
 chat=$(jq -er '.chat["containerimage.digest"]' "$meta")
 agent=$(jq -er '.agent["containerimage.digest"]' "$meta")
 printf 'chat=%s\nagent=%s\n' "$chat" "$agent" >> "$GITHUB_OUTPUT"
@@ -41,7 +54,10 @@ helm pull oci://ghcr.io/waddleby/charts/waddleby --version "${VERSION#v}" \
 cmp "release/waddleby-${VERSION#v}.tgz" "$RUNNER_TEMP/waddleby-${VERSION#v}.tgz"
 printf 'chart=%s\n' "$chart" >> "$GITHUB_OUTPUT"
 
-cat > "$RUNNER_TEMP/notes.md" <<NOTES
+# The signed tag message carries the highlights and upgrade steps.
+git for-each-ref "refs/tags/$VERSION" --format='%(contents:body)' > "$RUNNER_TEMP/notes.md"
+cat >> "$RUNNER_TEMP/notes.md" <<NOTES
+
 [Installation, verification and rollback](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/deploy/releases.md)
 
 Download **waddleby-$VERSION.tar.gz** for Docker Compose or **waddleby-${VERSION#v}.tgz** for Helm.

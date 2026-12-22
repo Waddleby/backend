@@ -26,8 +26,10 @@ The **Publish backend** workflow builds the Linux AMD64 and ARM64 indexes for `g
 | --- | --- |
 | `sha-<40-character commit SHA>` | A protected main push passes through the configured merge queue. |
 | `main` | Both commit images are signed and the commit is still the head of main. |
-| `v<version>` | An approved, signed version is published, including numbered alpha, beta and release candidate versions. |
+| `<version>`, for example `0.1.0-beta.2` | An approved, signed version is published. It matches the chart version, including numbered alpha, beta and release candidate versions. |
 | `latest` | The highest stable semantic version is released. It stays absent until the first stable release. |
+
+Main images copy in binaries that the runner cross-compiled with a cache only main can write. Release images compile from scratch inside Docker. Both run [deploy/build.sh](../deploy/build.sh), which gives the same files for the same commit and stamps. Files carry fixed timestamps, so an unchanged Codex CLI keeps its layer digest and hosts do not download it again. The publish job refuses a version whose image tag already exists.
 
 Main publication requires `WADDLEBY_MERGE_QUEUE=true`. It does not create Git tags, charts or releases. The versioned release build embeds the release version. Moving aliases reuse the exact signed index digests. The two registry writes are independent. If a promotion fails, check both digests before using the alias. For reproducible installations use the digest pair from the release notes.
 
@@ -36,6 +38,6 @@ GitHub stores signed image attestations. BuildKit includes SBOMs and provenance 
 ## Publishing a backend release
 
 1. Restrict creation of `v*` tags to administrators and block updates and deletion for everyone. Keep immutable releases enabled. Restrict the `release` environment to version tags. Keep trusted public SSH keys in the repository Actions variable `RELEASE_SIGNERS` in OpenSSH allowed-signers format, one line per key, for example `maintainer namespaces="git" ssh-ed25519 AAAA…`. Keep private keys off the runner.
-2. Use **Publish backend** on main with an empty input for a build rehearsal. To prepare a release, choose a reviewed commit on main and sign an annotated tag with an allowed SSH key. Use `git tag -s vX.Y.Z COMMIT -m "Waddleby vX.Y.Z"` and push only that tag. Prereleases accept `-alpha.N`, `-beta.N` and `-rc.N`. A tag push verifies the signature, signed name and direct target and builds both platforms without publishing.
+2. Use **Publish backend** on main with an empty input for a build rehearsal. To prepare a release, choose a reviewed commit on main and sign an annotated tag with an allowed SSH key. Put highlights and upgrade steps in the message body, which becomes the top of the release notes. Use `git tag -s vX.Y.Z COMMIT -F notes.txt --cleanup=verbatim` with `Waddleby vX.Y.Z` as the first line and push only that tag. Prereleases accept `-alpha.N`, `-beta.N` and `-rc.N`. A tag push verifies the signature, signed name and direct target and builds both platforms without publishing.
 3. Check the rehearsal. Run **Publish backend** manually on that tag, entering the complete reviewed 40-character commit SHA as `approved_commit`. This authorizes publication. The workflow repeats the full CI suite, verifies the approval and signature again, then publishes the images, checks the chart by pulling it back, signs provenance and publishes the [verified downloads](../deploy/releases.md) from a draft.
 4. If a run fails after an upload, inspect the partial packages and draft before proceeding. Never move a version tag. Use a fresh version for corrections. [GHCR defaults new packages to private](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry). Before announcing the first release, explicitly make the backend, agent and charts/waddleby packages public and test unauthenticated installation.
