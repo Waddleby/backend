@@ -72,6 +72,7 @@ def check_release(values, extended=False):
             assert "WADDLEBY_DATABASE_URL" not in container_env
             assert "WADDLEBY_LIVE_VOICE_API_KEY" not in container_env
             assert ("WADDLEBY_SLACK_CLIENT_SECRET" in container_env) == extended
+            assert container_env["WADDLEBY_CONNECTIONS_HOMEASSISTANT"] == str(extended).lower()
         rules = policies[role]
         assert rules["spec"]["podSelector"]["matchLabels"] == pod["metadata"]["labels"]
         if role in ("postgres", "nats"):
@@ -90,12 +91,16 @@ def check_release(values, extended=False):
             allowed.add(("TCP", 4222))
         if role in ("agent", "triage") or (role in ("api", "gateway") and extended):
             allowed.add(("TCP", 443))
+        if role == "gateway" and extended:
+            allowed.add(("TCP", 8123))
         assert ports(rules, "egress") == allowed
         for rule in rules["spec"]["egress"]:
             peer, = rule["to"]
             port = rule["ports"][0]["port"]
             if port == 443:
                 assert {"10.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16"} <= set(peer["ipBlock"]["except"])
+            elif port == 8123:
+                assert peer == {"ipBlock": {"cidr": "192.168.1.5/32"}}
             elif port != 53:
                 target = "postgres" if port == 5432 else "nats"
                 assert peer == {"podSelector": policies[target]["spec"]["podSelector"]}
@@ -125,11 +130,11 @@ subprocess.run(["helm", "lint", "--strict", str(chart)], check=True)
 check_release({})
 check_release({
     "usage": {"dailyAIRuns": 0, "dailyUpdates": 1, "connectorChecks": False, "triageMonthlyTokens": 0},
-    "triage": "shadow", "voice": True, "network": {"apiHTTPS": True, "gatewayHTTPS": True},
+    "triage": "shadow", "voice": True, "network": {"apiHTTPS": True, "gatewayHTTPS": True, "homeAssistant": {"cidr": "192.168.1.5/32"}},
     "web": {"origin":"https://assistant.example.org","proxyNamespace":"proxy","proxyLabels":{"app":"proxy"}},
     "metrics":{"enabled":True,"namespace":"monitor","podLabels":{"app":"monitor"}},
     "push":{"topic":"example","team":"team","keyID":"id"},
-    "connectors":{"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
+    "connectors":{"homeassistant":True,"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
                   "meetTopic":"topic","meetSubscription":"subscription","slackRedirectURI":"https://assistant.example.org/oauth/slack/callback"}
 }, True)
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})
@@ -143,6 +148,7 @@ for bad in [
     {"web":{"proxyNamespace":"proxy","origin":"https://assistant.example.org"}},
     {"network":{"dnsCIDR":"0.0.0.0/0"}}, {"network":{"apiHTTPS":"false"}},
     {"connectors":{"github":True},"network":{"apiHTTPS":True}},
+    {"connectors":{"homeassistant":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
     {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
 ]:
     render(bad, invalid=True)

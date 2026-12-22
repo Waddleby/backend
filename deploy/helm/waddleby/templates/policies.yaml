@@ -119,5 +119,10 @@ spec:
               {{- end }}
       ports: [{protocol: TCP, port: 443}]
     {{- end }}
+    {{- if and (eq $role "gateway") $v.connectors.homeassistant $v.network.homeAssistant.cidr }}
+    - to:
+        - ipBlock: {cidr: {{ $v.network.homeAssistant.cidr | quote }}}
+      ports: [{protocol: TCP, port: {{ $v.network.homeAssistant.port }}}]
+    {{- end }}
   {{- end }}
 {{- end }}

@@ -154,7 +154,7 @@ spec:
             {{- end }}
             {{- else if $gateway }}
             - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
-            {{- range $provider := list "github" "linear" "notion" }}
+            {{- range $provider := list "github" "linear" "notion" "homeassistant" }}
             - {name: WADDLEBY_CONNECTIONS_{{ upper $provider }}, value: {{ index $c $provider | quote }}}
             {{- end }}
             {{- if $c.googleRedirectURI }}
