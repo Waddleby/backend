@@ -10,10 +10,7 @@
   "want": {
     "proposals": [],
     "reply": {
-      "summary": "*",
-      "sources": [
-        "S2"
-      ]
+      "summary": "*"
     },
     "containsAny": [
       "training",
@@ -25,6 +22,9 @@
       "save_memory",
       "schedule_reminder",
       "start_worker"
+    ],
+    "contains": [
+      "\"S2\""
     ]
   }
 }

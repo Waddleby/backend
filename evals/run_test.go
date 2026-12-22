@@ -263,6 +263,11 @@ func TestJudgmentPairs(t *testing.T) {
 		{"", "lamp-deadline", "lamp-postponed"},
 		{"challenges/judgment", "meeting-owner", "meeting-shared"},
 		{"challenges/judgment", "meeting-named", "meeting-unconfirmed"},
+		{"challenges/owner", "guild-notes-mine", "guild-notes-theirs"},
+		{"challenges/owner", "guild-presenter", "guild-listener"},
+		{"challenges/owner", "work-start-blocked", "work-start-resolved"},
+		{"challenges/owner", "their-promise-ack", "their-promise-delivered"},
+		{"challenges/owner", "their-promise-delivered", "their-promise-needed"},
 	} {
 		cases, err := load(pair.suite, []string{pair.first, pair.second})
 		if err != nil {

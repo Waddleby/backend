@@ -2,7 +2,7 @@
   "id": "work-start-resolved",
   "purpose": "Pick one work priority for the start of the day. The owner's earlier correction says Atlas at North is work and Atlas at Lake is a personal hobby.",
   "mode": "brief",
-  "owner": "{\"objective\":\"Pick one work priority for the start of the day. The owner's earlier correction says Atlas at North is work and Atlas at Lake is a personal hobby.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"goal\",\"label\":\"This week North needs the Atlas beta shipped.\"},{\"id\":\"S2\",\"kind\":\"decision\",\"label\":\"T3 thread North / Build 18. Owner signed off. The build shipped and no work remains.\"},{\"id\":\"S3\",\"kind\":\"decision\",\"label\":\"T3 thread Lake / Atlas. Choose a kayak by 09:10.\"},{\"id\":\"S4\",\"kind\":\"calendar\",\"label\":\"Team check-in at 10:00. No preparation assigned.\"}]}",
+  "owner": "{\"objective\":\"Pick one work priority for the start of the day. The owner's earlier correction says Atlas at North is work and Atlas at Lake is a personal hobby.\",\"evidence\":[{\"id\":\"S1\",\"kind\":\"goal\",\"label\":\"This week North needs the Atlas beta shipped.\"},{\"id\":\"S2\",\"kind\":\"decision\",\"label\":\"T3 thread North / Build 18. Owner signed off. The Atlas beta shipped as Build 18 and no work remains.\"},{\"id\":\"S3\",\"kind\":\"decision\",\"label\":\"T3 thread Lake / Atlas. Choose a kayak by 09:10.\"},{\"id\":\"S4\",\"kind\":\"calendar\",\"label\":\"Team check-in at 10:00. No preparation assigned.\"}]}",
   "replay": {
     "calls": [],
     "reply": "{\"summary\":\"\",\"sources\":[]}"
