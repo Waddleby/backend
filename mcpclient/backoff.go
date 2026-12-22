@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"net/http"
 	"strconv"
@@ -23,10 +24,15 @@ var ErrSignIn = errors.New("provider sign-in required")
 type trackedTransport struct {
 	status atomic.Int32
 	auth
-	until atomic.Int64
+	header http.Header
+	until  atomic.Int64
 }
 
 func (t *trackedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if len(t.header) > 0 {
+		r = r.Clone(r.Context())
+		maps.Copy(r.Header, t.header)
+	}
 	credential := t.auth
 	res, err := credential.RoundTrip(r)
 	if res != nil {

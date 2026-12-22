@@ -204,7 +204,13 @@ func (c *Service) connect(ctx context.Context, t target) (*mcpclient.Remote, err
 	if googleService(t.Service) {
 		return nil, errDenied
 	}
-	return mcpclient.Connect(ctx, t.URL, token, t.Allowed)
+	var header http.Header
+	if t.Service == "github" {
+		// GitHub leaves notifications out of its default tools. Automatic
+		// checks and webhooks depend on them.
+		header = http.Header{"X-Mcp-Toolsets": {"default,notifications"}}
+	}
+	return mcpclient.Connect(ctx, t.URL, token, t.Allowed, header)
 }
 func (c *Service) oauthToken(ctx context.Context, t target, key string) (string, error) {
 	var g grant

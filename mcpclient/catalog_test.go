@@ -25,7 +25,7 @@ func TestDiscoveryAndRead(t *testing.T) {
 	}
 	endpoint := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return svc }, nil))
 	defer endpoint.Close()
-	remote, err := Connect(t.Context(), endpoint.URL, "", []string{"find"})
+	remote, err := Connect(t.Context(), endpoint.URL, "", []string{"find"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

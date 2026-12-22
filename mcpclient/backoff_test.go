@@ -17,7 +17,7 @@ func TestProviderDelay(t *testing.T) {
 		http.Error(w, "private provider error", http.StatusTooManyRequests)
 	}))
 	defer server.Close()
-	_, err := Connect(t.Context(), server.URL, "", nil)
+	_, err := Connect(t.Context(), server.URL, "", nil, nil)
 	d, ok := errors.AsType[turn.GatewayDelay](err)
 	if !ok || !d.Until.Equal(deadline) {
 		t.Fatal(err)

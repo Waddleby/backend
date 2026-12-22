@@ -91,7 +91,7 @@ WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 | --- | --- |
 | `google` | Web client JSON and redirect URI on the host, Google sign-in per account |
 | `discord` | [Discord](#discord) · Unofficial personal sessions and live notifications |
-| `github` | Personal access token for GitHub’s official remote MCP endpoint |
+| `github` | Personal access token for GitHub’s official remote MCP endpoint. Automatic checks and webhooks need a classic token with the `notifications` scope, because GitHub’s notifications API rejects fine-grained tokens |
 | `slack` | [Slack](slack.md) with browser OAuth and optional Socket Mode |
 | `linear` | Linear API key for each workspace |
 | `notion` | Browser OAuth with dynamic registration on the settings origin |
