@@ -30,7 +30,7 @@ Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind yo
 
 ## Run your own server
 
-For Linux AMD64 or ARM64, start with the [v0.1.0-beta.1 downloads](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.1) and [verify the signed checksums](deploy/releases.md#verify-the-downloads). The Compose bundle and Helm chart use the same prebuilt images. For a fresh Compose install, run `python3 deploy/install.py` in the extracted directory.
+For Linux AMD64 or ARM64, start with the [v0.1.0-beta.2 downloads](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.2) and [verify the signed checksums](deploy/releases.md#verify-the-downloads). The Compose bundle and Helm chart use the same prebuilt images. For a fresh Compose install, run `python3 deploy/install.py` in the extracted directory.
 
 To build from source instead, use Git, Python 3 and Docker Compose v2.24.4 or newer. Run the following in a fresh directory on the Docker host.
 

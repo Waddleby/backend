@@ -52,3 +52,4 @@
 !LICENSE
 !NOTICE
 !deploy/licenses.sh
+!deploy/build.sh

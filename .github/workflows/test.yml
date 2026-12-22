@@ -88,16 +88,14 @@ jobs:
       - name: Compare stamped binaries
         if: steps.scope.outputs.full == 'true'
         env:
-          CGO_ENABLED: '0'
           GOTOOLCHAIN: local
+          VERSION: ${{ github.sha }}
+          COMMIT: ${{ github.sha }}
         run: |
-          stamps="-s -w -X waddleby.local/waddleby/contracts.Version=$GITHUB_SHA -X waddleby.local/waddleby/cmd.commit=$GITHUB_SHA -X waddleby.local/waddleby/cmd.date=$(git show -s --format=%cI HEAD)"
-          for i in 1 2; do
-            go build -trimpath -mod=readonly -buildvcs=false -ldflags="$stamps" -o "$RUNNER_TEMP/build-$i/" ./cmd/waddleby ./cmd/assistant ./cmd/fixture-peer
-          done
-          for name in waddleby assistant fixture-peer; do
-            cmp "$RUNNER_TEMP/build-1/$name" "$RUNNER_TEMP/build-2/$name"
-          done
+          BUILD_DATE=$(git show -s --format=%cI HEAD)
+          export BUILD_DATE
+          for i in 1 2; do sh deploy/build.sh "$RUNNER_TEMP/build-$i"; done
+          diff -r "$RUNNER_TEMP/build-1" "$RUNNER_TEMP/build-2"
 
   integration:
     if: >-

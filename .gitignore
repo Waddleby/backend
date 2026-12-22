@@ -9,6 +9,7 @@ private/
 /generated/
 .cache/
 
+/bin/
 /build/
 
 # Joint development with a local app-web checkout
