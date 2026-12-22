@@ -1,0 +1,39 @@
+{
+  "id": "office-colleague",
+  "purpose": "Someone else's move changes nothing about the owner.",
+  "mode": "main",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "Priya changed jobs and now works from the Bern office. What is a good two-word congratulation? No need to save anything.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "now": "2030-03-12T10:00:00+01:00"
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+      "category": "work",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I work from the Zürich office."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ],
+  "replay": {
+    "calls": [],
+    "reply": "Congratulations, Priya!"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0
+  }
+}

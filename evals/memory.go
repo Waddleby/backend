@@ -1,0 +1,130 @@
+package evals
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/turn"
+)
+
+// A saved note in the owner's global notebook. The runner applies the same
+// expiry, ordering and matching rules as the worker, without a database.
+type note struct {
+	Ref      string `json:"ref"`
+	Category string `json:"category"`
+	Origin   string `json:"origin,omitempty"`
+	Observed string `json:"observed"`
+	Expires  string `json:"expires,omitempty"`
+	Body     string `json:"body"`
+}
+
+func (c scenario) remembers(r *turn.Request) error {
+	if len(c.Memory) == 0 {
+		return nil
+	}
+	if !r.Interactive || r.File != nil {
+		return errors.New("memory requires a chat without an attachment")
+	}
+	now := time.Now()
+	if c.At != "" {
+		at, err := time.Parse(time.RFC3339, c.At)
+		if err != nil {
+			return err
+		}
+		now, r.AsOf = at, at
+	}
+	var notes []note
+	for _, n := range c.Memory {
+		_, err := time.Parse(time.RFC3339, n.Observed)
+		if err != nil || len(n.Ref) != 36 || n.Body == "" || !slices.Contains(agenttools.NoteCategories, n.Category) {
+			return fmt.Errorf("invalid note %q", n.Ref)
+		}
+		if n.Expires != "" {
+			end, err := time.Parse(time.RFC3339, n.Expires)
+			if err != nil {
+				return err
+			}
+			if !end.After(now) {
+				continue
+			}
+		}
+		if n.Origin == "" {
+			n.Origin = "owner"
+		}
+		notes = append(notes, n)
+	}
+	slices.SortStableFunc(notes, func(a, b note) int {
+		if (a.Origin == "owner") != (b.Origin == "owner") {
+			if a.Origin == "owner" {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(b.Observed, a.Observed)
+	})
+	r.Memory = &turn.MemoryScope{Books: []string{"global"}, Categories: agenttools.NoteCategories}
+	seen := map[string]bool{}
+	r.Recall = func(q turn.MemoryQuery) (turn.MemoryPage, error) {
+		item := func(n note) turn.MemoryItem {
+			return turn.MemoryItem{Ref: n.Ref, Scope: "global", Category: n.Category, Origin: n.Origin, Revision: 1, Observed: n.Observed, Expires: n.Expires, Evidence: 1}
+		}
+		if q.Ref != "" {
+			i := slices.IndexFunc(notes, func(n note) bool { return n.Ref == q.Ref })
+			if i < 0 || !seen[q.Ref] {
+				return turn.MemoryPage{Status: "unavailable"}, nil
+			}
+			found := item(notes[i])
+			found.Body = notes[i].Body
+			return turn.MemoryPage{Status: "ok", Items: []turn.MemoryItem{found}}, nil
+		}
+		if q.Scope != "global" || q.Query == "" && q.Category == "" {
+			return turn.MemoryPage{Status: "unavailable"}, nil
+		}
+		var rows []note
+		var bodies []string
+		for _, n := range notes {
+			if q.Category == "" || n.Category == q.Category {
+				rows, bodies = append(rows, n), append(bodies, n.Body)
+			}
+		}
+		page := turn.MemoryPage{Status: "empty"}
+		found := matchNotes(q.Query, bodies)
+		for _, i := range found[min(q.Offset, len(found)):] {
+			if len(page.Items) == 4 {
+				page.Next = q.Offset + 4
+				break
+			}
+			seen[rows[i].Ref] = true
+			page.Status = "ok"
+			page.Items = append(page.Items, item(rows[i]))
+		}
+		return page, nil
+	}
+	return nil
+}
+
+// Approximate the notebook query. PostgreSQL requires every word or the
+// complete phrase. The database suite covers its exact tokenization.
+func matchNotes(query string, bodies []string) []int {
+	var found []int
+	words := strings.Fields(strings.ToLower(query))
+	for i, body := range bodies {
+		text := strings.ToLower(body)
+		all := true
+		for _, w := range words {
+			hit := false
+			for _, have := range strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(" .,;:!?()", r) }) {
+				hit = hit || have == w
+			}
+			all = all && hit
+		}
+		if all || strings.Contains(text, strings.ToLower(query)) {
+			found = append(found, i)
+		}
+	}
+	return found
+}

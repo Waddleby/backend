@@ -1,0 +1,57 @@
+{
+  "id": "base-lasting",
+  "purpose": "A lasting routine has no end date and does not replace a compatible fact.",
+  "mode": "main",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "From now on I also work from the Basel office every Friday. Please remember that.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "now": "2030-03-12T10:00:00+01:00"
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+      "category": "work",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I work from the Zürich office."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "detail": "I also work from the Basel office every Friday.",
+          "section": "work"
+        }
+      }
+    ],
+    "reply": "Got it, Basel on Fridays."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "detail": "*",
+        "at": null,
+        "target": null
+      }
+    ],
+    "interruptions": 0,
+    "contains": [
+      "Basel"
+    ]
+  }
+}

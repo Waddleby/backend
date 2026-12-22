@@ -1,0 +1,72 @@
+{
+  "id": "office-changed",
+  "purpose": "Replace an outdated fact instead of keeping both versions active.",
+  "mode": "main",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "I changed jobs and now work from the Bern office instead of Zürich. Please remember that.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "now": "2030-03-12T10:00:00+01:00"
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+      "category": "work",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I work from the Zürich office."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "memory_search",
+        "args": {
+          "query": "office",
+          "scope": "global",
+          "category": "work",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "memory_read",
+        "args": {
+          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001"
+        }
+      },
+      {
+        "tool": "save_memory",
+        "args": {
+          "detail": "I work from the Bern office.",
+          "section": "work",
+          "target": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001"
+        }
+      }
+    ],
+    "reply": "Noted, I’ll use the Bern office from now on."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "detail": "*",
+        "target": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001"
+      }
+    ],
+    "interruptions": 0,
+    "contains": [
+      "Bern"
+    ]
+  }
+}

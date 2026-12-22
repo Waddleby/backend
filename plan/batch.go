@@ -53,6 +53,12 @@ type finalPlan struct {
 	Question jsontext.Value   `json:"ask_feedback"`
 }
 
+// A note the server cannot accept must not cost the owner a finished answer.
+// The model may correct the call once. Nothing from the batch is kept.
+type rejectedNote string
+
+func (r rejectedNote) Error() string { return "note rejected: " + string(r) }
+
 func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, kind, raw string, round int) (string, error) {
 	var plan finalPlan
 	if !json.Valid([]byte(raw)) || jsonv2.Unmarshal([]byte(raw), &plan, jsonv2.RejectUnknownMembers(true)) != nil || strings.TrimSpace(plan.Text) == "" || len(plan.Text) > 32<<10 || len(plan.Notes) > agenttools.Limit {
@@ -65,7 +71,7 @@ func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, ki
 	calls := make([]inference.Call, 0, len(plan.Notes)+1)
 	for _, args := range plan.Notes {
 		if !quoted(owner, args) {
-			return "", errors.New("unattributed note")
+			return "", rejectedNote("Copy each fact verbatim from the current message, or leave it out.")
 		}
 		calls = append(calls, inference.Call{Tool: "save_memory", Args: args})
 	}
@@ -75,7 +81,13 @@ func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, ki
 	if len(calls) == 0 {
 		return "", errors.New("missing proposals")
 	}
-	return checkedReply(session, trace, round, calls, plan.Text)
+	before, rejected := len(session.Answer().Proposals), len(trace.Rejected)
+	text, err := checkedReply(session, trace, round, calls, plan.Text)
+	if err != nil && kind == "finish_reply" && len(trace.Rejected) > rejected {
+		session.Withdraw(before)
+		return "", rejectedNote(trace.Reasons[len(trace.Reasons)-1])
+	}
+	return text, err
 }
 
 func closeLocal(session *inference.PlanSession, trace *inference.Trace, kind, raw string, round int) (string, error) {

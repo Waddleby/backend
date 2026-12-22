@@ -138,7 +138,7 @@ var definitions = []definition{
 	{"review_together", "Start 2–4 private reviews in the current conversation. From Main Chat, use route_topic alone for an existing project's reviews. Give each part one distinct question (one line, max 240 characters). Keep detail to one line under 1024 characters. Summarize only shared facts, the decision and when to interrupt. Do not copy the plan. One report returns after all finish. Optional at sets the earliest report time, e.g. 5m. No external actions.", []string{"detail", "parts"}, []string{"at"}},
 	{"message_worker", "Steer a private worker in this conversation with a specific correction or follow-up. Target its listed id. Optional at schedules an idle worker before expiry. New evidence can wake it sooner.", []string{"target", "detail"}, []string{"at"}},
 	{"cancel_worker", "Cancel an existing private worker and its descendants. Target its listed id.", []string{"target"}, nil},
-	{"save_memory", "Save one eligible change with all conditions. In Main Chat omit scope. For an area note use area, a subject section (general for naming) and the exact fact without the save request. From a topic use scope global for explicitly global profile changes with exact owner wording. For a standalone standing preference from a topic use global and the entire message verbatim with its subject (travel for transport, lodging for stays, even with cost exceptions). In a mixed message save each project decision first in project without scope. Propose each eligible standing clause verbatim in global core for review. A standing clause containing digits is ineligible from a topic. Mention its full condition in the reply only. Never truncate it or save it locally as a decision. Skip uncertain saves, secrets and permissions.", []string{"detail", "section"}, []string{"area", "scope"}},
+	{"save_memory", "Save one eligible change with all conditions. In Main Chat omit scope. For an area note use area, a subject section (general for naming) and the exact fact without the save request. From a topic use scope global for explicitly global profile changes with exact owner wording. For a standalone standing preference from a topic use global and the entire message verbatim with its subject (travel for transport, lodging for stays, even with cost exceptions). In a mixed message save each project decision first in project without scope. Propose each eligible standing clause verbatim in global core for review. A standing clause containing digits is ineligible from a topic. Mention its full condition in the reply only. Never truncate it or save it locally as a decision. Skip uncertain saves, secrets and permissions. Set at when the owner says how long something holds. When the owner changes a fact, first find and open the saved note it makes untrue, then pass its ref as target. Compatible facts need no target.", []string{"detail", "section"}, []string{"area", "scope", "at", "target"}},
 }
 
 // The agent must choose a next step even when the best decision is to wait.
@@ -296,6 +296,10 @@ func buildSpecs(initiative string, file bool) []Spec {
 				field["enum"] = enum
 			}
 			switch key {
+			case "target":
+				if d.name == "save_memory" {
+					field["description"], field["pattern"] = "Ref of the one opened note in this notebook that is no longer true. It stops being used and stays available for review.", uuid.String()
+				}
 			case "section":
 				if d.name == "save_memory" {
 					field["description"] = "For profile review use communication for how replies or drafts read, including greetings, tone, structure and initiative. Keep audience limits. Use conventions for how work is done, such as verifying sources before writing. Use identity for your role, about for owner background and core for durable facts."
@@ -313,6 +317,10 @@ func buildSpecs(initiative string, file bool) []Spec {
 			case "multiple":
 				field = map[string]any{"type": "boolean"}
 			case "at":
+				if d.name == "save_memory" {
+					field["description"], field["pattern"] = "Last local date the fact is true, YYYY-MM-DD. Omit for a lasting fact.", `^\d{4}-\d{2}-\d{2}$`
+					break
+				}
 				field["description"] = "Future RFC3339 timestamp with UTC offset, or a relative duration like 30s, 10m or 2h."
 			case "record":
 				field = recordSchema()
@@ -765,7 +773,12 @@ func (p Proposal) Valid() bool {
 		return false
 	}
 	if p.At != "" {
-		if _, ok := ScheduleTime(p.At, time.Time{}); !ok {
+		_, ok := ScheduleTime(p.At, time.Time{})
+		if p.Tool == "save_memory" {
+			_, err := time.Parse(time.DateOnly, p.At)
+			ok = err == nil
+		}
+		if !ok {
 			return false
 		}
 	}
@@ -790,6 +803,9 @@ func (p Proposal) Valid() bool {
 		}
 		return ValidContext(p.Area, p.Responsibility)
 	case "save_memory":
+		if p.Scope == "global" && p.Target != "" {
+			return false
+		}
 		return (p.Area == "" || p.Section != "identity" && AreaName(p.Area)) && len(p.Detail) <= 1024
 	case "create_topic":
 		switch p.Background {
@@ -854,6 +870,9 @@ func (p Proposal) LinkEvidence(owner string) bool {
 // project has one decision. Explicit user reminders can still accompany it.
 func (p Proposal) Conflicts(previous []Proposal) bool {
 	for _, other := range previous {
+		if p.Tool == "save_memory" && other.Tool == p.Tool && p.Target != "" && p.Target == other.Target {
+			return true
+		}
 		if p.Tool == "save_memory" && other.Tool == p.Tool && p.Scope == other.Scope && p.Area == other.Area && strings.EqualFold(p.Detail, other.Detail) {
 			return true
 		}

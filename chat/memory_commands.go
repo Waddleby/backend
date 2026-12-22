@@ -8,9 +8,11 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
 )
 
-var noteCategories = []string{"general", "travel", "lodging", "home", "work", "agenda", "delivery", "project", "decisions", "identity", "communication", "routines", "avoidance", "research", "example_prefer", "example_avoid", "about", "core", "conventions"}
+var noteCategories = agenttools.NoteCategories
 
 var oneOff = regexp.MustCompile(`(?i)(?:^/private(?:\s|$)|\b(?:use |from |using |consider |based on )?only (?:this|my (?:last|current)) (?:message|question|prompt)\b|\b(?:this|current) message only\b|\bno (?:saved (?:information|data|context|memories)|memory|history)\b|\b(?:ignore|without|don.t (?:use|consult|look up|read|check|access)|do not (?:use|consult|look up|read|check|access)) (?:using |any |my |the |your |our |past |chat |saved |prior |personal )*(?:information|history|context|memory|memories|notes|preferences|profile|records)\b|nur diese nachricht|ohne erinnerungen)`)
 
@@ -55,7 +57,7 @@ func parseMemoryCommand(text string) (memoryCommand, bool) {
 
 // The source identity survives erasure, the text doesn't. Follow only edges
 // from a revision to its derivatives. Never traverse sibling facts.
-func withdraw(ctx context.Context, tx pgx.Tx, refs []string, editedBook string, head int64) error {
+func withdraw(ctx context.Context, tx pgx.Tx, refs []string, editedBook string, head int64, cut bool) error {
 	rows, err := tx.Query(ctx, `WITH RECURSIVE affected(ref) AS (
         SELECT unnest($1::uuid[]) UNION SELECT n.ref FROM memory_records n JOIN affected a ON n.sources @> ARRAY[a.ref]
     ), removed AS (DELETE FROM memory_records WHERE ref IN(SELECT ref FROM affected)
@@ -71,9 +73,12 @@ func withdraw(ctx context.Context, tx pgx.Tx, refs []string, editedBook string, 
 		return err
 	}
 	for _, book := range books {
-		if err := markMemoryChange(ctx, tx, book, head, true); err != nil {
+		if err := markMemoryChange(ctx, tx, book, head, cut); err != nil {
 			return err
 		}
+	}
+	if !cut {
+		return revokeStaleJobs(ctx, tx)
 	}
 	return nil
 }
@@ -91,7 +96,9 @@ func (s *Store) expireMemory(ctx context.Context) error {
 		if err := tx.QueryRow(ctx, `SELECT head, ARRAY(SELECT ref::text FROM memory_records WHERE expires_at<=now()) FROM sync_clock`).Scan(&head, &refs); err != nil || len(refs) == 0 {
 			return false, err
 		}
-		return true, withdraw(ctx, tx, refs, "", head)
+		// A fact that ran its course was never wrong. Only an owner's edit
+		// or erasure cuts earlier exchanges out of later prompts.
+		return true, withdraw(ctx, tx, refs, "", head, false)
 	})
 }
 

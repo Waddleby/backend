@@ -80,6 +80,9 @@ func (p *PlanSession) Answer() turn.Answer {
 	return turn.Answer{Proposals: s.proposals, Metrics: s.metrics, Steps: s.steps, Sites: s.sites, Queries: s.queries}
 }
 
+// Withdraw drops the proposals accepted after an earlier point in this turn.
+func (p *PlanSession) Withdraw(keep int) { p.s.proposals = p.s.proposals[:keep] }
+
 func (p *PlanSession) Continue(started time.Time, prior []turn.Step) {
 	p.s.started = started
 	p.s.steps = prior

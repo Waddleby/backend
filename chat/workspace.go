@@ -62,6 +62,7 @@ type Request struct {
 	Selections    []string `json:"selections,omitempty"`
 	createdTasks  map[string]string
 	memorySources []string
+	memoryExpires *time.Time
 	Evidence      string              `json:"evidence,omitempty"`
 	CanReview     bool                `json:"canReview,omitempty"`
 	Blocked       string              `json:"blocked,omitempty"`
@@ -1028,6 +1029,13 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			if len(request.memorySources) > 32 {
 				return false, ErrWorkInvalid
+			}
+			if p.At != "" {
+				end, ok := agenttools.NoteExpiry(p.At, policy.now().In(policy.zone))
+				if !ok {
+					return false, ErrWorkInvalid
+				}
+				request.memoryExpires = &end
 			}
 		}
 		if err := applyInternal(ctx, tx, j.topic, id, request); err != nil {

@@ -27,6 +27,7 @@ type scenario struct {
 	Steps      []scenario                     `json:"steps,omitempty"`
 	At         string                         `json:"at,omitempty"`
 	Context    []turn.ContextHit              `json:"context,omitempty"`
+	Memory     []note                         `json:"memory,omitempty"`
 	ID         string                         `json:"id"`
 	Purpose    string                         `json:"purpose"`
 	Mode       string                         `json:"mode"`
@@ -275,7 +276,7 @@ func (c scenario) request() (turn.Request, error) {
 		}
 	}
 	r.History = append(r.History, turn.Line{Author: "owner", Body: c.Owner})
-	return r, nil
+	return r, c.remembers(&r)
 }
 
 // Check the meaningful fields, including the absence of an unwanted effect.

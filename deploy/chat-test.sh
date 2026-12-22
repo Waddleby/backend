@@ -164,7 +164,7 @@ PY
 compose down -v --timeout 10
 compose up -d --wait --wait-timeout 90 postgres
 compose run --rm -T --no-deps migrate
-for suite in Collection LocalData Poll PolledEvents PolledMeetings Return Suggestions Dreamer Day DailyBrief BriefWithdrawal DayContext Matters Managed ExpiredWorkflow Program OutcomeReview MeetingRecap; do
+for suite in Collection LocalData Poll PolledEvents PolledMeetings MemoryFreshness Return Suggestions Dreamer Day DailyBrief BriefWithdrawal DayContext Matters Managed ExpiredWorkflow Program OutcomeReview MeetingRecap; do
     name="fixture_$suite"
     # CREATE DATABASE copies contents but not database permissions or settings.
     compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -v db="$name" <<'SQL'

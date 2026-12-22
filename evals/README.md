@@ -109,6 +109,16 @@ The [core](baselines/136-core.json), [proactive](baselines/136-proactive.json) a
 
 The [current proactive baseline](baselines/137-proactive.json) passed 47 of 48. Two changes separate it from the earlier run. Five cases rejected sound answers, such as an extra supporting citation or an update held for the brief, and now check only the outcome that matters. The other failures were real. Asked for wording, Lark wrote the letter as the summary because its instructions offered a separate draft only for morning briefs. With the same graders, the 16 brief cases passed 36 of 48 trials before that rule and 48 of 48 after it. Single flips still occur, so repeat a case before calling it a regression.
 
+## Check that memory stays current
+
+The [memory scenarios](challenges/memory/) pair four situations with a lookalike. They cover a changed fact and a colleague’s change, a temporary arrangement and a lasting routine, two opposite preferences behind the same question, and a temporary fact before and after its end date. Supply saved notes in `memory` with a 36-character `ref`, a category, `observed` and `body`. Optional fields are `origin` (default `owner`) and `expires`. Set `at` so the runner can apply expiry and check dates. The runner approximates the keyword search. PostgreSQL tests cover the exact tokenizer, scope and permissions.
+
+```sh
+go run ./cmd/waddleby eval --suite evals/challenges/memory
+```
+
+The live baselines for [saving](baselines/137-memory-facts.json) and [recalling](baselines/137-memory-recall.json) facts passed 40 of 40 trials. The previous version passed 15 of 24. It saved every temporary fact without an end, kept both versions of a changed fact and preferred the usual fact over a current temporary one.
+
 ## Add a case
 
 Copy a similar file from [cases](cases/) into a temporary directory. Run `go run ./cmd/waddleby eval --suite /path/to/directory`. For Docker, put the directory inside `evals/` and pass its path under `/opt/waddleby/evals/`. A custom directory replaces the built-in suite. The runner reads one JSON object per `*.json` file at that level.
