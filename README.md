@@ -26,7 +26,7 @@ Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind yo
   <a href="docs/images/ferry-iphone.png"><img src="docs/images/ferry-iphone.png" width="24%" alt="Reviewing a draft to hold six ferry seats on iPhone"></a>
 </p>
 
-*Fictional trip in the private Apple previews. The web client ships with this repository and works on its own.*
+*Fictional trip in the private Apple previews. The web client ships with the server and works on its own.*
 
 ## Run your own server
 
@@ -93,7 +93,7 @@ The `waddleby` binary routes commands through Cobra. Each role decodes its own V
 | `inference`, `agenttools` and `mcpclient` | Interactive Codex protocol, tool validation and permitted MCP reads |
 | `evals` | Synthetic cases, replay, live comparison and grading without an executor |
 | `triage` | [Routine batching and optional Decisions scoring](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
-| `console` and `push` | Web client, sign-in, device pairing and Apple notifications |
+| `console` and `push` | Sign-in, device pairing, serving the [web client](https://github.com/Waddleby/app-web) and Apple notifications |
 | `gateway` and `connector` | Account permissions, approval checks, provider sessions, tools and events |
 | `telemetry` | Bounded operational metrics and structured logs |
 | `migrations` | Embedded schema, manifest verification and database provisioning |

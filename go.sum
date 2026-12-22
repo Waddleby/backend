@@ -1,3 +1,5 @@
+github.com/Waddleby/app-web v0.1.0 h1:PNoexuoToAzF/4nwByXdUz8QjmHUOxjbbzTleSXPs3g=
+github.com/Waddleby/app-web v0.1.0/go.mod h1:IT0zytpqjKhdSCiqeqyxywHDZqPFhmoyadilpbKl+dk=
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=
 github.com/andybalholm/brotli v1.3.0/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
 github.com/beeper/discordgo v0.0.0-20261216173012-75b24a1534b1 h1:n2WYS9XbH3koiA4Liv48glCdTjuOcTTP6jDgHYOHRzo=

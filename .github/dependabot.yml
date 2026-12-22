@@ -2,10 +2,16 @@ version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
-    schedule: {interval: weekly, day: tuesday}
+    # Pick up web client releases the next day. Other modules wait a week.
+    schedule: {interval: daily}
+    cooldown:
+      default-days: 7
+      exclude: ["github.com/Waddleby/app-web"]
     commit-message: {prefix: "chore(deps)"}
     open-pull-requests-limit: 3
     groups:
+      web-client:
+        patterns: ["github.com/Waddleby/app-web"]
       gomod-minor:
         update-types: [minor, patch]
   - package-ecosystem: github-actions

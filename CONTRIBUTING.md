@@ -6,7 +6,7 @@ The backend is a single-owner Go service. Read [AGENTS.md](AGENTS.md) for packag
 
 1. [Open a feature request or bug report](https://github.com/Waddleby/backend/issues/new/choose) if you want to discuss an idea or need help reproducing a problem. A small fix can go straight to a pull request.
 2. Fork the backend, clone your fork and branch from the latest `main`. [Set up signing](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits) before committing.
-3. For a Go change, start with the affected package, such as `go test ./chat`. For browser approval cards, run `node console/approval_test.mjs`. For documentation, check links and examples against a fresh checkout.
+3. For a Go change, start with the affected package, such as `go test ./chat`. The browser client lives in [app-web](https://github.com/Waddleby/app-web). For documentation, check links and examples against a fresh checkout.
 4. Use `git commit -S` and open a pull request against `Waddleby/backend:main`. A maintainer may need to approve your first CI run. Resolve review threads and let the queue test the prospective merge.
 
 ## Local checks

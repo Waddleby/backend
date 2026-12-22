@@ -8,6 +8,7 @@ Protect `main` with signed commits, linear history, resolved review threads, a s
 
 - `test` combines the uncached race suite and generation of contract fixtures. Locally, `pnpm test:contracts` retains the focused suite. CI runs standalone vet before `node contracts/check.mjs --race-all`. The linter checks formatting. Helm validation includes its own strict lint.
 - `integration` runs the Kotlin client against the test service and keeps Compose builds on one runner for layer reuse. The first lifecycle suite exercises restarts. Independent database scenarios then clone a clean migrated database and copy its seed files into fresh volumes. Dockerfile, build context, CLI lock or CI changes also build the agent target.
+- The [web client](https://github.com/Waddleby/app-web) runs its own browser tests. `TestWebClient` checks that a pinned bundle is complete and needs no newer API than this server. An update to it runs the full suite and a fresh installation.
 - Required workflows have no trigger-level path exclusions. The scope script can skip expensive steps for prose and chart-only changes. It includes deletions and falls back to full checks if the event base is unavailable. A manual run always runs everything.
 
 ## Public repository checklist

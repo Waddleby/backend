@@ -14,7 +14,7 @@ import yaml
 
 # Never glob the deployment root. Operators keep overrides and secrets there.
 files = [
-    "LICENSE", "NOTICE", "console/web/PDFJS-LICENSE.txt", "sandbox/PYTHON-PPTX-LICENSE",
+    "LICENSE", "NOTICE", "sandbox/PYTHON-PPTX-LICENSE",
     "sandbox/QJS-LICENSE", "sandbox/QUICKJS-LICENSE", "skills/README.md",
     "deploy/prepare.py", "deploy/install.py", "deploy/Caddyfile", "deploy/LAN.Caddyfile", "deploy/lan-cert.sh",
     "deploy/slack-manifest.py", "gateway/slack-manifest.json", "deploy/releases.md",

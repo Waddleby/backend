@@ -11,6 +11,10 @@ private/
 
 /build/
 
+# Joint development with a local app-web checkout
+/go.work
+/go.work.sum
+
 /compose.waddleby.yaml
 *.test
 /skills/*/

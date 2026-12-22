@@ -4,12 +4,12 @@ Copyright 2026 Waddleby contributors
 The Apache License applies to original backend code. Bundled third-party
 materials retain their own terms and notices.
 
-PDF.js             console/web/PDFJS-LICENSE.txt
 QuickJS            sandbox/QUICKJS-LICENSE
 QuickJS bindings   sandbox/QJS-LICENSE
 python-pptx        sandbox/PYTHON-PPTX-LICENSE
 
-See console/README.md for integration artwork sources. Product and service
+The web client comes from https://github.com/Waddleby/app-web, which lists its
+own notices, including PDF.js and integration artwork. Product and service
 marks belong to their respective owners. This project is independent of the
 services it connects to.
 
