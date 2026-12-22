@@ -1,0 +1,151 @@
+package chat
+
+import (
+	"context"
+	"io"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/telemetry"
+	"waddleby.local/waddleby/turn"
+)
+
+// Follow a changed fact and a temporary one from the owner's message to later
+// recall. The model proposes both. The worker decides what each may touch.
+func TestMemoryFreshnessDatabase(t *testing.T) {
+	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
+		t.Skip("deploy/chat-test.sh")
+	}
+	ctx, db := disposableChat(t)
+	zone, err := time.LoadLocation("Europe/Zurich")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(db, SchedulePolicy{zone: zone, scheduleLimit: 8, connectorLimit: 8, DailyUpdates: 8}, nil)
+	s.Metrics = telemetry.New("worker", io.Discard)
+	var main string
+	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
+		t.Fatal(err)
+	}
+	f := workspaceFixture{t, ctx, s, main}
+	notes := func() map[string]Note {
+		t.Helper()
+		m, err := readMemory(ctx, db, main)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all := map[string]Note{}
+		for _, n := range m.Notes {
+			all[n.Body] = n
+		}
+		return all
+	}
+	save := func(change MemoryChange) {
+		t.Helper()
+		m, err := readMemory(ctx, db, main)
+		if err != nil {
+			t.Fatal(err)
+		}
+		change.ChatID, change.Version = main, m.Version
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rollback(ctx, tx)
+		if err = m.apply(ctx, tx, change); err == nil {
+			err = tx.Commit(ctx)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	floor := func() (n int64) {
+		t.Helper()
+		if err := db.QueryRow(ctx, "SELECT context_floor FROM chat_memory WHERE chat_id=$1", main).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// Run one owner message. Read every active work note before answering.
+	say := func(text string, propose func(refs map[string]string) []agenttools.Proposal) []string {
+		t.Helper()
+		var read []string
+		j := f.send("", text)
+		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			page, err := r.Recall(turn.MemoryQuery{Scope: "global", Category: "work"})
+			if err != nil {
+				t.Error(err)
+			}
+			refs := map[string]string{}
+			for _, item := range page.Items {
+				opened, err := r.Recall(turn.MemoryQuery{Ref: item.Ref})
+				if err != nil || len(opened.Items) != 1 {
+					t.Error("cannot open note", opened, err)
+					continue
+				}
+				refs[opened.Items[0].Body] = item.Ref
+				read = append(read, opened.Items[0].Body)
+			}
+			return turn.Answer{Final: "Noted.", Proposals: propose(refs)}, nil
+		}, nil)
+		var state string
+		if err := db.QueryRow(ctx, "SELECT state FROM chat_entries WHERE message_id=$1", j.id).Scan(&state); err != nil || state != "completed" {
+			t.Fatal("turn", state, err)
+		}
+		return read
+	}
+	nothing := func(map[string]string) []agenttools.Proposal { return nil }
+
+	const zurich, bern, basel = "I work from the Zurich office.", "I work from the Bern office.", "I work from the Basel office this week."
+	save(MemoryChange{Action: "add", ID: newID(), Body: zurich, Category: "work"})
+	save(MemoryChange{Action: "add", ID: newID(), Body: "I commute by train to Zurich.", Category: "travel", origin: "inferred", sources: []string{notes()[zurich].Ref}})
+	before := floor()
+	say("I changed jobs and work from the Bern office now. Please remember that.", func(refs map[string]string) []agenttools.Proposal {
+		return []agenttools.Proposal{{Tool: "save_memory", Section: "about", Detail: bern, Target: refs[zurich]}}
+	})
+	all := notes()
+	if n := all[bern]; n.Origin != "assistant" || n.Category != "work" || n.Disputed || n.Expires != nil {
+		t.Fatal("replacement is not active in the same section", n)
+	}
+	for _, body := range []string{zurich, "I commute by train to Zurich."} {
+		if n := all[body]; !n.Disputed || n.Expires == nil || time.Until(*n.Expires) < 29*24*time.Hour {
+			t.Fatal("outdated note is still used or already gone", n)
+		}
+	}
+	if floor() != before {
+		t.Fatal("a changed fact dropped the conversation")
+	}
+	if read := say("Where do I work?", nothing); len(read) != 1 || read[0] != bern {
+		t.Fatal("recall after the change", read)
+	}
+	// Removing the paused note must not take its replacement with it.
+	save(MemoryChange{Action: "forget", ID: all[zurich].ID})
+	if all = notes(); all[bern].Ref == "" || all[zurich].Ref != "" {
+		t.Fatal("replacement depends on the outdated note", all)
+	}
+
+	last := time.Now().In(zone).AddDate(0, 0, 3)
+	say("I'm in the Basel office for three more days. Please remember that.", func(map[string]string) []agenttools.Proposal {
+		return []agenttools.Proposal{{Tool: "save_memory", Section: "work", Detail: basel, At: last.Format(time.DateOnly)}}
+	})
+	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, zone)
+	if n := notes()[basel]; n.Expires == nil || !n.Expires.Equal(end) || n.Disputed || notes()[bern].Disputed {
+		t.Fatal("temporary fact", n, end)
+	}
+	before = floor()
+	if _, err := db.Exec(ctx, "UPDATE memory_records SET expires_at=now()-interval '1 second' WHERE ref=$1", notes()[basel].Ref); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.expireMemory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if floor() != before {
+		t.Fatal("an ended fact dropped the conversation")
+	}
+	if read := say("And today?", nothing); strings.Join(read, "") != bern {
+		t.Fatal("recall after the end date", read)
+	}
+}

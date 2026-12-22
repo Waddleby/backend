@@ -257,7 +257,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		return ErrMemoryFull
 	}
 	if c.Action != "add" {
-		if err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head); err != nil {
+		if err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head, true); err != nil {
 			return err
 		}
 	}
@@ -311,6 +311,48 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	}
 	*m = *saved
 	return nil
+}
+
+// The owner stated that an opened note is no longer true. Stop using it and
+// anything derived from it, but keep it for a month so a mistake is easy to
+// undo. The new note stands on the owner's message, never on the old text.
+func (m *MemorySnapshot) replaceNote(ctx context.Context, tx pgx.Tx, p agenttools.Proposal, r *Request) (agenttools.Proposal, error) {
+	at := slices.Index(r.memorySources, p.Target)
+	old := slices.IndexFunc(m.Notes, func(n Note) bool { return n.Ref == p.Target })
+	if at < 0 || old < 0 || m.Notes[old].Disputed {
+		return p, ErrWorkChanged
+	}
+	r.memorySources = slices.Delete(slices.Clone(r.memorySources), at, at+1)
+	// Refiling an active fact as a profile suggestion would leave nothing
+	// active. Keep its section and area.
+	if agenttools.ProfileSection(p.Section) && !agenttools.ProfileSection(m.Notes[old].Category) {
+		p.Section = m.Notes[old].Category
+	}
+	if p.Area == "" {
+		p.Area = m.Notes[old].Area
+	}
+	rows, err := tx.Query(ctx, `WITH RECURSIVE affected(ref) AS (
+        SELECT $1::uuid UNION SELECT n.ref FROM memory_records n JOIN affected a ON n.sources @> ARRAY[a.ref]
+    ), held AS (UPDATE memory_records SET disputed=true,expires_at=least(coalesce(expires_at,'infinity'),now()+interval '30 days')
+        WHERE NOT disputed AND ref IN(SELECT ref FROM affected) RETURNING book)
+    SELECT DISTINCT book::text,(SELECT head FROM sync_clock) FROM held WHERE book<>$2`, p.Target, m.Book)
+	if err != nil {
+		return p, err
+	}
+	type target struct {
+		Book string
+		Head int64
+	}
+	books, err := pgx.CollectRows(rows, pgx.RowToStructByPos[target])
+	if err != nil {
+		return p, err
+	}
+	for _, b := range books {
+		if err := markMemoryChange(ctx, tx, b.Book, b.Head, false); err != nil {
+			return p, err
+		}
+	}
+	return p, revokeStaleJobs(ctx, tx)
 }
 
 func (s *Store) ChangeMemory(ctx context.Context, data []byte) (Page, error) {

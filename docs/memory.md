@@ -28,6 +28,18 @@ Pip chooses the section in the save_memory call. The subject is the choice being
 
 A topic save stays local unless the agent requests global scope. For a standing preference, the server checks the full current owner statement, including qualifications, against a conservative first-person preference filter. For a mixed answer, Pip can record the one-off decision under Project and propose the complete lasting clauses separately in Global under Core. A partial quote cannot become an active global subject preference. The automatic save still requires the whole statement. Numbers, prices and times stay out of the suggested excerpt. For a personal fact such as a home city, only a verbatim excerpt may enter Global as a suggestion for review. Suggestions stay out of recall until the owner confirms them. The app records the source topic. File contents, poll choices, assistant questions, private turns and earlier conversation text cannot authorize a global save. For explicit control use the global command above or edit Memory.
 
+## When facts change
+
+When the owner asks Pip to remember something, the fact can end, replace an older one or add to what is already saved.
+
+- **A fact ends.** Pip saves “I’m in the Basel office until 29 March” with that last local date. The note expires at the end of that day and the usual fact applies again. The date can be up to a year ahead.
+- **A fact is replaced.** For “I work from Bern now”, Pip saves the new fact and pauses the outdated note, along with anything derived from it. Pip must open the outdated note in the same reply and can only replace notes in the current conversation’s notebook. The new fact stays in the section of the note it replaces, so it is active immediately. A paused note shows **Needs review** in Memory. The owner can confirm it to bring it back. Otherwise the server removes it after 30 days.
+- **A fact is added.** “I also work from Basel on Fridays” fits with what is already saved, so Pip pauses nothing.
+
+When a fact ends or is replaced, Pip still sees earlier messages in the conversation. After the owner edits or forgets a note, those messages stay in the chat but Pip no longer receives them. A note with an end date takes priority over a lasting one until then. Between two conflicting notes the later one applies.
+
+If the worker cannot accept a note, for example because its date has passed, Pip gets one chance to correct it. The worker saves nothing from the rejected attempt.
+
 ## What the model receives
 
 Ordinary prompts contain bounded recent conversation and workspace context. The worker includes a bounded profile in the workspace, selected from owner-confirmed notes. The current topic takes precedence over global style. The maximum is eight complete entries and 3,072 UTF-8 bytes of note text. The assistant role and voice come first, followed by other eligible notes. Global role, voice and conventions may follow the owner across topics. Background and core notes load automatically only in their own conversation. Lookup remains available separately within the usual scope. Area, sequence, expiration and dispute checks apply.

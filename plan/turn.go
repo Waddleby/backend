@@ -225,6 +225,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 	if !r.Interactive || r.Research || r.Private || r.File != nil || r.Connector {
 		updates = nil
 	}
+	corrected := false
 	for round := 1; round <= 14; round++ {
 		if ctx.Err() != nil {
 			return ans, ctx.Err()
@@ -389,6 +390,11 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 						owner = r.History[len(r.History)-1].Body
 					}
 					final, err = closeTurn(s, ext.Trace, owner, it.Name, it.Arguments, round)
+					if note, ok := errors.AsType[rejectedNote](err); ok && !corrected {
+						corrected, err = true, nil
+						input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": string(note) + " Nothing was saved. Finish again with a corrected call or a plain reply."})
+						continue
+					}
 				}
 				return ans, err
 			}

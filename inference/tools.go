@@ -103,6 +103,7 @@ type toolScope struct {
 		Zone     string `json:"zone"`
 	} `json:"schedules"`
 	Learning bool         `json:"learningEnabled"`
+	Timezone string       `json:"timezone"`
 	Current  string       `json:"currentTopic"`
 	Task     string       `json:"executingTask"`
 	Topics   []workTarget `json:"topics"`
@@ -286,6 +287,14 @@ func (s *session) now() time.Time {
 		return s.asOf
 	}
 	return time.Now()
+}
+
+func (s *session) localNow() time.Time {
+	zone, err := time.LoadLocation(s.scope.Timezone)
+	if err != nil {
+		zone = time.UTC
+	}
+	return s.now().In(zone)
 }
 
 // Reject unresolved and cyclic plans while the model can still correct
@@ -841,6 +850,14 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 	case "save_memory":
 		if err != nil || !s.scope.allows(p.Tool) {
 			return s.toolResult(f, false, "Use an available memory section and a short fact.")
+		}
+		if p.At != "" {
+			if _, ok := agenttools.NoteExpiry(p.At, s.localNow()); !ok || p.Scope == "global" {
+				return s.toolResult(f, false, "Use the last date this holds, within a year. Omit it for a lasting fact or a global preference.")
+			}
+		}
+		if p.Target != "" && !s.openedHere[p.Target] {
+			return s.toolResult(f, false, "Find the outdated note in this conversation's notebook and open it with memory_read. Then pass its exact ref, or omit target.")
 		}
 
 		if p.Section == "identity" && s.scope.Current != "Main Chat" && p.Scope != "global" {

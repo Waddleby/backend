@@ -63,6 +63,7 @@ type session struct {
 	difficult, private, preparation bool
 	memory                          *turn.MemoryScope
 	opened                          map[string]bool
+	openedHere                      map[string]bool
 	recall                          turn.Recall
 	home, google, worker, records   turn.Lookup
 	stage                           turn.ConnectorStage

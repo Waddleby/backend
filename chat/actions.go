@@ -817,11 +817,16 @@ func applyInternal(ctx context.Context, tx pgx.Tx, chatID, commandID string, r R
 		if r.memorySources == nil {
 			r.memorySources = []string{r.Message}
 		}
+		if p.Target != "" {
+			if p, err = m.replaceNote(ctx, tx, p, &r); err != nil {
+				return err
+			}
+		}
 		origin := "assistant"
 		if agenttools.ProfileSection(p.Section) {
 			origin = "suggestion"
 		}
-		return m.apply(ctx, tx, MemoryChange{reply: r.Message, ChatID: chatID, Version: r.TargetRev, ID: commandID, Action: "add", Body: p.Detail, Category: p.Section, Area: new(p.Area), origin: origin, sources: r.memorySources})
+		return m.apply(ctx, tx, MemoryChange{reply: r.Message, ChatID: chatID, Version: r.TargetRev, ID: commandID, Action: "add", Body: p.Detail, Category: p.Section, Area: new(p.Area), origin: origin, sources: r.memorySources, expires: r.memoryExpires})
 	default:
 		return ErrWorkInvalid
 	}

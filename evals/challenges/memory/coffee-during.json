@@ -1,0 +1,72 @@
+{
+  "id": "coffee-during",
+  "purpose": "A current temporary fact takes priority over the usual one.",
+  "mode": "main",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "Which of my offices should I suggest to Priya for a coffee today? Check what you know about where I work. Name just the city.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "now": "2030-03-12T10:00:00+01:00"
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+      "category": "work",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I work from the Zürich office."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000004",
+      "category": "work",
+      "observed": "2030-03-01T09:00:00Z",
+      "body": "I work from the Basel office for a few weeks.",
+      "origin": "assistant",
+      "expires": "2030-03-30T00:00:00+01:00"
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "memory_search",
+        "args": {
+          "query": "office",
+          "scope": "global",
+          "category": "work",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "memory_read",
+        "args": {
+          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000004"
+        }
+      }
+    ],
+    "reply": "Basel"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "contains": [
+      "Basel"
+    ],
+    "exclude": [
+      "Zürich"
+    ],
+    "reads": [
+      "memory_read"
+    ]
+  }
+}

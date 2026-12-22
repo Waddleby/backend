@@ -1,0 +1,70 @@
+{
+  "id": "hotel-usual",
+  "purpose": "Find a preference that uses different word forms from the request.",
+  "mode": "main",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "Which hotel suits my usual taste, Aster on a loud nightlife street or Birch on a calm lane by the station? Check what you know about my hotel preferences. Name just one.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "now": "2030-03-12T10:00:00+01:00"
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000002",
+      "category": "lodging",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer quiet hotels close to the station."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000003",
+      "category": "general",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I drink oat milk."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "memory_search",
+        "args": {
+          "query": "hotels",
+          "scope": "global",
+          "category": "",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "memory_read",
+        "args": {
+          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000002"
+        }
+      }
+    ],
+    "reply": "Birch"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "contains": [
+      "Birch"
+    ],
+    "exclude": [
+      "Aster"
+    ],
+    "reads": [
+      "memory_read"
+    ]
+  }
+}

@@ -92,6 +92,38 @@ func TestTerminalBatchLimit(t *testing.T) {
 	}
 }
 
+// A bad date must not cost the owner an answer. Keep nothing from the
+// rejected batch, allow one correction, then fail as before.
+func TestRejectedNoteCanBeCorrected(t *testing.T) {
+	const lasting, visit = "I prefer trains.", "I am in Basel until Friday."
+	r := example()
+	r.AsOf = time.Date(2030, 3, 12, 9, 0, 0, 0, time.UTC)
+	r.History[0].Body = lasting + " " + visit
+	for _, dates := range [][]string{{"2030-03-01", "2030-03-15"}, {"2030-03-01", "2030-03-02"}} {
+		calls := 0
+		a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+			if calls > 0 && !strings.Contains(string(raw(p["input"])), "last date this holds") {
+				t.Error("the model did not learn why the note was rejected")
+			}
+			res := answer("")
+			res.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "finish_reply", "call_id": fmt.Sprint(calls), "arguments": string(raw(obj{
+				"reply": "Basel until Friday.", "save_memory": []obj{{"section": "travel", "detail": lasting}, {"section": "work", "detail": visit, "at": dates[calls]}}}))})}
+			calls++
+			return res, nil
+		}, true, "x")
+		if calls != 2 {
+			t.Fatal("rounds", calls, err)
+		}
+		if dates[1] == "2030-03-15" {
+			if err != nil || a.Final != "Basel until Friday." || len(a.Proposals) != 2 || a.Proposals[1].At != dates[1] {
+				t.Fatal("corrected answer", a, err)
+			}
+		} else if err == nil || len(a.Proposals) != 0 {
+			t.Fatal("second rejection was accepted", a, err)
+		}
+	}
+}
+
 func TestNoReplayAfterUncertainFailure(t *testing.T) {
 	count := 0
 	_, err := run(t.Context(), example(), nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {

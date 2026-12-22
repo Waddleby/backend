@@ -159,6 +159,12 @@ func (s *session) recallMemory(f frame, name string, raw []byte) error {
 			s.opened = map[string]bool{}
 		}
 		s.opened[page.Items[0].Ref] = true
+		if s.scope.Current == "Main Chat" || page.Items[0].Scope == "topic" {
+			if s.openedHere == nil {
+				s.openedHere = map[string]bool{}
+			}
+			s.openedHere[page.Items[0].Ref] = true
+		}
 	}
 	data, err := json.Marshal(page)
 	if err != nil || len(data) > 16<<10 {
