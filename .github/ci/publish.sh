@@ -5,26 +5,21 @@ if [[ $GITHUB_REF == refs/heads/main ]]; then
   [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_PROTECTED == true && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
   export VERSION="sha-$GITHUB_SHA"
   # main-binaries.sh compiled these with a warm cache. Releases compile in Docker from scratch.
-  source=(--set "*.contexts.binaries=bin/image")
+  source=(--push --set "*.contexts.binaries=bin/image")
 else
   # The release job has already checked the tag signature and target.
   [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/tags/$VERSION" && $APPROVED_COMMIT == "$GITHUB_SHA" ]]
-  source=()
-  # An interrupted release may have pushed images already. Never replace them.
-  for image in backend agent; do
-    if found=$(docker buildx imagetools inspect "ghcr.io/waddleby/$image:${VERSION#v}" 2>&1); then
-      echo "::error::$image ${VERSION#v} is already published. Release a new version."
-      exit 1
-    elif [[ $found != *"not found"* ]]; then
-      echo "::error::Cannot check $image ${VERSION#v}: $found"
-      exit 1
-    fi
+  # Push by digest. promote-images.sh adds the version tag after signing, so an
+  # interrupted release leaves nothing under that version and can run again.
+  source=(--set '*.tags=')
+  for target in chat:backend agent:agent; do
+    source+=(--set "${target%:*}.output=type=image,name=ghcr.io/waddleby/${target#*:},push-by-digest=true,push=true")
   done
 fi
 BUILD_DATE=$(git show -s --format=%cI HEAD)
 export BUILD_DATE
 meta="$RUNNER_TEMP/images.json"
-docker buildx bake -f deploy/release.hcl --metadata-file "$meta" --sbom=true --provenance=mode=max --push "${source[@]}"
+docker buildx bake -f deploy/release.hcl --metadata-file "$meta" --sbom=true --provenance=mode=max "${source[@]}"
 chat=$(jq -er '.chat["containerimage.digest"]' "$meta")
 agent=$(jq -er '.agent["containerimage.digest"]' "$meta")
 printf 'chat=%s\nagent=%s\n' "$chat" "$agent" >> "$GITHUB_OUTPUT"
@@ -45,7 +40,12 @@ jq -es --arg version "$(jq -er '.version' contracts/codex.lock.json)" '
 ' release/agent-linux-*.spdx.json >/dev/null
 (cd release && sha256sum ./*.spdx.json >> SHA256SUMS && sha256sum --check SHA256SUMS)
 
-helm push "release/waddleby-${VERSION#v}.tgz" oci://ghcr.io/waddleby/charts 2>&1 | tee "$RUNNER_TEMP/chart.log"
+# GHCR can briefly report a manifest it has just accepted as missing.
+for attempt in 1 2 3; do
+  if helm push "release/waddleby-${VERSION#v}.tgz" oci://ghcr.io/waddleby/charts 2>&1 | tee "$RUNNER_TEMP/chart.log"; then break; fi
+  [[ $attempt != 3 ]] || exit 1
+  sleep "${RETRY_DELAY:-10}"
+done
 chart=$(awk '/^Digest: / { print $2 }' "$RUNNER_TEMP/chart.log")
 [[ $chart =~ ^sha256:[a-f0-9]{64}$ ]]
 helm pull oci://ghcr.io/waddleby/charts/waddleby --version "${VERSION#v}" \

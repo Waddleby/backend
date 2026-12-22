@@ -87,13 +87,24 @@ cat >docker <<'EOF'
 set -eu
 case "$1 $2 ${3:-}" in
     'buildx bake -f')
-        [[ $VERSION == "sha-$GITHUB_SHA" && $6 == "$RUNNER_TEMP/images.json" && $* == *contexts.binaries=bin/image ]]
+        [[ $6 == "$RUNNER_TEMP/images.json" ]]
+        if [[ $VERSION == "sha-$GITHUB_SHA" ]]; then
+            [[ $* == *'--push --set *.contexts.binaries=bin/image' ]]
+        else
+            # A release has no tag until it is signed, and never uses cached binaries.
+            [[ $* == *'--set *.tags= '* && $* == *name=ghcr.io/waddleby/backend,push-by-digest=true,push=true* &&
+               $* == *name=ghcr.io/waddleby/agent,push-by-digest=true,push=true && $* != *contexts* && $* != *--push* ]]
+        fi
         printf '{"chat":{"containerimage.digest":"%s"},"agent":{"containerimage.digest":"%s"}}\n' \
             "$CHAT_DIGEST" "$AGENT_DIGEST" > "$6" ;;
     'buildx imagetools create')
         [[ $4 == --tag ]]
         echo "$5 $6" >> promoted ;;
     'buildx imagetools inspect')
+        if [[ $6 == *SBOM* ]]; then
+            echo '{"spdxVersion":"SPDX-2.3","packages":[{"name":"@openai/codex","versionInfo":"1.0.0-linux-x64"}]}'
+            exit
+        fi
         [[ $4 == ghcr.io/waddleby/backend:* ]] && digest=$CHAT_DIGEST || digest=$AGENT_DIGEST
         printf '{"digest":"%s"}\n' "${ACTUAL_DIGEST:-$digest}" ;;
     *) exit 1 ;;
@@ -106,10 +117,39 @@ grep -Fxq "chat=$CHAT_DIGEST" output
 grep -Fxq "agent=$AGENT_DIGEST" output
 GITHUB_REF_PROTECTED=false reject bash "$ci/publish.sh"
 GITHUB_EVENT_NAME=workflow_dispatch reject bash "$ci/publish.sh"
-if VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 GITHUB_EVENT_NAME=workflow_dispatch bash "$ci/publish.sh" > republish; then exit 1; fi
-grep -Fq 'backend 2.0.0 is already published' republish
 
-promote() { bash "$ci/promote-images.sh"; }
+# Run a release whose first chart upload is lost by the registry.
+cat >python <<'EOF'
+#!/usr/bin/env bash
+mkdir release
+echo bundle > "release/waddleby-$2.tar.gz"
+echo chart > "release/waddleby-${2#v}.tgz"
+(cd release && sha256sum ./* > SHA256SUMS)
+EOF
+cat >helm <<'EOF'
+#!/usr/bin/env bash
+echo "$1" >> helm-calls
+if [[ $1 == push && $(grep -c push helm-calls) -lt ${HELM_WORKS_ON:-2} ]]; then
+    echo 'Error: failed to perform "Tag" on destination: not found' >&2
+    exit 1
+fi
+if [[ $1 == pull ]]; then cp release/waddleby-2.0.0.tgz "$RUNNER_TEMP/"; fi
+echo "Digest: sha256:$(printf '%064d' 3)"
+EOF
+chmod +x python helm
+mkdir contracts
+echo '{"version":"1.0.0"}' > contracts/codex.lock.json
+release() {
+    rm -rf release helm-calls
+    VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 GITHUB_EVENT_NAME=workflow_dispatch RETRY_DELAY=0 bash "$ci/publish.sh" > /dev/null 2>&1
+}
+release
+grep -Fxq "chart=sha256:$(printf '%064d' 3)" output
+[[ $(paste -sd' ' helm-calls) == 'push push pull' ]]
+if HELM_WORKS_ON=9 release; then exit 1; fi
+[[ $(grep -c push helm-calls) == 3 ]]
+
+promote() { bash "$ci/promote-images.sh" "$@"; }
 expect_pair() {
     printf 'ghcr.io/waddleby/backend:%s ghcr.io/waddleby/backend@%s\nghcr.io/waddleby/agent:%s ghcr.io/waddleby/agent@%s\n' \
         "$1" "$CHAT_DIGEST" "$1" "$AGENT_DIGEST" | cmp - promoted
@@ -125,6 +165,8 @@ VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 reject promote
 VERSION=v1.11.0-beta.1 GITHUB_REF=refs/tags/v1.11.0-beta.1 promote
 VERSION=v1.9.0 GITHUB_REF=refs/tags/v1.9.0 promote
 [[ ! -s promoted ]]
+VERSION=v1.11.0-beta.1 GITHUB_REF=refs/tags/v1.11.0-beta.1 promote version
+expect_pair 1.11.0-beta.1
 export VERSION=v1.10.0 GITHUB_REF=refs/tags/v1.10.0
 promote
 expect_pair latest
