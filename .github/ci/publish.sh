@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export COMMIT="$GITHUB_SHA"
+if [[ $GITHUB_REF == refs/heads/main ]]; then
+  [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_PROTECTED == true && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
+  export VERSION="sha-$GITHUB_SHA"
+else
+  # The release job has already checked the tag signature and target.
+  [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/tags/$VERSION" && $APPROVED_COMMIT == "$GITHUB_SHA" ]]
+fi
 BUILD_DATE=$(git show -s --format=%cI HEAD)
 export BUILD_DATE
 meta="$RUNNER_TEMP/images.json"
 docker buildx bake -f deploy/release.hcl --metadata-file "$meta" --sbom=true --provenance=mode=max --push
 chat=$(jq -er '.chat["containerimage.digest"]' "$meta")
 agent=$(jq -er '.agent["containerimage.digest"]' "$meta")
+printf 'chat=%s\nagent=%s\n' "$chat" "$agent" >> "$GITHUB_OUTPUT"
+if [[ $GITHUB_REF == refs/heads/main ]]; then exit 0; fi
+
 python deploy/package.py "$VERSION" "$chat" "$agent" release
 
 # Read from the immutable index, even if someone moves a registry tag mid-run.
@@ -29,7 +39,7 @@ helm pull oci://ghcr.io/waddleby/charts/waddleby --version "${VERSION#v}" \
   --destination "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/pull.log"
 [[ $chart == "$(awk '/^Digest: / { print $2 }' "$RUNNER_TEMP/pull.log")" ]]
 cmp "release/waddleby-${VERSION#v}.tgz" "$RUNNER_TEMP/waddleby-${VERSION#v}.tgz"
-printf 'chat=%s\nagent=%s\nchart=%s\n' "$chat" "$agent" "$chart" >> "$GITHUB_OUTPUT"
+printf 'chart=%s\n' "$chart" >> "$GITHUB_OUTPUT"
 
 cat > "$RUNNER_TEMP/notes.md" <<NOTES
 [Installation, verification and rollback](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/deploy/releases.md)
