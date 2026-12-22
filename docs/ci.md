@@ -26,7 +26,7 @@ The **Publish backend** workflow builds the Linux AMD64 and ARM64 indexes for `g
 | --- | --- |
 | `sha-<40-character commit SHA>` | A protected main push passes through the configured merge queue. |
 | `main` | Both commit images are signed and the commit is still the head of main. |
-| `<version>`, for example `0.1.0-beta.3` | An approved, signed version is published. It matches the chart version, including numbered alpha, beta and release candidate versions. |
+| `<version>`, for example `0.1.0-beta.4` | An approved, signed version is published. It matches the chart version, including numbered alpha, beta and release candidate versions. |
 | `latest` | The highest stable semantic version is released. It stays absent until the first stable release. |
 
 Main images copy in binaries that the runner cross-compiled with a cache only main can write. Release images compile from scratch inside Docker. Both run [deploy/build.sh](../deploy/build.sh), which gives the same files for the same commit and stamps. Files carry fixed timestamps, so an unchanged Codex CLI keeps its layer digest and hosts do not download it again. Release images are pushed by digest and receive the version tag after signing.
