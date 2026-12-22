@@ -34,11 +34,12 @@ type Remote struct {
 func (r *Remote) Close() { _ = r.session.Close() }
 
 // One origin per session. No redirects, server-initiated reads or unbounded catalogs.
-// A remote hint alone never grants unattended execution.
-func Connect(ctx context.Context, endpoint, token string, allowed []string) (*Remote, error) {
+// A remote hint alone never grants unattended execution. The optional header
+// carries provider settings, never credentials.
+func Connect(ctx context.Context, endpoint, token string, allowed []string, header http.Header) (*Remote, error) {
 	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
 	defer stop()
-	transport := &trackedTransport{auth: auth(token)}
+	transport := &trackedTransport{auth: auth(token), header: header}
 	hc := &http.Client{Timeout: 14 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	client := mcp.NewClient(&mcp.Implementation{Name: "Waddleby", Version: "v1"}, &mcp.ClientOptions{MultiRoundTrip: &mcp.MultiRoundTripOptions{Disabled: true}})
 	s, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: endpoint, HTTPClient: hc, DisableStandaloneSSE: true}, nil)

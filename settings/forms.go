@@ -59,7 +59,7 @@ func Definition(id string) connector.Form {
 			f.Symbol = map[string]string{"github": "chevron.left.forwardslash.chevron.right", "linear": "checklist"}[id]
 			f.Name = map[string]string{"github": "GitHub", "linear": "Linear"}[id]
 			f.Description = "Official " + f.Name + " MCP server"
-			f.Fields = append(f.Fields, connector.Field{Key: "token", Type: "secret", Required: true, Label: map[string]string{"github": "Personal access token", "linear": "API key"}[id]}, connector.Field{Key: "write", Type: "toggle", Label: "Connect to the read/write endpoint", Hint: "Changes always require separate approval."})
+			f.Fields = append(f.Fields, connector.Field{Key: "token", Type: "secret", Required: true, Label: map[string]string{"github": "Personal access token", "linear": "API key"}[id], Hint: map[string]string{"github": "Automatic checks need a classic token with the notifications scope."}[id]}, connector.Field{Key: "write", Type: "toggle", Label: "Connect to the read/write endpoint", Hint: "Changes always require separate approval."})
 		case "homeassistant":
 			f.Symbol = "house"
 			f.Name, f.Description = "Home Assistant", "Enable the official MCP Server integration in Home Assistant first."
