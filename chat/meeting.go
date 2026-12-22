@@ -14,10 +14,14 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
+// Match the direct connector and every account slot added through the gateway.
+const googleAccounts = `'^google(_[0-9a-f]{16})?$'`
+
 type meetingPlan struct {
 	appointment
 	source        connector.Resource
 	account, slot string
+	area          string
 	overlap       bool
 	support       []briefSource
 }
@@ -46,11 +50,12 @@ func meetings(account string, resources []connector.Resource, now time.Time) []m
 		// Identity is the provider occurrence plus its actual start. Edits do
 		// not cause duplicate reminders, but an actual move gets a new slot.
 		a.invited = true
+		// The same invitation in two connected calendars is one meeting.
 		invite := r.Meeting.Event
 		if invite == "" {
-			invite = r.ID
+			invite = account + "\x00" + r.ID
 		}
-		p := meetingPlan{appointment: a, source: r, account: account, slot: fingerprint(account + "\x00" + invite + "\x00" + a.start.UTC().Format(time.RFC3339))}
+		p := meetingPlan{appointment: a, source: r, account: account, slot: fingerprint(invite + "\x00" + a.start.UTC().Format(time.RFC3339))}
 		plans = append(plans, p)
 	}
 	if len(plans) == 0 {
@@ -135,16 +140,43 @@ func (s *Store) eligibleMeetings(ctx context.Context, tx pgx.Tx, now time.Time) 
 	if s.schedule.connectorLimit == 0 {
 		return "", nil, nil
 	}
-	var account, main string
-	var inventory []connector.Resource
-	err := tx.QueryRow(ctx, `SELECT a.account,t.id::text,coalesce((SELECT jsonb_agg(r.observation ORDER BY r.resource)
-             FROM investigation_resources r WHERE r.source='google' AND r.account=a.account AND r.fresh AND r.enabled AND ($1 OR r.resource LIKE 'calendar:%')),'[]')
-             FROM connector_accounts a,topics t,chat_automation x WHERE a.id='google' AND t.is_chat AND NOT x.paused AND x.initiative<>'Quiet'`, s.triage.Investigations != "off").Scan(&account, &main, &inventory)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	var main string
+	var digests []string
+	err := tx.QueryRow(ctx, `SELECT t.id::text,ARRAY(SELECT area FROM brief_plans WHERE topic_id=t.id AND trigger_kind='meeting' AND next_at IS NOT NULL)
+             FROM topics t,chat_automation x WHERE t.is_chat AND NOT x.paused AND x.initiative<>'Quiet'`).Scan(&main, &digests)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, nil
+	}
+	if err != nil {
 		return "", nil, err
 	}
-	plans := meetings(account, inventory, now)
-	return main, plans, nil
+	// Keep each account's mail and files with its own meetings.
+	rows, err := tx.Query(ctx, `SELECT a.account,CASE WHEN a.account LIKE 'mcp:%' THEN mcp_area(a.id||'.calendar',a.account) WHEN a.id='google' THEN '' ELSE coalesce(a.owner_context->>'area','') END,jsonb_agg(r.observation ORDER BY r.resource)
+             FROM connector_accounts a JOIN investigation_resources r ON r.source=a.id AND r.account=a.account
+             WHERE a.id ~ `+googleAccounts+` AND r.fresh AND r.enabled AND ($1 OR r.resource LIKE 'calendar:%')
+             GROUP BY a.id ORDER BY a.id`, s.triage.Investigations != "off")
+	if err != nil {
+		return "", nil, err
+	}
+	defer rows.Close()
+	var plans []meetingPlan
+	for rows.Next() {
+		var account, area string
+		var inventory []connector.Resource
+		if err := rows.Scan(&account, &area, &inventory); err != nil {
+			return "", nil, err
+		}
+		// The owner's own meeting digest replaces this automatic brief.
+		if slices.Contains(digests, "") || area != "" && slices.Contains(digests, area) {
+			continue
+		}
+		for _, p := range meetings(account, inventory, now) {
+			p.area = area
+			plans = append(plans, p)
+		}
+	}
+	slices.SortStableFunc(plans, func(a, b meetingPlan) int { return a.start.Compare(b.start) })
+	return main, plans, rows.Err()
 }
 
 func (p meetingPlan) briefKey(loc *time.Location, key string) (string, string) {
@@ -295,7 +327,10 @@ func (s *Store) prepareMeeting(ctx context.Context, tx pgx.Tx, main string, now 
 	if err != nil {
 		return false, err
 	}
-	area := calendarArea(links, p.source.ID, p.title)
+	area := p.area
+	if area == "" {
+		area = calendarArea(links, p.source.ID, p.title)
+	}
 	open, err := attentionAllowed(ctx, tx, main, area, now, true)
 	if err != nil || !open {
 		return changed, err

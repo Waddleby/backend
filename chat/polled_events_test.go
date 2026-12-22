@@ -204,3 +204,135 @@ func TestPolledEventsDatabase(t *testing.T) {
 		expect(j.id, "silent", "unverified")
 	})
 }
+
+// The same invitation can appear in two connected calendars. Prepare it once,
+// with evidence from its own account, and stop when the invitation is gone.
+func TestPolledMeetingsDatabase(t *testing.T) {
+	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
+		t.Skip("deploy/chat-test.sh")
+	}
+	ctx, db := disposableChat(t)
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE chat_automation SET paused=false,initiative='Balanced'")
+	now := time.Now().UTC().Truncate(time.Second)
+	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, DailyUpdates: 8, connectorLimit: 8}, nil)
+	s.Metrics = telemetry.New("worker", io.Discard)
+	s.triage.Investigations = "sources"
+
+	const work, home = "google_0123456789abcdef", "google_fedcba9876543210"
+	account := func(id, service, tool string) turn.ToolAccount {
+		return turn.ToolAccount{ID: id + "." + service, Principal: "owner-" + id, Revision: "r1", Name: "Calendar", Service: service, Read: []string{tool}, Poll: true}
+	}
+	sources := []turn.ToolAccount{account(work, "calendar", "list_events"), account(work, "gmail", "search_threads"), account(home, "calendar", "list_events"), account(home, "gmail", "search_threads")}
+	exec("INSERT INTO mcp_area_choices(route,principal,area) VALUES($1,$2,'work')", sources[0].ID, "mcp:"+sources[0].Principal)
+	exec(`UPDATE attention_settings SET areas=areas||'{"work":{"mode":"anytime"}}'`)
+	start := now.Add(59 * time.Minute)
+	invited := true
+	s.Gateway = func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
+		switch {
+		case q.Action == "list_mcp_tools":
+			raw, err := json.Marshal(sources)
+			return string(raw), err
+		case strings.HasSuffix(q.Account, ".gmail"):
+			subject := "Harbour timetable revision"
+			if strings.HasPrefix(q.Account, home) {
+				subject = "Private dentist reminder"
+			}
+			return fmt.Sprintf(`{"cursor":{"historyId":"1"},"messages":[{"id":%q,"thread":"t","from":"desk@example.org","subject":%q}]}`, q.Account[7:12], subject), nil
+		case !invited:
+			return `{"events":[]}`, nil
+		}
+		return fmt.Sprintf(`{"events":[{"id":"shared-invite","summary":"Harbour timetable","start":{"dateTime":%q},"end":{"dateTime":%q},"attendees":[{"self":true},{"responseStatus":"accepted"}],"conferenceData":{"conferenceId":"abc-defg-hij","conferenceSolution":{"key":{"type":"hangoutsMeet"}}}}]}`,
+			start.Format(time.RFC3339), start.Add(time.Hour).Format(time.RFC3339)), nil
+	}
+	poll := func() {
+		t.Helper()
+		if err := s.pollOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan := func(at time.Time) {
+		t.Helper()
+		if err := s.planMeetings(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(query string, want int) {
+		t.Helper()
+		var n int
+		if err := db.QueryRow(ctx, query).Scan(&n); err != nil || n != want {
+			t.Fatalf("got %d, want %d for %s (%v)", n, want, query, err)
+		}
+	}
+	joins := func() int {
+		t.Helper()
+		p, err := s.History(ctx, Window{Forward: true, Limit: 10, Workspace: true})
+		if err != nil || p.Workspace == nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, h := range p.Workspace.Highlights {
+			if h.Kind == "meeting" && h.Join == "https://meet.google.com/abc-defg-hij" {
+				n++
+			}
+		}
+		return n
+	}
+	poll()
+	plan(now)
+	count("SELECT count(*) FROM agent_jobs WHERE kind='preparation' AND state='queued'", 1)
+	var inputs string
+	if err := db.QueryRow(ctx, "SELECT inputs::text FROM agent_jobs WHERE kind='preparation'").Scan(&inputs); err != nil || !strings.Contains(inputs, "Harbour timetable revision") || strings.Contains(inputs, "dentist") || strings.Contains(inputs, "@") {
+		t.Fatal("preparation mixes accounts or lacks evidence", inputs, err)
+	}
+
+	digest := newID()
+	exec(`INSERT INTO brief_plans(id,topic_id,title,at_local,days,sections,tomorrow,next_at,trigger_kind)
+ SELECT $1,id,'My meetings','08:00','{mon}','{calendar}',false,now()+interval '1 hour','meeting' FROM topics WHERE is_chat`, digest)
+	plan(start.Add(-9 * time.Minute))
+	count("SELECT count(*) FROM meeting_notices", 0)
+	exec("UPDATE brief_plans SET next_at=NULL WHERE id=$1", digest)
+
+	plan(start.Add(-9 * time.Minute))
+	plan(start.Add(-8 * time.Minute))
+	count("SELECT count(*) FROM meeting_notices", 1)
+	count("SELECT count(*) FROM chat_briefs WHERE content->>'area'='work'", 1)
+	if n := joins(); n != 1 {
+		t.Fatal("join action", n)
+	}
+	now = now.Add(20 * time.Minute)
+	invited = false
+	poll()
+	if n := joins(); n != 0 {
+		t.Fatal("withdrawn invitation still offers a join action", n)
+	}
+
+	// Mail and calendar share an account record. Each keeps its own area.
+	now = now.Add(20 * time.Minute)
+	start, invited = start.Add(3*time.Hour), true
+	poll()
+	areas := map[string]string{}
+	for range 2 {
+		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+			j, err := s.claimEvent(ctx, tx, s.schedule, now, false)
+			if err == nil {
+				areas[j.source] = j.events[0].AccountArea
+				planned, e := areaAppointments(ctx, tx, now, start.Add(time.Hour), now, "work")
+				if e != nil || len(planned) != 1 {
+					t.Error("work agenda depends on poll order", planned, e)
+				}
+			}
+			return true, err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(areas) != 2 || areas[work] != "work" || areas[home] != "" {
+		t.Fatal("event areas", areas)
+	}
+}

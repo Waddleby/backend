@@ -65,7 +65,7 @@ func (c WorkChange) feedback(ctx context.Context, tx pgx.Tx) error {
 	        SELECT FROM event_findings f JOIN investigation_resources r
 	          ON f.members @> jsonb_build_array(jsonb_build_object('source',r.source,'account',r.account,'resource',r.resource))
 	        WHERE f.event_id=e.id AND r.source=$1 AND r.account=$2 AND NOT r.enabled
-	        AND (r.resource=$3 OR r.source='google' AND r.resource LIKE 'mail:%'
+	        AND (r.resource=$3 OR r.source ~ `+googleAccounts+` AND r.resource LIKE 'mail:%'
 	             AND 'from:'||split_part(r.observation->>'state',' · ',1)=$3)))
 	 RETURNING e.id
 	), removed AS (

@@ -546,7 +546,7 @@ func calendarAgenda(ctx context.Context, tx pgx.Tx, from, until time.Time) ([]br
 
 // A successful poll applies only to the exact grant it scanned. Include
 // missing or stale snapshots in the coverage check, never as empty days.
-const calendarAccounts = `(SELECT a.id,a.account,a.resources,a.owner_context,a.display_label,
+const calendarAccounts = `(SELECT a.id,a.account,a.resources,jsonb_build_object('area',mcp_area(p.route,p.principal)) AS owner_context,a.display_label,
  coalesce(p.last_success IS NOT NULL AND p.failures=0 AND p.reason<>'catch_up'
  AND p.next_check>now()-interval '2 minutes' AND p.last_success>now()-interval '32 minutes'
  AND a.id IS NOT NULL AND NOT (a.last_gap='read_failed' AND coalesce(a.gap_at>a.read_at,false)),false) AS fresh

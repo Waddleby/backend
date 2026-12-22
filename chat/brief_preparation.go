@@ -76,7 +76,7 @@ func (s *Store) prepareBriefs(ctx context.Context, now time.Time) error {
 	preflight := due.Sub(now) <= 15*time.Minute
 	var enabled, calendar, automatic bool
 	if err := s.db.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet',NOT EXISTS(SELECT FROM brief_plans WHERE morning),
-       EXISTS(SELECT FROM connector_accounts WHERE id='google' AND jsonb_path_exists(resources,'$[*] ? (exists(@.meeting))'))
+       EXISTS(SELECT FROM connector_accounts WHERE id ~ `+googleAccounts+` AND jsonb_path_exists(resources,'$[*] ? (exists(@.meeting))'))
        OR EXISTS(SELECT FROM agent_jobs WHERE kind IN ('preparation','meeting') AND state IN('queued','running','ready'))
        FROM chat_automation`).Scan(&enabled, &automatic, &calendar); err != nil || !enabled {
 		return err

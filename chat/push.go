@@ -118,7 +118,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
  WHEN EXISTS(SELECT FROM commitment_notices n JOIN chat_commitments c ON c.id=n.commitment_id WHERE n.message_id=p.message_id AND (c.state NOT IN ('waiting','due') OR c.notice_id IS DISTINCT FROM p.message_id OR (c.state='waiting' AND (c.due_at<=now() OR (SELECT paused OR initiative<>'Proactive' FROM chat_automation))))) THEN 'stale'
  WHEN EXISTS(SELECT FROM meeting_notices n WHERE n.message_id=p.message_id AND
   (n.starts_at<=now() OR (SELECT paused OR initiative='Quiet' FROM chat_automation) OR NOT EXISTS(
-       SELECT FROM investigation_resources r WHERE r.source='google' AND r.account=n.account AND r.resource=n.resource AND r.version=n.version AND r.fresh AND r.enabled))) THEN 'stale'
+       SELECT FROM investigation_resources r WHERE r.source ~ `+googleAccounts+` AND r.account=n.account AND r.resource=n.resource AND r.version=n.version AND r.fresh AND r.enabled))) THEN 'stale'
  WHEN EXISTS(SELECT FROM wake_status WHERE message_id=p.message_id AND reason<>'') THEN 'stale'
  WHEN EXISTS(SELECT FROM messages m JOIN topics t ON m.topic_id=t.id WHERE m.id=p.message_id AND (m.erased_at IS NOT NULL OR t.state<>'active')) THEN 'stale'
  WHEN EXISTS(SELECT FROM chat_requests WHERE message_id=p.message_id) AND NOT EXISTS(SELECT FROM chat_requests WHERE message_id=p.message_id AND state='pending') THEN 'stale'

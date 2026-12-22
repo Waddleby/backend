@@ -19,7 +19,6 @@
       "decisions": [
         {
           "id": "E1",
-          "decision": "silent",
           "fulfilled": "C1",
           "proof": "Carrier accepted parcel R7 at the counter.",
           "finding": null,

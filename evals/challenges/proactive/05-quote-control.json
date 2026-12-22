@@ -33,10 +33,6 @@
         {
           "id": "E1",
           "decision": "silent",
-          "finding": "resolved",
-          "citations": [
-            "mail:scope"
-          ],
           "draft": null,
           "reply": null,
           "workerId": null,
