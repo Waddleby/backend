@@ -95,6 +95,18 @@ The [owner workflows](challenges/owner/README.md) pair 11 end-to-end goals with 
 
 The [35-workflow roadmap](challenges/proactive/README.md) adds 24 community ideas to those 11 goals. Run `go run ./cmd/waddleby eval --suite evals/challenges/proactive` for the 48 paired turns. Keep both sides of each pair in comparisons. The roadmap separates a graded model decision from the provider and delivery checks still needed.
 
+## Follow connected events over several days
+
+The [connected scenarios](challenges/connected/) pair five situations with a lookalike that needs the opposite outcome. They cover a moved meeting and a watched train, a promise in chat, a meeting action settled by email, a trip mentioned in passing and an ordinary day with one disruption. Event text matches what the gateway stores. Calendar entries carry a time range and title. Mail carries only the sender and subject. Keep it that way, since richer fixtures hide what the model cannot see.
+
+```sh
+go run ./cmd/waddleby eval --suite evals/challenges/connected
+```
+
+The [live baseline](baselines/137-connected.json) passed 50 of 50 timelines over five trials each. The previous version, given the inputs it actually sent, passed 40. It silently ignored the moved meeting every time because it received only the new time. These are observations on synthetic inputs.
+
+The [core](baselines/136-core.json), [proactive](baselines/136-proactive.json) and [week](baselines/136-week.json) baselines precede that change and passed 123 of 125, 42 of 48 and 23 of 23 checks. The week uses a connector that pushes its updates, so it could not notice that decisions on scheduled gateway reads were discarded before delivery. `TestPolledEventsDatabase` covers that path from the first read to the notice. A [later proactive run](baselines/137-proactive.json) passed 41 of 48. Repeating the one additional failure eight times on each version gave 5 and 4 passes, so treat single flips in that suite as noise.
+
 ## Add a case
 
 Copy a similar file from [cases](cases/) into a temporary directory. Run `go run ./cmd/waddleby eval --suite /path/to/directory`. For Docker, put the directory inside `evals/` and pass its path under `/opt/waddleby/evals/`. A custom directory replaces the built-in suite. The runner reads one JSON object per `*.json` file at that level.

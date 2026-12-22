@@ -21,6 +21,7 @@ type Item struct {
 	Source     string `json:"source"`
 	Resource   string `json:"resource,omitempty"`
 	Text       string `json:"text"`
+	Previous   string `json:"previous,omitempty"`
 	Preference string `json:"preference,omitempty"`
 	Rule       string `json:"rule,omitempty"`
 }

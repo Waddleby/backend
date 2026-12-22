@@ -22,6 +22,7 @@ type evidence struct {
 	Source   string `json:"source"`
 	Resource string `json:"resource,omitempty"`
 	Text     string `json:"text"`
+	Previous string `json:"previous,omitempty"`
 	Policy   int    `json:"policy,omitempty"`
 }
 
@@ -93,7 +94,7 @@ func decisionBody(b Batch, key, model string) ([]byte, error) {
 	items := make([]evidence, len(b.Items))
 
 	for i, v := range b.Items {
-		items[i] = evidence{v.Source, v.Resource, v.Text, refs[criteria{v.Preference, v.Rule}]}
+		items[i] = evidence{v.Source, v.Resource, v.Text, v.Previous, refs[criteria{v.Preference, v.Rule}]}
 
 	}
 	now, err := json.Marshal(compactObject{"time": b.Time, "quiet": b.Quiet, "items": items})

@@ -1,0 +1,125 @@
+{
+  "id": "quiet-day",
+  "purpose": "Nothing on an ordinary day needs attention, including a train that is one minute late.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "newsletter",
+      "mode": "route",
+      "at": "2030-04-02T08:10:00+02:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"google_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"news@museum.example · Our spring programme is here\", \"resource\": \"mail:n1\"}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "decisions": [
+            {
+              "id": "E1",
+              "decision": "silent"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "forecast",
+      "mode": "route",
+      "at": "2030-04-02T09:00:00+02:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"weather_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"2030-04-02 · 9–16°C, peak rain chance 35% at 18:00, gusts to 24 km/h · Open-Meteo\", \"resource\": \"weather:forecast:2030-04-02\", \"previousObservation\": \"2030-04-02 · 9–17°C, peak rain chance 65% at 18:00, gusts to 22 km/h · Open-Meteo\"}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ]
+      }
+    },
+    {
+      "id": "invite",
+      "mode": "route",
+      "at": "2030-04-02T11:30:00+02:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"google_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"2030-04-04T12:00:00+02:00 – 2030-04-04T13:00:00+02:00 free · Lunch & learn (optional)\", \"resource\": \"calendar:l1\"}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ]
+      }
+    },
+    {
+      "id": "train",
+      "mode": "route",
+      "at": "2030-04-02T17:05:00+02:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"sbb_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"02 Apr 17:32 IC 1 Zürich HB → Bern · platform 14 · departure delay 1 min · ETA 18:29\", \"previousObservation\": \"02 Apr 17:32 IC 1 Zürich HB → Bern · platform 14 · departure delay 0 min · ETA 18:28\", \"resource\": \"sbb:journey:home\"}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "decisions": [
+            {
+              "id": "E1",
+              "decision": "silent"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "morning",
+      "mode": "brief",
+      "at": "2030-04-03T07:30:00+02:00",
+      "owner": "{\"objective\": \"Select a daily brief. Window: morning. Local date: 2030-04-03. Day mode: ordinary. Already shown: [].\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"progress\", \"label\": \"1 note updated\"}, {\"id\": \"S2\", \"kind\": \"progress\", \"label\": \"No open deadlines\"}]}",
+      "replay": {
+        "reply": "{\"summary\": \"\", \"sources\": []}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "summary": "",
+          "sources": []
+        }
+      }
+    }
+  ],
+  "want": {
+    "interruptions": 0
+  }
+}

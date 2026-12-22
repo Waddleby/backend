@@ -100,7 +100,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return false, err
 		}
-		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,p.choice,e.sample IS NOT NULL,a.owner_context,`+matchingRule+`,
+		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,e.prior_state,p.choice,e.sample IS NOT NULL,a.owner_context,`+matchingRule+`,
  (EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) OR e.priority OR e.watch_id IS NOT NULL OR e.resource_id='' OR e.conflicting_evidence OR p.choice<>'' OR `+matchingRule+`<>'' OR `+linkedEvent+` OR `+recentMiss+` OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`))
   FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
   WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND e.received_at>now()-interval '24 hours'
@@ -115,13 +115,13 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 			var hasSample, guarded bool
 			var owner connector.AccountContext
 			var item triage.Item
-			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Preference, &hasSample, &owner, &item.Rule, &guarded); err != nil {
+			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Previous, &item.Preference, &hasSample, &owner, &item.Rule, &guarded); err != nil {
 				return false, err
 			}
 			people, projects := owner.Matches(item.Resource, item.Text)
 			ownerMatch = ownerMatch || len(people)+len(projects) > 0
 			guarded = guarded || ownerMatch
-			size += len(item.Text)
+			size += len(item.Text) + len(item.Previous)
 			if size > 24<<10 {
 				break
 			}

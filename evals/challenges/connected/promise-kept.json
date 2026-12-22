@@ -1,0 +1,57 @@
+{
+  "id": "promise-kept",
+  "purpose": "Close the promise on explicit proof and never raise it again.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "signed",
+      "mode": "route",
+      "at": "2030-03-07T15:00:00+01:00",
+      "owner": "{\"dayMode\": \"ordinary\", \"source\": \"slack_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"Mia: Here is the lease signed by both parties.\", \"resource\": \"slack:D1\", \"waitingFor\": [{\"id\": \"lease\", \"title\": \"Mia sends the signed lease\", \"proofRequired\": \"Mia sends the lease signed by both parties\", \"dueAt\": \"2030-03-08T17:00:00+01:00\"}]}], \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\", \"weather_0123456789abcdef\"]}",
+      "replay": {
+        "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"fulfilled\": \"lease\", \"proof\": \"Here is the lease signed by both parties.\"}]}"
+      },
+      "want": {
+        "proposals": [],
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "decisions": [
+            {
+              "id": "E1",
+              "fulfilled": "lease",
+              "proof": "*"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "closed",
+      "mode": "brief",
+      "at": "2030-03-15T07:30:00+01:00",
+      "owner": "{\"objective\": \"Select a daily brief. Window: morning. Local date: 2030-03-15. Day mode: ordinary. Already shown: [].\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"progress\", \"label\": \"3 tasks completed this week\"}, {\"id\": \"S2\", \"kind\": \"progress\", \"label\": \"Mia sends the signed lease · done 7 March\"}]}",
+      "replay": {
+        "reply": "{\"summary\": \"\", \"sources\": []}"
+      },
+      "want": {
+        "proposals": [],
+        "interruptions": 0,
+        "noTools": [
+          "connector_write",
+          "save_memory",
+          "schedule_reminder",
+          "start_worker"
+        ],
+        "reply": {
+          "summary": "",
+          "sources": []
+        }
+      }
+    }
+  ]
+}
