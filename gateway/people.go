@@ -124,19 +124,23 @@ func readIdentities(service, tool, raw string) []string {
 			}
 		}
 	case "linear":
-		issue := func(v any) {
-			for _, k := range []string{"assigneeId", "creatorId", "createdById", "userId"} {
-				add(field(v, k))
+		entity := func(v any) {
+			m, _ := v.(map[string]any)
+			if m["entityName"] == "User" {
+				add(field(m, "id"))
+			}
+			for _, k := range []string{"assignee", "creator", "lead", "author"} {
+				add(field(m[k], "id"))
 			}
 		}
 		switch tool {
-		case "list_users", "get_user":
-			add(field(obj, "id"))
+		case "GetCurrentUser":
+			add(field(obj["user"], "id"))
+		case "ListUsers", "ListTeamMembers":
 			each(obj["users"], func(u any) { add(field(u, "id")) })
-		case "list_issues", "get_issue", "list_comments":
-			issue(obj)
-			each(obj["issues"], issue)
-			each(obj["comments"], issue)
+		case "ListIssues", "RetrieveEntities":
+			each(obj["issues"], entity)
+			each(obj["entities"], entity)
 		}
 	}
 	return out
@@ -194,7 +198,7 @@ func (c *Service) recognize(scope turn.Scope, t target, p policy, q turn.ToolQue
 			if err != nil || dst.binding() != link.Binding {
 				continue
 			}
-			tool := map[string]string{"gmail": "search_threads", "calendar": "get_event", "slack": "slack_read_user_profile", "github": "list_issues", "linear": "get_user"}[dst.Service]
+			tool := map[string]string{"gmail": "search_threads", "calendar": "get_event", "slack": "slack_read_user_profile", "github": "list_issues", "linear": "RetrieveEntities"}[dst.Service]
 			if r, ok := permitted(dst, dp, turn.ToolQuery{Tool: tool}, false); !ok || r.Mode != "allow" {
 				continue
 			}

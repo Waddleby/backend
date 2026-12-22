@@ -628,7 +628,13 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 	}
 	defer remote.Close()
 	permit := func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }
-	return remote.Invoke(ctx, r.Name, r.Fingerprint, q.Arguments, permit)
+	fingerprint := r.Fingerprint
+	if r.Mode == "allow" && workApps[t.Service].reads(r.Name) {
+		// The model only ever sees the saved definition. A reworded official
+		// read must not stop checks until the owner refreshes the tools.
+		fingerprint = ""
+	}
+	return remote.Invoke(ctx, r.Name, fingerprint, q.Arguments, permit)
 }
 
 func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
@@ -658,15 +664,14 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 			return mcpclient.ErrUnavailable
 		}
 		timer.Finish("ok")
+		saved, err := settings.Read[policy](c.policyDir(), "permissions-"+t.ID)
+		if err != nil {
+			return err
+		}
 		var tools []rule
 		for _, tool := range remote.Tools {
 			tool.Read = t.read(tool)
-			mode := "blocked"
-			for _, old := range p.Tools {
-				if old.Name == tool.Name && old.Fingerprint == tool.Fingerprint && old.Read == tool.Read {
-					mode = old.Mode
-				}
-			}
+			mode := t.startingMode(tool, p, saved)
 			locked := t.restriction(tool)
 			if locked != "" {
 				mode = "blocked"

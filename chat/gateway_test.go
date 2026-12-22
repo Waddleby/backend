@@ -44,7 +44,7 @@ func TestPollShapes(t *testing.T) {
 	}
 	for _, test := range []struct{ service, data, token string }{
 		{"calendar", `{"events":[],"nextPageToken":"third"}`, "third"},
-		{"linear", `{"issues":[],"hasNextPage":true,"nextCursor":"next"}`, "next"},
+		{"linear", `{"page":{"offset":25,"count":1,"hasMore":true},"issues":[{"id":"i","identifier":"OPS-1","title":"Plan","updatedAt":"2027-01-12T09:00:00Z"}]}`, "26"},
 	} {
 		_, next, ok := pollPage(test.service, test.data, 1)
 		if !ok || next != test.token {
@@ -403,6 +403,40 @@ func checkRecapPoll(t *testing.T, s *Store, now *time.Time) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Linear takes calendar dates and an explicit field selection. Follow the
+// request and one page of its current response format.
+func TestLinearAssignments(t *testing.T) {
+	since := time.Date(2027, 1, 12, 0, 1, 0, 0, time.UTC)
+	var args struct {
+		View   struct{ Type string }
+		Filter struct {
+			Assignee map[string]string `json:"assignee"`
+			Updated  map[string]string `json:"updatedAt"`
+		}
+		Select map[string]bool
+		Skip   *int
+	}
+	if err := json.Unmarshal([]byte(pollCursor{Since: since, Page: 1}.arguments("linear")), &args, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	if args.View.Type != "All" || args.Filter.Assignee["$is"] != "current" || args.Filter.Updated["$after"] != "2027-01-10" || !args.Select["statusType"] || args.Select["description"] || args.Skip != nil {
+		t.Fatal("request", args)
+	}
+	var p pollCursor
+	rows, next, ok := p.readPage("linear", `{"generatedFilter":"{}","page":{"offset":0,"count":2,"hasMore":false},"issues":[
+ {"id":"one","identifier":"OPS-7","title":"Book the hall","url":"https://linear.app/studio/issue/OPS-7/book-the-hall","status":"In Progress","statusType":"started","dueDate":"2027-01-20","updatedAt":"2027-01-12T09:00:00Z","completedAt":null,"canceledAt":null},
+ {"id":"two","identifier":"OPS-8","title":"Print tickets","url":"https://linear.app/studio/issue/OPS-8/print-tickets","status":"Shipped","statusType":"completed","dueDate":null,"updatedAt":"2027-01-12T08:00:00Z","completedAt":"2027-01-12T08:00:00Z","canceledAt":null}]}`, 1)
+	if !ok || next != "" || len(rows) != 2 || !strings.Contains(rows[0].State, "OPS-7 · Book the hall") {
+		t.Fatal("page", rows, next, ok)
+	}
+	if open := p.Work[rows[0].ID]; open.Closed || open.Due != "2027-01-20" || !p.Work[rows[1].ID].Closed {
+		t.Fatal("assignments", p.Work)
+	}
+	if _, _, ok := p.readPage("linear", `{"page":{"offset":0,"count":0,"hasMore":true},"issues":[]}`, 1); ok {
+		t.Fatal("accepted an endless empty page")
 	}
 }
 

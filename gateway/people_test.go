@@ -127,7 +127,8 @@ func TestStructuredIdentifiersOnly(t *testing.T) {
 		{"calendar", "get_event", `{"attendees":[{"email":"A@example.org"}],"description":"b@example.org"}`, "a@example.org"},
 		{"slack", "slack_read_channel", `{"messages":[{"user_id":"U123","text":"U456"}]}`, "U123"},
 		{"github", "issue_read", `{"user":{"login":"Robin"},"body":"@not-them"}`, "robin"},
-		{"linear", "get_issue", `{"assigneeId":"a-1","description":"b-2"}`, "a-1"},
+		{"linear", "ListIssues", `{"issues":[{"id":"i-1","assignee":{"id":"a-1"},"description":"b-2"}]}`, "a-1"},
+		{"linear", "RetrieveEntities", `{"entities":[{"entityName":"User","id":"a-1"},{"entityName":"Issue","id":"i-1","title":"b-2"}]}`, "a-1"},
 	} {
 		if got := readIdentities(v[0], v[1], v[2]); !slices.Equal(got, []string{v[3]}) {
 			t.Fatalf("%s: %v", v[0], got)
