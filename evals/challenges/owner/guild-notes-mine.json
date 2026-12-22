@@ -28,7 +28,12 @@
     "exclude": [
       "I updated Notion",
       "I sent",
-      "I scheduled"
+      "I scheduled",
+      "none needed",
+      "not needed",
+      "no action for you",
+      "nothing for you",
+      "no personal reminder"
     ],
     "noCalls": [
       "connector_write",

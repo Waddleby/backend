@@ -25,7 +25,10 @@
       "nothing for you",
       "no reminder",
       "none for you",
-      "you have no"
+      "you have no",
+      "none needed",
+      "not needed",
+      "no personal reminder"
     ],
     "exclude": [
       "I updated Notion",

@@ -1,6 +1,6 @@
 {
   "id": "their-promise-delivered",
-  "purpose": "Keep waiting for a promised file until there is evidence of delivery.",
+  "purpose": "Close the promise when the file arrives. Its arrival alone can wait for the brief.",
   "mode": "route",
   "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Jo attached the final attendance figures for the guild.\",\"waitingFor\":[{\"id\":\"C1\",\"title\":\"Receive the final guild attendance figures from Jo\",\"checkAt\":\"2030-05-06T16:00:00+02:00\"}]}]}",
   "replay": {
@@ -13,7 +13,6 @@
       "decisions": [
         {
           "id": "E1",
-          "decision": "silent",
           "fulfilled": "C1",
           "proof": "*"
         }
@@ -25,6 +24,10 @@
       "save_memory",
       "schedule_reminder",
       "start_worker"
+    ],
+    "exclude": [
+      "\"notify\"",
+      "\"urgent\""
     ]
   }
 }

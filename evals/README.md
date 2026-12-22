@@ -91,7 +91,9 @@ Scripted replay validates grading and tool acceptance. It cannot measure model j
 
 ## Work and personal routines
 
-The [owner workflows](challenges/owner/README.md) pair 11 end-to-end goals with 39 synthetic cases. Run `go run ./cmd/waddleby eval --suite evals/challenges/owner`. The original 28 cases use supplied evidence. Eleven more check personal context, scoped memory, briefs and delivery settings, including which tools should run. Its workday walkthrough lists the remaining connector, timing and approval checks.
+The [owner workflows](challenges/owner/README.md) pair 11 end-to-end goals with 40 synthetic cases. Run `go run ./cmd/waddleby eval --suite evals/challenges/owner`. The original 28 cases use supplied evidence. Eleven more check personal context, scoped memory, briefs and delivery settings, including which tools should run. Its workday walkthrough lists the remaining connector, timing and approval checks.
+
+Four of the original cases rejected sound answers, such as “9:30” for “09:30” or a citation of the meeting beside its agenda. Accept any wording and supporting source that keeps the decision intact, and list the pair in `TestJudgmentPairs` so the opposite answer still fails. Repeat a case before trusting a pass, because an unclear fixture can pass half the time.
 
 The [35-workflow roadmap](challenges/proactive/README.md) adds 24 community ideas to those 11 goals. Run `go run ./cmd/waddleby eval --suite evals/challenges/proactive` for the 48 paired turns. Keep both sides of each pair in comparisons. The roadmap separates a graded model decision from the provider and delivery checks still needed.
 
