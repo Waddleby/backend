@@ -27,6 +27,7 @@ connectors:
   github: false
   linear: false
   notion: false
+  homeassistant: false
   googleRedirectURI: ""
   meetTopic: ""
   meetSubscription: ""
@@ -66,6 +67,9 @@ network:
   agentHTTPS: true
   # Connector traffic and API traffic are independently opt-in.
   gatewayHTTPS: false
+  # A Home Assistant server on a private address, as an IPv4 /32. Leave empty if
+  # it is reachable over public HTTPS.
+  homeAssistant: {cidr: "", port: 8123}
   # Enable for voice or push.
   apiHTTPS: false
   # Add any publicly numbered cluster, service, node or internal ranges here.

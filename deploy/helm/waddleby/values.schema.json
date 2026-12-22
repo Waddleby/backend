@@ -52,7 +52,7 @@
       "type":"object","additionalProperties":false,
       "properties":{
         "googleRedirectURI":{"type":"string"},"meetTopic":{"type":"string"},"meetSubscription":{"type":"string"},
-        "slackRedirectURI":{"type":"string"},"github":{"type":"boolean"},"linear":{"type":"boolean"},"notion":{"type":"boolean"}
+        "slackRedirectURI":{"type":"string"},"github":{"type":"boolean"},"linear":{"type":"boolean"},"notion":{"type":"boolean"},"homeassistant":{"type":"boolean"}
       }
     },
     "push":{
@@ -80,7 +80,11 @@
       "properties":{
         "dnsNamespace":{"type":"string"},"dnsLabels":{"$ref":"#/definitions/labels"},
         "dnsCIDR":{"type":"string"},"excludeCIDRs":{"type":"array","items":{"type":"string"}},
-        "agentHTTPS":{"type":"boolean"},"apiHTTPS":{"type":"boolean"},"gatewayHTTPS":{"type":"boolean"}
+        "agentHTTPS":{"type":"boolean"},"apiHTTPS":{"type":"boolean"},"gatewayHTTPS":{"type":"boolean"},
+        "homeAssistant":{
+          "type":"object","additionalProperties":false,
+          "properties":{"cidr":{"type":"string","pattern":"^$|^[0-9.]+/32$"},"port":{"type":"integer","minimum":1,"maximum":65535}}
+        }
       }
     },
     "resources":{

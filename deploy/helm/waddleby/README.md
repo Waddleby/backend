@@ -55,7 +55,7 @@ Every release starts with ingress and egress denied. Matching policies grant onl
 | Source | Destinations |
 | --- | --- |
 | API | PostgreSQL, NATS and DNS. Optional public HTTPS |
-| Gateway | NATS and DNS. Optional public HTTPS for connectors |
+| Gateway | NATS and DNS. Optional public HTTPS for connectors and one private Home Assistant address |
 | Worker | PostgreSQL, NATS and DNS |
 | Migrator | PostgreSQL and DNS |
 | Agent | NATS, DNS and optional public HTTPS, enabled by default |
@@ -89,6 +89,7 @@ Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints
 | Meet events | Google plus `connectors.meetTopic` and `connectors.meetSubscription` | `google_pubsub` containing the service account JSON |
 | Slack | `connectors.slackRedirectURI` | `slack_client_id`, `slack_client_secret` and optionally `slack_app_token` |
 | GitHub, Linear and Notion | Corresponding flag under `connectors` | None |
+| Home Assistant | `connectors.homeassistant`. For a private address also `network.homeAssistant.cidr` and `port` | None |
 | Calls | `voice: true` | `live_voice_api_key` |
 | APNs | `push.topic`, `push.team`, `push.keyID`, `push.sandbox` | `apns_key` |
 | Hosted triage | `triage: shadow` or `filter` | `decisions_api_key`, projected only into triage |
