@@ -9,9 +9,12 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"waddleby.local/waddleby/connector/daily"
 
 	"golang.org/x/oauth2"
 	"waddleby.local/waddleby/connector/discord"
@@ -36,6 +39,7 @@ type target struct {
 }
 
 func (t target) binding() string {
+	t.Entry.Watch, t.Entry.Tickets, t.Entry.TravelRev = nil, nil, ""
 	// Private key for account-specific policy. Never expose a credential hash.
 	if t.Entry.GrantID != "" {
 		t.Token = ""
@@ -50,8 +54,13 @@ func (c *Service) targets() ([]target, error) {
 	for _, s := range c.Servers {
 		out = append(out, target{ID: "host_" + s.Name, Name: s.Name, Service: "host", URL: s.URL, Token: c.Tokens[s.Name], Allowed: s.Tools})
 	}
-	for _, provider := range []string{"gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", "mcp"} {
-		if googleService(provider) && c.Google == nil || !googleService(provider) && provider != "mcp" && !c.Providers[provider] {
+	providers := []string{"gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", "mcp"}
+	for id := range daily.Adapters {
+		providers = append(providers, id)
+	}
+	slices.Sort(providers)
+	for _, provider := range providers {
+		if googleService(provider) && c.Google == nil || !googleService(provider) && provider != "mcp" && !daily.Known(provider) && !c.Providers[provider] {
 			continue
 		}
 		f, err := settings.Read[settings.File](c.accountDir(provider), "config")
@@ -62,6 +71,10 @@ func (c *Service) targets() ([]target, error) {
 			add := func(service, endpoint string, allow []string) {
 				t := target{ID: e.ID, Name: e.Name, Service: service, URL: endpoint, Token: e.Token, Allowed: allow, Entry: e}
 				out = append(out, t)
+			}
+			if daily.Known(provider) {
+				add(provider, "", nil)
+				continue
 			}
 			switch provider {
 			case "discord":
@@ -99,6 +112,9 @@ func (c *Service) targets() ([]target, error) {
 // Known reads are pinned by provider and exact name. Unclassified tools can
 // only be blocked or reviewed individually, even with a readOnlyHint.
 func (t target) read(tool mcpclient.Tool) bool {
+	if daily.Known(t.Service) {
+		return isDailyRead(t.Service, tool)
+	}
 	switch t.Service {
 	case "discord":
 		return tool.Name == discord.ListTool

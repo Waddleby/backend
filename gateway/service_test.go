@@ -166,7 +166,7 @@ func TestSetupScope(t *testing.T) {
 		panel
 		Notes []chat.Note `json:"notes"`
 	}
-	if json.Unmarshal(data, &p) != nil || strings.Contains(string(data), "example-secret") || strings.Contains(string(data), "private biography") || len(p.Groups) != 2 || len(p.Notes) != 1 {
+	if json.Unmarshal(data, &p) != nil || strings.Contains(string(data), "example-secret") || strings.Contains(string(data), "private biography") || len(p.Groups) != 6 || len(p.Notes) != 1 {
 		t.Fatal("unexpected settings exposure")
 	}
 	g := p.Groups[in.Service]

@@ -35,6 +35,7 @@
 
 !connector/*.go
 !connector/discord/*.go
+!connector/daily/*.go
 !connector/capabilities.json
 !push/*.go
 !triage/*.go

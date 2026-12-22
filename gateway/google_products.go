@@ -2,11 +2,11 @@ package gateway
 
 import (
 	"encoding/json/v2"
-
 	"os"
 	"path/filepath"
 	"slices"
 
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 )
@@ -21,6 +21,9 @@ func callbackFor(service string) string {
 	return "/oauth/" + service + "/callback"
 }
 func (c *Service) accountDir(service string) string {
+	if daily.Known(service) {
+		return filepath.Join(c.policyDir(), service)
+	}
 	if googleService(service) {
 		return filepath.Join(c.Root, "google", "services", service)
 	}

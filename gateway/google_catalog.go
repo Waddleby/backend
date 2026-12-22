@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/turn"
 )
@@ -127,6 +128,9 @@ func init() {
 		prepareTools(specs)
 	}
 	prepareTools(slackTools)
+	for _, specs := range dailyTools {
+		prepareTools(specs)
+	}
 }
 
 // Only schema metadata is shared. Permissions and grant checks are per account.
@@ -214,6 +218,9 @@ func fixedPolicy(t target, saved policy, specs []toolSpec) policy {
 	if fresh {
 		p.Binding = t.binding()
 		prefix := "google-default-v1:"
+		if daily.Known(t.Service) {
+			prefix = t.Service + "-default-v1:"
+		}
 		if t.Service == "slack" {
 			prefix = "slack-default-v1:"
 			p.Automation = t.Entry.Events

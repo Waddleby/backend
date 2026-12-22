@@ -434,3 +434,10 @@ The plan.today response can include up to five suggestions and one hiddenSuggest
 
 Submit suggestion_feedback through work.change with target, rev and status dismiss or undo. The server recomputes eligibility and checks the evidence revision under the workspace clock. On conflict reload the plan. Feedback is independent of the older project comparison dismissal operation. The next meeting’s agenda and prior decisions use ordinary brief note rows and live obligation links.
 
+
+
+### Places and travel
+
+POST `/v1/settings/journeys` with a settings session or a paired v1 device. Start with `{"action":"profiles"}`. For profile actions, echo the profile ID as `account` and its opaque `revision`. Reload profiles after a mutation or HTTP 409. Never replay a stale watch or import automatically.
+
+The `places` action is an explicit setup lookup. Profile reads require the corresponding allowed tool. Use `preview` before `import` with the same extracted text (up to 64,000 UTF-8 bytes recommended, 80 KiB total request). A watch takes a selected future trip from `find_journeys` and requires automatic checks. `stop` ends that watch. `clear` removes manual imports only. No write action is available as a model tool.

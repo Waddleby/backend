@@ -7,6 +7,19 @@
   },
   "security": [{"owner": [], "contract": []}],
   "paths": {
+    "/v1/settings/journeys": {
+      "post":{
+        "operationId":"travel","security":[{"pairedDevice":[],"contract":[]},{"settingsSession":[]}],
+        "summary":"Look up a place, check a connected profile, manage a watch or import a receipt.",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/TravelRequest"}}}},
+        "responses":{
+          "200":{"description":"Travel profiles or a scoped result","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/TravelPage"}}}},
+          "400":{"description":"Invalid request"},"401":{"description":"Sign in or pair a device"},"403":{"description":"Read not allowed"},
+          "409":{"description":"Reload profiles"},"412":{"description":"Device contract mismatch"},"422":{"description":"Invalid trip, receipt or watch settings"},
+          "502":{"description":"Check the provider and search options"},"503":{"description":"Storage unavailable"}
+        }
+      }
+    },
     "/v1/settings/review": {
       "post":{
         "operationId":"deviceReview","security":[{"pairedDevice":[],"contract":[]}],

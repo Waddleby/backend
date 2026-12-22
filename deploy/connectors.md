@@ -6,6 +6,19 @@ Start with [HTTPS through Caddy](web.md#https-with-caddy). Use the [Slack setup 
 
 Opt-in Google checks compare a bounded read with the last observation. Slack and Discord use outbound sockets for live events. Discord follows notification settings by default, with optional conversation filters and one-use approval for every send. GitHub, Linear and Notion can use [signed webhooks](web.md#optional-signed-webhooks). New observations enter the review queue and follow attention and delivery rules. A failed check or interrupted socket can leave gaps.
 
+## Places and travel
+
+These built-in read adapters need no sidecar or inbound webhook. Allow outbound HTTPS from the gateway to the providers you use.
+
+| Profile | Destinations | Automatic checks |
+| --- | --- | --- |
+| SBB | `transport.opendata.ch` or `api.opentransportdata.swiss`, optionally Gmail through the existing Google connector | 15 minutes, one minute from an hour before departure through scheduled arrival |
+| Weather | `api.open-meteo.com` or `customer-api.open-meteo.com`, optionally `feeds.meteoalarm.org` | 30 minutes |
+| Maps | `api3.geo.admin.ch` for explicit place searches, `api.openrouteservice.org` for routes | One hour for a saved route |
+| Public holidays | `openholidaysapi.org` | Six hours |
+
+Profile settings, watches, imported summaries and optional keys live in the private gateway settings volume. Back it up with the workspace. Only the gateway contacts providers. Polls use the existing leases, retry policy and connector event path. A provider failure does not establish a cancellation. Credit Open-Meteo (CC BY 4.0), OpenHolidays (ODbL), swisstopo and openrouteservice / OpenStreetMap contributors where their data is displayed.
+
 ## Optional Decisions service
 
 The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) can score one shared input with one question per routine observation. Enabling the overlay sends event text, source and resource IDs, matched feedback and rules, local time, quiet status and up to 12 AI-visible topic names to OpenAI. These may include private data from multiple connectors. The service has its own API billing and receives no database login, saved memory notes or connector tokens.

@@ -21,6 +21,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
@@ -42,6 +43,7 @@ type Service struct {
 	Resume        func(context.Context, string, string, []integration.ToolApproval) (bool, error)
 	events        *meetEvents
 	people        recognition
+	receipts      receiptSnapshot
 	discordLinks  map[string]*discordLink
 	discordHost
 	slack     *slackApp
@@ -66,6 +68,7 @@ type Service struct {
 func (c *Service) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/settings", c.serve)
+	mux.HandleFunc("POST /v1/settings/journeys", c.journeys)
 	mux.HandleFunc("POST /v1/settings/review", c.nativeReview)
 	mux.HandleFunc("POST /v1/settings/meet", c.meetRoute)
 	mux.HandleFunc("POST /v1/settings/people", c.peopleRoute)
@@ -205,6 +208,17 @@ func (c *Service) snapshot(suggestions map[string]integration.AccountHints) (pan
 		}
 		p.Groups[id] = g
 	}
+	for id, a := range daily.Adapters {
+		f, err := settings.Read[settings.File](c.accountDir(id), "config")
+		if err != nil {
+			return p, err
+		}
+		g := group{Form: a.Form, Rev: f.Rev, FormRev: a.Form.Revision()}
+		for _, e := range f.Entries {
+			g.Entries = append(g.Entries, settings.Public(a.Form, e))
+		}
+		p.Groups[id] = g
+	}
 	return p, nil
 }
 func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
@@ -294,7 +308,28 @@ func (c *Service) apply(ctx context.Context, in change) error {
 			return err
 		}
 	}
-	changedAccess := in.bound.ID != "" && (in.Remove || in.bound.Token != "" || in.Service == "discord" || in.Service == "slack" && !in.bound.Events)
+	if daily.Known(in.Service) && !in.Remove {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return err
+		}
+		if in.Service == "sbb" {
+			for _, old := range f.Entries {
+				if old.ID == in.bound.ID {
+					in.bound.Tickets = old.Tickets
+					in.bound.TravelRev = old.TravelRev
+					in.bound.Watch = old.Watch
+				}
+			}
+			if id, _ := in.bound.Values["gmail"].(string); id != "" {
+				box, _, e := c.lookup(id)
+				if e != nil || box.Service != "gmail" || box.Entry.GrantID == "" {
+					return settings.ErrInvalid
+				}
+				in.bound.Credentials["mailGrant"] = box.Entry.GrantID
+			}
+		}
+	}
+	changedAccess := in.bound.ID != "" && (in.Remove || daily.Known(in.Service) || in.bound.Token != "" || in.Service == "discord" || in.Service == "slack" && !in.bound.Events)
 	if err = f.Edit(in.Service, in.bound, in.Remove); err != nil {
 		return err
 	}

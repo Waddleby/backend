@@ -101,7 +101,7 @@ func outcome(value string) string {
 }
 func service(name string) string {
 	switch name {
-	case "gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", "host", "mcp":
+	case "sbb", "weather", "maps", "holidays", "gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", "host", "mcp":
 		return name
 	default:
 		return "other"

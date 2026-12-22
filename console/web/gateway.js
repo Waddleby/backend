@@ -6,7 +6,7 @@ function providerTitle(id) {
   return titles[id] || (id === 'host' ? 'Managed MCP' : id)
 }
 const labels = { allow: 'Always allow', ask: 'Always ask', blocked: 'Blocked', mixed: 'Mixed' }
-const pollTools = { tasks: 'list_tasks', drive: 'list_recent_files', gmail: 'search_threads', calendar: 'list_events', linear: 'list_issues', github: 'list_notifications', homeassistant: 'GetLiveContext' }
+const pollTools = { weather: 'get_forecast', holidays: 'list_holidays', maps: 'calculate_route', sbb: 'check_journeys', tasks: 'list_tasks', drive: 'list_recent_files', gmail: 'search_threads', calendar: 'list_events', linear: 'list_issues', github: 'list_notifications', homeassistant: 'GetLiveContext' }
 const reasons = {
   initial: 'First check', waiting: 'Waiting for a reply', overnight: 'Quiet hours',
   outside_work: 'Outside work hours', low_activity: 'Low activity', calendar: 'Calendar',
@@ -25,7 +25,7 @@ export function pollingLabel(route) {
   const status = route.pollStatus
   if (!status) return 'Waiting for first check'
   const last = status.lastSuccess ? 'Last checked ' + when(status.lastSuccess) : 'No completed check'
-  return status.failures || status.reason === 'catch_up' ? last + ' · ' + reasons[status.reason] : last
+  return status.failures || status.reason === 'catch_up' ? last + ' · ' + (a.service === 'sbb' && status.reason === 'waiting' ? 'Journey watch' : reasons[status.reason]) : last
 }
 const googleAPIs = {
   gmail: 'gmail', calendar: 'calendar-json', drive: 'drive', meet: 'meet', contacts: 'people', tasks: 'tasks', docs: 'docs', sheets: 'sheets', slides: 'slides',
@@ -246,6 +246,12 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
     if (poll && a.service === 'gmail') {
       automation.append(el('small', '', 'Automatic checks use Gmail’s history API with your existing sign-in. Setup checks up to 10 inbox headers from the last 48 hours. After that, Pip checks the sender and subject of new inbox messages. Message bodies and attachments stay out of these checks.'))
     }
+    const interval = {
+      weather:'Forecasts update every 30 minutes.',
+      holidays:'Holiday calendars update every six hours.',
+      maps:'Hourly route checks need a destination and an openrouteservice key.',
+      sbb:'Checks run every 15 minutes and every minute from one hour before a watched departure until scheduled arrival.',
+    }[a.service]
     const wasFast = !!(a.poll && Date.parse(a.fastUntil) > Date.now())
     const fast = poll && check(automation, wasFast ? 'Check every minute until ' + when(a.fastUntil) : 'Check every minute for one hour', 'fast', wasFast)
     const timing = el('div', 'poll-timing')
@@ -255,7 +261,7 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
       if (a.poll && status) {
         timing.append(el('span', '', pollingLabel(a)))
         const next = Date.parse(status.nextCheck) <= Date.now() ? 'Check due' : 'Next check ' + when(status.nextCheck)
-        timing.append(el('small', '', next + (status.failures || status.reason === 'catch_up' ? '' : ' · ' + reasons[status.reason])))
+        timing.append(el('small', '', next + (status.failures || status.reason === 'catch_up' ? '' : ' · ' + (a.service === 'sbb' && status.reason === 'waiting' ? 'Journey watch' : reasons[status.reason]))))
       } else if (a.poll) timing.append(el('span', '', 'Waiting for first check'))
       automation.append(timing, hint)
     }
@@ -297,13 +303,13 @@ export function gateway({ el, button, row, icon, modal, editor, dialog, notice, 
             events.parentElement.hidden = events.disabled
           }
         }
-        fast.parentElement.hidden = !poll.checked
+        fast.parentElement.hidden = !poll.checked || !!interval
         if (!poll.checked) fast.checked = false
         timing.hidden = !poll.checked || !a.poll || fast.checked !== wasFast
         hint.textContent = poll.disabled
           ? 'Set ' + human(tool) + ' to Always allow and enable scheduled reads.'
           : poll.checked
-            ? 'Checks adapt to activity and work hours, slowing to every 30 minutes during quiet hours. Faster checks leave notification rules unchanged.'
+            ? interval || 'Checks adapt to activity and work hours, slowing to every 30 minutes during quiet hours. Faster checks leave notification rules unchanged.'
             : 'The first check sets a baseline. No alerts for existing items.' 
       }
       syncHook?.()

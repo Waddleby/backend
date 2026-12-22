@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/discord"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
@@ -125,6 +126,20 @@ func (c *Service) policy(t target) (policy, error) {
 			p = policy{Binding: t.binding(), Rev: "unconfigured-" + t.binding()[:16]}
 		}
 		return fixedPolicy(t, p, slackTools), nil
+	}
+	if daily.Known(t.Service) {
+		if p.Rev != "" && p.Binding != t.binding() {
+			// Keep explicit tool restrictions across profile edits. A new
+			// location or mailbox needs fresh consent for unattended reads.
+			p.Poll, p.Automation, p.FastUntil = false, false, time.Time{}
+			p.Binding = t.binding()
+			p.Rev = digest(p.Rev + "|" + p.Binding)
+		}
+		p = fixedPolicy(t, p, dailyTools[t.Service])
+		if t.Entry.TravelRev != "" {
+			p.Rev = digest(p.Rev + "|" + t.Entry.TravelRev)
+		}
+		return p, nil
 	}
 	if googleService(t.Service) {
 		if p.Rev != "" && p.Binding != t.binding() {
@@ -270,6 +285,13 @@ func (c *Service) list(scope turn.Scope) (string, error) {
 				}
 			}
 			a.FastUntil = p.FastUntil
+			if trip := t.Entry.Watch; trip != nil {
+				dep, _ := time.Parse(time.RFC3339, trip.Departure)
+				end, _ := time.Parse(time.RFC3339, trip.Arrival)
+				if time.Now().After(dep.Add(-time.Hour)) && time.Now().Before(end) {
+					a.FastUntil = end
+				}
+			}
 		}
 		for _, r := range p.Tools {
 			if scope.Resume != "" && !c.resumeAllowed(scope, turn.ToolQuery{Account: t.ID, Tool: r.Name}, r, p.Rev) {
@@ -494,6 +516,15 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		return pending(v)
 	}
 	c.mu.Unlock()
+	if daily.Known(t.Service) && scope.Scheduled {
+		timer := c.Metrics.Provider(t.Service, false)
+		result, err := c.dailyRead(ctx, t, p, q, true)
+		timer.Finish(gatewayOutcome(ctx, err))
+		if err != nil {
+			return "", err
+		}
+		return encode(result)
+	}
 	result, err := c.execute(ctx, t, p, r, q)
 	if err != nil {
 		if !scope.Scheduled && googleService(t.Service) {
@@ -533,6 +564,13 @@ func (c *Service) execute(ctx context.Context, t target, p policy, r rule, q tur
 func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule, q turn.ToolQuery, etag string) (result string, err error) {
 	timer := c.Metrics.Provider(t.Service, false)
 	defer func() { timer.Finish(gatewayOutcome(ctx, err)) }()
+	if daily.Known(t.Service) {
+		out, e := c.dailyRead(ctx, t, p, q, false)
+		if e != nil {
+			return "", e
+		}
+		return encode(out)
+	}
 	if t.Service == "discord" {
 		return c.executeDiscord(ctx, t, p, q, nil)
 	}
@@ -605,7 +643,7 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 	}
 	switch in.Action {
 	case "discover":
-		if googleService(t.Service) || t.Service == "slack" {
+		if daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" {
 			return errDenied
 		}
 		timer := c.Metrics.Provider(t.Service, true)
@@ -664,6 +702,9 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 		} else if in.Fast != nil || !p.Poll {
 			p.FastUntil = time.Time{}
 		}
+		if p.Poll && t.Service == "maps" && !t.savedRoute() {
+			return errDenied
+		}
 		if p.Poll && !slices.ContainsFunc(p.Tools, func(r rule) bool { return r.Mode == "allow" && r.Name == turn.PollTool(t.Service) }) {
 			return errDenied
 		}
@@ -713,7 +754,7 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 	}
 	p.Rev = rand.Text()
 	p.Binding = t.binding()
-	if current.Poll && !p.Poll && c.Store != nil {
+	if current.Poll && (!p.Poll || daily.Known(t.Service)) && c.Store != nil {
 		if err := c.withdrawLocked(ctx, t.ID); err != nil {
 			return err
 		}
@@ -769,7 +810,7 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 						p.Notes = ""
 					}
 				}
-				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: googleService(t.Service) || t.Service == "slack", Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
+				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack", Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
 				if st, ok := statuses[t.ID]; ok && p.Poll && st.Principal == "mcp:"+t.Entry.GrantID {
 					a.Status = &st
 				}

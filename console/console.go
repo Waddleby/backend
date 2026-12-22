@@ -94,7 +94,7 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		_, _ = w.Write(bytes.Replace(bird, []byte("#0038EE"), []byte("#"+color), 1))
 	})))
-	for _, name := range []string{"app.js", "people.js", "bird.js", "voices.js", "workspace.js", "trace.js", "trace.css", "preferences.js", "pdf.min.mjs", "pdf.worker.min.mjs", "PDFJS-LICENSE.txt", "wire.js", "workspace.css", "files.js", "plugins.js", "gateway.js", "style.css", "pip.svg", "moss.svg", "ember.svg", "wizard.js", "hatch.js", "wizard.css", "access.js"} {
+	for _, name := range []string{"app.js", "journeys.js", "people.js", "bird.js", "voices.js", "workspace.js", "trace.js", "trace.css", "preferences.js", "pdf.min.mjs", "pdf.worker.min.mjs", "PDFJS-LICENSE.txt", "wire.js", "workspace.css", "files.js", "plugins.js", "gateway.js", "style.css", "pip.svg", "moss.svg", "ember.svg", "wizard.js", "hatch.js", "wizard.css", "access.js"} {
 		mux.Handle("GET /"+name, secure(files))
 	}
 	for _, route := range []struct {
@@ -125,6 +125,13 @@ func (c *Console) Mount(mux *http.ServeMux) {
 	mux.Handle("POST /v1/settings/plan", secure(http.HandlerFunc(c.planLogin)))
 	mux.Handle("GET "+planCallback, secure(http.HandlerFunc(c.finishPlan)))
 	mux.Handle("/v1/settings", secure(http.HandlerFunc(c.serve)))
+	mux.Handle("POST /v1/settings/journeys", secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c.authorized(r, false) {
+			c.forward(w, r)
+			return
+		}
+		c.deviceRoute(w, r)
+	})))
 	for _, pattern := range []string{"POST /v1/settings/people", "/v1/settings/discord/login", "/v1/settings/gateway"} {
 		mux.Handle(pattern, secure(http.HandlerFunc(c.accountRoute)))
 	}
