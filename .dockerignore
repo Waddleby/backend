@@ -44,8 +44,6 @@
 !settings/*.go
 !settings/records/*.go
 !console/*.go
-!console/web/*
-!console/web/icons/*.svg
 !api/samples/*.wav
 !gateway/*.go
 !integration/*.go

@@ -63,11 +63,6 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             contracts/codex.lock.json
-      - name: Browser fixtures
-        if: steps.scope.outputs.backend == 'true'
-        run: |
-          node console/approval_test.mjs
-          node console/people_test.mjs
       - name: Go dependencies and lint
         if: steps.scope.outputs.backend == 'true'
         run: |

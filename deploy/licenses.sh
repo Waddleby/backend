@@ -5,7 +5,7 @@ set -eu
 dest=${1:?output directory}
 mkdir -p "$dest"
 cp LICENSE NOTICE "$dest/"
-cp console/web/PDFJS-LICENSE.txt sandbox/*-LICENSE "$dest/"
+cp sandbox/*-LICENSE "$dest/"
 goroot=$(go env GOROOT)
 if [ ! -f "$goroot/LICENSE" ]; then goroot=$(dirname "$goroot"); fi
 cp "$goroot/LICENSE" "$dest/GO-LICENSE"
