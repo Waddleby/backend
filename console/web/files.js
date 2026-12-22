@@ -24,7 +24,8 @@ async function jpeg(file) {
   }
 }
 // PDF.js 6.5.438 is served by the installation. Document data never goes to a CDN.
-async function pdfPreview(bytes) {
+export async function itineraryText(bytes){return pdfPreview(bytes,true)}
+async function pdfPreview(bytes, lines=false) {
   const pdf = await import('./pdf.min.mjs')
   pdf.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
   const task = pdf.getDocument({
@@ -45,13 +46,14 @@ async function pdfPreview(bytes) {
       const data = await page.getTextContent()
       text +=
         data.items
-          .map((t) => t.str || '')
+          .map((t) => (t.str || '')+(lines&&t.hasEOL?'\n':''))
           .join(' ')
           .replaceAll('\0', '')
           .trim() + '\n'
       page.cleanup()
       if (text.length > 32768) break
     }
+    if(lines)return text
     if (text.trim()) {
       const buffer = new Uint8Array(32768)
       const { read, written } = encoder.encodeInto(text, buffer)

@@ -16,6 +16,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/discord"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings/records"
@@ -24,11 +25,14 @@ import (
 const Root = records.Root
 
 type Entry struct {
-	MatchGuests   bool   `json:"matchGuests,omitzero"`
-	OtherContacts bool   `json:"otherContacts,omitzero"`
-	Directory     bool   `json:"directory,omitzero"`
-	Filters       bool   `json:"filters,omitzero"`
-	GrantID       string `json:"grantId,omitempty"`
+	Watch         *daily.Trip    `json:"watch,omitempty"`
+	TravelRev     string         `json:"travelRev,omitempty"`
+	Tickets       []daily.Ticket `json:"tickets,omitempty"`
+	MatchGuests   bool           `json:"matchGuests,omitzero"`
+	OtherContacts bool           `json:"otherContacts,omitzero"`
+	Directory     bool           `json:"directory,omitzero"`
+	Filters       bool           `json:"filters,omitzero"`
+	GrantID       string         `json:"grantId,omitempty"`
 	connector.AccountContext
 	Values      Values            `json:"values,omitempty"`
 	Credentials map[string]string `json:"credentials,omitempty"`
@@ -86,6 +90,12 @@ var ErrConflict = errors.New("settings changed, refresh and try again")
 // Edit requires the revision observed by the owner, including for unlink.
 // An existing credential is never reused for a different destination.
 func (f *File) Edit(service string, e Entry, remove bool) error {
+	if daily.Known(service) && !remove {
+		if err := daily.Validate(service, e.Values); err != nil {
+			return ErrInvalid
+		}
+		e.GrantID = rand.Text()
+	}
 	if e.Token != "" {
 		e.GrantID = rand.Text()
 	}
@@ -111,7 +121,7 @@ func (f *File) Edit(service string, e Entry, remove bool) error {
 			return ErrConflict
 		}
 		old := f.Entries[i]
-		if e.Token == "" {
+		if e.Token == "" && !daily.Known(service) {
 			if old.Token != "" && (e.URL != old.URL || service == "mcp" && !slices.Equal(e.Tools, old.Tools)) {
 				return ErrInvalid
 			}
@@ -121,7 +131,7 @@ func (f *File) Edit(service string, e Entry, remove bool) error {
 		f.Entries[i] = e
 	}
 	if !remove {
-		if !e.Valid() || e.Name != strings.TrimSpace(e.Name) || !agenttools.Text(e.Name, 64) || len(e.Token) > 8192 || len(e.URL) > 1024 || strings.ContainsAny(e.Token, "\r\n") || service != "mcp" && Definition(service).Version != 0 && !slices.Contains([]string{"pending", "login"}, Definition(service).Authorization) && strings.TrimSpace(e.Token) == "" {
+		if !e.Valid() || e.Name != strings.TrimSpace(e.Name) || !agenttools.Text(e.Name, 64) || len(e.Token) > 8192 || len(e.URL) > 1024 || strings.ContainsAny(e.Token, "\r\n") || service != "mcp" && !daily.Known(service) && Definition(service).Version != 0 && !slices.Contains([]string{"pending", "login"}, Definition(service).Authorization) && strings.TrimSpace(e.Token) == "" {
 			return ErrInvalid
 		}
 		for _, other := range f.Entries {

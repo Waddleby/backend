@@ -1,4 +1,8 @@
 [
+  {"name":"request travel profiles","schema":"requests.TravelRequest","valid":true,"value":{"action":"profiles"}},
+  {"name":"watch requires a trip","schema":"requests.TravelRequest","valid":false,"value":{"action":"watch","account":"example","revision":"a"}},
+  {"name":"ticket import needs revision","schema":"requests.TravelRequest","valid":false,"value":{"action":"import","account":"example","text":"Example"}},
+  {"name":"ticket without confirmed departure","schema":"responses.TravelPage","valid":true,"value":{"profiles":[],"result":{"source":"Local import","checked":"","facts":[],"tickets":[{"date":"2027-02-02","product":"Saver Day Pass"}]}}},
   {"name":"unregistration cannot set presence","schema":"requests.PushRegistration","valid":false,"value":{"chatId":"00330000-0000-4000-8000-000000000001","deviceId":"00330000-0000-4000-8000-000000000002","availability":"active","token":""}},
   {"name":"accept reviewed draft","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"workflow","status":"accept","answer":"[{\"account\":\"studio.docs\",\"tool\":\"create_document\",\"revision\":\"a\",\"detail\":\"Save the plan.\"},{\"account\":\"studio.calendar\",\"tool\":\"create_event\",\"revision\":\"b\",\"detail\":\"Schedule the workshop.\"}]"}},
   {"name":"pause before submission","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"workflow","status":"pause"}},

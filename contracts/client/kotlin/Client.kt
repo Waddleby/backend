@@ -64,8 +64,11 @@ class OwnerClient(private val origin: URI, token: String) : AutoCloseable {
         require(origin.userInfo == null && origin.query == null && origin.fragment == null)
     }
 
-    private fun request(path: String, body: JSONObject? = null): JSONObject {
-        val builder = HttpRequest.newBuilder(origin.resolve("/v1/chat$path")).timeout(Duration.ofSeconds(12))
+    fun travel(command: JSONObject) = request("/journeys", command, settings = true)
+
+    private fun request(path: String, body: JSONObject? = null, settings: Boolean = false): JSONObject {
+        val prefix = if (settings) "/v1/settings" else "/v1/chat"
+        val builder = HttpRequest.newBuilder(origin.resolve("$prefix$path")).timeout(Duration.ofSeconds(12))
             .header("X-Waddleby-Contract", "v1").header("Authorization", authorization)
         if (body != null) {
             builder.header("Content-Type", "application/json")
@@ -73,7 +76,7 @@ class OwnerClient(private val origin: URI, token: String) : AutoCloseable {
             builder.POST(HttpRequest.BodyPublishers.ofString(body.toString()))
         }
         val response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString())
-        val page = JSONObject(response.body())
+        val page = JSONObject(response.body().ifBlank { "{}" })
         check(response.statusCode() == 200) { page.optString("error", "HTTP error") }
         return page
     }

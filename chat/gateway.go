@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -54,6 +55,23 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 	}
 	if raw == "" {
 		return nil, "", false
+	}
+	if daily.Known(service) {
+		var snapshot daily.Result
+		if page != 1 || json.Unmarshal([]byte(raw), &snapshot, json.RejectUnknownMembers(true)) != nil || snapshot.Facts == nil || len(snapshot.Facts) > 128 {
+			return nil, "", false
+		}
+		for _, fact := range snapshot.Facts {
+			if fact.Key == "" || fact.Signal == "" {
+				return nil, "", false
+			}
+			add(service, fact.Key, fact.Text, fact.Signal)
+			if !valid {
+				return nil, "", false
+			}
+			out[len(out)-1].Version = pollHash(fact.Signal)
+		}
+		return out, "", true
 	}
 	var envelope struct {
 		Tasks []struct {

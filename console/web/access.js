@@ -30,6 +30,7 @@ export async function call(path, method = 'GET', data) {
       }[res.status] || 'Couldn’t change your password. Try again.',
     )
   }
+  if(!res.ok && path==='/journeys')throw Error(({403:'Allow this read in connector permissions.',409:'This profile changed. Reopen Places & Travel.',422:'Check the journey time and automatic permissions, or choose a supported ticket.',502:'Check the provider, account permissions and search details.'})[res.status]||'Unable to load this journey.')
   if (!res.ok && path === '/gateway') {
     throw Error(
       {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/connector/daily"
 )
 
 // A cluster is a presentation key, never a connector route or write target.
@@ -238,6 +239,16 @@ func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 		return nil
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+		// Revoke the lease in the same transaction so an in-flight snapshot
+		// cannot repopulate the brief or wake a disconnected account.
+		if provider, _, ok := strings.Cut(id, "_"); ok && daily.Known(provider) {
+			if _, err := tx.Exec(ctx, "DELETE FROM mcp_polls WHERE route=$1", route); err != nil {
+				return false, err
+			}
+			if _, err := tx.Exec(ctx, "UPDATE connector_accounts SET resources='[]' WHERE id=$1", id); err != nil {
+				return false, err
+			}
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO matter_withdrawals VALUES($1,clock_timestamp())
  ON CONFLICT(connector) DO UPDATE SET withdrawn_at=excluded.withdrawn_at`, id)
 		if err != nil {

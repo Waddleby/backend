@@ -3,6 +3,7 @@
   "title": "Waddleby v1 client inputs",
   "description": "Definition library. Validate a named input by reference. Only send documented properties. See README.md for byte, time and state constraints.",
   "$defs": {
+    "TravelRequest":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"account":{"type":"string"},"revision":{"type":"string"},"text":{"type":"string"},"query":{"type":"string"},"action":{"enum":["profiles","places","watch","stop","clear","preview","import","find_journeys","check_journeys","list_tickets","get_forecast","resolve_place","calculate_route","list_holidays"]},"args":{"type":"object","additionalProperties":{"type":"string"}},"trip":{"$ref":"responses.schema.json#/$defs/Journey"}},"allOf":[{"if":{"properties":{"action":{"enum":["profiles","places"]}}},"else":{"required":["account","revision"]}},{"if":{"properties":{"action":{"enum":["places"]}}},"then":{"required":["query"]}},{"if":{"properties":{"action":{"enum":["watch"]}}},"then":{"required":["trip"]}},{"if":{"properties":{"action":{"enum":["preview","import"]}}},"then":{"required":["text"]}}]},
     "ReviewAction":{"oneOf":[{"$ref":"#/$defs/SingleReview"},{"$ref":"#/$defs/ReviewBatch"}]},
     "ReviewBatch":{"type":"object","additionalProperties":false,"required":["id","action","decisions"],"properties":{
       "id":{"type":"string","format":"uuid"},"action":{"const":"decide"},

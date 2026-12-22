@@ -7,12 +7,16 @@ import (
 	"strings"
 
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/discord"
 )
 
 // Built-ins use the same contract as separately deployed connectors. Keep
 // sensitive field classifications pinned for adapters with typed storage.
 func Definition(id string) connector.Form {
+	if a, ok := daily.Adapters[id]; ok {
+		return a.Form
+	}
 	switch id {
 	case "discord":
 		return discord.Form()
@@ -125,7 +129,7 @@ func Bind(service string, form connector.Form, values Values, remove bool, previ
 		}
 		return Entry{ID: id}, nil
 	}
-	known := Definition(service).Version != 0 && !slices.Contains([]string{"pending", "login"}, form.Authorization)
+	known := !daily.Known(service) && Definition(service).Version != 0 && !slices.Contains([]string{"pending", "login"}, form.Authorization)
 	typed := Values{"id": id}
 	e.ID = id
 	if !known {

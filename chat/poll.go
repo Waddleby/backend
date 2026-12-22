@@ -56,6 +56,19 @@ type pollPlan struct {
 }
 
 func (p pollPlan) interval(now time.Time, quiet int) (time.Duration, string) {
+	switch p.source.Service {
+	case "weather":
+		return 30 * time.Minute, "regular"
+	case "holidays":
+		return 6 * time.Hour, "regular"
+	case "maps":
+		return time.Hour, "regular"
+	case "sbb":
+		if now.Before(p.source.FastUntil) {
+			return time.Minute, "waiting"
+		}
+		return 15 * time.Minute, "regular"
+	}
 	switch {
 	case now.Before(p.source.FastUntil):
 		return time.Minute, "waiting"
