@@ -145,24 +145,11 @@ func (t target) read(tool mcpclient.Tool) bool {
 		case "list_file_comments", "get_file_metadata", "get_file_permissions", "get_shared_drive_metadata", "list_file_revisions", "list_recent_files", "list_shared_drives", "read_file_content", "search_files":
 			return true
 		}
-	case "github":
-		switch tool.Name {
-		case "get_me", "list_notifications", "get_notification_details", "list_issues", "issue_read", "list_pull_requests", "pull_request_read", "search_issues", "search_pull_requests", "search_repositories", "get_file_contents", "list_commits", "get_commit":
-			return true
-		}
-	case "linear":
-		switch tool.Name {
-		case "get_issue", "list_issues", "list_comments", "get_project", "list_projects", "get_document", "list_documents", "list_teams", "list_users", "get_user", "list_cycles", "search_documentation":
-			return true
-		}
+	case "github", "linear", "notion":
+		return workApps[t.Service].reads(tool.Name)
 	case "slack":
 		switch tool.Name {
 		case "slack_read_channel", "slack_read_thread", "slack_get_reactions", "slack_read_user_profile", "slack_list_user_channels":
-			return true
-		}
-	case "notion":
-		switch tool.Name {
-		case "notion-search", "notion-fetch", "notion-get-comments", "notion-get-users", "notion-get-teams":
 			return true
 		}
 	case "homeassistant":

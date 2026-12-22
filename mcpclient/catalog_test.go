@@ -68,3 +68,37 @@ func TestBoundResponse(t *testing.T) {
 		t.Fatalf("read %d bytes: %v", n, err)
 	}
 }
+
+// Extra headers reach every request. An empty fingerprint skips only the
+// comparison, never the tool's presence or the final permission check.
+func TestHeadersAndRewordedTool(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "synthetic", Version: "1"}, nil)
+	server.AddTool(&mcp.Tool{Name: "find", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "found"}}}, nil
+	})
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Group") != "inbox" || r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Error("missing header", r.Method, r.Header)
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	defer endpoint.Close()
+	remote, err := Connect(t.Context(), endpoint.URL, "fixture", nil, http.Header{"X-Group": {"inbox"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remote.Close()
+	yes, no := func() bool { return true }, func() bool { return false }
+	if out, err := remote.Invoke(t.Context(), "find", "", "{}", yes); err != nil || out != "found" {
+		t.Fatal(out, err)
+	}
+	for _, v := range []struct {
+		name, fingerprint string
+		permit            func() bool
+	}{{"find", "outdated", yes}, {"other", "", yes}, {"find", "", no}} {
+		if _, err := remote.Invoke(t.Context(), v.name, v.fingerprint, "{}", v.permit); err == nil {
+			t.Fatal("unexpected call", v.name, v.fingerprint)
+		}
+	}
+}

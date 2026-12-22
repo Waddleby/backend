@@ -84,9 +84,11 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 		CalendarZone   string `json:"timeZone"`
 		CalendarAccess string `json:"accessRole"`
 		Next           string `json:"nextPageToken"`
-		Cursor         string `json:"nextCursor"`
-		HasNext        bool   `json:"hasNextPage"`
-		Files          []struct {
+		Page           struct {
+			Offset int  `json:"offset"`
+			More   bool `json:"hasMore"`
+		} `json:"page"`
+		Files []struct {
 			ID       string `json:"id"`
 			Name     string `json:"name"`
 			Title    string `json:"title"`
@@ -239,9 +241,11 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 				}
 			}
 		case "linear":
-			next = envelope.Cursor
-			if envelope.Issues == nil || envelope.HasNext && next == "" {
+			if envelope.Issues == nil || envelope.Page.More && len(envelope.Issues) == 0 {
 				return nil, "", false
+			}
+			if envelope.Page.More {
+				next = strconv.Itoa(envelope.Page.Offset + len(envelope.Issues))
 			}
 			for _, issue := range envelope.Issues {
 				title := issue.Title
@@ -318,12 +322,15 @@ func (p pollCursor) arguments(service string) string {
 		args["perPage"] = 10
 		args["since"] = since.Format(time.RFC3339)
 	case "linear":
-		args["assignee"] = "me"
-		args["limit"] = 10
+		// The filter takes calendar dates. Start a day early to cover the
+		// workspace's time zone. Unchanged versions are dropped later.
+		args["view"] = map[string]string{"type": "All"}
+		args["filter"] = map[string]any{"assignee": map[string]string{"$is": "current"}, "updatedAt": map[string]string{"$after": since.AddDate(0, 0, -1).Format(time.DateOnly)}}
 		args["orderBy"] = "updatedAt"
-		args["updatedAt"] = since.Format(time.RFC3339)
-		if p.Next != "" {
-			args["cursor"] = p.Next
+		args["limit"] = 25
+		args["select"] = map[string]bool{"identifier": true, "title": true, "url": true, "status": true, "statusType": true, "dueDate": true, "updatedAt": true, "completedAt": true, "canceledAt": true}
+		if n, err := strconv.Atoi(p.Next); err == nil {
+			args["skip"] = n
 		}
 	}
 	data, _ := json.Marshal(args)

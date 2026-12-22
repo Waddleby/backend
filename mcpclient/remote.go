@@ -85,7 +85,7 @@ func clip(s string, n int) string {
 // Recheck approval and settings after discovery, immediately before dispatch.
 // Once sent, an error is ambiguous. No replay, including across reconnects.
 func (r *Remote) Invoke(ctx context.Context, name, fingerprint, args string, permit func() bool) (string, error) {
-	if !slices.ContainsFunc(r.Tools, func(t Tool) bool { return t.Name == name && t.Fingerprint == fingerprint }) || !permit() {
+	if !slices.ContainsFunc(r.Tools, func(t Tool) bool { return t.Name == name && (fingerprint == "" || t.Fingerprint == fingerprint) }) || !permit() {
 		return "", ErrUnavailable
 	}
 	params := &mcp.CallToolParams{Name: name, Arguments: json.RawMessage(args)}

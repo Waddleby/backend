@@ -91,7 +91,7 @@ WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 | --- | --- |
 | `google` | Web client JSON and redirect URI on the host, Google sign-in per account |
 | `discord` | [Discord](#discord) · Unofficial personal sessions and live notifications |
-| `github` | Personal access token for GitHub’s official remote MCP endpoint. Automatic checks and webhooks need a classic token with the `notifications` scope, because GitHub’s notifications API rejects fine-grained tokens |
+| `github` | Personal access token for GitHub’s official remote MCP endpoint. Automatic checks and webhooks need a classic token with the `notifications` or `repo` scope, because GitHub’s notifications API rejects fine-grained tokens |
 | `slack` | [Slack](slack.md) with browser OAuth and optional Socket Mode |
 | `linear` | Linear API key for each workspace |
 | `notion` | Browser OAuth with dynamic registration on the settings origin |
@@ -161,7 +161,17 @@ Scheduled tasks require explicit account opt-in and can only call allowed reads.
 
 - During work hours, active work sources check every three minutes. Other sources start at five minutes and Calendar at ten. A work source outside working hours or any source after three unchanged checks uses fifteen minutes. Server quiet hours use thirty minutes. An explicit one-hour override takes precedence over these intervals. Disabling polling stops future checks.
 - The worker samples local deadlines about every fifteen seconds. GitHub and Linear use overlapping time windows, Calendar follows a rolling 48-hour window and Home Assistant compares the current context. A baseline is silent. Subsequent pages use the same window. The worker saves progress after three pages and continues a minute later. Invalid data, more than 100 pages or more than 1,000 items fail the check without advancing the completed window. Retries back off from one minute to one hour and honor longer provider retry requests.
-- Calendar requires `list_events` for automatic reads and uses the Calendar API for the primary calendar with the same grant, Drive samples the 20 most recently modified files with `list_recent_files` without content snippets, GitHub uses `list_notifications`, Linear uses `list_issues` and Home Assistant uses `GetLiveContext` when available. Notion accepts signed changes when configured below. It has no automatic inbox poll. Polling can miss transient home states, older changes to filtered or archived mail, and cancelled meetings. Missing items never prove deletion. Historical observations remain in workspace history after blocking.
+- Calendar requires `list_events` for automatic reads and uses the Calendar API for the primary calendar with the same grant, Drive samples the 20 most recently modified files with `list_recent_files` without content snippets, GitHub uses `list_notifications`, Linear uses `ListIssues` for issues assigned to the key’s owner and Home Assistant uses `GetLiveContext` when available. Notion accepts signed changes when configured below. It has no automatic inbox poll. Polling can miss transient home states, older changes to filtered or archived mail, and cancelled meetings. Missing items never prove deletion. Historical observations remain in workspace history after blocking.
+
+### Starting permissions for work apps
+
+The gateway loads GitHub, Linear and Notion tools when the owner connects an account. [The catalog](../gateway/work_apps.go) lists the ones this version recognizes. Common reads start as Always allow, reads that can expose source code, transcripts or other apps start as Always ask, and everyday changes start as Always ask. Deletions, merges, bulk changes and unrecognized tools start blocked. Background access always starts off.
+
+A refresh keeps the owner’s choice for recognized names even when the provider rewords a description. A changed tool outside the catalog returns to blocked, and a tool added after setup starts blocked. After the owner replaces a credential, the starting permissions apply again except where the saved choice was stricter.
+
+An allowed read from the catalog keeps working after the provider changes its definition, because the model sees only the saved one. A tool that makes changes runs only if its definition still matches the one the owner reviewed.
+
+GitHub leaves notifications out of its default tools, so the gateway requests that toolset by header. When a provider renames a tool, update the catalog, the poll tool and the matching name in the web client together.
 
 ### Gmail monitoring
 
