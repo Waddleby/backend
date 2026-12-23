@@ -72,7 +72,7 @@ Changing the condition, losing its source or reversing a match can block the tas
 
 ## Shortlists and requirements
 
-Use **Topic Overview → Set Requirements** to record a price limit with an explicit currency and basis, dates, preferred airlines, lodging and other requirements. Pip can also record a change stated in chat. The web filter switch belongs to the owner. Enabling it adds dates, airlines and lodging to public queries, including parallel checks. A conversational change to those filters turns sharing off. Prices and free-form private notes stay out of the automatic filter. A public brief itself is always sent to the researcher.
+State a price limit with an explicit currency and basis, dates, preferred airlines, lodging and other requirements in chat, and Pip records them. Change saved requirements in the topic details under **Topic Actions → Edit Requirements**. The web filter switch belongs to the owner. Enabling it adds dates, airlines and lodging to public queries, including parallel checks. A conversational change to those filters turns sharing off. Prices and free-form private notes stay out of the automatic filter. A public brief itself is always sent to the researcher.
 
 Within a topic, compare named options yourself or ask for public research. A search may return a structured shortlist with two to four options. The worker checks shape, amount evidence, dates and the presence of the exact HTTPS source in the report. It cannot independently guarantee provider prices or inventory. Unsupported structured output falls back to the written answer. No additional inference call is required for the comparison.
 
@@ -86,7 +86,7 @@ Proactive reviews also consider a gap of two full days or less between plans. Th
 
 ## Compare whole plans
 
-In a topic, enter **Overview → Planning → Budget**. Set the group size and add costs. Use **Edit Limit** to set a total or per-person ceiling. A per-night limit applies to a single quote. The ledger counts each line at exactly one stage. Move a cost from estimated to selected, committed or actual as the situation changes. Per-person forecasts scale with group size. A committed or paid line keeps the headcount at that point. Shared expenses count once per unit. The server calculates totals in integer units of 0.0001, rounds the displayed equal share and keeps currencies separate.
+Ask Pip to record a first cost, then open the topic details and choose **Topic Actions → View Budget**. Set the group size and add costs. Use **Edit Limit** to set a total or per-person ceiling. A per-night limit applies to a single quote. The ledger counts each line at exactly one stage. Move a cost from estimated to selected, committed or actual as the situation changes. Per-person forecasts scale with group size. A committed or paid line keeps the headcount at that point. Shared expenses count once per unit. The server calculates totals in integer units of 0.0001, rounds the displayed equal share and keeps currencies separate.
 
 Try these messages inside a trip project.
 
@@ -118,7 +118,7 @@ Start with a topic and an estimate for Lake Hotel of CHF 570. Send this text or 
 
 > Lake Hotel confirmed reservation LH-4392. Check-in 2027-04-03, check-out 2027-04-07. Total CHF 640, deposit paid CHF 120. Free cancellation until 2027-03-25. Balance due 2027-03-28.
 
-Open the link on the answer, or **Topic Overview → Planning → Timeline & Changes**. The active timeline orders dated items by their start or end, then uses the record date for undated items. Changes shows earlier versions, dismissals and Undo. Review shows open questions. Main Chat can file a document under a matching project. When the destination is unclear, choose an existing project or create one in **For You → Project updates**. Filing is independent of external approvals.
+Open the link on the answer, or **Topic Details → Documents → Timeline & Changes**. The active timeline orders dated items by their start or end, then uses the record date for undated items. Changes shows earlier versions, dismissals and Undo. Review shows open questions. Main Chat can file a document under a matching project. When the destination is unclear, choose an existing project or create one in **For You → Project updates**. Filing is independent of external approvals.
 
 For the example, CHF 120 is paid and CHF 520 remains committed. Together they replace the CHF 570 estimate, so the forecast increases by CHF 70. Paid and refunded amounts describe cumulative values for one reference. Report incremental installments with the new paid-to-date amount. A cancellation withdraws the unpaid commitment. A paid deposit remains actual spending until there is evidence of a refund. Currency conversion is never implicit.
 
@@ -140,7 +140,7 @@ Use `track_commitment` to distinguish the outcome, its proof, blocker, next step
 
 ## Continuous review
 
-**Planning → Project Review** checks blockers, cancelled prerequisites, approaching deadlines, outdated evidence, price overruns and alternatives. Balanced checks locally every six hours. Proactive reviews hourly. Recent changes can bring a review forward. **Check Now** performs a local review. Quiet and Pause All suspend automatic reviews.
+**Project Review** under **Activity → Updates** checks blockers, cancelled prerequisites, approaching deadlines, outdated evidence, price overruns and alternatives. Balanced checks locally every six hours. Proactive reviews hourly. Recent changes can bring a review forward. **Check Now** performs a local review. Quiet and Pause All suspend automatic reviews.
 
 An unchanged finding stays dismissed. In Proactive mode, changed project facts can use a scheduled, tool-free review. The reviewer weighs the consequences and can stay silent even for an overdue item. Opportunities already have their own delivery path. The worker checks the current revision before dispatch, at completion and before releasing a held result. Open **For You → Project reviews** to follow a finding back to its project.
 
@@ -158,7 +158,7 @@ Balanced can spend a scheduled check on a changed potential conflict. Proactive 
 
 ## Opportunities
 
-For You and the project overview show changes backed by published checks from the last seven days. A cheaper option is compared against the selection, or against its own earlier quote when nothing is selected. Rates in different currencies or with an unknown price basis do not support a savings claim. Lodging comparisons require matching dates. For flights the calculation covers the fare and identifies date changes. Exact shared project references can also reveal an incompatible date range in a related project. The notification uses the original check’s delivery policy. There is no second push.
+**Activity → Updates** and the topic details show changes backed by published checks from the last seven days. A cheaper option is compared against the selection, or against its own earlier quote when nothing is selected. Rates in different currencies or with an unknown price basis do not support a savings claim. Lodging comparisons require matching dates. For flights the calculation covers the fare and identifies date changes. Exact shared project references can also reveal an incompatible date range in a related project. The notification uses the original check’s delivery policy. There is no second push.
 
 Pip withdraws an opportunity when the offer disappears, a selection changes the comparison or the supporting evidence no longer applies. Dismissal suppresses a repeat of the same price. Updated evidence may produce another recommendation. This view adds no polling or model calls.
 
@@ -170,7 +170,7 @@ The conversation agent can call `replan_topic` when the owner changes a confirme
 
 The worker validates the complete change in the reply transaction before publishing it. Pending, running and deferred checks with obsolete assumptions are withdrawn. Completed findings remain readable and get a freshness warning. A planned task retains its dependency edges. A revised standalone public brief can run again, subject to the normal scheduler. Other affected steps wait for review. Only the review state reaches tasks in another topic. A monitor with a revised public brief starts a new comparison history. Without a replacement it stops.
 
-The conversation agent decides whether the owner actually confirmed a change and which work it affects. Check the latest decisions and next step in **Overview**. Unrelated saved work stays intact. Ordinary forwarding is still available without replanning.
+The conversation agent decides whether the owner actually confirmed a change and which work it affects. Check the latest decisions and next step in the topic details. Unrelated saved work stays intact. Ordinary forwarding is still available without replanning.
 
 ## Maintain a topic document
 
@@ -200,9 +200,9 @@ Monitoring is scheduled AI work with the existing single turn per topic. The fir
 
 The public observer receives the question, date and expected measurement format. The worker holds the threshold and previous reading. The current definition and latest comparable reading are rechecked for delivery. The newest eight observations per monitor are visible in the app. An alert never authorizes a booking, purchase, calendar change or message.
 
-## Topic overview
+## Topic details
 
-Choose **Overview** in an open conversation. On Mac, **Shift–Command–O** opens the full overview. Selecting the topic name shows the compact inspector beside chat. On iPhone, the toolbar button opens the full page. Task totals come from all non-cancelled tasks. The board combines the current decisions, recent feedback, active checks, monitors, latest documents, files and upcoming deadlines from the same workspace stream. It does not poll or call another model.
+Select the topic name in an open conversation. On Mac, the details open beside the chat, also with **Shift–Command–O**. On iPhone, they open as a sheet. Task totals come from all non-cancelled tasks. The board combines the current decisions, recent feedback, active checks, monitors, latest documents, files and upcoming deadlines from the same workspace stream. It does not poll or call another model.
 
 ## Reproduce a decision
 

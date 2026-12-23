@@ -22,8 +22,8 @@
 Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind you before the reservation expires. When a message arrives, Pip can bring it back to the right conversation and draft a reply. You choose whether to send it.
 
 <p align="center">
-  <a href="docs/images/lucerne-mac.png"><img src="docs/images/lucerne-mac.png" width="69%" alt="Pip finds lunch options and flags a ferry reply in the Lucerne trip topic on Mac"></a>
-  <a href="docs/images/ferry-iphone.png"><img src="docs/images/ferry-iphone.png" width="24%" alt="Reviewing a draft to hold six ferry seats on iPhone"></a>
+  <a href="docs/images/lucerne-mac.png"><img src="docs/images/lucerne-mac.png" width="69%" alt="The Lucerne trip topic on Mac, with an email waiting for approval in the chat and Friday’s plan open beside it"></a>
+  <a href="docs/images/ferry-iphone.png"><img src="docs/images/ferry-iphone.png" width="24%" alt="For You on iPhone, asking whether to send an email that holds six ferry seats"></a>
 </p>
 
 *Fictional trip in the private Apple previews. The web client ships with the server and works on its own.*
