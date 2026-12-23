@@ -335,6 +335,7 @@
         }
       ]
     },
+    "PasskeyRevocation": {"type":"object","required":["id"],"properties":{"id":{"type":"string"}},"additionalProperties":false},
     "DeviceAction": {
       "oneOf": [
         {

@@ -22,7 +22,7 @@ The v1 workspace feature `profileContext` uses memory.change with category ident
 
 An unclaimed server prints a temporary password on startup, valid for 30 minutes. Send it as `bootstrap` with a distinct new password (at least 8 characters, at most 512 UTF-8 bytes) to settings login. The returned session can also authorize v1 chat HTTP requests with the normal contract header. Browser sockets offer the `waddleby.v1` subprotocol on the same origin and send that session as their first text frame within five seconds. No history or previews are sent before authentication. Native clients retain their bearer headers. Locking ends both forms of browser access.
 
-On an explicitly configured HTTPS origin the login response indicates passkey availability. Begin with passkey register or login. Use the returned publicKey options with the browser credential API, then submit the JSON result with X-Waddleby-Challenge set to the returned id. Registration and removal require a settings session. Each ceremony is single use, verifies the owner locally and expires after two minutes.
+On an explicitly configured HTTPS origin the login response indicates passkey availability. Begin with passkey register or login. Use the returned publicKey options with the browser credential API, then submit the JSON result with X-Waddleby-Challenge set to the returned id. Registration and removal require a settings session. Each ceremony is single use, verifies the owner locally and expires after two minutes. List registered passkeys with `GET /v1/settings/passkeys` and remove one by its `id` with passkey revoke. `remove` still clears all of them. These routes are additive, so a server without them answers 404.
 
 ## Assistant identity
 
