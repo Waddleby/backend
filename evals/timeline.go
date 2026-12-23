@@ -316,6 +316,13 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 		}
 		r.MCP, r.Invoke = true, invoke
 	}
+	if c.Calendar != nil {
+		at, err := time.Parse(time.RFC3339, c.At)
+		if err != nil || !r.Interactive || c.Home != nil {
+			return turn.Answer{}, errors.New("a fictional calendar needs an interactive chat, a time and no other connected tools")
+		}
+		r.MCP, r.Invoke = true, c.Calendar.invoke(at)
+	}
 	start := time.Now()
 	var a turn.Answer
 	var err error

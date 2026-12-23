@@ -6,6 +6,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/inference"
@@ -16,7 +17,14 @@ import (
 const batchInstruction = `
 For a blocking question use finish_question alone. If a setting, rule or decision is unresolved, ask and wait. Do not save the instruction as memory. For established facts and preferences use finish_reply with only eligible save_memory notes in order. One invalid note rejects the whole batch. Copy each complete fact verbatim, preserving capitalization, punctuation and exceptions. For an area note put the area in area and quote just the fact in detail. Permission statements, including disclaimers, are never a style preference. Exclude them from all notes even when adjacent to a preference. Split unrelated subjects or scopes into distinct exact excerpts. Keep action requests separate from personal facts. Respect the save_memory scope rules. When a project decision comes with a general preference containing a numeric threshold, save only the decision. Acknowledge the complete threshold in the reply. If no notes qualify, just reply in text. Never claim persistence. Read evidence first only when needed. End with one terminal call or an ordinary text answer.`
 
-func bundle(tools []obj, allowed map[string]bool) bool {
+// Main Chat notes are read months later, away from the message. The owner's
+// words go in quote, where the server checks them, and detail is the note.
+var mainInstruction = strings.NewReplacer(
+	"Copy each complete fact verbatim, preserving capitalization, punctuation and exceptions.", "Put the owner's exact words in quote. If they already form one clear standalone sentence, repeat them unchanged in detail. Otherwise put a clean rewrite in detail, with every exception. Do not paste casual or run-on wording into detail.",
+	"Split unrelated subjects or scopes into distinct exact excerpts.", "Write one note per preference, even when one sentence holds two. Every standing rule your reply promises to follow needs its own note.",
+).Replace(batchInstruction)
+
+func bundle(tools []obj, allowed map[string]bool, main bool) bool {
 	if len(tools) != 1 {
 		return false
 	}
@@ -30,7 +38,10 @@ func bundle(tools []obj, allowed map[string]bool) bool {
 		case "save_memory":
 			terminal = "finish_reply"
 			desc = "Quote exact owner wording including all qualifications. Return the notes with the final reply. Do not encode tasks, permissions or pending requests as notes."
-			arg = obj{"type": "array", "minItems": 1, "maxItems": agenttools.Limit, "description": spec["description"], "items": spec["parameters"]}
+			if main {
+				desc = "Keep all qualifications. Return the notes with the final reply. Do not encode tasks, permissions or pending requests as notes."
+			}
+			arg = obj{"type": "array", "minItems": 1, "maxItems": agenttools.Limit, "description": spec["description"], "items": noteSchema(spec["parameters"], main)}
 		case "ask_feedback":
 			terminal = "finish_question"
 			desc = "Ask one trackable question. Use when blocked or the owner asks for choices. Wait for the answer before changing anything. " + spec["description"].(string)
@@ -67,12 +78,18 @@ func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, ki
 	if kind == "finish_question" && (plan.Question == nil || plan.Notes != nil) || kind == "finish_reply" && (len(plan.Notes) == 0 || plan.Question != nil) {
 		return "", errors.New("pending question and memory must stay separate")
 	}
-	plan.Notes = styleNotes(owner, plan.Notes)
-	calls := make([]inference.Call, 0, len(plan.Notes)+1)
-	for _, args := range plan.Notes {
-		if !quoted(owner, args) {
+	for i, args := range plan.Notes {
+		note, ok := grounded(owner, args, session.MainChat())
+		if !ok && session.MainChat() {
+			return "", rejectedNote("For a reworded note give quote, copied exactly from the current message. Copy area notes verbatim. Leave out a note the message does not support.")
+		}
+		if !ok {
 			return "", rejectedNote("Copy each fact verbatim from the current message, or leave it out.")
 		}
+		plan.Notes[i] = note
+	}
+	calls := make([]inference.Call, 0, len(plan.Notes)+1)
+	for _, args := range styleNotes(owner, plan.Notes) {
 		calls = append(calls, inference.Call{Tool: "save_memory", Args: args})
 	}
 	if len(plan.Question) > 0 {
@@ -129,20 +146,54 @@ func checkedReply(session *inference.PlanSession, trace *inference.Trace, round 
 	return strings.TrimSpace(text), nil
 }
 
-// An inference can be discussed in the answer. A durable note in this
-// experiment must be supported by an exact excerpt from the current owner.
-func quoted(owner string, args jsontext.Value) bool {
+// Main Chat can reword a note when it also quotes the words it rests on.
+func noteSchema(parameters any, main bool) any {
+	data, ok := parameters.(json.RawMessage)
+	var schema obj
+	if !ok || !main || json.Unmarshal(data, &schema) != nil {
+		return parameters
+	}
+	props := schema["properties"].(obj)
+	props["quote"] = obj{"type": "string", "minLength": minQuote, "maxLength": 1024, "description": "The part of the current owner message this note rests on, copied exactly. Never quote a calendar, email or earlier message. The owner sees detail only."}
+	props["detail"].(obj)["description"] = "The note as the owner will read it months later. Repeat the quote unchanged when it is already one clear standalone sentence, such as “For future invoices, list the hours first.”, and always for an area note. Rewrite only casual, run-on or context-dependent wording, as a clean sentence in their language and first person. Keep every condition, exception and number. For the quote “check the train app yourself” write “Look up train times instead of asking me.” For “nothing before 9 pls” write “I don't take trains before 9.”"
+	schema["required"] = []string{"quote", "detail", "section"}
+	return schema
+}
+
+// A fragment this short could appear in any message and supports nothing.
+const minQuote = 8
+
+// An inference can be discussed in the answer. A durable note must be
+// supported by an exact excerpt from the current owner message. The quote
+// is evidence only and is dropped before the note is proposed.
+func grounded(owner string, args jsontext.Value, main bool) (jsontext.Value, bool) {
 	if strings.HasPrefix(owner, "Response to “") {
 		_, answer, ok := strings.Cut(owner, "”. Feedback: ")
 		if !ok {
-			return false
+			return nil, false
 		}
 		owner = answer
 	}
 	var note struct {
 		Detail string `json:"detail"`
+		Area   string `json:"area"`
+		Quote  string `json:"quote"`
 	}
-	return jsonv2.Unmarshal(args, &note) == nil && strings.TrimSpace(note.Detail) != "" && strings.Contains(owner, note.Detail)
+	var fields map[string]jsontext.Value
+	if jsonv2.Unmarshal(args, &note) != nil || jsonv2.Unmarshal(args, &fields) != nil || strings.TrimSpace(note.Detail) == "" {
+		return nil, false
+	}
+	if !strings.Contains(owner, note.Detail) {
+		quote := strings.TrimSpace(note.Quote)
+		if !main || note.Area != "" || utf8.RuneCountInString(quote) < minQuote || !strings.Contains(owner, quote) {
+			return nil, false
+		}
+	}
+	if main {
+		delete(fields, "quote")
+	}
+	kept, err := jsonv2.Marshal(fields, jsonv2.Deterministic(true))
+	return kept, err == nil
 }
 
 // Keep a single review card when the model split a style-only instruction

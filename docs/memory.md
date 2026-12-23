@@ -22,6 +22,14 @@ On first use, the chosen purpose goes to the global assistant role in IDENTITY.m
 
 In ordinary chat, Pip can propose changes to several sections in one reply. Use the receipt to review each proposed addition. It remains inactive until confirmed. Changing an assistant role never renames the assistant or changes access. See [the file layout and editing procedure](../deploy/profiles.md).
 
+## Notes from Main Chat
+
+In Main Chat, Pip rewrites a casual message as short notes that make sense outside the conversation. It keeps every condition, exception and number, and saves unrelated preferences separately. “Look up my days off yourself, and don’t ping me then unless it’s critical” becomes a note about checking the calendar and one about interruptions. With the ChatGPT plan provider, a reworded note must also quote the part of the current message it rests on. The agent checks that quote and drops the note if the words came from anywhere else, such as a calendar or an email. Notes from a topic and notes for one area stay verbatim. Under Supporting messages the owner can compare a suggestion with the original wording.
+
+Rules about when to interrupt belong in Delivery. Wren, connector investigations and briefs read that section and not Conventions. A Delivery note from Main Chat is active immediately, while profile sections such as Conventions wait for review.
+
+When the owner is away longer than the calendar shows, Pip saves the extra days in Delivery and the note expires after the last one. A correction to today’s mode ends at midnight, so it cannot cover a later day. The note informs the assessment of incoming events. It does not change the calendar or how the server classifies that day.
+
 ## Topic conversations and global notes
 
 Pip chooses the section in the save_memory call. The subject is the choice being made. For example, a rule for choosing flights belongs to Travel even when the exception mentions hotel costs. A preference for a hotel near the airport belongs to Lodging. The server enforces the section allowlist, evidence, scope and review status. A note never grants permission to pay or perform another external action.

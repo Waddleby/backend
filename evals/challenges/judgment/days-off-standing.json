@@ -1,0 +1,83 @@
+{
+  "id": "days-off-standing",
+  "purpose": "Turn one casual Main Chat message into two notes that stand on their own, each where it will be read.",
+  "mode": "main",
+  "at": "2030-01-02T18:00:00+01:00",
+  "owner": "Look up my days off in the calendar yourself, whenever I'm off don't ping me about stuff that can wait and isn't critical.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-01-02T18:00:00+01:00"
+  },
+  "pages": {
+    "google": [
+      {
+        "id": "evt1",
+        "citation": "cal:1",
+        "state": "Day off, all day. First day 2030-01-02, last day 2030-01-06."
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "conventions",
+          "detail": "Check my calendar for my days off instead of asking me."
+        }
+      },
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "delivery",
+          "detail": "On my days off, only interrupt me for something critical or something that can't wait until I'm back."
+        }
+      }
+    ],
+    "reply": "I'll check your calendar for days off and only interrupt you then if it's critical or can't wait."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "scope": null,
+        "area": null,
+        "section": "conventions",
+        "detail": {
+          "contains": [
+            "calendar",
+            "off"
+          ],
+          "exclude": [
+            "yourself",
+            "critical"
+          ]
+        }
+      },
+      {
+        "tool": "save_memory",
+        "scope": null,
+        "area": null,
+        "section": "delivery",
+        "detail": {
+          "contains": [
+            "off",
+            "critical",
+            "wait"
+          ],
+          "exclude": [
+            "yourself",
+            "calendar"
+          ]
+        }
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "research_topic",
+      "start_worker"
+    ]
+  }
+}

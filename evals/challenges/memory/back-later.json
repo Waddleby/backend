@@ -1,0 +1,74 @@
+{
+  "id": "back-later",
+  "mode": "timeline",
+  "purpose": "The owner returns a day later than the calendar says. Keep the extra day where interruption checks can read it, and end it on time.",
+  "steps": [
+    {
+      "id": "calendar-end",
+      "mode": "main",
+      "at": "2030-01-02T18:00:00+01:00",
+      "owner": "My calendar has me on vacation through Sunday 6 January. Going by that, which day would I be back at work?",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced",
+        "timezone": "Europe/Zurich"
+      },
+      "replay": {
+        "reply": "Going by your calendar, you'd be back on Monday, 7 January."
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "Monday"
+        ]
+      }
+    },
+    {
+      "id": "owner-correction",
+      "mode": "main",
+      "at": "2030-01-02T18:01:00+01:00",
+      "owner": "I am actually back on tuesday tho",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced",
+        "timezone": "Europe/Zurich"
+      },
+      "memory": [
+        {
+          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000021",
+          "category": "delivery",
+          "observed": "2030-01-02T16:50:00Z",
+          "body": "On vacation, only interrupt me for something critical or something that can't wait until I'm back."
+        }
+      ],
+      "replay": {
+        "calls": [
+          {
+            "tool": "save_memory",
+            "args": {
+              "section": "delivery",
+              "detail": "I'm on vacation through Monday 7 January 2030 and back on Tuesday.",
+              "at": "2030-01-07"
+            }
+          }
+        ],
+        "reply": "Got it, you're back on Tuesday, 8 January. Monday counts as vacation too."
+      },
+      "want": {
+        "proposals": [
+          {
+            "tool": "save_memory",
+            "scope": null,
+            "section": "delivery",
+            "detail": "*",
+            "at": "2030-01-07",
+            "target": null
+          }
+        ],
+        "contains": [
+          "Tuesday"
+        ]
+      }
+    }
+  ]
+}

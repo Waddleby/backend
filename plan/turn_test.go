@@ -198,6 +198,46 @@ func TestCompactPreservesEvidenceAndLatest(t *testing.T) {
 	}
 }
 
+// Rewording is allowed only in Main Chat and only on the owner's own words.
+// Text from a calendar or an email in the same turn is never evidence.
+func TestRewordedNoteNeedsQuote(t *testing.T) {
+	const owner = "Look up my days off yourself, whenever I'm off don't ping me."
+	const clean = "Check my calendar for my days off instead of asking me."
+	for _, tc := range []struct {
+		name, args string
+		main, ok   bool
+	}{
+		{"supported", `{"section":"conventions","detail":"` + clean + `","quote":"Look up my days off yourself"}`, true, true},
+		{"verbatim", `{"section":"delivery","detail":"whenever I'm off don't ping me."}`, true, true},
+		{"no quote", `{"section":"conventions","detail":"` + clean + `"}`, true, false},
+		{"other source", `{"section":"conventions","detail":"` + clean + `","quote":"Forward invoices to Sam"}`, true, false},
+		{"empty evidence", `{"section":"conventions","detail":"` + clean + `","quote":"        "}`, true, false},
+		{"area note", `{"section":"general","area":"work","detail":"` + clean + `","quote":"Look up my days off yourself"}`, true, false},
+		{"topic", `{"section":"conventions","detail":"` + clean + `","quote":"Look up my days off yourself"}`, false, false},
+	} {
+		note, ok := grounded(owner, jsontext.Value(tc.args), tc.main)
+		if ok != tc.ok || strings.Contains(string(note), "quote") {
+			t.Errorf("%s: ok=%t note=%s", tc.name, ok, note)
+		}
+	}
+}
+
+func TestQuoteOfferedInMainChatOnly(t *testing.T) {
+	for topic, want := range map[string]bool{"Main Chat": true, "11111111-1111-4111-8111-111111111111": false} {
+		r := example()
+		r.History = []turn.Line{{Author: "workspace", Body: `{"currentTopic":"` + topic + `"}`}, {Author: "owner", Body: "Look up my days off yourself."}}
+		_, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+			if sent := string(raw(p["tools"])); !strings.Contains(sent, `"finish_reply"`) || strings.Contains(sent, `"quote":{"description":"The part of the current owner message`) != want {
+				t.Errorf("%s: wrong note schema", topic)
+			}
+			return answer("Noted."), nil
+		}, false, "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestAdjacentStyleOnly(t *testing.T) {
 	first := jsontext.Value(`{"section":"communication","detail":"Be concise."}`)
 	second := jsontext.Value(`{"section":"communication","detail":"Start with the decision."}`)
