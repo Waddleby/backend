@@ -30,6 +30,7 @@ type slackApp struct {
 	client   oauth2.Config
 	appToken string
 	retryAt  atomic.Int64
+	facts    slackFacts
 }
 
 func (c *Service) ConfigureSlack(id, secret, appToken, redirect string) error {

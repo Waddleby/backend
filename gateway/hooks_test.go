@@ -23,7 +23,7 @@ type webhookFixture struct {
 	id     string
 }
 
-func (f *webhookFixture) Webhook(_ context.Context, a connector.Account, delivery, kind, entity string, _ time.Time) error {
+func (f *webhookFixture) Webhook(_ context.Context, a connector.Account, delivery, kind, entity string, _ connector.Origin, _ time.Time) error {
 	if f.during != nil {
 		f.during(true)
 	}

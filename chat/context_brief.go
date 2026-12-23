@@ -61,8 +61,7 @@ func calendarMatches(links []calendarLink, area, id, title string) bool {
 // Only already published notices can appear. Keep raw events, draft
 // bodies and held notices out of a second conversation.
 func recentUpdates(ctx context.Context, tx pgx.Tx, topic, area string, now time.Time) ([]string, error) {
-	var labels []string
-	err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT CASE WHEN t.is_chat THEN '' ELSE t.name||' · ' END||left(split_part(m.body,E'\n\n',1),320)
+	rows, err := tx.Query(ctx, `SELECT CASE WHEN t.is_chat THEN '' ELSE t.name||' · ' END||left(split_part(m.body,E'\n\n',1),320),`+eventAddress+`
  FROM connector_events e JOIN messages m ON m.id=e.message_id JOIN topics t ON t.id=m.topic_id
  JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account
  JOIN wake_status v ON v.id=e.id AND v.reason=''
@@ -71,6 +70,13 @@ func recentUpdates(ctx context.Context, tx pgx.Tx, topic, area string, now time.
  AND ($3='' OR t.id::text=$3) AND ($4='' OR notice_delivery_area(e.id,t.id,e.notice_area)=$4) AND attention_allowed(notice_delivery_area(e.id,t.id,e.notice_area),$5::text::timestamp,e.important)
  AND NOT EXISTS(SELECT FROM chat_briefs b WHERE b.message_id=m.id)
  AND NOT EXISTS(SELECT FROM chat_requests r WHERE r.message_id=m.id)
- ORDER BY m.created_at DESC,m.id LIMIT 5)`, now.Add(-24*time.Hour), now, topic, area, wall(now)).Scan(&labels)
-	return labels, err
+ ORDER BY m.created_at DESC,m.id LIMIT 5`, now.Add(-24*time.Hour), now, topic, area, wall(now))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
+		var text, source, resource, address, stored string
+		err := row.Scan(&text, &source, &resource, &address, &stored)
+		return withLink(text, eventLink(source, resource, address, stored)), err
+	})
 }

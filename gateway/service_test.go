@@ -34,7 +34,7 @@ type fixture struct{ console.Store }
 func (fixture) Exchange(context.Context, connector.Call) (connector.Result, error) {
 	panic("unexpected exchange")
 }
-func (fixture) Webhook(context.Context, connector.Account, string, string, string, time.Time) error {
+func (fixture) Webhook(context.Context, connector.Account, string, string, string, connector.Origin, time.Time) error {
 	panic("unexpected hook")
 }
 

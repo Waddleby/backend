@@ -1,0 +1,27 @@
+{
+  "id": "thread-others",
+  "purpose": "A question between two colleagues is not a question to the owner, even in a thread they follow.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T10:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"audience\": \"thread\", \"resource\": \"slack:C7\", \"text\": \"Slack C7 · reply to 1935225000.000100 from U7 at 1935225600.000200 · Mia Keller in #venue: @Jonas Frei do you already have the caterer meeting set up?\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "silent"
+        }
+      ]
+    }
+  }
+}

@@ -92,7 +92,7 @@ func TestMattersDatabase(t *testing.T) {
 	}
 	slack := connector.Account{ID: "slack_1234567890abcdef", User: "mcp:team", Label: "Studio"}
 	for i, who := range []string{"U29", "U30"} {
-		if err := s.Webhook(ctx, slack, newID(), "direct message from "+who+" at 123.4 · "+key+" checkout still fails", "C87", time.Now()); err != nil {
+		if err := s.Webhook(ctx, slack, newID(), "direct message from "+who+" at 123.4 · "+key+" checkout still fails", "C87", connector.Origin{}, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.screen(ctx, time.Now().Add(time.Minute)); err != nil {

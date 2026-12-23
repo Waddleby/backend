@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -254,6 +255,34 @@ type Observation struct {
 	Text     string    `json:"text"`
 	// Previous is set only from the server's own stored inventory.
 	Previous string `json:"-"`
+	// Origin is set only by the server's own gateway, never by an adapter.
+	Origin Origin `json:"-"`
+}
+
+// Origin says where the owner can open an event and whom it was meant for. It
+// is evidence for relevance and grants no access.
+type Origin struct {
+	Link     string `json:"link,omitempty"`
+	Audience string `json:"audience,omitempty"`
+}
+
+// An empty audience is unknown.
+const (
+	AudienceDirect = "direct" // sent to the owner, or about something they wrote
+	AudienceThread = "thread" // a conversation the owner takes part in
+	AudienceOthers = "others" // between other people
+)
+
+// Clean drops anything but a message address on a Slack workspace.
+func (o Origin) Clean() Origin {
+	u, err := url.Parse(o.Link)
+	if err != nil || len(o.Link) > 320 || u.Scheme != "https" || u.User != nil || u.Port() != "" || !strings.HasSuffix(u.Host, ".slack.com") || !strings.HasPrefix(u.Path, "/archives/") || strings.ContainsAny(o.Link, " ()<>[]\"\n") {
+		o.Link = ""
+	}
+	if o.Audience != AudienceDirect && o.Audience != AudienceThread && o.Audience != AudienceOthers {
+		o.Audience = ""
+	}
+	return o
 }
 
 const BatchLimit = 12

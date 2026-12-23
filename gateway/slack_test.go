@@ -191,11 +191,13 @@ func TestSlackLink(t *testing.T) {
 
 type slackStore struct {
 	fixture
-	got []string
+	got     []string
+	origins []connector.Origin
 }
 
-func (s *slackStore) Webhook(_ context.Context, a connector.Account, id, kind, channel string, _ time.Time) error {
+func (s *slackStore) Webhook(_ context.Context, a connector.Account, id, kind, channel string, origin connector.Origin, _ time.Time) error {
 	s.got = append(s.got, a.ID+" "+id+" "+kind+" "+channel)
+	s.origins = append(s.origins, origin.Clean())
 	return nil
 }
 func TestSlackSocket(t *testing.T) {
@@ -235,6 +237,18 @@ func TestSlackSocket(t *testing.T) {
 	if !c.slackActive() {
 		t.Fatal("missing consent")
 	}
+	original := http.DefaultTransport
+	defer func() { http.DefaultTransport = original }()
+	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "slack.com" {
+			return original.RoundTrip(r)
+		}
+		data := `{"ok":false}`
+		if r.URL.Path == "/api/auth.test" {
+			data = `{"ok":true,"url":"https://studio.slack.com/","team_id":"T1"}`
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
+	})
 	frame := fmt.Sprintf(`{"envelope_id":"env","type":"events_api","payload":{"type":"event_callback","event_id":"EvTEST","team_id":"T1","api_app_id":"A1","event_time":%d,"authorizations":[{"team_id":"T1","user_id":"U1","is_bot":false}],"event":{"type":"message","channel":"D1","channel_type":"im","user":"U2","ts":"1234567890.123456","text":"private payload"}}}`, time.Now().Unix())
 	deliver := func(raw string) {
 		var ev slackEnvelope
@@ -363,12 +377,75 @@ func TestSlackSocket(t *testing.T) {
 			}
 		})
 	}
+	t.Run("audience", func(t *testing.T) {
+		policy.Tools[2].Mode = "allow"
+		policy.Tools = append(policy.Tools, rule{Mode: "allow", Read: true, Name: "slack_read_user_profile"}, rule{Mode: "allow", Read: true, Name: "slack_list_user_channels"})
+		save()
+		c.slack.retryAt.Store(0)
+		checkSlackAudience(t, f, frame, deliver)
+	})
 	count := len(f.got)
 	policy.Tools[0].Mode = "blocked"
 	save()
 	deliver(frame)
 	if c.slackActive() || len(f.got) != count {
 		t.Fatal("revoked permissions still active")
+	}
+}
+
+// Two colleagues in a channel must not look like a request to the owner.
+func checkSlackAudience(t *testing.T, f *slackStore, frame string, deliver func(string)) {
+	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
+		q, data := r.URL.Query(), `{"ok":false}`
+		switch r.URL.Path {
+		case "/api/users.info":
+			data = `{"ok":true,"user":{"id":"` + q.Get("user") + `","real_name":"` + map[string]string{"U7": "Mia Keller", "U8": "Jonas [x](https://bad.example)"}[q.Get("user")] + `"}}`
+		case "/api/conversations.info":
+			data = `{"ok":true,"channel":{"id":"` + q.Get("channel") + `","name":"venue"}}`
+		case "/api/conversations.replies":
+			switch root := q.Get("ts"); root {
+			case "1234567800.000001":
+				data = `{"ok":true,"messages":[{"ts":"` + root + `","user":"U8","subscribed":false}]}`
+			case "1234567800.000002":
+				data = `{"ok":true,"messages":[{"ts":"` + root + `","user":"U8","subscribed":true}]}`
+			}
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
+	})
+	message := func(channel, kind, extra, text string) string {
+		return strings.NewReplacer(`"D1"`, `"`+channel+`"`, `"im"`, `"`+kind+`"`, `"user":"U2"`, `"user":"U7"`+extra, "private payload", text).Replace(frame)
+	}
+	const link = "https://studio.slack.com/archives/"
+	for _, tc := range []struct{ name, raw, audience, text, link string }{
+		{"direct", message("D7", "im", "", "Lunch?"), "direct", " · Mia Keller: Lunch?", link + "D7/p1234567890123456"},
+		{"mention", message("C7", "channel", "", "<@U1> can <@U8> join <#C9|venue>?"), "direct", "Mia Keller in #venue: @you can @Jonas x(https://bad.example) join #venue?", link + "C7/p1234567890123456"},
+		{"between others", message("C7", "channel", `,"thread_ts":"1234567800.000001"`, "<@U8> did you book it?"), "others", "Mia Keller in #venue: @Jonas", link + "C7/p1234567890123456?thread_ts=1234567800.000001&cid=C7"},
+		{"followed", message("C7", "channel", `,"thread_ts":"1234567800.000002"`, "Booked"), "thread", ": Booked", link},
+		{"own thread", message("C7", "channel", `,"thread_ts":"1234567800.000001","parent_user_id":"U1"`, "Booked"), "direct", ": Booked", link},
+		{"unknown", message("C7", "channel", `,"thread_ts":"1234567800.000003"`, "Booked"), "", ": Booked", link},
+		{"team", message("C7", "channel", `,"thread_ts":"1234567800.000001"`, "<!subteam^S1|@crew> booked"), "", "@crew booked", link},
+	} {
+		deliver(tc.raw)
+		got, origin := f.got[len(f.got)-1], f.origins[len(f.origins)-1]
+		if origin.Audience != tc.audience || !strings.Contains(got, tc.text) || !strings.Contains(got, "from U7 at 1234567890.123456 · ") || !strings.HasPrefix(origin.Link, tc.link) {
+			t.Errorf("%s: %q %+v", tc.name, got, origin)
+		}
+	}
+	// Writing in a thread makes later replies relevant.
+	count := len(f.got)
+	deliver(strings.Replace(message("C7", "channel", `,"thread_ts":"1234567800.000001"`, "I can help"), `"user":"U7"`, `"user":"U1"`, 1))
+	if len(f.got) != count {
+		t.Fatal("stored the owner's own message")
+	}
+	deliver(message("C7", "channel", `,"thread_ts":"1234567800.000001"`, "Thanks"))
+	if f.origins[len(f.origins)-1].Audience != "thread" {
+		t.Error("missed the owner's reply", f.origins[len(f.origins)-1])
+	}
+	for target, want := range map[string]string{"U1": "direct", "U8": "others"} {
+		deliver(strings.Replace(frame, `"type":"message"`, `"type":"reaction_added","reaction":"eyes","item_user":"`+target+`","item":{"type":"message","channel":"C7","ts":"1234567890.000001"}`, 1))
+		if o := f.origins[len(f.origins)-1]; o.Audience != want || o.Link != link+"C7/p1234567890000001" {
+			t.Error("reaction", target, o)
+		}
 	}
 }
 
@@ -388,6 +465,9 @@ func checkConcurrentSlackRead(t *testing.T, c *Service, frame, reaction string) 
 	prev := http.DefaultTransport
 	defer func() { http.DefaultTransport = prev }()
 	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/api/reactions.get" {
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":false}`))}, nil
+		}
 		close(started)
 		select {
 		case <-release:

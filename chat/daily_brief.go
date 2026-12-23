@@ -62,6 +62,9 @@ func dailyObjective(ctx context.Context, tx pgx.Tx, period string, at time.Time,
 	if err != nil {
 		return "", err
 	}
+	for i := range previous {
+		previous[i] = withoutLink(previous[i])
+	}
 	var seen []string
 	for _, r := range refs {
 		if slices.Contains(previous, r.Label) {
@@ -125,6 +128,12 @@ func (b briefItem) required() bool {
 	return false
 }
 
+// Only a routine update in Main Chat can be left out. A promise, a draft, an
+// explicit importance rule or a result for another topic always arrives.
+func (b briefItem) optional() bool {
+	return b.kind == "event" && b.main && b.review == nil && !b.important && len(b.promises) == 0
+}
+
 func (s *Store) dailySelection(ctx context.Context, tx pgx.Tx, period string, at time.Time, plan, items []briefItem) ([]briefItem, string, bool, error) {
 	for _, b := range items {
 		if !b.active || b.kind == "approval" && !b.pending {
@@ -169,6 +178,15 @@ func (s *Store) dailySelection(ctx context.Context, tx pgx.Tx, period string, at
 			return plan, "", true, nil
 		}
 		return plan, "", false, nil
+	}
+	// The assistant judged each update alone. The planner sees the whole day and
+	// may leave one out. Never drop what it was not shown.
+	shown := morningSources(plan, items)
+	for i := range items {
+		id := fmt.Sprintf("S%d", len(plan)+i+1)
+		if items[i].optional() && !slices.Contains(answer.Sources, id) && slices.ContainsFunc(shown, func(v briefSource) bool { return v.ID == id }) {
+			items[i].active, items[i].stale = false, "triage_noise"
+		}
 	}
 	intro := answer.Summary
 	retained := plan[:0]

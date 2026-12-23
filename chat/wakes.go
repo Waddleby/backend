@@ -38,6 +38,7 @@ type wakeItem struct {
 	Text         string     `json:"text"`
 	Resource     string     `json:"resource,omitempty"`
 	Observed     *time.Time `json:"observedAt,omitempty"`
+	Audience     string     `json:"audience,omitempty"`
 }
 
 type decision struct {
@@ -369,7 +370,11 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	}
 	var message *string
 	var notice *time.Time
-	body := source + " · " + strings.TrimSpace(d.Summary)
+	var label, resource, address, stored string
+	if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT display_label FROM connector_accounts x WHERE x.id=e.connector AND x.account=e.account),''),`+eventAddress+` FROM connector_events e WHERE e.id=$1`, id).Scan(&label, &source, &resource, &address, &stored); err != nil {
+		return "", err
+	}
+	body := fromSource(source, label, strings.TrimSpace(d.Summary))
 	if review == nil && d.Draft != nil && (state == "delivered" || state == "deferred") {
 		body += "\n\nSuggested wording for your review\n" + d.Draft.Body
 	}
@@ -431,6 +436,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	case "delivered":
 		mid := newID()
 		message = &mid
+		if link := eventLink(source, resource, address, stored); link != "" {
+			body += "\n\n" + link
+		}
 		_, err = appendMessage(ctx, tx, topic, mid, body, nil, nil)
 		if err != nil {
 			return "", err

@@ -233,7 +233,7 @@ func (c *Service) webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := connector.Account{ID: id, User: "mcp:" + t.Entry.GrantID, Label: t.Name}
-	if err := c.Store.Webhook(ctx, a, delivery, event.Type, event.Entity.ID, event.Timestamp); err != nil {
+	if err := c.Store.Webhook(ctx, a, delivery, event.Type, event.Entity.ID, connector.Origin{}, event.Timestamp); err != nil {
 		w.WriteHeader(503)
 		return
 	}

@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 	"time"
@@ -362,5 +363,87 @@ func TestBriefWithdrawalDatabase(t *testing.T) {
 			t.Fatalf("%s: called=%v", stage, called)
 		}
 		now = now.AddDate(0, 0, 1)
+	}
+}
+
+// The planner sees every waiting update and can drop chatter. A result the
+// owner marked important arrives even if the planner skips it.
+func TestBriefSelectionDatabase(t *testing.T) {
+	ctx, db := disposableChat(t)
+	now := time.Date(2030, 6, 12, 7, 50, 0, 0, time.UTC)
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
+	cfg.clock = func() time.Time { return now }
+	s := NewStore(db, cfg, nil)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE chat_automation SET paused=false,initiative='Balanced'")
+	exec("INSERT INTO connector_accounts(id,account,operations,display_label,address) VALUES('google_0123456789abcdef','mcp:mail','{}','Home','mia@example.org'),('slack_0123456789abcdef','mcp:work','{}','Office','')")
+	const slack = "https://studio.slack.com/archives/C7/p1234567890123456"
+	ids := map[string]string{}
+	for i, v := range []struct {
+		text, source, account, resource, link string
+		important                             bool
+	}{
+		{"Office · Mia asks you to confirm the room by noon", "slack_0123456789abcdef", "mcp:work", "slack:C7", slack, false},
+		{"Office · Jonas and Lea compare two caterers", "slack_0123456789abcdef", "mcp:work", "slack:C8", slack, false},
+		{"Home · Your passport is ready for pickup", "google_0123456789abcdef", "mcp:mail", "mail:18c2f0a9b7d3e415", "", false},
+		{"Home · The water is off from 14:00", "google_0123456789abcdef", "mcp:mail", "mail:18c2f0a9b7d3e416", "", true},
+	} {
+		id := newID()
+		ids[v.text] = id
+		exec(`INSERT INTO connector_events(id,connector,account,remote_id,body,batch_id,resource_id,resource_version,observed_at,state,reason,link,historical)
+ VALUES($1::text::uuid,$2,$3,$1::text,'',$1::text::uuid,$4,'1',now(),'deferred','background',$5,true)`, id, v.source, v.account, v.resource, v.link)
+		exec(`INSERT INTO brief_items(source_id,kind,topic_id,body,important,saved_at) SELECT $1,'event',id,$2,$3,now()+$4*interval '1 second' FROM topics WHERE is_chat`, id, v.text, v.important, i)
+		exec("INSERT INTO notice_decisions(source_id,kind,outcome,reason) VALUES($1,'event','deferred','background')", id)
+	}
+	due := now.Add(10 * time.Minute)
+	if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) { return prepareMorning(ctx, tx, due) }); err != nil {
+		t.Fatal(err)
+	}
+	j, err := s.NextPrivate(ctx)
+	if err != nil || j == nil {
+		t.Fatal("no planner", err)
+	}
+	s.Process(ctx, j, "fake", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		var in struct {
+			Evidence []briefSource `json:"evidence"`
+		}
+		if json.Unmarshal([]byte(r.History[0].Body), &in) != nil || strings.Contains(r.History[0].Body, "://") {
+			t.Error("planner input", r.History[0].Body)
+		}
+		cite := ""
+		for _, v := range in.Evidence {
+			if strings.Contains(v.Label, "confirm the room") || strings.Contains(v.Label, "passport") {
+				cite += `,"` + v.ID + `"`
+			}
+		}
+		return turn.Answer{Final: `{"summary":"Confirm the room by noon.","sources":[` + strings.TrimPrefix(cite, ",") + `]}`}, nil
+	}, nil)
+	now = due
+	if err := s.morningBrief(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	var b MessageBrief
+	if err := db.QueryRow(ctx, "SELECT b.content FROM chat_briefs b JOIN notice_decisions n ON n.message_id=b.message_id WHERE n.source_id=$1", ids["Office · Mia asks you to confirm the room by noon"]).Scan(&b); err != nil {
+		t.Fatal(err)
+	}
+	text := b.text()
+	for _, want := range []string{
+		"• Office · Mia asks you to confirm the room by noon [Open in Slack](" + slack + ")",
+		"• Home · Your passport is ready for pickup [Open in Gmail](https://mail.google.com/mail/?authuser=mia%40example.org#all/18c2f0a9b7d3e415)",
+		"The water is off from 14:00",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	var state, reason string
+	var waiting int
+	if err := db.QueryRow(ctx, "SELECT state,reason,(SELECT count(*) FROM brief_items) FROM connector_events WHERE id=$1", ids["Office · Jonas and Lea compare two caterers"]).Scan(&state, &reason, &waiting); err != nil || state != "silent" || reason != "triage_noise" || waiting != 0 || strings.Contains(text, "caterers") {
+		t.Errorf("kept chatter: %s %s %d %v\n%s", state, reason, waiting, err, text)
 	}
 }
