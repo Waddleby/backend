@@ -58,7 +58,7 @@ A timeout can leave a saved voice at OpenAI. Check the pending request first. Re
 
 ## Security and devices
 
-Change the password from **Settings → Security** with the current password. Other browser sessions and unused pairing codes expire when the password changes. Passkeys and paired devices remain valid until removed. Use a trusted HTTPS hostname for passkeys.
+Change the password from **Settings → Security** with the current password. Other browser sessions and unused pairing codes expire when the password changes. Passkeys and paired devices remain valid until removed. The same page lists each passkey with where it is kept and when you added it. **Remove** ends its use for sign-in here but leaves the copy in your password manager. Passkeys added before this list existed show no date. Use a trusted HTTPS hostname for passkeys.
 
 ## Pair an Apple device
 

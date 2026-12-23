@@ -2,7 +2,9 @@ package console
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +30,75 @@ func (u passkeys) WebAuthnID() []byte                   { return u.ID }
 func (u passkeys) WebAuthnName() string                 { return "owner" }
 func (u passkeys) WebAuthnDisplayName() string          { return "Waddleby owner" }
 func (u passkeys) WebAuthnCredentials() []wa.Credential { return u.Credentials }
+
+// passkeyInfo describes a stored passkey without exposing its credential.
+type passkeyInfo struct {
+	ID    string    `json:"id"`
+	Name  string    `json:"name"`
+	Added time.Time `json:"added,omitzero"`
+}
+
+// passkeyDates is a separate record because earlier versions refuse a
+// credential file with unknown fields. A rollback must keep sign-in working.
+const passkeyDates = "passkey-dates"
+
+// Where a passkey is kept, by the identifier its provider registers with.
+// Source: github.com/passkeydeveloper/passkey-authenticator-aaguids.
+var passkeyProviders = map[string]string{
+	"fbfc3007154e4ecc8c0b6e020557d7bd": "iCloud Keychain",
+	"dd4ec289e01d41c9bb8970fa845d4bf2": "iCloud Keychain",
+	"ea9b8d664d011d213ce4b6b48cb575d4": "Google Password Manager",
+	"adce000235bcc60a648b0b25f1f05503": "Chrome on Mac",
+	"08987058cadc4b81b6e130de50dcbe96": "Windows Hello",
+	"9ddd1817af5a4672a2b93e3dd95000a9": "Windows Hello",
+	"6028b017b1d44c02b4b3afcdafc96bb2": "Windows Hello",
+	"bada5566a7aa401fbd9645619a55120d": "1Password",
+	"d548826e79b4db40a3d811116f7e8349": "Bitwarden",
+	"531126d6e717415c93203d9aa6981239": "Dashlane",
+	"50726f746f6e5061737350726f746f6e": "Proton Pass",
+	"fdb141b25d84443e8a354698c205a502": "KeePassXC",
+}
+
+func passkeyID(cred wa.Credential) string { return digest(string(cred.ID)) }
+
+func (c *Console) listPasskeys(w http.ResponseWriter, r *http.Request) {
+	if !c.authorized(r, false) {
+		w.WriteHeader(401)
+		return
+	}
+	c.loginMu.Lock()
+	defer c.loginMu.Unlock()
+	owner, err := settings.Read[passkeys](c.authDir(), "passkeys")
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	// A missing date is cosmetic. Still list the passkey so it can be removed.
+	dates, _ := settings.Read[map[string]time.Time](c.authDir(), passkeyDates)
+	list := make([]passkeyInfo, 0, len(owner.Credentials))
+	for _, cred := range owner.Credentials {
+		id := passkeyID(cred)
+		name := cmp.Or(passkeyProviders[hex.EncodeToString(cred.Authenticator.AAGUID)], "Passkey")
+		list = append(list, passkeyInfo{id, name, dates[id]})
+	}
+	_ = json.MarshalWrite(w, list)
+}
+
+// saveDates keeps one date per stored passkey. It runs after the credentials
+// are saved, so a failure loses only the date.
+func (c *Console) saveDates(owner passkeys, added string) {
+	old, _ := settings.Read[map[string]time.Time](c.authDir(), passkeyDates)
+	dates := map[string]time.Time{}
+	for _, cred := range owner.Credentials {
+		id := passkeyID(cred)
+		if at, ok := old[id]; ok {
+			dates[id] = at
+		} else if id == added {
+			dates[id] = time.Now().UTC()
+		}
+	}
+	_ = settings.Save(c.authDir(), passkeyDates, dates)
+}
 
 type ceremony struct {
 	data         wa.SessionData
@@ -75,7 +147,7 @@ func (c *Console) passkeys(w http.ResponseWriter, r *http.Request) {
 	}
 	action := r.PathValue("action")
 	register := action == "register" || action == "create"
-	if (register || action == "remove") && !c.authorized(r, false) {
+	if (register || action == "remove" || action == "revoke") && !c.authorized(r, false) {
 		w.WriteHeader(401)
 		return
 	}
@@ -85,7 +157,29 @@ func (c *Console) passkeys(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(503)
 			return
 		}
+		c.saveDates(passkeys{}, "")
 		clear(c.challenges)
+		w.WriteHeader(204)
+		return
+	}
+	if action == "revoke" {
+		var input struct {
+			ID string `json:"id"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		i := slices.IndexFunc(owner.Credentials, func(cred wa.Credential) bool { return passkeyID(cred) == input.ID })
+		if i == -1 {
+			w.WriteHeader(404)
+			return
+		}
+		owner.Credentials = slices.Delete(owner.Credentials, i, i+1)
+		if settings.Save(c.authDir(), "passkeys", owner) != nil {
+			w.WriteHeader(503)
+			return
+		}
+		c.saveDates(owner, "")
 		w.WriteHeader(204)
 		return
 	}
@@ -176,6 +270,7 @@ func (c *Console) passkeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if register {
+		c.saveDates(owner, passkeyID(owner.Credentials[len(owner.Credentials)-1]))
 		w.WriteHeader(204)
 		return
 	}

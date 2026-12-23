@@ -551,6 +551,7 @@
       ],
       "additionalProperties": false
     },
+    "PasskeyList": {"type":"array","items":{"type":"object","required":["id","name"],"properties":{"id":{"type":"string"},"name":{"type":"string","description":"Where the passkey is kept, or Passkey if unknown."},"added":{"type":"string","format":"date-time","description":"Absent for passkeys added before this was recorded."}},"additionalProperties":false}},
     "PasskeyChallenge": {"type":"object","required":["id","options"],"properties":{"id":{"type":"string"},"options":{"type":"object","required":["publicKey"],"properties":{"publicKey":{"type":"object"}}}},"additionalProperties":false},
     "MeetResult": {
       "type":"object","additionalProperties":false,"required":["state"],

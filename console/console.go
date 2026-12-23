@@ -130,6 +130,7 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		}
 		_ = json.MarshalWrite(w, map[string]string{"stage": stage})
 	})))
+	mux.Handle("GET /v1/settings/passkeys", secure(http.HandlerFunc(c.listPasskeys)))
 	mux.Handle("POST /v1/settings/passkey/{action}", secure(http.HandlerFunc(c.passkeys)))
 	mux.Handle("GET /v1/settings/plan", secure(http.HandlerFunc(c.planLogin)))
 	mux.Handle("POST /v1/settings/plan", secure(http.HandlerFunc(c.planLogin)))
