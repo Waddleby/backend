@@ -85,7 +85,27 @@
     "/v1/chat/calls/{id}": {
       "get":{"operationId":"readCall","summary":"Open one saved transcript.",
         "parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}}],
-        "responses":{"200":{"description":"Transcript","content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/CallRecord"}}}}}}
+        "responses":{"200":{"description":"Transcript with the pictures that are left","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/CallTranscript"}}}}}}
+    },
+    "/v1/chat/calls/{id}/pictures": {
+      "post":{"operationId":"uploadCallPicture","summary":"Keep one picture from a call, during it or afterwards.",
+        "parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/PictureUpload"}}}},
+        "responses":{"200":{"description":"Stored, or already known","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/PictureReceipt"}}}},"409":{"description":"The ID belongs to another picture, or the finished call does not list it"},"422":{"description":"Invalid picture, or picture_limit for more than 6 within 60 seconds"}}},
+      "get":{"operationId":"listCallPictures","summary":"List pictures and descriptions, also while the call runs.",
+        "parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Pictures in order","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/CallPictures"}}}}}},
+      "delete":{"operationId":"deleteCallPictures","summary":"Delete all pictures of a call.",
+        "parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Deleted, or nothing left","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/CallReceipt"}}}}}}
+    },
+    "/v1/chat/calls/{id}/pictures/{picture}": {
+      "get":{"operationId":"readCallPicture","summary":"Read the JPEG of one picture.",
+        "parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}},{"in":"path","name":"picture","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Picture","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/PictureData"}}}},"409":{"description":"Deleted or not uploaded yet"}}},
+      "delete":{"operationId":"deleteCallPicture","summary":"Delete one picture with its description and the notes that came only from it.",
+        "parameters":[{"in":"path","name":"id","required":true,"schema":{"type":"string","format":"uuid"}},{"in":"path","name":"picture","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Deleted, or already gone","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/CallReceipt"}}}}}}
     },
     "/v1/settings/passkey/login": {"post": {"operationId": "passkeyLogin", "summary": "Start passkey sign-in", "security": [], "responses": {"401": {"description": "Authentication required or failed"}, "403": {"description": "Wrong origin or passkeys disabled"}, "400": {"description": "Invalid or expired challenge"}, "200": {"description": "Start passkey sign-in", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/PasskeyChallenge"}}}}}}},
     "/v1/settings/passkey/verify": {"post": {"operationId": "passkeyVerify", "summary": "Verify the signed challenge and issue a tab session", "security": [], "responses": {"401": {"description": "Authentication required or failed"}, "403": {"description": "Wrong origin or passkeys disabled"}, "400": {"description": "Invalid or expired challenge"}, "200": {"description": "Verify the signed challenge and issue a tab session", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SettingsSession"}}}}}, "parameters": [{"name": "X-Waddleby-Challenge", "in": "header", "required": true, "schema": {"type": "string"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/WebCredential"}}}}}},

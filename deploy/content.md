@@ -13,7 +13,7 @@ Files live under `/var/lib/waddleby/content` inside the chat and worker containe
 | skills | Personal guides with their titles in Markdown | Review, edit or pause in Memory |
 | documents | Current and earlier Markdown editions with titles | Open the document, edit or restore a version |
 | attachments | Exact original uploaded bytes | Attach a new version in chat |
-| excerpts and previews | Extracted text and JPEG previews | Generated during upload |
+| excerpts and previews | Extracted text, JPEG previews and pictures from video calls | Generated during upload. Delete call pictures in the call details |
 
 PostgreSQL commits visibility, links, current file keys, versions, document decision annotations, skill activation, clocks, chat, rules, approvals and job state. It stages incomplete uploads. Operational records such as original messages, delayed notifications and submitted input can independently contain the same text. Bundled role instructions and built-in skills ship with the release.
 

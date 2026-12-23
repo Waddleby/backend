@@ -111,6 +111,24 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 		if card.Account != account.User || card.Delivery != "pending" || card.Proposal.Detail != p.Detail || poll(account) != nil {
 			t.Fatal("unsafe proposal", card)
 		}
+		if left := time.Until(*card.Expires); left < 23*time.Hour || left > 24*time.Hour {
+			t.Fatal("wrong deadline on the card", left)
+		}
+		if index == 0 {
+			// Both decisions close at the deadline, even before the cleanup runs.
+			// Stored bindings are immutable, so add a request that has lapsed.
+			late := newID()
+			b := connector.Binding{Message: card.Message, Revision: 1, Expires: time.Now().Add(-time.Second).Unix()}
+			digest := action(late, "", p, b).Fingerprint(p.Integration, account.User)
+			if _, err := s.db.Exec(ctx, `INSERT INTO chat_requests(id,topic_id,message_id,proposal,target_rev,created_at) SELECT $1,topic_id,message_id,proposal,0,created_at-interval '1 minute' FROM chat_requests WHERE id=$2`, late, card.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.Exec(ctx, `INSERT INTO connector_writes(request_id,connector,account,resource_version,binding,digest) VALUES($1,$2,$3,'',$4,$5)`, late, p.Integration, account.User, b, digest); err != nil {
+				t.Fatal(err)
+			}
+			f.do(WorkChange{Action: "decline", Target: late}, ErrWorkChanged)
+			f.do(WorkChange{Action: "confirm_write", Target: late, Digest: digest}, ErrWorkChanged)
+		}
 		if index == 0 {
 			until := time.Now().Add(time.Hour)
 			f.do(WorkChange{Action: "snooze", Status: "decision", Target: card.ID, Rev: f.snapshot().Version, At: until.Format(time.RFC3339)}, nil)

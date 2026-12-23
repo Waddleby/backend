@@ -66,6 +66,9 @@ func (s *Store) maintain(ctx context.Context) {
 	if _, err := s.db.Exec(ctx, "DELETE FROM chat_file_parts WHERE created_at<now()-interval '24 hours'"); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("uploads", err)
 	}
+	if err := s.maintainPictures(ctx); err != nil && ctx.Err() == nil {
+		s.Metrics.Warn("uploads", err)
+	}
 	if err := s.followCommitments(ctx, time.Now()); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("commitments", err)
 	}

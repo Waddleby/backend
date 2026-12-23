@@ -484,6 +484,25 @@
     }
   },
   {
+    "schema": "DynamicToolCallResponse",
+    "frame": {
+      "id": "srv-3",
+      "result": {
+        "success": true,
+        "contentItems": [
+          {
+            "type": "inputText",
+            "text": "{\"results\":[]}"
+          },
+          {
+            "type": "inputImage",
+            "imageUrl": "data:image/jpeg;base64,/9j/"
+          }
+        ]
+      }
+    }
+  },
+  {
     "schema": "CommandExecutionRequestApprovalResponse",
     "frame": {
       "id": "srv-2",

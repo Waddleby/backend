@@ -376,6 +376,14 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 		if err != nil {
 			return false, err
 		}
+		// The gateway forgets addresses on restart. Keep the last one until then.
+		if c.source.Address != "" {
+			tag, err := tx.Exec(ctx, "UPDATE connector_accounts SET address=$3 WHERE id=$1 AND account=$2 AND address<>$3", c.id, c.principal, c.source.Address)
+			if err != nil {
+				return false, err
+			}
+			changed = changed || tag.RowsAffected() > 0
+		}
 		if c.last != nil {
 			c.quiet = min(c.quiet+1, 3)
 			known := make(map[string]connector.Resource, len(prior))

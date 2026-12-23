@@ -139,6 +139,7 @@ func TestDreamerDatabase(t *testing.T) {
 		}
 	}
 	checkCallHistory(f.workspaceFixture)
+	checkCallPictures(f.workspaceFixture)
 	checkJourney(f)
 	checkResearchRecovery(f.workspaceFixture)
 }

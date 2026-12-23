@@ -20,6 +20,16 @@ import (
 
 const liveModel = "gpt-live-1.2"
 
+// Published prices of liveModel per minute of call. Update them together.
+// Video is added to voice while the caller shares it.
+type voiceRates struct {
+	Currency string  `json:"currency"`
+	Voice    float64 `json:"voice"`
+	Video    float64 `json:"video"`
+}
+
+var liveRates = voiceRates{Currency: "USD", Voice: 0.05, Video: 0.02}
+
 type voiceChoice struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
@@ -127,7 +137,7 @@ func voiceResponse(w http.ResponseWriter, data voiceLibrary, created string) {
 	for _, v := range data.Saved {
 		choices = append(choices, v.Choice)
 	}
-	_ = json.MarshalWrite(w, map[string]any{"enabled": true, "samples": sampledVoices, "revision": data.Revision, "options": data.Options, "voices": append(choices, builtInVoices...), "fields": voiceFields, "created": created, "pending": data.Pending != nil})
+	_ = json.MarshalWrite(w, map[string]any{"enabled": true, "rates": liveRates, "samples": sampledVoices, "revision": data.Revision, "options": data.Options, "voices": append(choices, builtInVoices...), "fields": voiceFields, "created": created, "pending": data.Pending != nil})
 }
 func (s *Server) voiceStatus(w http.ResponseWriter, r *http.Request) {
 	if s.currentVoice() == nil {

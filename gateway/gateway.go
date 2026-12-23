@@ -299,6 +299,8 @@ func (c *Service) list(scope turn.Scope) (string, error) {
 		}
 		if scope.Scheduled && scope.Topic == "" {
 			a.Revision = p.Rev
+			// Only the worker's checks receive it. A model never does.
+			a.Address = c.addresses[t.Entry.GrantID].value
 			if p.Notes != "" {
 				if _, drive, err := c.lookup(p.Notes); err == nil && drive.Rev == p.NotesRev {
 					a.Notes, a.NotesRev = p.Notes, p.NotesRev
@@ -435,6 +437,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if !c.current(t, p.Rev) {
 			return "", errDenied
 		}
+		c.learnAddress(ctx, t, p)
 		return result, nil
 	}
 	if q.Action == "inspect_mcp_tool" {
@@ -571,6 +574,9 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			}
 		}
 		return "", err
+	}
+	if scope.Scheduled && scope.Topic == "" {
+		c.learnAddress(ctx, t, p)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

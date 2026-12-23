@@ -99,7 +99,7 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 		const scope = ` WHERE x.seq<$2 AND (x.topic_id=$1 AND x.kind<>'topics' OR $5 AND x.kind='topics') `
 		sql := projection + `CROSS JOIN LATERAL (
             SELECT greatest(1,strpos(lower(x.body),lower($3))-80) AS excerpt_start
-          ) pos` + scope + `AND (x.kind=$6 OR $6='timeline' AND x.kind<>'topics' OR $6='changes' AND x.kind NOT IN ('conversation','topics'))
+          ) pos` + scope + `AND (x.kind=$6 OR $6='timeline' AND x.kind NOT IN ('topics','pictures') OR $6='changes' AND x.kind NOT IN ('conversation','topics','pictures'))
             AND ($7::timestamptz IS NULL OR x.observed_at >= $7)
             AND (x.kind IN ('documents','calls') OR $3='' OR strpos(lower(x.title||' '||x.body),lower($3))>0
             OR to_tsvector('simple',x.title||' '||x.body) @@ plainto_tsquery('simple',$3))
@@ -195,7 +195,13 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 			if err != nil {
 				return err
 			}
-			page.Hits = append(page.Hits, turn.ContextHit{Ref: ref, Kind: m.kind, Date: m.at.UTC().Format(time.RFC3339), Title: m.title, Status: m.state, Excerpt: m.text})
+			hit := turn.ContextHit{Ref: ref, Kind: m.kind, Date: m.at.UTC().Format(time.RFC3339), Title: m.title, Status: m.state, Excerpt: m.text}
+			if open && m.kind == "pictures" {
+				if hit.JPEG, err = openPicture(read, tx, m.key); err != nil {
+					return err
+				}
+			}
+			page.Hits = append(page.Hits, hit)
 		}
 		page.Total = len(found)
 		return nil

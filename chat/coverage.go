@@ -124,7 +124,7 @@ func updateInventory(ctx context.Context, tx pgx.Tx, call connector.Call) (bool,
 		at = call.Read.At
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO connector_accounts(id,account,operations,resources,read_at,display_label,owner_context) VALUES($1,$2,coalesce($3::text[],'{}'),coalesce($4::jsonb,'[]'),$5,$7,$8)
-   ON CONFLICT(id) DO UPDATE SET owner_context=excluded.owner_context,display_label=excluded.display_label,account=excluded.account,operations=excluded.operations,resources=excluded.resources,seen_at=now(),read_at=excluded.read_at
+   ON CONFLICT(id) DO UPDATE SET address=CASE WHEN connector_accounts.account=excluded.account THEN connector_accounts.address ELSE '' END,owner_context=excluded.owner_context,display_label=excluded.display_label,account=excluded.account,operations=excluded.operations,resources=excluded.resources,seen_at=now(),read_at=excluded.read_at
    WHERE $6 OR connector_accounts.owner_context<>excluded.owner_context OR connector_accounts.display_label<>excluded.display_label OR connector_accounts.seen_at<now()-interval '10 seconds' OR connector_accounts.account<>excluded.account OR connector_accounts.operations<>excluded.operations OR connector_accounts.resources<>excluded.resources`, a.ID, a.User, a.Operations, a.Resources, at, call.Read != nil || call.Gap != "" || len(call.Edges) > 0, a.Label, a.Context)
 	if err != nil {
 		return false, err

@@ -45,7 +45,23 @@
         "turns":{"type":"array","maxItems":8192,"items":{
           "type":"object","additionalProperties":false,"required":["owner","startMs","text"],
           "properties":{"owner":{"type":"boolean"},"startMs":{"type":"integer","minimum":0},"text":{"type":"string","minLength":1}}
-        }}
+        }},
+        "videoSeconds":{"type":"integer","minimum":0,"maximum":86400,"description":"Time the caller shared video."},
+        "pictures":{"type":"array","description":"Every picture kept from the call. The server drops an uploaded picture that is missing here.","items":{"$ref":"#/$defs/CallPicture"}}
+      }
+    },
+    "CallPicture": {
+      "type":"object","additionalProperties":false,"required":["id","startMs","reason"],
+      "properties":{"id":{"type":"string","format":"uuid"},"startMs":{"type":"integer","minimum":0},"reason":{"$ref":"#/$defs/PictureReason"}}
+    },
+    "PictureReason": {"enum":["handoff","asked","spoken","scene"],"description":"Pip handed off work, someone asked Pip to look or remember, the owner had just spoken about it, or a new scene held still."},
+    "PictureUpload": {
+      "type":"object","additionalProperties":false,"required":["id","chatId","startMs","reason","data"],
+      "properties":{
+        "id":{"type":"string","format":"uuid"},"chatId":{"type":"string","format":"uuid"},"topicId":{"type":"string","format":"uuid"},
+        "startMs":{"type":"integer","minimum":0},"reason":{"$ref":"#/$defs/PictureReason"},
+        "said":{"type":"string","maxLength":2048,"description":"What was said around that moment, at most 2048 UTF-8 bytes. Used once for the description and then removed."},
+        "data":{"type":"string","contentEncoding":"base64","minLength":1,"maxLength":524288,"description":"JPEG of at most 384 KiB and 2048 pixels on each side."}
       }
     },
     "GatewayEdit": {
@@ -677,7 +693,7 @@
       "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
       "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
       "properties": {
-        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions."},
+        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file."},
         "quoteId": {"$ref": "#/$defs/Identifier"},
         "correctionFor": {"$ref": "#/$defs/Identifier"},
         "commandId": {"$ref": "#/$defs/Identifier"},
@@ -695,7 +711,7 @@
       "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
       "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
       "properties": {
-        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions."},
+        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file."},
         "quoteId": {"$ref": "#/$defs/Identifier"},
         "correctionFor": {"$ref": "#/$defs/Identifier"},
         "commandId": {"$ref": "#/$defs/Identifier"},
@@ -772,12 +788,12 @@
         "topicId": {"$ref": "#/$defs/Identifier"},
         "sdp": {
           "type": "string",
-          "pattern": "^v=0(?=[\\s\\S]*\\nm=audio )(?=[\\s\\S]*\\nm=application )(?![\\s\\S]*\\nm=video )"
+          "pattern": "^v=0(?=[\\s\\S]*\\nm=audio )(?=[\\s\\S]*\\nm=application )(?![\\s\\S]*\\nm=video [\\s\\S]*\\nm=video )"
         },
         "pace": {"type": "string", "enum": ["normal", "slow", "quick"]},
         "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}
       },
-      "description": "A single WebRTC offer. Entire request is limited to 65,536 bytes."
+      "description": "A single WebRTC offer with audio, a data channel and optionally one send-only H.264 video track. Entire request is limited to 65,536 bytes."
     },
     "DoCreateTopic": {
       "type": "object",

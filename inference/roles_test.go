@@ -209,3 +209,69 @@ func TestTraceMCPDetails(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestOpenedPictureReachesModel(t *testing.T) {
+	const ref = "046467dd-c16a-4c5d-9660-1b8066946222"
+	frames := strings.Replace(prelude, `"code_mode_host":false`, `"code_mode_host":true`, 1)
+	frames = strings.Replace(frames, `{"id":4`, `{"id":100,"result":{"data":[`+sol+`],"nextCursor":null}}
+{"id":4`, 1)
+	const call = `{"id":"r","method":"item/tool/call","params":{"threadId":"t","turnId":"v","namespace":"waddleby","callId":"read","tool":"read_context","arguments":{"ref":"` + ref + `"}}}
+`
+	dir := fakePeer(t, `while IFS= read -r msg; do
+  printf '%s\n' "$msg" >> "$HOME/requests"
+  case "$msg" in *'"method":"initialized"'*) continue ;; esac
+  while IFS= read -r frame <&3; do
+    printf '%s\n' "$frame"
+    case "$frame" in '{"id":'[1234]*|'{"id":"'*) break ;; esac
+  done
+done 3<<'DATA'
+`+frames+start+call+answer+end+"DATA\n")
+	r := turn.Request{Role: turn.Pip, Interactive: true, Tools: true, Context: true, History: []turn.Line{{Author: "owner", Body: "What did the label say?"}},
+		Lookup: func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
+			if q.Source != "context/open" || q.Query != ref {
+				t.Error("wrong lookup", q)
+			}
+			return turn.SnapshotPage{Hits: []turn.ContextHit{{Ref: ref, Kind: "pictures", Excerpt: "A router.", JPEG: []byte("jpeg bytes")}}}, nil
+		}}
+	if _, err := Run(t.Context(), r, nil, nil, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "requests"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	var reply struct {
+		Result struct {
+			Items []map[string]string `json:"contentItems"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &reply); err != nil {
+		t.Fatal(err)
+	}
+	items := reply.Result.Items
+	if len(items) != 2 || !strings.Contains(items[0]["text"], "A router.") || strings.Contains(items[0]["text"], "jpeg") ||
+		items[1]["type"] != "inputImage" || items[1]["imageUrl"] != jpegURL([]byte("jpeg bytes")) {
+		t.Fatal("wrong picture result", items)
+	}
+}
+
+// Private work sees no owner files, apart from the one picture it describes.
+func TestPrivatePictureScope(t *testing.T) {
+	image := &turn.Attachment{Name: "Call picture", JPEG: []byte("jpeg")}
+	for name, tc := range map[string]struct {
+		request turn.Request
+		ok      bool
+	}{
+		"describe":     {turn.Request{Role: turn.Owl, File: image}, true},
+		"investigator": {turn.Request{Role: turn.Kite, File: image}, false},
+		"with memory":  {turn.Request{Role: turn.Owl, File: image, Memory: &turn.MemoryScope{}}, false},
+		"document":     {turn.Request{Role: turn.Owl, File: &turn.Attachment{Name: "Notes", Text: "text"}}, false},
+	} {
+		tc.request.Private = true
+		tc.request.History = []turn.Line{{Author: "owner", Body: "{}"}}
+		if _, err := validatedTranscript(tc.request, nil); (err == nil) != tc.ok {
+			t.Error(name, err)
+		}
+	}
+}

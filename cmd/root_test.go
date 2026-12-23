@@ -78,6 +78,7 @@ func TestCommands(t *testing.T) {
 		{"api extra", "unknown command", true},
 		{"probe --role other", "expected role", true},
 		{"worker --interactive-reserved 4", "fewer than", true},
+		{"worker --call-pictures-gb 0", "at least 1", true},
 		{"worker --interactive-reserved -1", "fewer than", true},
 		{"worker --inference-max-concurrent 33", "between", true},
 		{"agent --inference-max-concurrent 0", "between", true},

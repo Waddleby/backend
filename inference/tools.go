@@ -1224,7 +1224,7 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 	return s.toolResult(f, true, result)
 }
 
-func (s *session) toolResult(f frame, success bool, result string) error {
+func (s *session) toolResult(f frame, success bool, result string, images ...[]byte) error {
 	s.toolFailed = !success
 	s.toolResponse = result
 	if !success && s.trace != nil && len(s.trace.Calls) > 0 {
@@ -1232,7 +1232,9 @@ func (s *session) toolResult(f frame, success bool, result string) error {
 		// Only fixed protocol guidance is returned on rejection.
 		s.trace.Reasons = append(s.trace.Reasons, result)
 	}
-	return s.send(object{"id": f.ID, "result": object{"success": success, "contentItems": []object{
-		{"type": "inputText", "text": result},
-	}}})
+	items := []object{{"type": "inputText", "text": result}}
+	for _, jpeg := range images {
+		items = append(items, object{"type": "inputImage", "imageUrl": jpegURL(jpeg)})
+	}
+	return s.send(object{"id": f.ID, "result": object{"success": success, "contentItems": items}})
 }

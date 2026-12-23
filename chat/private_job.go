@@ -33,7 +33,7 @@ type privateJob struct {
 }
 
 func (p *privateJob) scope() *turn.MemoryScope {
-	if p.classifiesDay() || p.ranking() || strings.HasPrefix(p.key, "conflict:") || p.onboarding() || p.memoryReview() || p.version == "call-summary" {
+	if p.classifiesDay() || p.ranking() || strings.HasPrefix(p.key, "conflict:") || p.onboarding() || p.memoryReview() || p.version == "call-summary" || p.version == "call-picture" {
 		return nil
 	}
 	if p.section != "" {
@@ -254,6 +254,13 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 		}
 		data["memoryTask"] = p.version
 		data["evidence"] = text
+	} else if p.version == "call-picture" && p.kind == "reflection" {
+		said, e := j.loadPicture(ctx, tx)
+		if e != nil {
+			return nil, e
+		}
+		data["memoryTask"] = p.version
+		data["evidence"] = map[string]string{"spokenNearby": said}
 	} else if p.memoryReview() {
 		if p.version == dreamer {
 			var meta []byte
@@ -463,6 +470,8 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 					e = j.finishOnboarding(ctx, batch, a.Final)
 				} else if p.version == "call-summary" {
 					e = j.finishCallSummary(ctx, batch, a.Final)
+				} else if p.version == "call-picture" {
+					e = j.finishPicture(ctx, batch, a.Final)
 				} else if p.memoryReview() {
 					e = j.finishReview(ctx, batch, a.Final)
 				} else {
