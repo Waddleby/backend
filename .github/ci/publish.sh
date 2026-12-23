@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/retry.sh"
 export COMMIT="$GITHUB_SHA"
 if [[ $GITHUB_REF == refs/heads/main ]]; then
   [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_PROTECTED == true && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
@@ -40,16 +41,15 @@ jq -es --arg version "$(jq -er '.version' contracts/codex.lock.json)" '
 ' release/agent-linux-*.spdx.json >/dev/null
 (cd release && sha256sum ./*.spdx.json >> SHA256SUMS && sha256sum --check SHA256SUMS)
 
-# GHCR can briefly report a manifest it has just accepted as missing.
-for attempt in 1 2 3; do
-  if helm push "release/waddleby-${VERSION#v}.tgz" oci://ghcr.io/waddleby/charts 2>&1 | tee "$RUNNER_TEMP/chart.log"; then break; fi
-  [[ $attempt != 3 ]] || exit 1
-  sleep "${RETRY_DELAY:-10}"
-done
+push_chart() { helm push "release/waddleby-${VERSION#v}.tgz" oci://ghcr.io/waddleby/charts 2>&1 | tee "$RUNNER_TEMP/chart.log"; }
+pull_chart() {
+  helm pull oci://ghcr.io/waddleby/charts/waddleby --version "${VERSION#v}" \
+    --destination "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/pull.log"
+}
+retry push_chart
 chart=$(awk '/^Digest: / { print $2 }' "$RUNNER_TEMP/chart.log")
 [[ $chart =~ ^sha256:[a-f0-9]{64}$ ]]
-helm pull oci://ghcr.io/waddleby/charts/waddleby --version "${VERSION#v}" \
-  --destination "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/pull.log"
+retry pull_chart
 [[ $chart == "$(awk '/^Digest: / { print $2 }' "$RUNNER_TEMP/pull.log")" ]]
 cmp "release/waddleby-${VERSION#v}.tgz" "$RUNNER_TEMP/waddleby-${VERSION#v}.tgz"
 printf 'chart=%s\n' "$chart" >> "$GITHUB_OUTPUT"
