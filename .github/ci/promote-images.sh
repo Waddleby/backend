@@ -2,6 +2,7 @@
 # Tag images only after both platform indexes have been signed.
 # "version" adds the release tag. Without it, update main or latest.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/retry.sh"
 
 [[ $GITHUB_REPOSITORY == Waddleby/backend && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
 [[ $CHAT_DIGEST =~ ^sha256:[0-9a-f]{64}$ && $AGENT_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -41,11 +42,14 @@ case "$GITHUB_REF" in
   *) exit 1 ;;
 esac
 
+points_to() {
+  docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' |
+    jq -e --arg digest "$2" '.digest == $digest' >/dev/null
+}
 promote() {
   local repo="ghcr.io/waddleby/$1" digest=$2
-  docker buildx imagetools create --tag "$repo:$alias" "$repo@$digest"
-  docker buildx imagetools inspect "$repo:$alias" --format '{{json .Manifest}}' |
-    jq -e --arg digest "$digest" '.digest == $digest' >/dev/null
+  retry docker buildx imagetools create --tag "$repo:$alias" "$repo@$digest"
+  retry points_to "$repo:$alias" "$digest"
 }
 
 promote backend "$CHAT_DIGEST"

@@ -111,14 +111,14 @@ case "$1 $2 ${3:-}" in
 esac
 EOF
 chmod +x gh docker
-export PATH="$temp:$PATH"
+export PATH="$temp:$PATH" RETRY_DELAY=0
 bash "$ci/publish.sh"
 grep -Fxq "chat=$CHAT_DIGEST" output
 grep -Fxq "agent=$AGENT_DIGEST" output
 GITHUB_REF_PROTECTED=false reject bash "$ci/publish.sh"
 GITHUB_EVENT_NAME=workflow_dispatch reject bash "$ci/publish.sh"
 
-# Run a release whose first chart upload is lost by the registry.
+# Run a release whose first chart upload and first read are lost by the registry.
 cat >python <<'EOF'
 #!/usr/bin/env bash
 mkdir release
@@ -133,6 +133,10 @@ if [[ $1 == push && $(grep -c push helm-calls) -lt ${HELM_WORKS_ON:-2} ]]; then
     echo 'Error: failed to perform "Tag" on destination: not found' >&2
     exit 1
 fi
+if [[ $1 == pull && $(grep -c pull helm-calls) -lt ${HELM_READS_ON:-2} ]]; then
+    echo 'Error: failed to perform "FetchReference" on source: not found' >&2
+    exit 1
+fi
 if [[ $1 == pull ]]; then cp release/waddleby-2.0.0.tgz "$RUNNER_TEMP/"; fi
 echo "Digest: sha256:$(printf '%064d' 3)"
 EOF
@@ -141,13 +145,14 @@ mkdir contracts
 echo '{"version":"1.0.0"}' > contracts/codex.lock.json
 release() {
     rm -rf release helm-calls
-    VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 GITHUB_EVENT_NAME=workflow_dispatch RETRY_DELAY=0 bash "$ci/publish.sh" > /dev/null 2>&1
+    VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 GITHUB_EVENT_NAME=workflow_dispatch bash "$ci/publish.sh" > /dev/null 2>&1
 }
 release
 grep -Fxq "chart=sha256:$(printf '%064d' 3)" output
-[[ $(paste -sd' ' helm-calls) == 'push push pull' ]]
+[[ $(paste -sd' ' helm-calls) == 'push push pull pull' ]]
 if HELM_WORKS_ON=9 release; then exit 1; fi
-[[ $(grep -c push helm-calls) == 3 ]]
+[[ $(grep -c push helm-calls) == 4 ]]
+if HELM_READS_ON=9 release; then exit 1; fi
 
 promote() { bash "$ci/promote-images.sh" "$@"; }
 expect_pair() {
