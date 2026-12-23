@@ -48,7 +48,7 @@ func TestGmailRESTGrant(t *testing.T) {
 		}
 	}
 	save()
-	var reads atomic.Int32
+	var reads, addressReads atomic.Int32
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
 	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
@@ -60,6 +60,11 @@ func TestGmailRESTGrant(t *testing.T) {
 		q := r.URL.Query()
 		switch r.URL.Path {
 		case "/gmail/v1/users/me/profile":
+			if q.Get("fields") == "emailAddress" {
+				reads.Add(-1)
+				addressReads.Add(1)
+				return gmailResponse(200, `{"emailAddress":"work@example.org"}`), nil
+			}
 			if q.Get("fields") != "historyId" {
 				t.Error("requested unnecessary profile data")
 			}
@@ -122,6 +127,16 @@ func TestGmailRESTGrant(t *testing.T) {
 	end := run(turn.GmailRequest{Cursor: page.Cursor})
 	if end.Cursor.HistoryID != "139" || end.Cursor.More() {
 		t.Fatal("missed checkpoint")
+	}
+	// The worker's checks learn the address once. No conversation does.
+	for _, tc := range []struct {
+		scope turn.Scope
+		want  bool
+	}{{turn.Scope{Scheduled: true}, true}, {turn.Scope{Topic: "chat"}, false}, {turn.Scope{Scheduled: true, Topic: "job"}, false}} {
+		list, err := c.Invoke(t.Context(), tc.scope, turn.ToolQuery{Action: "list_mcp_tools"})
+		if err != nil || strings.Contains(list, "work@example.org") != tc.want || addressReads.Load() != 1 {
+			t.Fatal("account address", tc.scope, err)
+		}
 	}
 	p.Poll = false
 	save()
@@ -209,6 +224,9 @@ func TestCalendarRESTGrant(t *testing.T) {
 	defer func() { http.DefaultTransport = old }()
 	var reads int
 	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/calendar/v3/users/me/calendarList/primary" {
+			return gmailResponse(503, ""), nil // The check itself still succeeds.
+		}
 		reads++
 		q := r.URL.Query()
 		if r.Method != "GET" || r.URL.Host != "www.googleapis.com" || r.URL.Path != "/calendar/v3/calendars/primary/events" || r.Header.Get("Authorization") != "Bearer calendar-token" || q.Get("pageToken") != "next" || q.Get("singleEvents") != "true" || strings.Contains(q.Get("fields"), "description") || strings.Contains(q.Get("fields"), "email") {

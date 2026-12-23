@@ -51,7 +51,7 @@ func TestLiveSignaling(t *testing.T) {
 			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"session":{"id":"private"},"transport":{"type":"webrtc","sdp":"v=0 answer"}}`))}, nil
 		})}
 		data := voiceLibrary{Options: map[string]string{"length": "Step by step", "pace": "Relaxed"}}
-		session, _ := data.session("marin", "normal", chat.CallProfile{Name: "River"})
+		session, _ := data.session("marin", "normal", false, chat.CallProfile{Name: "River"})
 		answer, ok := v.answer(t.Context(), "offer", session)
 		if ok != (status == 201) || ok && answer != "v=0 answer" || !ok && answer != "" {
 			t.Fatal(status, ok)
@@ -62,9 +62,38 @@ func TestLiveSignaling(t *testing.T) {
 func TestLiveCallOpensOnceUnlessWaiting(t *testing.T) {
 	for _, choice := range []string{"", "Greet me", "Wait for me"} {
 		data := voiceLibrary{Options: map[string]string{"greeting": choice}}
-		session, ok := data.session("marin", "normal", chat.CallProfile{Name: "Pip"})
+		session, ok := data.session("marin", "normal", false, chat.CallProfile{Name: "Pip"})
 		if !ok || session["input"] != nil || (data.greeting() != "") != (choice != "Wait for me") {
 			t.Fatalf("wrong opening for %q", choice)
+		}
+	}
+}
+
+func TestVideoOffer(t *testing.T) {
+	const audio = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=sendrecv\r\n"
+	const events = "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+	const camera = "m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\na=rtpmap:96 H264/90000\r\n"
+	for name, tc := range map[string]struct {
+		sdp       string
+		video, ok bool
+	}{
+		"older app":        {audio + events, false, true},
+		"camera offered":   {audio + camera + events, true, true},
+		"no microphone":    {"v=0\r\n" + camera + events, true, false},
+		"no events":        {audio + camera, true, false},
+		"asks for video":   {audio + strings.Replace(camera, "sendonly", "sendrecv", 1) + events, false, false},
+		"another codec":    {audio + strings.Replace(camera, "H264", "VP8", 1) + events, false, false},
+		"two cameras":      {audio + camera + camera + events, false, false},
+		"direction missed": {audio + strings.Replace(camera, "a=sendonly\r\n", "", 1) + events + "a=sendonly\r\n", false, false},
+	} {
+		if video, ok := checkOffer(tc.sdp); ok != tc.ok || ok && video != tc.video {
+			t.Errorf("%s: video %t, accepted %t", name, video, ok)
+		}
+	}
+	for _, video := range []bool{false, true} {
+		session, _ := voiceLibrary{}.session("marin", "normal", video, chat.CallProfile{Name: "Pip"})
+		if strings.Contains(session["instructions"].(string), "camera") != video {
+			t.Error("camera guidance does not match the offer", video)
 		}
 	}
 }

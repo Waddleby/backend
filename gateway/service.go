@@ -65,6 +65,7 @@ type Service struct {
 	withdrawing string
 	mu          sync.Mutex
 	pending     map[string]flow
+	addresses   map[string]accountAddress
 }
 
 func (c *Service) handler() http.Handler {

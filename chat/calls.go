@@ -16,27 +16,37 @@ type CallTurn struct {
 	Text  string `json:"text"`
 }
 type CallRecord struct {
-	ID      string     `json:"id"`
-	ChatID  string     `json:"chatId"`
-	TopicID string     `json:"topicId,omitempty"`
-	Seconds int        `json:"seconds"`
-	Turns   []CallTurn `json:"turns"`
+	ID       string        `json:"id"`
+	ChatID   string        `json:"chatId"`
+	TopicID  string        `json:"topicId,omitempty"`
+	Seconds  int           `json:"seconds"`
+	Turns    []CallTurn    `json:"turns"`
+	Video    int           `json:"videoSeconds,omitzero"`
+	Pictures []CallPicture `json:"pictures,omitempty"`
 }
 type CallInfo struct {
 	Seconds    int    `json:"seconds"`
 	Summary    string `json:"summary"`
 	Summarized bool   `json:"summarized"`
+	Video      int    `json:"videoSeconds,omitzero"`
 }
 
-const callProjection = `(SELECT jsonb_build_object('seconds',vc.seconds,'summary',vc.summary,'summarized',vc.summary_ready) FROM voice_calls vc WHERE vc.message_id=m.id)`
+const callProjection = `(SELECT jsonb_build_object('seconds',vc.seconds,'summary',vc.summary,'summarized',vc.summary_ready,'videoSeconds',vc.video_seconds) FROM voice_calls vc WHERE vc.message_id=m.id)`
 
 func (s *Store) SaveCall(ctx context.Context, c CallRecord) error {
-	if !ValidID(c.ChatID) || !ValidID(c.ID) || c.TopicID != "" && !ValidID(c.TopicID) || c.Seconds < 0 || c.Seconds > 86400 || len(c.Turns) > 8192 || c.Turns == nil {
+	if !ValidID(c.ChatID) || !ValidID(c.ID) || c.TopicID != "" && !ValidID(c.TopicID) || c.Seconds < 0 || c.Seconds > 86400 || len(c.Turns) > 8192 || c.Turns == nil || c.Video < 0 || c.Video > c.Seconds+10 {
 		return ErrWorkInvalid
 	}
-	topic := c.TopicID
-	if topic == "" {
-		topic = c.ChatID
+	starts, seen := make([]int, 0, len(c.Pictures)), map[string]bool{}
+	for _, p := range c.Pictures {
+		if !p.valid((c.Seconds+10)*1000) || seen[p.ID] {
+			return ErrWorkInvalid
+		}
+		seen[p.ID] = true
+		starts = append(starts, p.Start)
+	}
+	if overPictureLimit(starts) {
+		return ErrPictureLimit
 	}
 	summary := "No speech captured."
 	previous := 0
@@ -58,15 +68,12 @@ func (s *Store) SaveCall(ctx context.Context, c CallRecord) error {
 		return ErrWorkInvalid
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
-		var valid bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM topics WHERE is_chat AND id=$1) AND EXISTS(SELECT FROM topics WHERE id=$2 AND (is_chat OR in_workspace))`, c.ChatID, topic).Scan(&valid); err != nil {
+		topic, err := callTopic(ctx, tx, c.ChatID, c.TopicID)
+		if err != nil {
 			return false, err
 		}
-		if !valid {
-			return false, ErrChanged
-		}
 		var old string
-		err := tx.QueryRow(ctx, "SELECT transcript_key FROM voice_calls WHERE message_id=$1", c.ID).Scan(&old)
+		err = tx.QueryRow(ctx, "SELECT transcript_key FROM voice_calls WHERE message_id=$1", c.ID).Scan(&old)
 		if err == nil {
 			if old != content.Transcript.Key(data) {
 				return false, ErrConflict
@@ -95,7 +102,10 @@ func (s *Store) SaveCall(ctx context.Context, c CallRecord) error {
 		if _, err = tx.Exec(ctx, "INSERT INTO chat_entries(message_id,seq,state,private_input) VALUES($1,$2,'stored',true)", c.ID, seq); err != nil {
 			return false, err
 		}
-		if _, err = tx.Exec(ctx, "INSERT INTO voice_calls(message_id,transcript_key,seconds,summary) VALUES($1,$2,$3,$4)", c.ID, key, c.Seconds, summary); err != nil {
+		if _, err = tx.Exec(ctx, "INSERT INTO voice_calls(message_id,transcript_key,seconds,summary,video_seconds) VALUES($1,$2,$3,$4,$5)", c.ID, key, c.Seconds, summary, c.Video); err != nil {
+			return false, err
+		}
+		if err = c.recordPictures(ctx, tx, topic); err != nil {
 			return false, err
 		}
 		if _, err = tx.Exec(ctx, "UPDATE topics SET rev=rev+1,last_activity_at=clock_timestamp() WHERE id=$1", topic); err != nil {
@@ -129,7 +139,14 @@ func (s *Store) Call(ctx context.Context, id string) (CallRecord, error) {
 	if err != nil {
 		return CallRecord{}, err
 	}
-	return readCall(key)
+	c, err := readCall(key)
+	if err != nil {
+		return CallRecord{}, err
+	}
+	// The stored record keeps what the client sent. Return what is left now.
+	page, err := s.Pictures(ctx, id)
+	c.Pictures = page.Pictures
+	return c, err
 }
 func callText(key string) (string, error) {
 	c, err := readCall(key)

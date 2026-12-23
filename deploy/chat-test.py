@@ -12,7 +12,7 @@ endpoint, output = sys.argv[1:3]
 token = Path('private/chat_token').read_text().strip()
 
 
-def request(path="", command=None, expected=200, authorized=True, tag=None):
+def request(path="", command=None, expected=200, authorized=True, tag=None, method=None):
     client = HTTPConnection(endpoint, timeout=12)
     headers = {'Content-Type': 'application/json', 'X-Waddleby-Contract': 'v1'}
     if authorized:
@@ -21,7 +21,7 @@ def request(path="", command=None, expected=200, authorized=True, tag=None):
         headers['If-Match'] = tag
     try:
         data = json.dumps(command) if command else None
-        client.request('POST' if command else 'GET', '/v1/chat' + path, data, headers)
+        client.request(method or ('POST' if command else 'GET'), '/v1/chat' + path, data, headers)
         response = client.getresponse()
         assert response.status == expected, (response.status, expected)
         return json.load(response)
@@ -87,6 +87,28 @@ with ThreadPoolExecutor(max_workers=6) as pool:
             request(command=item, tag=tag, expected=409)
     list(pool.map(lambda c: request(command=c, tag=tag), commands))
 request(command={**command, "body": "different"}, tag=tag, expected=409)
+# A picture can arrive before its call has a record. Deleting it is final.
+pixels = (
+    '/9j/2wCEAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI//////////////////////////////////////////////////8BVVpa'
+    'eGl464KC6//////////////////////////////////////////////////////////////////////////AAAsIAAgACAEBEQD/'
+    'xADSAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNC'
+    'scEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SV'
+    'lpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAgBAQAAPwClX//Z'
+)
+pictures = f"/calls/{uuid4()}/pictures"
+shot = dict(id=str(uuid4()), chatId=base, startMs=1000, reason="asked", said="This is the router.", data=pixels)
+request(pictures, shot, authorized=False, expected=401)
+request(pictures, dict(shot, data="bm90IGEgcGljdHVyZQ=="), expected=422)
+assert request(pictures, shot) == request(pictures, shot) == dict(id=shot["id"], state="stored")
+listed = request(pictures)
+assert [p["id"] for p in listed["pictures"]] == [shot["id"]] and listed["notes"] == []
+assert request(f"{pictures}/{shot['id']}")["data"] == pixels
+request(f"{pictures}/{shot['id']}", method="DELETE", authorized=False, expected=401)
+for _ in range(2):
+    request(f"{pictures}/{shot['id']}", method="DELETE")
+assert request(pictures)["pictures"] == []
+request(f"{pictures}/{shot['id']}", expected=409)
+assert request(pictures, shot)["state"] == "deleted"
 full = request()
 rows = full["messages"]
 assert len(rows) == 21 and not full["more"]

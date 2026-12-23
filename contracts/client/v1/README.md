@@ -52,6 +52,16 @@ When `hoursSet` is false, the window is provisional. With `adaptive` enabled, in
 
 An optional `area` narrows a named brief to confirmed matches. The `updates` section includes eligible connector summaries. Preserve area on memory edits and distinguish area notes in Main Chat from topic-local notes.
 
+## Reviewing a connector write
+
+A pending `connector_write` request carries `expiresAt`. Show it. The server refuses a confirmation or a decline after it and closes the request as `cancelled` with delivery `expired`. Questions have no deadline.
+
+The content of a request never changes after it is first shown. If its source changes, the server withdraws the request and sets `receiptReason` to `changed`. A new draft is a new request with its own ID. `confirm_write` must send the `digest` the owner saw. The server recomputes it from the stored content and returns 409 on any difference. Declining sets `state` and `delivery` to `declined` together.
+
+`workspace.requests` keeps the 50 most recently closed requests next to the open ones, so an answered card can stay in place.
+
+A connection can include `address`, the account behind it. It appears after the second successful check of a Gmail, Calendar or Drive account. Show it when two accounts share a name.
+
 ## Commitment and watch details
 
 On servers with migration 095, a commitment may include an optional `alsoWatch` service key alongside `source` and the shared `cue`. Show both on the same commitment. The server keeps the account bindings private. Existing completion, rescheduling and cancellation commands apply to the whole commitment. Follow-ups bound to external sends retain a single source.
@@ -333,9 +343,23 @@ On a commitment, `checkOnly: true` means the time in `dueAt` is an automatic che
 
 Live calls greet the caller by default. An explicit **Wait for me** suppresses the opening. Once connected, assemble input and output transcript deltas in speaker turns, ignoring duplicate event IDs. On hangup, POST the ordered text to `/v1/chat/calls` with a stable call UUID, the main chat ID, the original optional topic, elapsed seconds and millisecond offsets. Maximum 1 MiB, 8192 turns. Repeating an identical upload succeeds. Reusing its ID for different content returns 409. Never upload microphone bytes, previews or device-only dictation.
 
+With the `callPictures` feature, a call can keep up to 6 pictures in any 60 seconds. No video is recorded.
+
+- **Upload** each picture with `POST /v1/chat/calls/{id}/pictures`, during the call or after it. Use the ID of the later call record. Repeating an upload succeeds. A receipt with state `deleted` means the picture is gone for good, so stop retrying. To replace a picture within a full minute, delete it first. Otherwise 422 `picture_limit`.
+- **Send the record** with `videoSeconds` and `pictures`. The record never depends on the uploads. A listed picture without its upload has the state `expected`. An uploaded picture that is not listed is dropped. After the record, only listed pictures can still be uploaded.
+- **Long calls:** the live model loses its pictures when it summarizes. `GET /v1/chat/calls/{id}/pictures` returns `notes` with the descriptions so far. Send each with `session.thinking.append` and a null `delegation_id` once `context_window.usage_ratio` gets high. Expect a description to take several seconds.
+- **Details:** `GET /v1/chat/calls/{id}` lists the pictures that are left. Read a JPEG with `GET /v1/chat/calls/{id}/pictures/{picture}`.
+- **Delete** one picture, or all of a call, with `DELETE`. This removes the image, its description and every note Pip saved from it alone. Notes the owner wrote or confirmed stay, and so do Pip's messages in the chat.
+
+Pictures stay until someone deletes them. If they exceed the storage limit of the installation, 4 GB unless the operator changes it, the oldest are deleted first. Pictures of a call that never sends its record are deleted after 7 days.
+
 Render `message.call` on the owner side. Its summary may start as an excerpt. Merge later `replyChanges[].call` by revision. Read the transcript on demand with `GET /v1/chat/calls/{id}`. A card in state `stored` never requests a reply. Transcript passages and recaps are reference material only.
 
-Read `GET /v1/chat/voice` with the owner session or a paired device. Hide voice actions if disabled. The enabled response provides the current revision, shared options, grouped voices, settings fields and pending-creation flag. Use catalog IDs as opaque values. A call with `voice: "default"` uses the installation's current selection. A device can choose any listed voice and override the shared pace with slow or quick. Video offers are rejected.
+Read `GET /v1/chat/voice` with the owner session or a paired device. Hide voice actions if disabled. The enabled response provides the current revision, shared options, grouped voices, settings fields and pending-creation flag. Use catalog IDs as opaque values. A call with `voice: "default"` uses the installation's current selection. A device can choose any listed voice and override the shared pace with slow or quick. The optional `rates` are the published prices per minute of call. Add `video` to `voice` only while the caller shares video.
+
+With the `videoCalls` feature, an offer can include one send-only H.264 video track next to the audio. Offer it on every call, because a call that starts without it cannot add video. Offering does not open the camera. If the answer does not accept the track, continue with voice. Send `session.instructions.append` when video starts and again when it stops, so the model does not take the last picture for the current view. Other directions, other codecs and a second track return 422. Audio-only offers stay valid.
+
+The background worker never receives camera frames. To show it what the caller means, upload one picture through `files/put` and send it as the `file` of the `voiceRequest`. Only `kind: "image"` is accepted there. It is an ordinary attachment of that message, so deleting call pictures does not remove it.
 
 Send `POST /v1/chat/voice/settings` with the observed revision, options and an action. Save changes the shared selection. Create accepts a Male or Female choice and structured personality traits, returning a new local choice in `created`. It never replaces the shared voice automatically. Recover checks an uncertain creation by exact name and description. Dismiss clears its pending lookup. Refresh on a conflict or a lost response. Never automatically retry creation or preview.
 

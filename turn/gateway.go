@@ -33,6 +33,7 @@ type ToolAccount struct {
 	Revision  string    `json:"revision,omitempty"`
 	FastUntil time.Time `json:"fastUntil,omitzero"`
 	Principal string    `json:"principal,omitempty"`
+	Address   string    `json:"address,omitempty"`
 	ID        string    `json:"account"`
 	Service   string    `json:"service"`
 	Name      string    `json:"name"`

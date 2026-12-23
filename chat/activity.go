@@ -198,6 +198,7 @@ func cleanMetrics(info *turn.Metrics) {
 
 // Keep the potentially larger timeline off the chat sync path. Each source
 // contributes at most one window. Scheduled model runs appear exactly once.
+// A video call can describe hundreds of pictures. They would hide other work.
 const recentActivity = `
 WITH events AS (
  (SELECT e.message_id AS id,e.conversation AS topic,
@@ -243,6 +244,7 @@ WITH events AS (
   FROM agent_jobs j LEFT JOIN LATERAL (
     SELECT started_at,finished_at,metrics FROM inference_attempts WHERE job_id=j.id AND kind=j.kind ORDER BY started_at DESC LIMIT 1
   ) a ON true
+  WHERE j.version<>'call-picture'
   ORDER BY j.updated_at DESC,j.id LIMIT 100)
  UNION ALL
  (SELECT n.note_id,n.topic_id,'forward','delivered',m.created_at,NULL,NULL

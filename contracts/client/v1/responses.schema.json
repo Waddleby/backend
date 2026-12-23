@@ -943,6 +943,7 @@
           "description": "Opaque digest from a connector write request. Confirm only the exact preview reviewed by the owner."
         },
         "evidence": {"type": "string"},
+        "expiresAt": {"type": "string", "format": "date-time", "description": "Deadline of a pending connector write. The server refuses both decisions after it."},
         "id": {"type": "string"},
         "messageId": {"type": "string"},
         "observed": {"type": "string"},
@@ -1397,7 +1398,22 @@
       ]
     },
     "CallReceipt": {"type":"object","required":["id"],"properties":{"id":{"type":"string","format":"uuid"}}},
+    "CallPicture": {"type":"object","required":["id","startMs","reason","state"],"properties":{
+      "id":{"type":"string","format":"uuid"},"startMs":{"type":"integer","minimum":0},"reason":{"type":"string"},
+      "state":{"type":"string","description":"expected until the upload arrives, stored until it is described, then described or undescribed. Show an unknown state as a picture without a description."},
+      "bytes":{"type":"integer","minimum":0},"description":{"type":"string","maxLength":900}}},
+    "CallPictures": {"type":"object","required":["pictures","notes"],"properties":{
+      "pictures":{"type":"array","items":{"$ref":"#/$defs/CallPicture"}},
+      "notes":{"type":"array","items":{"type":"string","maxLength":1000},"description":"Descriptions so far. Each fits one session.thinking.append."}}},
+    "PictureReceipt": {"type":"object","required":["id","state"],"properties":{"id":{"type":"string","format":"uuid"},"state":{"type":"string","description":"deleted means the server will not store this picture again."}}},
+    "PictureData": {"type":"object","required":["id","data"],"properties":{"id":{"type":"string","format":"uuid"},"data":{"type":"string","contentEncoding":"base64"}}},
+    "CallTranscript": {"type":"object","required":["id","chatId","seconds","turns"],"properties":{
+      "id":{"type":"string","format":"uuid"},"chatId":{"type":"string","format":"uuid"},"topicId":{"type":"string","format":"uuid"},
+      "seconds":{"type":"integer","minimum":0},"videoSeconds":{"type":"integer","minimum":0},
+      "turns":{"type":"array","items":{"type":"object","required":["owner","startMs","text"],"properties":{"owner":{"type":"boolean"},"startMs":{"type":"integer","minimum":0},"text":{"type":"string"}}}},
+      "pictures":{"type":"array","items":{"$ref":"#/$defs/CallPicture"}}}},
     "CallInfo": {"type":"object","required":["seconds","summary","summarized"],"properties":{
+      "videoSeconds":{"type":"integer","minimum":0},
       "seconds":{"type":"integer","minimum":0},"summary":{"type":"string"},"summarized":{"type":"boolean"}}},
     "Message": {
       "properties": {
@@ -2063,6 +2079,7 @@
     },
     "Connection": {
       "properties": {
+        "address": {"type": "string", "maxLength": 320, "description": "Account address, if the provider has reported it. Display it to tell accounts apart."},
         "actions": {
           "additionalProperties": {
             "type": "string"
@@ -2651,7 +2668,7 @@
       },
       "type": "object"
     },
-    "VoiceStatus": {"type": "object", "required": ["enabled"], "properties": {"samples":{"type":"array","items":{"type":"string"}}, "enabled": {"type": "boolean"}, "revision": {"type": "integer", "minimum": 0}, "created": {"type": "string"}, "pending": {"type": "boolean"}, "options": {"type": "object", "properties": {"language": {"type": "string"}, "accent": {"type": "string"}, "pace": {"type": "string"}, "timing": {"type": "string"}, "delivery": {"type": "string"}, "expression": {"type": "string"}, "interruptions": {"type": "string"}, "length": {"type": "string"}, "questions": {"type": "string"}, "greeting": {"type": "string"}, "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "instructions": {"type": "string", "maxLength": 500}}, "required": ["voice"], "additionalProperties": false}, "fields": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "label": {"type": "string"}, "choices": {"type": "array", "items": {"type": "string"}}}, "required": ["label", "key", "choices"], "additionalProperties": false}}, "voices": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "name": {"type": "string"}, "group": {"type": "string"}}, "required": ["id", "name", "group"], "additionalProperties": false}}}, "if": {"properties": {"enabled": {"const": true}}}, "then": {"required": ["revision", "voices", "options", "fields","samples"]}},
+    "VoiceStatus": {"type": "object", "required": ["enabled"], "properties": {"rates": {"type": "object", "description": "Published provider prices per minute. Video is added to voice while the caller shares it.", "required": ["currency", "voice", "video"], "properties": {"currency": {"type": "string", "pattern": "^[A-Z]{3}$"}, "voice": {"type": "number", "minimum": 0}, "video": {"type": "number", "minimum": 0}}}, "samples":{"type":"array","items":{"type":"string"}}, "enabled": {"type": "boolean"}, "revision": {"type": "integer", "minimum": 0}, "created": {"type": "string"}, "pending": {"type": "boolean"}, "options": {"type": "object", "properties": {"language": {"type": "string"}, "accent": {"type": "string"}, "pace": {"type": "string"}, "timing": {"type": "string"}, "delivery": {"type": "string"}, "expression": {"type": "string"}, "interruptions": {"type": "string"}, "length": {"type": "string"}, "questions": {"type": "string"}, "greeting": {"type": "string"}, "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "instructions": {"type": "string", "maxLength": 500}}, "required": ["voice"], "additionalProperties": false}, "fields": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "label": {"type": "string"}, "choices": {"type": "array", "items": {"type": "string"}}}, "required": ["label", "key", "choices"], "additionalProperties": false}}, "voices": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "name": {"type": "string"}, "group": {"type": "string"}}, "required": ["id", "name", "group"], "additionalProperties": false}}}, "if": {"properties": {"enabled": {"const": true}}}, "then": {"required": ["revision", "voices", "options", "fields","samples"]}},
     "VoiceClip": {"type": "object", "properties": {"audio": {"type": "string", "description": "Base64 encoded 24 kHz mono WAV."}}, "required": ["audio"], "additionalProperties": false},
     "VoiceAnswer": {"type": "object", "properties": {"greeting":{"type":"string","maxLength":512},"sdp": {"type": "string", "pattern": "^v=0"}}, "required": ["sdp"]},
     "Error": {"type": "object", "properties": {"error": {"type": "string", "minLength": 1}}, "required": ["error"]},

@@ -196,13 +196,26 @@ func TestPollDatabase(t *testing.T) {
 	if calls != 9 {
 		t.Fatal("urgent check missed", calls)
 	}
+	address := func(want string) {
+		t.Helper()
+		var got string
+		if err := db.QueryRow(ctx, "SELECT coalesce((SELECT c->>'address' FROM jsonb_array_elements("+visibleConnections+") c WHERE c->>'id'=$1),'missing')", id).Scan(&got); err != nil || got != want {
+			t.Fatalf("connection address %q, want %q (%v)", got, want, err)
+		}
+	}
+	address("")
+	sources[0].Address = "office@example.org"
 	now = retry
 	poll(false, 2)
+	address("office@example.org")
 	if calendarCalls != 2 {
 		t.Fatal("no recovery")
 	}
+	// A restarted gateway has not read the address again yet.
+	sources[0].Address = ""
 	now = now.Add(time.Minute)
 	poll(false, 2)
+	address("office@example.org")
 	var kept bool
 	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM connector_accounts a,jsonb_array_elements(a.resources) r WHERE a.id=$1 AND r->>'id'='calendar:ev')`, id).Scan(&kept); err != nil || !kept {
 		t.Fatal("mail replaced calendar", err)

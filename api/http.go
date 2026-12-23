@@ -43,6 +43,8 @@ func statusFor(err error) (int, string) {
 		return 400, "invalid_window"
 	case errors.Is(err, chat.ErrChanged):
 		return 412, "chat_changed"
+	case errors.Is(err, chat.ErrPictureLimit):
+		return 422, "picture_limit"
 	case errors.Is(err, chat.ErrConflict):
 		return 409, "command_conflict"
 	case errors.Is(err, chat.ErrWorkInvalid):
@@ -96,6 +98,7 @@ func (s *Server) Handler(token string) http.Handler {
 		}
 		_ = json.MarshalWrite(w, record)
 	})
+	s.pictureRoutes(routes)
 	routes.HandleFunc("GET /v1/chat/voice", s.voiceStatus)
 	routes.HandleFunc("POST /v1/chat/voice/settings", s.editVoice)
 	routes.HandleFunc("POST /v1/chat/voice/preview", s.previewVoice)
@@ -131,7 +134,7 @@ func (s *Server) Handler(token string) http.Handler {
 		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		authenticated := len(token) == 64 && subtle.ConstantTimeCompare([]byte(key), []byte(token)) == 1
 		if !authenticated && ok && s.WebSession != nil && r.URL.Path != "/v1/chat/socket" && r.URL.Path != "/v1/chat/push" {
-			authenticated = s.WebSession(key, r.Method == "POST")
+			authenticated = s.WebSession(key, r.Method != "GET")
 		}
 		if !authenticated && ok && s.Device != nil {
 			if revoked := s.Device(key); revoked != nil {

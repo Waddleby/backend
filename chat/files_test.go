@@ -128,7 +128,12 @@ func checkFiles(f workspaceFixture) {
 		}
 	}
 	digest := sha256.Sum256(original)
-	page, err := s.Send(ctx, Command{CommandID: id, Body: "Read this", File: &FileSpec{Name: "Image.jpg", Kind: "image", Size: len(original), Digest: hex.EncodeToString(digest[:])}}, "")
+	cmd.VoiceRequest = true
+	if _, err = s.Send(ctx, cmd, ""); !errors.Is(err, ErrWorkInvalid) {
+		t.Fatal("a call handed off a document", err)
+	}
+	// The worker sees the picture that the caller was showing.
+	page, err := s.Send(ctx, Command{CommandID: id, Body: "Read this", VoiceRequest: true, File: &FileSpec{Name: "Image.jpg", Kind: "image", Size: len(original), Digest: hex.EncodeToString(digest[:])}}, "")
 	if err != nil || page.Messages[0].File.ThumbnailSize != img.Len() {
 		t.Fatal("missing thumbnail", err)
 	}
@@ -140,8 +145,8 @@ func checkFiles(f workspaceFixture) {
 		}
 	}
 	j, err = s.claim(ctx)
-	if err != nil || j == nil {
-		t.Fatal(err)
+	if err != nil || j == nil || !j.voiceRequest || j.file == nil || !bytes.Equal(j.file.JPEG, img.Bytes()) {
+		t.Fatal("handoff lost its picture", err)
 	}
 	f.complete(j, "Checked.")
 	// A client can supply a partial extract even when it fits the server limit.

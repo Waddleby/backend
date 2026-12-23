@@ -679,6 +679,34 @@
     }
   },
   {
+    "name": "voice offer with a camera track",
+    "schema": "requests.VoiceOffer",
+    "valid": true,
+    "value": {
+      "chatId": "00000001-1111-4111-8111-000000000001",
+      "voice": "cedar",
+      "pace": "normal",
+      "sdp": "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\na=rtpmap:96 H264/90000\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+    }
+  },
+  {
+    "name": "voice offer with two camera tracks",
+    "schema": "requests.VoiceOffer",
+    "valid": false,
+    "value": {
+      "chatId": "00000001-1111-4111-8111-000000000001",
+      "voice": "cedar",
+      "pace": "normal",
+      "sdp": "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
+    }
+  },
+  {"name": "call with pictures", "schema": "requests.CallRecord", "valid": true, "value": {"id": "00000002-1111-4111-8111-000000000002", "chatId": "00000001-1111-4111-8111-000000000001", "seconds": 40, "turns": [], "videoSeconds": 30, "pictures": [{"id": "00000003-1111-4111-8111-000000000003", "startMs": 1000, "reason": "asked"}]}},
+  {"name": "call without video from an older app", "schema": "requests.CallRecord", "valid": true, "value": {"id": "00000002-1111-4111-8111-000000000002", "chatId": "00000001-1111-4111-8111-000000000001", "seconds": 40, "turns": []}},
+  {"name": "picture for an unknown reason", "schema": "requests.CallRecord", "valid": false, "value": {"id": "00000002-1111-4111-8111-000000000002", "chatId": "00000001-1111-4111-8111-000000000001", "seconds": 40, "turns": [], "pictures": [{"id": "00000003-1111-4111-8111-000000000003", "startMs": 1000, "reason": "bored"}]}},
+  {"name": "picture upload during a call", "schema": "requests.PictureUpload", "valid": true, "value": {"id": "00000003-1111-4111-8111-000000000003", "chatId": "00000001-1111-4111-8111-000000000001", "startMs": 1000, "reason": "handoff", "said": "This is the router.", "data": "/9j/"}},
+  {"name": "picture upload without bytes", "schema": "requests.PictureUpload", "valid": false, "value": {"id": "00000003-1111-4111-8111-000000000003", "chatId": "00000001-1111-4111-8111-000000000001", "startMs": 1000, "reason": "handoff"}},
+  {"name": "pictures of a running call", "schema": "responses.CallPictures", "valid": true, "value": {"pictures": [{"id": "00000003-1111-4111-8111-000000000003", "startMs": 1000, "reason": "asked", "state": "described", "bytes": 180000, "description": "White router."}], "notes": ["Earlier pictures from this call.\n[0:01] White router."]}},
+  {
     "name": "mixed cursors",
     "schema": "websocket.ClientFrame",
     "valid": false,

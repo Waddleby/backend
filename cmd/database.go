@@ -191,6 +191,7 @@ type workerConfig struct {
 	Tokens         int             `mapstructure:"triage-monthly-tokens"`
 	Database       databaseConfig  `mapstructure:",squash"`
 	Total          int             `mapstructure:"inference-max-concurrent"`
+	Pictures       int             `mapstructure:"call-pictures-gb"`
 	Reserved       int             `mapstructure:"interactive-reserved"`
 	Fast           string          `mapstructure:"fast-model"`
 	Deep           string          `mapstructure:"deep-model"`
@@ -212,6 +213,7 @@ func workerCmd() *cobra.Command {
 	f.String("triage-mode", "local", "Routine connector screening: local, shadow or filter")
 	f.Duration("triage-window", 2*time.Minute, "Maximum wait for routine connector batches")
 	f.Int("triage-monthly-tokens", 50_000_000, "Monthly Decisions input token allowance")
+	f.Int("call-pictures-gb", 4, "Storage for pictures from video calls in GB. The oldest are deleted first")
 	f.Int("interactive-reserved", 1, "Capacity reserved for owner input")
 	modelGroupFlags(c)
 	return c
@@ -224,11 +226,15 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if cfg.Reserved < 0 || cfg.Reserved >= cfg.Total {
 		return startupError{hint: "--interactive-reserved must be nonnegative and fewer than the total slots"}
 	}
+	if cfg.Pictures < 1 || cfg.Pictures > 1<<20 {
+		return startupError{hint: "--call-pictures-gb must be at least 1"}
+	}
 	store, b, closeServices, err := cfg.Database.open(ctx, "runtime", "worker")
 	if err != nil {
 		return err
 	}
 	defer closeServices()
+	store.SetPictureLimit(int64(cfg.Pictures) * 1e9)
 	store.Gateway = b.Gateway
 	if err := store.ConfigureConnections(ctx, cfg.Connections); err != nil {
 		return err

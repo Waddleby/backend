@@ -177,7 +177,8 @@ func (c WorkChange) decideWrite(ctx context.Context, tx pgx.Tx) error {
 		state = "approved"
 	}
 	tag, err := tx.Exec(ctx, `UPDATE connector_writes w SET state=$2,changed_at=now()
- WHERE w.request_id=$1 AND w.state='pending' AND ($2='declined' OR
+ WHERE w.request_id=$1 AND w.state='pending'
+ AND (w.binding->>'expires')::bigint>extract(epoch FROM now()) AND ($2='declined' OR
 	(w.digest=$3 AND EXISTS(SELECT FROM approval_status WHERE request_id=w.request_id AND reason='')))`, c.Target, state, c.Digest)
 	if err != nil {
 		return err

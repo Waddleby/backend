@@ -26,7 +26,7 @@ func ContextSource(kind string, main bool) bool {
 	switch kind {
 	case "topics", "people":
 		return main
-	case "briefs", "calls", "conversation", "outcomes", "decisions", "documents", "research", "records", "alerts", "recommendations", "changes", "timeline", "open":
+	case "briefs", "calls", "pictures", "conversation", "outcomes", "decisions", "documents", "research", "records", "alerts", "recommendations", "changes", "timeline", "open":
 		return true
 	}
 	return false
@@ -66,6 +66,8 @@ type ContextHit struct {
 	Title   string `json:"title"`
 	Status  string `json:"status"`
 	Excerpt string `json:"excerpt"`
+	// Only a picture that the turn opened by its ref.
+	JPEG []byte `json:"jpeg,omitempty"`
 }
 type SnapshotPage struct {
 	Classes map[string]int `json:"deviceClasses,omitempty"`

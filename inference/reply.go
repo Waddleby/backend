@@ -66,6 +66,10 @@ type Options struct {
 	Profiles Profiles
 }
 
+func jpegURL(data []byte) string {
+	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
+}
+
 func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, error) {
 	if r.Review && (r.Role != turn.Robin || r.Tools || r.Interactive || r.File != nil || r.Connector || r.Research || r.Private || r.Memory != nil || r.Callback != "" || len(r.History) != 1) {
 		return "", errors.New("invalid project review scope")
@@ -93,7 +97,9 @@ func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, er
 		}
 		limit = turn.MeetingLimit
 	}
-	if f := r.File; f != nil && (r.Private || r.Connector || r.Research || r.Callback != "" || r.Role != turn.Pip && r.Role != turn.Robin && r.Role != turn.Kite || len(f.Text) > limit || len(f.JPEG) > 384<<10 || len(f.Name) > 720 || len(f.Text) == 0 && len(f.JPEG) == 0) {
+	// The only private work with an image is describing one call picture.
+	picture := r.Private && r.Role == turn.Owl && r.Memory == nil && r.File != nil && r.File.Text == "" && len(r.File.JPEG) > 0
+	if f := r.File; f != nil && (r.Private && !picture || r.Connector || r.Research || r.Callback != "" || !picture && r.Role != turn.Pip && r.Role != turn.Robin && r.Role != turn.Kite || len(f.Text) > limit || len(f.JPEG) > 384<<10 || len(f.Name) > 720 || len(f.Text) == 0 && len(f.JPEG) == 0) {
 		return "", errors.New("invalid attachment scope")
 	}
 	return transcript(r.History)
@@ -433,7 +439,7 @@ func (s *session) runTurn(text string) (string, error) {
 		}
 		input = append(input, object{"type": "text", "text": string(meta), "text_elements": []object{}})
 		if len(f.JPEG) > 0 {
-			input = append(input, object{"type": "image", "url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(f.JPEG)})
+			input = append(input, object{"type": "image", "url": jpegURL(f.JPEG)})
 		}
 		turnParams["input"] = input
 	}
