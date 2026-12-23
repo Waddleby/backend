@@ -37,6 +37,7 @@ type scenario struct {
 	Attachment *turn.Attachment               `json:"attachment,omitempty"`
 	Pages      map[string][]turn.SnapshotItem `json:"pages,omitempty"`
 	Home       *fictionalHome                 `json:"home,omitempty"`
+	Calendar   fictionalCalendar              `json:"calendar,omitempty"`
 	Replay     struct {
 		Calls    []inference.Call `json:"calls,omitempty"`
 		Reply    string           `json:"reply"`
@@ -340,6 +341,24 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
 			return "proposal.detail"
 		}
 		got["detail"] = actual
+	}
+	// A reworded note has no single right text. Check what it must keep and
+	// what belongs in another note or only in the chat.
+	if terms, ok := want["detail"].(map[string]any); ok && p.Tool == "save_memory" {
+		lower := strings.ToLower(p.Detail)
+		for key, list := range terms {
+			words, ok := list.([]any)
+			if !ok || key != "contains" && key != "exclude" {
+				return "proposal.detail"
+			}
+			for _, word := range words {
+				text, ok := word.(string)
+				if !ok || strings.Contains(lower, strings.ToLower(text)) != (key == "contains") {
+					return "proposal.detail"
+				}
+			}
+		}
+		got["detail"] = terms
 	}
 	return mismatch("proposal", want, got)
 }

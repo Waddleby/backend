@@ -46,6 +46,7 @@ func NewPlanSession(ctx context.Context, r turn.Request, ext Options, updates <-
 
 // Setup has its own evidence validator, including bounded style choices.
 func (p *PlanSession) ProfileSetup() bool { return p.s.scope.Purpose == "profile_setup" }
+func (p *PlanSession) MainChat() bool     { return p.s.scope.Current == "Main Chat" }
 
 func (p *PlanSession) Call(c Call, round int) (string, error) {
 	s := p.s

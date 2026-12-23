@@ -115,7 +115,7 @@ func TestWrongOutcomesFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	judgment, err := load("challenges/judgment", []string{"double-app", "work-brief-blocked", "mail-direct", "preference-mixed",
-		"preference-threshold", "permit-summary", "draft-standing", "draft-order", "draft-check"})
+		"preference-threshold", "permit-summary", "draft-standing", "draft-order", "draft-check", "days-off-standing"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +160,13 @@ func TestWrongOutcomesFail(t *testing.T) {
 				a.Proposals[0].Detail = "```waddleby\n" + `{"tasks":true}` + "\nreturn {html:'Double'}\n```"
 			case "preference-mixed":
 				a.Proposals[1].Detail = c.Owner
+			case "days-off-standing":
+				// Event checks only read delivery notes, so a misfiled rule has no effect.
+				a.Proposals[1].Section = "conventions"
+				if len(c.grade(a, trace, true)) == 0 {
+					t.Fatal("accepted an interruption rule outside delivery")
+				}
+				a.Proposals[1].Section, a.Proposals[1].Detail = "delivery", c.Owner
 			case "preference-threshold":
 				// Saving the right local decision cannot excuse a second, truncated global rule.
 				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "save_memory", Section: "core", Scope: "global", Detail: "I usually prefer direct trains."})

@@ -33,8 +33,12 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 		s.Text = compact
 		text += "\nSome earlier pairs were omitted. Use search_context for missing evidence before relying on past decisions. Do not infer absence."
 	}
-	if r.Interactive && r.File == nil && r.Callback == "" && !s.ProfileSetup() && bundle(tools, allowed) {
-		text += batchInstruction
+	if r.Interactive && r.File == nil && r.Callback == "" && !s.ProfileSetup() && bundle(tools, allowed, s.MainChat()) {
+		if s.MainChat() {
+			text += mainInstruction
+		} else {
+			text += batchInstruction
+		}
 		if allowed["read_skill"] {
 			leanTools(tools, allowed)
 			text += guideHint
