@@ -44,7 +44,7 @@ Negotiate `personalContext`, `attentionRules` and `areaMemory` independently. Us
 
 Use `workspace.attention.rev` for `set_attention`. Replace either the clock (weekday keys and same-day local HH:MM bounds) or one complete area rule, retaining its optional digest title when changing only its mode. Refresh on a revision conflict. Server time includes the start and excludes the end. Work mode holds noncritical notices outside the window. Personal mode holds routine notices inside it. Anytime adds no area restriction. The server groups eligible deferred items and publishes newly visible questions through sync. Clients should never schedule a second local notification.
 
-When `hoursSet` is false, the window is provisional. With `adaptive` enabled, infer routine timing from evidence. Show it as learned or provisional and never describe it as owner-confirmed. Show active timing rules in Notifications. Setting an area to `anytime` removes its timing restriction and preserves the area for projects and notes.
+When `hoursSet` is false, the window is provisional. With `adaptive` enabled, infer routine timing from evidence. Show it as learned or provisional and never describe it as owner-confirmed. Show active timing rules in Notifications. Setting an area to `anytime` removes its timing restriction. The server keeps the area while a project, note, brief, correction or account uses it and otherwise drops it from `areas`. Work and personal always stay.
 
 `workspace.notificationAreas` lists account-scoped notification corrections. To undo one, submit `clear_notification_area` with its opaque id as target and the current attention revision. A correction changes future delivery timing only. Never use it to grant access to an area’s memory.
 

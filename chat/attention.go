@@ -39,6 +39,16 @@ func attentionAllowed(ctx context.Context, tx pgx.Tx, topic, area string, at tim
 	return open, err
 }
 
+// Removing a rule also forgets an area nobody uses. Work and personal always
+// stay, because setup and corrections refer to them by name.
+const areaInUse = `($2::text IN ('work','personal')
+ OR EXISTS(SELECT FROM topics WHERE context_area=$2)
+ OR EXISTS(SELECT FROM memory_records WHERE area=$2)
+ OR EXISTS(SELECT FROM brief_plans WHERE area=$2)
+ OR EXISTS(SELECT FROM notification_areas WHERE area=$2)
+ OR EXISTS(SELECT FROM mcp_area_choices WHERE area=$2)
+ OR EXISTS(SELECT FROM connector_accounts WHERE owner_context->>'area'=$2))`
+
 func changeAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.AttentionEdit) error {
 	return applyAttention(ctx, tx, rev, c, SchedulePolicy{})
 }
@@ -80,7 +90,8 @@ func applyAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.Atte
 		}
 		changed = tag.RowsAffected()
 	} else {
-		tag, err := tx.Exec(ctx, `UPDATE attention_settings SET areas=jsonb_set(areas,ARRAY[$2::text],$3),rev=rev+1 WHERE rev=$1`, rev, c.Area, AreaRule{Mode: c.Mode, Digest: c.Digest})
+		tag, err := tx.Exec(ctx, `UPDATE attention_settings SET areas=CASE WHEN $4 AND NOT `+areaInUse+` THEN areas-$2::text
+ ELSE jsonb_set(areas,ARRAY[$2::text],$3) END,rev=rev+1 WHERE rev=$1`, rev, c.Area, AreaRule{Mode: c.Mode, Digest: c.Digest}, c.Mode == "anytime")
 		if err != nil {
 			return err
 		}
