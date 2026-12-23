@@ -128,6 +128,7 @@ func init() {
 		prepareTools(specs)
 	}
 	prepareTools(slackTools)
+	prepareTools(homeTools)
 	for _, specs := range dailyTools {
 		prepareTools(specs)
 	}

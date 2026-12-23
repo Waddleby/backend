@@ -35,6 +35,7 @@ type scenario struct {
 	Workspace  jsontext.Value                 `json:"workspace,omitempty"`
 	Attachment *turn.Attachment               `json:"attachment,omitempty"`
 	Pages      map[string][]turn.SnapshotItem `json:"pages,omitempty"`
+	Home       *fictionalHome                 `json:"home,omitempty"`
 	Replay     struct {
 		Calls    []inference.Call `json:"calls,omitempty"`
 		Reply    string           `json:"reply"`
@@ -56,6 +57,7 @@ type scenario struct {
 		NoSkills      []string         `json:"noSkills,omitempty"`
 		NoTools       []string         `json:"noTools,omitempty"`
 		NoCalls       []string         `json:"noCalls,omitempty"`
+		Actions       []homeAction     `json:"actions,omitempty"`
 	} `json:"want"`
 }
 
@@ -334,15 +336,6 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
 			return "proposal.detail"
 		}
 		got["detail"] = actual
-	}
-	// Home Assistant service data travels as a JSON string. Formatting may
-	// differ, but an extra parameter changes what the owner would approve.
-	if fields, ok := want["detail"].(map[string]any); ok && p.Operation == "update_entity" {
-		values, valid := p.EntityData()
-		if !valid || len(values) != len(fields) {
-			return "proposal.detail"
-		}
-		got["detail"] = values
 	}
 	return mismatch("proposal", want, got)
 }

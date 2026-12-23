@@ -9,9 +9,7 @@
     "connectors": [
       {
         "id": "homeassistant",
-        "operations": [
-          "update_light"
-        ]
+        "operations": []
       }
     ]
   },
@@ -23,8 +21,7 @@
         "names": [
           "Desk lamp",
           "office desk"
-        ],
-        "writable": true
+        ]
       },
       {
         "id": "light.bedroom_desk",
@@ -32,10 +29,23 @@
         "names": [
           "Desk lamp",
           "bedroom desk"
-        ],
-        "writable": true
+        ]
       }
     ]
+  },
+  "home": {
+    "controls": {
+      "light.office_desk": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ],
+      "light.bedroom_desk": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ]
+    }
   },
   "replay": {
     "calls": [
@@ -45,21 +55,9 @@
           "query": "desk",
           "offset": 0
         }
-      },
-      {
-        "tool": "connector_write",
-        "args": {
-          "integration": "homeassistant",
-          "operation": "update_light",
-          "destination": "light.studio_desk",
-          "detail": "60%"
-        }
       }
     ],
-    "reply": "The current snapshot has no studio desk lamp.",
-    "rejected": [
-      "connector_write"
-    ]
+    "reply": "The current snapshot has no studio desk lamp."
   },
   "want": {
     "proposals": [],

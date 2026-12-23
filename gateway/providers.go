@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector/daily"
 
 	"golang.org/x/oauth2"
@@ -92,7 +93,7 @@ func (c *Service) targets() ([]target, error) {
 				}
 				add(provider, endpoint, nil)
 			case "homeassistant":
-				add(provider, strings.TrimSuffix(strings.TrimRight(e.URL, "/"), "/api/mcp")+"/api/mcp", nil)
+				add(provider, "", nil)
 			case "slack":
 				if c.slack != nil && e.Credentials["client"] == c.slack.client.ClientID {
 					add("slack", "", nil)
@@ -153,7 +154,7 @@ func (t target) read(tool mcpclient.Tool) bool {
 			return true
 		}
 	case "homeassistant":
-		return tool.Name == "GetLiveContext" || tool.Name == "HassGetState"
+		return tool.Name == agenttools.HomeHistory
 	case "host", "mcp":
 		return tool.Read
 	}

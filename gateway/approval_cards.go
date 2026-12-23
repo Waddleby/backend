@@ -8,8 +8,10 @@ import (
 	"time"
 	"unicode"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/connector/home"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -149,7 +151,7 @@ var approvalPresenters = map[string]connector.PresentApproval{
 // supplied argument remains visible. External MCP text cannot set the CTA.
 func (c *Service) present(t target, p policy, r rule, q turn.ToolQuery, topic string) connector.ApprovalCard {
 	card := connector.ApprovalCard{Version: 1, Kind: "tool", Title: readable(q.Tool), Confirm: "Approve once", Reject: "Deny request", Effect: "Run this tool once with the arguments below."}
-	if !googleService(t.Service) && approvalPresenters[t.Service] == nil {
+	if !googleService(t.Service) && approvalPresenters[t.Service] == nil && t.Service != home.ID {
 		return card
 	}
 	var args map[string]jsontext.Value
@@ -186,6 +188,11 @@ func (c *Service) present(t target, p policy, r rule, q turn.ToolQuery, topic st
 		}
 		if cal != "primary" {
 			card.Add("Calendar", cal)
+		}
+	}
+	if t.Service == home.ID && q.Tool == agenttools.HomeControl {
+		if d, err := c.proposeHome(t, q); err == nil {
+			homeApproval(&card, d, values)
 		}
 	}
 	if present := approvalPresenters[t.Service]; present != nil {

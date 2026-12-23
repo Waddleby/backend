@@ -512,8 +512,6 @@ func CommitmentTime(at string, now time.Time) (time.Time, bool) {
 	return ScheduleTime(at, now)
 }
 
-var lightSetting = regexp.MustCompile("^(on|off|([1-9][0-9]?|100)%)$")
-
 func (p Proposal) Valid() bool {
 	if p.Tool == "connector_write" {
 		p.Integration = Provider(p.Integration)
@@ -565,19 +563,9 @@ func (p Proposal) Valid() bool {
 	if p.Tool == "connector_write" && (p.Integration == "github" || p.Integration == "linear" || p.Integration == "notion") && (p.Operation != "create_comment" || p.Title != "") {
 		return false
 	}
-	if p.Tool == "connector_write" && p.Integration == "homeassistant" {
-		switch p.Operation {
-		case "update_light":
-			if !strings.HasPrefix(p.Destination, "light.") || p.Title != "" || !lightSetting.MatchString(p.Detail) {
-				return false
-			}
-		case "update_entity":
-			if _, ok := p.EntityData(); !ok {
-				return false
-			}
-		default:
-			return false
-		}
+	// Device actions go through the gateway, which knows what the owner shared.
+	if p.Tool == "connector_write" && Provider(p.Integration) == "homeassistant" {
+		return false
 	}
 	// Only the server may compare booking sources and draft a response.
 	if p.Confirmed != "" || p.Calendar != "" {

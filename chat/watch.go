@@ -136,7 +136,7 @@ func (s *Store) checkWatches(ctx context.Context, tx pgx.Tx, call connector.Call
 			w.Routine.Match = "all" // use the existing retractable routine lifecycle
 			trigger, report = w.reportGap(now, at, key)
 		} else {
-			trigger = w.observe(now, states, call.Edges, call.Gap != "")
+			trigger = w.observe(now, states, call.Edges, call.Gap != "", call.Covered)
 		}
 		id := ""
 		if trigger {
@@ -214,8 +214,9 @@ func (w *watch) reportGap(now, reported time.Time, id string) (bool, string) {
 
 // Reconstruct the watched values at each transition before applying the
 // latest snapshot. A closure shorter than a poll still resets a ten-minute hold.
-func (w *watch) observe(now time.Time, states map[string]string, edges []connector.WatchEdge, gap bool) bool {
-	if gap || w.Checked == nil || now.Sub(*w.Checked) > time.Minute {
+func (w *watch) observe(now time.Time, states map[string]string, edges []connector.WatchEdge, gap bool, covered time.Time) bool {
+	recovered := !gap && !covered.IsZero() && w.Checked != nil && !w.Checked.Before(covered)
+	if gap || w.Checked == nil || now.Sub(*w.Checked) > time.Minute && !recovered {
 		w.Since = nil
 		w.Timers = routineTimers{}
 		w.current = nil
@@ -224,8 +225,20 @@ func (w *watch) observe(now time.Time, states map[string]string, edges []connect
 	if !now.After(*w.Checked) {
 		return false
 	}
+	// Snapshots normally arrive every few seconds, so a longer pause means lost
+	// coverage. Recovered changes are complete. Also look right before each one,
+	// when a condition may have held long enough.
+	advance := w.advance
+	if recovered {
+		advance = func(at time.Time, states map[string]string) bool {
+			if last := at.Add(-time.Second); w.Checked.Before(last) {
+				w.Checked = &last
+			}
+			return w.advance(at, states)
+		}
+	}
 	if len(edges) == 0 {
-		return w.advance(now, states)
+		return advance(now, states)
 	}
 	final := states
 	states = maps.Clone(states)
@@ -246,12 +259,15 @@ func (w *watch) observe(now time.Time, states map[string]string, edges []connect
 		if !e.At.After(initial) || useCount && e.ID == "zone.home" {
 			continue
 		}
+		if before := e.At.Add(-time.Millisecond); recovered && before.After(*w.Checked) && advance(before, states) {
+			trigger = true
+		}
 		states[e.ID] = e.After
-		if w.advance(e.At, states) {
+		if advance(e.At, states) {
 			trigger = true
 		}
 	}
-	fired := w.advance(now, final) || trigger
+	fired := advance(now, final) || trigger
 	if fired && w.Routine.Configured() && !w.eligible {
 		// An intermediate match that never published did not start a cooldown.
 		w.Last = last

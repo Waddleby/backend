@@ -131,9 +131,7 @@ func stageReview(ctx context.Context, tx pgx.Tx, topic, message string, p agentt
 	if tag.RowsAffected() != 1 {
 		return ErrWorkChanged
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO connector_writes(request_id,connector,account,resource_version,before_state,binding,digest) VALUES($1,$2,$3,$4,
- CASE WHEN split_part($2,'_',1)='homeassistant' THEN (SELECT r->>'state' FROM connector_accounts a CROSS JOIN LATERAL jsonb_array_elements(a.resources) r
- WHERE a.id=$2 AND r->>'id'=$5 AND r->>'version'=$4) END,$6,$7)`, id, p.Integration, account, version, p.Destination, b, digest)
+	_, err = tx.Exec(ctx, `INSERT INTO connector_writes(request_id,connector,account,resource_version,before_state,binding,digest) VALUES($1,$2,$3,$4,NULL,$5,$6)`, id, p.Integration, account, version, b, digest)
 	if err != nil {
 		return err
 	}

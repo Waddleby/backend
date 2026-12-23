@@ -11,9 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/connector/home"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
@@ -87,6 +89,8 @@ type account struct {
 	Automation      bool                    `json:"automation"`
 	Poll            bool                    `json:"poll"`
 	Tools           []rule                  `json:"tools"`
+	// Devices counts what the owner shared from one home.
+	Devices *int `json:"devices,omitempty"`
 }
 type gatewayEdit struct {
 	Decisions  []reviewChoice    `json:"decisions,omitempty"`
@@ -126,6 +130,22 @@ func (c *Service) policy(t target) (policy, error) {
 			p = policy{Binding: t.binding(), Rev: "unconfigured-" + t.binding()[:16]}
 		}
 		return fixedPolicy(t, p, slackTools), nil
+	}
+	if t.Service == home.ID {
+		selection, err := c.homeSelection(t.Entry)
+		if err != nil {
+			return policy{}, err
+		}
+		if p.Rev != "" && p.Binding != t.binding() {
+			// Keep the owner's restrictions across an edit, never the consent to
+			// use this account unattended.
+			p.Poll, p.Automation, p.Binding = false, false, t.binding()
+			p.Rev = digest(p.Rev + "|" + p.Binding)
+		}
+		p = fixedPolicy(t, p, homeTools)
+		// A changed selection also ends every open approval.
+		p.Rev = digest(p.Rev + "|" + selection.Rev)
+		return p, nil
 	}
 	if daily.Known(t.Service) {
 		if p.Rev != "" && p.Binding != t.binding() {
@@ -438,6 +458,14 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return "", errDenied
 		}
 	}
+	var device home.Device
+	if t.Service == home.ID && q.Tool == agenttools.HomeControl {
+		if device, err = c.proposeHome(t, q); err != nil {
+			c.mu.Unlock()
+			outcome = gatewayOutcome(ctx, err)
+			return homeRefusal(err)
+		}
+	}
 	if googleService(t.Service) {
 		if _, e := parseGoogle(t.Service, q.Tool, q.Arguments); e != nil {
 			c.mu.Unlock()
@@ -484,6 +512,9 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			if time.Now().Before(cached.until) {
 				v.etag = cached.ETag
 			}
+		}
+		if device.State != "" {
+			v.etag = device.State
 		}
 		// Never offer a deadline beyond that of an input the step used.
 		for id := range v.sources {
@@ -574,6 +605,9 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 	if t.Service == "discord" {
 		return c.executeDiscord(ctx, t, p, q, nil)
 	}
+	if t.Service == home.ID {
+		return c.executeHome(ctx, t, p, q, etag)
+	}
 	if googleService(t.Service) || t.Service == "slack" {
 		defer func() {
 			c.mu.Lock()
@@ -649,7 +683,7 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 	}
 	switch in.Action {
 	case "discover":
-		if daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" {
+		if daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID {
 			return errDenied
 		}
 		timer := c.Metrics.Provider(t.Service, true)
@@ -815,9 +849,20 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 						p.Notes = ""
 					}
 				}
-				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack", Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
+				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID, Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
 				if st, ok := statuses[t.ID]; ok && p.Poll && st.Principal == "mcp:"+t.Entry.GrantID {
 					a.Status = &st
+				}
+				if t.Service == home.ID {
+					selection, err := c.homeSelection(t.Entry)
+					if err != nil {
+						w.WriteHeader(503)
+						return
+					}
+					a.Devices = new(len(selection.Devices))
+					if c.homeStatus[t.ID] == "sign_in" {
+						a.AccessIssue = "sign_in"
+					}
 				}
 				accounts = append(accounts, a)
 			}

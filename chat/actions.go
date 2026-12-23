@@ -236,8 +236,6 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 				err = c.reviewFollowup(ctx, tx, s.schedule.quiet(s.schedule.now()))
 			case "review_booking":
 				err = c.reviewBooking(ctx, tx, s.schedule.quiet(s.schedule.now()))
-			case "retry_home":
-				err = c.retryHome(ctx, tx, s.schedule.quiet(s.schedule.now()))
 			case "draft_comment":
 				err = c.draftComment(ctx, tx, s.schedule.quiet(s.schedule.now()))
 			default:

@@ -24,7 +24,7 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 	if len(call.Reports) > 100 {
 		return result, ErrWorkInvalid
 	}
-	if len(call.Edges) > 0 || len(call.Reports) > 0 || !call.Captured.IsZero() {
+	if len(call.Edges) > 0 || len(call.Reports) > 0 || !call.Captured.IsZero() || !call.Covered.IsZero() {
 		now := time.Now()
 		if agenttools.Provider(a.ID) != "homeassistant" || call.Captured.Before(now.Add(-time.Minute)) || call.Captured.After(now.Add(time.Minute)) || len(call.Edges) > connector.EdgeLimit || call.Heartbeat || call.Event != nil {
 			return result, ErrWorkInvalid
@@ -126,9 +126,9 @@ func (j *Job) proposeWrite(ctx context.Context, tx pgx.Tx, message string, p age
 	for _, a := range j.connectors {
 		if a.ID == p.Integration && slices.Contains(a.Operations, p.Operation) {
 			account = a.User
-			if agenttools.Provider(a.ID) != "google" && (len(a.Resources) > 0 || agenttools.Provider(a.ID) == "homeassistant") {
+			if agenttools.Provider(a.ID) != "google" && len(a.Resources) > 0 {
 				for _, r := range a.Resources {
-					if r.ID == p.Destination && r.Writable && p.AllowedAction(r.Actions) {
+					if r.ID == p.Destination && r.Writable {
 						version = r.Version
 					}
 				}
@@ -238,67 +238,13 @@ func (s *Store) connectorChange(ctx context.Context, fn func(pgx.Tx) (bool, erro
 	return err
 }
 
-// A retry creates a fresh approval with the latest state and revision. It
-// never reopens the original decision or resubmits an uncertain outcome.
-func (c WorkChange) retryHome(ctx context.Context, tx pgx.Tx, quiet bool) error {
-	if c.Target == "" || c.Booking != nil || c.Rev != 0 || c.Restore != 0 || c.Title != "" || c.Answer != "" || c.At != "" || c.Status != "" || c.Cooldown != "" {
-		return ErrWorkInvalid
-	}
-	var topic, account string
-	var p agenttools.Proposal
-	var r connector.Resource
-	err := tx.QueryRow(ctx, `SELECT q.topic_id::text,w.account,q.proposal,r.value
- FROM connector_writes w JOIN chat_requests q ON q.id=w.request_id
- JOIN connector_accounts a ON a.id=w.connector AND a.account=w.account
- CROSS JOIN LATERAL jsonb_array_elements(a.resources) r
- WHERE q.id=$1 AND w.connector='homeassistant' AND (w.state='failed' OR w.state='expired' AND w.receipt_reason='changed') AND NOT w.retried
- AND a.seen_at>now()-interval '60 seconds' AND r.value->>'id'=q.proposal->>'destination'`, c.Target).Scan(&topic, &account, &p, &r)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrWorkChanged
-	}
-	if err != nil {
-		return err
-	}
-	if !r.Writable || !p.Valid() || !p.AllowedAction(r.Actions) || r.Version == "" {
-		return ErrWorkChanged
-	}
-	mid := newID()
-	if _, err = appendMessage(ctx, tx, topic, mid, "Review the current device state before trying again.", nil, nil); err != nil {
-		return err
-	}
-	if err = requestWrite(ctx, tx, topic, mid, p, account, r.Version, quiet); err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, "UPDATE connector_writes SET retried=true WHERE request_id=$1", c.Target)
-	return err
-}
-
 func validReceipt(source string, r connector.Receipt) bool {
 	if r.Sent != "" || r.Thread != "" {
 		if agenttools.Provider(source) != "google" || r.Outcome != "completed" || !agenttools.Text(r.Sent, 80) || !agenttools.Text(r.Thread, 80) {
 			return false
 		}
 	}
-	if len(r.Observed) > 256 || strings.ContainsAny(r.Observed, "\r\n\x00") {
-		return false
-	}
-	if r.Reason == "" {
-		return r.Observed == ""
-	}
-	if agenttools.Provider(source) != "homeassistant" {
-		return false
-	}
-	switch r.Reason {
-	case "verified":
-		return r.Outcome == "completed" && r.Observed != ""
-	case "accepted":
-		return r.Outcome == "completed" && r.Observed == ""
-	case "changed", "unavailable", "rejected":
-		return r.Outcome == "failed" && r.Observed == ""
-	case "unconfirmed":
-		return r.Outcome == "unknown"
-	}
-	return false
+	return r.Reason == "" && r.Observed == ""
 }
 
 // Ingest does not refresh credentials, writable resources or the live snapshot.

@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -163,10 +165,14 @@ func TestGatewayExactConsent(t *testing.T) {
 
 func TestPollPolicy(t *testing.T) {
 	c, mux := testServer(t)
-	send(t, mux, "fixture-session", &change{Service: "homeassistant", Entry: settings.Values{"name": "Home", "url": "https://fixture.invalid", "token": "synthetic"}}, 204)
+	c.Providers["linear"] = true
+	if err := os.Mkdir(filepath.Join(c.Root, "linear"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	send(t, mux, "fixture-session", &change{Service: "linear", Entry: settings.Values{"name": "Work", "token": "synthetic"}}, 204)
 	targets, err := c.targets()
 	if err != nil || len(targets) != 1 {
-		t.Fatal("missing Home account")
+		t.Fatal("missing account")
 	}
 	home := targets[0]
 	tool := turn.PollTool(home.Service)

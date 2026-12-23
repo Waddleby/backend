@@ -70,7 +70,6 @@ type Request struct {
 	Before        string              `json:"before,omitempty"`
 	Observed      string              `json:"observed,omitempty"`
 	ReceiptReason string              `json:"receiptReason,omitempty"`
-	CanRetry      bool                `json:"canRetry,omitempty"`
 	Checked       bool                `json:"checked,omitempty"`
 	Account       string              `json:"account,omitempty"`
 	Delivery      string              `json:"delivery,omitempty"`
@@ -188,7 +187,6 @@ const requestCard = `jsonb_build_object('id',r.id,'topicId',r.topic_id,'messageI
     'before',(SELECT before_state FROM connector_writes WHERE request_id=r.id),
     'observed',(SELECT observation FROM connector_writes WHERE request_id=r.id),
     'receiptReason',(SELECT receipt_reason FROM connector_writes WHERE request_id=r.id),
-    'canRetry',EXISTS(SELECT FROM connector_writes WHERE request_id=r.id AND connector='homeassistant' AND (state='failed' OR state='expired' AND receipt_reason='changed') AND NOT retried),
     'checked',EXISTS(SELECT FROM connector_writes WHERE request_id=r.id AND checked_at IS NOT NULL),'account',(SELECT account FROM connector_writes WHERE request_id=r.id),'delivery',(SELECT state FROM connector_writes WHERE request_id=r.id),'taskId',r.task_id,'state',r.state,'answer',r.answer,'selections',r.selections,'targetRev',CASE WHEN r.draft_rev>0 THEN r.draft_rev ELSE r.target_rev END,
     'continuation',CASE WHEN r.response_seq IS NOT NULL THEN
         (SELECT state FROM chat_entries WHERE message_id=r.message_id AND state IN ('queued','running','failed')) END,

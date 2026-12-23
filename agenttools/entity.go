@@ -3,22 +3,11 @@ package agenttools
 import (
 	"encoding/json/v2"
 	"regexp"
-	"slices"
 	"strings"
 )
 
 var entityName = regexp.MustCompile("^[a-z][a-z0-9_]*[.][a-z0-9_]+$")
 var actionName = regexp.MustCompile("^[a-z][a-z0-9_]{0,63}$")
-
-func (p Proposal) AllowedAction(actions []string) bool {
-	if Provider(p.Integration) != "homeassistant" {
-		return true
-	}
-	if p.Operation == "update_entity" {
-		return slices.Contains(actions, p.Title)
-	}
-	return p.Operation == "update_light" && len(actions) == 0
-}
 
 // EntityData contains only parameters. Routing is derived exclusively from
 // the approved entity and a service advertised by its own domain.

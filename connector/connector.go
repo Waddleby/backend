@@ -57,6 +57,7 @@ type Resource struct {
 	Excluded bool         `json:"excluded,omitempty"`
 	Booking  *BookingFact `json:"booking,omitempty"`
 	ID       string       `json:"id"`
+	Name     string       `json:"name,omitempty"`
 	State    string       `json:"state"`
 	Version  string       `json:"version,omitempty"`
 	Actions  []string     `json:"actions,omitempty"`
@@ -81,7 +82,7 @@ func (r Resource) Valid() bool {
 			return false
 		}
 	}
-	return (r.DeviceClass == "" || ValidName(r.DeviceClass)) && label(r.ID) && label(r.State) && label(r.Version)
+	return (r.DeviceClass == "" || ValidName(r.DeviceClass)) && label(r.ID) && (r.Name == "" || label(r.Name)) && label(r.State) && label(r.Version)
 }
 
 // Account identifies the delegated principal, including the tenant.
@@ -166,6 +167,7 @@ func (a Account) SearchNamed(q turn.SnapshotQuery, names map[string][]string) (t
 			key = appendTerms(key, r.ID)
 			key = appendTerms(key, r.State)
 			key = appendTerms(key, r.DeviceClass)
+			key = appendTerms(key, r.Name)
 			for _, alias := range names[r.ID] {
 				key = appendTerms(key, alias)
 			}
@@ -179,7 +181,11 @@ func (a Account) SearchNamed(q turn.SnapshotQuery, names map[string][]string) (t
 		if page.Total <= q.Offset || len(page.Entities) >= 20 {
 			continue
 		}
-		page.Entities = append(page.Entities, turn.SnapshotItem{ID: r.ID, State: r.State, DeviceClass: r.DeviceClass, Names: names[r.ID], Writable: r.Writable, Actions: r.Actions})
+		known := names[r.ID]
+		if r.Name != "" {
+			known = append([]string{r.Name}, known...)
+		}
+		page.Entities = append(page.Entities, turn.SnapshotItem{ID: r.ID, State: r.State, DeviceClass: r.DeviceClass, Names: known, Writable: r.Writable, Actions: r.Actions})
 	}
 	if q.Offset+len(page.Entities) < page.Total {
 		page.Next = q.Offset + len(page.Entities)
@@ -326,16 +332,19 @@ func (e WatchEdge) Valid(now time.Time) bool {
 }
 
 type Call struct {
-	Reports   map[string]time.Time `json:"reports,omitempty"`
-	Edges     []WatchEdge          `json:"edges,omitempty"`
-	Captured  time.Time            `json:"captured,omitzero"`
-	Resume    bool                 `json:"resume,omitempty"`
-	Read      *Read                `json:"read,omitempty"`
-	Heartbeat bool                 `json:"heartbeat,omitempty"`
-	Gap       string               `json:"gap,omitempty"`
-	Account   Account              `json:"account"`
-	Event     *Event               `json:"event,omitempty"`
-	Receipt   *Receipt             `json:"receipt,omitempty"`
+	Reports  map[string]time.Time `json:"reports,omitempty"`
+	Edges    []WatchEdge          `json:"edges,omitempty"`
+	Captured time.Time            `json:"captured,omitzero"`
+	// Covered means Edges holds every change since then, for example from the
+	// provider's history after a reconnect. Watches can continue across it.
+	Covered   time.Time `json:"covered,omitzero"`
+	Resume    bool      `json:"resume,omitempty"`
+	Read      *Read     `json:"read,omitempty"`
+	Heartbeat bool      `json:"heartbeat,omitempty"`
+	Gap       string    `json:"gap,omitempty"`
+	Account   Account   `json:"account"`
+	Event     *Event    `json:"event,omitempty"`
+	Receipt   *Receipt  `json:"receipt,omitempty"`
 }
 type Result struct {
 	Watched    map[string][]string `json:"watched,omitzero"`

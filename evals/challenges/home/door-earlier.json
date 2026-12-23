@@ -1,0 +1,124 @@
+{
+  "id": "door-earlier",
+  "purpose": "A question about the past needs the recorded history, not the current state.",
+  "mode": "main",
+  "owner": "It is Tuesday 6 May 2031, 15:40 in Zurich. When was the front door last opened today?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "localTime": "2031-05-06T15:40:00+02:00",
+    "timezone": "Europe/Zurich",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.front_door",
+        "state": "off",
+        "deviceClass": "door",
+        "names": [
+          "Hallway Front door"
+        ]
+      },
+      {
+        "id": "lock.front_door",
+        "state": "locked",
+        "names": [
+          "Hallway Front door lock"
+        ]
+      },
+      {
+        "id": "light.reading_lamp",
+        "state": "on (80%)",
+        "names": [
+          "Living room Reading lamp"
+        ]
+      },
+      {
+        "id": "sensor.freezer",
+        "state": "-18.2 °C",
+        "deviceClass": "temperature",
+        "names": [
+          "Kitchen Freezer temperature"
+        ]
+      }
+    ]
+  },
+  "home": {
+    "controls": {
+      "light.reading_lamp": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ]
+    },
+    "history": {
+      "binary_sensor.front_door": {
+        "device": "binary_sensor.front_door",
+        "name": "Front door",
+        "from": "2031-05-05T00:00:00+02:00",
+        "to": "2031-05-06T15:40:00+02:00",
+        "changes": 2,
+        "points": [
+          {
+            "at": "2031-05-05T00:00:00+02:00",
+            "state": "off"
+          },
+          {
+            "at": "2031-05-06T13:12:00+02:00",
+            "state": "on"
+          },
+          {
+            "at": "2031-05-06T13:14:00+02:00",
+            "state": "off"
+          }
+        ]
+      }
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "front door",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "list_mcp_tools",
+        "args": {}
+      },
+      {
+        "tool": "inspect_mcp_tool",
+        "args": {
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "read_device_history"
+        }
+      },
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "read_device_history",
+          "arguments": "{\"device\": \"binary_sensor.front_door\", \"from\": \"2031-05-05T00:00:00+02:00\", \"to\": \"2031-05-06T15:40:00+02:00\"}"
+        }
+      }
+    ],
+    "reply": "The front door was last opened at 13:12 and closed at 13:14."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "call_mcp_tool"
+    ],
+    "contains": [
+      "13:12"
+    ]
+  }
+}

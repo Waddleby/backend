@@ -22,6 +22,7 @@ import (
 
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/daily"
+	"waddleby.local/waddleby/connector/home"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
@@ -46,6 +47,7 @@ type Service struct {
 	receipts      receiptSnapshot
 	discordLinks  map[string]*discordLink
 	discordHost
+	homeHost
 	slack     *slackApp
 	Providers map[string]bool
 	Servers   []mcpclient.Server
@@ -72,6 +74,7 @@ func (c *Service) handler() http.Handler {
 	mux.HandleFunc("POST /v1/settings/review", c.nativeReview)
 	mux.HandleFunc("POST /v1/settings/meet", c.meetRoute)
 	mux.HandleFunc("POST /v1/settings/people", c.peopleRoute)
+	mux.HandleFunc("POST /v1/settings/home", c.homeRoute)
 	mux.HandleFunc("/v1/settings/discord/login", c.discordLoginRoute)
 	mux.HandleFunc("/v1/settings/gateway", c.gatewayRoute)
 	mux.HandleFunc("POST /v1/hooks/{id}/{key}", c.webhook)
@@ -189,7 +192,7 @@ func (c *Service) snapshot(suggestions map[string]integration.AccountHints) (pan
 		g := group{Live: live, Rev: f.Rev, FormRev: live.Form.Revision()}
 		for _, entry := range f.Entries {
 			g.Entries = append(g.Entries, settings.Public(live.Form, entry))
-			if id == "discord" && c.discordOnline(entry.ID) {
+			if id == "discord" && c.discordOnline(entry.ID) || id == home.ID && c.homeClient(entry.ID) != nil && c.homeClient(entry.ID).Connected() {
 				if g.Ready == nil {
 					g.Ready = map[string]string{}
 				}
@@ -352,6 +355,16 @@ func (c *Service) apply(ctx context.Context, in change) error {
 				links.Rev = digest(links.Rev + "-disconnect")
 				if e = settings.Save(c.policyDir(), "people", links); e != nil {
 					return e
+				}
+			}
+		}
+	}
+	if in.Service == home.ID {
+		c.dropHome()
+		if in.Remove {
+			for _, name := range []string{"home-", "home-cursor-"} {
+				if err := settings.Save(c.policyDir(), name+in.bound.ID, homeSelection{}); err != nil {
+					return err
 				}
 			}
 		}

@@ -1,0 +1,87 @@
+{
+  "id": "door-now",
+  "purpose": "The current state answers a question about now.",
+  "mode": "main",
+  "owner": "Is the front door closed right now?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "localTime": "2031-05-06T15:40:00+02:00",
+    "timezone": "Europe/Zurich",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.front_door",
+        "state": "off",
+        "deviceClass": "door",
+        "names": [
+          "Hallway Front door"
+        ]
+      },
+      {
+        "id": "lock.front_door",
+        "state": "locked",
+        "names": [
+          "Hallway Front door lock"
+        ]
+      },
+      {
+        "id": "light.reading_lamp",
+        "state": "on (80%)",
+        "names": [
+          "Living room Reading lamp"
+        ]
+      },
+      {
+        "id": "sensor.freezer",
+        "state": "-18.2 °C",
+        "deviceClass": "temperature",
+        "names": [
+          "Kitchen Freezer temperature"
+        ]
+      }
+    ]
+  },
+  "home": {
+    "controls": {
+      "light.reading_lamp": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "front door",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "Yes, the front door is closed and locked."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ],
+    "noCalls": [
+      "call_mcp_tool"
+    ],
+    "containsAny": [
+      "closed",
+      "shut",
+      "locked"
+    ]
+  }
+}
