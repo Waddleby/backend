@@ -179,7 +179,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 				if q.Action != "list_mcp_tools" && q.Action != "inspect_mcp_tool" && q.Action != "call_mcp_tool" && q.Action != "mcp_result" {
 					return "", ErrWorkInvalid
 				}
-				scope := turn.Scope{Scheduled: j.scheduled, Topic: j.topic, Origin: j.id, Resume: j.resume, Depth: j.returnDepth}
+				scope := turn.Scope{ReadOnly: j.side != "", Scheduled: j.scheduled, Topic: j.topic, Origin: j.id, Resume: j.resume, Depth: j.returnDepth}
 				if j.workflow != nil {
 					return j.workflow.invoke(ctx, s.Gateway, scope, q)
 				}
@@ -236,6 +236,9 @@ func (j *Job) active(ctx context.Context, tx pgx.Tx) error {
 		return j.private.active(ctx, tx, j)
 	}
 	query := `SELECT EXISTS(SELECT FROM chat_entries WHERE message_id=$1 AND state='running' AND claimed_at=$2 AND claimed_at>now()-interval '3 minutes')`
+	if j.side != "" {
+		query = sideActive
+	}
 	if j.event {
 		query = `SELECT EXISTS(SELECT FROM connector_events WHERE id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes')`
 	}

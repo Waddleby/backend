@@ -28,6 +28,14 @@ Pip chooses the section in the save_memory call. The subject is the choice being
 
 A topic save stays local unless the agent requests global scope. For a standing preference, the server checks the full current owner statement, including qualifications, against a conservative first-person preference filter. For a mixed answer, Pip can record the one-off decision under Project and propose the complete lasting clauses separately in Global under Core. A partial quote cannot become an active global subject preference. The automatic save still requires the whole statement. Numbers, prices and times stay out of the suggested excerpt. For a personal fact such as a home city, only a verbatim excerpt may enter Global as a suggestion for review. Suggestions stay out of recall until the owner confirms them. The app records the source topic. File contents, poll choices, assistant questions, private turns and earlier conversation text cannot authorize a global save. For explicit control use the global command above or edit Memory.
 
+## Questions on the side
+
+`/btw` in the web client opens a panel beside the conversation. A question there reads the same history, memory and allowed connector reads as a normal message. It is offered no action, connectors refuse anything set to Always ask, and the worker discards an answer that contains a proposal.
+
+Questions and answers live in `side_questions`, an unlogged table outside `messages`, so they never reach history, search, Dreamer or another prompt. Closing the panel deletes them and stops an answer in progress. Otherwise they expire an hour after the last question. The result stream keeps an answer for up to ten minutes, and a database dump taken while a panel is open contains it. **Keep in chat** copies one exchange into the conversation. From then on it is ordinary history.
+
+`/btw` differs from `/private`, which hides history and memory from the model but stays in the chat.
+
 ## When facts change
 
 When the owner asks Pip to remember something, the fact can end, replace an older one or add to what is already saved.

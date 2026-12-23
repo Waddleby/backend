@@ -26,6 +26,14 @@ An unclaimed server prints a temporary password on startup, valid for 30 minutes
 
 On an explicitly configured HTTPS origin the login response indicates passkey availability. Begin with passkey register or login. Use the returned publicKey options with the browser credential API, then submit the JSON result with X-Waddleby-Challenge set to the returned id. Registration and removal require a settings session. Each ceremony is single use, verifies the owner locally and expires after two minutes. List registered passkeys with `GET /v1/settings/passkeys` and remove one by its `id` with passkey revoke. `remove` still clears all of them. These routes are additive, so a server without them answers 404.
 
+## Side questions
+
+The workspace feature `sideQuestions` lets the owner ask beside a conversation without adding to its history. Create a UUID for the panel when it opens and one per question. `POST /v1/chat/side/{panel}` asks, with `topicId` for a topic or without it for Main Chat. Repeating an ID with the same text returns the same exchange. A panel stays with its conversation, holds at most 20 questions and answers one at a time, so asking during an answer returns `work_busy`. Read the panel until the last question is `done` or `failed`. `chat.preview` frames carry the question ID in `replyTo` meanwhile.
+
+A side question sees the conversation, its memory and connected reads set to Always allow. It cannot save, schedule, send or request an approval. `DELETE` forgets the panel and stops an answer in progress. A panel left open is forgotten after one hour without a new question. `keep` adds one answered exchange to the conversation. After that it is ordinary history.
+
+`chat.send` refuses a message that starts with `/btw`. Open the panel instead, or tell the owner that the app does not support it yet.
+
 ## Assistant identity
 
 The guided setup conversation sends `set_identity` at revision zero with the name in `title`, `status` set to `custom`, a color in `avatar` (six-digit `#RRGGBB` or named swatch) and a [SetupPlan](requests.schema.json). The plan can include morning, meeting and followup workflows, working days and times, workOnly and holdPersonal notification rules, and a reviewed personality instruction. Use the server timezone and pass the attention revision from the snapshot. Reject a stale revision and save the identity, rules and brief plans atomically. Replay the same command ID only for identical input. Keep `setup.priority`, `setup.guidance` and `setup.replyExample` separate. The first two share a 1024-byte limit. The example is limited to 1024 bytes. Private agents receive the corresponding questions, validate evidence against each answer, and store only distilled preferences and supported settings. The example can inform writing style but never a personal fact. A later owner color edit wins.

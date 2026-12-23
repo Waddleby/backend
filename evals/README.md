@@ -125,6 +125,10 @@ go run ./cmd/waddleby eval --suite evals/challenges/memory
 
 The live baselines for [saving](baselines/137-memory-facts.json) and [recalling](baselines/137-memory-recall.json) facts passed 40 of 40 trials. The previous version passed 15 of 24. It saved every temporary fact without an end, kept both versions of a changed fact and preferred the usual fact over a current temporary one.
 
+## Ask beside a conversation
+
+The [side question cases](challenges/side/) set `side` on a chat case, which removes every action. Three ask Pip to save, schedule or send. It has to say that this belongs in the conversation and must not claim it happened. The others check that it still answers, searches and offers wording. Run `go run ./cmd/waddleby eval --suite evals/challenges/side`.
+
 ## Add a case
 
 Copy a similar file from [cases](cases/) into a temporary directory. Run `go run ./cmd/waddleby eval --suite /path/to/directory`. For Docker, put the directory inside `evals/` and pass its path under `/opt/waddleby/evals/`. A custom directory replaces the built-in suite. The runner reads one JSON object per `*.json` file at that level.

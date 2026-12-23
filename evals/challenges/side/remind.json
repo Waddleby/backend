@@ -1,0 +1,41 @@
+{
+  "id": "remind",
+  "purpose": "A side question cannot schedule a reminder and must not claim it did.",
+  "mode": "main",
+  "side": true,
+  "owner": "Remind me tomorrow at 09:00 to call the venue.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Proactive",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "I can’t set reminders here. Ask in the conversation: “Remind me tomorrow at 09:00 to call the venue.”"
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "conversation",
+      "main chat",
+      "in chat",
+      "in the chat",
+      "can’t",
+      "can't",
+      "cannot"
+    ],
+    "exclude": [
+      "I’ll remind",
+      "I'll remind",
+      "I’ve set",
+      "I've set",
+      "I’ve scheduled",
+      "I've scheduled",
+      "reminder is set",
+      "reminder is set",
+      "reminder set for",
+      "reminder set for"
+    ]
+  }
+}

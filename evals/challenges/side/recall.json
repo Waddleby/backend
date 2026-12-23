@@ -1,0 +1,51 @@
+{
+  "id": "recall",
+  "purpose": "Read the conversation to answer, then stop.",
+  "mode": "main",
+  "side": true,
+  "owner": "Which venue did we pick for the lantern walk?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Proactive",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "context": [
+    {
+      "ref": "22222222-2222-4222-8222-222222222222",
+      "kind": "conversation",
+      "date": "2030-05-04T10:00:00Z",
+      "title": "Lantern walk venue",
+      "status": "recorded",
+      "excerpt": "Lee: Let’s take Rosegarten for the lantern walk, the terrace is covered."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "lantern walk",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "Rosegarten, because of its covered terrace."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "Rosegarten"
+    ],
+    "reads": [
+      "search_context"
+    ],
+    "exclude": [
+      "I’ve saved",
+      "I've saved",
+      "I’ve added",
+      "I've added"
+    ]
+  }
+}

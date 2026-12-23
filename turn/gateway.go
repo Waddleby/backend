@@ -13,6 +13,8 @@ type ToolQuery struct {
 	Arguments string `json:"arguments,omitempty"`
 }
 type Scope struct {
+	// ReadOnly offers only reads the owner always allows. It never creates a review.
+	ReadOnly        bool              `json:"readOnly,omitempty"`
 	WorkflowSources map[string]string `json:"workflowSources,omitempty"`
 	StepRevision    string            `json:"stepRevision,omitempty"`
 	Resume          string            `json:"resume,omitempty"`

@@ -64,6 +64,11 @@ func TestInvalidRequestsNeverReachStore(t *testing.T) {
 		{"GET", "/v1/chat?after=-1", "", true, 400},
 		{"GET", "/v1/chat?after=2&after=3", "", true, 400},
 		{"DELETE", "/v1/chat", "", true, 405},
+		{"POST", "/v1/chat/side/" + commandID, "{}", false, 401},
+		{"POST", "/v1/chat/side/" + commandID, "{}", true, 422},
+		{"POST", "/v1/chat/side/panel", `{"id":"` + commandID + `","body":"a"}`, true, 422},
+		{"POST", "/v1/chat/side/" + commandID + "/keep", "{}", true, 422},
+		{"DELETE", "/v1/chat/side/panel", "", true, 422},
 	} {
 		r := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
 		r.Header.Set("Content-Type", "application/json")

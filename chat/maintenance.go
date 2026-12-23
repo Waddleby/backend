@@ -69,6 +69,9 @@ func (s *Store) maintain(ctx context.Context) {
 	if err := s.maintainPictures(ctx); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("uploads", err)
 	}
+	if err := s.expireSide(ctx); err != nil && ctx.Err() == nil {
+		s.Metrics.Warn("side", err)
+	}
 	if err := s.followCommitments(ctx, time.Now()); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("commitments", err)
 	}

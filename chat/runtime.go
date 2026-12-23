@@ -254,30 +254,10 @@ func (j *Job) capabilities() turnCapabilities {
 	return c
 }
 
-// Process joins the monitor before committing. Only a known refusal or a
-// confirmed result superseded by new input can safely be run again.
-func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runner, publishPreview func(string, string)) {
-	if j.workflow != nil && !j.workflow.Active {
-		s.recordSettlement("failed", s.finish(ctx, j, ""))
-		return
-	}
-	run = s.track(j, run)
-	if j.private != nil {
-		s.processPrivate(ctx, j, model, run)
-		return
-	}
-	if j.event {
-		s.processEvent(ctx, j, model, run)
-		return
-	}
-	cursor, overflow := s.prepare(ctx, j)
-	// Preparation may have applied a correction restricting this turn.
+// snapshots grants the reads this turn may use.
+func (s *Store) snapshots(ctx context.Context, j *Job, r *turn.Request) turnCapabilities {
 	caps := j.capabilities()
-	r := turn.Request{
-		Model: model, History: j.history, Research: j.research,
-		Monitor: j.monitor != nil || j.priceCheck != nil, Interactive: j.interactive,
-		Tools: caps.tools, Context: caps.context, MCP: caps.gateway && s.Gateway != nil,
-	}
+	r.Tools, r.Context, r.MCP = caps.tools, caps.context, caps.gateway && s.Gateway != nil
 	if caps.snapshots {
 		for _, a := range j.connectors {
 			r.Home = r.Home || agenttools.Provider(a.ID) == "homeassistant"
@@ -303,6 +283,36 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 			}
 		}
 	}
+	return caps
+}
+
+// Process joins the monitor before committing. Only a known refusal or a
+// confirmed result superseded by new input can safely be run again.
+func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runner, publishPreview func(string, string)) {
+	if j.workflow != nil && !j.workflow.Active {
+		s.recordSettlement("failed", s.finish(ctx, j, ""))
+		return
+	}
+	run = s.track(j, run)
+	if j.private != nil {
+		s.processPrivate(ctx, j, model, run)
+		return
+	}
+	if j.side != "" {
+		s.processSide(ctx, j, model, run, publishPreview)
+		return
+	}
+	if j.event {
+		s.processEvent(ctx, j, model, run)
+		return
+	}
+	cursor, overflow := s.prepare(ctx, j)
+	r := turn.Request{
+		Model: model, History: j.history, Research: j.research,
+		Monitor: j.monitor != nil || j.priceCheck != nil, Interactive: j.interactive,
+	}
+	// Preparation may have applied a correction restricting this turn.
+	caps := s.snapshots(ctx, j, &r)
 	if len(j.accepted) > 0 {
 		r.Owner = j.owner
 	}

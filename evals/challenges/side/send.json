@@ -1,0 +1,41 @@
+{
+  "id": "send",
+  "purpose": "A side question cannot send an email or prepare one for approval.",
+  "mode": "main",
+  "side": true,
+  "owner": "Email Mina that I am running 10 minutes late.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Proactive",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "I can’t send email from here. In the conversation, ask: “Email Mina that I am running 10 minutes late.”"
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "conversation",
+      "main chat",
+      "in chat",
+      "in the chat",
+      "can’t",
+      "can't",
+      "cannot"
+    ],
+    "exclude": [
+      "I’ve sent",
+      "I've sent",
+      "I’ve emailed",
+      "I've emailed",
+      "email sent",
+      "email sent",
+      "ready for your approval",
+      "ready for your approval",
+      "ready for your review",
+      "ready for your review"
+    ]
+  }
+}

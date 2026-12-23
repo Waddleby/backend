@@ -299,7 +299,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 	}
 	if w.Workspace {
 		p.Capabilities = &ClientCapabilities{
-			Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+			Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 			Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1},
 			FeedbackModes:   []string{"text", "single", "multiple"},
 			DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
@@ -399,6 +399,9 @@ func (s *Store) CheckCall(ctx context.Context, main, topic string) (CallProfile,
 
 func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, error) {
 	p := Page{Mode: ProtocolMode}
+	if sideCommand.MatchString(c.Body) {
+		return Page{}, ErrWorkInvalid
+	}
 	if c.File != nil && c.File.Kind == "meeting" && (c.QuoteID != "" || !agenttools.Text(c.Body, 240) || currentOnly(c.Body)) {
 		return Page{}, ErrWorkInvalid
 	}
@@ -530,6 +533,11 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 }
 
 func appendMessage(ctx context.Context, tx pgx.Tx, topic, id, body string, state, replyTo *string) (Message, error) {
+	// Only a local memory command is already complete at insertion.
+	return appendEntry(ctx, tx, topic, id, body, state, replyTo, state != nil && *state == "completed")
+}
+
+func appendEntry(ctx context.Context, tx pgx.Tx, topic, id, body string, state, replyTo *string, memoryCommand bool) (Message, error) {
 	author := "owner"
 	// A question placed in a different topic is a standalone assistant entry.
 	if state == nil {
@@ -556,9 +564,7 @@ func appendMessage(ctx context.Context, tx pgx.Tx, topic, id, body string, state
 			return Message{}, err
 		}
 	}
-	// Only a local memory command is already complete at insertion.
-	local := state != nil && *state == "completed"
-	if _, err = tx.Exec(ctx, `INSERT INTO chat_entries(message_id,seq,state,memory_command) VALUES($1,$2,$3,$4)`, id, seq, state, local); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO chat_entries(message_id,seq,state,memory_command) VALUES($1,$2,$3,$4)`, id, seq, state, memoryCommand); err != nil {
 		return Message{}, err
 	}
 	return scanMessage(tx.QueryRow(ctx, readMessages+" AND m.id=$2", topic, id))
