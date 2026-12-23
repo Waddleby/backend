@@ -31,6 +31,7 @@ type scenario struct {
 	ID         string                         `json:"id"`
 	Purpose    string                         `json:"purpose"`
 	Mode       string                         `json:"mode"`
+	Side       bool                           `json:"side,omitempty"`
 	Owner      string                         `json:"owner"`
 	Workspace  jsontext.Value                 `json:"workspace,omitempty"`
 	Attachment *turn.Attachment               `json:"attachment,omitempty"`
@@ -110,7 +111,7 @@ func (c scenario) request() (turn.Request, error) {
 	var r turn.Request
 	switch c.Mode {
 	case "main", "topic":
-		r.Interactive = true
+		r.Interactive, r.Side = true, c.Side
 		meeting := c.Attachment != nil && c.Attachment.Meeting
 		r.Tools, r.Difficult = !meeting, meeting
 		r.Role = turn.Pip
@@ -141,6 +142,9 @@ func (c scenario) request() (turn.Request, error) {
 		r.Role, r.Private = turn.Kite, true
 	default:
 		return r, fmt.Errorf("unknown mode %q", c.Mode)
+	}
+	if !r.Interactive && c.Side {
+		return r, fmt.Errorf("a side question requires a chat")
 	}
 	if !r.Interactive && (c.Attachment != nil || c.Workspace != nil) {
 		return r, fmt.Errorf("workspace and attachment require a chat")

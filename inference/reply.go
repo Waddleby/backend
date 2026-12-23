@@ -74,6 +74,9 @@ func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, er
 	if r.Review && (r.Role != turn.Robin || r.Tools || r.Interactive || r.File != nil || r.Connector || r.Research || r.Private || r.Memory != nil || r.Callback != "" || len(r.History) != 1) {
 		return "", errors.New("invalid project review scope")
 	}
+	if r.Side && (!r.Interactive || r.Private || r.Connector || r.Research || r.Review || r.File != nil || r.Callback != "" || r.Role != turn.Pip && r.Role != turn.Robin) {
+		return "", errors.New("invalid side question scope")
+	}
 	if r.Monitor && !r.Research {
 		return "", errors.New("monitor requires public research")
 	}
@@ -122,6 +125,7 @@ func newSession(r turn.Request, ext Options) *session {
 		}
 	}
 	s.scope.callback = r.Callback
+	s.scope.side = r.Side
 	if r.Stage == turn.Investigate {
 		s.evidence = r.Lookup
 	}
@@ -335,7 +339,10 @@ func (s *session) threadParams(text string) (object, error) {
 		params["developerInstructions"] = meetingRecapInstructions
 	}
 	if s.invoke != nil {
-		addGatewayTools(params, s.interactive || s.resume)
+		addGatewayTools(params, s.interactive && !s.scope.side || s.resume)
+	}
+	if s.scope.side {
+		params["developerInstructions"] = params["developerInstructions"].(string) + sideInstructions
 	}
 	// Sizes describe what this client submitted. Only provider usage is a token count.
 	base, _ := params["baseInstructions"].(string)

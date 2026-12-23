@@ -361,6 +361,8 @@
         }
       ]
     },
+    "SideAsk": {"type":"object","required":["id","body"],"properties":{"id":{"$ref":"#/$defs/Identifier"},"topicId":{"$ref":"#/$defs/Identifier"},"body":{"type":"string","minLength":1,"maxLength":16384}},"additionalProperties":false},
+    "SideKeep": {"type":"object","required":["id"],"properties":{"id":{"$ref":"#/$defs/Identifier"}},"additionalProperties":false},
     "PasskeyRevocation": {"type":"object","required":["id"],"properties":{"id":{"type":"string"}},"additionalProperties":false},
     "DeviceAction": {
       "oneOf": [

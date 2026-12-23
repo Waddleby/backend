@@ -275,3 +275,32 @@ func TestGatewayDiagnostics(t *testing.T) {
 		t.Fatal("unexpected diagnostics")
 	}
 }
+
+func TestReadOnlyScope(t *testing.T) {
+	c, _ := testServer(t)
+	c.Servers = []mcpclient.Server{{Name: "example", URL: "https://hidden.invalid/mcp", Bearer: true, Tools: []string{"list", "update"}}}
+	c.Tokens = map[string]string{"example": "secret-credential"}
+	routes, err := c.targets()
+	if err != nil || len(routes) != 1 {
+		t.Fatal("missing account")
+	}
+	p := policy{Binding: routes[0].binding(), Rev: "r1", Tools: []rule{{Name: "update", Mode: "ask"}}}
+	if err := settings.Save(c.policyDir(), "permissions-"+routes[0].ID, p); err != nil {
+		t.Fatal(err)
+	}
+	change := turn.ToolQuery{Action: "call_mcp_tool", Account: routes[0].ID, Tool: "update", Arguments: "{}"}
+	scope := turn.Scope{Topic: "topic", Origin: "origin", ReadOnly: true}
+	if _, err := c.Invoke(t.Context(), scope, change); !errors.Is(err, errDenied) || len(c.reviews) != 0 {
+		t.Fatal("a side question asked for approval", err, len(c.reviews))
+	}
+	if out, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "list_mcp_tools"}); err != nil || strings.Contains(out, "update") {
+		t.Fatal("a side question was offered a change", out, err)
+	}
+	if _, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "mcp_result"}); !errors.Is(err, errDenied) {
+		t.Fatal("a side question read approval results", err)
+	}
+	scope.ReadOnly = false
+	if out, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "list_mcp_tools"}); err != nil || !strings.Contains(out, "update") {
+		t.Fatal("the conversation lost its own access", out, err)
+	}
+}

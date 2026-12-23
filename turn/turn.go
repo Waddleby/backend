@@ -144,6 +144,8 @@ func (p Phase) Valid() bool {
 }
 
 type Request struct {
+	// Side is a question beside a conversation. It offers reads and no actions.
+	Side   bool                            `json:"side,omitzero"`
 	Resume bool                            `json:"resume,omitzero"`
 	MCP    bool                            `json:"mcp,omitzero"`
 	Invoke func(ToolQuery) (string, error) `json:"-"`

@@ -19,6 +19,7 @@ type line = turn.Line
 // Job is a claimed conversation turn. Its inputs are rechecked at commit.
 type Job struct {
 	workflow                     *workflowRun
+	side                         string
 	resume                       string
 	returnDepth                  int
 	knowledgeSnapshot            []string
@@ -112,6 +113,9 @@ const eligibleTurn = ` (m.author='owner' OR (m.author='system' AND m.quiet) OR (
     AND m.erased_at IS NULL AND m.modality='text' AND m.call_id IS NULL `
 
 func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error) {
+	if j, err := s.nextSide(ctx); err != nil || j != nil {
+		return j, err
+	}
 	// Avoid taking the global write lock on idle ticks. Recheck under
 	// the clock lock whenever there might be a candidate.
 	var due, direct bool

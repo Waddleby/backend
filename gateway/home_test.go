@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
@@ -174,6 +175,22 @@ func TestHomeAssistantStaysInsideTheOwnersChoice(t *testing.T) {
 		"a hidden target":    `{"device":"light.desk","action":"turn_on","data":"{\"entity_id\":\"lock.front\"}"}`,
 	} {
 		refused(name, agenttools.HomeControl, args)
+	}
+
+	// A side question reads the same history and can never propose an action.
+	aside := chat
+	aside.ReadOnly = true
+	if out, err := c.Invoke(t.Context(), aside, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: agenttools.HomeHistory, Arguments: `{"device":"lock.front","from":"2026-12-01T00:00:00Z","to":"2026-12-02T00:00:00Z"}`}); err != nil || !strings.Contains(out, "locked") {
+		t.Fatal("a side question lost its reads", out, err)
+	}
+	if _, err := c.Invoke(t.Context(), aside, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: agenttools.HomeControl, Arguments: on}); !errors.Is(err, errDenied) {
+		t.Fatal("a side question proposed an action", err)
+	}
+	c.mu.Lock()
+	open := len(c.reviews)
+	c.mu.Unlock()
+	if open != 0 {
+		t.Fatal("a side question left an approval behind")
 	}
 
 	propose := func() *review {

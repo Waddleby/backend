@@ -322,7 +322,7 @@ func (c *Service) list(scope turn.Scope) (string, error) {
 			if scope.Calendar != "" && !notesTool(r.Name) {
 				continue
 			}
-			if _, ok := permitted(t, p, turn.ToolQuery{Tool: r.Name}, scope.Scheduled); ok {
+			if _, ok := permitted(t, p, turn.ToolQuery{Tool: r.Name}, scope.Scheduled); ok && (!scope.ReadOnly || r.Mode == "allow") {
 				if r.Mode == "ask" {
 					a.Review = append(a.Review, r.Name)
 				} else {
@@ -330,7 +330,7 @@ func (c *Service) list(scope turn.Scope) (string, error) {
 				}
 			}
 		}
-		if len(a.Read)+len(a.Review) > 0 || !scope.Scheduled && scope.Resume == "" && a.Principal != "" {
+		if len(a.Read)+len(a.Review) > 0 || !scope.ReadOnly && !scope.Scheduled && scope.Resume == "" && a.Principal != "" {
 			entries = append(entries, a)
 		}
 	}
@@ -373,6 +373,9 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	}
 	if q.Action == "mcp_result" {
 		defer c.mu.Unlock()
+		if scope.ReadOnly {
+			return "", errDenied
+		}
 		if q.Tool == "" && scope.Topic != "" && !scope.Scheduled && scope.Resume == "" {
 			type summary struct{ ID, Account, Tool, State string }
 			var list []summary
@@ -399,7 +402,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	}
 	t, p, err := c.lookup(q.Account)
 	r, ok := permitted(t, p, q, scope.Scheduled)
-	if err != nil || !ok || len(scope.Routes) > 0 && (p.Rev == "" || scope.Routes[t.ID] != p.Rev) || scope.Scheduled && scope.Topic == "" && (!p.Poll || q.Tool != turn.PollTool(t.Service) || scope.PollRevision == "" || scope.PollRevision != p.Rev) {
+	if err != nil || !ok || scope.ReadOnly && (r.Mode != "allow" || scope.StepRevision != "") || len(scope.Routes) > 0 && (p.Rev == "" || scope.Routes[t.ID] != p.Rev) || scope.Scheduled && scope.Topic == "" && (!p.Poll || q.Tool != turn.PollTool(t.Service) || scope.PollRevision == "" || scope.PollRevision != p.Rev) {
 		c.mu.Unlock()
 		return "", errDenied
 	}

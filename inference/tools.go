@@ -47,6 +47,7 @@ type projectWork struct {
 }
 
 type toolScope struct {
+	side            bool
 	ActiveWorkflows []string `json:"activeWorkflows"`
 	memoryTask      string
 	ReplyExample    string `json:"replyExample"`
@@ -134,7 +135,7 @@ func scopeFor(history []turn.Line) toolScope {
 }
 
 func (scope toolScope) allows(name string) bool {
-	if scope.Purpose == "profile_setup" {
+	if scope.side || scope.Purpose == "profile_setup" {
 		return false
 	}
 	if scope.callback != "" && !turn.AllowsCallbackTool(scope.callback, name) {

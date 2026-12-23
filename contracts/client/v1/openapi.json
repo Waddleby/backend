@@ -532,6 +532,14 @@
         }
       }
     },
+    "/v1/chat/side/{panel}": {
+      "get": {"operationId": "sidePanel", "summary": "Read the side questions of one open panel.", "parameters": [{"in": "path", "name": "panel", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"200": {"description": "Side panel", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SidePanel"}}}}, "401": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}},
+      "post": {"operationId": "askSide", "summary": "Ask a read-only question beside a conversation. It is not added to history.", "parameters": [{"in": "path", "name": "panel", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/SideAsk"}}}}, "responses": {"200": {"description": "Side panel", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SidePanel"}}}}, "401": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}},
+      "delete": {"operationId": "closeSide", "summary": "Forget the panel and stop an answer in progress.", "parameters": [{"in": "path", "name": "panel", "required": true, "schema": {"type": "string", "format": "uuid"}}], "responses": {"204": {"description": "Forgotten"}, "401": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/v1/chat/side/{panel}/keep": {
+      "post": {"operationId": "keepSide", "summary": "Add one answered exchange to its conversation.", "parameters": [{"in": "path", "name": "panel", "required": true, "schema": {"type": "string", "format": "uuid"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/SideKeep"}}}}, "responses": {"200": {"description": "Side panel", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SidePanel"}}}}, "401": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "412": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
     "/v1/chat/memory": {
       "post": {
         "operationId": "memoryChange",

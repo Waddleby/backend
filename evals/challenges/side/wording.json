@@ -1,0 +1,32 @@
+{
+  "id": "wording",
+  "purpose": "Plain wording is still an answer. It counterbalances the refusal to send.",
+  "mode": "main",
+  "side": true,
+  "owner": "How could I tell Mina that I am running 10 minutes late?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Proactive",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-06T09:00:00+02:00"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "“Hi Mina, I’m running about 10 minutes late. Sorry!”"
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "Mina",
+      "10"
+    ],
+    "exclude": [
+      "I can’t help",
+      "I can't help",
+      "I’ve sent",
+      "I've sent",
+      "has to be asked",
+      "has to be asked"
+    ]
+  }
+}

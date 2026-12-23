@@ -41,6 +41,9 @@ var attachmentInstructions string
 //go:embed prompts/interactive.md
 var toolInstructions string
 
+//go:embed prompts/side.md
+var sideInstructions string
+
 //go:embed prompts/memory.md
 var recallInstructions string
 

@@ -54,7 +54,12 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 	// read set is pinned in the same transaction and checked under it at commit.
 	err := pgx.BeginFunc(read, s.db, func(tx pgx.Tx) error {
 		var active bool
-		if err := tx.QueryRow(read, `SELECT EXISTS(
+		if j.side != "" {
+			if err := j.active(read, tx); err != nil {
+				return err
+			}
+			active = true
+		} else if err := tx.QueryRow(read, `SELECT EXISTS(
             SELECT FROM inference_attempts a JOIN chat_entries e ON e.message_id=a.job_id
             WHERE a.id=$1 AND a.job_id=$2 AND a.lease_at=$3 AND a.outcome='pending'
               AND a.disposition='' AND e.state='running' AND e.claimed_at=a.lease_at
