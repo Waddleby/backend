@@ -283,4 +283,21 @@ func checkAttention(f workspaceFixture) {
 			return turn.Answer{Final: "Checked."}, nil
 		}, nil)
 	}
+	// Removing a rule forgets an unused area. One that still labels a project
+	// or note keeps its name, and work stays available for corrections.
+	timing := func(area, mode string) map[string]AreaRule {
+		f.do(WorkChange{Action: "set_attention", Rev: f.snapshot().Attention.Rev, Attention: &agenttools.AttentionEdit{Mode: mode, Area: area}}, nil)
+		return f.snapshot().Attention.Areas
+	}
+	if timing("book club", "personal")["book club"].Mode != "personal" {
+		t.Fatal("custom rule was not added")
+	}
+	if _, kept := timing("book club", "anytime")["book club"]; kept {
+		t.Fatal("removed rule left an unused area behind")
+	}
+	for _, area := range []string{"garden club", "work"} {
+		if timing(area, "anytime")[area].Mode != "anytime" {
+			t.Fatal("removing a rule dropped an area in use", area)
+		}
+	}
 }
