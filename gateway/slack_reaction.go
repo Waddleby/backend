@@ -2,14 +2,8 @@ package gateway
 
 import (
 	"context"
-	"encoding/json/v2"
-	"io"
-	"net/http"
 	"net/url"
 	"strings"
-	"time"
-
-	"waddleby.local/waddleby/mcpclient"
 )
 
 // Slack reaction envelopes identify a message, including a reply, by its
@@ -44,24 +38,8 @@ func (m slackMessage) excerpt(limit int) string {
 // delivery. No model-supplied URL, method, channel or query is accepted.
 func (c *Service) reactionContext(ctx context.Context, route slackRoute, m slackEvent) string {
 	read := func(method string, args url.Values, dst any) bool {
-		if !route.threads || ctx.Err() != nil || time.Now().UnixMilli() < c.slack.retryAt.Load() || !c.current(route.target, route.rev) {
-			return false
-		}
 		args.Set("channel", m.Item.Channel)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://slack.com/api/"+method+"?"+args.Encode(), nil)
-		if err != nil {
-			return false
-		}
-		req.Header.Set("Authorization", "Bearer "+route.Token)
-		response, err := noRedirect.Do(req)
-		if err != nil {
-			return false
-		}
-		defer func() { _ = response.Body.Close() }()
-		if delay, ok := mcpclient.RetryAfter(response, time.Now()); ok {
-			c.slack.retryAt.Store(delay.Until.UnixMilli())
-		}
-		return response.StatusCode == http.StatusOK && json.UnmarshalRead(io.LimitReader(response.Body, 512<<10), dst) == nil
+		return route.threads && c.slackRead(ctx, route, method, args, dst)
 	}
 	var target struct {
 		OK      bool         `json:"ok"`

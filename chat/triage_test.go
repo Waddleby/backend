@@ -174,6 +174,10 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 		changes.Items = append(changes.Items, connector.Observation{ID: newID(), Resource: vote, Version: "v1", Text: vote, At: now})
 	}
 	publish(changes)
+	labeled := connector.Event{ID: newID(), Text: "digest"}
+	if _, err := s.Exchange(ctx, connector.Call{Account: connector.Account{ID: "slack_0123456789abcdef", User: "owner", Label: "Office"}, Event: &labeled}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
 		t.Fatal(err)
 	}
@@ -184,6 +188,40 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	var present bool
 	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM brief_items b JOIN connector_events e ON b.source_id=e.id WHERE e.remote_id=$1 AND b.kind='event' AND release_at>now())", changes.Items[1].ID).Scan(&present); err != nil || !present {
 		t.Fatal("missing digest", err)
+	}
+	// The owner reads this text. An account route must not leak into it.
+	for id, want := range map[string]string{labeled.ID: "Office · digest", changes.Items[1].ID: "Fixture · digest"} {
+		var body string
+		if err := s.db.QueryRow(ctx, "SELECT b.body FROM brief_items b JOIN connector_events e ON b.source_id=e.id WHERE e.remote_id=$1", id).Scan(&body); err != nil || body != want {
+			t.Fatalf("digest text %q, want %q: %v", body, want, err)
+		}
+	}
+	// A conversation between others never reaches a model or the brief. An
+	// explicit preference for the channel brings it back.
+	for i, want := range []string{"silent/local", "queued/local"} {
+		a := connector.Account{ID: "slack_0123456789abcdef", User: "mcp:owner", Label: "Office"}
+		remote := newID()
+		if i == 1 {
+			if _, err := s.db.Exec(ctx, "INSERT INTO notification_preferences(event_id,connector,account,subject,choice) SELECT id,connector,account,resource_id,'helpful' FROM connector_events WHERE connector=$1 AND account=$2 AND resource_id='slack:C7' LIMIT 1", a.ID, a.User); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Webhook(ctx, a, remote, "reply to 1234567800.000001 from U7 at 1234567890.123456 · Mia: did you book it?", "C7", connector.Origin{Audience: connector.AudienceOthers}, now); err != nil {
+			t.Fatal(err)
+		}
+		s.triage.Mode = "local"
+		if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
+			t.Fatal(err)
+		}
+		state(pollHash(a.User+"|"+remote), want)
+	}
+	if _, err := s.db.Exec(ctx, "UPDATE connector_events SET state='silent' WHERE connector='slack_0123456789abcdef' AND state='queued'"); err != nil {
+		t.Fatal(err)
+	}
+	s.triage.Mode = "filter"
+	// A labeled account counts as a live connection in later scenarios.
+	if _, err := s.db.Exec(ctx, "UPDATE connector_accounts SET display_label='' WHERE id='slack_0123456789abcdef'"); err != nil {
+		t.Fatal(err)
 	}
 	// A failed, tool-free assessment retries without repeating its peers.
 	retry := connector.Event{ID: newID(), Critical: true, Text: "incident"}

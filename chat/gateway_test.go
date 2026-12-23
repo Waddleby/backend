@@ -476,7 +476,7 @@ func checkWebhookPoll(t *testing.T, s *Store, now time.Time) {
 		}
 		signal := func(id string) {
 			t.Helper()
-			if err := s.Webhook(ctx, a, id, "", "", now); err != nil {
+			if err := s.Webhook(ctx, a, id, "", "", connector.Origin{}, now); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -504,7 +504,7 @@ func checkWebhookPoll(t *testing.T, s *Store, now time.Time) {
 	a := connector.Account{ID: "notion_0123456789abcdef", Label: "Home", User: "mcp:home"}
 	event, page := newID(), newID()
 	for range 2 {
-		if err := s.Webhook(ctx, a, event, "page.content_updated", page, now); err != nil {
+		if err := s.Webhook(ctx, a, event, "page.content_updated", page, connector.Origin{}, now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -515,7 +515,7 @@ func checkWebhookPoll(t *testing.T, s *Store, now time.Time) {
 
 	a = connector.Account{ID: "slack_0123456789abcdef", Label: "Work", User: "mcp:work"}
 	for range 2 {
-		if err := s.Webhook(ctx, a, "Ev123", "mention from U123 at 1234567890.123456 · Proposal approved?", "C123", now); err != nil {
+		if err := s.Webhook(ctx, a, "Ev123", "mention from U123 at 1234567890.123456 · Proposal approved?", "C123", connector.Origin{}, now); err != nil {
 			t.Fatal(err)
 		}
 	}

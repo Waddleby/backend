@@ -34,6 +34,8 @@ type briefItem struct {
 	taskTitle                             string
 	review                                *reviewDraft
 	id, kind, topic, body, stale, related string
+	link                                  string
+	important                             bool
 	turn                                  *string
 	main, active, pending, draft          bool
 }
@@ -78,8 +80,10 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		rows, err := tx.Query(ctx, `SELECT b.source_id::text,b.kind,b.topic_id::text,b.body,r.turn_id::text,t.is_chat,t.state='active' AND (b.kind<>'schedule' OR (NOT sc.cancelled AND (sc.kind='reminder' OR r.limits_rev=t.limits_rev) AND `+currentMonitorAlert+` AND NOT EXISTS(SELECT FROM plan_readiness p WHERE p.schedule_id=sc.id AND (`+staleStep+` OR (SELECT initiative='Quiet' FROM chat_automation))) AND (sc.expires_at IS NULL OR sc.expires_at>now()))),
  EXISTS(SELECT FROM approval_status WHERE request_id=b.source_id AND reason='' AND w.state='pending')
- OR EXISTS(SELECT FROM chat_requests r WHERE r.id=b.source_id AND r.state='pending' AND r.proposal->>'tool'='booking_draft' AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')),w.request_id IS NULL,coalesce(v.reason,''),b.draft,b.promises
+ OR EXISTS(SELECT FROM chat_requests r WHERE r.id=b.source_id AND r.state='pending' AND r.proposal->>'tool'='booking_draft' AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')),w.request_id IS NULL,coalesce(v.reason,''),b.draft,b.promises,b.important,coalesce(e.connector,''),coalesce(e.resource_id,''),coalesce(ea.address,''),coalesce(e.link,'')
  FROM brief_items b JOIN topics t ON t.id=b.topic_id
+ LEFT JOIN connector_events e ON e.id=b.source_id AND b.kind='event'
+ LEFT JOIN connector_accounts ea ON ea.id=e.connector AND ea.account=e.account
  LEFT JOIN chat_schedule_runs r ON r.id=b.source_id AND b.kind='schedule'
  LEFT JOIN chat_schedules sc ON sc.id=r.schedule_id
  LEFT JOIN wake_status v ON v.id=b.source_id AND b.kind='event'
@@ -91,7 +95,9 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 		}
 		items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (briefItem, error) {
 			var b briefItem
-			err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.turn, &b.main, &b.active, &b.pending, &b.draft, &b.stale, &b.review, &b.promises)
+			var source, resource, address, stored string
+			err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.turn, &b.main, &b.active, &b.pending, &b.draft, &b.stale, &b.review, &b.promises, &b.important, &source, &resource, &address, &stored)
+			b.link = eventLink(source, resource, address, stored)
 			if b.stale != "" {
 				b.active = false
 			}
@@ -275,8 +281,8 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 					// Keep every source receipt while coalescing identical overnight updates.
 					text := strings.TrimSpace(b.body)
 					if !included[text] || b.kind == "schedule" {
-						brief.note("Since your last brief", text)
-						size += len(text) + 6
+						brief.note("Since your last brief", withLink(text, b.link))
+						size += len(text) + len(b.link) + 7
 						included[text] = true
 					}
 					if b.kind == "schedule" {
@@ -286,7 +292,7 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 				} else {
 					// Research and conversation context stay in their original topic.
 					target := newID()
-					if _, err = appendMessage(ctx, tx, b.topic, target, b.body, nil, b.turn); err != nil {
+					if _, err = appendMessage(ctx, tx, b.topic, target, withLink(b.body, b.link), nil, b.turn); err != nil {
 						return false, err
 					}
 					if b.related != "" && b.related != b.topic {
@@ -319,14 +325,14 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 							approvals = append(approvals, request)
 							pending++
 						} else if b.main {
-							brief.note("Since your last brief", strings.TrimSpace(b.body))
+							brief.note("Since your last brief", withLink(strings.TrimSpace(b.body), b.link))
 							size += len(b.body) + 6
 						}
 					}
 					if !b.main {
 						topics[b.topic] = true
 						if area != "" && b.kind == "event" && b.review == nil {
-							brief.note("Updates", strings.SplitN(b.body, "\n\n", 2)[0])
+							brief.note("Updates", withLink(strings.SplitN(b.body, "\n\n", 2)[0], b.link))
 						} else {
 							updates++
 						}

@@ -100,7 +100,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return false, err
 		}
-		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,e.prior_state,p.choice,e.sample IS NOT NULL,a.owner_context,`+matchingRule+`,
+		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,e.prior_state,p.choice,e.sample IS NOT NULL,a.owner_context,e.audience,`+matchingRule+`,
  (EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) OR e.priority OR e.watch_id IS NOT NULL OR e.resource_id='' OR e.conflicting_evidence OR p.choice<>'' OR `+matchingRule+`<>'' OR `+linkedEvent+` OR `+recentMiss+` OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`))
   FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
   WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND e.received_at>now()-interval '24 hours'
@@ -110,15 +110,22 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		}
 		defer rows.Close()
 		size := 0
+		var overheard []string
 		for rows.Next() {
-			var id string
+			var id, audience string
 			var hasSample, guarded bool
 			var owner connector.AccountContext
 			var item triage.Item
-			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Previous, &item.Preference, &hasSample, &owner, &item.Rule, &guarded); err != nil {
+			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Previous, &item.Preference, &hasSample, &owner, &audience, &item.Rule, &guarded); err != nil {
 				return false, err
 			}
 			people, projects := owner.Matches(item.Resource, item.Text)
+			// Slack would not notify the owner about a conversation between
+			// others. Keep it only if they asked to hear about it.
+			if audience == connector.AudienceOthers && !guarded && len(people)+len(projects) == 0 {
+				overheard = append(overheard, id)
+				continue
+			}
 			ownerMatch = ownerMatch || len(people)+len(projects) > 0
 			guarded = guarded || ownerMatch
 			size += len(item.Text) + len(item.Previous)
@@ -131,8 +138,14 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 			reviewRequired = reviewRequired || guarded
 		}
 		rows.Close()
-		if err := rows.Err(); err != nil || len(ids) == 0 {
-			return tag.RowsAffected() > 0, err
+		if err := rows.Err(); err != nil {
+			return false, err
+		}
+		if err := dismissOverheard(ctx, tx, overheard); err != nil {
+			return false, err
+		}
+		if len(ids) == 0 {
+			return tag.RowsAffected() > 0 || len(overheard) > 0, nil
 		}
 		// Evaluate a batch once under the clock. A handled item has either
 		// been classified locally or released straight to Wren.
@@ -275,6 +288,23 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 	})
 }
 
+// dismissOverheard settles events before any model sees them, like other noise.
+func dismissOverheard(ctx context.Context, tx pgx.Tx, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE connector_events SET triage='local',state='silent',reason='triage_noise',body='',finished_at=now(),counted=false,
+ topic_id=(SELECT id FROM topics WHERE is_chat) WHERE id=ANY($1::uuid[]) AND state='queued'`, ids); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := recordNotice(ctx, tx, id, "event", "silent", "triage_noise", nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Only an existing observation can supply brief text or short-lived context.
 // A scorer can never set the recipient, edit a fact or write owner memory.
 func (s *Store) applyVote(ctx context.Context, tx pgx.Tx, id string, item triage.Item, vote string, now time.Time) (bool, error) {
@@ -291,11 +321,11 @@ func (s *Store) applyVote(ctx context.Context, tx pgx.Tx, id string, item triage
 	default:
 		return false, nil
 	}
-	var topic string
+	var topic, label string
 	err := tx.QueryRow(ctx, `UPDATE connector_events e SET triage='filter',triage_vote=$2,state=$3,reason=$4,
  body=CASE WHEN $2='remember' THEN left(e.body,512) ELSE '' END,finished_at=now(),counted=false,topic_id=(SELECT id FROM topics WHERE is_chat)
  WHERE e.id=$1 AND e.state='queued' AND e.triage='checking' AND e.shadow_skip
- RETURNING e.topic_id::text`, id, vote, state, reason).Scan(&topic)
+ RETURNING e.topic_id::text,coalesce((SELECT display_label FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account),'')`, id, vote, state, reason).Scan(&topic, &label)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -306,12 +336,12 @@ func (s *Store) applyVote(ctx context.Context, tx pgx.Tx, id string, item triage
 		return false, err
 	}
 	if vote == "digest" {
-		summary := []rune(strings.Join(strings.Fields(item.Text), " "))
+		summary := []rune(strings.Join(strings.Fields(readableEvent(item.Text)), " "))
 		if len(summary) > 320 {
 			summary = append(summary[:319], '…')
 		}
 		morning := s.schedule.nextMorning(now)
-		err = holdForBrief(ctx, tx, id, "event", topic, item.Source+" · "+string(summary), &morning)
+		err = holdForBrief(ctx, tx, id, "event", topic, fromSource(item.Source, label, string(summary)), &morning)
 	}
 	return true, err
 }

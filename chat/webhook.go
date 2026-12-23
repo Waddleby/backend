@@ -12,7 +12,7 @@ import (
 
 // A signed change can bring an already-authorized check forward. It cannot
 // supply query parameters, bypass rate limits or invent a notification.
-func (s *Store) Webhook(ctx context.Context, a connector.Account, delivery, kind, entity string, at time.Time) error {
+func (s *Store) Webhook(ctx context.Context, a connector.Account, delivery, kind, entity string, origin connector.Origin, at time.Time) error {
 	if !a.Valid() || delivery == "" || !strings.HasPrefix(a.User, "mcp:") {
 		return ErrWorkInvalid
 	}
@@ -46,7 +46,7 @@ func (s *Store) Webhook(ctx context.Context, a connector.Account, delivery, kind
 			text = "Slack " + entity + " · " + kind
 			title = "Slack update"
 		}
-		item := connector.Observation{ID: digest, Resource: service + ":" + entity, Version: digest, At: at, Text: text}
+		item := connector.Observation{ID: digest, Resource: service + ":" + entity, Version: digest, At: at, Text: text, Origin: origin.Clean()}
 		e := connector.Event{ID: digest, Text: title, Items: []connector.Observation{item}}
 		if !e.Valid() {
 			return false, ErrWorkInvalid

@@ -26,7 +26,8 @@ func (b *MessageBrief) delta(previous []string, all bool) ([]string, []briefSour
 			if item.Kind == "calendar" || item.Kind == "upcoming" || item.Kind == "obligation" || section.Title == "Today" || section.Title == "Tomorrow" {
 				day = b.Day
 			}
-			mark := signature(item.Kind, item.ID, item.Topic, item.Text, day)
+			plain := withoutLink(item.Text)
+			mark := signature(item.Kind, item.ID, item.Topic, plain, day)
 			marks = append(marks, mark)
 			changed := !slices.Contains(previous, mark)
 			if !all && !changed {
@@ -45,7 +46,7 @@ func (b *MessageBrief) delta(previous []string, all bool) ([]string, []briefSour
 				if !changed {
 					kind = "unchanged " + kind
 				}
-				text := []rune(item.Text)
+				text := []rune(plain)
 				id := fmt.Sprintf("S%d", len(evidence)+1)
 				rows[len(rows)-1].source = id
 				evidence = append(evidence, briefSource{id, kind, string(text[:min(len(text), 180)])})

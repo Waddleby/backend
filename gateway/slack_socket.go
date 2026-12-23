@@ -44,6 +44,7 @@ type slackEvent struct {
 	Text        string `json:"text"`
 	TS          string `json:"ts"`
 	Thread      string `json:"thread_ts"`
+	Parent      string `json:"parent_user_id"`
 	Channel     string `json:"channel"`
 	ChannelType string `json:"channel_type"`
 	Reaction    string `json:"reaction"`
@@ -118,7 +119,9 @@ func (m slackEvent) observation(owner string, threads bool) (string, string) {
 type slackRoute struct {
 	target
 	threads bool
-	rev     string
+	// Whether background reads may resolve user and channel names.
+	people, channels bool
+	rev              string
 }
 
 var slackEventID = regexp.MustCompile(`^Ev[A-Za-z0-9]{1,40}$`)
@@ -140,7 +143,9 @@ func (c *Service) slackRoutes() ([]slackRoute, error) {
 		}
 		if _, ok := permitted(t, p, turn.ToolQuery{Tool: "slack_read_channel"}, true); ok {
 			_, threads := permitted(t, p, turn.ToolQuery{Tool: "slack_read_thread"}, true)
-			routes = append(routes, slackRoute{target: t, threads: threads, rev: p.Rev})
+			_, people := permitted(t, p, turn.ToolQuery{Tool: "slack_read_user_profile"}, true)
+			_, channels := permitted(t, p, turn.ToolQuery{Tool: "slack_list_user_channels"}, true)
+			routes = append(routes, slackRoute{target: t, threads: threads, people: people, channels: channels, rev: p.Rev})
 		}
 	}
 	return routes, nil
@@ -164,7 +169,14 @@ func (c *Service) slackDelivery(ctx context.Context, frame slackEnvelope, now ti
 	for _, t := range routes {
 		grant := t.Entry.Credentials
 		user := grant["user"]
-		if p.App != grant["app"] || p.Team != grant["team"] || msg.User == user || user == "" {
+		if p.App != grant["app"] || p.Team != grant["team"] || user == "" {
+			continue
+		}
+		if msg.User == user {
+			// Slack follows a thread for its author. Later replies concern the owner.
+			if msg.Type == "message" && msg.Thread != "" {
+				c.slack.facts.set(t.fact("thread", msg.Channel+msg.Thread), connector.AudienceThread, time.Hour)
+			}
 			continue
 		}
 		for _, auth := range p.Authorizations {
@@ -175,13 +187,16 @@ func (c *Service) slackDelivery(ctx context.Context, frame slackEnvelope, now ti
 			if channel == "" {
 				break
 			}
-			var extra string
-			if enrich && t.threads && (msg.Type == "reaction_added" || msg.Type == "reaction_removed") {
+			detail := slackDetail{origin: connector.Origin{Audience: msg.audience(user)}}
+			if enrich {
 				lookup, stop := context.WithDeadline(ctx, now.Add(1700*time.Millisecond))
-				extra = c.reactionContext(lookup, t, msg)
+				detail = c.slackDetails(lookup, t, msg)
+				if t.threads && (msg.Type == "reaction_added" || msg.Type == "reaction_removed") {
+					detail.extra = c.reactionContext(lookup, t, msg)
+				}
 				stop()
 			}
-			if err := c.storeSlackObservation(ctx, t, frame, extra, at); err != nil {
+			if err := c.storeSlackObservation(ctx, t, frame, detail, at); err != nil {
 				return err
 			}
 			break
@@ -192,7 +207,7 @@ func (c *Service) slackDelivery(ctx context.Context, frame slackEnvelope, now ti
 
 // Recheck consent under the same lock as account changes. Never attach a
 // read from an old grant, even if another user links the same account slot.
-func (c *Service) storeSlackObservation(ctx context.Context, t slackRoute, frame slackEnvelope, extra string, at time.Time) error {
+func (c *Service) storeSlackObservation(ctx context.Context, t slackRoute, frame slackEnvelope, detail slackDetail, at time.Time) error {
 	c.grants.RLock()
 	defer c.grants.RUnlock()
 	c.mu.Lock()
@@ -209,14 +224,15 @@ func (c *Service) storeSlackObservation(ctx context.Context, t slackRoute, frame
 	if channel == "" {
 		return nil
 	}
-	if p.Rev != t.rev || !threads {
-		extra = ""
+	if p.Rev != t.rev {
+		detail = slackDetail{}
 	}
-	if extra != "" {
-		description += " · " + extra
+	description = detail.describe(frame.Payload.Event, current.Entry.Credentials["user"], description)
+	if detail.extra != "" && threads {
+		description += " · " + detail.extra
 	}
 	a := connector.Account{ID: t.ID, Label: t.Name, User: "mcp:" + t.Entry.GrantID}
-	return c.Store.Webhook(ctx, a, frame.Payload.ID, description, channel, at)
+	return c.Store.Webhook(ctx, a, frame.Payload.ID, description, channel, detail.origin, at)
 }
 
 func (c *Service) slackActive() bool {
@@ -264,7 +280,7 @@ func (c *Service) slackSocket(ctx context.Context) error {
 }
 func (c *Service) consumeSlack(ctx context.Context, conn *websocket.Conn) error {
 	// Keep the reader responsive during Slack API calls. At saturation
-	// preserve the reaction without extra reads rather than queuing late acks.
+	// preserve the event without extra reads rather than queuing late acks.
 	slots := make(chan struct{}, 4)
 	var reads sync.WaitGroup
 	defer reads.Wait()
@@ -284,18 +300,16 @@ func (c *Service) consumeSlack(ctx context.Context, conn *websocket.Conn) error 
 			continue
 		}
 		now := time.Now()
-		if frame.Payload.Event.Type == "reaction_added" || frame.Payload.Event.Type == "reaction_removed" {
-			select {
-			case slots <- struct{}{}:
-				reads.Go(func() {
-					defer func() { <-slots }()
-					if err := c.ackSlack(ctx, conn, frame, now, true); err != nil {
-						_ = conn.CloseNow()
-					}
-				})
-				continue
-			default:
-			}
+		select {
+		case slots <- struct{}{}:
+			reads.Go(func() {
+				defer func() { <-slots }()
+				if err := c.ackSlack(ctx, conn, frame, now, true); err != nil {
+					_ = conn.CloseNow()
+				}
+			})
+			continue
+		default:
 		}
 		if err := c.ackSlack(ctx, conn, frame, now, false); err != nil {
 			return err

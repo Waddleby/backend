@@ -32,7 +32,7 @@ import (
 type Store interface {
 	WithdrawReports(context.Context, string) error
 	Exchange(context.Context, connector.Call) (connector.Result, error)
-	Webhook(context.Context, connector.Account, string, string, string, time.Time) error
+	Webhook(context.Context, connector.Account, string, string, string, connector.Origin, time.Time) error
 	PollStatuses(context.Context) (map[string]integration.PollStatus, error)
 	AccountSuggestions(context.Context) (map[string]integration.AccountHints, error)
 }

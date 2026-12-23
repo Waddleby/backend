@@ -1,0 +1,27 @@
+{
+  "id": "thread-owner",
+  "purpose": "The same question belongs in the brief when it is addressed to the owner.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T10:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"audience\": \"direct\", \"resource\": \"slack:C7\", \"text\": \"Slack C7 · mention, reply to 1935225000.000100 from U7 at 1935225600.000200 · Mia Keller in #venue: @you do you already have the caterer meeting set up? No rush, tomorrow is fine.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"Mia asks whether you have set up the caterer meeting. Tomorrow is fine.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "decision": "background"
+        }
+      ]
+    }
+  }
+}
