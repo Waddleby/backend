@@ -1,6 +1,6 @@
 # Install a versioned release
 
-Download [Waddleby v0.1.0-beta.6](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.6) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. The agent includes the Codex CLI. No Git checkout or Go compiler is required. For a custom build, follow the [source installation](web.md#first-install).
+Download [Waddleby v0.1.0-beta.7](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.7) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. The agent includes the Codex CLI. No Git checkout or Go compiler is required. For a custom build, follow the [source installation](web.md#first-install).
 
 ## Docker tags
 
@@ -8,11 +8,11 @@ Both `ghcr.io/waddleby/backend` and `ghcr.io/waddleby/agent` use `main` for deve
 
 ## Verify the downloads
 
-Use the GitHub CLI, Docker Compose v2.24.4 or newer, Python 3 and a SHA-256 checker. Choose a published tag, including the leading `v`. The commands below select v0.1.0-beta.6. Use a fresh directory for each download.
+Use the GitHub CLI, Docker Compose v2.24.4 or newer, Python 3 and a SHA-256 checker. Choose a published tag, including the leading `v`. The commands below select v0.1.0-beta.7. Use a fresh directory for each download.
 
 ```sh
 set -eu
-tag=v0.1.0-beta.6
+tag=v0.1.0-beta.7
 repo=Waddleby/backend
 mkdir "downloads-$tag"
 cd "downloads-$tag"
