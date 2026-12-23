@@ -319,8 +319,8 @@ Unchanged from v2, with two additions: approvals bind to **memory revisions**, a
 - **Candidates for the dynamic UI layer:** [json-render for SwiftUI](https://github.com/vercel-labs/json-render/blob/main/swift/JSONRender/README.md) (Apache-2.0, streaming patches; validation rules are decoded but not enforced) and [A2UI](https://github.com/a2ui-project/a2ui) with a [community Swift renderer](https://github.com/BBC6BAE9/a2ui-swift). Evaluate both before designing our own component protocol. The agent picks components and fills them with data. SwiftUI owns layout, accessibility and interaction.
 - **Pages** (Grok-style) are persistent, agent-maintained dashboards in a Library. They refresh on open or on schedule, and their buttons run routines or operations through the gate. You can comment on a single chart to change just that chart.
 - **Layout:**
-  - iPhone: Chat, Activity and Library tabs; approvals open as a native review sheet.
-  - Mac: a sidebar of channels and objects, the conversation in the center, and a persistent Inspector panel.
+  - iPhone: a list of chats that opens into the conversation. For You, Tasks, Activity and Artifacts share one sheet, and approvals are decided in For You or in the chat.
+  - Mac: a sidebar of chats, the conversation in the center, and one open item beside it.
   - Later: widgets, Live Activities, Siri and Shortcuts, and a Mac menu-bar item.
 - **Local store and offline:** the apps keep a local store of living objects, catch up from a sync cursor over WSS, and report presence (which device is active and which object is focused).
 - **Inspector**, as native views:
