@@ -378,30 +378,16 @@ func TestLinkedQuestionRouting(t *testing.T) {
 	}
 }
 
-func TestLightToolScope(t *testing.T) {
-	const workspace = `{"currentTopic":"Main Chat","connectors":[{"id":"homeassistant","operations":["update_light"],"resources":[{"id":"light.desk","state":"off","writable":true},{"id":"light.hall","state":"on"}]}]}`
-	scope := func(body string) toolScope { return scopeFor([]turn.Line{{Author: "workspace", Body: body}}) }
-	if scope(strings.Replace(workspace, `["update_light"]`, `[]`, 1)).allows("connector_write") {
-		t.Fatal("read-only connector exposed a write tool")
-	}
-	call := func(key, target, body string) string {
-		return `{"id":"` + key + `","method":"item/tool/call","params":{"threadId":"t","turnId":"v","namespace":"waddleby","callId":"` + key + `","tool":"connector_write","arguments":{"integration":"homeassistant","operation":"update_light","destination":"` + target + `","detail":"` + body + `"}}}` + "\n"
-	}
-	const lookup = `{"id":"lookup","method":"item/tool/call","params":{"threadId":"t","turnId":"v","namespace":"waddleby","callId":"lookup","tool":"search_home","arguments":{"query":"desk","offset":0}}}` + "\n"
-	input := strings.Replace(prelude, `"code_mode_host":false`, `"code_mode_host":true`, 1) + start + lookup +
-		call("readonly", "light.hall", "off") + call("unknown", "light.other", "on") + call("invalid", "light.desk", "0%") + call("valid", "light.desk", "75%") + answer + end
+// A device action exists only behind the gateway. A stale or forged snapshot
+// that calls a device writable must not reopen a second path.
+func TestDeviceActionsNeedTheGateway(t *testing.T) {
+	const workspace = `{"currentTopic":"Main Chat","connectors":[{"id":"homeassistant","operations":["update_light"],"resources":[{"id":"light.desk","state":"off","writable":true}]}]}`
+	const call = `{"id":"write","method":"item/tool/call","params":{"threadId":"t","turnId":"v","namespace":"waddleby","callId":"write","tool":"connector_write","arguments":{"integration":"homeassistant","operation":"update_light","destination":"light.desk","detail":"on"}}}` + "\n"
+	input := strings.Replace(prelude, `"code_mode_host":false`, `"code_mode_host":true`, 1) + start + call + answer + end
 	var out strings.Builder
-	sc := scope(workspace)
-	sc.Connectors[0].Resources = nil
-	s := session{scope: sc, in: io.NopCloser(strings.NewReader(input)), out: &out, tools: true}
-	s.home = func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
-		if q.Query != "desk" {
-			t.Fatal(q)
-		}
-		return turn.SnapshotPage{Entities: []turn.SnapshotItem{{ID: "light.desk", State: "off", Writable: true}}, Total: 1}, nil
-	}
-	if _, err := s.play("Change my desk light"); err != nil || s.metrics.Reads != 1 || len(s.proposals) != 1 || s.proposals[0].Detail != "75%" || strings.Count(out.String(), `"success":false`) != 3 {
-		t.Fatalf("unexpected light proposals %v: %v", s.proposals, err)
+	s := session{scope: scopeFor([]turn.Line{{Author: "workspace", Body: workspace}}), in: io.NopCloser(strings.NewReader(input)), out: &out, tools: true}
+	if _, err := s.play("Turn on my desk light"); err != nil || len(s.proposals) != 0 || strings.Count(out.String(), `"success":false`) != 1 {
+		t.Fatal(s.proposals, err)
 	}
 }
 

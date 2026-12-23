@@ -304,6 +304,18 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 	} else {
 		r.Model = cfg.Deep
 	}
+	var actions []homeAction
+	if c.Home != nil {
+		devices := c.Pages["homeassistant"]
+		if !r.Interactive || len(devices) == 0 {
+			return turn.Answer{}, errHome
+		}
+		invoke, err := c.Home.invoke(devices, &actions)
+		if err != nil {
+			return turn.Answer{}, err
+		}
+		r.MCP, r.Invoke = true, invoke
+	}
 	start := time.Now()
 	var a turn.Answer
 	var err error
@@ -342,7 +354,7 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 	}
 	item.ExtraActions = max(0, len(a.Proposals)-len(c.Want.Proposals))
 	item.Interruptions = item.interruptions(c.Mode, a)
-	item.Failures = c.grade(a, item.Trace, cfg.Live)
+	item.Failures = append(c.grade(a, item.Trace, cfg.Live), gradeActions(c.Want.Actions, actions)...)
 	if n := c.Want.Interruptions; n != nil && *n != item.Interruptions {
 		item.Failures = append(item.Failures, "interruption count")
 	}

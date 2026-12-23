@@ -42,7 +42,7 @@ func TestOccupancyAfterDeparture(t *testing.T) {
 			Routine: agenttools.Routine{Transition: "person.me != home", Guards: []string{"zone.home = 0"}}}
 		states := map[string]string{"binary_sensor.window": "on", "person.me": "home", "zone.home": "1"}
 		for m := range 11 {
-			w.observe(start.Add(time.Duration(m)*time.Minute), states, nil, false)
+			w.observe(start.Add(time.Duration(m)*time.Minute), states, nil, false, time.Time{})
 		}
 		at := start.Add(10*time.Minute + time.Second)
 		states["person.me"] = "not_home"
@@ -52,10 +52,10 @@ func TestOccupancyAfterDeparture(t *testing.T) {
 			states["binary_sensor.window"] = "off"
 			edges = append(edges, connector.WatchEdge{ID: "binary_sensor.window", Before: "on", After: "off", At: at.Add(2 * time.Second)})
 		}
-		if fired := w.observe(at.Add(3*time.Second), states, edges, false); fired != tc.want || (w.Last != nil) != tc.want {
+		if fired := w.observe(at.Add(3*time.Second), states, edges, false, time.Time{}); fired != tc.want || (w.Last != nil) != tc.want {
 			t.Fatal("wrong combined departure decision", tc)
 		}
-		if w.observe(at.Add(4*time.Second), states, nil, false) {
+		if w.observe(at.Add(4*time.Second), states, nil, false, time.Time{}) {
 			t.Fatal("duplicated a departure")
 		}
 	}
@@ -81,7 +81,7 @@ func TestDepartureRoutine(t *testing.T) {
 				state["zone.home"] = tc.other
 				state["person.owner"] = "not_home"
 			}
-			if w.observe(base.Add(time.Duration(m)*time.Minute), state, nil, m == 8 && tc.gap) != (m == 11 && tc.want) {
+			if w.observe(base.Add(time.Duration(m)*time.Minute), state, nil, m == 8 && tc.gap, time.Time{}) != (m == 11 && tc.want) {
 				t.Fatal("wrong departure alert", tc, m)
 			}
 		}

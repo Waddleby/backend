@@ -42,11 +42,8 @@
   },
   "homeassistant": {
     "name": "Home Assistant",
-    "reads": "Exposed states and local watches",
-    "writes": {
-      "update_light": "Control a light",
-      "update_entity": "Run a device action"
-    }
+    "reads": "Shared devices, live changes and local watches",
+    "writes": {}
   },
   "demo": {
     "name": "Fixture",

@@ -142,6 +142,26 @@
       ],
       "additionalProperties": false
     },
+    "HomeSelection": {
+      "description":"Shared devices by exact entity ID. A missing device is not shared.",
+      "type":"object","maxProperties":1000,
+      "propertyNames":{"pattern":"^[a-z][a-z0-9_]*[.][a-z0-9_]+$","maxLength":100},
+      "additionalProperties":{"enum":["read","control"]}
+    },
+    "HomeDevices": {
+      "type":"object","additionalProperties":false,"required":["rev","devices"],
+      "properties":{
+        "rev":{"type":"string"},
+        "devices":{"$ref":"#/$defs/HomeSelection"},
+        "choices":{"type":"array","items":{
+          "type":"object","additionalProperties":false,"required":["id"],
+          "properties":{
+            "id":{"type":"string"},"name":{"type":"string"},"area":{"type":"string"},"class":{"type":"string"},
+            "diagnostic":{"type":"boolean"},"hidden":{"type":"boolean"},"actions":{"type":"boolean"}
+          }
+        }}
+      }
+    },
     "PeopleReview": {
       "type":"object","additionalProperties":false,"required":["enabled","rev","targets","contacts","links"],
       "properties":{
@@ -159,6 +179,7 @@
         "notes": {"type":"string"},
         "hook":{"type":"string"},"signed":{"type":"boolean"},"pending":{"type":"boolean"},
         "accessIssue": {"enum": ["denied","sign_in","service_disabled"]},
+        "devices": {"type":"integer","minimum":0,"description":"Home Assistant devices the owner shared."},
         "id": {
           "type": "string"
         },
@@ -913,7 +934,6 @@
         "answer": {"type": "string"},
         "before": {"type": "string"},
         "blocked": {"type": "string"},
-        "canRetry": {"type": "boolean"},
         "canReview": {"type": "boolean"},
         "checked": {"type": "boolean"},
         "continuation": {"type": "string"},

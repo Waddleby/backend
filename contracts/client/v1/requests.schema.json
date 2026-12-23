@@ -10,6 +10,16 @@
       "decisions":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","required":["id","action"],"additionalProperties":false,"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["approve","deny"]},"text":{"type":"string","minLength":1,"maxLength":8192}},"if":{"required":["text"]},"then":{"properties":{"action":{"const":"approve"}}}}}
     }},
     "SingleReview":{"type":"object","additionalProperties":false,"required":["id","action"],"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["inspect","approve","deny"]}}},
+    "HomeEdit": {
+      "type":"object","additionalProperties":false,"required":["action","id"],
+      "properties":{
+        "action":{"enum":["list","save"]},
+        "id":{"type":"string","minLength":1},
+        "rev":{"type":"string"},
+        "devices":{"$ref":"responses.schema.json#/$defs/HomeSelection"}
+      },
+      "allOf":[{"if":{"properties":{"action":{"const":"save"}}},"then":{"required":["rev","devices"]}}]
+    },
     "PeopleEdit": {
       "type":"object","additionalProperties":false,"required":["action","book"],
       "properties":{
@@ -1618,19 +1628,6 @@
       },
       "description": "Mark an unknown connector outcome reviewed. No retry."
     },
-    "DoRetryHome": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "retry_home"},
-        "target": {"$ref": "#/$defs/Identifier"}
-      },
-      "description": "Request renewed review of an eligible Home Assistant action."
-    },
     "DoDismissUpdate": {
       "type": "object",
       "additionalProperties": false,
@@ -2565,9 +2562,6 @@
         },
         {
           "$ref": "#/$defs/DoCheckedWrite"
-        },
-        {
-          "$ref": "#/$defs/DoRetryHome"
         },
         {
           "$ref": "#/$defs/DoDismissUpdate"

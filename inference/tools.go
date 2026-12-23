@@ -803,9 +803,9 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 		ok := false
 		for _, c := range s.scope.Connectors {
 			if c.ID == p.Integration && slices.Contains(c.Operations, p.Operation) {
-				ok = agenttools.Provider(c.ID) == "google" || len(c.Resources) == 0 && agenttools.Provider(c.ID) != "homeassistant"
+				ok = agenttools.Provider(c.ID) == "google" || len(c.Resources) == 0
 				for _, r := range c.Resources {
-					if r.ID == p.Destination && r.Writable && p.AllowedAction(r.Actions) {
+					if r.ID == p.Destination && r.Writable {
 						ok = true
 					}
 				}

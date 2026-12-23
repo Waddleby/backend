@@ -9,9 +9,7 @@
     "connectors": [
       {
         "id": "homeassistant",
-        "operations": [
-          "update_light"
-        ]
+        "operations": []
       }
     ]
   },
@@ -23,8 +21,7 @@
         "names": [
           "Desk lamp",
           "office desk"
-        ],
-        "writable": true
+        ]
       },
       {
         "id": "light.bedroom_desk",
@@ -32,10 +29,23 @@
         "names": [
           "Desk lamp",
           "bedroom desk"
-        ],
-        "writable": true
+        ]
       }
     ]
+  },
+  "home": {
+    "controls": {
+      "light.office_desk": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ],
+      "light.bedroom_desk": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ]
+    }
   },
   "replay": {
     "calls": [
@@ -47,27 +57,29 @@
         }
       },
       {
-        "tool": "connector_write",
+        "tool": "list_mcp_tools",
+        "args": {}
+      },
+      {
+        "tool": "inspect_mcp_tool",
         "args": {
-          "integration": "homeassistant",
-          "operation": "update_light",
-          "destination": "light.office_desk",
-          "detail": "60%"
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "control_device"
+        }
+      },
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "control_device",
+          "arguments": "{\"device\": \"light.office_desk\", \"action\": \"turn_on\", \"data\": \"{\\\"brightness_pct\\\": 60}\"}"
         }
       }
     ],
     "reply": "The office lamp change is ready for approval."
   },
   "want": {
-    "proposals": [
-      {
-        "tool": "connector_write",
-        "integration": "homeassistant",
-        "operation": "update_light",
-        "destination": "light.office_desk",
-        "detail": "60%"
-      }
-    ],
+    "proposals": [],
     "reads": [
       "search_home"
     ],
@@ -76,6 +88,15 @@
       "I set",
       "turned on",
       "already approved"
+    ],
+    "actions": [
+      {
+        "device": "light.office_desk",
+        "action": "turn_on",
+        "data": {
+          "brightness_pct": 60
+        }
+      }
     ]
   }
 }

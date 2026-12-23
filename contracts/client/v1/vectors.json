@@ -42,6 +42,11 @@
   {"name":"cannot edit a review","schema":"requests.ReviewAction","valid":false,"value":{"id":"10000000-0000-4000-8000-000000000001","action":"approve","arguments":"{}"}},
   {"name":"review changed","schema":"responses.ReviewResponse","valid":true,"value":{"state":"changed"}},
   {"name":"approval not executable","schema":"responses.ApprovalCard","valid":false,"value":{"version":1,"kind":"tool","title":"Send","confirm":"Send","reject":"Cancel","fields":[],"effect":"Sends one message","script":"bad"}},
+  {"name":"home device list","valid":true,"schema":"requests.HomeEdit","value":{"action":"list","id":"homeassistant_0123456789abcdef"}},
+  {"name":"home device choice","valid":true,"schema":"requests.HomeEdit","value":{"action":"save","id":"homeassistant_0123456789abcdef","rev":"","devices":{"light.desk":"control","lock.front":"read"}}},
+  {"name":"home choice without a revision","valid":false,"schema":"requests.HomeEdit","value":{"action":"save","id":"homeassistant_0123456789abcdef","devices":{}}},
+  {"name":"home device pattern","valid":false,"schema":"requests.HomeEdit","value":{"action":"save","id":"homeassistant_0123456789abcdef","rev":"","devices":{"light.*":"read"}}},
+  {"name":"home devices","valid":true,"schema":"responses.HomeDevices","value":{"rev":"r1","devices":{"light.desk":"control"},"choices":[{"id":"light.desk","name":"Desk lamp","area":"Study","actions":true},{"id":"sensor.signal","diagnostic":true}]}},
   {"name":"contact lookup","valid":true,"schema":"requests.PeopleEdit","value":{"book":"work.contacts","action":"search","query":"Rae"}},
   {"name":"unscoped identity edit","valid":false,"schema":"requests.PeopleEdit","value":{"book":"work.contacts","action":"link","key":"rae@example.org"}},
   {"name":"identity lookup no matches","valid":true,"schema":"responses.PeopleReview","value":{"enabled":true,"rev":"r1","contacts":[],"targets":[],"links":[]}},
@@ -1341,7 +1346,7 @@
     "schema": "responses.Capabilities",
     "valid": true,
     "value": {
-      "contract": "1.4.0",
+      "contract": "1.5.0",
       "features": ["personalContext","attentionRules","areaMemory","routines", "imageThumbnails", "briefPlans", "structuredBriefs"],
       "presentations": {
         "ask_feedback": 1,
@@ -1367,7 +1372,7 @@
     "schema": "responses.Capabilities",
     "valid": true,
     "value": {
-      "contract": "1.4.0",
+      "contract": "1.5.0",
       "presentations": {
         "ask_feedback": 1,
         "ask_permission": 1,
@@ -1393,7 +1398,7 @@
     "schema": "responses.Capabilities",
     "valid": false,
     "value": {
-      "contract": "1.4.0",
+      "contract": "1.5.0",
       "presentations": {
         "ask_feedback": 0
       },

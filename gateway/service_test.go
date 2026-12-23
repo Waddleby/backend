@@ -204,7 +204,7 @@ func TestSetupScope(t *testing.T) {
 	in.Entry["token"] = "replacement"
 	send(t, mux, "fixture-session", in, 204)
 	_, renewed, err := c.lookup(route)
-	if err != nil || renewed.Automation || renewed.Rev != "" {
+	if err != nil || renewed.Automation || renewed.Poll || renewed.Rev == "before" {
 		t.Fatal("reconnected account inherited permissions")
 	}
 	for _, service := range []string{"voice", "decisions"} {

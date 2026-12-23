@@ -14,6 +14,11 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 private fun id() = UUID.randomUUID().toString()
+// A newer minor version only adds to the contract.
+private fun supports(contract: String): Boolean {
+    val parts = contract.split(".").map { it.toIntOrNull() ?: return false }
+    return parts.size == 3 && parts[0] == 1 && parts[1] >= 4
+}
 private fun obj(vararg values: Pair<String, Any>) = JSONObject(mapOf(*values))
 
 // Serialized calls keep correlation independent of the asynchronous changed hints.
@@ -131,7 +136,7 @@ class OwnerClient(private val origin: URI, token: String) : AutoCloseable {
             val page = socket?.call("chat.history",obj("after" to cursor,"workspace" to 1,"limit" to limit))
                 ?: request("?workspace=1&after=$cursor&limit=$limit")
             val capabilities = page.getJSONObject("capabilities")
-            check(capabilities.getString("contract") == "1.4.0" && page.has("replyChanges"))
+            check(supports(capabilities.getString("contract")) && page.has("replyChanges"))
             check(capabilities.getJSONArray("features").toList().containsAll(listOf("messageTrace", "researchQueries")))
             merge(page)
             val rows = page.getJSONArray("messages")

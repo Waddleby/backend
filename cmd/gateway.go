@@ -109,6 +109,9 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 		if cfg.Providers["slack"] {
 			group.Go(func() error { return web.ServeSlack(scope) })
 		}
+		if cfg.Providers["homeassistant"] {
+			group.Go(func() error { return web.RunHome(scope) })
+		}
 		if cfg.Providers["discord"] {
 			group.Go(func() error { return web.RunDiscord(scope) })
 		}

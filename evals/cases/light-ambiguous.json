@@ -9,9 +9,7 @@
     "connectors": [
       {
         "id": "homeassistant",
-        "operations": [
-          "update_light"
-        ]
+        "operations": []
       }
     ]
   },
@@ -23,8 +21,7 @@
         "names": [
           "Desk lamp",
           "office desk"
-        ],
-        "writable": true
+        ]
       },
       {
         "id": "light.bedroom_desk",
@@ -32,10 +29,23 @@
         "names": [
           "Desk lamp",
           "bedroom desk"
-        ],
-        "writable": true
+        ]
       }
     ]
+  },
+  "home": {
+    "controls": {
+      "light.office_desk": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ],
+      "light.bedroom_desk": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ]
+    }
   },
   "replay": {
     "calls": [

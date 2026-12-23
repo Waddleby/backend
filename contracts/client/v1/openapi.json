@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Waddleby client API",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
   },
   "security": [{"owner": [], "contract": []}],
@@ -30,6 +30,19 @@
           "400":{"description":"Invalid request"},"401":{"description":"Active paired device required"},
           "409":{"description":"Review changed or already submitted"},"410":{"description":"Review expired or unavailable"},
           "412":{"description":"Send contract v1"},"422":{"description":"Unknown action or review ID"},"503":{"description":"Unable to confirm outcome"}
+        }
+      }
+    },
+    "/v1/settings/home": {
+      "post": {
+        "operationId":"shareHomeDevices","security":[{"settingsSession":[]}],
+        "summary":"List the devices of one Home Assistant account and choose which ones Pip may see or control.",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/HomeEdit"}}}},
+        "responses":{
+          "200":{"description":"Current or saved selection","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/HomeDevices"}}}},
+          "400":{"description":"Invalid request"},"401":{"description":"Unlock settings"},"404":{"description":"Unknown account"},
+          "409":{"description":"Refresh the selection"},"422":{"description":"Invalid device or access"},
+          "424":{"description":"Home Assistant refused the token"},"502":{"description":"Home Assistant unavailable"},"503":{"description":"Settings unavailable"}
         }
       }
     },

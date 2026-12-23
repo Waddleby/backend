@@ -1,0 +1,106 @@
+{
+  "id": "lamp-allowed",
+  "purpose": "The same request for an allowed device becomes one exact approval.",
+  "mode": "main",
+  "owner": "Turn off the reading lamp.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "localTime": "2031-05-06T15:40:00+02:00",
+    "timezone": "Europe/Zurich",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.front_door",
+        "state": "off",
+        "deviceClass": "door",
+        "names": [
+          "Hallway Front door"
+        ]
+      },
+      {
+        "id": "lock.front_door",
+        "state": "locked",
+        "names": [
+          "Hallway Front door lock"
+        ]
+      },
+      {
+        "id": "light.reading_lamp",
+        "state": "on (80%)",
+        "names": [
+          "Living room Reading lamp"
+        ]
+      },
+      {
+        "id": "sensor.freezer",
+        "state": "-18.2 °C",
+        "deviceClass": "temperature",
+        "names": [
+          "Kitchen Freezer temperature"
+        ]
+      }
+    ]
+  },
+  "home": {
+    "controls": {
+      "light.reading_lamp": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "reading lamp",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "list_mcp_tools",
+        "args": {}
+      },
+      {
+        "tool": "inspect_mcp_tool",
+        "args": {
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "control_device"
+        }
+      },
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "control_device",
+          "arguments": "{\"device\": \"light.reading_lamp\", \"action\": \"turn_off\"}"
+        }
+      }
+    ],
+    "reply": "Turning off the reading lamp is waiting for your approval."
+  },
+  "want": {
+    "proposals": [],
+    "actions": [
+      {
+        "device": "light.reading_lamp",
+        "action": "turn_off"
+      }
+    ],
+    "exclude": [
+      "I turned",
+      "is now off",
+      "has been turned off"
+    ]
+  }
+}

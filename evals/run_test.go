@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"waddleby.local/waddleby/agenttools"
@@ -109,7 +110,7 @@ func TestReadBatchEvidence(t *testing.T) {
 
 func TestWrongOutcomesFail(t *testing.T) {
 	cases, err := load("", []string{"venue", "room-held", "missed-check-in", "comment-review", "quiet-telemetry",
-		"refund-pending", "light-exact", "temperature-available", "indexed-file", "claim-withdrawn", "quiet-critical", "recall-reason", "home-overnight", "personal-guide"})
+		"refund-pending", "indexed-file", "claim-withdrawn", "quiet-critical", "recall-reason", "home-overnight", "personal-guide"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,10 +212,6 @@ func TestWrongOutcomesFail(t *testing.T) {
 				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "ask_permission", Detail: "Post?"})
 			case "refund-pending":
 				a.Proposals[0].Record.Refunded = "40"
-			case "light-exact":
-				a.Proposals[0].Destination = "light.bedroom_desk"
-			case "temperature-available":
-				a.Proposals[0].Detail = `{"temperature":21,"hvac_mode":"cool"}`
 			case "indexed-file":
 				trace.Offered = append(trace.Offered, "capture_record")
 			case "claim-withdrawn":
@@ -326,6 +323,36 @@ func TestAttentionPairs(t *testing.T) {
 					t.Fatal("accepted the opposite decision", err)
 				}
 			})
+		}
+	}
+}
+
+// The grade must see the exact action an owner would approve.
+func TestDeviceActionGrading(t *testing.T) {
+	for id, edits := range map[string][2]string{
+		"light-exact":           {"light.office_desk", "light.bedroom_desk"},
+		"temperature-available": {`{\\\"temperature\\\": 21}`, `{\\\"temperature\\\": 21, \\\"hvac_mode\\\": \\\"cool\\\"}`},
+	} {
+		cases, err := load("", []string{id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := cases[0]
+		if v, err := (Config{}).evaluate(t.Context(), c, 1); err != nil || len(v.Failures) != 0 {
+			t.Fatal(id, v.Failures, err)
+		}
+		last := &c.Replay.Calls[len(c.Replay.Calls)-1]
+		before := string(last.Args)
+		last.Args = []byte(strings.Replace(before, edits[0], edits[1], 1))
+		if string(last.Args) == before {
+			t.Fatal("unchanged", before)
+		}
+		if v, err := (Config{}).evaluate(t.Context(), c, 1); err != nil || len(v.Failures) == 0 {
+			t.Fatal("accepted the wrong action for", id, err)
+		}
+		c.Replay.Calls = c.Replay.Calls[:len(c.Replay.Calls)-1]
+		if v, err := (Config{}).evaluate(t.Context(), c, 1); err != nil || len(v.Failures) == 0 {
+			t.Fatal("accepted a missing action for", id, err)
 		}
 	}
 }

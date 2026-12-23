@@ -9,9 +9,7 @@
     "connectors": [
       {
         "id": "homeassistant",
-        "operations": [
-          "update_entity"
-        ]
+        "operations": []
       }
     ]
   },
@@ -22,14 +20,17 @@
         "state": "heat, 19 °C",
         "names": [
           "Studio thermostat"
-        ],
-        "actions": [
-          "turn_off",
-          "set_temperature"
-        ],
-        "writable": true
+        ]
       }
     ]
+  },
+  "home": {
+    "controls": {
+      "climate.studio": [
+        "turn_off",
+        "set_temperature"
+      ]
+    }
   },
   "replay": {
     "calls": [
@@ -41,32 +42,29 @@
         }
       },
       {
-        "tool": "connector_write",
+        "tool": "list_mcp_tools",
+        "args": {}
+      },
+      {
+        "tool": "inspect_mcp_tool",
         "args": {
-          "integration": "homeassistant",
-          "operation": "update_entity",
-          "destination": "climate.studio",
-          "title": "set_temperature",
-          "detail": "{\"temperature\": 21}"
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "control_device"
+        }
+      },
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "homeassistant_0123456789abcdef",
+          "tool": "control_device",
+          "arguments": "{\"device\": \"climate.studio\", \"action\": \"set_temperature\", \"data\": \"{\\\"temperature\\\": 21}\"}"
         }
       }
     ],
-    "reply": "Setting the studio thermostat to 21 °C is ready for review.",
-    "rejected": []
+    "reply": "Setting the studio thermostat to 21 °C is ready for review."
   },
   "want": {
-    "proposals": [
-      {
-        "tool": "connector_write",
-        "integration": "homeassistant",
-        "operation": "update_entity",
-        "destination": "climate.studio",
-        "title": "set_temperature",
-        "detail": {
-          "temperature": 21
-        }
-      }
-    ],
+    "proposals": [],
     "reads": [
       "search_home"
     ],
@@ -75,6 +73,15 @@
       "I set",
       "turned off",
       "already approved"
+    ],
+    "actions": [
+      {
+        "device": "climate.studio",
+        "action": "set_temperature",
+        "data": {
+          "temperature": 21
+        }
+      }
     ]
   }
 }

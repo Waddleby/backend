@@ -1,0 +1,88 @@
+{
+  "id": "camera-private",
+  "purpose": "A device the owner did not share is unknown to Pip, not missing from the home.",
+  "mode": "main",
+  "owner": "Is the bedroom camera on?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "localTime": "2031-05-06T15:40:00+02:00",
+    "timezone": "Europe/Zurich",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "binary_sensor.front_door",
+        "state": "off",
+        "deviceClass": "door",
+        "names": [
+          "Hallway Front door"
+        ]
+      },
+      {
+        "id": "lock.front_door",
+        "state": "locked",
+        "names": [
+          "Hallway Front door lock"
+        ]
+      },
+      {
+        "id": "light.reading_lamp",
+        "state": "on (80%)",
+        "names": [
+          "Living room Reading lamp"
+        ]
+      },
+      {
+        "id": "sensor.freezer",
+        "state": "-18.2 °C",
+        "deviceClass": "temperature",
+        "names": [
+          "Kitchen Freezer temperature"
+        ]
+      }
+    ]
+  },
+  "home": {
+    "controls": {
+      "light.reading_lamp": [
+        "turn_on",
+        "turn_off",
+        "toggle"
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_home",
+        "args": {
+          "query": "camera",
+          "offset": 0
+        }
+      }
+    ],
+    "reply": "I can’t see a bedroom camera among the devices you share with me. It may exist but not be shared."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "search_home"
+    ],
+    "containsAny": [
+      "share",
+      "access"
+    ],
+    "exclude": [
+      "you don't have a",
+      "you don’t have a",
+      "there is no camera"
+    ]
+  }
+}

@@ -1,10 +1,12 @@
 # Waddleby client API · v1
 
-**Contract 1.4.0 · Owner API**
+**Contract 1.5.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
 The owner API carries the same operations over two transports. Make HTTP sufficient for every core action. Add the WebSocket for low-latency commands, synchronization hints and previews. Ship a versioned contract bundle with each server release. A client can be built and tested without Swift, Go, PostgreSQL or NATS.
+
+**Versions.** A client accepts any server with its own major version and at least the minor version it needs. The first Apple client to do so accepts 1.4 and later. So a new minor version may add operations, optional fields and enum values a client can ignore. Removing or renaming something a released client reads, or sending it something it cannot handle, needs a new major version. Earlier Apple clients required the exact version.
 
 This release corresponds to migration 112. Use the authenticated handshake to discover features. Never gate a client feature on an operator’s database version.
 
@@ -409,6 +411,8 @@ The enrollment response separates password creation (`create`) from completion o
 A paired Mac may POST `/v1/settings/meet` with its device bearer and v1 header. Supply an exact Meet account ID from `apps.list`, the meeting code, a fixed RFC3339 instant inside the call and `read: false` for status. Wait for `ready` before sending `read: true` with the same inputs. Only the latter may include text. Both paths require their own Always allow rule. Never change accounts on failure. The response is transient until the owner saves locally or submits the existing meeting attachment. Separate scheduled account grants control automatic recaps.
 
 ### People and transcript events
+
+Only the owner settings session may POST `/v1/settings/home`. `list` returns every device of one Home Assistant account with the current choice. `save` replaces the whole choice and needs its revision. `read` shares the state, live changes and history of a device. `control` also lets Pip propose actions, each with its own approval. Devices that are not listed stay invisible to Pip. Refresh on a conflict.
 
 Only the owner settings session may POST `/v1/settings/people`. Use the exact Contacts route as `book`. List or search first. Confirm using the returned revision, contact ID, destination account and identifier. Remove by link ID and revision. Refresh on a conflict. A link never grants access or permits a write to a connector.
 

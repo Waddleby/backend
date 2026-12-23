@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 	"time"
 
 	"waddleby.local/waddleby/bus"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/home"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
@@ -81,6 +83,9 @@ func (w Worker) update(ctx context.Context, op string, input any) error {
 	return err
 }
 func (w Worker) Exchange(ctx context.Context, call connector.Call) (connector.Result, error) {
+	if call.Account.ID == home.ID {
+		return request[connector.Result](ctx, w, "home", call)
+	}
 	return request[connector.Result](ctx, w, "discord", call)
 }
 func (w Worker) Webhook(ctx context.Context, a connector.Account, delivery, kind, entity string, at time.Time) error {
@@ -182,6 +187,13 @@ func StateHandler(s Persistence) bus.Handler {
 		case "discord":
 			var in connector.Call
 			if !decode(&in) || in.Event == nil && in.Gap == "" || len(in.Account.Operations) > 0 || in.Receipt != nil || in.Read != nil {
+				return nil, errDenied
+			}
+			return reply(s.Exchange(ctx, in))
+		case "home":
+			var in connector.Call
+			if !decode(&in) || in.Account.ID != home.ID || len(in.Account.Operations) > 0 || in.Receipt != nil || in.Read != nil || in.Resume ||
+				slices.ContainsFunc(in.Account.Resources, func(r connector.Resource) bool { return r.Writable || len(r.Actions) > 0 }) {
 				return nil, errDenied
 			}
 			return reply(s.Exchange(ctx, in))

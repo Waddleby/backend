@@ -107,7 +107,8 @@ func (f *File) Edit(service string, e Entry, remove bool) error {
 		}
 		f.Entries = slices.Delete(f.Entries, i, i+1)
 	case e.ID == "":
-		if len(f.Entries) >= 8 {
+		// Live devices, watches and history belong to one home.
+		if len(f.Entries) >= 8 || service == "homeassistant" && len(f.Entries) > 0 {
 			return ErrInvalid
 		}
 		prefix := service

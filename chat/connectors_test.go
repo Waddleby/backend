@@ -225,11 +225,10 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	checkWakeBatch(t, f, client)
 	checkAutonomous(t, f)
 	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
-	// Bind the exact observed version to an approved external change.
 	sidecar = connect("connector_homeassistant")
 	account = connector.Account{ID: "homeassistant", User: "https://home.example.org / owner"}
-	account.Resources = []connector.Resource{{ID: "light.desk", State: "off", Version: "1712345678.1", Writable: true}}
-	account.Operations = []string{"update_light"}
+	account.Resources = []connector.Resource{{ID: "light.desk", State: "off", Version: "1712345678.1"}}
+	account.Operations = nil
 	// Cross the NATS default single-message size and the workspace prompt budget.
 	for i := range 8000 {
 		account.Resources = append(account.Resources, connector.Resource{ID: "sensor.room_" + strconv.Itoa(i), State: strings.Repeat("a", 96), Version: "100"})
@@ -274,57 +273,25 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	f.do(WorkChange{Action: "delete_watch", Target: w.ID, Rev: w.Rev + 1}, nil)
 	account.Resources[0].State = "off"
 	poll(account)
+	// The worker has no path to a device action. Only the gateway can run one,
+	// after its own approval.
 	j := f.send("", "Set the desk light to half brightness")
 	if len(j.connectors) != 2 || j.connectors[0].ID != "homeassistant" || len(j.connectors[0].Resources) != 1 || j.connectors[0].Resources[0].Version != "1712345678.1" {
 		t.Fatal("missing observed resource", j.connectors)
 	}
 	j.proposals = []agenttools.Proposal{{Tool: "connector_write", Integration: "homeassistant", Operation: "update_light", Destination: "light.desk", Detail: "50%"}}
-	f.complete(j, "Review the light change.")
-	card := f.snapshot().Requests[0]
-	if poll(account) != nil {
-		t.Fatal("premature write")
+	if err := s.finish(ctx, j, "Review the light change."); !errors.Is(err, ErrWorkInvalid) {
+		t.Fatal("staged a device action outside the gateway", err)
 	}
-	f.do(WorkChange{Action: "confirm_write", Target: card.ID, Digest: card.Digest}, nil)
-	account.Resources[0].Version = "1712345680.2"
-	if w := poll(account); w != nil || f.snapshot().Requests[0].Delivery != "expired" {
-		t.Fatal("approved version changed", w)
+	j.proposals = nil
+	f.complete(j, "I can’t do that here.")
+	account.Operations = []string{"update_light"}
+	if _, err := sidecar.Exchange(ctx, connector.Call{Account: account}); err == nil {
+		t.Fatal("accepted a device write operation")
 	}
-	if card.Before != "off" {
-		t.Fatal("missing before state")
-	}
-	if _, err := sidecar.Exchange(ctx, connector.Call{Account: account, Receipt: &connector.Receipt{ID: card.ID, Outcome: "failed", Reason: "changed"}}); err != nil {
-		t.Fatal(err)
-	}
-	retry := f.do(WorkChange{Action: "retry_home", Target: card.ID}, nil).Requests[0]
-	f.do(WorkChange{Action: "retry_home", Target: card.ID}, ErrWorkChanged)
-	if retry.ID == card.ID || retry.Delivery != "pending" || poll(account) != nil {
-		t.Fatal("retry bypassed approval")
-	}
-	f.do(WorkChange{Action: "confirm_write", Target: retry.ID, Digest: retry.Digest}, nil)
-	if w := poll(account); w == nil || w.Version != "1712345680.2" {
-		t.Fatal("stale retry")
-	}
-	if _, err := sidecar.Exchange(ctx, connector.Call{Account: account, Receipt: &connector.Receipt{ID: retry.ID, Outcome: "completed", Reason: "verified", Observed: "on (50%)"}}); err != nil {
-		t.Fatal(err)
-	}
-	if f.snapshot().Requests[0].Observed != "on (50%)" {
-		t.Fatal("missing state confirmation")
-	}
-	account.Resources = []connector.Resource{{ID: "climate.office", State: "heat", Version: "12", Writable: true, Actions: []string{"set_temperature"}}}
-	account.Operations = []string{"update_entity"}
+	account.Operations = nil
 	if poll(account) != nil {
 		t.Fatal("unexpected control")
-	}
-	j = f.send("", "Set the office to 21")
-	j.proposals = []agenttools.Proposal{{Tool: "connector_write", Integration: "homeassistant", Operation: "update_entity", Destination: "climate.office", Title: "set_temperature", Detail: `{"temperature":21}`}}
-	f.complete(j, "Review the temperature.")
-	card = f.snapshot().Requests[0]
-	if poll(account) != nil {
-		t.Fatal("unapproved control")
-	}
-	f.do(WorkChange{Action: "confirm_write", Target: card.ID, Digest: card.Digest}, nil)
-	if w := poll(account); w == nil || w.Version != "12" || w.Title != "set_temperature" || w.Body != `{"temperature":21}` {
-		t.Fatal("control mismatch", w)
 	}
 	if _, err := s.Activity(ctx); err != nil {
 		t.Fatal(err)

@@ -249,6 +249,17 @@ func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 				return false, err
 			}
 		}
+		if provider, _, _ := strings.Cut(id, "_"); provider == "homeassistant" {
+			// The live snapshot and waiting changes can name a device the owner
+			// no longer shares. The next session sends what is still allowed.
+			id = provider
+			if _, err := tx.Exec(ctx, "UPDATE connector_accounts SET resources='[]' WHERE id=$1", id); err != nil {
+				return false, err
+			}
+			if _, err := tx.Exec(ctx, "UPDATE connector_events SET state='silent',reason='withdrawn',body='',finished_at=now() WHERE connector=$1 AND state='queued'", id); err != nil {
+				return false, err
+			}
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO matter_withdrawals VALUES($1,clock_timestamp())
  ON CONFLICT(connector) DO UPDATE SET withdrawn_at=excluded.withdrawn_at`, id)
 		if err != nil {
