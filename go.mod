@@ -3,7 +3,7 @@ module waddleby.local/waddleby
 go 1.27.5
 
 require (
-	github.com/Waddleby/app-web v0.4.0
+	github.com/Waddleby/app-web v0.5.0
 	github.com/bwmarrin/discordgo v0.29.0
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
