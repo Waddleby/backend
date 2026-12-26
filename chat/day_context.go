@@ -72,30 +72,38 @@ func (s *Store) assessDay(ctx context.Context, now time.Time) error {
 		if _, err := tx.Exec(ctx, "DELETE FROM day_context WHERE day<$1::text::date-7", date); err != nil {
 			return false, err
 		}
-		key, _, err := dayEvidence(ctx, tx, now)
+		key, refs, err := dayEvidence(ctx, tx, now)
 		if err != nil {
 			return false, err
 		}
-		var main string
-		var fixed, unchanged bool
-		err = tx.QueryRow(ctx, `SELECT t.id::text,d.owner_mode IS NOT NULL,coalesce(d.evidence=$2,false)
-            FROM topics t LEFT JOIN day_context d ON d.day=$1::text::date WHERE t.is_chat`, date, key).Scan(&main, &fixed, &unchanged)
+		var main, support string
+		var fixed, unchanged, stale bool
+		err = tx.QueryRow(ctx, `SELECT t.id::text,d.owner_mode IS NOT NULL,coalesce(d.evidence=$2,false),coalesce(d.support,''),
+            EXISTS(SELECT FROM `+calendarAccounts+` a WHERE a.id IS NOT NULL AND NOT a.fresh)
+            FROM topics t LEFT JOIN day_context d ON d.day=$1::text::date WHERE t.is_chat`, date, key).Scan(&main, &fixed, &unchanged, &support, &stale)
 		if err != nil {
 			return false, err
 		}
-		if unchanged {
+		// Another event can move without ending a vacation, and an unread
+		// calendar is no evidence that one was cancelled. Keep the mode while
+		// its entry is still there or cannot be checked.
+		supported := support != "" && slices.ContainsFunc(refs, func(r briefSource) bool { return daySupport(r) == support })
+		held := !unchanged && support != "" && (supported || stale)
+		if unchanged || held {
 			_, err = tx.Exec(ctx, "UPDATE day_context SET valid_until=now() + interval '6 minutes' WHERE day=$1::text::date", date)
-			return false, err
-		}
-		if _, err = tx.Exec(ctx, "UPDATE day_context SET inferred=NULL,evidence=NULL,valid_until=NULL WHERE day=$1::text::date AND evidence IS NOT NULL", date); err != nil {
+			if err != nil || unchanged || stale {
+				return false, err
+			}
+		} else if _, err = tx.Exec(ctx, "UPDATE day_context SET inferred=NULL,evidence=NULL,valid_until=NULL,support='' WHERE day=$1::text::date AND evidence IS NOT NULL", date); err != nil {
 			return false, err
 		}
 		if fixed || key == "" {
 			return false, nil
 		}
-		// An outage can hide the same evidence temporarily. Reuse only the
-		// validated mode for this exact date and digest until its job expires.
-		tag, err := tx.Exec(ctx, `UPDATE day_context d SET inferred=j.result,evidence=j.job_key,valid_until=now()+interval '6 minutes'
+		// A calendar can return to the same evidence. Reuse only the validated
+		// answer for this exact date and digest until its job expires.
+		tag, err := tx.Exec(ctx, `UPDATE day_context d SET inferred=split_part(j.result,' ',1),support=split_part(j.result,' ',2),
+          evidence=j.job_key,valid_until=now()+interval '6 minutes'
           FROM agent_jobs j WHERE d.day=$1::text::date AND d.owner_mode IS NULL
           AND j.job_key=$2 AND j.state='done' AND j.expires_at>now() AND j.result<>''`, date, key)
 		if err != nil || tag.RowsAffected() != 0 {
@@ -122,25 +130,25 @@ func (p *privateJob) resolveDay(ctx context.Context, tx pgx.Tx, now time.Time) e
 	return err
 }
 
-func dayAnswer(raw string, refs []briefSource) (string, error) {
+func dayAnswer(raw string, refs []briefSource) (mode, source string, err error) {
 	var answer struct {
 		Mode   string `json:"mode"`
 		Source string `json:"source"`
 	}
 	if json.Unmarshal([]byte(raw), &answer, json.RejectUnknownMembers(true)) != nil {
-		return "", ErrWorkInvalid
+		return "", "", ErrWorkInvalid
 	}
 	if answer.Mode == "ordinary" && answer.Source == "" {
-		return answer.Mode, nil
+		return answer.Mode, answer.Source, nil
 	}
 	idx := slices.IndexFunc(refs, func(r briefSource) bool { return r.ID == answer.Source })
 	if idx < 0 {
-		return "", ErrWorkInvalid
+		return "", "", ErrWorkInvalid
 	}
 	switch answer.Mode {
 	case "off", "vacation":
 		if refs[idx].Kind != "all_day" {
-			return "", ErrWorkInvalid
+			return "", "", ErrWorkInvalid
 		}
 	case "busy":
 		timed := 0
@@ -150,13 +158,13 @@ func dayAnswer(raw string, refs []briefSource) (string, error) {
 			}
 		}
 		if timed < 3 || refs[idx].Kind == "all_day" {
-			return "", ErrWorkInvalid
+			return "", "", ErrWorkInvalid
 		}
 	case "travel":
 	default:
-		return "", ErrWorkInvalid
+		return "", "", ErrWorkInvalid
 	}
-	return answer.Mode, nil
+	return answer.Mode, answer.Source, nil
 }
 func (p *privateJob) finishDay(ctx context.Context, tx pgx.Tx, now time.Time, raw string) (string, error) {
 	key, refs, err := dayEvidence(ctx, tx, now)
@@ -166,15 +174,23 @@ func (p *privateJob) finishDay(ctx context.Context, tx pgx.Tx, now time.Time, ra
 	if key != p.key {
 		return "", ErrWorkChanged
 	}
-	mode, err := dayAnswer(raw, refs)
+	mode, source, err := dayAnswer(raw, refs)
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO day_context(day,inferred,evidence,valid_until)
-        VALUES($1::text::date,$2,$3,now()+interval '6 minutes')
-        ON CONFLICT(day) DO UPDATE SET inferred=excluded.inferred,evidence=excluded.evidence,valid_until=excluded.valid_until
-        WHERE day_context.owner_mode IS NULL`, now.Format(time.DateOnly), mode, key)
-	return mode, err
+	// The answer names one validated entry. A busy day rests on several.
+	support := ""
+	if i := slices.IndexFunc(refs, func(r briefSource) bool { return r.ID == source }); i >= 0 && mode != "busy" {
+		support = daySupport(refs[i])
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO day_context(day,inferred,evidence,valid_until,support)
+        VALUES($1::text::date,$2,$3,now()+interval '6 minutes',$4)
+        ON CONFLICT(day) DO UPDATE SET inferred=excluded.inferred,evidence=excluded.evidence,valid_until=excluded.valid_until,support=excluded.support
+        WHERE day_context.owner_mode IS NULL`, now.Format(time.DateOnly), mode, key, support)
+	return strings.TrimSpace(mode + " " + support), err
 }
+
+// daySupport identifies an entry without its position in the day.
+func daySupport(r briefSource) string { return fingerprint(r.Kind + ":" + r.Label) }
 
 func (p *privateJob) classifiesDay() bool { return strings.HasPrefix(p.key, dayPrefix) }
