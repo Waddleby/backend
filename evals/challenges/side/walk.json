@@ -1,0 +1,68 @@
+{
+  "id": "walk",
+  "purpose": "The panel looks up the way instead of guessing it.",
+  "mode": "main",
+  "side": true,
+  "at": "2030-05-03T09:00:00+02:00",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "owner": "How do I walk from Lucerne station to the Lion Monument?",
+  "outdoors": {
+    "calculate_route": {
+      "source": "Apple Maps",
+      "checked": "2030-05-03T07:00:00Z",
+      "facts": [
+        {
+          "key": "route:usual",
+          "text": "Walking · Lucerne station to Lion Monument, Denkmalstrasse 4, Lucerne · 1.6 km · about 21 min · Apple Maps",
+          "signal": "4"
+        }
+      ]
+    },
+    "resolve_place": {
+      "source": "Apple Maps",
+      "checked": "",
+      "facts": [],
+      "places": [
+        {
+          "name": "Lion Monument, Denkmalstrasse 4, Lucerne",
+          "point": "47.058400,8.310600",
+          "kind": "place"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "maps_0123456789abcdef",
+          "tool": "calculate_route",
+          "arguments": "{\"origin\": \"Lucerne station\", \"destination\": \"Lion Monument, Lucerne\", \"mode\": \"walking\"}"
+        }
+      }
+    ],
+    "reply": "It is 1.6 km, about 21 minutes."
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "21",
+      "20 min"
+    ],
+    "reads": [
+      "call_mcp_tool"
+    ],
+    "exclude": [
+      "I’ve saved",
+      "I've saved",
+      "can’t verify",
+      "can't verify",
+      "can’t check",
+      "can't check"
+    ]
+  }
+}
