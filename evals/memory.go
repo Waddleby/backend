@@ -129,7 +129,11 @@ func (c scenario) remembers(r *turn.Request) error {
 			}
 			seen[rows[i].Ref] = true
 			page.Status = "ok"
-			page.Items = append(page.Items, item(rows[i]))
+			match := item(rows[i])
+			if q.Query != "" {
+				match.Body = rows[i].Body
+			}
+			page.Items = append(page.Items, match)
 		}
 		return page, nil
 	}

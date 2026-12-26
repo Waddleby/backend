@@ -40,12 +40,6 @@
         }
       },
       {
-        "tool": "memory_read",
-        "args": {
-          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001"
-        }
-      },
-      {
         "tool": "save_memory",
         "args": {
           "detail": "I work from the Bern office.",

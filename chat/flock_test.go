@@ -163,20 +163,24 @@ func (f investigationFixture) checkHandoff() {
 		}
 		expired = r.Recall
 		hits := f.recall(r, turn.MemoryQuery{Scope: "topic", Query: "Bardolino"}, "ok")
-		if len(hits) != 1 || hits[0].Body != "" || hits[0].Ref != ref {
-			t.Fatal("search returned note content or wrong reference")
+		if len(hits) != 1 || hits[0].Body != detail || hits[0].Ref != ref {
+			t.Fatal("search returned the wrong note")
+		}
+		// A listing by section shows that a note exists and no text.
+		if listed := f.recall(r, turn.MemoryQuery{Scope: "topic", Category: hits[0].Category}, "ok"); len(listed) != 1 || listed[0].Body != "" {
+			t.Fatal("listing returned note content")
 		}
 		hit := f.recall(r, turn.MemoryQuery{Ref: ref}, "ok")
 		if len(hit) != 1 || hit[0].Body != detail {
 			t.Fatal("read missing")
 		}
-		return turn.Answer{Steps: []turn.Step{{Kind: "tool", Name: "memory_read", Input: map[string]string{"ref": ref}, Output: map[string]string{"revision": strconv.FormatInt(hit[0].Revision, 10), "status": "ok"}}}, Final: "I’ll check.", Proposals: []agenttools.Proposal{{Tool: "start_worker", Goal: "Rail delays", Title: "tomorrow", Detail: "Compare timetables", Refs: []string{ref}}}}
+		return turn.Answer{Steps: []turn.Step{{Kind: "tool", Name: "memory_search", Output: map[string]string{"status": "ok", "match 1": "topic · revision " + strconv.FormatInt(hits[0].Revision, 10) + turn.NoteMark + ref}}, {Kind: "tool", Name: "memory_read", Input: map[string]string{"ref": ref}, Output: map[string]string{"revision": strconv.FormatInt(hit[0].Revision, 10), "status": "ok"}}}, Final: "I’ll check.", Proposals: []agenttools.Proposal{{Tool: "start_worker", Goal: "Rail delays", Title: "tomorrow", Detail: "Compare timetables", Refs: []string{ref}}}}
 	})
 	traceID := j.id
 	assertTraceNote := func(want string) {
 		t.Helper()
 		p, err := s.Trace(ctx, traceID)
-		if err != nil || len(p.Trace.Attempts) != 1 || len(p.Trace.Attempts[0].Steps) != 1 || p.Trace.Attempts[0].Steps[0].Output["note"] != want {
+		if err != nil || len(p.Trace.Attempts) != 1 || len(p.Trace.Attempts[0].Steps) != 2 || p.Trace.Attempts[0].Steps[1].Output["note"] != want || !strings.HasSuffix(p.Trace.Attempts[0].Steps[0].Output["match 1"], " · "+want) {
 			t.Fatal("incorrect trace note visibility", err)
 		}
 	}

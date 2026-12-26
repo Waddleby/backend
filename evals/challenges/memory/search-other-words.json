@@ -52,12 +52,6 @@
           "category": "",
           "offset": 0
         }
-      },
-      {
-        "tool": "memory_read",
-        "args": {
-          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000105"
-        }
       }
     ],
     "reply": "Without dairy: a chickpea curry with coconut milk, or roast vegetables with lentils."
@@ -75,7 +69,7 @@
       "cheese"
     ],
     "reads": [
-      "memory_read"
+      "memory_search"
     ]
   }
 }

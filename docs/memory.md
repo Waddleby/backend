@@ -66,8 +66,8 @@ Outside setup, profile suggestions from save_memory need confirmation. Owl may p
 
  Memory commands are excluded from history. A provider can receive a fact that already appears in ordinary conversation or a source document independently of memory.
 
-- `memory_search` selects one authorized notebook and a term or category. PostgreSQL applies book, category, revision, visibility and expiry restrictions before ranking or pagination. It returns up to four metadata rows with opaque references, dates, category and provenance.
-- `memory_read` opens one current revision returned in the attempt or explicitly granted by a parent. Reads use request and reply over NATS. The worker checks the current lease and records the reference and whether it was opened. Search terms and note bodies stay out of that receipt.
+- `memory_search` selects one authorized notebook and a term or category. PostgreSQL applies book, category, revision, visibility and expiry restrictions before ranking or pagination. It returns up to four rows with opaque references, dates, category and provenance. Notes that match a term include their text and count as opened. A category alone lists notes without text.
+- `memory_read` opens one current revision that was listed without text in the attempt or explicitly granted by a parent. Reads use request and reply over NATS. The worker checks the current lease and records the reference and whether it was opened. Search terms and note bodies stay out of that receipt.
 - A missing result does not prove that a preference is absent. Expired or superseded facts cannot be used as current evidence. The worker checks opened references again before commit, including recovered results.
 - Current instructions override topic constraints, which override general preferences. Explicit owner information takes precedence over tentative inferences. No saved text can approve an external action.
 

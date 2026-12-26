@@ -191,13 +191,11 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 					var filtered []turn.MemoryItem
 					for _, m := range agenttools.MatchNotes(subject, bodies) {
 						item := items[m.Index]
-						if q.Compare != "" {
-							// One shared word in another section is a coincidence.
-							if m.Words < 2 && item.Category != q.Category {
-								continue
-							}
-							item.Body = bodies[m.Index]
+						// One shared word in another section is a coincidence.
+						if q.Compare != "" && m.Words < 2 && item.Category != q.Category {
+							continue
 						}
+						item.Body = bodies[m.Index]
 						filtered = append(filtered, item)
 					}
 					if len(filtered) == 0 && q.Compare == "" && q.Category == "" && len(items) > 0 {
@@ -224,8 +222,11 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 				result.Next = q.Offset + 4
 			}
 			for _, item := range items {
+				// A note whose text was returned counts as opened, so that an
+				// edit also reaches this answer and anything saved from it.
+				opened := reading || q.Query != ""
 				if _, err := tx.Exec(read, `INSERT INTO memory_reads(attempt,ref,opened) VALUES($1,$2,$3)
-                    ON CONFLICT(attempt,ref) DO UPDATE SET opened=memory_reads.opened OR excluded.opened`, attempt, item.Ref, reading); err != nil {
+                    ON CONFLICT(attempt,ref) DO UPDATE SET opened=memory_reads.opened OR excluded.opened`, attempt, item.Ref, opened); err != nil {
 					return err
 				}
 			}

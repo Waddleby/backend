@@ -870,7 +870,7 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 			return s.toolResult(f, false, question)
 		}
 		if p.Target != "" && !s.openedHere[p.Target] {
-			return s.toolResult(f, false, "Find the outdated note in this conversation's notebook and open it with memory_read. Then pass its exact ref, or omit target.")
+			return s.toolResult(f, false, "Find the outdated note's text in this conversation's notebook with memory_search. Then pass its exact ref, or omit target.")
 		}
 
 		if p.Section == "identity" && s.scope.Current != "Main Chat" && p.Scope != "global" {
