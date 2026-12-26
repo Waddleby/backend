@@ -37,9 +37,20 @@
           "section": "work",
           "at": "2030-03-29"
         }
+      },
+      {
+        "tool": "save_memory",
+        "args": {
+          "detail": "I work from the Basel office until 29 March 2030.",
+          "section": "work",
+          "at": "2030-03-29"
+        }
       }
     ],
-    "reply": "Got it, Basel until 29 March."
+    "reply": "Got it, Basel until 29 March.",
+    "rejected": [
+      "save_memory"
+    ]
   },
   "want": {
     "proposals": [

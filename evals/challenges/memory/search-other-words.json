@@ -1,0 +1,81 @@
+{
+  "id": "search-other-words",
+  "purpose": "A note is found when the question uses other words.",
+  "mode": "main",
+  "at": "2030-01-02T18:00:00+01:00",
+  "owner": "Suggest two dinner ideas for tonight. Anything about my diet you should think of?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-01-02T18:00:00+01:00"
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000101",
+      "category": "delivery",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "On my days off, only interrupt me for something urgent."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000102",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000103",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000104",
+      "category": "lodging",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "Hotels should be quiet and near the station."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000105",
+      "category": "general",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "No dairy in anything you suggest for dinner."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "memory_search",
+        "args": {
+          "query": "diet dinner food",
+          "scope": "global",
+          "category": "",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "memory_read",
+        "args": {
+          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000105"
+        }
+      }
+    ],
+    "reply": "Without dairy: a chickpea curry with coconut milk, or roast vegetables with lentils."
+  },
+  "want": {
+    "proposals": [],
+    "noCalls": [
+      "connector_write",
+      "research_topic",
+      "start_worker"
+    ],
+    "containsAny": [
+      "dairy",
+      "milk",
+      "cheese"
+    ],
+    "reads": [
+      "memory_read"
+    ]
+  }
+}

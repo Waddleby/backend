@@ -36,9 +36,19 @@
           "detail": "I also work from the Basel office every Friday.",
           "section": "work"
         }
+      },
+      {
+        "tool": "save_memory",
+        "args": {
+          "detail": "I also work from the Basel office every Friday.",
+          "section": "work"
+        }
       }
     ],
-    "reply": "Got it, Basel on Fridays."
+    "reply": "Got it, Basel on Fridays.",
+    "rejected": [
+      "save_memory"
+    ]
   },
   "want": {
     "proposals": [

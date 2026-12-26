@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -67,6 +68,11 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 			}
 			area = q.Area
 		}
+		// Compare a new note with saved ones on the same subject. Reading them
+		// for that is no source, so the receipts stay unopened.
+		if q.Compare != "" && (!explicit || reading || q.Query != "" || q.Offset != 0 || len(q.Compare) > 1024) {
+			return denied, nil
+		}
 		if j.event && len(j.events) == 1 {
 			area = j.events[0].deliveryArea("")
 		}
@@ -75,7 +81,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 				return denied, nil
 			}
 		} else if !slices.Contains(scope.Books, q.Scope) || q.Category != "" && !slices.Contains(scope.Categories, q.Category) ||
-			q.Query == "" && q.Category == "" || len(q.Query) > 160 || strings.ContainsRune(q.Query, 0) || q.Offset < 0 || q.Offset >= maxNotes {
+			q.Query == "" && q.Category == "" && q.Compare == "" || len(q.Query) > 160 || strings.ContainsRune(q.Query, 0) || q.Offset < 0 || q.Offset >= maxNotes {
 			return denied, nil
 		}
 		// A short transaction serializes the read receipt with an edit,
@@ -125,6 +131,10 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 					allowedRefs = []string{}
 				}
 			}
+			category := q.Category
+			if q.Compare != "" {
+				category = "" // Only a hint. The older note can sit elsewhere.
+			}
 			rows, err := tx.Query(read, `WITH authorized AS MATERIALIZED (
                 SELECT m.*,CASE WHEN t.is_chat THEN 'global' ELSE 'topic' END AS scope
                 FROM memory_records m JOIN topics t ON t.id=m.book
@@ -142,7 +152,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
               CASE WHEN $7<>'' THEN ref=nullif($7,'')::uuid ELSE
               scope=$8 AND ($9='' OR category=$9) END
               ORDER BY (origin='owner') DESC,observed_at DESC,ref`,
-				j.topic, j.role() == turn.Owl, seq, scope.Categories, books, refs, q.Ref, q.Scope, q.Category, allowedRefs, area, explicit, attempt)
+				j.topic, j.role() == turn.Owl, seq, scope.Categories, books, refs, q.Ref, q.Scope, category, allowedRefs, area, explicit, attempt)
 			if err != nil {
 				return err
 			}
@@ -160,14 +170,12 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 			if err != nil {
 				return err
 			}
-			// Each notebook has at most 32 notes. Search authorized bodies
-			// as temporary parameters with the existing PostgreSQL tokenizer.
-			var bodies []string
-			if !reading && q.Query != "" {
-				bodies = make([]string, len(items))
-			}
+			// Each notebook has at most 32 notes, so rank the authorized
+			// bodies here instead of keeping an index of private text.
+			subject := cmp.Or(q.Query, q.Compare)
+			bodies := make([]string, len(items))
 			for i := range items {
-				if !reading && q.Query == "" {
+				if !reading && subject == "" {
 					items[i].Body = ""
 					continue
 				}
@@ -179,16 +187,23 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 				}
 			}
 			if !reading {
-				if q.Query != "" {
-					var matches []bool
-					if err := tx.QueryRow(read, `SELECT ARRAY(SELECT to_tsvector('simple',body) @@ plainto_tsquery('simple',$2)
-               OR strpos(lower(body),lower($2))>0 FROM unnest($1::text[]) body)`, bodies, q.Query).Scan(&matches); err != nil {
-						return err
+				if subject != "" {
+					var filtered []turn.MemoryItem
+					for _, m := range agenttools.MatchNotes(subject, bodies) {
+						item := items[m.Index]
+						if q.Compare != "" {
+							// One shared word in another section is a coincidence.
+							if m.Words < 2 && item.Category != q.Category {
+								continue
+							}
+							item.Body = bodies[m.Index]
+						}
+						filtered = append(filtered, item)
 					}
-					filtered := items[:0]
-					for i, ok := range matches {
-						if ok {
-							filtered = append(filtered, items[i])
+					if len(filtered) == 0 && q.Compare == "" && q.Category == "" && len(items) > 0 {
+						result.Sections = map[string]int{}
+						for _, item := range items {
+							result.Sections[item.Category]++
 						}
 					}
 					items = filtered

@@ -866,11 +866,8 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 				return s.toolResult(f, false, "Use the last date this holds, within a year. Omit it for a lasting fact or a global preference.")
 			}
 		}
-		// Ask once. The wording can also belong to a lasting rule, such as
-		// "each morning, show me what is on today".
-		if p.At == "" && s.scope.Current == "Main Chat" && s.scope.Purpose != "profile_setup" && !s.askedShelfLife && agenttools.Momentary(p.Detail) {
-			s.askedShelfLife = true
-			return s.toolResult(f, false, "This note refers to a particular moment and has no end date. Will it still be true and clear months from now? Remove a remark about particular messages or updates, set at for something temporary, or leave the note out. If it is a lasting rule, send it again unchanged.")
+		if question := s.reviewNotes(p); question != "" {
+			return s.toolResult(f, false, question)
 		}
 		if p.Target != "" && !s.openedHere[p.Target] {
 			return s.toolResult(f, false, "Find the outdated note in this conversation's notebook and open it with memory_read. Then pass its exact ref, or omit target.")

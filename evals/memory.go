@@ -81,6 +81,21 @@ func (c scenario) remembers(r *turn.Request) error {
 			found.Body = notes[i].Body
 			return turn.MemoryPage{Status: "ok", Items: []turn.MemoryItem{found}}, nil
 		}
+		if q.Compare != "" {
+			bodies := make([]string, len(notes))
+			for i, n := range notes {
+				bodies[i] = n.Body
+			}
+			page := turn.MemoryPage{Status: "empty"}
+			for _, m := range agenttools.MatchNotes(q.Compare, bodies) {
+				if n := notes[m.Index]; len(page.Items) < 4 && (m.Words > 1 || n.Category == q.Category) {
+					found := item(n)
+					found.Body = n.Body
+					page.Status, page.Items = "ok", append(page.Items, found)
+				}
+			}
+			return page, nil
+		}
 		if q.Scope != "global" || q.Query == "" && q.Category == "" {
 			return turn.MemoryPage{Status: "unavailable"}, nil
 		}
@@ -92,7 +107,21 @@ func (c scenario) remembers(r *turn.Request) error {
 			}
 		}
 		page := turn.MemoryPage{Status: "empty"}
-		found := matchNotes(q.Query, bodies)
+		var found []int
+		if q.Query == "" {
+			for i := range rows {
+				found = append(found, i)
+			}
+		}
+		for _, m := range agenttools.MatchNotes(q.Query, bodies) {
+			found = append(found, m.Index)
+		}
+		if len(found) == 0 && q.Category == "" {
+			page.Sections = map[string]int{}
+			for _, n := range rows {
+				page.Sections[n.Category]++
+			}
+		}
 		for _, i := range found[min(q.Offset, len(found)):] {
 			if len(page.Items) == 4 {
 				page.Next = q.Offset + 4
@@ -105,26 +134,4 @@ func (c scenario) remembers(r *turn.Request) error {
 		return page, nil
 	}
 	return nil
-}
-
-// Approximate the notebook query. PostgreSQL requires every word or the
-// complete phrase. The database suite covers its exact tokenization.
-func matchNotes(query string, bodies []string) []int {
-	var found []int
-	words := strings.Fields(strings.ToLower(query))
-	for i, body := range bodies {
-		text := strings.ToLower(body)
-		all := true
-		for _, w := range words {
-			hit := false
-			for _, have := range strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(" .,;:!?()", r) }) {
-				hit = hit || have == w
-			}
-			all = all && hit
-		}
-		if all || strings.Contains(text, strings.ToLower(query)) {
-			found = append(found, i)
-		}
-	}
-	return found
 }

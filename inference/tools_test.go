@@ -502,7 +502,7 @@ func TestMomentaryNoteAsksOnce(t *testing.T) {
 		input := strings.Replace(prelude, `"code_mode_host":false`, `"code_mode_host":true`, 1) + start + calls + answer + end
 		var out strings.Builder
 		s := session{scope: sc, in: io.NopCloser(strings.NewReader(input)), out: &out, tools: true}
-		if _, err := s.play(owner); err != nil || len(s.proposals) != tries-1 || !strings.Contains(out.String(), "months from now") {
+		if _, err := s.play(owner); err != nil || len(s.proposals) != tries-1 || !strings.Contains(out.String(), "refer to a particular moment") {
 			t.Fatal(tries, err, s.proposals)
 		}
 	}

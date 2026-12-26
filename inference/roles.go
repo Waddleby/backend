@@ -134,7 +134,7 @@ func addMemoryTools(params object, scope *turn.MemoryScope) {
 			"type": "object", "additionalProperties": false, "properties": properties, "required": required}}
 	}
 	if len(scope.Books) > 0 {
-		tools = append(tools, spec("memory_search", "Find metadata within one authorized notebook. In Main Chat set area only when explicitly named. Topics inherit their confirmed area. Use a keyword, a category or both. Start at offset 0.", []string{"query", "scope", "category", "offset"}, object{
+		tools = append(tools, spec("memory_search", "Find metadata within one authorized notebook. In Main Chat set area only when explicitly named. Topics inherit their confirmed area. Use a few keywords for the subject, a category or both. Any word can match and the best match comes first. Notes stay in the language the owner used, so also try their other languages. If nothing matches, sections shows where notes exist. Search the likely category before you conclude there is none. Start at offset 0.", []string{"query", "scope", "category", "offset"}, object{
 			"area": object{"type": "string", "maxLength": 48}, "scope": object{"type": "string", "enum": scope.Books}, "category": object{"type": "string", "enum": append([]string{""}, scope.Categories...)},
 			"query": object{"type": "string", "maxLength": 160}, "offset": object{"type": "integer", "minimum": 0}}))
 	}
@@ -146,7 +146,7 @@ func addMemoryTools(params object, scope *turn.MemoryScope) {
 func (s *session) recallMemory(f frame, name string, raw []byte) error {
 	var q turn.MemoryQuery
 	if s.recall == nil || s.memory == nil || json.Unmarshal(raw, &q, json.RejectUnknownMembers(true)) != nil ||
-		(name == "memory_read") != (q.Ref != "") || q.Ref == "" && len(s.memory.Books) == 0 {
+		(name == "memory_read") != (q.Ref != "") || q.Compare != "" || q.Ref == "" && len(s.memory.Books) == 0 {
 		return s.toolResult(f, false, "Memory not available for this request.")
 	}
 	page, err := s.recall(q)

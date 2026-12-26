@@ -200,6 +200,44 @@ func TestCompactPreservesEvidenceAndLatest(t *testing.T) {
 
 // Rewording is allowed only in Main Chat and only on the owner's own words.
 // Text from a calendar or an email in the same turn is never evidence.
+// The question about new notes and one correction are separate. Together they
+// must not cost the owner the answer, and the question comes only once.
+func TestNoteQuestionKeepsCorrection(t *testing.T) {
+	const owner = "I like aisle seats. Only the printer invoice from today matters."
+	const saved = "aaaaaaaa-aaaa-4aaa-8aaa-000000000001"
+	r := example()
+	r.AsOf = time.Date(2030, 3, 12, 9, 0, 0, 0, time.UTC)
+	r.History = []turn.Line{{Author: "workspace", Body: `{"currentTopic":"Main Chat"}`}, {Author: "owner", Body: owner}}
+	r.Memory = &turn.MemoryScope{Books: []string{"global"}, Categories: agenttools.NoteCategories}
+	compared := 0
+	r.Recall = func(q turn.MemoryQuery) (turn.MemoryPage, error) {
+		compared++
+		if q.Compare != "I like aisle seats." {
+			return turn.MemoryPage{Status: "empty"}, nil
+		}
+		return turn.MemoryPage{Status: "ok", Items: []turn.MemoryItem{{Ref: saved, Scope: "global", Category: "travel", Body: "I like window seats."}}}, nil
+	}
+	seat := obj{"section": "travel", "detail": "I like aisle seats.", "quote": "I like aisle seats."}
+	invoice := obj{"section": "delivery", "detail": "Only the printer invoice from today matters.", "quote": "Only the printer invoice from today matters."}
+	dated := obj{"section": "travel", "detail": "I like aisle seats.", "quote": "I like aisle seats.", "target": saved, "at": "2029-01-01"}
+	final := obj{"section": "travel", "detail": "I like aisle seats.", "quote": "I like aisle seats.", "target": saved}
+	rounds := [][]obj{{seat, invoice}, {dated}, {final}}
+	calls := 0
+	a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		sent := string(raw(p["input"]))
+		if calls == 1 && (!strings.Contains(sent, "I like window seats.") || !strings.Contains(sent, "particular moment")) {
+			t.Error("the model did not get both questions at once")
+		}
+		res := answer("")
+		res.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "finish_reply", "call_id": fmt.Sprint(calls), "arguments": string(raw(obj{"reply": "Aisle it is.", "save_memory": rounds[calls]}))})}
+		calls++
+		return res, nil
+	}, true, "x")
+	if err != nil || calls != 3 || compared != 2 || a.Final != "Aisle it is." || len(a.Proposals) != 1 || a.Proposals[0].Target != saved {
+		t.Fatal(calls, compared, a.Final, a.Proposals, err)
+	}
+}
+
 func TestRewordedNoteNeedsQuote(t *testing.T) {
 	const owner = "Look up my days off yourself, whenever I'm off don't ping me."
 	const clean = "Check my calendar for my days off instead of asking me."
