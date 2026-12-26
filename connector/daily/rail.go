@@ -37,6 +37,9 @@ type Trip struct {
 	Transfers   int    `json:"transfers"`
 	Delay       *int   `json:"delayMinutes,omitempty"`
 	Warning     string `json:"warning,omitempty"`
+	// Where the first ride starts, when the way there is part of the journey.
+	Board   string `json:"board,omitempty"`
+	BoardAt string `json:"boardAt,omitempty"`
 }
 type station struct {
 	Station struct {
@@ -95,6 +98,10 @@ func (c connection) trip() (Trip, error) {
 		if leg.Journey == nil {
 			continue
 		}
+		if last == 0 && t.Board == "" && leg.Departure.Station.Name != t.Origin && safe(leg.Departure.Station.Name) {
+			t.Board, t.BoardAt = leg.Departure.Station.Name, clock(leg.Departure.Departure)
+			t.Platform = cmp.Or(leg.Departure.Prognosis.Platform, leg.Departure.Platform)
+		}
 		dep := prediction(leg.Departure.Prognosis.Departure, leg.Departure.Departure, leg.Departure.Delay)
 		if last > 0 && dep > 0 && last >= dep {
 			t.Warning = "Transfer at risk. Check the connection in SBB Mobile."
@@ -110,6 +117,9 @@ func rail(ctx context.Context, r Request) (Result, error) {
 		return out, nil
 	}
 	from, to := cmp.Or(r.Args["origin"], r.get("origin")), cmp.Or(r.Args["destination"], r.get("destination"))
+	if from == "home" && r.get("home") != "" {
+		from = r.get("home")
+	}
 	at := r.Now.In(swiss)
 	watch := r.Tool == "check_journeys"
 	if watch {
@@ -233,7 +243,7 @@ func (out *Result) monitor(r Request, dep time.Time) {
 }
 
 func ValidWatch(t *Trip, now time.Time) bool {
-	if t == nil || t.Cancelled || !stationLabel(t.Origin) || !stationLabel(t.Destination) || !safe(t.Train) || len(t.Train) > 70 || len(t.Platform) > 16 || len(t.Warning) > 100 || t.Transfers < 0 || t.Transfers > 20 {
+	if t == nil || t.Cancelled || !stationLabel(t.Origin) || !stationLabel(t.Destination) || !safe(t.Train) || len(t.Train) > 70 || len(t.Platform) > 16 || len(t.Warning) > 100 || len(t.Board) > 128 || len(t.BoardAt) > 40 || t.Transfers < 0 || t.Transfers > 20 {
 		return false
 	}
 	dep, e := time.Parse(time.RFC3339, t.Departure)

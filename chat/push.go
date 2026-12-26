@@ -93,6 +93,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
  JOIN push_devices choice ON choice.id=device_id
  CROSS JOIN LATERAL (SELECT EXISTS(SELECT FROM connector_events WHERE message_id=chat_push.message_id AND important)
     OR EXISTS(SELECT FROM meeting_notices WHERE message_id=chat_push.message_id)
+    OR EXISTS(SELECT FROM departures WHERE message_id=chat_push.message_id)
     OR EXISTS(SELECT FROM chat_schedule_runs r JOIN chat_schedules s ON s.id=r.schedule_id WHERE r.message_id=chat_push.message_id AND s.kind='reminder')
     OR EXISTS(SELECT FROM commitment_notices WHERE message_id=chat_push.message_id) AS important) routing
  WHERE due_at<=now()
@@ -119,6 +120,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
  WHEN EXISTS(SELECT FROM meeting_notices n WHERE n.message_id=p.message_id AND
   (n.starts_at<=now() OR (SELECT paused OR initiative='Quiet' FROM chat_automation) OR NOT EXISTS(
        SELECT FROM investigation_resources r WHERE r.source ~ `+googleAccounts+` AND r.account=n.account AND r.resource=n.resource AND r.version=n.version AND r.fresh AND r.enabled))) THEN 'stale'
+ WHEN EXISTS(SELECT FROM departures d WHERE d.message_id=p.message_id AND (d.leave_at<now()-interval '5 minutes' OR (SELECT paused OR initiative='Quiet' FROM chat_automation))) THEN 'stale'
  WHEN EXISTS(SELECT FROM wake_status WHERE message_id=p.message_id AND reason<>'') THEN 'stale'
  WHEN EXISTS(SELECT FROM messages m JOIN topics t ON m.topic_id=t.id WHERE m.id=p.message_id AND (m.erased_at IS NOT NULL OR t.state<>'active')) THEN 'stale'
  WHEN EXISTS(SELECT FROM chat_requests WHERE message_id=p.message_id) AND NOT EXISTS(SELECT FROM chat_requests WHERE message_id=p.message_id AND state='pending') THEN 'stale'

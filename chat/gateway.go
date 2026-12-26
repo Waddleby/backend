@@ -99,6 +99,7 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 			ID         string    `json:"id"`
 			Status     string    `json:"status"`
 			Summary    string    `json:"summary"`
+			Location   string    `json:"location"`
 			Start      eventTime `json:"start"`
 			End        eventTime `json:"end"`
 			Hangout    string    `json:"hangoutLink"`
@@ -218,6 +219,12 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 				}
 				before := len(out)
 				add("calendar", e.ID, e.Start.value()+" – "+e.End.value()+" "+busy+" · "+e.Summary, e.Status)
+				if place := physicalPlace(e.Location); place != "" && len(out) > before && busy == "busy" && e.Start.DateTime != "" {
+					if p.Places == nil {
+						p.Places = map[string]string{}
+					}
+					p.Places[out[before].ID] = place
+				}
 				if len(out) > before && busy == "busy" && e.Start.DateTime != "" && (guests > 0 || e.Hangout != "" || e.Conference.ID != "") {
 					m := &connector.Meeting{Event: pollHash(e.ID), Guests: guests, Host: e.Organizer.Self, Conference: e.Conference.ID != "" || e.Hangout != ""}
 					for _, guest := range e.Attendees {
@@ -300,6 +307,8 @@ type pollCursor struct {
 	Next    string                `json:"next,omitempty"`
 	Page    int                   `json:"page,omitzero"`
 	Rows    []connector.Resource  `json:"rows,omitempty"`
+	// Addresses for departures, by calendar entry. Never part of Rows.
+	Places map[string]string `json:"places,omitempty"`
 }
 
 func (p pollCursor) arguments(service string) string {

@@ -97,6 +97,26 @@ func TestRail(t *testing.T) {
 	}
 }
 
+// The way to the first stop belongs to a journey from an address.
+func TestJourneyFromHome(t *testing.T) {
+	mock(t, func(req *http.Request) string {
+		if q := req.URL.Query(); q.Get("from") != "Bundesplatz 3, Bern" || q.Get("to") != "Sechseläutenplatz 1, Zürich" {
+			t.Fatal("wrong endpoints", q)
+		}
+		return `{"connections":[{"from":{"station":{"name":"Bern, Bundesplatz 3"},"departureTimestamp":1798884000},"to":{"station":{"name":"Zürich, Sechseläutenplatz 1"},"arrivalTimestamp":1798888980},"products":["IC 1","S3"],"transfers":1,"sections":[
+ {"departure":{"station":{"name":"Bern, Bundesplatz 3"},"departureTimestamp":1798884000},"arrival":{"station":{"name":"Bern"},"arrivalTimestamp":1798884660}},
+ {"departure":{"station":{"name":"Bern"},"departureTimestamp":1798884660,"platform":"4"},"arrival":{"station":{"name":"Zürich HB"},"arrivalTimestamp":1798888080},"journey":{"category":"IC","number":"1"}}]}]}`
+	})
+	values := map[string]any{"home": "Bundesplatz 3, Bern", "leave": true}
+	if Validate("sbb", values) != nil || Validate("sbb", map[string]any{"leave": true}) == nil {
+		t.Fatal("start address")
+	}
+	res, err := rail(t.Context(), Request{Now: time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC), Tool: "find_journeys", Values: values, Args: map[string]string{"origin": "home", "destination": "Sechseläutenplatz 1, Zürich", "arriveBy": "2027-01-02T14:00:00+01:00"}})
+	if err != nil || len(res.Trips) != 1 || res.Trips[0].Board != "Bern" || res.Trips[0].BoardAt != clock(1798884660) || res.Trips[0].Platform != "4" {
+		t.Fatal(err, res.Trips)
+	}
+}
+
 func TestOJP(t *testing.T) {
 	mock(t, func(req *http.Request) string {
 		body, _ := io.ReadAll(req.Body)

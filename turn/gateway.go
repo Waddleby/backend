@@ -43,6 +43,8 @@ type ToolAccount struct {
 	Read      []string  `json:"read,omitempty"`
 	Review    []string  `json:"review,omitempty"`
 	Poll      bool      `json:"poll,omitzero"`
+	// The owner wants to know when to leave for appointments.
+	Departures bool `json:"departures,omitzero"`
 }
 
 // CalendarPoll is a worker operation, never offered to the model.

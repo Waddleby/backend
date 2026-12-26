@@ -100,10 +100,12 @@ var Adapters = map[string]Adapter{
 		field("origin", "text", "Preferred departure stop", "For example Bern"),
 		field("destination", "text", "Destination stop", "Optional for one-off searches."),
 		field("buffer", "number", "Arrival buffer in minutes", "0–90. Default 10."),
+		field("home", "text", "Start address", "For example Bundesplatz 3, Bern. Needed to tell you when to leave. Sent only to the timetable service."),
+		field("leave", "toggle", "Tell me when to leave for appointments", "Uses the addresses in your connected calendars. Each address goes to transport.opendata.ch. Needs automatic checks and no OJP key."),
 		field("walking", "number", "Walking speed in km/h", "2–10. Default 5."),
 		field("gmail", "text", "Import SBB receipts from Gmail", "Optional. Choose a connected Gmail account. Requires separate Search threads and Read message access.")),
 		[]Tool{{"check_journeys", "Current watched trip, alternatives and authorized SBB receipt summaries. A purchase alone does not establish travel.", ""},
-			{"find_journeys", "Plan Swiss journeys between stops. Supply arriveBy OR departAt as RFC3339, including zone. A saved arrival buffer applies. Credit transport.opendata.ch.", "origin destination arriveBy departAt"},
+			{"find_journeys", "Plan Swiss journeys between stops. Supply arriveBy OR departAt as RFC3339, including zone. Use home as origin for the saved start address. A saved arrival buffer applies. Credit transport.opendata.ch.", "origin destination arriveBy departAt"},
 			{"list_tickets", "List imported SBB purchases and EasyRide receipts. No ticket tokens or passenger identity.", ""}}, rail},
 }
 
@@ -148,6 +150,9 @@ func Validate(id string, v map[string]any) error {
 		v["region"] = region
 	case "sbb":
 		if r.get("origin") != "" && !stationLabel(r.get("origin")) || r.get("destination") != "" && !stationLabel(r.get("destination")) {
+			return ErrInvalid
+		}
+		if v["leave"] == true && (r.get("home") == "" || !safe(r.get("home"))) {
 			return ErrInvalid
 		}
 	default:

@@ -67,6 +67,14 @@ func SameNote(note, saved string) bool {
 	return known >= 2 && known*5 >= len(words)*4
 }
 
+// SharesWord reports whether two short texts have a subject word in common.
+func SharesWord(a, b string) bool {
+	have := subjectWords(b)
+	return slices.ContainsFunc(subjectWords(a), func(w string) bool {
+		return slices.ContainsFunc(have, func(h string) bool { return sameWord(w, h) })
+	})
+}
+
 // Match is a note that shares its subject with a query.
 type Match struct{ Index, Words int }
 

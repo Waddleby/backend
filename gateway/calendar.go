@@ -12,7 +12,7 @@ import (
 )
 
 // Only the worker's fixed primary-calendar scan can use this route. Interactive calls have their own field masks.
-func (g googleReader) calendar(ctx context.Context, args string, recaps bool, guests map[string]string) (string, error) {
+func (g googleReader) calendar(ctx context.Context, args string, recaps, places bool, guests map[string]string) (string, error) {
 	var q struct {
 		Start time.Time `json:"startTime"`
 		End   time.Time `json:"endTime"`
@@ -30,6 +30,9 @@ func (g googleReader) calendar(ctx context.Context, args string, recaps bool, gu
 	params := url.Values{"timeMin": {q.Start.UTC().Format(time.RFC3339)}, "timeMax": {q.End.UTC().Format(time.RFC3339)}, "singleEvents": {"true"}, "orderBy": {"startTime"}, "maxResults": {"15"}, "fields": {"nextPageToken,items(id,recurringEventId,status,summary,start(date,dateTime),end(date,dateTime),transparency,organizer(self),attendees(self,responseStatus),conferenceData(conferenceId,conferenceSolution(key(type))))"}}
 	if len(guests) > 0 {
 		params.Set("fields", strings.Replace(params.Get("fields"), "attendees(self,", "attendees(email,self,", 1))
+	}
+	if places {
+		params.Set("fields", strings.Replace(params.Get("fields"), "status,summary,", "status,summary,location,", 1))
 	}
 	if q.Token != "" {
 		params.Set("pageToken", q.Token)
