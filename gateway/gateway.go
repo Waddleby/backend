@@ -669,6 +669,9 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 			return "", e
 		}
 		reader := googleReader{token: token, ifMatch: etag, current: func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }}
+		if t.Service == "gmail" {
+			reader.codes = c.loginCodes(ctx)
+		}
 		if q.Action == turn.CalendarPoll {
 			return reader.calendar(ctx, q.Arguments, p.Notes != "", c.wantsPlaces(), c.calendarGuests(t, p))
 		}

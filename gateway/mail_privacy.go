@@ -8,7 +8,7 @@ import (
 
 // A login code or reset link is enough to take over an account. Remove both
 // before mail leaves the gateway, so no prompt, event or saved snapshot has
-// them. This runs ahead of any model and must not depend on one. Prefer
+// them. The owner can choose to keep codes, never links. This runs ahead of any model and must not depend on one. Prefer
 // removing a harmless number over letting a code through, but leave booking
 // references alone because trips depend on them.
 const (
@@ -62,18 +62,28 @@ func codeLike(s string) bool {
 	return strings.ContainsFunc(s, unicode.IsDigit) || s == strings.ToUpper(s)
 }
 
-// redactMail returns a subject and body that are safe to show a model. A
-// subject about a code or reset covers the whole body, which may never
-// repeat the phrase.
-func redactMail(subject, body string) (string, string) {
-	body = strings.NewReplacer("\u200b", "", "\u2060", "", "\ufeff", "", "\u00ad", "").Replace(body)
+var invisible = strings.NewReplacer("\u200b", "", "\u2060", "", "\ufeff", "", "\u00ad", "")
+
+// aboutCode reports whether the subject announces a login code.
+func aboutCode(subject, body string) bool {
 	named := namedCode.FindString(subject)
-	code := codePhrase.MatchString(subject) || named != "" && !otherCode.MatchString(named) || slackCode.MatchString(subject) || sharedPhrase.MatchString(subject) && codeWarning.MatchString(subject+"\n"+body)
-	link := linkPhrase.MatchString(subject)
-	return redactText(subject, false, false), redactText(body, code, code || link)
+	return codePhrase.MatchString(subject) || named != "" && !otherCode.MatchString(named) || slackCode.MatchString(subject) || sharedPhrase.MatchString(subject) && codeWarning.MatchString(subject+"\n"+body)
 }
 
-func redactText(text string, everyCode, everyLink bool) string {
+// redactMail returns a subject and body that are safe to show a model. A
+// subject about a code or reset covers the whole body, which may never
+// repeat the phrase. Links go even if the owner lets the model read codes.
+func redactMail(subject, body string, keepCodes bool) (string, string) {
+	body = invisible.Replace(body)
+	code := aboutCode(subject, body)
+	link := linkPhrase.MatchString(subject)
+	safeSubject, _ := redactText(subject, false, false, keepCodes)
+	safeBody, _ := redactText(body, code, code || link, keepCodes)
+	return safeSubject, safeBody
+}
+
+// redactText also returns the codes it removed, in their order by shape.
+func redactText(text string, everyCode, everyLink, keepCodes bool) (string, []string) {
 	phrases := linkPhrase.FindAllStringIndex(text, -1)
 	codes := codePhrase.FindAllStringIndex(text, -1)
 	replace := func(re *regexp.Regexp, with string, remove func(start int, match string) bool) {
@@ -93,6 +103,10 @@ func redactText(text string, everyCode, everyLink bool) string {
 	replace(mailLink, linkRemoved, func(at int, s string) bool {
 		return everyLink || secretLink.MatchString(s) || near(phrases, at, 120, 300) || near(codes, at, 120, 300)
 	})
+	if keepCodes {
+		return text, nil
+	}
+	var removed []string
 	for _, re := range []*regexp.Regexp{digitCode, groupedCode, mixedCode} {
 		marks := codePhrase.FindAllStringIndex(text, -1)
 		links := mailLink.FindAllStringIndex(text, -1)
@@ -114,8 +128,12 @@ func redactText(text string, everyCode, everyLink bool) string {
 			}
 		}
 		replace(re, codeRemoved, func(at int, s string) bool {
-			return codeLike(s) && !near(links, at, 0, 0) && (everyCode || near(marks, at, 80, 200) || near(shared, at, 80, 120))
+			if !codeLike(s) || near(links, at, 0, 0) || !everyCode && !near(marks, at, 80, 200) && !near(shared, at, 80, 120) {
+				return false
+			}
+			removed = append(removed, s)
+			return true
 		})
 	}
-	return text
+	return text, removed
 }

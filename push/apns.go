@@ -109,6 +109,8 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 			title, text = "Reminder", "Open chat for details."
 		case "urgent":
 			title, text = "Urgent update", "Open chat to review a time-sensitive event."
+		case "code":
+			title, text = "Login code arrived", "Open chat to see it."
 		case "update":
 			title, text = "New update", "Open chat for details."
 		default:

@@ -24,6 +24,8 @@ type GmailItem struct {
 	Thread  string `json:"thread"`
 	From    string `json:"from"`
 	Subject string `json:"subject"`
+	// Code is for the owner alone. It never reaches a model or an event.
+	Code string `json:"code,omitempty"`
 }
 type GmailPage struct {
 	Cursor   GmailCursor `json:"cursor"`

@@ -324,6 +324,11 @@ func (c *Console) serve(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(422)
 				return
 			}
+		case "login_codes":
+			if command.Target != "" || command.Rev < 1 || !slices.Contains([]string{"hide", "notify", "show"}, command.Status) {
+				w.WriteHeader(422)
+				return
+			}
 		case "undo_adaptation":
 			if command.Target == "" || command.Rev != 0 {
 				w.WriteHeader(422)

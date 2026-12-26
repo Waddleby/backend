@@ -27,7 +27,7 @@ func TestMailSecretsStayInGateway(t *testing.T) {
 		{"magic link", "Hello", "Click the button to sign in to Example:\nhttps://example.org/a/9f8e7d6c", "9f8e7d6c"},
 		{"German link", "Hallo", "Passwort zurücksetzen: https://example.org/a/9f8e7d6c", "9f8e7d6c"},
 	} {
-		subject, body := redactMail(tc.subject, tc.body)
+		subject, body := redactMail(tc.subject, tc.body, false)
 		if out := subject + "\n" + body; strings.Contains(out, tc.secret) || !strings.Contains(out, "removed]") {
 			t.Errorf("%s: %q", tc.name, out)
 		}
@@ -41,8 +41,15 @@ func TestMailSecretsStayInGateway(t *testing.T) {
 		{"Parcel ready", "Your parcel 991234567890 is ready."},
 		{"Security review on Friday", "Slides: https://docs.example.org/d/8812 for the 14:00 meeting."},
 	} {
-		if subject, body := redactMail(tc[0], tc[1]); subject != tc[0] || body != tc[1] {
+		if subject, body := redactMail(tc[0], tc[1], false); subject != tc[0] || body != tc[1] {
 			t.Errorf("changed ordinary mail: %q %q", subject, body)
 		}
+	}
+}
+
+func TestOwnerKeepsCodesButNotLinks(t *testing.T) {
+	subject, body := redactMail("Your login code is 482913", "Use 482913 or open https://example.org/a/9f8e7d6c", true)
+	if subject != "Your login code is 482913" || body != "Use 482913 or open [link removed]" {
+		t.Fatal(subject, body)
 	}
 }

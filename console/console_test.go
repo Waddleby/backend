@@ -146,6 +146,8 @@ func TestSettingsCommands(t *testing.T) {
 		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "quiet", Start: "23:00", End: "07:00"}}, 204},
 		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "classify", Area: "work", Alert: "reply"}}, 422},
 		{chat.WorkChange{Action: "set_attention", Rev: 1}, 422},
+		{chat.WorkChange{Action: "login_codes", Rev: 1, Status: "notify"}, 204},
+		{chat.WorkChange{Action: "login_codes", Rev: 1, Status: "forward"}, 422},
 		{chat.WorkChange{Action: "edit_delivery", Target: "rule", Rev: 2, Status: "sunday"}, 204},
 		{chat.WorkChange{Action: "edit_delivery", Target: "rule", Status: "sunday"}, 422},
 		{chat.WorkChange{Action: "approve", Target: "request", Rev: 1}, 422},

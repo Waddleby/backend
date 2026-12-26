@@ -55,10 +55,12 @@ func signInAlert(text string) (sender, what string) {
 
 // Reuse the owner's setting on every check. An owner's own instruction or
 // expected mail keeps its usual review.
-const signInMails = `SELECT e.id::text,e.body FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
- WHERE e.state='queued' AND e.triage='pending' AND NOT e.critical AND e.resource_id LIKE 'mail:%' AND e.watch_id IS NULL
- AND p.choice IN ('','helpful') AND ` + matchingRule + `='' AND NOT ` + watchedEntity + ` AND NOT EXISTS(SELECT FROM chat_commitments c WHERE ` + matchingCommitment + `)
+const signInMails = `SELECT e.id::text,e.body` + unclaimedMail + `
  ORDER BY e.received_at,e.id LIMIT 20`
+
+const unclaimedMail = ` FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
+ WHERE e.state='queued' AND e.triage='pending' AND NOT e.critical AND e.resource_id LIKE 'mail:%' AND e.watch_id IS NULL
+ AND p.choice IN ('','helpful') AND ` + matchingRule + `='' AND NOT ` + watchedEntity + ` AND NOT EXISTS(SELECT FROM chat_commitments c WHERE ` + matchingCommitment + `)`
 
 type signInMail struct{ id, sender, what string }
 
