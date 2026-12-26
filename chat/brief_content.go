@@ -136,12 +136,19 @@ func postBrief(ctx context.Context, tx pgx.Tx, topic, period string, b *MessageB
 	return publishBrief(ctx, tx, mid, period, b)
 }
 
+func calendarTitle(tomorrow bool) string {
+	if tomorrow {
+		return "Tomorrow’s calendar"
+	}
+	return "On your calendar"
+}
+
 // Sections keep the owner's order. Dated entries use the requested window,
 // while tasks and decisions always reflect the moment of delivery.
 func (b *MessageBrief) agenda(plan []briefItem, sections []string, tomorrow bool) {
-	day, calendar := "Today", "On your calendar"
+	day, calendar := "Today", calendarTitle(tomorrow)
 	if tomorrow {
-		day, calendar = "Tomorrow", "Tomorrow’s calendar"
+		day = "Tomorrow"
 	}
 	for _, section := range sections {
 		for _, item := range plan {

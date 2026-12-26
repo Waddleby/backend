@@ -285,6 +285,55 @@ func TestDailyBriefDatabase(t *testing.T) {
 		}
 	}
 
+	// An unread calendar must not look like a free day. It never sends a
+	// brief by itself, and a fresh one needs no notice.
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const notice = "I couldn’t read your Home calendar, so events may be missing here."
+	exec("UPDATE connector_accounts SET display_label='Home' WHERE id='google'")
+	for _, tc := range []struct{ stale, due, brief, notice bool }{{true, false, false, false}, {true, true, true, true}, {false, true, true, false}} {
+		morning = morning.AddDate(0, 0, 14)
+		exec("UPDATE connector_accounts SET seen_at=now(),read_at=CASE WHEN $1 THEN now()-interval '1 hour' ELSE now() END WHERE id='google'", tc.stale)
+		if tc.due {
+			exec(`INSERT INTO chat_commitments(id,topic_id,origin,title,waiting_on,due_at)
+ SELECT $1,m.topic_id,b.message_id,$3,'other',$2 FROM chat_briefs b JOIN messages m ON m.id=b.message_id LIMIT 1`, newID(), morning.Add(time.Hour), "Check the lease "+morning.Format(time.DateOnly))
+		}
+		if err := store.morningBrief(ctx, morning); err != nil {
+			t.Fatal(err)
+		}
+		var text string
+		if err := db.QueryRow(ctx, "SELECT coalesce(max(m.body),'') FROM chat_briefs b JOIN messages m ON m.id=b.message_id WHERE b.content->>'day'=$1", morning.Format(time.DateOnly)).Scan(&text); err != nil {
+			t.Fatal(err)
+		}
+		if (text != "") != tc.brief || strings.Contains(text, notice) != tc.notice {
+			t.Fatalf("%+v: %q", tc, text)
+		}
+	}
+	exec("UPDATE connector_accounts SET seen_at=now(),read_at=now()-interval '1 hour' WHERE id='google'")
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		plan := BriefPlan{Sections: []string{"calendar", "deadlines"}, Window: "tomorrow"}
+		b := newBrief("Tomorrow", morning)
+		b.note("Tomorrow", "Pack for the trip")
+		if err := plan.noteGap(ctx, tx, b, true, morning); err != nil {
+			return err
+		}
+		if !strings.Contains(b.text(), "Tomorrow’s calendar\n• "+notice) {
+			t.Error("custom brief hides the gap", b.text())
+		}
+		b = newBrief("Deadlines", morning)
+		b.note("Today", "Send the form")
+		plan.Sections = []string{"deadlines"}
+		if err := plan.noteGap(ctx, tx, b, true, morning); err != nil || strings.Contains(b.text(), notice) {
+			t.Error("notice in a brief without a calendar", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestBriefReservesTimedSlots(t *testing.T) {
