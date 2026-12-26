@@ -427,10 +427,10 @@ func maps(ctx context.Context, r Request) (Result, error) {
 		return Result{}, e
 	}
 	out := r.result("openrouteservice.org · OpenStreetMap contributors")
-	credit := "openrouteservice / OSM"
+	credit, traffic := "openrouteservice / OSM", " without live traffic"
 	var route *agenttools.Route
 	if r.Apple != nil {
-		out.Source, credit = "Apple Maps", "Apple Maps"
+		out.Source, credit, traffic = "Apple Maps", "Apple Maps", ""
 		route, e = r.Apple.route(ctx, a, b, mode)
 	} else {
 		route, e = openRoute(ctx, a, b, mode, r.Secrets["apiKey"])
@@ -447,7 +447,7 @@ func maps(ctx context.Context, r Request) (Result, error) {
 	if r.Args["origin"] != "" || r.Args["destination"] != "" {
 		ends = " · " + route.From.Name + " to " + route.To.Name
 	}
-	out.Facts = append(out.Facts, Fact{"route:usual", fmt.Sprintf("%s%s · %s · about %d min without live traffic · %s", title, ends, distance, minutes, credit), fmt.Sprint(minutes / 5)})
+	out.Facts = append(out.Facts, Fact{"route:usual", fmt.Sprintf("%s%s · %s · about %d min%s · %s", title, ends, distance, minutes, traffic, credit), fmt.Sprint(minutes / 5)})
 	out.Card = &agenttools.Panel{Kind: "route", Title: "Route to " + route.To.Name, Route: route, Rows: []agenttools.PanelRow{{Label: route.From.Name + " to " + route.To.Name, Detail: fmt.Sprintf("%s, about %d min %s", distance, minutes, mode)}}}
 	return out, nil
 }
