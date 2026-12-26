@@ -54,8 +54,8 @@ var googleTools = map[string][]toolSpec{
 	"gmail": {
 		{"list_labels", "allow", "Find Gmail label IDs and names before labeling a message or a whole thread.", ""},
 		{"search_threads", "allow", "Find conversations with Gmail search syntax, e.g. in:inbox newer_than:2d. Returns thread IDs and latest sender, date and subject only. Use get_thread for text.", "query! pageSize pageToken"},
-		{"get_thread", "ask", "Read the conversation for a thread ID from search_threads. Omits drafts and attachments. HTML-only mail returns a snippet.", "threadId!"},
-		{"get_message", "ask", "Read one message by messageId, without other replies or attachments. For drafts use get_draft.", "messageId!"},
+		{"get_thread", "ask", "Read the conversation for a thread ID from search_threads. Omits drafts and attachments. HTML-only mail returns a snippet. Login codes and reset links are removed. To use one, the owner opens the message in Gmail.", "threadId!"},
+		{"get_message", "ask", "Read one message by messageId, without other replies or attachments. For drafts use get_draft. Login codes and reset links are removed. To use one, the owner opens the message in Gmail.", "messageId!"},
 		{"list_drafts", "ask", "List drafts, optionally filtered by Gmail query.", "query pageSize pageToken"},
 		{"get_draft", "ask", "Read one draft, excluding attachments.", "draftId!"},
 		{"list_filters", "ask", "List Gmail filters.", ""},

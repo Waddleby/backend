@@ -134,6 +134,61 @@ func TestPolledEventsDatabase(t *testing.T) {
 		}
 	})
 
+	t.Run("sign-in mail becomes a question", func(t *testing.T) {
+		type row struct{ Event, Message, Request, Detail, Body, State string }
+		ask := func(id string) row {
+			t.Helper()
+			now = now.Add(6 * time.Minute)
+			history++
+			messages = fmt.Sprintf(`[{"id":%q,"thread":%q,"from":"no-reply@example.org","subject":"New sign-in to your account https://evil.example"}]`, id, id)
+			poll()
+			wait(124 * time.Second)
+			var r row
+			if err := db.QueryRow(ctx, `SELECT e.id::text,m.id::text,r.id::text,r.proposal->>'detail',m.body,r.state FROM connector_events e JOIN messages m ON m.id=e.message_id JOIN chat_requests r ON r.message_id=m.id
+ WHERE e.resource_id='mail:'||$1`, id).Scan(&r.Event, &r.Message, &r.Request, &r.Detail, &r.Body, &r.State); err != nil {
+				t.Fatal("no question", err)
+			}
+			expect(r.Event, "delivered", "sign_in")
+			if r.Detail != "no-reply@example.org reported a new sign-in. Was this you?" || strings.Contains(r.Body, "evil") || !strings.Contains(r.Body, "mail.google.com") {
+				t.Fatal("question", r)
+			}
+			return r
+		}
+		var main string
+		if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
+			t.Fatal(err)
+		}
+		f := workspaceFixture{t, ctx, s, main}
+		answer := func(r row, choice string) (last string) {
+			t.Helper()
+			f.do(WorkChange{Action: "answer", Target: r.Request, Selections: []string{choice}}, nil)
+			if j, err := s.NextJob(ctx, false); err != nil || j != nil {
+				t.Fatal("answer started a model turn", j, err)
+			}
+			if err := db.QueryRow(ctx, "SELECT body FROM messages WHERE topic_id=$1 ORDER BY created_at DESC LIMIT 1", main).Scan(&last); err != nil {
+				t.Fatal(err)
+			}
+			return last
+		}
+		first, second := ask("18c2f0a9b7d3e415"), ask("18c2f0a9b7d3e416")
+		if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+			busy, err := conversationBusy(ctx, tx, main)
+			if busy {
+				t.Error("an open sign-in question holds other updates")
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if last := answer(first, "1"); last != second.Body {
+			t.Fatal("confirming a sign-in needs no reply", last)
+		}
+		if last := answer(second, "2"); !strings.Contains(last, "change your password") {
+			t.Fatal("missing advice", last)
+		}
+		messages = `[]`
+	})
+
 	t.Run("a moved meeting is compared with the watched train", func(t *testing.T) {
 		now = now.Add(20 * time.Minute)
 		start = start.Add(-2 * time.Hour)
@@ -202,6 +257,30 @@ func TestPolledEventsDatabase(t *testing.T) {
 		}
 		decide(j, decision{Decision: "notify", Summary: "The review moved."})
 		expect(j.id, "silent", "unverified")
+	})
+
+	t.Run("a sign-in during quiet hours waits for the morning", func(t *testing.T) {
+		minute := now.Hour()*60 + now.Minute()
+		s.schedule.start, s.schedule.end = (minute+1430)%1440, (minute+120)%1440
+		now = now.Add(35 * time.Minute) // The inbox is checked every 30 minutes at night.
+		history++
+		messages = `[{"id":"night","thread":"night","from":"no-reply@example.org","subject":"New login from Chrome"}]`
+		poll()
+		wait(124 * time.Second)
+		held := func() (n int) {
+			t.Helper()
+			if err := db.QueryRow(ctx, "SELECT count(*) FROM attention_waiting h JOIN connector_events e USING(message_id) WHERE e.resource_id='mail:night'").Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		if held() != 1 {
+			t.Fatal("question interrupted quiet hours")
+		}
+		s.schedule.start, s.schedule.end = 0, 0
+		if err := s.releaseQuestions(ctx, now); err != nil || held() != 0 {
+			t.Fatal("question never arrived", err)
+		}
 	})
 }
 

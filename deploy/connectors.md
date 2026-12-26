@@ -6,6 +6,10 @@ Start with [HTTPS through Caddy](web.md#https-with-caddy). Use the [Slack setup 
 
 Opt-in Google checks compare a bounded read with the last observation. Slack and Discord use outbound sockets for live events. Discord follows notification settings by default, with optional conversation filters and one-use approval for every send. GitHub, Linear and Notion can use [signed webhooks](web.md#optional-signed-webhooks). New observations enter the review queue and follow attention and delivery rules. A failed check or interrupted socket can leave gaps.
 
+**Sign-in mail.** The gateway removes login codes, password reset links and sign-in links from Gmail subjects and text before a model or a stored event sees them. It recognizes common English, German, French, Italian and Spanish wording. Booking, pickup and voucher codes stay. Open the message in Gmail to use a code. Unusual wording can still get through, and Slack, Discord and custom MCP servers are not filtered.
+
+A provider's notice about a new sign-in or changed password becomes a question in Main Chat, “Was this you?”, with no model review. It names the sender but never repeats the subject or links, since such mail is often faked. **Yes** ends it. **No** posts the steps for securing the account. Quiet hours hold the question until morning, work hours do not. A mute, delivery rule, watch or tracked commitment for that mail takes precedence. The check needs automatic Gmail checks to be on.
+
 ## Places and travel
 
 These built-in read adapters need no sidecar or inbound webhook. Allow outbound HTTPS from the gateway to the providers you use.

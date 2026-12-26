@@ -175,7 +175,7 @@ SELECT CASE
  WHEN EXISTS(SELECT FROM review WHERE outcome='running') THEN 'apps'
  WHEN EXISTS(SELECT FROM review WHERE outcome IS NULL AND due_at IS NOT NULL)
   AND NOT paused AND initiative<>'Quiet' AND NOT EXISTS(
-   SELECT FROM chat_requests q JOIN topics t ON t.id=q.topic_id WHERE t.is_chat AND q.state='pending' AND q.proposal->>'tool'='ask_feedback'
+   SELECT FROM chat_requests r JOIN topics t ON t.id=r.topic_id WHERE t.is_chat AND `+blockingQuestion+`
   ) THEN 'apps'
  WHEN EXISTS(SELECT FROM intro WHERE state='failed') OR EXISTS(SELECT FROM notes WHERE state='failed')
   OR EXISTS(SELECT FROM review WHERE outcome='failed') THEN 'incomplete'

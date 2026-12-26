@@ -235,8 +235,7 @@ func conversationBusy(ctx context.Context, tx pgx.Tx, topic string) (bool, error
 	err := tx.QueryRow(ctx, `SELECT EXISTS (
  SELECT FROM chat_entries ce JOIN messages m ON ce.message_id=m.id
  WHERE m.topic_id=$1 AND ce.state IN ('queued','running') AND m.author='owner')
- OR EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=$1 AND r.state='pending'
- AND r.proposal->>'tool'='ask_feedback' AND r.created_at>now()-interval '1 hour'
+ OR EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=$1 AND `+blockingQuestion+` AND r.created_at>now()-interval '1 hour'
  AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
  AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=r.id AND sn.resume_at>now()))`, topic).Scan(&busy)
 	return busy, err
