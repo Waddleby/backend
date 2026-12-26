@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
-	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
@@ -30,7 +29,7 @@ func workAccount(t *testing.T, c *Service, service, tool string, edit func(*poli
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := policy{Binding: target.binding(), Rev: "one", Automation: true, Poll: true, Tools: []rule{{Mode: "allow", Tool: mcpclient.Tool{Name: tool, Read: true}}}}
+	p := policy{Binding: target.binding(), Rev: "one", Automation: true, Poll: true, Tools: []rule{{Mode: "allow", Name: tool, Read: true}}}
 	if edit != nil {
 		edit(&p)
 	}
