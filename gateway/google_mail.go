@@ -60,16 +60,18 @@ type mailPart struct {
 	Parts []mailPart `json:"parts"`
 }
 
-func (p mailPart) text(depth int) string {
+func (p mailPart) text() string { return p.typed("text/plain", 0) }
+
+func (p mailPart) typed(kind string, depth int) string {
 	if depth > 12 || p.Filename != "" || p.Body.Attachment != "" {
 		return ""
 	}
-	if p.Type == "text/plain" {
+	if p.Type == kind {
 		b, _ := base64.RawURLEncoding.DecodeString(strings.TrimRight(p.Body.Data, "="))
 		return strings.ToValidUTF8(string(b), "")
 	}
 	for _, part := range p.Parts {
-		if s := part.text(depth + 1); s != "" {
+		if s := part.typed(kind, depth+1); s != "" {
 			return s
 		}
 	}
@@ -84,7 +86,7 @@ type apiMail struct {
 	Payload mailPart `json:"payload"`
 }
 
-func (m apiMail) envelope() map[string]string {
+func (m apiMail) envelope(keepCodes bool) map[string]string {
 	out := map[string]string{"messageId": m.ID, "threadId": m.Thread}
 	for _, h := range m.Payload.Headers {
 		switch k := strings.ToLower(h.Name); k {
@@ -93,7 +95,7 @@ func (m apiMail) envelope() map[string]string {
 		}
 	}
 	if subject, ok := out["subject"]; ok {
-		out["subject"], _ = redactMail(subject, "")
+		out["subject"], _ = redactMail(subject, "", keepCodes)
 	}
 	return out
 }
@@ -107,9 +109,9 @@ func (m apiMail) subject() string {
 	}
 	return ""
 }
-func (m apiMail) result() map[string]string {
-	out := m.envelope()
-	text := m.Payload.text(0)
+func (m apiMail) result(keepCodes bool) map[string]string {
+	out := m.envelope(keepCodes)
+	text := m.Payload.text()
 	if text == "" {
 		text = m.Snippet
 		out["format"] = "snippet"
@@ -118,7 +120,7 @@ func (m apiMail) result() map[string]string {
 	if len(text) > 12000 {
 		text = strings.ToValidUTF8(text[:12000], "")
 	}
-	_, text = redactMail(m.subject(), text)
+	_, text = redactMail(m.subject(), text, keepCodes)
 	if len(text) > 10000 {
 		text = strings.ToValidUTF8(text[:10000], "")
 		out["truncated"] = "true"
@@ -158,7 +160,7 @@ func (g googleReader) mailTool(ctx context.Context, name string, a googleArgs) (
 		messages := []map[string]string{}
 		for _, m := range thread.Messages {
 			if !slices.Contains(m.Labels, "DRAFT") {
-				messages = append(messages, m.result())
+				messages = append(messages, m.result(g.codes == codesShow))
 			}
 		}
 		return encode(map[string]any{"messages": messages})
@@ -178,7 +180,7 @@ func (g googleReader) mailTool(ctx context.Context, name string, a googleArgs) (
 		if name == "get_message" && slices.Contains(m.Labels, "DRAFT") {
 			return "", errDenied
 		}
-		return encode(m.result())
+		return encode(m.result(g.codes == codesShow))
 	case "send_message", "reply", "create_draft", "update_draft":
 		if !mailAddress(a.str("to")) || strings.ContainsAny(a.str("subject"), "\r\n") {
 			return "", errDenied
@@ -190,7 +192,7 @@ func (g googleReader) mailTool(ctx context.Context, name string, a googleArgs) (
 			if err := g.get(ctx, "messages/"+a.str("messageId"), url.Values{"format": {"metadata"}, "metadataHeaders": {"Message-ID"}}, &m); err != nil {
 				return "", err
 			}
-			ref := m.result()["message-id"]
+			ref := m.result(false)["message-id"]
 			if m.Thread != a.str("threadId") || !strings.HasPrefix(ref, "<") || !strings.HasSuffix(ref, ">") || strings.ContainsAny(ref, "\r\n ") {
 				return "", errDenied
 			}
@@ -293,7 +295,7 @@ func (g googleReader) searchThreads(ctx context.Context, list url.Values) (strin
 			}
 			for _, m := range slices.Backward(thread.Messages) {
 				if !slices.Contains(m.Labels, "DRAFT") && m.Thread == t.ID {
-					row := m.envelope()
+					row := m.envelope(g.codes == codesShow)
 					rows[i] = row
 					break
 				}

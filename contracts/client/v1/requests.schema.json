@@ -2374,6 +2374,20 @@
       },
       "description": "Delivery rule ID and revision."
     },
+    "DoLoginCodes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "rev", "status"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "login_codes"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1},
+        "status": {"type": "string", "enum": ["hide", "notify", "show"]}
+      },
+      "description": "What happens to login codes in mail. Uses the attention revision."
+    },
     "DoMarkMissed": {
       "type": "object",
       "additionalProperties": false,
@@ -2781,6 +2795,9 @@
         },
         {
           "$ref": "#/$defs/DoEditDelivery"
+        },
+        {
+          "$ref": "#/$defs/DoLoginCodes"
         },
         {
           "$ref": "#/$defs/DoMarkMissed"

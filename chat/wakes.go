@@ -159,11 +159,12 @@ type sentUpdate struct {
 }
 
 // Read only what was sent before now, so recovery rebuilds the same prompt.
+// A login code answers the owner's own sign-in, so it is no update.
 func (p SchedulePolicy) updatesToday(ctx context.Context, tx pgx.Tx, now time.Time) (*sentUpdates, error) {
 	local := now.In(p.zone)
 	start := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, p.zone)
 	rows, err := tx.Query(ctx, `WITH sent AS (
- SELECT min(e.notice_at) AS at,'app' AS kind,left(regexp_replace(m.body,'\s+',' ','g'),160) AS text FROM connector_events e JOIN messages m ON m.id=e.message_id WHERE e.notice_at>=$1 GROUP BY m.id,m.body
+ SELECT min(e.notice_at) AS at,'app' AS kind,left(regexp_replace(m.body,'\s+',' ','g'),160) AS text FROM connector_events e JOIN messages m ON m.id=e.message_id WHERE e.notice_at>=$1 AND coalesce(e.reason,'')<>'`+codeSource+`' GROUP BY m.id,m.body
  UNION ALL SELECT created_at,'connection','' FROM connection_notices WHERE message_id IS NOT NULL AND created_at>=$1
  UNION ALL SELECT created_at,'commitment','' FROM commitment_notices WHERE created_at>=$1
  UNION ALL SELECT published_at,'meeting','' FROM meeting_notices WHERE published_at>=$1

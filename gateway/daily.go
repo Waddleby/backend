@@ -138,7 +138,7 @@ func (c *Service) sbbReceipts(ctx context.Context, t target, p policy, id string
 		if err = g.get(ctx, "messages/"+m.ID, url.Values{"format": {"full"}, "fields": {"id,labelIds,payload(mimeType,headers,body,parts)"}}, &msg); err != nil {
 			return nil, err
 		}
-		a, e := mail.ParseAddress(msg.envelope()["from"])
+		a, e := mail.ParseAddress(msg.envelope(false)["from"])
 		if e != nil || msg.ID != m.ID || slices.Contains(msg.Labels, "DRAFT") || slices.Contains(msg.Labels, "TRASH") || slices.Contains(msg.Labels, "SPAM") {
 			continue
 		}
@@ -146,7 +146,7 @@ func (c *Service) sbbReceipts(ctx context.Context, t target, p policy, id string
 		if domain != "sbb.ch" && !strings.HasSuffix(domain, ".sbb.ch") {
 			continue
 		}
-		tickets = append(tickets, daily.ParseTickets(msg.Payload.text(0))...)
+		tickets = append(tickets, daily.ParseTickets(msg.Payload.text())...)
 	}
 	if !g.current() {
 		return nil, errDenied

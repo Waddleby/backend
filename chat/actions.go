@@ -403,6 +403,8 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 		return c.restoreDocument(ctx, tx)
 	case "edit_delivery":
 		return c.editRule(ctx, tx)
+	case "login_codes":
+		return c.chooseCodes(ctx, tx)
 	case "mark_missed", "clear_missed":
 		return c.markMiss(ctx, tx)
 	case "rate_update", "rate_research":

@@ -30,6 +30,8 @@ var (
 type googleReader struct {
 	ifMatch string
 	token   string
+	// The owner's choice for login codes in mail.
+	codes   string
 	current func() bool
 }
 
@@ -185,6 +187,8 @@ func (g googleReader) metadata(ctx context.Context, id string) (turn.GmailItem, 
 		ID      string   `json:"id"`
 		Thread  string   `json:"threadId"`
 		Labels  []string `json:"labelIds"`
+		At      string   `json:"internalDate"`
+		Snippet string   `json:"snippet"`
 		Payload struct {
 			Headers []struct {
 				Name  string `json:"name"`
@@ -192,7 +196,12 @@ func (g googleReader) metadata(ctx context.Context, id string) (turn.GmailItem, 
 			} `json:"headers"`
 		} `json:"payload"`
 	}
-	err := g.get(ctx, "messages/"+id, url.Values{"format": {"metadata"}, "metadataHeaders": {"From", "Subject"}, "fields": {"id,threadId,labelIds,payload(headers(name,value))"}}, &row)
+	params := url.Values{"format": {"metadata"}, "metadataHeaders": {"From", "Subject"}, "fields": {"id,threadId,labelIds,payload(headers(name,value))"}}
+	if g.codes == codesNotify {
+		params["metadataHeaders"] = []string{"From", "Subject", "List-Id"}
+		params.Set("fields", "id,threadId,labelIds,internalDate,snippet,payload(headers(name,value))")
+	}
+	err := g.get(ctx, "messages/"+id, params, &row)
 	if errors.Is(err, errGmailMissing) {
 		return item, nil
 	}
@@ -206,6 +215,7 @@ func (g googleReader) metadata(ctx context.Context, id string) (turn.GmailItem, 
 		return item, nil
 	}
 	item.ID, item.Thread = id, row.Thread
+	subject, list := "", false
 	for _, h := range row.Payload.Headers {
 		switch strings.ToLower(h.Name) {
 		case "from":
@@ -215,8 +225,14 @@ func (g googleReader) metadata(ctx context.Context, id string) (turn.GmailItem, 
 				item.From = gmailText(h.Value)
 			}
 		case "subject":
-			item.Subject, _ = redactMail(gmailText(h.Value), "")
+			subject = gmailText(h.Value)
+			item.Subject, _ = redactMail(subject, "", g.codes == codesShow)
+		case "list-id":
+			list = true
 		}
+	}
+	if g.codes == codesNotify && !list {
+		item.Code = g.freshCode(ctx, id, subject, row.Snippet, row.At)
 	}
 	if item.Subject == "" {
 		item.Subject = "(no subject)"

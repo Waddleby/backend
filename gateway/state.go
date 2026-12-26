@@ -23,6 +23,7 @@ type Persistence interface {
 	meetQueue
 	changeQueue
 	leadQueue
+	codeSetting
 	ReplacePeople(context.Context, []integration.PersonAlias) error
 	ContinueReviews(context.Context, string, string, []integration.ToolApproval) (bool, error)
 }
@@ -103,6 +104,9 @@ type requestLead struct {
 func (w Worker) NoteRequest(ctx context.Context, account string, lead turn.RequestLead) error {
 	return w.update(ctx, "asked", requestLead{account, lead})
 }
+func (w Worker) LoginCodes(ctx context.Context) (string, error) {
+	return request[string](ctx, w, "codes", nil)
+}
 func (w Worker) WithdrawReports(ctx context.Context, id string) error {
 	return w.update(ctx, "withdraw", id)
 }
@@ -167,6 +171,8 @@ func StateHandler(s Persistence) bus.Handler {
 			return reply(result, e)
 		case "hints":
 			return reply(s.AccountSuggestions(ctx))
+		case "codes":
+			return reply(s.LoginCodes(ctx))
 		case "restore":
 			return reply(s.LoadReviews(ctx))
 		case "clear":

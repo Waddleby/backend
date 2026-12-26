@@ -81,7 +81,7 @@ func TestAPNs(t *testing.T) {
 	if got := c.Send(t.Context(), Alert{ReviewID: "request", Kind: "tool", Token: "review", ChatID: "chat", TopicID: "topic", Expires: time.Now().Add(time.Minute)}); got != Sent {
 		t.Fatal("missing tool alert")
 	}
-	for _, kind := range []string{"brief", "meeting", "evening", "question", "update", "research", "reminder", "urgent"} {
+	for _, kind := range []string{"brief", "meeting", "evening", "question", "update", "research", "reminder", "urgent", "code"} {
 		if got := c.Send(t.Context(), Alert{Kind: kind, Token: "message", MessageID: "request", ChatID: "chat", TopicID: "topic"}); got != Sent {
 			t.Errorf("%s delivery failed: %v", kind, got)
 		}

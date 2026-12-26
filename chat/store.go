@@ -63,6 +63,7 @@ type Message struct {
 	MemoriesSuggested int                      `json:"memoriesSuggested,omitzero"`
 	Brief             *MessageBrief            `json:"brief,omitempty"`
 	Panel             *agenttools.Panel        `json:"panel,omitempty"`
+	LoginCode         *LoginCode               `json:"loginCode,omitempty"`
 	Quote             *Quote                   `json:"quote,omitempty"`
 	SteeredInto       string                   `json:"steeredInto,omitempty"`
 	Destinations      map[string]MessageAnchor `json:"destinations,omitempty"`
@@ -87,6 +88,13 @@ type Message struct {
 	CreatedAt         time.Time                `json:"createdAt"`
 	ReplyTo           *string                  `json:"replyTo,omitempty"`
 	State             *string                  `json:"state,omitempty"`
+}
+
+// LoginCode is gone after a few minutes. A client hides it then as well and
+// keeps it out of anything it stores.
+type LoginCode struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 // ProtocolMode is the fixed v1 handshake value used by existing clients
@@ -209,7 +217,8 @@ const messageBase = `SELECT ` + callProjection + `,e.memories_saved,e.memories_s
         JOIN chat_entries se ON se.message_id=src.id
         WHERE l.destination_id=m.id AND l.topic_id=m.topic_id AND orig.is_chat AND src.erased_at IS NULL
         ORDER BY se.seq LIMIT 1),
-       ` + hasSources + `,` + quoteInfo + `, (SELECT panel FROM chat_panels WHERE message_id=m.id), (SELECT content FROM chat_briefs WHERE message_id=m.id)
+       ` + hasSources + `,` + quoteInfo + `, (SELECT panel FROM chat_panels WHERE message_id=m.id), (SELECT content FROM chat_briefs WHERE message_id=m.id),
+       (SELECT jsonb_build_object('code',code,'expiresAt',date_trunc('second',expires_at)) FROM login_codes WHERE message_id=m.id AND expires_at>now())
        FROM chat_entries e JOIN messages m ON m.id=e.message_id
        JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
        AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id) AND NOT EXISTS (SELECT FROM chat_requests WHERE legacy_turn_id=m.id)`
@@ -218,7 +227,7 @@ const readMessages = messageBase + " AND m.topic_id=$1"
 
 func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
-	err := row.Scan(&m.Call, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief)
+	err := row.Scan(&m.Call, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
 	return m, err
 }

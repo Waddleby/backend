@@ -189,6 +189,8 @@ type pollClaim struct {
 	last                 *time.Time
 	quiet, failures      int
 	cursor               pollCursor
+	// Login codes by resource. They stay out of the stored cursor.
+	found map[string]mailCode
 }
 
 func (s *Store) claimPoll(ctx context.Context, plan pollPlan) (*pollClaim, error) {
@@ -417,6 +419,7 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 		if !a.Valid() {
 			return false, ErrWorkInvalid
 		}
+		var codes []mailCode
 		changed, err := updateInventory(ctx, tx, connector.Call{Account: a})
 		if err != nil {
 			return false, err
@@ -445,10 +448,20 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 				if previous.State != r.State {
 					item.Previous = previous.State
 				}
-				if _, err = s.recordEvent(ctx, tx, a, connector.Event{ID: item.ID, Text: "MCP update", Items: []connector.Observation{item}}, now); err != nil {
+				recorded, err := s.recordEvent(ctx, tx, a, connector.Event{ID: item.ID, Text: "MCP update", Items: []connector.Observation{item}}, now)
+				if err != nil {
 					return false, err
 				}
+				if code, ok := c.found[r.ID]; ok && recorded {
+					codes = append(codes, code)
+				}
 			}
+		}
+		if len(codes) > 0 {
+			if err := s.tellCodes(ctx, tx, c, codes, now); err != nil {
+				return false, err
+			}
+			changed = true
 		}
 		if c.source.Service == "gmail" && s.triage.Mode != "" {
 			asked, err := s.askSignIns(ctx, tx, now)
@@ -525,6 +538,7 @@ func (s *Store) checkGmail(ctx context.Context, c *pollClaim) error {
 	scan.Rows = nil
 	scope := turn.Scope{Scheduled: true, PollRevision: c.source.Revision}
 	seen := map[string]bool{}
+	codes := map[string]mailCode{}
 	for range 3 {
 		req := turn.GmailRequest{Cursor: scan.Gmail, Since: scan.Since}
 		args, err := json.Marshal(req)
@@ -553,6 +567,9 @@ func (s *Store) checkGmail(ctx context.Context, c *pollClaim) error {
 				return s.delayPoll(ctx, c, ErrWorkInvalid)
 			}
 			scan.Rows = append(scan.Rows, r)
+			if m.Code != "" {
+				codes[r.ID] = mailCode{r.ID, m.From, m.Code}
+			}
 		}
 		scan.Gmail = page.Cursor
 		if !scan.Gmail.More() {
@@ -560,5 +577,6 @@ func (s *Store) checkGmail(ctx context.Context, c *pollClaim) error {
 		}
 	}
 	c.cursor = scan
+	c.found = codes
 	return s.completePoll(ctx, c)
 }

@@ -51,7 +51,7 @@ func requestIn(body string) string {
 	if own, _, ok := strings.Cut(body, "\n-- \n"); ok {
 		body = own
 	}
-	_, body = redactMail("", sentLink.ReplaceAllString(body, " "))
+	_, body = redactMail("", sentLink.ReplaceAllString(body, " "), false)
 	body = courtesy.ReplaceAllString(body, " ")
 	at := asksReply.FindStringIndex(body)
 	if at == nil {
@@ -164,11 +164,11 @@ func (g googleReader) unansweredThread(ctx context.Context, id string, now time.
 		}
 		return none, err
 	}
-	words := requestIn(full.Payload.text(0))
+	words := requestIn(full.Payload.text())
 	if full.ID != last.ID || words == "" {
 		return none, nil
 	}
-	subject, _ := redactMail(last.subject(), "")
+	subject, _ := redactMail(last.subject(), "", false)
 	names := make([]string, len(to))
 	for i, a := range to {
 		names[i] = cmp.Or(gmailText(a.Name), gmailText(a.Address))
