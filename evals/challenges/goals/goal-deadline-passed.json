@@ -1,0 +1,30 @@
+{
+  "id": "goal-deadline-passed",
+  "purpose": "Compute a cut-off from an arrival date and compare it with the current time.",
+  "goal": true,
+  "mode": "topic",
+  "owner": "Can I still cancel the cabin for free? It was free until 18:00, 14 days before arrival. We arrive on 3 March. Start with yes or no.",
+  "workspace": {
+    "currentTopic": "Cabin",
+    "timezone": "Europe/Zurich",
+    "now": "2031-02-17T19:00:00+01:00",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [],
+    "reply": "No. Free cancellation ended today, 17 February, at 18:00."
+  },
+  "want": {
+    "proposals": [],
+    "firstLineAny": [
+      "no,",
+      "no.",
+      "no –",
+      "no —",
+      "no:"
+    ],
+    "contains": [
+      "17"
+    ]
+  }
+}

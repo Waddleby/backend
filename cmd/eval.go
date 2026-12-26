@@ -52,5 +52,6 @@ func evalCmd() *cobra.Command {
 	f.IntVar(&run.Repeat, "repeat", 1, "Trials per case")
 	f.StringVar(&run.Baseline, "baseline", "", "Compare against a prior JSON report of the same mode")
 	f.BoolVar(&run.JSON, "json", false, "Write a machine-readable report")
+	c.AddCommand(evalDraftCmd())
 	return c
 }

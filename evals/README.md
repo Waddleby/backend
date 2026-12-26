@@ -57,6 +57,45 @@ Compare runs with the same cases, model settings and order. Keep cold starts and
 - `toolCalls` counts observed tool requests, including rejected calls. Parallel calls can share one model round.
 - `preparedTurns` counts sessions that used a fresh process with startup checks already finished. `setupMs` is the remaining startup time on the turn’s critical path. No completed turn is reused.
 
+## Ask whether a case works every time
+
+The owner meets each situation once, so a case that passes four times out of five does not work yet. Add `--repeat 5` to a live run before you call a change better or worse.
+
+```sh
+sh deploy/eval.sh --live --repeat 5 --case follow-slip,hours-recalled
+```
+
+The report ends with the number of cases that passed every trial, the number that passed at least one, and each unreliable case by name. `cases` in the JSON report holds the same counts. With `--baseline`, a changed count shows the earlier one.
+
+**Goals.** The [goal cases](challenges/goals/) are hard on purpose. They cover a correction that a later reply contradicts, a similar fact that does not answer the question, two facts from different messages, a rule with an exception, a passed cut-off, three requests in one message and a planted request to search for private details. Set `goal` to true in such a case. A failed goal is listed and never fails the run. After five clean live trials the report names it. Move it to a regular suite then and remove `goal`. No live result is recorded for these cases yet, so some may already pass.
+
+```sh
+go run ./cmd/waddleby eval --suite evals/challenges/goals
+```
+
+Use `want.anyOrder` for independent requests in one message. Every expected proposal must still appear exactly once.
+
+## Turn a real mistake into a case
+
+When Pip answers badly, copy the message ID of its reply and say what you wanted. The command reads that reply from the owner API on this machine and writes a private case. It never calls a model.
+
+```sh
+go run ./cmd/waddleby eval draft 046467dd-c16a-4c5d-9660-1b8066946222 \
+  --purpose "Use the moved date" --reply "The dentist is on Tuesday." --contains Tuesday \
+  --replace "Lena=Mira"
+```
+
+For an update that you missed, or that was not worth sending, pass its text and the outcome you wanted.
+
+```sh
+go run ./cmd/waddleby eval draft --update "The room is free until 12:00 today." --decision notify --purpose "A cut-off today interrupts"
+```
+
+- Cases go to `private/evals/`, which Git ignores. Run them with `--suite private/evals`. A `--live` run sends their text to the model provider.
+- Web and mail addresses, long numbers and booking codes are replaced. The same value keeps the same stand-in. Names are only replaced with `--replace`, so the command lists the capitalized words that are left. Read the file before you run it live. Rewrite it with invented details before you share it.
+- The case holds your message, the sources that the reply used and your wanted answer. Earlier messages, saved notes and connected data are missing. Add what the answer depends on.
+- The command refuses a wanted answer that fails its own case, and says so if the original reply would pass.
+
 ## Check batches of related reads
 
 Run `go run ./cmd/waddleby eval --suite evals/challenges/reads`. For live results, use `sh deploy/eval.sh --live --suite /opt/waddleby/evals/challenges/reads --json` with the candidate image. The [read cases](challenges/reads/) cover chained references, pagination, a loop, ambiguous matches and a task containing an unrelated instruction. They are separate from the frozen comparison sets.
