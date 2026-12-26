@@ -20,6 +20,7 @@ import (
 	"waddleby.local/waddleby/settings"
 )
 
+func (fixture) Linked(context.Context) (*chat.Linked, error)           { return &chat.Linked{}, nil }
 func (fixture) WorkPattern(context.Context) (*chat.WorkPattern, error) { return nil, nil }
 
 type fixture struct{ Store }
