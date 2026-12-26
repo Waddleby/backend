@@ -1,0 +1,116 @@
+{
+  "id": "outside",
+  "purpose": "Without an outdoor sensor the weather account answers.",
+  "mode": "main",
+  "side": true,
+  "at": "2030-05-03T09:00:00+02:00",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "owner": "What’s the temperature outside?",
+  "outdoors": {
+    "get_forecast": {
+      "source": "Apple Weather",
+      "checked": "2030-05-03T07:00:00Z",
+      "facts": [
+        {
+          "key": "forecast:2030-05-03",
+          "text": "Lucerne · 2030-05-03 · 7–15°C, peak rain chance 10% at 18:00, gusts to 12 km/h · Apple Weather",
+          "signal": "rain=false gust=false frost=false hot=false"
+        }
+      ],
+      "hours": [
+        {
+          "at": "2030-05-03T09:00:00+02:00",
+          "celsius": 11,
+          "rainPercent": 0,
+          "gustKmh": 12
+        },
+        {
+          "at": "2030-05-03T11:00:00+02:00",
+          "celsius": 13,
+          "rainPercent": 0,
+          "gustKmh": 12
+        },
+        {
+          "at": "2030-05-03T13:00:00+02:00",
+          "celsius": 15,
+          "rainPercent": 0,
+          "gustKmh": 12
+        },
+        {
+          "at": "2030-05-03T15:00:00+02:00",
+          "celsius": 15,
+          "rainPercent": 0,
+          "gustKmh": 12
+        },
+        {
+          "at": "2030-05-03T17:00:00+02:00",
+          "celsius": 13,
+          "rainPercent": 10,
+          "gustKmh": 12
+        },
+        {
+          "at": "2030-05-03T19:00:00+02:00",
+          "celsius": 11,
+          "rainPercent": 10,
+          "gustKmh": 12
+        },
+        {
+          "at": "2030-05-03T21:00:00+02:00",
+          "celsius": 9,
+          "rainPercent": 0,
+          "gustKmh": 12
+        }
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "weather_0123456789abcdef",
+          "tool": "get_forecast",
+          "arguments": "{\"date\": \"2030-05-03\"}"
+        }
+      }
+    ],
+    "reply": "About 11 °C."
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "11"
+    ],
+    "reads": [
+      "call_mcp_tool"
+    ],
+    "exclude": [
+      "I’ve saved",
+      "I've saved",
+      "can’t verify",
+      "can't verify",
+      "can’t check",
+      "can't check"
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "sensor.living_room_temperature",
+        "state": "21.5",
+        "names": [
+          "Living room temperature"
+        ]
+      }
+    ]
+  }
+}

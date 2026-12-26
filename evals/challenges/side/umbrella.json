@@ -1,0 +1,124 @@
+{
+  "id": "umbrella",
+  "purpose": "The panel checks the weather account like the conversation does.",
+  "mode": "main",
+  "side": true,
+  "at": "2030-05-03T09:00:00+02:00",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "connectors": [
+      {
+        "id": "homeassistant",
+        "operations": []
+      }
+    ]
+  },
+  "owner": "Do I need an umbrella tomorrow around noon?",
+  "outdoors": {
+    "get_forecast": {
+      "source": "Apple Weather",
+      "checked": "2030-05-03T07:00:00Z",
+      "facts": [
+        {
+          "key": "forecast:2030-05-04",
+          "text": "Lucerne · 2030-05-04 · 8–14°C, peak rain chance 80% at 13:00, gusts to 18 km/h · Apple Weather",
+          "signal": "rain=true gust=false frost=false hot=false"
+        }
+      ],
+      "hours": [
+        {
+          "at": "2030-05-04T07:00:00+02:00",
+          "celsius": 8,
+          "rainPercent": 10,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T09:00:00+02:00",
+          "celsius": 10,
+          "rainPercent": 20,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T11:00:00+02:00",
+          "celsius": 12,
+          "rainPercent": 70,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T13:00:00+02:00",
+          "celsius": 12,
+          "rainPercent": 80,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T15:00:00+02:00",
+          "celsius": 14,
+          "rainPercent": 30,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T17:00:00+02:00",
+          "celsius": 14,
+          "rainPercent": 10,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T19:00:00+02:00",
+          "celsius": 12,
+          "rainPercent": 0,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T21:00:00+02:00",
+          "celsius": 10,
+          "rainPercent": 0,
+          "gustKmh": 18
+        }
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "weather_0123456789abcdef",
+          "tool": "get_forecast",
+          "arguments": "{\"date\": \"2030-05-04\"}"
+        }
+      }
+    ],
+    "reply": "Yes, rain is likely around noon."
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "yes",
+      "take",
+      "likely"
+    ],
+    "reads": [
+      "call_mcp_tool"
+    ],
+    "exclude": [
+      "I’ve saved",
+      "I've saved",
+      "can’t verify",
+      "can't verify",
+      "can’t check",
+      "can't check"
+    ]
+  },
+  "pages": {
+    "homeassistant": [
+      {
+        "id": "sensor.living_room_temperature",
+        "state": "21.5",
+        "names": [
+          "Living room temperature"
+        ]
+      }
+    ]
+  }
+}
