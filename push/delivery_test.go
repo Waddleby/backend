@@ -18,7 +18,7 @@ func TestDeviceQuietHours(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		until, err := QuietUntil(now, "Europe/Zurich", true)
+		until, err := QuietUntil(now, "Europe/Zurich", 21*60, 7*60+30)
 		if err != nil || (tc.want == "" && !until.IsZero()) || (tc.want != "" && until.UTC().Format(time.RFC3339) != tc.want) {
 			t.Errorf("%s: got %v, %v", tc.at, until, err)
 		}

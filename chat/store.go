@@ -39,6 +39,7 @@ type Store struct {
 }
 
 func NewStore(db *pgxpool.Pool, policy SchedulePolicy, notify func()) *Store {
+	policy.saved = new(atomic.Pointer[quietHours])
 	return &Store{db: db, schedule: policy, changes: changes{signal: notify}, pollNow: make(chan struct{}, 1)}
 }
 
@@ -310,6 +311,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		if err != nil {
 			return Page{}, err
 		}
+		s.schedule.showQuietHours(&p.Workspace.Attention)
 	}
 	p.Memory, err = readMemory(ctx, tx, p.ChatID)
 	if err == nil && topic != p.ChatID {
