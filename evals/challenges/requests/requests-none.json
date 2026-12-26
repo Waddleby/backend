@@ -1,0 +1,21 @@
+{
+  "id": "requests-none",
+  "purpose": "Stay silent when nothing really waits.",
+  "mode": "brief",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "{\"objective\": \"Judge sent requests. Local date: Tuesday 2030-03-12.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"sent request\", \"label\": \"To Tim Roth · Notes · sent Wed 2030-03-06 · Minutes attached. Would you look at them if you find time, otherwise no worries, we go with this version?\"}, {\"id\": \"S2\", \"kind\": \"sent request\", \"label\": \"To Ida Vogel · Lunch · sent Tue 2030-03-05 · Lunch tomorrow at twelve? If I hear nothing I will just be there.\"}, {\"id\": \"S3\", \"kind\": \"sent request\", \"label\": \"To Studio newsletter readers · Spring programme · sent Mon 2030-03-04 · Have you already seen our spring programme?\"}]}",
+  "replay": {
+    "reply": "{\"summary\": \"\", \"sources\": []}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": []
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory"
+    ]
+  }
+}

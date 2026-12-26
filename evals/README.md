@@ -100,6 +100,8 @@ The [35-workflow roadmap](challenges/proactive/README.md) adds 24 community idea
 
 The [attention cases](challenges/attention/) check interruptions without a daily quota. Run `go run ./cmd/waddleby eval --suite evals/challenges/attention`. Each of the six pairs shows Pip what it already sent that day. One side can wait or repeats an earlier update. The other has a cutoff, a blocked decision or a preventable loss that must still get through, whatever the count.
 
+The [request cases](challenges/requests/) separate mail that needs an answer from courtesy, settled plans and planted instructions. Run `go run ./cmd/waddleby eval --suite evals/challenges/requests`.
+
 The [home cases](challenges/home/) cover a question about the past and one about now, an allowed and a refused device action, and a device the owner did not share. Run `go run ./cmd/waddleby eval --suite evals/challenges/home`.
 
 ## Follow connected events over several days

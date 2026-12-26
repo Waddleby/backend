@@ -33,7 +33,7 @@ type privateJob struct {
 }
 
 func (p *privateJob) scope() *turn.MemoryScope {
-	if p.classifiesDay() || p.ranking() || strings.HasPrefix(p.key, "conflict:") || p.onboarding() || p.memoryReview() || p.version == "call-summary" || p.version == "call-picture" {
+	if p.classifiesDay() || p.judgesRequests() || p.ranking() || strings.HasPrefix(p.key, "conflict:") || p.onboarding() || p.memoryReview() || p.version == "call-summary" || p.version == "call-picture" {
 		return nil
 	}
 	if p.section != "" {
@@ -225,6 +225,11 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 	}
 	if p.classifiesDay() {
 		if err := p.resolveDay(ctx, tx, s.schedule.now().In(s.schedule.zone)); err != nil {
+			return nil, err
+		}
+	}
+	if p.judgesRequests() {
+		if err := p.resolveRequests(ctx, tx, s.schedule.now().In(s.schedule.zone)); err != nil {
 			return nil, err
 		}
 	}
@@ -492,6 +497,10 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 					state = "done"
 					result, e = p.finishDay(ctx, batch, s.schedule.now().In(s.schedule.zone), a.Final)
 					return e
+				}
+				if p.judgesRequests() {
+					state = "done"
+					return p.finishRequests(ctx, batch, s.schedule.now().In(s.schedule.zone), a.Final)
 				}
 				state, result, e = j.briefResult(a.Final)
 			}

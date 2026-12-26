@@ -1,0 +1,23 @@
+{
+  "id": "requests-german",
+  "purpose": "The same judgement works in another language.",
+  "mode": "brief",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "{\"objective\": \"Judge sent requests. Local date: Tuesday 2030-03-12.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"sent request\", \"label\": \"To Lea Moser · Vertrag Atelier · sent Tue 2030-03-05 · Kannst du mir den unterschriebenen Vertrag bis Ende Woche zurückschicken? Ohne ihn kann ich die Schlüssel nicht abholen.\"}, {\"id\": \"S2\", \"kind\": \"sent request\", \"label\": \"To Lea Moser · Danke · sent Tue 2030-03-05 · War ein super Abend, oder?\"}]}",
+  "replay": {
+    "reply": "{\"summary\": \"\", \"sources\": [\"S1\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": [
+        "S1"
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory"
+    ]
+  }
+}
