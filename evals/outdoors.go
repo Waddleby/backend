@@ -4,9 +4,9 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"slices"
+	"strings"
 
 	"waddleby.local/waddleby/agenttools"
-	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -16,20 +16,21 @@ type fictionalOutdoors map[string]jsontext.Value
 
 func (f fictionalOutdoors) invoke(q turn.ToolQuery) (string, error) {
 	encode := func(v any) (string, error) { data, err := json.Marshal(v); return string(data), err }
-	routes := map[string]string{"weather_0123456789abcdef": "weather", "maps_0123456789abcdef": "maps"}
+	services := map[string][]agenttools.ReadTool{"weather": agenttools.WeatherTools, "maps": agenttools.MapTools}
 	if q.Action == "list_mcp_tools" {
 		var accounts []turn.ToolAccount
-		for _, id := range []string{"weather_0123456789abcdef", "maps_0123456789abcdef"} {
-			a := turn.ToolAccount{ID: id, Name: "Home", Service: routes[id]}
-			for _, tool := range daily.Adapters[a.Service].Tools {
+		for _, service := range []string{"weather", "maps"} {
+			a := turn.ToolAccount{ID: service + "_0123456789abcdef", Name: "Home", Service: service}
+			for _, tool := range services[service] {
 				a.Read = append(a.Read, tool.Name)
 			}
 			accounts = append(accounts, a)
 		}
 		return encode(accounts)
 	}
-	tools := daily.Adapters[routes[q.Account]].Tools
-	i := slices.IndexFunc(tools, func(t daily.Tool) bool { return t.Name == q.Tool })
+	service, _ := strings.CutSuffix(q.Account, "_0123456789abcdef")
+	tools := services[service]
+	i := slices.IndexFunc(tools, func(t agenttools.ReadTool) bool { return t.Name == q.Tool })
 	if i < 0 {
 		return "", turn.GatewayFailure("policy")
 	}
