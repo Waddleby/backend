@@ -198,6 +198,7 @@ type workerConfig struct {
 	Total          int             `mapstructure:"inference-max-concurrent"`
 	Pictures       int             `mapstructure:"call-pictures-gb"`
 	Reserved       int             `mapstructure:"interactive-reserved"`
+	Research       int             `mapstructure:"research-parallel"`
 	Fast           string          `mapstructure:"fast-model"`
 	Deep           string          `mapstructure:"deep-model"`
 }
@@ -206,6 +207,7 @@ func workerCmd() *cobra.Command {
 	c := service("worker", "Schedule work and own conversation leases", runWorker)
 	databaseFlags(c)
 	capacityFlag(c)
+	researchFlag(c)
 	f := c.Flags()
 	for _, id := range []string{"github", "linear", "notion", "homeassistant", "google"} {
 		f.Bool("connections."+id, false, "Monitor the enabled "+id+" connector")
@@ -229,6 +231,9 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if err := checkCapacity(cfg.Total); err != nil {
 		return err
 	}
+	if err := checkResearch(cfg.Research); err != nil {
+		return err
+	}
 	if cfg.Reserved < 0 || cfg.Reserved >= cfg.Total {
 		return startupError{hint: "--interactive-reserved must be nonnegative and fewer than the total slots"}
 	}
@@ -242,6 +247,7 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	defer closeServices()
 	store.SetPictureLimit(int64(cfg.Pictures) * 1e9)
 	store.Gateway = b.Gateway
+	store.SetResearchLanes(cfg.Research)
 	if err := store.ConfigureConnections(ctx, cfg.Connections); err != nil {
 		return err
 	}

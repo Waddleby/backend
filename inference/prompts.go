@@ -29,6 +29,15 @@ var monitorInstructions string
 //go:embed prompts/research.md
 var researchInstructions string
 
+//go:embed prompts/team-lead.md
+var teamLeadInstructions string
+
+//go:embed prompts/team-writer.md
+var teamWriterInstructions string
+
+//go:embed prompts/team-check.md
+var teamCheckInstructions string
+
 //go:embed prompts/fulfillment.md
 var fulfillmentInstructions string
 

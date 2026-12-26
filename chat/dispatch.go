@@ -26,9 +26,7 @@ const dueSchedule = ` FROM chat_schedules s JOIN topics t ON t.id=s.topic_id
  AND (s.kind='reminder')=$1 AND s.due_at <= $2 AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND (s.expires_at IS NULL OR (s.expires_at>$2 AND s.checks_left>0 AND (SELECT initiative='Proactive' FROM chat_automation)))
  AND ($1 OR NOT EXISTS (SELECT FROM chat_entries busy WHERE busy.conversation=s.topic_id AND busy.state IN ('running','queued')
- AND NOT (busy.independent_research AND s.kind='research'
-   AND NOT EXISTS(SELECT FROM task_plans WHERE schedule_id=s.id)
-   AND NOT EXISTS(SELECT FROM scenario_checks WHERE schedule_id=s.id))))
+ AND NOT busy.independent_research))
  AND NOT (SELECT paused FROM chat_automation)
  AND (NOT EXISTS(SELECT FROM record_followups WHERE schedule_id=s.id) OR (SELECT initiative<>'Quiet' FROM chat_automation))
  AND (NOT s.document_update OR (SELECT initiative<>'Quiet' FROM chat_automation))
@@ -211,8 +209,8 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 		// An owner who prefers research in the brief gets a single search
 		// using the original complete request. Decide once under the clock
 		// lock so recovery reuses the persisted reservation.
-		if len(parts) > 0 {
-			var single bool
+		var single bool
+		if kind == "research" {
 			if err := tx.QueryRow(ctx, `SELECT (SELECT learn FROM attention_settings) AND EXISTS(SELECT FROM research_signals WHERE topic_id=$1 AND prefer_brief)`, topic).Scan(&single); err != nil {
 				return err
 			}
@@ -233,8 +231,17 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 			next.parts = parts
 			changed = true
 		}
+		if independent && next.long() {
+			// A learned wish for short research also asks for one researcher.
+			if err := tx.QueryRow(ctx, "SELECT research_team AND NOT $1 FROM attention_settings", single).Scan(&next.team); err != nil {
+				return err
+			}
+		}
 		if err := next.scheduledHistory(ctx, tx, loc, detail, stopWhen); err != nil {
 			return err
+		}
+		if next.team {
+			return next.resumeTeam(ctx, tx, id)
 		}
 		return next.resumeParts(ctx, tx, id)
 	})

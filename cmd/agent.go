@@ -30,12 +30,14 @@ type agentConfig struct {
 	Models     inference.Profiles `mapstructure:"models"`
 	Connection connection         `mapstructure:",squash"`
 	Total      int                `mapstructure:"inference-max-concurrent"`
+	Research   int                `mapstructure:"research-parallel"`
 	Profile    string             `mapstructure:"pprof-addr"`
 }
 
 func agentCmd() *cobra.Command {
 	c := service("agent", "Handle inference requests from NATS", runAgent)
 	capacityFlag(c)
+	researchFlag(c)
 	modelFlags(c)
 
 	return c
@@ -68,6 +70,9 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 
 	}
 	if err := checkCapacity(cfg.Total); err != nil {
+		return err
+	}
+	if err := checkResearch(cfg.Research); err != nil {
 		return err
 	}
 	if err := cfg.Models.Validate(); err != nil {
@@ -103,7 +108,7 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 			defer standby.Close()
 		}
 		b.Metrics.Slots("capacity", cfg.Total)
-		return b.Serve(ctx, cfg.Total, agentRunner(cfg, standby, provider, b.Metrics), func() { subscribed.Store(true) })
+		return b.Serve(ctx, cfg.Total+cfg.Research, agentRunner(cfg, standby, provider, b.Metrics), func() { subscribed.Store(true) })
 	})
 }
 

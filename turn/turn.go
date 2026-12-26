@@ -143,7 +143,20 @@ func (p Phase) Valid() bool {
 	return false
 }
 
+// TeamPart is one job in a research team. The lead and the writer have no
+// tools. The checker opens public pages like a researcher.
+type TeamPart string
+
+const (
+	Lead   TeamPart = "lead"
+	Writer TeamPart = "writer"
+	Check  TeamPart = "check"
+)
+
 type Request struct {
+	// Long work has no time limit. Both sides watch each other instead.
+	Long bool     `json:"long,omitzero"`
+	Team TeamPart `json:"team,omitempty"`
 	// Side is a question beside a conversation. It offers reads and no actions.
 	Side   bool                            `json:"side,omitzero"`
 	Resume bool                            `json:"resume,omitzero"`
@@ -273,6 +286,9 @@ func traceField(key string) bool {
 	return len(key) == 7 && (strings.HasPrefix(key, "query ") || strings.HasPrefix(key, "match ")) && key[6] >= '1' && key[6] <= '8'
 }
 
+// Research can run for hours. This only refuses nonsense.
+const maxStepMS = 30 * 24 * 60 * 60 * 1000
+
 func (s Step) Valid() bool {
 	for _, fields := range []map[string]string{s.Input, s.Output} {
 		if len(fields) > 14 {
@@ -284,7 +300,7 @@ func (s Step) Valid() bool {
 			}
 		}
 	}
-	if s.StartMS < 0 || s.DurationMS < 0 || s.StartMS > 180000 || s.DurationMS > 180000 {
+	if s.StartMS < 0 || s.DurationMS < 0 || s.StartMS > maxStepMS || s.DurationMS > maxStepMS {
 		return false
 	}
 	switch s.Kind {
@@ -338,5 +354,13 @@ var ErrFailed = errors.New("agent returned an invalid or failed result")
 
 // ErrBusy means the request was definitely refused before execution.
 var ErrBusy = errors.New("agent admission refused")
+
+// Bound applies a time limit unless the request is long research.
+func (r Request) Bound(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	if r.Long {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, limit)
+}
 
 type Runner func(context.Context, Request, <-chan Update, func(string)) (Answer, error)

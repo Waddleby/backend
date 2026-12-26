@@ -58,6 +58,12 @@ func (l *lane) send(ctx context.Context, in obj, emit func(string) error) (respo
 		l.close()
 		return response{}, errors.New("WS send failed")
 	}
+	// Without a time limit nothing else would notice a dead connection.
+	if _, limited := ctx.Deadline(); !limited {
+		watch, stop := context.WithCancel(ctx)
+		defer stop()
+		go keepAlive(watch, l.sock, pingEvery, pongWithin)
+	}
 	var assembled assembler
 	for {
 		_, b, err := l.sock.Read(ctx)
@@ -72,6 +78,34 @@ func (l *lane) send(ctx context.Context, in obj, emit func(string) error) (respo
 		if done || err != nil {
 			r.firstOutput = assembled.firstOutput
 			return r, err
+		}
+	}
+}
+
+const (
+	pingEvery  = 30 * time.Second
+	pongWithin = 20 * time.Second
+)
+
+// keepAlive closes a connection whose peer stopped answering. The provider may
+// think for as long as it likes. The concurrent read receives each pong.
+func keepAlive(ctx context.Context, sock *websocket.Conn, every, within time.Duration) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		ping, stop := context.WithTimeout(ctx, within)
+		err := sock.Ping(ping)
+		stop()
+		if err != nil {
+			if ctx.Err() == nil {
+				_ = sock.CloseNow()
+			}
+			return
 		}
 	}
 }

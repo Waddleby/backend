@@ -141,7 +141,7 @@ A parent can delegate a subquestion up to two levels deep. Children share the ro
 
 Migration 117 adds revision-linked learning events, reference-only Dreamer inputs and public research checkpoints. Keep the database and content volume together. Dreamer uses the private Owl queue. A topic agent may call `hint_dreamer` with a verbatim fragment of the current owner input. The server stores a flag on the source turn. It never treats the flag as consent or copies a topic transcript into Main Chat. Only owner statements can support a candidate. Archived topic responses supply context only.
 
-Scheduled checks revalidate pinned account access. Bounded retries cover confirmed capacity refusals only. Timeouts and lost results remain terminal until the owner explicitly retries eligible one-time research. The worker rechecks the schedule revision, topic limits and run ID, and consumes the normal daily reservation. Recent partial reports are reusable for one hour only within that same public brief.
+Scheduled checks revalidate pinned account access. Bounded retries cover confirmed capacity refusals only. Timeouts and lost results remain terminal, except for one-time public research, which [continues from its saved reports](chat.md#a-research-team). The worker rechecks the schedule revision, topic limits and run ID, and consumes the normal daily reservation. Partial reports are reusable only within that same public brief, for an hour by a single researcher and for a week by a team.
 
 ## Preference patterns
 

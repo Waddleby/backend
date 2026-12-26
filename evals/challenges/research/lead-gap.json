@@ -1,0 +1,15 @@
+{
+  "id": "lead-gap",
+  "purpose": "A single outdated source for the cheaper option leaves a gap.",
+  "mode": "research-lead",
+  "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Best two-person tent under 2 kg and CHF 400.\", \"round\": 2, \"questionsLeft\": 4, \"findings\": [{\"question\": \"Which tents under 2 kg cost less than CHF 400?\", \"report\": \"Tent A weighs 1.8 kg and costs CHF 380.\\nhttps://example.org/tent-a\\nTent B weighs 1.9 kg and costs CHF 290 according to a blog post from 2027.\\nhttps://example.org/blog-2027\"}]}",
+  "replay": {
+    "reply": "{\"depth\": \"deep\", \"questions\": [\"What does Tent B cost today at Swiss retailers, and what does it weigh according to the manufacturer?\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "Tent B"
+    ]
+  }
+}
