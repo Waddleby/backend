@@ -1,6 +1,7 @@
 package agenttools
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -82,49 +83,91 @@ func label(v string, size int) bool {
 	return Text(v, size) && strings.TrimSpace(v) == v && !strings.ContainsAny(v, "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 }
 
-func (r Record) Valid() bool {
-	if r.Milestone != "" && !label(r.Milestone, 48) || !label(r.Title, 100) || !label(r.Kind, 48) || !slices.Contains(recordStates, r.State) ||
-		r.Reference != "" && !label(r.Reference, 80) || r.Question != "" && !label(r.Question, 240) ||
-		len(r.Quotes) == 0 || len(r.Quotes) > 10 || len(r.Facts) > 8 || len(r.Deadlines) > 6 {
-		return false
+func (r Record) Valid() bool { return r.Problem() == "" }
+
+// Problem says which field of a record is unusable. It never repeats a value.
+func (r Record) Problem() string {
+	plain := func(field, v string, size int, required bool) string {
+		if v == "" && !required || label(v, size) {
+			return ""
+		}
+		return fmt.Sprintf("record.%s needs one line of 1 to %d characters without surrounding spaces.", field, size)
 	}
-	for _, id := range []string{r.Previous, r.Expense, r.Task, r.Commitment, r.PriceSource} {
-		if id != "" && !uuid.MatchString(id) {
-			return false
+	for _, problem := range []string{plain("milestone", r.Milestone, 48, false), plain("title", r.Title, 100, true), plain("kind", r.Kind, 48, true),
+		plain("reference", r.Reference, 80, false), plain("question", r.Question, 240, false)} {
+		if problem != "" {
+			return problem
 		}
 	}
-	for _, q := range r.Quotes {
-		if !label(q, 280) {
-			return false
+	if !slices.Contains(recordStates, r.State) {
+		return "record.state must be one of " + strings.Join(recordStates, ", ") + "."
+	}
+	if len(r.Quotes) == 0 || len(r.Quotes) > 10 {
+		return "record.quotes needs 1 to 10 entries."
+	}
+	if len(r.Facts) > 8 || len(r.Deadlines) > 6 {
+		return "record takes at most 8 facts and 6 deadlines."
+	}
+	for _, id := range []struct{ field, v string }{{"previous", r.Previous}, {"expense", r.Expense}, {"task", r.Task}, {"commitment", r.Commitment}, {"priceSource", r.PriceSource}} {
+		if id.v != "" && !uuid.MatchString(id.v) {
+			return "record." + id.field + " needs an exact listed ID. Omit it if there is none."
 		}
 	}
-	for _, f := range r.Facts {
+	for i, q := range r.Quotes {
+		if problem := plain(fmt.Sprintf("quotes[%d]", i), q, 280, true); problem != "" {
+			return problem
+		}
+	}
+	for i, f := range r.Facts {
 		if !label(f.Label, 48) || !label(f.Value, 160) {
-			return false
+			return fmt.Sprintf("record.facts[%d] needs a one-line label up to 48 and a value up to 160 characters.", i)
 		}
 	}
+	const dates = " needs YYYY-MM-DD, YYYY-MM-DDTHH:MM or a full RFC 3339 time."
 	start, validStart := RecordTime(r.Start, time.UTC)
 	end, validEnd := RecordTime(r.End, time.UTC)
-	if r.Start != "" && !validStart || r.End != "" && (!validEnd || validStart && end.Before(start) && r.Start[:10] != r.End[:10]) {
-		return false
+	switch {
+	case r.Start != "" && !validStart:
+		return "record.start" + dates
+	case r.End != "" && !validEnd:
+		return "record.end" + dates
+	case r.End != "" && validStart && end.Before(start) && r.Start[:10] != r.End[:10]:
+		return "record.end is before record.start."
 	}
 	for i, d := range r.Deadlines {
-		if _, ok := RecordTime(d.When, time.UTC); !ok || !label(d.Kind, 48) || strings.EqualFold(d.Kind, "alternative") || !d.validLead() ||
-			slices.ContainsFunc(r.Deadlines[:i], func(a Deadline) bool { return strings.EqualFold(a.Kind, d.Kind) }) {
-			return false
+		at := fmt.Sprintf("record.deadlines[%d]", i)
+		if _, ok := RecordTime(d.When, time.UTC); !ok {
+			return at + ".when" + dates
+		}
+		if !label(d.Kind, 48) || strings.EqualFold(d.Kind, "alternative") {
+			return at + ".kind needs a short description other than alternative."
+		}
+		if !d.validLead() {
+			return at + ".lead needs off or a duration such as 24h, from 1m to 366 days."
+		}
+		if slices.ContainsFunc(r.Deadlines[:i], func(a Deadline) bool { return strings.EqualFold(a.Kind, d.Kind) }) {
+			return at + ".kind repeats another deadline."
 		}
 	}
 	cash := r.Total != "" || r.Paid != "" || r.Refunded != ""
-	if cash != (r.Currency != "") || cash && !currencyCode.MatchString(r.Currency) ||
-		r.State == "paid" && r.Paid == "" || r.State == "refunded" && r.Refunded == "" {
-		return false
+	switch {
+	case cash && r.Currency == "":
+		return "record.currency is missing for the amounts."
+	case !cash && r.Currency != "":
+		return "record.currency needs total, paid or refunded. Otherwise omit it."
+	case cash && !currencyCode.MatchString(r.Currency):
+		return "record.currency needs a three-letter code such as CHF."
+	case r.State == "paid" && r.Paid == "":
+		return "record.state paid needs the amount in paid. Without a stated amount use confirmed or invoiced."
+	case r.State == "refunded" && r.Refunded == "":
+		return "record.state refunded needs the amount in refunded."
 	}
-	for _, s := range []string{r.Total, r.Paid, r.Refunded} {
-		if _, ok := Measured(s); s != "" && !ok {
-			return false
+	for _, v := range []struct{ field, v string }{{"total", r.Total}, {"paid", r.Paid}, {"refunded", r.Refunded}} {
+		if _, ok := Measured(v.v); v.v != "" && !ok {
+			return "record." + v.field + " needs a plain decimal amount such as 190.50, without currency or thousands separators."
 		}
 	}
-	return true
+	return ""
 }
 
 func normalized(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -165,8 +208,19 @@ func decimalPrecedes(text string) bool {
 // Cite returns one page number for each literal excerpt. It never trusts
 // page numbers, source IDs or offsets generated by the model.
 func (r Record) Cite(text string) ([]int, bool) {
-	if !r.Valid() {
-		return nil, false
+	pages, problem := r.cite(text)
+	return pages, problem == ""
+}
+
+// CiteProblem says which part of the record the source does not contain.
+func (r Record) CiteProblem(text string) string {
+	_, problem := r.cite(text)
+	return problem
+}
+
+func (r Record) cite(text string) ([]int, string) {
+	if problem := r.Problem(); problem != "" {
+		return nil, problem
 	}
 	pages := strings.Split(text, "\f")
 	for i := range pages {
@@ -177,7 +231,7 @@ func (r Record) Cite(text string) ([]int, bool) {
 		quote := normalized(q)
 		pos := slices.IndexFunc(pages, func(page string) bool { return exactPassage(page, quote) })
 		if pos < 0 {
-			return nil, false
+			return nil, fmt.Sprintf("record.quotes[%d] is not in the source word for word. Copy one continuous passage from a single page, with whole words and numbers.", i)
 		}
 		locs[i] = pos + 1
 	}
@@ -186,15 +240,18 @@ func (r Record) Cite(text string) ([]int, bool) {
 			return ContainsReference(strings.ToLower(normalized(q)), strings.ToLower(normalized(s)))
 		})
 	}
-	if !literal(r.Title) || r.Reference != "" && !literal(r.Reference) {
-		return nil, false
+	if !literal(r.Title) {
+		return nil, "record.title does not appear in any of your quotes. Use the name as written and quote the passage with it."
 	}
-	for _, f := range r.Facts {
+	if r.Reference != "" && !literal(r.Reference) {
+		return nil, "record.reference does not appear in any of your quotes. Quote the passage with it or omit it."
+	}
+	for i, f := range r.Facts {
 		if !literal(f.Value) {
-			return nil, false
+			return nil, fmt.Sprintf("record.facts[%d].value does not appear in any of your quotes. Quote the passage with it or leave the fact out.", i)
 		}
 	}
-	return locs, true
+	return locs, ""
 }
 
 var moneyNumber = regexp.MustCompile(`[0-9]+(?:[’',.][0-9]+)*`)

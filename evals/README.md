@@ -96,6 +96,18 @@ go run ./cmd/waddleby eval draft --update "The room is free until 12:00 today." 
 - The case holds your message, the sources that the reply used and your wanted answer. Earlier messages, saved notes and connected data are missing. Add what the answer depends on.
 - The command refuses a wanted answer that fails its own case, and says so if the original reply would pass.
 
+## See whether a rule still matters
+
+Prompts collect rules for mistakes that a newer model may no longer make. Leave one out and compare.
+
+```sh
+go run ./cmd/waddleby eval --rules
+sh deploy/eval.sh --live --repeat 5 --json > evals/with.json
+sh deploy/eval.sh --live --repeat 5 --without interactive:12 --baseline /opt/waddleby/evals/with.json
+```
+
+Remove a rule from its [prompt](../inference/prompts/) only if no case becomes unreliable without it. Then record a new comparison before trying the next one, since two rules can cover for each other. A rule about consent, privacy or untrusted text stays even if no case needs it. `--without` changes this one process and never a running service. Rule numbers shift when a prompt changes.
+
 ## Check batches of related reads
 
 Run `go run ./cmd/waddleby eval --suite evals/challenges/reads`. For live results, use `sh deploy/eval.sh --live --suite /opt/waddleby/evals/challenges/reads --json` with the candidate image. The [read cases](challenges/reads/) cover chained references, pagination, a loop, ambiguous matches and a task containing an unrelated instruction. They are separate from the frozen comparison sets.
