@@ -446,4 +446,26 @@ func TestBriefSelectionDatabase(t *testing.T) {
 	if err := db.QueryRow(ctx, "SELECT state,reason,(SELECT count(*) FROM brief_items) FROM connector_events WHERE id=$1", ids["Office · Jonas and Lea compare two caterers"]).Scan(&state, &reason, &waiting); err != nil || state != "silent" || reason != "triage_noise" || waiting != 0 || strings.Contains(text, "caterers") {
 		t.Errorf("kept chatter: %s %s %d %v\n%s", state, reason, waiting, err, text)
 	}
+
+	// A question holds a routine update for a while, not until it is answered.
+	held := newID()
+	exec(`INSERT INTO connector_events(id,connector,account,remote_id,body,batch_id,resource_id,resource_version,observed_at,state,reason,historical)
+ VALUES($1::text::uuid,'slack_0123456789abcdef','mcp:work',$1::text,'',$1::text::uuid,'slack:C9','1',now(),'deferred','conversation_busy',true)`, held)
+	exec("INSERT INTO brief_items(source_id,kind,topic_id,body) SELECT $1,'event',id,'Office · The projector is back' FROM topics WHERE is_chat", held)
+	exec("INSERT INTO notice_decisions(source_id,kind,outcome,reason) VALUES($1,'event','deferred','conversation_busy')", held)
+	question := newID()
+	exec("INSERT INTO chat_requests(id,topic_id,message_id,proposal,target_rev) SELECT $1,topic_id,id,'{\"tool\":\"ask_feedback\",\"detail\":\"Which room?\"}',0 FROM messages WHERE author='assistant' LIMIT 1", question)
+	for _, want := range []string{"deferred", "delivered"} {
+		if want == "delivered" {
+			exec("UPDATE chat_requests SET state='cancelled',resolved_at=now() WHERE id=$1", question)
+			exec("INSERT INTO chat_requests(topic_id,message_id,proposal,target_rev,created_at) SELECT topic_id,message_id,proposal,0,now()-interval '61 minutes' FROM chat_requests WHERE id=$1", question)
+		}
+		if err := s.morningBrief(ctx, now); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow(ctx, "SELECT state FROM connector_events WHERE id=$1", held).Scan(&state); err != nil || state != want {
+			t.Fatalf("held update is %s, want %s: %v", state, want, err)
+		}
+		now = now.Add(6 * time.Minute)
+	}
 }

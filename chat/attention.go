@@ -228,14 +228,15 @@ func (j *Job) classifyNotification(ctx context.Context, tx pgx.Tx, c agenttools.
 
 // Only unsolicited, non-urgent suggestions wait. Explicit commitments,
 // questions with deadlines, connector approvals and manual requests retain
-// their own delivery path. Snoozed or hidden questions do not count.
+// their own delivery path. Snoozed or hidden questions do not count. After an
+// hour an unanswered question no longer means the owner is in the conversation.
 func conversationBusy(ctx context.Context, tx pgx.Tx, topic string) (bool, error) {
 	var busy bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (
  SELECT FROM chat_entries ce JOIN messages m ON ce.message_id=m.id
  WHERE m.topic_id=$1 AND ce.state IN ('queued','running') AND m.author='owner')
  OR EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=$1 AND r.state='pending'
- AND r.proposal->>'tool'='ask_feedback'
+ AND r.proposal->>'tool'='ask_feedback' AND r.created_at>now()-interval '1 hour'
  AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
  AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=r.id AND sn.resume_at>now()))`, topic).Scan(&busy)
 	return busy, err

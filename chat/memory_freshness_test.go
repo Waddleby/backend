@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -147,5 +148,37 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 	}
 	if read := say("And today?", nothing); strings.Join(read, "") != bern {
 		t.Fatal("recall after the end date", read)
+	}
+
+	// Confirming agrees with the note. Rewording it corrects the conversation.
+	const quiet = "I like quiet hotels."
+	hotel := newID()
+	save(MemoryChange{Action: "add", ID: hotel, Body: quiet, Category: "core", origin: "suggestion", sources: []string{}})
+	before = floor()
+	save(MemoryChange{Action: "edit", ID: hotel, Body: quiet})
+	if n := notes()[quiet]; n.Origin != "owner" || floor() != before {
+		t.Fatal("confirming a note dropped the conversation", n, floor(), before)
+	}
+	save(MemoryChange{Action: "edit", ID: hotel, Body: "I like lively hotels."})
+	if floor() == before {
+		t.Fatal("a corrected note kept the old conversation")
+	}
+
+	// A full notebook costs the note, never the answer or an older fact.
+	for i := len(notes()); i < maxNotes; i++ {
+		save(MemoryChange{Action: "add", ID: newID(), Body: fmt.Sprintf("Spare note %d.", i), Category: "general"})
+	}
+	const geneva = "I work from the Geneva office."
+	say("I moved to the Geneva office. Please remember that.", func(refs map[string]string) []agenttools.Proposal {
+		return []agenttools.Proposal{{Tool: "save_memory", Section: "work", Detail: geneva, Target: refs[bern]}, {Tool: "save_memory", Section: "core", Detail: "I like lively hotels."}}
+	})
+	all = notes()
+	if len(all) != maxNotes || all[geneva].Ref != "" || all[bern].Ref == "" || all[bern].Disputed {
+		t.Fatal("full notebook changed", len(all), all[geneva], all[bern])
+	}
+	rows := f.history("")
+	last2 := rows[len(rows)-2:]
+	if last2[0].Body != "Noted." || last2[0].MemoriesSaved != 0 || !strings.Contains(last2[1].Body, geneva) || strings.Contains(last2[1].Body, "lively") {
+		t.Fatal("missing reply or unsaved note", last2)
 	}
 }
