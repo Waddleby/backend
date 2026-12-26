@@ -588,7 +588,33 @@ func areaCalendar(ctx context.Context, tx pgx.Tx, from, until time.Time, area st
 	return calendarItems(appointments, from), nil
 }
 
+// areaAppointments returns the entries an agenda may show at the observed
+// time. An area outside its hours stays out.
 func areaAppointments(ctx context.Context, tx pgx.Tx, from, until, observed time.Time, area string) ([]appointment, error) {
+	appointments, err := calendarAppointments(ctx, tx, from, until, area)
+	if err != nil {
+		return nil, err
+	}
+	open := map[string]bool{"": true}
+	allowed := appointments[:0]
+	for _, event := range appointments {
+		if _, ok := open[event.area]; !ok {
+			var permitted bool
+			if err := tx.QueryRow(ctx, "SELECT attention_allowed($1,$2::text::timestamp,false)", event.area, wall(observed)).Scan(&permitted); err != nil {
+				return nil, err
+			}
+			open[event.area] = permitted
+		}
+		if open[event.area] {
+			allowed = append(allowed, event)
+		}
+	}
+	return allowed, nil
+}
+
+// calendarAppointments ignores when an area may interrupt. Use it to
+// understand the day, never to show an entry.
+func calendarAppointments(ctx context.Context, tx pgx.Tx, from, until time.Time, area string) ([]appointment, error) {
 	links, err := calendarLinks(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -599,7 +625,6 @@ func areaAppointments(ctx context.Context, tx pgx.Tx, from, until, observed time
 	}
 	defer rows.Close()
 	var appointments []appointment
-	var areas []string
 	for rows.Next() {
 		var id, raw, source, assigned, label string
 		var invite *connector.Meeting
@@ -621,31 +646,13 @@ func areaAppointments(ctx context.Context, tx pgx.Tx, from, until, observed time
 			event.title = event.title + " · " + label
 		}
 		event.invited = invite != nil && invite.Valid()
-		appointments = append(appointments, event)
+		event.area = assigned
 		if source == "google" {
-			assigned = calendarArea(links, id, event.title)
+			event.area = calendarArea(links, id, event.title)
 		}
-		areas = append(areas, assigned)
+		appointments = append(appointments, event)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	open := map[string]bool{"": true}
-	allowed := appointments[:0]
-	for i, event := range appointments {
-		name := areas[i]
-		if _, ok := open[name]; !ok {
-			var permitted bool
-			if err := tx.QueryRow(ctx, "SELECT attention_allowed($1,$2::text::timestamp,false)", name, wall(observed)).Scan(&permitted); err != nil {
-				return nil, err
-			}
-			open[name] = permitted
-		}
-		if open[name] {
-			allowed = append(allowed, event)
-		}
-	}
-	return allowed, nil
+	return appointments, rows.Err()
 }
 
 func calendarItems(events []appointment, from time.Time) []briefItem {
