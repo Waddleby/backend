@@ -40,7 +40,7 @@ func (item wakeItem) reference(key string) *evidenceRef {
 
 type appointment struct {
 	start, end            time.Time
-	title                 string
+	title, area           string
 	busy, allDay, invited bool
 }
 
