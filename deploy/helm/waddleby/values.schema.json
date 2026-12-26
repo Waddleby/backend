@@ -51,7 +51,7 @@
       "type":"object","additionalProperties":false,
       "properties":{
         "googleRedirectURI":{"type":"string"},"meetTopic":{"type":"string"},"meetSubscription":{"type":"string"},
-        "slackRedirectURI":{"type":"string"},"github":{"type":"boolean"},"linear":{"type":"boolean"},"notion":{"type":"boolean"},"homeassistant":{"type":"boolean"},
+        "slackRedirectURI":{"type":"string"},"github":{"type":"boolean"},"linear":{"type":"boolean"},"notion":{"type":"boolean"},"homeassistant":{"type":"boolean"},"discord":{"type":"boolean"},
         "apple":{"type":"object","additionalProperties":false,"properties":{"team":{"type":"string"},"keyID":{"type":"string"},"weatherService":{"type":"string"}}}
       }
     },

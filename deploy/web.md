@@ -106,6 +106,7 @@ WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 
 - **Generated installation.** Choose Discord under Tools and regenerate the complete bundle. The generated Compose file already includes the switch and volume. Keep the same Compose project name when updating.
 - **Source installation.** Include `discord` in the [app selection](#deploy-connectors). Follow [first install](#first-install) or, on an existing server, run `docker compose config --quiet` and `docker compose up -d --build --wait gateway`.
+- **Kubernetes.** Set `connectors.discord: true` with `network.gatewayHTTPS: true` in the Helm values.
 - **Verification.** Only `gateway` should have `WADDLEBY_CONNECTIONS_DISCORD=true` and mount `accounts_discord` at `/var/lib/waddleby/settings/discord`. Discord needs outbound HTTPS and WebSocket access. There’s no extra container, public callback, bot token or application ID. The switch makes Discord available in Settings. It does not sign in an account.
 - **Storage and removal.** Protect this volume and backups as credentials. They can contain full personal sessions. Sign out each profile before removing Discord from the list. Removing a mount does not erase the volume or invalidate a Discord session. Review active devices in Discord if access is in doubt.
 
