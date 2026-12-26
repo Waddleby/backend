@@ -136,6 +136,12 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 	if n := notes()[basel]; n.Expires == nil || !n.Expires.Equal(end) || n.Disputed || notes()[bern].Disputed {
 		t.Fatal("temporary fact", n, end)
 	}
+	const shorter = "I'm in the Basel office this week."
+	save(MemoryChange{Action: "edit", ID: notes()[basel].ID, Body: shorter})
+	if n := notes()[shorter]; n.Expires == nil || !n.Expires.Equal(end) {
+		t.Fatal("an edit made a temporary note permanent", n)
+	}
+	save(MemoryChange{Action: "edit", ID: notes()[shorter].ID, Body: basel})
 	before = floor()
 	if _, err := db.Exec(ctx, "UPDATE memory_records SET expires_at=now()-interval '1 second' WHERE ref=$1", notes()[basel].Ref); err != nil {
 		t.Fatal(err)

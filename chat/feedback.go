@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
 )
 
 // The owner chooses the preference. Resolve its scope from the stored event,
@@ -77,6 +79,27 @@ func (c WorkChange) feedback(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 	_, err = retireStale(ctx, tx)
+	return err
+}
+
+// The owner can also say which updates were worth it. Accept that only for an
+// update found or quoted in this turn that really reached them. A rating is a
+// hint, so one that no longer applies is dropped instead of failing the reply.
+func (j *Job) rateReceived(ctx context.Context, tx pgx.Tx, p agenttools.Proposal) error {
+	if !j.interactive || j.scheduled || j.callback != "" || j.file != nil || j.task != "" || currentOnly(j.owner) || !strings.Contains(j.owner, p.Detail) || p.Target != "reply" && (!j.main || j.attempt == "") {
+		return ErrWorkInvalid
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO delivery_feedback(event_id,connector,account,subject,rating,revision)
+      SELECT DISTINCT e.id,e.connector,e.account,w.subject,$6,(SELECT head+1 FROM sync_clock)
+      FROM owner_evidence x JOIN notice_decisions n ON x.source='notice/'||n.source_id AND n.kind='event'
+      JOIN connector_events e ON e.id=n.source_id JOIN wake_preferences w ON w.id=e.id
+      WHERE x.kind='alerts' AND x.topic_id=$1 AND x.seq<$2 AND w.subject<>''
+        AND (x.state='delivered' OR x.state='deferred' AND n.released_at IS NOT NULL)
+        AND (($3='reply' AND EXISTS(SELECT FROM chat_quotes q WHERE q.message_id=$4 AND q.quoted_id=x.message_id))
+          OR ($3<>'reply' AND EXISTS(SELECT FROM context_reads r WHERE r.ref::text=$3 AND r.source=x.source
+            AND r.signature=x.signature AND r.attempt=$5)))
+      ON CONFLICT(event_id) DO UPDATE SET rating=excluded.rating,rated_at=now(),revision=excluded.revision`,
+		j.topic, j.seq, p.Target, j.id, j.attempt, p.State)
 	return err
 }
 

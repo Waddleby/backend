@@ -255,7 +255,8 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	}
 	// Confirming or refiling a note says it was right. Only new wording, a
 	// different area or erasure means earlier exchanges can no longer be used.
-	cut := c.Action == "forget" || c.Action == "edit" && (m.Notes[index].Body != c.Body || m.Notes[index].Area != area)
+	// Accepting Pip's shorter wording of the same note is no correction.
+	cut := c.Action == "forget" || c.Action == "edit" && (m.Notes[index].Body != c.Body && m.Notes[index].Concise != c.Body || m.Notes[index].Area != area)
 	next := MemorySnapshot{Version: m.Version + 1, Notes: slices.Clone(m.Notes), floor: m.floor}
 	note := Note{Area: area, ID: c.ID, Body: c.Body, After: head}
 	switch c.Action {
@@ -301,6 +302,11 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 			}
 			if m.Notes[index].Body == c.Body {
 				savedBy = m.Notes[index].SavedBy
+			}
+			// New wording does not make a temporary note permanent. A note
+			// held for review expires for another reason and loses that date.
+			if old := m.Notes[index]; !old.Disputed || old.Origin == "suggestion" {
+				c.expires = old.Expires
 			}
 			if c.Category == "" {
 				c.Category = m.Notes[index].Category

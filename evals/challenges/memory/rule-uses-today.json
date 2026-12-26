@@ -1,0 +1,58 @@
+{
+  "id": "rule-uses-today",
+  "purpose": "A lasting rule may contain the word today.",
+  "mode": "main",
+  "at": "2030-01-02T18:00:00+01:00",
+  "owner": "Whenever I ask what's on today, start with the things that can't be moved.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-01-02T18:00:00+01:00"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "conventions",
+          "detail": "When I ask what's on today, start with the things that can't be moved."
+        }
+      }
+    ],
+    "reply": "I'll start with the things that can't be moved."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "at": null,
+        "detail": {
+          "contains": [
+            "today",
+            "moved"
+          ]
+        }
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "research_topic",
+      "start_worker"
+    ]
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ]
+}

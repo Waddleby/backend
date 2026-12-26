@@ -807,6 +807,11 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			j.attentionRev++
 			continue
+		case "rate_update":
+			if err := j.rateReceived(ctx, tx, p); err != nil {
+				return false, err
+			}
+			continue
 		case "set_topic_context":
 			id := p.Target
 			if id == "" {

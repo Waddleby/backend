@@ -167,6 +167,39 @@ func checkAttention(f workspaceFixture) {
 	}
 	stale.proposals = nil
 	f.complete(stale, "Please reply to the update.")
+	// The owner can rate an update that arrived in a brief. The receipt works
+	// in this turn only, and a stale one costs the rating, never the answer.
+	rating := func() (got string) {
+		t.Helper()
+		if err := s.db.QueryRow(ctx, "SELECT coalesce((SELECT rating FROM delivery_feedback WHERE event_id=$1),'')", late).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	const verdict = "That one was useful."
+	ref = ""
+	s.Process(ctx, f.send("", verdict), "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		hits, err := r.Lookup(turn.SnapshotQuery{Source: "context/alerts", Query: "included in a brief"})
+		if err != nil || len(hits.Hits) == 0 {
+			t.Fatal("missing brief evidence", err)
+		}
+		var proposals []agenttools.Proposal
+		for _, hit := range hits.Hits {
+			ref = hit.Ref
+			proposals = append(proposals, agenttools.Proposal{Tool: "rate_update", Target: hit.Ref, State: "helpful", Detail: verdict})
+		}
+		return turn.Answer{Final: "Good to know.", Proposals: proposals}, nil
+	}, nil)
+	if rating() != "helpful" {
+		t.Fatal("rating was not saved", rating())
+	}
+	s.Process(ctx, f.send("", verdict), "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{Final: "Noted without it.", Proposals: []agenttools.Proposal{{Tool: "rate_update", Target: ref, State: "dismissed", Detail: verdict}}}, nil
+	}, nil)
+	var answered bool
+	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM messages WHERE body='Noted without it.')").Scan(&answered); err != nil || !answered || rating() != "helpful" {
+		t.Fatal("a stale rating was applied or cost the answer", answered, rating(), err)
+	}
 	changeDay := func(mode string) {
 		text := "Treat today as " + mode
 		j := f.send("", text)

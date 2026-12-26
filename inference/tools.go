@@ -171,6 +171,8 @@ func (scope toolScope) allows(name string) bool {
 		return scope.Current != "Main Chat" && scope.Task == "" && scope.owner != ""
 	case "set_attention":
 		return (scope.Current == "Main Chat" || scope.ReplyContext["alert"] == "reply") && scope.owner != "" && scope.Task == "" && scope.callback == ""
+	case "rate_update":
+		return scope.allows("set_attention")
 	case "plan_task", "link_context", "set_topic_context":
 		return scope.Task == "" && scope.owner != ""
 	case "track_commitment", "resolve_commitment", "revise_commitment":
@@ -848,6 +850,13 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 				return s.toolResult(f, false, "Work hours are unconfirmed. Find the owner’s schedule or ask for it before setting this rule.")
 			}
 		}
+	case "rate_update":
+		if err != nil || !s.scope.allows(p.Tool) || !strings.Contains(s.scope.owner, p.Detail) {
+			return s.toolResult(f, false, "Quote the owner's words about one received update and choose helpful or dismissed.")
+		}
+		if p.Target == "reply" && s.scope.ReplyContext["alert"] != "reply" || p.Target != "reply" && !s.receivedRefs[p.Target] {
+			return s.toolResult(f, false, "Find the update with search_context kind alerts in this turn and use its ref. Skip it if several could be meant.")
+		}
 	case "save_memory":
 		if err != nil || !s.scope.allows(p.Tool) {
 			return s.toolResult(f, false, "Use an available memory section and a short fact.")
@@ -856,6 +865,12 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 			if _, ok := agenttools.NoteExpiry(p.At, s.localNow()); !ok || p.Scope == "global" {
 				return s.toolResult(f, false, "Use the last date this holds, within a year. Omit it for a lasting fact or a global preference.")
 			}
+		}
+		// Ask once. The wording can also belong to a lasting rule, such as
+		// "each morning, show me what is on today".
+		if p.At == "" && s.scope.Current == "Main Chat" && s.scope.Purpose != "profile_setup" && !s.askedShelfLife && agenttools.Momentary(p.Detail) {
+			s.askedShelfLife = true
+			return s.toolResult(f, false, "This note refers to a particular moment and has no end date. Will it still be true and clear months from now? Remove a remark about particular messages or updates, set at for something temporary, or leave the note out. If it is a lasting rule, send it again unchanged.")
 		}
 		if p.Target != "" && !s.openedHere[p.Target] {
 			return s.toolResult(f, false, "Find the outdated note in this conversation's notebook and open it with memory_read. Then pass its exact ref, or omit target.")

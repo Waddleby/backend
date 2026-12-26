@@ -94,6 +94,12 @@ func (s *session) retrieve(f frame, name string, raw []byte) error {
 			}
 			s.alertRefs[hit.Ref] = true
 		}
+		if hit.Kind == "alerts" && (hit.Status == "delivered" || hit.Status == "deferred") {
+			if s.receivedRefs == nil {
+				s.receivedRefs = map[string]bool{}
+			}
+			s.receivedRefs[hit.Ref] = true
+		}
 		if s.trace != nil && hit.Ref != "" {
 			s.trace.Evidence = append(s.trace.Evidence, hit.Ref)
 		}

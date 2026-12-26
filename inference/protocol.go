@@ -64,6 +64,8 @@ type session struct {
 	memory                          *turn.MemoryScope
 	opened                          map[string]bool
 	openedHere                      map[string]bool
+	askedShelfLife                  bool
+	receivedRefs                    map[string]bool
 	recall                          turn.Recall
 	home, google, worker, records   turn.Lookup
 	stage                           turn.ConnectorStage
