@@ -1,0 +1,23 @@
+{
+  "id": "requests-chat",
+  "purpose": "Short chat messages get the same judgement, and an afterthought counts.",
+  "mode": "brief",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "{\"objective\": \"Judge sent requests. Local date: Tuesday 2030-03-12.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"sent request\", \"label\": \"To Ivo · #kiln · sent Wed 2030-03-06 · Can you send me the key code for the store? I need it for Thursday's delivery next week.\"}, {\"id\": \"S2\", \"kind\": \"sent request\", \"label\": \"To Mara Keller · Direct message · sent Wed 2030-03-06 · Could you unlock the store? [later, also the owner: Never mind, found the key]\"}, {\"id\": \"S3\", \"kind\": \"sent request\", \"label\": \"To Noa · Direct message · sent Tue 2030-03-05 · Coffee later?\"}]}",
+  "replay": {
+    "reply": "{\"summary\": \"\", \"sources\": [\"S1\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": [
+        "S1"
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory"
+    ]
+  }
+}

@@ -177,6 +177,9 @@ func (c *Service) slackDelivery(ctx context.Context, frame slackEnvelope, now ti
 			if msg.Type == "message" && msg.Thread != "" {
 				c.slack.facts.set(t.fact("thread", msg.Channel+msg.Thread), connector.AudienceThread, time.Hour)
 			}
+			if err := c.noteSlackRequest(ctx, t, frame); err != nil {
+				return err
+			}
 			continue
 		}
 		for _, auth := range p.Authorizations {

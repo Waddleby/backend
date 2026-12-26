@@ -22,6 +22,7 @@ type Persistence interface {
 	reviewJournal
 	meetQueue
 	changeQueue
+	leadQueue
 	ReplacePeople(context.Context, []integration.PersonAlias) error
 	ContinueReviews(context.Context, string, string, []integration.ToolApproval) (bool, error)
 }
@@ -92,6 +93,15 @@ func (w Worker) Exchange(ctx context.Context, call connector.Call) (connector.Re
 }
 func (w Worker) Webhook(ctx context.Context, a connector.Account, delivery, kind, entity string, origin connector.Origin, at time.Time) error {
 	return w.update(ctx, "hook", hook{a, delivery, kind, entity, origin, at})
+}
+
+type requestLead struct {
+	Account string
+	Lead    turn.RequestLead
+}
+
+func (w Worker) NoteRequest(ctx context.Context, account string, lead turn.RequestLead) error {
+	return w.update(ctx, "asked", requestLead{account, lead})
 }
 func (w Worker) WithdrawReports(ctx context.Context, id string) error {
 	return w.update(ctx, "withdraw", id)
@@ -216,6 +226,12 @@ func StateHandler(s Persistence) bus.Handler {
 				return nil, errDenied
 			}
 			err = s.MeetReady(ctx, in.Account, in.Code, in.Start, in.End)
+		case "asked":
+			var in requestLead
+			if !decode(&in) {
+				return nil, errDenied
+			}
+			err = s.NoteRequest(ctx, in.Account, in.Lead)
 		case "changed":
 			var in sourceChange
 			if !decode(&in) {
