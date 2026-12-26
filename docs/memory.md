@@ -14,7 +14,7 @@ In Main Chat, send `/remember I prefer direct trains.` In a trip topic, send `/r
 
 The first four commands run locally when recognized. A direct save with no category goes into General. Corrections keep the existing category unless you choose another one in the editor. Use the pencil in **Memory** when exact wording is uncertain. A partial match can put several notes and their derivatives on hold. Confirm what should remain active. Owner changes do not wait for a model. A current-message-only turn still goes to the model and stays in chat. It omits prior exchanges, workspace data, memory and action tools. It stays out of later automatic history and reflection.
 
-After a successful save the reply shows the number of notes added and the number proposed for review. Select the count to see the linked notes and review suggestions. Only current notes with the original wording can appear. The counts stay with that reply when notes change later. Reads, rejected writes and duplicates add no counts.
+After a successful save the reply shows the number of notes added and the number proposed for review. Select the count to see the linked notes and review suggestions. Only current notes with the original wording can appear. The counts stay with that reply when notes change later. Reads, rejected writes and duplicates add no counts. If the notebook is full, the reply still arrives and a second message lists what was not saved.
 
 ## Routing a profile
 
@@ -91,7 +91,7 @@ The earlier design drew on [OpenGrokBot](https://github.com/nickylin/OpenGrokBot
 
 Each installation has a single owner. Devices with the owner token share the notebooks. Owner-facing API history can include complete notes for the requested books so you can edit them. Model access follows the narrower rules above. Each notebook currently permits 32 active notes, up to 1,024 UTF-8 bytes each and 8 KiB for the encoded list. PostgreSQL stores notebook membership, revisions, source links, grants and read receipts. Backups contain private data.
 
-Edits and erasure replace the reference, invalidate dependent memories and retire affected worker grants. A history cutoff excludes earlier exchanges from future conversation prompts. A change to global memory can affect all topics. Original chat messages, already delivered summaries, documents, provider data, previously submitted requests and backups have independent retention. Removing a note does not erase those copies. A held source ID prevents a late reflection from restoring it.
+Edits and erasure replace the reference, invalidate dependent memories and retire affected worker grants. A history cutoff excludes earlier exchanges from future conversation prompts. Confirming a note or changing only its category keeps them. A change to global memory can affect all topics. Original chat messages, already delivered summaries, documents, provider data, previously submitted requests and backups have independent retention. Removing a note does not erase those copies. A held source ID prevents a late reflection from restoring it.
 
 Connector investigation mode `sources` searches a bounded set of local snapshots. The separate `history` opt-in includes matching excerpts from up to 50 eligible Main Chat owner messages after the history boundary. Private turns, memory commands, calls, topics, historical messages saved without a reply and assistant messages are excluded. A short-lived connector observation is separate from owner memory.
 

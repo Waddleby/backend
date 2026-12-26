@@ -750,6 +750,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 	topicRevs, taskRevs := maps.Clone(j.targets), maps.Clone(j.taskTargets)
 	memoryRev := j.targets["memory"]
 	globalRev := j.targets["globalMemory"]
+	var unsaved []string
 	if len(j.proposals) > agenttools.Limit {
 		return false, ErrWorkInvalid
 	}
@@ -971,10 +972,16 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		}
 		if p.Tool == "save_memory" {
 			if p.Scope == "global" {
-				if err := j.saveGlobal(ctx, tx, messageID, p, globalRev); err != nil {
+				saved, full, err := saveNote(ctx, tx, func(tx pgx.Tx) error { return j.saveGlobal(ctx, tx, messageID, p, globalRev) })
+				if err != nil {
 					return false, err
 				}
-				globalRev++
+				if saved {
+					globalRev++
+				}
+				if full {
+					unsaved = append(unsaved, p.Detail)
+				}
 				continue
 			}
 			rev = memoryRev
@@ -1037,6 +1044,17 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 				}
 				request.memoryExpires = &end
 			}
+			saved, full, err := saveNote(ctx, tx, func(tx pgx.Tx) error { return applyInternal(ctx, tx, j.topic, id, request) })
+			if err != nil {
+				return false, err
+			}
+			if saved {
+				memoryRev++
+			}
+			if full {
+				unsaved = append(unsaved, p.Detail)
+			}
+			continue
 		}
 		if err := applyInternal(ctx, tx, j.topic, id, request); err != nil {
 			return false, err
@@ -1112,9 +1130,10 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			topicRevs[p.Target]++
 		case "update_task":
 			taskRevs[p.Target]++
-		case "save_memory":
-			memoryRev++
 		}
+	}
+	if err := reportUnsaved(ctx, tx, j.topic, unsaved); err != nil {
+		return false, err
 	}
 	topic := j.topic
 	var links []string

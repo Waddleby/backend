@@ -69,6 +69,29 @@ func recordMemoryReceipt(ctx context.Context, tx pgx.Tx, reply, book, note strin
 	return err
 }
 
+// A note that does not fit must not take the reply with it. The savepoint
+// also restores any older note this one was meant to replace.
+func saveNote(ctx context.Context, tx pgx.Tx, save func(pgx.Tx) error) (saved, full bool, err error) {
+	err = pgx.BeginFunc(ctx, tx, save)
+	switch {
+	case errors.Is(err, ErrMemoryFull):
+		return false, true, nil
+	case errors.Is(err, ErrMemoryDuplicate):
+		return false, false, nil
+	}
+	return err == nil, false, err
+}
+
+// Correct the reply's claim that a note was saved.
+func reportUnsaved(ctx context.Context, tx pgx.Tx, topic string, notes []string) error {
+	if len(notes) == 0 {
+		return nil
+	}
+	text := "Memory is full, so I didn’t save this:\n\n- " + strings.Join(notes, "\n- ") + "\n\nRemove a note in Memory, then ask me again."
+	_, err := appendMessage(ctx, tx, topic, newID(), text, nil, nil)
+	return err
+}
+
 type MemoryChange struct {
 	lesson      string
 	recalledAt  *time.Time
@@ -230,6 +253,9 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	if err := tx.QueryRow(ctx, "SELECT head FROM sync_clock WHERE singleton").Scan(&head); err != nil {
 		return err
 	}
+	// Confirming or refiling a note says it was right. Only new wording, a
+	// different area or erasure means earlier exchanges can no longer be used.
+	cut := c.Action == "forget" || c.Action == "edit" && (m.Notes[index].Body != c.Body || m.Notes[index].Area != area)
 	next := MemorySnapshot{Version: m.Version + 1, Notes: slices.Clone(m.Notes), floor: m.floor}
 	note := Note{Area: area, ID: c.ID, Body: c.Body, After: head}
 	switch c.Action {
@@ -240,9 +266,10 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 			return nil
 		}
 		next.Notes[index] = note
-		next.floor = head
 	case "forget":
 		next.Notes = slices.Delete(next.Notes, index, index+1)
+	}
+	if cut {
 		next.floor = head
 	}
 	values := make([]string, len(next.Notes))
@@ -257,7 +284,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		return ErrMemoryFull
 	}
 	if c.Action != "add" {
-		if err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head, true); err != nil {
+		if err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head, cut); err != nil {
 			return err
 		}
 	}
@@ -302,7 +329,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 			return err
 		}
 	}
-	if err := markMemoryChange(ctx, tx, c.ChatID, head, c.Action != "add"); err != nil {
+	if err := markMemoryChange(ctx, tx, c.ChatID, head, cut); err != nil {
 		return err
 	}
 	saved, err := readMemory(ctx, tx, c.ChatID)
