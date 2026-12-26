@@ -48,6 +48,7 @@ type session struct {
 	queries                         []string
 	steps                           []turn.Step
 	toolFailed                      bool
+	problem                         string
 	toolResponse                    string
 	webStarts                       map[string]time.Time
 	sites                           []string

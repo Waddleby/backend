@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 )
 
@@ -39,47 +38,89 @@ var clock = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
 var dayModes = []string{"work", "busy", "off", "travel", "vacation", "auto"}
 
-func (c AttentionEdit) Valid() bool {
-	if c.Mode == "today" {
-		return slices.Contains(dayModes, c.Area) && c.Account == "" && c.Person == "" && c.Alert == "" && c.Minutes == 0 && c.Digest == "" && c.Days == nil && c.Start == "" && c.End == ""
+func (c AttentionEdit) Valid() bool { return c.Problem() == "" }
+
+// The fields that each mode takes. A field of another mode is a mistake.
+var attentionFields = map[string][]string{
+	"today": {"area"}, "hours": {"days", "start", "end"}, "quiet": {"start", "end"},
+	"work": {"area", "digest"}, "work_briefs": {"area", "digest"}, "personal": {"area", "digest"}, "anytime": {"area"},
+	"classify": {"area", "alert"}, "priority": {"person"}, "normal": {"person"}, "meeting": {"minutes"},
+	"account": {"account", "area"}, "auto_account": {"account"}, "sign_in_now": {}, "sign_in_morning": {}, "sign_in_off": {},
+}
+
+// Problem says what keeps an edit from being complete, in words the model can
+// act on. It never repeats a value.
+func (c AttentionEdit) Problem() string {
+	fields, ok := attentionFields[c.Mode]
+	if !ok {
+		return "attention.mode is unknown."
 	}
-	if c.Account != "" || c.Mode == "account" || c.Mode == "auto_account" {
-		return Text(c.Account, 96) && (c.Mode == "account" && (c.Area == "" || AreaName(c.Area)) || c.Mode == "auto_account" && c.Area == "") && c.Person == "" && c.Minutes == 0 && c.Days == nil && c.Start == "" && c.End == "" && c.Digest == "" && c.Alert == ""
-	}
-	if c.Mode == "priority" || c.Mode == "normal" || c.Mode == "meeting" {
-		if c.Alert != "" || c.Start != "" || c.End != "" || c.Area != "" || c.Days != nil || c.Digest != "" {
-			return false
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{{"account", c.Account != ""}, {"minutes", c.Minutes != 0}, {"person", c.Person != ""}, {"alert", c.Alert != ""}, {"area", c.Area != ""},
+		{"digest", c.Digest != ""}, {"days", c.Days != nil}, {"start", c.Start != ""}, {"end", c.End != ""}} {
+		if f.set && !slices.Contains(fields, f.name) {
+			takes := "no other field"
+			if len(fields) > 0 {
+				takes = "only " + strings.Join(fields, ", ")
+			}
+			return "attention." + f.name + " does not belong to mode " + c.Mode + ", which takes " + takes + "."
 		}
-		if c.Mode == "meeting" {
-			return c.Person == "" && c.Minutes > 0 && c.Minutes <= 120
-		}
-		return c.Minutes == 0 && strings.TrimSpace(c.Person) == c.Person && len([]rune(c.Person)) >= 2 && Text(c.Person, 160) && !strings.ContainsAny(c.Person, "\r\n,")
-	}
-	if c.Minutes != 0 || c.Person != "" {
-		return false
-	}
-	if c.Mode == "classify" {
-		return AreaName(c.Area) && (c.Alert == "reply" || uuid.MatchString(c.Alert)) && c.Digest == "" && c.Days == nil && c.Start == "" && c.End == ""
-	}
-	if c.Alert != "" {
-		return false
-	}
-	if _, ok := c.SignIn(); ok {
-		return c.Area == "" && c.Digest == "" && c.Days == nil && c.Start == "" && c.End == ""
 	}
 	switch c.Mode {
+	case "today":
+		if !slices.Contains(dayModes, c.Area) {
+			return "For mode today, area must be one of " + strings.Join(dayModes, ", ") + "."
+		}
+	case "account", "auto_account":
+		if !Text(c.Account, 96) {
+			return "attention.account needs the exact account ID from list_mcp_tools."
+		}
+		if c.Area != "" && !AreaName(c.Area) {
+			return areaProblem
+		}
+	case "priority", "normal":
+		if strings.TrimSpace(c.Person) != c.Person || len([]rune(c.Person)) < 2 || !Text(c.Person, 160) || strings.ContainsAny(c.Person, "\r\n,") {
+			return "attention.person needs one name of at least two letters, without a comma."
+		}
+	case "meeting":
+		if c.Minutes < 1 || c.Minutes > 120 {
+			return "attention.minutes must be between 1 and 120."
+		}
+	case "classify":
+		if !AreaName(c.Area) {
+			return areaProblem
+		}
+		if c.Alert != "reply" && !uuid.MatchString(c.Alert) {
+			return "attention.alert must be reply or the ref of a delivered alert."
+		}
 	case "hours":
-		start, e := time.Parse("15:04", c.Start)
-		end, f := time.Parse("15:04", c.End)
-		return c.Area == "" && c.Digest == "" && e == nil && f == nil && start.Format("15:04") == c.Start && end.Format("15:04") == c.End && start.Before(end) && validSubset(c.Days, briefDays)
+		if !validSubset(c.Days, briefDays) {
+			return "attention.days needs every working day once, from " + strings.Join(briefDays, ", ") + "."
+		}
+		if !clock.MatchString(c.Start) || !clock.MatchString(c.End) {
+			return "attention.start and attention.end need times like 08:30."
+		}
+		if c.Start >= c.End {
+			return "attention.start must be before attention.end on the same day."
+		}
 	case "quiet":
-		// Quiet hours may cross midnight. Equal ends turn them off.
-		return c.Area == "" && c.Digest == "" && c.Days == nil && clock.MatchString(c.Start) && clock.MatchString(c.End)
+		if !clock.MatchString(c.Start) || !clock.MatchString(c.End) {
+			return "attention.start and attention.end need times like 22:30. They may cross midnight."
+		}
 	case "work", "work_briefs", "personal", "anytime":
-		return AreaName(c.Area) && (c.Digest == "" || c.Mode != "anytime" && Text(c.Digest, 80) && strings.TrimSpace(c.Digest) == c.Digest) && c.Start == "" && c.End == "" && c.Days == nil
+		if !AreaName(c.Area) {
+			return areaProblem
+		}
+		if c.Digest != "" && (!Text(c.Digest, 80) || strings.TrimSpace(c.Digest) != c.Digest) {
+			return "attention.digest needs the plain title of a digest."
+		}
 	}
-	return false
+	return ""
 }
+
+const areaProblem = "attention.area needs one lower-case area name such as work or personal."
 
 func attentionSchema() map[string]any {
 	hour := map[string]any{"type": "string", "pattern": clock.String()}

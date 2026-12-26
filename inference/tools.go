@@ -629,6 +629,13 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 		return s.decline(f)
 	}
 	p, err := agenttools.Parse(params.Tool, params.Args)
+	// Said first if the call is refused below. The general hint follows.
+	if err != nil {
+		s.problem = agenttools.Explain(params.Tool, params.Args)
+	} else if quotesOwner(params.Tool) && !strings.Contains(s.scope.owner, p.Detail) {
+		s.problem = "detail is not a continuous part of the latest owner message. Copy words from that message exactly, with the same spelling and punctuation. Put anything you know from elsewhere in the other fields."
+	}
+	defer func() { s.problem = "" }()
 	if p.TaskID != "" && p.Tool != "create_topic" && p.Tool != "monitor_topic" {
 		task, ok := s.scope.task(p.TaskID)
 		if !ok || task.Main || p.Target != "" && p.Target != task.Topic || s.scope.Current != "Main Chat" && task.Topic != s.scope.Current || task.Plan != nil && (!task.Plan.Ready || task.Plan.Mode != "manual") {
@@ -1082,7 +1089,7 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 		if s.file != nil {
 			text = s.file.Text
 		}
-		if _, ok := p.Record.Cite(text); !ok {
+		if s.problem = p.Record.CiteProblem(text); s.problem != "" {
 			return s.toolResult(f, false, "Use complete verbatim quotes from this source, one per page or passage. Include the exact title, reference and fact values. If there is no readable text, ask the owner.")
 		}
 	case "record_costs", "set_constraints", "compare_plan":
@@ -1239,7 +1246,19 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 	return s.toolResult(f, true, result)
 }
 
+// quotesOwner lists the tools whose detail must repeat the owner's own words.
+func quotesOwner(tool string) bool {
+	switch tool {
+	case "set_attention", "rate_update", "prioritize_today", "revise_commitment", "resolve_commitment", "hint_dreamer":
+		return true
+	}
+	return false
+}
+
 func (s *session) toolResult(f frame, success bool, result string, images ...[]byte) error {
+	if !success && s.problem != "" {
+		result = s.problem + " " + result
+	}
 	s.toolFailed = !success
 	s.toolResponse = result
 	if !success && s.trace != nil && len(s.trace.Calls) > 0 {

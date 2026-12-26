@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
 
 	"waddleby.local/waddleby/evals"
@@ -9,6 +11,8 @@ import (
 
 func evalCmd() *cobra.Command {
 	var run evals.Config
+	var without []string
+	var rules bool
 	c := &cobra.Command{
 		Use: "eval", Short: "Evaluate synthetic turns or multi-day scenarios without applying proposals", Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -25,6 +29,17 @@ func evalCmd() *cobra.Command {
 			}
 			skills, err := inference.LoadSkills(cfg.Skills)
 			if err != nil {
+				return err
+			}
+			if rules {
+				for _, r := range inference.Rules() {
+					if _, err := fmt.Fprintf(c.OutOrStdout(), "%s\t%s\n", r.ID, r.Text); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			if err := inference.WithoutRules(without); err != nil {
 				return err
 			}
 			run.Skills, run.Profiles = skills, cfg.Models
@@ -51,6 +66,8 @@ func evalCmd() *cobra.Command {
 	f.StringSliceVar(&run.IDs, "case", nil, "Select case IDs, comma-separated or repeated")
 	f.IntVar(&run.Repeat, "repeat", 1, "Trials per case")
 	f.StringVar(&run.Baseline, "baseline", "", "Compare against a prior JSON report of the same mode")
+	f.BoolVar(&rules, "rules", false, "List the prompt rules that --without accepts and exit")
+	f.StringSliceVar(&without, "without", nil, "Leave out prompt rules by ID to see whether they still matter")
 	f.BoolVar(&run.JSON, "json", false, "Write a machine-readable report")
 	c.AddCommand(evalDraftCmd())
 	return c
