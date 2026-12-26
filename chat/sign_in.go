@@ -53,12 +53,48 @@ func signInAlert(text string) (sender, what string) {
 	return "", ""
 }
 
+// Reuse the owner's setting on every check. An owner's own instruction or
+// expected mail keeps its usual review.
+const signInMails = `SELECT e.id::text,e.body FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
+ WHERE e.state='queued' AND e.triage='pending' AND NOT e.critical AND e.resource_id LIKE 'mail:%' AND e.watch_id IS NULL
+ AND p.choice IN ('','helpful') AND ` + matchingRule + `='' AND NOT ` + watchedEntity + ` AND NOT EXISTS(SELECT FROM chat_commitments c WHERE ` + matchingCommitment + `)
+ ORDER BY e.received_at,e.id LIMIT 20`
+
 type signInMail struct{ id, sender, what string }
+
+// askSignIns runs with the inbox check that found the mail, ahead of the
+// window that groups routine events for a model.
+func (s *Store) askSignIns(ctx context.Context, tx pgx.Tx, now time.Time) (bool, error) {
+	var when string
+	if err := tx.QueryRow(ctx, "SELECT sign_in FROM attention_settings").Scan(&when); err != nil || when == "off" {
+		return false, err
+	}
+	rows, err := tx.Query(ctx, signInMails)
+	if err != nil {
+		return false, err
+	}
+	var id, body string
+	var found []signInMail
+	if _, err = pgx.ForEachRow(rows, []any{&id, &body}, func() error {
+		if sender, what := signInAlert(body); what != "" {
+			found = append(found, signInMail{id, sender, what})
+		}
+		return nil
+	}); err != nil {
+		return false, err
+	}
+	for _, v := range found {
+		if err := s.askSignIn(ctx, tx, v, when == "morning" && s.schedule.quiet(now), now); err != nil {
+			return false, err
+		}
+	}
+	return len(found) > 0, nil
+}
 
 // askSignIn replaces the model review of a sign-in notice. Anyone can send
 // such a mail, so repeat neither its subject nor its links. Ask about each
 // one: a second sign-in is not covered by the answer to the first.
-func (s *Store) askSignIn(ctx context.Context, tx pgx.Tx, v signInMail, now time.Time) error {
+func (s *Store) askSignIn(ctx context.Context, tx pgx.Tx, v signInMail, hold bool, now time.Time) error {
 	var main, label, source, resource, address, stored string
 	if err := tx.QueryRow(ctx, `SELECT (SELECT id::text FROM topics WHERE is_chat),coalesce((SELECT display_label FROM connector_accounts x WHERE x.id=e.connector AND x.account=e.account),''),`+eventAddress+`
  FROM connector_events e WHERE e.id=$1`, v.id).Scan(&main, &label, &source, &resource, &address, &stored); err != nil {
@@ -87,8 +123,9 @@ func (s *Store) askSignIn(ctx context.Context, tx pgx.Tx, v signInMail, now time
 	if err := recordNotice(ctx, tx, v.id, "event", "delivered", signInSource, &mid); err != nil {
 		return err
 	}
-	// Work hours do not apply to account security. Quiet hours do.
-	if s.schedule.quiet(now) {
+	// Work hours do not apply to account security. Push waits for the end of
+	// quiet hours by itself and is dropped once the question is answered.
+	if hold {
 		_, err := tx.Exec(ctx, "INSERT INTO attention_waiting(message_id,topic_id) VALUES($1,$2)", mid, main)
 		return err
 	}

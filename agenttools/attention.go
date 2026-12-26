@@ -28,6 +28,12 @@ type AttentionEdit struct {
 	End     string   `json:"end,omitempty"`
 }
 
+// SignIn reports when questions about new sign-ins may appear.
+func (c AttentionEdit) SignIn() (when string, ok bool) {
+	when, ok = strings.CutPrefix(c.Mode, "sign_in_")
+	return when, ok && slices.Contains([]string{"now", "morning", "off"}, when)
+}
+
 var dayModes = []string{"work", "busy", "off", "travel", "vacation", "auto"}
 
 func (c AttentionEdit) Valid() bool {
@@ -55,6 +61,9 @@ func (c AttentionEdit) Valid() bool {
 	if c.Alert != "" {
 		return false
 	}
+	if _, ok := c.SignIn(); ok {
+		return c.Area == "" && c.Digest == "" && c.Days == nil && c.Start == "" && c.End == ""
+	}
 	switch c.Mode {
 	case "hours":
 		start, e := time.Parse("15:04", c.Start)
@@ -69,7 +78,7 @@ func (c AttentionEdit) Valid() bool {
 func attentionSchema() map[string]any {
 	clock := map[string]any{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
 	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"mode"}, "properties": map[string]any{
-		"mode":    map[string]any{"type": "string", "enum": []string{"today", "hours", "work", "work_briefs", "personal", "anytime", "classify", "priority", "normal", "meeting", "account", "auto_account"}},
+		"mode":    map[string]any{"type": "string", "enum": []string{"today", "hours", "work", "work_briefs", "personal", "anytime", "classify", "priority", "normal", "meeting", "account", "auto_account", "sign_in_now", "sign_in_morning", "sign_in_off"}},
 		"account": map[string]any{"type": "string", "maxLength": 96},
 		"person":  map[string]any{"type": "string", "maxLength": 160}, "minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 120},
 		"alert": map[string]any{"type": "string", "maxLength": 36},

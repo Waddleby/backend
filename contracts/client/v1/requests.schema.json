@@ -1335,6 +1335,22 @@
                 "mode",
                 "person"
               ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "sign_in_now",
+                    "sign_in_morning",
+                    "sign_in_off"
+                  ]
+                }
+              },
+              "required": [
+                "mode"
+              ]
             }
           ]
         }
