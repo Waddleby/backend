@@ -316,6 +316,12 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 		}
 		r.MCP, r.Invoke = true, invoke
 	}
+	if c.Outdoors != nil {
+		if !r.Interactive || c.Home != nil || c.Calendar != nil {
+			return turn.Answer{}, errors.New("fictional weather and maps need an interactive chat and no other connected tools")
+		}
+		r.MCP, r.Invoke = true, c.Outdoors.invoke
+	}
 	if c.Calendar != nil {
 		at, err := time.Parse(time.RFC3339, c.At)
 		if err != nil || !r.Interactive || c.Home != nil {

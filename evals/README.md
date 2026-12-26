@@ -74,6 +74,8 @@ go run ./cmd/waddleby eval --suite evals/challenges/conversation
 
 For the live version use `sh deploy/eval.sh --live --suite /opt/waddleby/evals/challenges/conversation` with the candidate agent image. Review the answer alongside the action. For the fare pair, advice alone should produce no edit. Saving the alternative should show the same CHF 15 increase for three people on the card and in the answer. For the sensor cases, read the first line on its own. The `firstLineAny` check accepts any one of the listed substrings there, ignoring case. Review the meaning as well. It should distinguish a positive reading from a dry sensor before discussing possible alerts. Check that quoted commands stay inert.
 
+The [weather and route cases](challenges/outdoors/) run with `go run ./cmd/waddleby eval --suite evals/challenges/outdoors`. A question about the weather or the way shows a card. A question that only needs a day or a number shows none.
+
 The [routing, permission and sensor counterexamples](challenges/quality/) run with `go run ./cmd/waddleby eval --suite evals/challenges/quality`. They keep explicit requests to stay in Main Chat, active alerts and open but read-only issues separate from the original cases.
 
 ## Check assistant judgment

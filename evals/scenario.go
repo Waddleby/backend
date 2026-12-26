@@ -38,6 +38,7 @@ type scenario struct {
 	Pages      map[string][]turn.SnapshotItem `json:"pages,omitempty"`
 	Home       *fictionalHome                 `json:"home,omitempty"`
 	Calendar   fictionalCalendar              `json:"calendar,omitempty"`
+	Outdoors   fictionalOutdoors              `json:"outdoors,omitempty"`
 	Replay     struct {
 		Calls    []inference.Call `json:"calls,omitempty"`
 		Reply    string           `json:"reply"`

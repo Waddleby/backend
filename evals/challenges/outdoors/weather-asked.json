@@ -1,0 +1,107 @@
+{
+  "id": "weather-asked",
+  "purpose": "Show the forecast the owner asked for as a card and add the takeaway.",
+  "mode": "main",
+  "at": "2030-05-03T09:00:00+02:00",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "owner": "What's the weather in Lucerne tomorrow?",
+  "outdoors": {
+    "get_forecast": {
+      "source": "Apple Weather",
+      "checked": "2030-05-03T07:00:00Z",
+      "facts": [
+        {
+          "key": "forecast:2030-05-04",
+          "text": "Lucerne · 2030-05-04 · 8–14°C, peak rain chance 80% at 13:00, gusts to 18 km/h · Apple Weather",
+          "signal": "rain=true gust=false frost=false hot=false"
+        }
+      ],
+      "hours": [
+        {
+          "at": "2030-05-04T07:00:00+02:00",
+          "celsius": 8,
+          "rainPercent": 10,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T09:00:00+02:00",
+          "celsius": 10,
+          "rainPercent": 20,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T11:00:00+02:00",
+          "celsius": 12,
+          "rainPercent": 70,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T13:00:00+02:00",
+          "celsius": 12,
+          "rainPercent": 80,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T15:00:00+02:00",
+          "celsius": 14,
+          "rainPercent": 30,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T17:00:00+02:00",
+          "celsius": 14,
+          "rainPercent": 10,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T19:00:00+02:00",
+          "celsius": 12,
+          "rainPercent": 0,
+          "gustKmh": 18
+        },
+        {
+          "at": "2030-05-04T21:00:00+02:00",
+          "celsius": 10,
+          "rainPercent": 0,
+          "gustKmh": 18
+        }
+      ],
+      "view": "card-1"
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "weather_0123456789abcdef",
+          "tool": "get_forecast",
+          "arguments": "{\"place\": \"Lucerne\", \"date\": \"2030-05-04\"}"
+        }
+      },
+      {
+        "tool": "show_card",
+        "args": {
+          "target": "card-1"
+        }
+      }
+    ],
+    "reply": "Rain around midday, dry from late afternoon."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "show_card",
+        "target": "card-1"
+      }
+    ],
+    "containsAny": [
+      "rain",
+      "wet",
+      "umbrella"
+    ]
+  }
+}
