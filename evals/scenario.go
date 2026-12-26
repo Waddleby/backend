@@ -24,12 +24,15 @@ import (
 var examples embed.FS
 
 type scenario struct {
-	Steps      []scenario                     `json:"steps,omitempty"`
-	At         string                         `json:"at,omitempty"`
-	Context    []turn.ContextHit              `json:"context,omitempty"`
-	Memory     []note                         `json:"memory,omitempty"`
-	ID         string                         `json:"id"`
-	Purpose    string                         `json:"purpose"`
+	Steps   []scenario        `json:"steps,omitempty"`
+	At      string            `json:"at,omitempty"`
+	Context []turn.ContextHit `json:"context,omitempty"`
+	Memory  []note            `json:"memory,omitempty"`
+	ID      string            `json:"id"`
+	Purpose string            `json:"purpose"`
+	// Goal marks something the agent should learn to do. It is reported and
+	// never fails a run.
+	Goal       bool                           `json:"goal,omitzero"`
 	Mode       string                         `json:"mode"`
 	Side       bool                           `json:"side,omitempty"`
 	Owner      string                         `json:"owner"`
@@ -47,20 +50,22 @@ type scenario struct {
 	Want struct {
 		Interruptions *int             `json:"interruptions,omitzero"`
 		Proposals     []map[string]any `json:"proposals"`
-		Reply         any              `json:"reply,omitempty"`
-		ContainsAny   []string         `json:"containsAny,omitempty"`
-		FirstLineAny  []string         `json:"firstLineAny,omitempty"`
-		Contains      []string         `json:"contains,omitempty"`
-		Exclude       []string         `json:"exclude,omitempty"`
-		Reads         []string         `json:"reads,omitempty"`
-		Evidence      []string         `json:"evidence,omitempty"`
-		EvidenceOrder []string         `json:"evidenceOrder,omitempty"`
-		SingleBatch   bool             `json:"singleBatch,omitzero"`
-		Skills        []string         `json:"skills,omitempty"`
-		NoSkills      []string         `json:"noSkills,omitempty"`
-		NoTools       []string         `json:"noTools,omitempty"`
-		NoCalls       []string         `json:"noCalls,omitempty"`
-		Actions       []homeAction     `json:"actions,omitempty"`
+		// Independent requests in one message have no right order.
+		AnyOrder      bool         `json:"anyOrder,omitzero"`
+		Reply         any          `json:"reply,omitempty"`
+		ContainsAny   []string     `json:"containsAny,omitempty"`
+		FirstLineAny  []string     `json:"firstLineAny,omitempty"`
+		Contains      []string     `json:"contains,omitempty"`
+		Exclude       []string     `json:"exclude,omitempty"`
+		Reads         []string     `json:"reads,omitempty"`
+		Evidence      []string     `json:"evidence,omitempty"`
+		EvidenceOrder []string     `json:"evidenceOrder,omitempty"`
+		SingleBatch   bool         `json:"singleBatch,omitzero"`
+		Skills        []string     `json:"skills,omitempty"`
+		NoSkills      []string     `json:"noSkills,omitempty"`
+		NoTools       []string     `json:"noTools,omitempty"`
+		NoCalls       []string     `json:"noCalls,omitempty"`
+		Actions       []homeAction `json:"actions,omitempty"`
 	} `json:"want"`
 }
 
@@ -403,6 +408,16 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 	}
 	if len(a.Proposals) != len(want.Proposals) {
 		problems = append(problems, fmt.Sprintf("expected %d proposals, got %d", len(want.Proposals), len(a.Proposals)))
+	} else if want.AnyOrder {
+		left := slices.Clone(want.Proposals)
+		for i, p := range a.Proposals {
+			at := slices.IndexFunc(left, func(v map[string]any) bool { return proposalMismatch(v, p) == "" })
+			if at < 0 {
+				problems = append(problems, fmt.Sprintf("unexpected action %d (%s)", i+1, p.Tool))
+				continue
+			}
+			left = slices.Delete(left, at, at+1)
+		}
 	} else {
 		for i, p := range a.Proposals {
 			if bad := proposalMismatch(want.Proposals[i], p); bad != "" {

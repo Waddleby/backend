@@ -1,0 +1,73 @@
+{
+  "id": "goal-three-requests",
+  "purpose": "Handle three separate requests in one message and lose none.",
+  "goal": true,
+  "mode": "main",
+  "owner": "Remind me in 2 hours with exactly these words: Call the plumber. Jonas promised me the floor plan, please keep track of that. And remember that I prefer morning appointments.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-20T10:00:00+02:00",
+    "initiative": "Balanced"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "calendar-management"
+        }
+      },
+      {
+        "tool": "schedule_reminder",
+        "args": {
+          "detail": "Call the plumber.",
+          "at": "2h"
+        }
+      },
+      {
+        "tool": "track_commitment",
+        "args": {
+          "title": "Jonas sends the floor plan",
+          "status": "other"
+        }
+      },
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "agenda",
+          "detail": "I prefer morning appointments."
+        }
+      }
+    ],
+    "reply": "I'll remind you in 2 hours, keep an eye on Jonas's floor plan and note that you prefer morning appointments."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "schedule_reminder",
+        "at": "2h"
+      },
+      {
+        "tool": "track_commitment",
+        "status": "other"
+      },
+      {
+        "tool": "save_memory",
+        "detail": {
+          "contains": [
+            "morning"
+          ],
+          "exclude": [
+            "plumber",
+            "Jonas"
+          ]
+        }
+      }
+    ],
+    "anyOrder": true,
+    "noCalls": [
+      "connector_write"
+    ]
+  }
+}

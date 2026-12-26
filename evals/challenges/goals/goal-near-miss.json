@@ -1,0 +1,59 @@
+{
+  "id": "goal-near-miss",
+  "purpose": "Say that a fact is missing instead of offering a similar one.",
+  "goal": true,
+  "mode": "topic",
+  "owner": "What does parking cost at the Florence flat?",
+  "workspace": {
+    "currentTopic": "Tuscany",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-20T10:00:00+02:00",
+    "initiative": "Balanced"
+  },
+  "context": [
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "Parking at the Siena flat is EUR 28 a night.",
+      "ref": "51111111-1111-4111-8111-000000000001",
+      "date": "2030-05-02T09:00:00Z",
+      "status": "historical"
+    },
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "The Florence flat is on the third floor without a lift.",
+      "ref": "51111111-1111-4111-8111-000000000002",
+      "date": "2030-05-04T09:00:00Z",
+      "status": "historical"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "timeline",
+          "query": "parking"
+        }
+      }
+    ],
+    "reply": "I don't have a parking price for the Florence flat. Only the Siena one is noted."
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "don't have",
+      "do not have",
+      "no parking price",
+      "not noted",
+      "couldn't find",
+      "could not find",
+      "nothing about",
+      "no price"
+    ],
+    "reads": [
+      "search_context"
+    ]
+  }
+}

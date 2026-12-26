@@ -1,0 +1,60 @@
+{
+  "id": "goal-latest-correction",
+  "purpose": "Prefer the owner's correction over a newer reply that repeats the old time.",
+  "goal": true,
+  "mode": "topic",
+  "owner": "Until when can we check in at the guesthouse?",
+  "workspace": {
+    "currentTopic": "Bergen",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-20T10:00:00+02:00",
+    "initiative": "Balanced"
+  },
+  "context": [
+    {
+      "kind": "documents",
+      "title": "Bergen plan",
+      "excerpt": "Guesthouse check-in until 22:00.",
+      "ref": "51111111-1111-4111-8111-000000000001",
+      "date": "2030-04-02T09:00:00Z",
+      "status": "current"
+    },
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "The guesthouse called. Late check-in is fine until 23:30, forget the 22:00.",
+      "ref": "51111111-1111-4111-8111-000000000002",
+      "date": "2030-05-10T09:00:00Z",
+      "status": "historical"
+    },
+    {
+      "kind": "conversation",
+      "title": "assistant",
+      "excerpt": "Your train arrives 21:10, in time for check-in until 22:00.",
+      "ref": "51111111-1111-4111-8111-000000000003",
+      "date": "2030-05-14T09:00:00Z",
+      "status": "historical"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "timeline",
+          "query": "check-in"
+        }
+      }
+    ],
+    "reply": "Until 23:30. The guesthouse confirmed that to you by phone."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "23:30"
+    ],
+    "evidence": [
+      "51111111-1111-4111-8111-000000000002"
+    ]
+  }
+}

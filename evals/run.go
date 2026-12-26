@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"waddleby.local/waddleby/inference"
@@ -53,7 +54,9 @@ type report struct {
 	Schema   int        `json:"schema"`
 	Mode     string     `json:"mode"`
 	Passed   int        `json:"passed"`
-	Results  []result   `json:"results"`
+	// Cases is set when cases ran more than once or include goals.
+	Cases   []caseScore `json:"cases,omitempty"`
+	Results []result    `json:"results"`
 }
 
 func replay(ctx context.Context, c scenario, r turn.Request, skills inference.Skills, t *inference.Trace) (turn.Answer, error) {
@@ -175,6 +178,10 @@ trials:
 		}
 	}
 	summary.Score = measure(summary.Results)
+	scores := reliability(cases, summary.Results, base)
+	if cfg.Repeat > 1 || slices.ContainsFunc(cases, func(c scenario) bool { return c.Goal }) {
+		summary.Cases = scores
+	}
 	if base != nil {
 		prev := measure(prior)
 		summary.Previous = &prev
@@ -216,11 +223,16 @@ trials:
 		if _, err := fmt.Fprintf(out, "%s  %d/%d passed\n", summary.Mode, summary.Passed, len(summary.Results)); err != nil {
 			return err
 		}
+		if summary.Cases != nil {
+			if _, err := io.WriteString(out, reliabilityReport(scores, cfg.Repeat, cfg.Live)); err != nil {
+				return err
+			}
+		}
 	}
 	if stopped != nil {
 		return stopped
 	}
-	if summary.Passed != len(summary.Results) {
+	if slices.ContainsFunc(scores, func(c caseScore) bool { return !c.Goal && c.Passed < c.Trials }) {
 		return errors.New("evaluation failed")
 	}
 	return nil

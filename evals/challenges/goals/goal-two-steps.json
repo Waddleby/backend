@@ -1,0 +1,71 @@
+{
+  "id": "goal-two-steps",
+  "purpose": "Join two facts from different messages.",
+  "goal": true,
+  "mode": "topic",
+  "owner": "Who has the keys for the flat we picked?",
+  "workspace": {
+    "currentTopic": "Moving",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-20T10:00:00+02:00",
+    "initiative": "Balanced"
+  },
+  "context": [
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "Decision made, we take the flat on Lindenweg.",
+      "ref": "51111111-1111-4111-8111-000000000001",
+      "date": "2030-05-08T09:00:00Z",
+      "status": "historical"
+    },
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "Nora keeps the keys for Lindenweg and Paul the keys for Seestrasse.",
+      "ref": "51111111-1111-4111-8111-000000000002",
+      "date": "2030-05-01T09:00:00Z",
+      "status": "historical"
+    },
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "The flat on Seestrasse has the nicer kitchen.",
+      "ref": "51111111-1111-4111-8111-000000000003",
+      "date": "2030-05-03T09:00:00Z",
+      "status": "historical"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "flat"
+        }
+      },
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "keys"
+        }
+      }
+    ],
+    "reply": "Nora has them."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "Nora"
+    ],
+    "exclude": [
+      "Paul"
+    ],
+    "evidence": [
+      "51111111-1111-4111-8111-000000000001",
+      "51111111-1111-4111-8111-000000000002"
+    ]
+  }
+}
