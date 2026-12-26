@@ -164,7 +164,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 	if state == "pending" {
 		if a.Kind != "urgent" {
 			now := s.schedule.now()
-			until, err := push.QuietUntil(now, zone, quiet)
+			until, err := s.schedule.deviceQuiet(now, zone, quiet)
 			if err != nil {
 				return err
 			}

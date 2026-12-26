@@ -273,6 +273,7 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 		}
 		p.Workspace, err = readWorkspace(ctx, tx)
 		if err == nil {
+			s.schedule.showQuietHours(&p.Workspace.Attention)
 			p.Memory, err = readMemory(ctx, tx, p.ChatID)
 		}
 		return err

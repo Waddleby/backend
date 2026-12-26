@@ -65,7 +65,7 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
 			if prev.tries >= 5 || prev.next.After(now) {
 				continue
 			}
-			until, err := push.QuietUntil(now, dev.Zone, dev.Quiet)
+			until, err := s.schedule.deviceQuiet(now, dev.Zone, dev.Quiet)
 			if err != nil || !until.IsZero() {
 				continue
 			}

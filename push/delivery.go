@@ -17,20 +17,22 @@ func DeviceToken(value string) (string, bool) {
 	return hex.EncodeToString(token), true
 }
 
-// QuietUntil returns the next local 07:30 during device quiet hours.
+// QuietUntil returns the end of quiet hours if they apply on this device.
+// Start and end are minutes after midnight in the zone of the device.
 // Constructing the wall time on the target date accounts for DST changes.
-func QuietUntil(now time.Time, zone string, quiet bool) (time.Time, error) {
+func QuietUntil(now time.Time, zone string, start, end int) (time.Time, error) {
 	loc, err := time.LoadLocation(zone)
-	if err != nil || !quiet {
+	if err != nil || start == end {
 		return time.Time{}, err
 	}
 	local := now.In(loc)
-	morning := time.Date(local.Year(), local.Month(), local.Day(), 7, 30, 0, 0, loc)
+	minute := local.Hour()*60 + local.Minute()
+	until := time.Date(local.Year(), local.Month(), local.Day(), end/60, end%60, 0, 0, loc)
 	switch {
-	case now.Before(morning):
-		return morning, nil
-	case local.Hour() >= 21:
-		return morning.AddDate(0, 0, 1), nil
+	case start > end && minute >= start:
+		return until.AddDate(0, 0, 1), nil
+	case minute < end && (start > end || minute >= start):
+		return until, nil
 	default:
 		return time.Time{}, nil
 	}

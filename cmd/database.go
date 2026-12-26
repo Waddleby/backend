@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -41,7 +42,7 @@ func databaseFlags(c *cobra.Command) {
 	f := c.Flags()
 	databaseURLFlag(c)
 	f.String("timezone", "Europe/Zurich", "Schedule time zone")
-	f.String("quiet-hours", "22:00-07:00", "Local background quiet hours")
+	f.String("quiet-hours", "22:00-07:00", "Quiet hours until the owner chooses their own in Settings")
 	f.Bool("scheduled-ai", true, "Run scheduled AI work such as follow-ups, recurring tasks and research")
 	f.Bool("connector-checks", true, "Assess changes from connected apps automatically")
 }
@@ -79,7 +80,10 @@ func (cfg databaseConfig) open(ctx context.Context, login, role string) (*chat.S
 		closeServices()
 		return nil, nil, nil, startupError{err, "check PostgreSQL schema and service login"}
 	}
-	return s, b, closeServices, nil
+	follow, stop := context.WithCancel(ctx)
+	var following sync.WaitGroup
+	following.Go(func() { s.FollowQuietHours(follow) })
+	return s, b, func() { stop(); following.Wait(); closeServices() }, nil
 }
 
 type apiConfig struct {

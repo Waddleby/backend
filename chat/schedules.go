@@ -1,15 +1,19 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 	_ "time/tzdata" // The chat image is built FROM scratch.
 
 	"github.com/jackc/pgx/v5"
 
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/push"
 )
 
 // Business time drives planning and delivery. Provider leases, connection
@@ -25,6 +29,8 @@ type SchedulePolicy struct {
 	clock      func() time.Time
 	zone       *time.Location
 	start, end int
+	// The owner's own quiet hours replace the configured ones above.
+	saved *atomic.Pointer[quietHours]
 	// Off switches, never quotas. Concurrency, provider backoff and the
 	// bounds on each schedule keep background work in check.
 	scheduledAI, connectorChecks bool
@@ -36,25 +42,93 @@ func NewSchedulePolicy(zone, hours string, scheduledAI, connectorChecks bool) (S
 		return SchedulePolicy{}, errors.New("invalid WADDLEBY_TIMEZONE")
 	}
 	from, to, _ := strings.Cut(hours, "-")
-	a, e1 := time.Parse("15:04", from)
-	b, e2 := time.Parse("15:04", to)
-	if e1 != nil || e2 != nil {
+	q, err := parseQuietHours(from, to)
+	if err != nil {
 		return SchedulePolicy{}, errors.New("invalid WADDLEBY_QUIET_HOURS")
 	}
-	return SchedulePolicy{zone: loc, start: a.Hour()*60 + a.Minute(), end: b.Hour()*60 + b.Minute(),
+	return SchedulePolicy{zone: loc, start: q.start, end: q.end,
 		scheduledAI: scheduledAI, connectorChecks: connectorChecks}, nil
 }
 
+// quietHours holds minutes after midnight. Equal ends mean none.
+type quietHours struct{ start, end int }
+
+func parseQuietHours(from, to string) (quietHours, error) {
+	a, e1 := time.Parse("15:04", from)
+	b, e2 := time.Parse("15:04", to)
+	return quietHours{a.Hour()*60 + a.Minute(), b.Hour()*60 + b.Minute()}, cmp.Or(e1, e2)
+}
+
+func (p SchedulePolicy) quietHours() quietHours {
+	if p.saved != nil {
+		if q := p.saved.Load(); q != nil {
+			return *q
+		}
+	}
+	return quietHours{p.start, p.end}
+}
+
 func (p SchedulePolicy) quiet(now time.Time) bool {
-	if p.start == p.end {
+	q := p.quietHours()
+	if q.start == q.end {
 		return false
 	}
 	now = now.In(p.zone)
 	m := now.Hour()*60 + now.Minute()
-	if p.start > p.end {
-		return m >= p.start || m < p.end
+	if q.start > q.end {
+		return m >= q.start || m < q.end
 	}
-	return m >= p.start && m < p.end
+	return m >= q.start && m < q.end
+}
+
+// showQuietHours fills in the configured hours if the owner chose none.
+func (p SchedulePolicy) showQuietHours(a *Attention) {
+	if a.QuietStart == "" {
+		a.QuietStart = fmt.Sprintf("%02d:%02d", p.start/60, p.start%60)
+		a.QuietEnd = fmt.Sprintf("%02d:%02d", p.end/60, p.end%60)
+	}
+}
+
+// deviceQuiet applies the same hours where the device is, unless its owner
+// turned them off there.
+func (p SchedulePolicy) deviceQuiet(now time.Time, zone string, on bool) (time.Time, error) {
+	if !on {
+		return time.Time{}, nil
+	}
+	q := p.quietHours()
+	return push.QuietUntil(now, zone, q.start, q.end)
+}
+
+// loadQuietHours picks up a change made by any process.
+func (s *Store) loadQuietHours(ctx context.Context) error {
+	var from, to *string
+	if err := s.db.QueryRow(ctx, "SELECT quiet_start,quiet_end FROM attention_settings").Scan(&from, &to); err != nil {
+		return err
+	}
+	if from == nil || to == nil {
+		s.schedule.saved.Store(nil)
+		return nil
+	}
+	q, err := parseQuietHours(*from, *to)
+	if err == nil {
+		s.schedule.saved.Store(&q)
+	}
+	return err
+}
+
+// FollowQuietHours keeps this process on the owner's quiet hours until ctx ends.
+func (s *Store) FollowQuietHours(ctx context.Context) {
+	for ctx.Err() == nil {
+		changed := s.Watch()
+		if err := s.loadQuietHours(ctx); err != nil && ctx.Err() == nil {
+			s.Metrics.Warn("quiet hours", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-changed:
+		case <-time.After(time.Minute):
+		}
+	}
 }
 
 // Recompute from the original wall clock. A missed week produces one run,
@@ -316,10 +390,11 @@ func changeSchedule(ctx context.Context, tx pgx.Tx, action, id string, rev int64
 // A daytime background result belongs to the next brief, even if the
 // worker restarts before quiet hours begin.
 func (p SchedulePolicy) morningMinute() int {
-	if p.start == p.end {
+	q := p.quietHours()
+	if q.start == q.end {
 		return 8 * 60
 	}
-	return p.end
+	return q.end
 }
 
 func (p SchedulePolicy) nextMorning(now time.Time) time.Time {

@@ -1,6 +1,7 @@
 package agenttools
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -33,6 +34,8 @@ func (c AttentionEdit) SignIn() (when string, ok bool) {
 	when, ok = strings.CutPrefix(c.Mode, "sign_in_")
 	return when, ok && slices.Contains([]string{"now", "morning", "off"}, when)
 }
+
+var clock = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
 var dayModes = []string{"work", "busy", "off", "travel", "vacation", "auto"}
 
@@ -69,6 +72,9 @@ func (c AttentionEdit) Valid() bool {
 		start, e := time.Parse("15:04", c.Start)
 		end, f := time.Parse("15:04", c.End)
 		return c.Area == "" && c.Digest == "" && e == nil && f == nil && start.Format("15:04") == c.Start && end.Format("15:04") == c.End && start.Before(end) && validSubset(c.Days, briefDays)
+	case "quiet":
+		// Quiet hours may cross midnight. Equal ends turn them off.
+		return c.Area == "" && c.Digest == "" && c.Days == nil && clock.MatchString(c.Start) && clock.MatchString(c.End)
 	case "work", "work_briefs", "personal", "anytime":
 		return AreaName(c.Area) && (c.Digest == "" || c.Mode != "anytime" && Text(c.Digest, 80) && strings.TrimSpace(c.Digest) == c.Digest) && c.Start == "" && c.End == "" && c.Days == nil
 	}
@@ -76,14 +82,14 @@ func (c AttentionEdit) Valid() bool {
 }
 
 func attentionSchema() map[string]any {
-	clock := map[string]any{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
+	hour := map[string]any{"type": "string", "pattern": clock.String()}
 	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"mode"}, "properties": map[string]any{
-		"mode":    map[string]any{"type": "string", "enum": []string{"today", "hours", "work", "work_briefs", "personal", "anytime", "classify", "priority", "normal", "meeting", "account", "auto_account", "sign_in_now", "sign_in_morning", "sign_in_off"}},
+		"mode":    map[string]any{"type": "string", "enum": []string{"today", "hours", "quiet", "work", "work_briefs", "personal", "anytime", "classify", "priority", "normal", "meeting", "account", "auto_account", "sign_in_now", "sign_in_morning", "sign_in_off"}},
 		"account": map[string]any{"type": "string", "maxLength": 96},
 		"person":  map[string]any{"type": "string", "maxLength": 160}, "minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 120},
 		"alert": map[string]any{"type": "string", "maxLength": 36},
 		"area":  map[string]any{"type": "string", "maxLength": 48}, "digest": map[string]any{"type": "string", "maxLength": 80},
 		"days":  map[string]any{"type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": map[string]any{"type": "string", "enum": briefDays}},
-		"start": clock, "end": clock,
+		"start": hour, "end": hour,
 	}}
 }
