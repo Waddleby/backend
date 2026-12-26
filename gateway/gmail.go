@@ -215,7 +215,7 @@ func (g googleReader) metadata(ctx context.Context, id string) (turn.GmailItem, 
 				item.From = gmailText(h.Value)
 			}
 		case "subject":
-			item.Subject = gmailText(h.Value)
+			item.Subject, _ = redactMail(gmailText(h.Value), "")
 		}
 	}
 	if item.Subject == "" {

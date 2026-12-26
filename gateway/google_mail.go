@@ -92,7 +92,20 @@ func (m apiMail) envelope() map[string]string {
 			out[k] = gmailText(h.Value)
 		}
 	}
+	if subject, ok := out["subject"]; ok {
+		out["subject"], _ = redactMail(subject, "")
+	}
 	return out
+}
+
+// The body needs the original subject. The envelope no longer has the code.
+func (m apiMail) subject() string {
+	for _, h := range m.Payload.Headers {
+		if strings.EqualFold(h.Name, "subject") {
+			return gmailText(h.Value)
+		}
+	}
+	return ""
 }
 func (m apiMail) result() map[string]string {
 	out := m.envelope()
@@ -101,6 +114,11 @@ func (m apiMail) result() map[string]string {
 		text = m.Snippet
 		out["format"] = "snippet"
 	}
+	// Leave room past the limit so a code at the cut keeps its context.
+	if len(text) > 12000 {
+		text = strings.ToValidUTF8(text[:12000], "")
+	}
+	_, text = redactMail(m.subject(), text)
 	if len(text) > 10000 {
 		text = strings.ToValidUTF8(text[:10000], "")
 		out["truncated"] = "true"

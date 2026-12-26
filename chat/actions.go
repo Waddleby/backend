@@ -732,6 +732,11 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 				return err
 			}
 		}
+		if state == "answered" {
+			if handled, err := answerSignIn(ctx, tx, r, c.Answer); err != nil || handled {
+				return err
+			}
+		}
 		// A standalone decline needs no acknowledgement. It's available as
 		// context on the next turn. Waiting tasks still need a disposition.
 		if state == "declined" && r.Task == "" {

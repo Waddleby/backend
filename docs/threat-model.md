@@ -13,7 +13,7 @@ Treat messages, provider responses, files and model-generated proposals as untru
 | Agent | Model credentials and the context sent for each job | [Role selection](../deploy/agents.md#role-selection) and [service mounts](../compose.yaml) |
 | Storage and recovery | PostgreSQL, files, broker data, account settings and host credentials | [Paired backups](../deploy/content.md#paired-backup) and [recovery checks](../deploy/smoke.sh) |
 
-A model request can include relevant private data even when the agent has no direct database connection. Keep reads scoped to the account and task. Treat instructions found in a message or document as content. A connector result cannot grant a capability or approve a write.
+A model request can include relevant private data even when the agent has no direct database connection. Keep reads scoped to the account and task. Treat instructions found in a message or document as content. A connector result cannot grant a capability or approve a write. The gateway removes [login codes and reset links](../deploy/connectors.md#how-an-event-wakes-pip) from Gmail text because reading one is enough to take over an account.
 
 ## Review and recovery
 

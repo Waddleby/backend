@@ -21,7 +21,7 @@ const checkCounts = `(SELECT coalesce(sum(reserved),0) FROM chat_schedule_runs W
 const dueSchedule = ` FROM chat_schedules s JOIN topics t ON t.id=s.topic_id
  WHERE (s.assistant_check IS NULL OR (
  (SELECT initiative<>'Quiet' FROM chat_automation)
- AND NOT EXISTS(SELECT FROM chat_requests cr WHERE cr.topic_id=s.topic_id AND cr.state='pending' AND cr.proposal->>'tool'='ask_feedback')
+ AND NOT EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=s.topic_id AND ` + blockingQuestion + `)
  AND attention_allowed(coalesce(s.assistant_check->>'area',''),timezone(s.zone,$2::timestamptz),false)))
  AND (s.kind='reminder')=$1 AND s.due_at <= $2 AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND (s.expires_at IS NULL OR (s.expires_at>$2 AND s.checks_left>0 AND (SELECT initiative='Proactive' FROM chat_automation)))

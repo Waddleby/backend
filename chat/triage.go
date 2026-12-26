@@ -101,7 +101,8 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 			return false, err
 		}
 		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,e.prior_state,p.choice,e.sample IS NOT NULL,a.owner_context,e.audience,`+matchingRule+`,
- (EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) OR e.priority OR e.watch_id IS NOT NULL OR e.resource_id='' OR e.conflicting_evidence OR p.choice<>'' OR `+matchingRule+`<>'' OR `+linkedEvent+` OR `+recentMiss+` OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`))
+ (EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) OR e.priority OR e.watch_id IS NOT NULL OR e.resource_id='' OR e.conflicting_evidence OR p.choice<>'' OR `+matchingRule+`<>'' OR `+linkedEvent+` OR `+recentMiss+` OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`)),
+ e.watch_id IS NOT NULL OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`)
   FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
   WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND e.received_at>now()-interval '24 hours'
   ORDER BY e.received_at,e.id LIMIT $1`, triage.BatchLimit)
@@ -111,12 +112,13 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		defer rows.Close()
 		size := 0
 		var overheard []string
+		var signIns []signInMail
 		for rows.Next() {
 			var id, audience string
-			var hasSample, guarded bool
+			var hasSample, guarded, awaited bool
 			var owner connector.AccountContext
 			var item triage.Item
-			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Previous, &item.Preference, &hasSample, &owner, &audience, &item.Rule, &guarded); err != nil {
+			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Previous, &item.Preference, &hasSample, &owner, &audience, &item.Rule, &guarded, &awaited); err != nil {
 				return false, err
 			}
 			people, projects := owner.Matches(item.Resource, item.Text)
@@ -125,6 +127,13 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 			if audience == connector.AudienceOthers && !guarded && len(people)+len(projects) == 0 {
 				overheard = append(overheard, id)
 				continue
+			}
+			// An owner's own instruction or expected mail keeps its usual review.
+			if strings.HasPrefix(item.Resource, "mail:") && !awaited && item.Rule == "" && (item.Preference == "" || item.Preference == "helpful") {
+				if sender, what := signInAlert(item.Text); what != "" {
+					signIns = append(signIns, signInMail{id, sender, what})
+					continue
+				}
 			}
 			ownerMatch = ownerMatch || len(people)+len(projects) > 0
 			guarded = guarded || ownerMatch
@@ -144,8 +153,13 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		if err := dismissOverheard(ctx, tx, overheard); err != nil {
 			return false, err
 		}
+		for _, v := range signIns {
+			if err := s.askSignIn(ctx, tx, v, now); err != nil {
+				return false, err
+			}
+		}
 		if len(ids) == 0 {
-			return tag.RowsAffected() > 0 || len(overheard) > 0, nil
+			return tag.RowsAffected() > 0 || len(overheard)+len(signIns) > 0, nil
 		}
 		// Evaluate a batch once under the clock. A handled item has either
 		// been classified locally or released straight to Wren.
