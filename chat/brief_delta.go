@@ -133,12 +133,20 @@ func (p BriefPlan) digestInput(ctx context.Context, tx pgx.Tx, b *MessageBrief, 
 		}
 		key = "daily-digest:" + signature(key, daily)
 	}
+	if p.newsOnly() && p.Focus != "" {
+		daily = selectArticles + " Local date: " + now.Format("Monday 2006-01-02") + "."
+		key = "daily-digest:" + signature(key, daily)
+	}
 	return key, daily, refs, nil
 }
 
 // Lark can add a recommendation but never owns delivery. One attempt per
 // occurrence. If evidence changes or the worker stalls, keep the local rows.
 func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, refs []briefSource, active string, now time.Time) (bool, error) {
+	if p.newsOnly() && p.Focus == "" {
+		b.trimNews()
+		return false, nil
+	}
 	if len(refs) == 0 || p.Focus == "" && !p.Morning && len(refs) < 3 && len(b.meetingCandidates) == 0 {
 		return false, nil
 	}
@@ -189,6 +197,9 @@ func (p BriefPlan) interpret(ctx context.Context, tx pgx.Tx, b *MessageBrief, re
 		return true, err
 	}
 	summary, err := readySummary(ctx, tx, key)
+	if err == nil && summary == "" && p.newsOnly() {
+		b.trimNews()
+	}
 	if err == nil && daily != "" && summary != "" {
 		var selected morningAnswer
 		if json.Unmarshal([]byte(summary), &selected) != nil || selected.Sources == nil {

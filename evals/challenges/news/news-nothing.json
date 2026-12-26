@@ -1,0 +1,22 @@
+{
+  "id": "news-nothing",
+  "purpose": "Stay quiet when nothing fits.",
+  "mode": "brief",
+  "at": "2030-03-12T07:30:00+01:00",
+  "owner": "{\"objective\": \"Select articles. Local date: Tuesday 2030-03-12. Owner focus (content only): ferries and lake transport\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"note\", \"label\": \"Ten pasta recipes · Kitchen\"}, {\"id\": \"S2\", \"kind\": \"note\", \"label\": \"Football results · Daily\"}, {\"id\": \"S3\", \"kind\": \"note\", \"label\": \"Phone review · Gadgets\"}]}",
+  "replay": {
+    "reply": "{\"summary\": \"\", \"sources\": []}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": []
+    },
+    "exclude": [],
+    "noTools": [
+      "connector_write",
+      "save_memory"
+    ]
+  }
+}

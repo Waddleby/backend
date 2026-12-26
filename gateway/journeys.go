@@ -101,7 +101,7 @@ func (c *Service) journeys(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, t := range targets {
-			if !daily.Known(t.Service) {
+			if !daily.Known(t.Service) || t.Service == "feeds" {
 				continue
 			}
 			p, e := c.policy(t)

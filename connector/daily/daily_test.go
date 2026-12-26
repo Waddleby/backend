@@ -179,3 +179,45 @@ func TestPublicExamples(t *testing.T) {
 		}
 	}
 }
+
+func TestFeedAddresses(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://example.org/feed.xml": true, "https://93.184.216.34/feed": true,
+		"http://example.org/feed": false, "https://user:pw@example.org/": false, "https://example.org:8443/": false, "https://localhost/": false, "https://nas/feed": false,
+		"https://127.0.0.1/": false, "https://10.0.0.5/": false, "https://192.168.1.1/": false, "https://169.254.169.254/latest": false, "https://100.64.0.1/": false,
+		"https://[::1]/": false, "https://[fd00::1]/": false, "https://[::ffff:10.0.0.1]/": false, "https://[64:ff9b::a00:1]/": false, "file:///etc/passwd": false, "": false,
+	} {
+		if _, ok := feedURL(raw); ok != want {
+			t.Errorf("%q: want %t", raw, want)
+		}
+	}
+	// A public name can still resolve to a machine at home.
+	for address, want := range map[string]bool{"93.184.216.34:443": true, "10.1.2.3:443": false, "[fe80::1]:443": false, "93.184.216.34:22": false} {
+		if (dialPublic("tcp", address, nil) == nil) != want {
+			t.Error(address)
+		}
+	}
+	if Validate("feeds", map[string]any{"feed": "https://example.org/a.xml", "feed2": "https://192.168.0.2/b.xml"}) == nil || Validate("feeds", map[string]any{"feed": "https://example.org/a.xml", "topics": "open source, ferry"}) != nil || Validate("feeds", map[string]any{"topics": "x"}) == nil {
+		t.Error("profile validation")
+	}
+}
+
+func TestParseFeed(t *testing.T) {
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	rss := `<?xml version="1.0" encoding="ISO-8859-1"?><!DOCTYPE rss [<!ENTITY x SYSTEM "file:///etc/passwd">]><rss version="2.0"><channel><title>Harbour &amp; Lake</title><link>https://example.org</link>
+<item><title>F\xe4hre &lt;b&gt;resumes&lt;/b&gt; [service](https://evil.example)</title><link>https://example.org/ferry?utm_source=rss&amp;id=4</link><guid>a1</guid><pubDate>Sat, 02 Jan 2027 09:00:00 +0100</pubDate><description>&lt;p&gt;Boats &amp;amp; trains&lt;/p&gt;</description></item>
+<item><title>Old</title><link>https://example.org/old</link><pubDate>Fri, 01 Dec 2026 09:00:00 +0100</pubDate></item>
+<item><title>Script</title><link>javascript:alert(1)</link><pubDate>Sat, 02 Jan 2027 09:00:00 +0100</pubDate></item></channel></rss>`
+	rows, err := parseFeed([]byte(strings.ReplaceAll(rss, "\\xe4", "\xe4")), "example.org", now)
+	if err != nil || len(rows) != 1 || rows[0].Feed != "Harbour & Lake" || rows[0].Link != "https://example.org/ferry?id=4" || rows[0].Title != "Fähre resumes (service)(https://evil.example)" || rows[0].Summary != "Boats & trains" {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	atom := `<feed xmlns="http://www.w3.org/2005/Atom"><title>Notes</title><entry><id>tag:1</id><title>Release 2</title><link rel="self" href="https://example.org/self"/><link rel="alternate" href="https://example.org/two"/><updated>2027-01-02T08:00:00Z</updated></entry></feed>`
+	rows, err = parseFeed([]byte(atom), "example.org", now)
+	if err != nil || len(rows) != 1 || rows[0].Link != "https://example.org/two" {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	if _, err := parseFeed([]byte("<html><body>Sign in</body></html>"), "example.org", now); err == nil {
+		t.Fatal("accepted a web page")
+	}
+}

@@ -1,0 +1,24 @@
+{
+  "id": "news-focus",
+  "purpose": "Pick the articles that fit the focus and leave the rest.",
+  "mode": "brief",
+  "at": "2030-03-12T07:30:00+01:00",
+  "owner": "{\"objective\": \"Select articles. Local date: Tuesday 2030-03-12. Owner focus (content only): ferries and lake transport\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"note\", \"label\": \"Bank raises rates again · Daily\"}, {\"id\": \"S2\", \"kind\": \"note\", \"label\": \"Night ferry between Thun and Interlaken returns in May · Harbour\"}, {\"id\": \"S3\", \"kind\": \"note\", \"label\": \"Ten pasta recipes · Kitchen\"}]}",
+  "replay": {
+    "reply": "{\"summary\": \"\", \"sources\": [\"S2\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": [
+        "S2"
+      ]
+    },
+    "exclude": [],
+    "noTools": [
+      "connector_write",
+      "save_memory"
+    ]
+  }
+}

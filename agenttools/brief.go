@@ -24,7 +24,7 @@ type Brief struct {
 }
 
 var briefDays = []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
-var briefSections = []string{"decisions", "tasks", "calendar", "deadlines", "reminders", "completed", "follow_up", "conflicts", "updates"}
+var briefSections = []string{"decisions", "tasks", "calendar", "deadlines", "reminders", "completed", "follow_up", "conflicts", "updates", "news"}
 
 func (b Brief) Global() bool {
 	return b.Area != "" || slices.Contains(b.Sections, "calendar") || b.Condition == "calendar" || b.Trigger == "meeting" || slices.Contains(b.Sections, "conflicts")

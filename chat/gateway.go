@@ -61,6 +61,7 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 		if page != 1 || json.Unmarshal([]byte(raw), &snapshot, json.RejectUnknownMembers(true)) != nil || snapshot.Facts == nil || len(snapshot.Facts) > 128 {
 			return nil, "", false
 		}
+		p.Articles = snapshot.Articles
 		for _, fact := range snapshot.Facts {
 			if fact.Key == "" || fact.Signal == "" {
 				return nil, "", false
@@ -309,6 +310,8 @@ type pollCursor struct {
 	Rows    []connector.Resource  `json:"rows,omitempty"`
 	// Addresses for departures, by calendar entry. Never part of Rows.
 	Places map[string]string `json:"places,omitempty"`
+	// Articles go into their own table and create no events.
+	Articles []daily.Article `json:"-"`
 }
 
 func (p pollCursor) arguments(service string) string {

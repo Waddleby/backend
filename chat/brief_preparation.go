@@ -168,6 +168,19 @@ func (j *Job) briefResult(final string) (string, string, error) {
 	}
 	var answer morningAnswer
 	var sources []briefSource
+	// Articles need no summary. Only the choice counts.
+	articles := strings.HasPrefix(j.private.objective, selectArticles)
+	if articles {
+		if json.Unmarshal([]byte(final), &answer, json.RejectUnknownMembers(true)) != nil {
+			return "", "", ErrWorkInvalid
+		}
+		answer.Summary, answer.Starter = "", ""
+		data, err := json.Marshal(answer)
+		if err != nil {
+			return "", "", err
+		}
+		final, answer = string(data), morningAnswer{}
+	}
 	if json.Unmarshal(j.private.inputs, &sources) != nil || json.Unmarshal([]byte(final), &answer, json.RejectUnknownMembers(true)) != nil ||
 		len(answer.Sources) > len(sources) || answer.Summary != "" && (!agenttools.Text(answer.Summary, 440) || len(answer.Sources) == 0 || strings.ContainsAny(answer.Summary, "@<>") || strings.Contains(answer.Summary, "://")) {
 		return "", "", ErrWorkInvalid
@@ -192,7 +205,7 @@ func (j *Job) briefResult(final string) (string, string, error) {
 		return "ready", answer.Summary, nil
 	}
 	daily := j.private.daily()
-	if daily && (answer.Sources == nil || (answer.Summary == "") != (len(answer.Sources) == 0)) {
+	if daily && (answer.Sources == nil || !articles && (answer.Summary == "") != (len(answer.Sources) == 0)) {
 		return "", "", ErrWorkInvalid
 	}
 	if answer.Starter != "" {
