@@ -80,7 +80,7 @@ func (c Client) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Neither a web session nor a device bearer may cross this boundary.
 	header := make(http.Header)
-	for _, key := range []string{"Content-Type", "Origin", "X-GitHub-Event", "X-Hub-Signature-256", "Linear-Signature", "X-Notion-Signature"} {
+	for _, key := range []string{"Content-Type", "Origin", "X-GitHub-Event", "X-Hub-Signature-256", "Linear-Signature", "X-Notion-Signature", "X-Goog-Channel-Id", "X-Goog-Channel-Token", "X-Goog-Resource-Id", "X-Goog-Resource-State"} {
 		for _, value := range r.Header.Values(key) {
 			header.Add(key, value)
 		}

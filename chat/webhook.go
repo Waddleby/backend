@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 
@@ -9,6 +10,30 @@ import (
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
 )
+
+var googleRoute = regexp.MustCompile(`^google_[0-9a-f]{16}\.(?:gmail|calendar|drive)$`)
+
+// GoogleChanged brings one permitted Google check forward. The caller names
+// the account and nothing else. Several changes before the check become one.
+func (s *Store) GoogleChanged(ctx context.Context, route, principal string) error {
+	if !googleRoute.MatchString(route) || !strings.HasPrefix(principal, "mcp:") {
+		return ErrWorkInvalid
+	}
+	tag, err := s.db.Exec(ctx, "UPDATE mcp_polls SET webhook_due=true WHERE route=$1 AND principal=$2 AND NOT webhook_due", route, principal)
+	switch {
+	case err != nil:
+		s.Metrics.Count("webhook", "failed")
+	case tag.RowsAffected() == 0:
+		s.Metrics.Count("webhook", "duplicate")
+	default:
+		s.Metrics.Count("webhook", "new")
+		select {
+		case s.pollNow <- struct{}{}:
+		default:
+		}
+	}
+	return err
+}
 
 // A signed change can bring an already-authorized check forward. It cannot
 // supply query parameters, bypass rate limits or invent a notification.

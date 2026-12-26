@@ -275,6 +275,7 @@ func TestPollDatabase(t *testing.T) {
 	check("")
 	checkRecapPoll(t, s, &now)
 	checkWebhookPoll(t, s, now)
+	checkGoogleEvents(t, s, now)
 	checkMeetEvents(t, s, &now)
 }
 
@@ -521,6 +522,68 @@ func checkWebhookPoll(t *testing.T, s *Store, now time.Time) {
 	}
 	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM connector_events WHERE connector=$1 AND account=$2 AND resource_id='slack:C123' AND body LIKE '%Proposal approved?%'", a.ID, a.User).Scan(&n); err != nil || n != 1 {
 		t.Fatal("Slack delivery", n, err)
+	}
+}
+
+// A Google announcement starts the permitted check at once, at any hour.
+// A burst becomes one more check after a short gap.
+func checkGoogleEvents(t *testing.T, base *Store, now time.Time) {
+	ctx := t.Context()
+	s := NewStore(base.db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, start: 0, end: 24*60 - 1}, nil)
+	s.Metrics = base.Metrics
+	const account = "google_fedcba9876543210"
+	for service, gap := range map[string]time.Duration{"calendar": 10 * time.Second, "drive": 2 * time.Minute} {
+		route := account + "." + service
+		plan := pollPlan{night: true, source: turn.ToolAccount{ID: route, Service: service, Principal: "home", Poll: true, Revision: "v", Name: "Home", Read: []string{turn.PollTool(service)}}}
+		claim := func(want bool) *pollClaim {
+			t.Helper()
+			c, err := s.claimPoll(ctx, plan)
+			if err != nil || (c != nil) != want {
+				t.Fatal("unexpected claim", service, err)
+			}
+			return c
+		}
+		signal := func(principal string, woken bool) {
+			t.Helper()
+			if err := s.GoogleChanged(ctx, route, principal); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-s.pollNow:
+				if !woken {
+					t.Fatal("woke for nothing")
+				}
+			default:
+				if woken {
+					t.Fatal("waits for the next tick")
+				}
+			}
+		}
+		if err := s.completePoll(ctx, claim(true)); err != nil {
+			t.Fatal(err)
+		}
+		signal("mcp:someone-else", false)
+		now = now.Add(gap)
+		claim(false)
+		signal("mcp:home", true)
+		signal("mcp:home", false)
+		c := claim(true)
+		signal("mcp:home", true) // Arrives while the check is running.
+		if err := s.completePoll(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		claim(false)
+		now = now.Add(gap)
+		if err := s.completePoll(ctx, claim(true)); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(gap)
+		claim(false)
+	}
+	for _, route := range []string{"github_fedcba9876543210", account + ".tasks", account, ""} {
+		if err := s.GoogleChanged(ctx, route, "mcp:home"); !errors.Is(err, ErrWorkInvalid) {
+			t.Fatal("accepted", route, err)
+		}
 	}
 }
 

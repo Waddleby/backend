@@ -1,12 +1,12 @@
 # Event-driven Google Meet recaps
 
-This is optional. With only [Google OAuth](web.md#google-oauth), Calendar checks for a recap about 20 minutes after an observed meeting ends. Enable the following path to bring that same check forward when Google produces the transcript. No browser extension, public endpoint or inbound port is required.
+This is optional. The same topic and subscription also carry [Gmail events](google-events.md#gmail). With only [Google OAuth](web.md#google-oauth), Calendar checks for a recap about 20 minutes after an observed meeting ends. Enable the following path to bring that same check forward when Google produces the transcript. No browser extension, public endpoint or inbound port is required.
 
 ## Prepare Google Cloud
 
 Use the project that owns the existing OAuth web client. [Google's subscription guide](https://developers.google.com/workspace/events/guides/create-subscription) lists billing and API prerequisites. Check Workspace policy and billing before creating resources. An administrator can create these once for a self-hosted installation. The [Meet transcript event](https://developers.google.com/workspace/events/guides/auth) uses the existing Meet account's `meetings.space.readonly` scope.
 
-Use a dedicated topic and pull subscription. The listener acknowledges unrelated messages on that subscription. Never share it with another application. In the correct, billing-enabled project, the following is a one-time example for a new installation.
+Use a dedicated topic and pull subscription. The listener handles Meet and Gmail events and acknowledges anything else on that subscription. Never share it with another application. In the correct, billing-enabled project, the following is a one-time example for a new installation.
 
 ```sh
 PROJECT="$(gcloud config get-value project)"
