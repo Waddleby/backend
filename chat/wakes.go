@@ -59,11 +59,13 @@ type decision struct {
 	Suggestion string          `json:"suggestion,omitempty"`
 	ID         string          `json:"id"`
 	Decision   string          `json:"decision"`
-	Urgency    string          `json:"urgency"`
-	Topic      string          `json:"topicId"`
-	Worker     string          `json:"workerId,omitempty"`
-	Summary    string          `json:"summary"`
-	Historical bool            `json:"historical"`
+	// Chance is how likely the owner wants to hear about this now, 0 to 100.
+	Chance     *int   `json:"chance,omitempty"`
+	Urgency    string `json:"urgency"`
+	Topic      string `json:"topicId"`
+	Worker     string `json:"workerId,omitempty"`
+	Summary    string `json:"summary"`
+	Historical bool   `json:"historical"`
 }
 
 // Never assign an answer by position. Even a malformed second answer for
@@ -241,6 +243,26 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	}
 	now := s.schedule.now()
 	classification := d.Decision
+	if d.Chance != nil && *d.Chance >= 0 && *d.Chance <= 100 {
+		if _, err := tx.Exec(ctx, "UPDATE connector_events SET chance=$2 WHERE id=$1", id, *d.Chance); err != nil {
+			return "", err
+		}
+	}
+	// Explicit rules, watches, commitments and important or verified findings
+	// keep the decision they got.
+	open := !paused && stale == "" && !protected && !j.critical && choice == "" && rule == "" && !learned && !d.Important && d.Worker == "" && d.Finding == "" && d.Draft == nil && len(item.Waiting) == 0
+	var retimed string
+	if open {
+		if retimed, err = s.timing(ctx, tx, id, source, j.account, d); err != nil {
+			return "", err
+		}
+		switch retimed {
+		case "hold":
+			d.Decision = "background"
+		case "raise":
+			d.Decision = "notify"
+		}
+	}
 	d, override := applyPreference(choice, repeated, d)
 	state, reason, alert := d.outcome(s.schedule.quiet(now))
 	// Learning changes timing only. Explicit rules, watches, priority
@@ -494,6 +516,16 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	why, idea := item.Signals.explain(d, choice)
 	if reason == "conversation_busy" {
 		why = "Held while a reply or question was pending in this conversation."
+	}
+	if retimed == "hold" && state == "deferred" {
+		why = "Your earlier reactions suggest that this can wait for the brief."
+	} else if retimed == "raise" && state == "delivered" {
+		why = "Your earlier reactions suggest that you want to hear about this right away."
+	}
+	if open && classification == "silent" && state == "silent" && reason == "no_update" && d.Fulfilled == "" {
+		if err := keepQuiet(ctx, tx, id, d, source, label); err != nil {
+			return "", err
+		}
 	}
 	if reason == "learned_brief" {
 		idea = "You marked similar updates as less useful twice in 30 days. Rate one as Useful or reset feedback in Notifications to change this."

@@ -102,7 +102,7 @@ func (j *Job) openQuestions(ctx context.Context, tx pgx.Tx) ([]openQuestion, err
 	rows, err := tx.Query(ctx, `SELECT r.id::text,r.proposal->>'detail',r.proposal->'choices',
  r.task_id IS NOT NULL OR EXISTS(SELECT FROM agent_callbacks a WHERE a.question_id=r.message_id)
  FROM chat_requests r JOIN chat_entries e ON e.message_id=r.message_id JOIN messages m ON m.id=e.message_id
- WHERE r.topic_id=$1 AND r.state='pending' AND r.proposal->>'tool'='ask_feedback'
+ WHERE r.topic_id=$1 AND r.state='pending' AND r.proposal->>'tool'='ask_feedback' AND coalesce(r.proposal->>'source','')<>'`+quietSource+`'
  AND e.seq<$2 AND m.erased_at IS NULL AND NOT e.private_input
  AND e.seq>(SELECT coalesce(max(context_floor),0) FROM chat_memory cm JOIN topics t ON t.id=cm.chat_id WHERE t.is_chat OR t.id=$1)
  AND EXISTS(SELECT FROM messages x WHERE x.id=$3 AND x.author='owner' AND x.body=$4 AND x.erased_at IS NULL)

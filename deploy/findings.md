@@ -52,6 +52,26 @@ Open **Activity → How updates were checked**. Quick checks and investigations 
 
 Run `sh deploy/chat-test.sh` on a disposable test setup for [scripted replays](../chat/investigation_db_test.go) of mixed batches, reverse arrival order, quiet hours, stale reads, restart recovery, history permissions and exact approvals. They verify the worker's handling of known model outputs. They cannot measure a real model's recall or cost. For a live evaluation, keep write capabilities disabled and include unrelated bookings, corrections, cancellations and repeated changes among the examples.
 
+## Learn when an update is worth it
+
+Every assessment also estimates how likely you want to hear about the update before the next brief, from 0 to 100. The estimate changes nothing by itself. It is compared with how you reacted to earlier updates of the same account.
+
+**Reactions that count.** Ratings of a received update, updates marked as missed, and answers to the weekly question, all from the last 90 days. At least ten reactions are needed, with three of each kind. A missed update weighs as much as two needless ones.
+
+**The weekly question.** Pip keeps a one-line summary of up to twenty updates it stayed quiet about although it was unsure. Once a week, between 10:00 and 20:00, it asks in Main Chat which of up to three it should have mentioned. There is no push. An answer teaches the threshold and starts no model turn. If you leave the question open, it disappears after a week and the next one waits four weeks. The summaries are cleared with your answer or after a week. The question itself stays in the chat like any message. Turning off **Learn my routine** stops it.
+
+**Try it first.** Set `WADDLEBY_UPDATE_TIMING` on the worker.
+
+| Value | Effect |
+| --- | --- |
+| `observe` (default) | Record what the threshold would change. Delivery stays as it is. |
+| `adaptive` | Move a notice below the threshold to the next brief. Send a brief item above it right away, within quiet hours and work hours. |
+| `off` | Record nothing. The weekly question still appears. |
+
+The Decision Lab response reports the trial under `timing`. `holdWrong` counts updates it would have held although you wanted them. Keep `observe` until you have rated some changes and few of them are wrong. Current clients do not show these numbers yet, so read them from `GET /v1/chat/lab`.
+
+The threshold never applies to urgent, critical, important or watched updates, tracked commitments, verified findings or anything with a delivery rule or preference. It never turns a silent decision into a message.
+
 ## What survives a crash
 
 1. A polling sidecar asks the worker for the checkpoint for its authenticated account. On an unfinished read, it republishes the outstanding manifest from the stored snapshot with the same observation IDs.

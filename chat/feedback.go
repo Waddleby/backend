@@ -41,6 +41,9 @@ func (c WorkChange) feedback(ctx context.Context, tx pgx.Tx) error {
 		if _, err = tx.Exec(ctx, "DELETE FROM delivery_feedback WHERE connector=$1 AND account=$2 AND subject=$3", source, account, subject); err != nil {
 			return err
 		}
+		if _, err = tx.Exec(ctx, "DELETE FROM quiet_samples WHERE connector=$1 AND account=$2 AND subject=$3", source, account, subject); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `DELETE FROM notification_preferences WHERE connector=$1 AND account=$2 AND subject=$3`, source, account, subject)
 		return err
 	}

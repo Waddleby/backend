@@ -17,6 +17,7 @@ type TriageConfig struct {
 	Adaptive bool
 
 	Patterns       string
+	Timing         string
 	Investigations string
 	SelfHosted     bool
 	Mode           string
@@ -36,6 +37,13 @@ func (s *Store) ConfigureTriage(c TriageConfig) error {
 	case "off", "observe", "adaptive":
 	default:
 		return errors.New("invalid wake pattern policy")
+	}
+	switch c.Timing {
+	case "":
+		c.Timing = "observe"
+	case "off", "observe", "adaptive":
+	default:
+		return errors.New("invalid update timing policy")
 	}
 	switch c.Investigations {
 	case "":

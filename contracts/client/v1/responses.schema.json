@@ -1223,6 +1223,7 @@
         "scorer": {"$ref": "#/$defs/Trial"},
         "screening": {"format": "int64", "type": "integer"},
         "silent": {"additionalProperties": {"format": "int64", "type": "integer"}, "type": "object"},
+        "timing": {"$ref": "#/$defs/TimingTrial"},
         "tokens": {"format": "int64", "type": "integer"}
       },
       "required": [
@@ -1244,6 +1245,22 @@
         "scorer",
         "recent"
       ],
+      "type": "object"
+    },
+    "TimingTrial": {
+      "description": "What the learned notification threshold changed, or would have changed while mode is observe. Right and wrong compare each change with the owner's own reaction.",
+      "properties": {
+        "answers": {"format": "int64", "type": "integer"},
+        "hold": {"format": "int64", "type": "integer"},
+        "holdRight": {"format": "int64", "type": "integer"},
+        "holdWrong": {"format": "int64", "type": "integer"},
+        "mode": {"enum": ["observe", "adaptive", "off"], "type": "string"},
+        "raise": {"format": "int64", "type": "integer"},
+        "raiseRight": {"format": "int64", "type": "integer"},
+        "raiseWrong": {"format": "int64", "type": "integer"},
+        "scored": {"format": "int64", "type": "integer"}
+      },
+      "required": ["mode", "answers", "scored", "hold", "holdRight", "holdWrong", "raise", "raiseRight", "raiseWrong"],
       "type": "object"
     },
     "Trial": {

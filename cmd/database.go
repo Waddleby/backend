@@ -185,6 +185,7 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 type workerConfig struct {
 	MetricsAddr    string          `mapstructure:"metrics-addr"`
 	Patterns       string          `mapstructure:"wake-patterns"`
+	Timing         string          `mapstructure:"update-timing"`
 	Connections    map[string]bool `mapstructure:"connections"`
 	Investigations string          `mapstructure:"investigation-mode"`
 	Bookings       string          `mapstructure:"booking-mode"`
@@ -210,6 +211,7 @@ func workerCmd() *cobra.Command {
 		f.Bool("connections."+id, false, "Monitor the enabled "+id+" connector")
 	}
 	f.String("wake-patterns", "adaptive", "Local Home Assistant patterns: adaptive, observe or off")
+	f.String("update-timing", "observe", "Learned notification threshold: observe (record only), adaptive (apply) or off")
 	f.String("investigation-mode", "sources", "Read-only investigations: off, sources, or history (also search recent Main Chat owner messages)")
 	f.String("booking-mode", "shadow", "Match Google booking references locally (off, shadow or active)")
 	f.Bool("adaptive-routing", false, "Keep single and protected event groups together for agent review")
@@ -246,7 +248,7 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if err := store.ConfigureBookings(cfg.Bookings); err != nil {
 		return err
 	}
-	if err := store.ConfigureTriage(chat.TriageConfig{Adaptive: cfg.Adaptive, Patterns: cfg.Patterns, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
+	if err := store.ConfigureTriage(chat.TriageConfig{Adaptive: cfg.Adaptive, Patterns: cfg.Patterns, Timing: cfg.Timing, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
 		return startupError{err, "check worker triage settings"}
 	}
 	if err := b.Prepare(ctx); err != nil {
