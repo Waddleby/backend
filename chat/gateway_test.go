@@ -474,6 +474,10 @@ func checkWebhookPoll(t *testing.T, s *Store, now time.Time) {
 			if err := s.completePoll(ctx, c); err != nil {
 				t.Fatal(err)
 			}
+			// Step past the gap that collects a burst.
+			if _, err := s.db.Exec(ctx, "UPDATE mcp_polls SET last_success=last_success-interval '10 seconds' WHERE route=$1", a.ID); err != nil {
+				t.Fatal(err)
+			}
 		}
 		signal := func(id string) {
 			t.Helper()
@@ -545,7 +549,7 @@ func checkGoogleEvents(t *testing.T, base *Store, now time.Time) {
 		}
 		signal := func(principal string, woken bool) {
 			t.Helper()
-			if err := s.GoogleChanged(ctx, route, principal); err != nil {
+			if err := s.SourceChanged(ctx, route, principal); err != nil {
 				t.Fatal(err)
 			}
 			select {
@@ -580,8 +584,11 @@ func checkGoogleEvents(t *testing.T, base *Store, now time.Time) {
 		now = now.Add(gap)
 		claim(false)
 	}
-	for _, route := range []string{"github_fedcba9876543210", account + ".tasks", account, ""} {
-		if err := s.GoogleChanged(ctx, route, "mcp:home"); !errors.Is(err, ErrWorkInvalid) {
+	if err := s.SourceChanged(ctx, "github_fedcba9876543210", "mcp:home"); err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{"linear_fedcba9876543210", account + ".tasks", account, ""} {
+		if err := s.SourceChanged(ctx, route, "mcp:home"); !errors.Is(err, ErrWorkInvalid) {
 			t.Fatal("accepted", route, err)
 		}
 	}

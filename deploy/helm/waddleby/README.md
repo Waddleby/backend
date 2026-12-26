@@ -86,7 +86,7 @@ Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints
 | Feature | Values | Additional Secret keys |
 | --- | --- | --- |
 | Google | `connectors.googleRedirectURI` | `google_oauth` containing the OAuth client JSON |
-| Meet events | Google plus `connectors.meetTopic` and `connectors.meetSubscription` | `google_pubsub` containing the service account JSON |
+| Gmail and Meet events | Google plus `connectors.meetTopic` and `connectors.meetSubscription` | `google_pubsub` containing the service account JSON |
 | Slack | `connectors.slackRedirectURI` | `slack_client_id`, `slack_client_secret` and optionally `slack_app_token` |
 | GitHub, Linear and Notion | Corresponding flag under `connectors` | None |
 | Home Assistant | `connectors.homeassistant`. For a private address also `network.homeAssistant.cidr` and `port` | None |

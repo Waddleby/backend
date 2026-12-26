@@ -23,7 +23,7 @@ type changeFixture struct {
 	down    bool
 }
 
-func (f *changeFixture) GoogleChanged(_ context.Context, route, principal string) error {
+func (f *changeFixture) SourceChanged(_ context.Context, route, principal string) error {
 	if f.down {
 		return errors.New("worker restarting")
 	}

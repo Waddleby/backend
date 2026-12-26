@@ -32,8 +32,8 @@ const (
 	watchConfirm = 2 * time.Minute
 )
 
-type googleQueue interface {
-	GoogleChanged(ctx context.Context, route, principal string) error
+type changeQueue interface {
+	SourceChanged(ctx context.Context, route, principal string) error
 }
 
 // googleWatch is one account's registration. It survives a restart, so a new
@@ -62,16 +62,21 @@ func (w googleWatch) status() string {
 	return "pending"
 }
 
-// callbackBase is the public address Google already uses for sign-in.
+// callbackBase is the address Google or Slack already use for sign-in.
 func (c *Service) callbackBase() string {
-	if c.Google == nil {
-		return ""
+	var known []string
+	if c.Google != nil {
+		known = append(known, c.Google.RedirectURL)
 	}
-	u, err := url.Parse(c.Google.RedirectURL)
-	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return ""
+	if c.slack != nil {
+		known = append(known, c.slack.client.RedirectURL)
 	}
-	return "https://" + u.Host
+	for _, raw := range known {
+		if u, err := url.Parse(raw); err == nil && u.Scheme == "https" && u.Host != "" {
+			return "https://" + u.Host
+		}
+	}
+	return ""
 }
 
 // watchable uses the same consent as the automatic check it brings forward.
@@ -360,8 +365,8 @@ func (c *Service) googleHook(w http.ResponseWriter, r *http.Request, id, key str
 	if r.Header.Get("X-Goog-Resource-State") != "sync" {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
-		queue, ok := c.Store.(googleQueue)
-		if !ok || queue.GoogleChanged(ctx, id, "mcp:"+t.Entry.GrantID) != nil {
+		queue, ok := c.Store.(changeQueue)
+		if !ok || queue.SourceChanged(ctx, id, "mcp:"+t.Entry.GrantID) != nil {
 			w.WriteHeader(503)
 			return
 		}
@@ -377,7 +382,7 @@ func (c *Service) receiveMail(ctx context.Context, item meetMessage) error {
 	if len(item.Message.Data) > 1024 || json.Unmarshal(item.Message.Data, &data) != nil || data.Address == "" {
 		return nil
 	}
-	queue, ok := c.Store.(googleQueue)
+	queue, ok := c.Store.(changeQueue)
 	if !ok {
 		return nil
 	}
@@ -394,7 +399,7 @@ func (c *Service) receiveMail(ctx context.Context, item meetMessage) error {
 	}
 	c.mu.Unlock()
 	for _, m := range found {
-		if err := queue.GoogleChanged(ctx, m.route, m.principal); err != nil {
+		if err := queue.SourceChanged(ctx, m.route, m.principal); err != nil {
 			return err
 		}
 	}

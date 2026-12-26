@@ -11,12 +11,12 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
-var googleRoute = regexp.MustCompile(`^google_[0-9a-f]{16}\.(?:gmail|calendar|drive)$`)
+var changeRoute = regexp.MustCompile(`^(?:google_[0-9a-f]{16}\.(?:gmail|calendar|drive)|github_[0-9a-f]{16})$`)
 
-// GoogleChanged brings one permitted Google check forward. The caller names
+// SourceChanged brings one permitted Google or GitHub check forward. The caller names
 // the account and nothing else. Several changes before the check become one.
-func (s *Store) GoogleChanged(ctx context.Context, route, principal string) error {
-	if !googleRoute.MatchString(route) || !strings.HasPrefix(principal, "mcp:") {
+func (s *Store) SourceChanged(ctx context.Context, route, principal string) error {
+	if !changeRoute.MatchString(route) || !strings.HasPrefix(principal, "mcp:") {
 		return ErrWorkInvalid
 	}
 	tag, err := s.db.Exec(ctx, "UPDATE mcp_polls SET webhook_due=true WHERE route=$1 AND principal=$2 AND NOT webhook_due", route, principal)
@@ -27,12 +27,17 @@ func (s *Store) GoogleChanged(ctx context.Context, route, principal string) erro
 		s.Metrics.Count("webhook", "duplicate")
 	default:
 		s.Metrics.Count("webhook", "new")
-		select {
-		case s.pollNow <- struct{}{}:
-		default:
-		}
+		s.checkSoon()
 	}
 	return err
+}
+
+// checkSoon runs due checks without waiting for the next tick.
+func (s *Store) checkSoon() {
+	select {
+	case s.pollNow <- struct{}{}:
+	default:
+	}
 }
 
 // A signed change can bring an already-authorized check forward. It cannot
@@ -85,6 +90,9 @@ func (s *Store) Webhook(ctx context.Context, a connector.Account, delivery, kind
 		s.Metrics.Count("webhook", "failed")
 	} else if inserted {
 		s.Metrics.Count("webhook", "new")
+		if service == "github" || service == "linear" {
+			s.checkSoon()
+		}
 	} else {
 		s.Metrics.Count("webhook", "duplicate")
 	}

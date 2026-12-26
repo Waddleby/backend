@@ -1,6 +1,6 @@
 # Event-driven Google Meet recaps
 
-This is optional. The same topic and subscription also carry [Gmail events](google-events.md#gmail). With only [Google OAuth](web.md#google-oauth), Calendar checks for a recap about 20 minutes after an observed meeting ends. Enable the following path to bring that same check forward when Google produces the transcript. No browser extension, public endpoint or inbound port is required.
+This is optional. The same topic and subscription also carry [Gmail events](events.md#gmail). With only [Google OAuth](web.md#google-oauth), Calendar checks for a recap about 20 minutes after an observed meeting ends. Enable the following path to bring that same check forward when Google produces the transcript. No browser extension, public endpoint or inbound port is required.
 
 ## Prepare Google Cloud
 

@@ -863,6 +863,9 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 				if c.watchable(t, p) && c.loadWatches() == nil {
 					a.Events = c.watches[t.ID].status()
 				}
+				if t.Service == "github" && hookAllowed(t, p) {
+					a.Events = c.notifications[t.ID].status()
+				}
 				if st, ok := statuses[t.ID]; ok && p.Poll && st.Principal == "mcp:"+t.Entry.GrantID {
 					a.Status = &st
 				}
