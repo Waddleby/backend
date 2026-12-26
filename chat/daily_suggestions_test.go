@@ -43,7 +43,7 @@ func TestSuggestionsDatabase(t *testing.T) {
 	raw := event
 	s.Gateway = func(context.Context, turn.Scope, turn.ToolQuery) (string, error) { return raw, nil }
 	poll := func() {
-		if _, err := db.Exec(ctx, "UPDATE mcp_polls SET webhook_due=true"); err != nil {
+		if _, err := db.Exec(ctx, "UPDATE mcp_polls SET webhook_due=true,last_success=last_success-interval '1 minute'"); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.checkRoute(ctx, pollPlan{source: route}); err != nil {

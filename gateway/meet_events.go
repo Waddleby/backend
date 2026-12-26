@@ -364,7 +364,12 @@ func (c *Service) pullMeet(ctx context.Context, client *http.Client, watches map
 		if item.Ack == "" {
 			continue
 		}
-		if err := c.receiveMeet(ctx, item, watches); err != nil {
+		receive := func() error { return c.receiveMeet(ctx, item, watches) }
+		// Meet messages name their event type. Gmail messages have no attributes.
+		if item.Message.Attr["ce-type"] == "" {
+			receive = func() error { return c.receiveMail(ctx, item) }
+		}
+		if err := receive(); err != nil {
 			failed = err
 			continue
 		}
@@ -405,7 +410,7 @@ func (c *Service) ServeMeetEvents(ctx context.Context) error {
 			}
 			refresh = time.Now().Add(2 * time.Minute)
 		}
-		if len(watches) == 0 {
+		if len(watches) == 0 && !c.mailWatched() {
 			wait = 30 * time.Second
 		} else if err := c.pullMeet(ctx, client, watches); err != nil {
 			if ctx.Err() == nil && !errors.Is(err, errPendingMeet) {

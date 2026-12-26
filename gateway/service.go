@@ -66,6 +66,7 @@ type Service struct {
 	mu          sync.Mutex
 	pending     map[string]flow
 	addresses   map[string]accountAddress
+	watches     map[string]googleWatch
 }
 
 func (c *Service) handler() http.Handler {

@@ -138,6 +138,10 @@ func (c *Service) webhook(w http.ResponseWriter, r *http.Request) {
 	c.mu.Lock()
 	t, p, err := c.lookup(id)
 	c.mu.Unlock()
+	if err == nil && googleService(t.Service) {
+		c.googleHook(w, r, id, key)
+		return
+	}
 	if err != nil || p.Hook != key || !hookAllowed(t, p) {
 		w.WriteHeader(404)
 		return

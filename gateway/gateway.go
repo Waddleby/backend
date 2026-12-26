@@ -74,6 +74,7 @@ type review struct {
 type account struct {
 	MeetEvents      bool                    `json:"meetEvents,omitzero"`
 	EventsAvailable bool                    `json:"eventsAvailable,omitzero"`
+	Events          string                  `json:"events,omitempty"`
 	Fixed           bool                    `json:"fixed,omitzero"`
 	Hook            string                  `json:"hook,omitempty"`
 	Signed          bool                    `json:"signed,omitzero"`
@@ -859,6 +860,9 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID, Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
+				if c.watchable(t, p) && c.loadWatches() == nil {
+					a.Events = c.watches[t.ID].status()
+				}
 				if st, ok := statuses[t.ID]; ok && p.Poll && st.Principal == "mcp:"+t.Entry.GrantID {
 					a.Status = &st
 				}

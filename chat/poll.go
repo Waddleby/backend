@@ -25,10 +25,11 @@ func (s *Store) PollGateway(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-timer.C:
-			// Planning and individual routes report their own failures.
-			_ = s.pollOnce(ctx)
-			timer.Reset(15 * time.Second)
+		case <-s.pollNow:
 		}
+		// Planning and individual routes report their own failures.
+		_ = s.pollOnce(ctx)
+		timer.Reset(15 * time.Second)
 	}
 }
 
@@ -48,6 +49,18 @@ func (s *Store) PollStatuses(ctx context.Context) (map[string]PollStatus, error)
 		out[id] = p
 	}
 	return out, rows.Err()
+}
+
+// Google announces every save of an open document and every read of a mail.
+// Collect a burst into one check.
+func eventGap(service string) time.Duration {
+	switch service {
+	case "drive":
+		return 2 * time.Minute
+	case "gmail", "calendar":
+		return 10 * time.Second
+	}
+	return 0
 }
 
 type pollPlan struct {
@@ -188,6 +201,8 @@ func (s *Store) claimPoll(ctx context.Context, plan pollPlan) (*pollClaim, error
 				if next.After(now) {
 					return nil
 				}
+			} else if c.last != nil && webhook && c.last.Add(eventGap(a.Service)).After(now) {
+				return nil // Still marked as due for a later tick.
 			} else if c.last != nil && !webhook {
 				interval, why := plan.interval(now, c.quiet)
 				due := c.last.Add(interval)

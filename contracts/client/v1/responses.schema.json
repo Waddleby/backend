@@ -175,7 +175,7 @@
       "type": "object",
       "properties": {
         "fixed": {"type":"boolean"},
-        "meetEvents":{"type":"boolean"},"eventsAvailable":{"type":"boolean"},
+        "meetEvents":{"type":"boolean"},"eventsAvailable":{"type":"boolean"},"events":{"enum":["live","pending","unavailable"]},
         "notes": {"type":"string"},
         "hook":{"type":"string"},"signed":{"type":"boolean"},"pending":{"type":"boolean"},
         "accessIssue": {"enum": ["denied","sign_in","service_disabled"]},

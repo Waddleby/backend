@@ -34,8 +34,8 @@ func gatewayCmd() *cobra.Command {
 		c.Flags().Bool("connections."+id, false, "Offer the official "+id+" MCP server")
 	}
 	c.Flags().Bool("connections.discord", false, "Offer the unofficial Discord connector in web settings (personal account risk)")
-	c.Flags().String("meet-events-topic", "", "Full Pub/Sub topic name for Meet transcript events")
-	c.Flags().String("meet-events-subscription", "", "Full pull subscription name for Meet transcript events")
+	c.Flags().String("meet-events-topic", "", "Full Pub/Sub topic name for Gmail and Meet transcript events")
+	c.Flags().String("meet-events-subscription", "", "Full pull subscription name for Gmail and Meet transcript events")
 	c.Flags().String("google-redirect-uri", "", "Registered Google web redirect URI")
 
 	return c
@@ -117,6 +117,9 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 		}
 		if cfg.MeetEventsTopic != "" {
 			group.Go(func() error { return web.ServeMeetEvents(scope) })
+		}
+		if web.Google != nil {
+			group.Go(func() error { return web.ServeGoogleEvents(scope) })
 		}
 		group.Go(func() error { return web.ServeReviewReturns(scope) })
 

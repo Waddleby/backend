@@ -35,10 +35,11 @@ type Store struct {
 	db             *pgxpool.Pool
 	schedule       SchedulePolicy
 	changes        changes
+	pollNow        chan struct{}
 }
 
 func NewStore(db *pgxpool.Pool, policy SchedulePolicy, notify func()) *Store {
-	return &Store{db: db, schedule: policy, changes: changes{signal: notify}}
+	return &Store{db: db, schedule: policy, changes: changes{signal: notify}, pollNow: make(chan struct{}, 1)}
 }
 
 // Watch must be called before the corresponding database read.
