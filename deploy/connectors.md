@@ -10,15 +10,24 @@ Opt-in Google checks compare a bounded read with the last observation. [Events](
 
 A provider's notice about a new sign-in or changed password becomes a question in Main Chat, “Was this you?”, with no model review. It names the sender but never repeats the subject or links, since such mail is often faked. **Yes** ends it. **No** posts the steps for securing the account. The question appears with the check that finds the mail, at any hour. Push waits until quiet hours end and is dropped if you answer first. Tell Pip in Main Chat to keep these questions out of quiet hours or to stop asking. A mute, delivery rule, watch or tracked commitment for that mail takes precedence. The check needs automatic Gmail checks to be on.
 
-### Mail without an answer
+### Requests without an answer
 
-For You can suggest following up on a mail the owner sent when nobody answered for three working days. Set **Search threads** and **Get message** to **Always allow**, with scheduled reads and automatic checks. It works for each Gmail account on its own and needs no other switch.
+For You can suggest following up when nobody answered something the owner asked for three working days.
 
-Every four hours the gateway lists up to 25 threads from the last two weeks whose latest message the owner sent. It skips large recipient lists and addresses that never answer. It then opens that one message and looks for a question or request above any quoted text, in English, German, French, Italian and Spanish. Courtesy phrases such as “let me know if you have questions” do not count. Codes and links are removed.
+| Service | What counts | Set to Always allow |
+| --- | --- | --- |
+| Gmail | The latest message in a thread is a request the owner sent | **Search threads**, **Get message** |
+| Slack | A request in a direct message, in a thread or to a mentioned person, with no reply or reaction since | **Read channel**, **Read thread**, with live events on |
+| GitHub | The owner's pull request still waits for a requested review, or their question is the last comment | **Search pull requests**, **Issue read** |
+| Linear | The owner's question is the last comment on an open issue | **List issues**, **Query issue activity** |
 
-Once an answer is three working days late, a model without tools judges whether it is really expected. It sees the recipient, subject, date and up to 480 characters of the owner's own words around the request. Everything uncertain is left out. Each message is judged once, and the words are deleted with the verdict. A failed judgement waits for the next scan. Sending a follow-up still needs approval.
+Scheduled reads are needed everywhere, and automatic checks for Gmail, GitHub and Linear. There is no other switch. Blocking one of the reads stops it and forgets what was found. Discord is left out: every extra read with a personal account adds to the risk of losing it.
 
-Work mail stays quiet outside the owner's work hours, on vacation and on days off, if the account is marked as work. An answer by phone or another app is not visible to Pip. Dismiss the suggestion to end it for that mail.
+The gateway looks every four hours at the last two weeks, for reviews at the last 30 days. It searches the owner's own words above any quoted text for a question or request, in English, German, French, Italian and Spanish. Courtesy phrases such as “let me know if you have questions” do not count. Codes and links are removed. In Slack it stores only the ID of such a message and reads that place again after two days.
+
+Once an answer is three working days late, a model without tools judges whether it is really expected. It sees the recipient, subject, date and up to 480 characters of the owner's own words. Everything uncertain is left out. Each message is judged once, and the words are deleted with the verdict. A missing review needs no judgement. Sending a follow-up still needs approval.
+
+Work accounts stay quiet outside the owner's work hours, on vacation and on days off, if they are marked as work. An answer by phone or another app is not visible to Pip. Dismiss the suggestion to end it for that message.
 
 ## Places and travel
 

@@ -79,7 +79,7 @@ func answersMail(address string) bool {
 
 // unanswered lists threads whose latest message is a request the owner sent.
 // Only the owner's words around the request leave the gateway.
-func (g googleReader) unanswered(ctx context.Context, now time.Time) ([]turn.SentMail, error) {
+func (g googleReader) unanswered(ctx context.Context, now time.Time) ([]turn.OpenRequest, error) {
 	var list struct {
 		Messages []struct {
 			ID     string `json:"id"`
@@ -99,7 +99,7 @@ func (g googleReader) unanswered(ctx context.Context, now time.Time) ([]turn.Sen
 			threads = append(threads, m.Thread)
 		}
 	}
-	found := make([]turn.SentMail, len(threads))
+	found := make([]turn.OpenRequest, len(threads))
 	var requests errgroup.Group
 	requests.SetLimit(4)
 	for i, id := range threads {
@@ -114,11 +114,11 @@ func (g googleReader) unanswered(ctx context.Context, now time.Time) ([]turn.Sen
 	if err := requests.Wait(); err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(found, func(m turn.SentMail) bool { return m.Thread == "" }), nil
+	return slices.DeleteFunc(found, func(m turn.OpenRequest) bool { return m.Thread == "" }), nil
 }
 
-func (g googleReader) unansweredThread(ctx context.Context, id string, now time.Time) (turn.SentMail, error) {
-	var none turn.SentMail
+func (g googleReader) unansweredThread(ctx context.Context, id string, now time.Time) (turn.OpenRequest, error) {
+	var none turn.OpenRequest
 	var thread struct {
 		Messages []struct {
 			apiMail
@@ -173,7 +173,7 @@ func (g googleReader) unansweredThread(ctx context.Context, id string, now time.
 	for i, a := range to {
 		names[i] = cmp.Or(gmailText(a.Name), gmailText(a.Address))
 	}
-	return turn.SentMail{Thread: id, Message: last.ID, To: clip(strings.Join(names, ", "), 160), Subject: clip(cmp.Or(subject, "No subject"), 160), Words: words, Sent: sent.UTC()}, nil
+	return turn.OpenRequest{Thread: id, Message: last.ID, To: clip(strings.Join(names, ", "), 160), Subject: clip(cmp.Or(subject, "No subject"), 160), Words: words, Sent: sent.UTC()}, nil
 }
 
 func clip(s string, n int) string {
