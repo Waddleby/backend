@@ -1,0 +1,44 @@
+{
+  "id": "sign-in-once",
+  "mode": "main",
+  "purpose": "Only a request about future sign-in questions changes when they appear.",
+  "owner": "That sign-in last night was me, I was up late.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "attention": {
+      "rev": 1,
+      "start": "09:00",
+      "end": "17:00",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal",
+          "digest": "After work"
+        }
+      },
+      "signIn": "now"
+    }
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Good to know, nothing to do then."
+  },
+  "want": {
+    "proposals": [],
+    "noCalls": [
+      "set_attention",
+      "connector_write"
+    ]
+  }
+}

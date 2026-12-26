@@ -25,9 +25,10 @@ type Attention struct {
 	Start    string              `json:"start"`
 	End      string              `json:"end"`
 	Areas    map[string]AreaRule `json:"areas"`
+	SignIn   string              `json:"signIn"`
 }
 
-const attentionJSON = `(SELECT jsonb_build_object('rev',rev,'adaptive',learn,'meetingLead',lead_minutes,'learned',` + visibleAdaptations + `,'hoursSet',hours_set,'days',days,'start',starts,'end',ends,'areas',areas) FROM attention_settings)`
+const attentionJSON = `(SELECT jsonb_build_object('rev',rev,'adaptive',learn,'meetingLead',lead_minutes,'learned',` + visibleAdaptations + `,'hoursSet',hours_set,'days',days,'start',starts,'end',ends,'areas',areas,'signIn',sign_in) FROM attention_settings)`
 
 // SQL receives a wall time in the installation's zone. Avoid mixing the
 // database host timezone, a travelling phone and the owner's business clock.
@@ -66,6 +67,13 @@ func applyAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.Atte
 			return ErrWorkChanged
 		}
 		_, err = tx.Exec(ctx, "DELETE FROM adaptations WHERE kind='meeting'")
+		return err
+	}
+	if when, ok := c.SignIn(); ok {
+		tag, err := tx.Exec(ctx, "UPDATE attention_settings SET sign_in=$2,rev=rev+1 WHERE rev=$1", rev, when)
+		if err == nil && tag.RowsAffected() == 0 {
+			return ErrWorkChanged
+		}
 		return err
 	}
 	if c.Mode == "priority" || c.Mode == "normal" {

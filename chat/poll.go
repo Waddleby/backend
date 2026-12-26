@@ -405,6 +405,13 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 				}
 			}
 		}
+		if c.source.Service == "gmail" && s.triage.Mode != "" {
+			asked, err := s.askSignIns(ctx, tx, now)
+			if err != nil {
+				return false, err
+			}
+			changed = changed || asked
+		}
 		workChanged, err := c.storeWork(ctx, tx, now)
 		if err != nil {
 			return false, err

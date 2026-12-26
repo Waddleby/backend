@@ -1,0 +1,68 @@
+{
+  "id": "sign-in-morning",
+  "mode": "main",
+  "purpose": "Only a request about future sign-in questions changes when they appear.",
+  "owner": "Don't show me those sign-in questions at night, the morning is fine.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "attention": {
+      "rev": 1,
+      "start": "09:00",
+      "end": "17:00",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal",
+          "digest": "After work"
+        }
+      },
+      "signIn": "now"
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_skill",
+        "args": {
+          "name": "notification-rules"
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "attention": {
+            "mode": "sign_in_morning"
+          },
+          "detail": "Don't show me those sign-in questions at night, the morning is fine."
+        }
+      }
+    ],
+    "reply": "I’ll ask about new sign-ins once quiet hours end."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "sign_in_morning"
+        },
+        "detail": "*"
+      }
+    ],
+    "noCalls": [
+      "save_memory",
+      "connector_write"
+    ]
+  }
+}

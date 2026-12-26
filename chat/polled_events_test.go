@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/push"
 	"waddleby.local/waddleby/telemetry"
 	"waddleby.local/waddleby/triage"
 	"waddleby.local/waddleby/turn"
@@ -141,8 +143,7 @@ func TestPolledEventsDatabase(t *testing.T) {
 			now = now.Add(6 * time.Minute)
 			history++
 			messages = fmt.Sprintf(`[{"id":%q,"thread":%q,"from":"no-reply@example.org","subject":"New sign-in to your account https://evil.example"}]`, id, id)
-			poll()
-			wait(124 * time.Second)
+			poll() // The question must not wait for the batching window.
 			var r row
 			if err := db.QueryRow(ctx, `SELECT e.id::text,m.id::text,r.id::text,r.proposal->>'detail',m.body,r.state FROM connector_events e JOIN messages m ON m.id=e.message_id JOIN chat_requests r ON r.message_id=m.id
  WHERE e.resource_id='mail:'||$1`, id).Scan(&r.Event, &r.Message, &r.Request, &r.Detail, &r.Body, &r.State); err != nil {
@@ -259,27 +260,49 @@ func TestPolledEventsDatabase(t *testing.T) {
 		expect(j.id, "silent", "unverified")
 	})
 
-	t.Run("a sign-in during quiet hours waits for the morning", func(t *testing.T) {
+	t.Run("sign-in questions follow the owner's setting", func(t *testing.T) {
+		exec("INSERT INTO push_devices(id,token,quiet,zone) VALUES($1,$2,false,'UTC')", newID(), strings.Repeat("ab", 32))
 		minute := now.Hour()*60 + now.Minute()
-		s.schedule.start, s.schedule.end = (minute+1430)%1440, (minute+120)%1440
-		now = now.Add(35 * time.Minute) // The inbox is checked every 30 minutes at night.
-		history++
-		messages = `[{"id":"night","thread":"night","from":"no-reply@example.org","subject":"New login from Chrome"}]`
-		poll()
-		wait(124 * time.Second)
-		held := func() (n int) {
-			t.Helper()
-			if err := db.QueryRow(ctx, "SELECT count(*) FROM attention_waiting h JOIN connector_events e USING(message_id) WHERE e.resource_id='mail:night'").Scan(&n); err != nil {
-				t.Fatal(err)
+		s.schedule.start, s.schedule.end = (minute+1430)%1440, (minute+300)%1440
+		var rev int64
+		for i, tc := range []struct {
+			mode, state   string
+			shown, pushes int
+		}{{"", "delivered", 1, 1}, {"sign_in_morning", "delivered", 0, 0}, {"sign_in_off", "queued", 0, 0}} {
+			if tc.mode != "" {
+				if err := db.QueryRow(ctx, "SELECT rev FROM attention_settings").Scan(&rev); err != nil {
+					t.Fatal(err)
+				}
+				if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+					return changeAttention(ctx, tx, rev, agenttools.AttentionEdit{Mode: tc.mode})
+				}); err != nil {
+					t.Fatal(err)
+				}
 			}
-			return n
-		}
-		if held() != 1 {
-			t.Fatal("question interrupted quiet hours")
+			now = now.Add(35 * time.Minute) // The inbox is checked every 30 minutes at night.
+			history++
+			id := fmt.Sprintf("night%d", i)
+			messages = fmt.Sprintf(`[{"id":%q,"thread":%q,"from":"no-reply@example.org","subject":"New login from Chrome"}]`, id, id)
+			poll()
+			var state string
+			var shown, pushes int
+			if err := db.QueryRow(ctx, `SELECT e.state,(SELECT count(*) FROM chat_requests r WHERE r.message_id=e.message_id AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)),
+ (SELECT count(*) FROM chat_push p WHERE p.message_id=e.message_id) FROM connector_events e WHERE e.resource_id='mail:'||$1`, id).Scan(&state, &shown, &pushes); err != nil || state != tc.state || shown != tc.shown || pushes != tc.pushes {
+				t.Fatalf("%+v: %s shown=%d pushes=%d %v", tc, state, shown, pushes, err)
+			}
+			if tc.mode == "" {
+				if err := s.deliverOne(ctx, func(context.Context, push.Alert) push.Outcome { t.Error("push during quiet hours"); return push.Sent }); err != nil {
+					t.Fatal(err)
+				}
+			}
 		}
 		s.schedule.start, s.schedule.end = 0, 0
-		if err := s.releaseQuestions(ctx, now); err != nil || held() != 0 {
-			t.Fatal("question never arrived", err)
+		if err := s.releaseQuestions(ctx, now); err != nil {
+			t.Fatal(err)
+		}
+		var held int
+		if err := db.QueryRow(ctx, "SELECT count(*) FROM attention_waiting").Scan(&held); err != nil || held != 0 {
+			t.Fatal("question never arrived", held, err)
 		}
 	})
 }

@@ -8,7 +8,7 @@ Opt-in Google checks compare a bounded read with the last observation. Slack and
 
 **Sign-in mail.** The gateway removes login codes, password reset links and sign-in links from Gmail subjects and text before a model or a stored event sees them. It recognizes common English, German, French, Italian and Spanish wording. Booking, pickup and voucher codes stay. Open the message in Gmail to use a code. Unusual wording can still get through, and Slack, Discord and custom MCP servers are not filtered.
 
-A provider's notice about a new sign-in or changed password becomes a question in Main Chat, “Was this you?”, with no model review. It names the sender but never repeats the subject or links, since such mail is often faked. **Yes** ends it. **No** posts the steps for securing the account. Quiet hours hold the question until morning, work hours do not. A mute, delivery rule, watch or tracked commitment for that mail takes precedence. The check needs automatic Gmail checks to be on.
+A provider's notice about a new sign-in or changed password becomes a question in Main Chat, “Was this you?”, with no model review. It names the sender but never repeats the subject or links, since such mail is often faked. **Yes** ends it. **No** posts the steps for securing the account. The question appears with the check that finds the mail, at any hour. Push waits until quiet hours end and is dropped if you answer first. Tell Pip in Main Chat to keep these questions out of quiet hours or to stop asking. A mute, delivery rule, watch or tracked commitment for that mail takes precedence. The check needs automatic Gmail checks to be on.
 
 ## Places and travel
 
