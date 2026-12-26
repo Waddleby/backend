@@ -308,6 +308,7 @@ func (c *Service) list(scope turn.Scope) (string, error) {
 				}
 			}
 			a.FastUntil = p.FastUntil
+			a.Departures = t.departures()
 			if trip := t.Entry.Watch; trip != nil {
 				dep, _ := time.Parse(time.RFC3339, trip.Departure)
 				end, _ := time.Parse(time.RFC3339, trip.Arrival)
@@ -403,7 +404,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	}
 	t, p, err := c.lookup(q.Account)
 	r, ok := permitted(t, p, q, scope.Scheduled)
-	if err != nil || !ok || scope.ReadOnly && (r.Mode != "allow" || scope.StepRevision != "") || len(scope.Routes) > 0 && (p.Rev == "" || scope.Routes[t.ID] != p.Rev) || scope.Scheduled && scope.Topic == "" && (!p.Poll || q.Tool != turn.PollTool(t.Service) || scope.PollRevision == "" || scope.PollRevision != p.Rev) {
+	if err != nil || !ok || scope.ReadOnly && (r.Mode != "allow" || scope.StepRevision != "") || len(scope.Routes) > 0 && (p.Rev == "" || scope.Routes[t.ID] != p.Rev) || scope.Scheduled && scope.Topic == "" && (!t.workerRead(p, q) || scope.PollRevision == "" || scope.PollRevision != p.Rev) {
 		c.mu.Unlock()
 		return "", errDenied
 	}
@@ -648,7 +649,7 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 		}
 		reader := googleReader{token: token, ifMatch: etag, current: func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }}
 		if q.Action == turn.CalendarPoll {
-			return reader.calendar(ctx, q.Arguments, p.Notes != "", c.calendarGuests(t, p))
+			return reader.calendar(ctx, q.Arguments, p.Notes != "", c.wantsPlaces(), c.calendarGuests(t, p))
 		}
 		if q.Action == turn.WelcomeInbox {
 			return reader.welcomeInbox(ctx, time.Now())

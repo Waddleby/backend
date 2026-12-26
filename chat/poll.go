@@ -160,6 +160,14 @@ func (s *Store) pollOnce(ctx context.Context) error {
 			return err
 		})
 	}
+	if source, ok := departureSource(plans); ok {
+		jobs.Go(func() error {
+			if err := s.planDepartures(ctx, source); err != nil && ctx.Err() == nil {
+				s.Metrics.LogWarning("departure", err)
+			}
+			return nil
+		})
+	}
 	return jobs.Wait()
 }
 
@@ -367,6 +375,11 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 				v, ok := parseAppointment(r.State, s.schedule.zone)
 				return ok && !v.end.After(now)
 			})
+		}
+		if c.source.Service == "calendar" {
+			if err := c.storePlaces(ctx, tx, now); err != nil {
+				return false, err
+			}
 		}
 		a.Resources = slices.Clone(c.cursor.Rows)
 		// In a shared Google grant only the completed stream is replaced.

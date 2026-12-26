@@ -52,6 +52,19 @@ func TestDailyConnectors(t *testing.T) {
 			t.Fatal("ungranted scheduled access")
 		}
 	}
+	// Event addresses are read only for a permitted profile that needs them.
+	dir := c.accountDir("sbb")
+	file, err := settings.Read[settings.File](dir, "config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Entries[0].Values = map[string]any{"home": "Bundesplatz 3, Bern", "leave": true}
+	if err := settings.Save(dir, "config", file); err != nil {
+		t.Fatal(err)
+	}
+	if c.wantsPlaces() {
+		t.Fatal("reads places without permission")
+	}
 	_, p, err := c.lookup(rail.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +72,52 @@ func TestDailyConnectors(t *testing.T) {
 	modes := map[string]string{"check_journeys": "allow", "list_tickets": "allow", "find_journeys": "allow"}
 	if err = c.changePolicy(t.Context(), gatewayEdit{Action: "save", ID: rail.ID, Rev: p.Rev, Poll: true, Automation: true, Modes: modes}); err != nil {
 		t.Fatal(err)
+	}
+	if !c.wantsPlaces() {
+		t.Fatal("ignores a complete profile")
+	}
+	// The worker's departure check goes through the same scope as a poll. It
+	// may use this one extra read and only while the owner wants it.
+	_, p, _ = c.lookup(rail.ID)
+	old := http.DefaultTransport
+	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
+		if q := r.URL.Query(); r.URL.Host != "transport.opendata.ch" || q.Get("from") != "Bundesplatz 3, Bern" || q.Get("to") != "Sechseläutenplatz 1, Zürich" || q.Get("isArrivalTime") != "1" {
+			t.Error("wrong journey", r.URL)
+		}
+		return gmailResponse(200, `{"connections":[{"from":{"station":{"name":"Bern, Bundesplatz 3"},"departureTimestamp":1798884000},"to":{"station":{"name":"Zürich, Sechseläutenplatz 1"},"arrivalTimestamp":1798888980},"products":["IC 1"],"transfers":0}]}`), nil
+	})
+	worker := turn.Scope{Scheduled: true, PollRevision: p.Rev}
+	journey := turn.ToolQuery{Action: "call_mcp_tool", Account: rail.ID, Tool: "find_journeys", Arguments: `{"origin":"home","destination":"Sechseläutenplatz 1, Zürich","arriveBy":"2027-01-02T14:00:00+01:00"}`}
+	data, err := c.Invoke(t.Context(), worker, journey)
+	var found daily.Result
+	if err != nil || json.Unmarshal([]byte(data), &found) != nil || len(found.Trips) != 1 || found.Trips[0].Destination != "Zürich, Sechseläutenplatz 1" {
+		t.Fatal("the departure check is blocked", data, err)
+	}
+	http.DefaultTransport = old
+	other := journey
+	other.Tool, other.Arguments = "list_tickets", "{}"
+	stale := worker
+	stale.PollRevision = "older"
+	for _, tc := range []struct {
+		scope turn.Scope
+		query turn.ToolQuery
+	}{{worker, other}, {stale, journey}, {turn.Scope{Scheduled: true}, journey}} {
+		if _, err := c.Invoke(t.Context(), tc.scope, tc.query); err == nil {
+			t.Fatal("worker scope widened", tc.query.Tool)
+		}
+	}
+	file.Entries[0].Values = map[string]any{"home": "Bundesplatz 3, Bern"}
+	if err := settings.Save(dir, "config", file); err != nil {
+		t.Fatal(err)
+	}
+	_, p, _ = c.lookup(rail.ID)
+	if err = c.changePolicy(t.Context(), gatewayEdit{Action: "save", ID: rail.ID, Rev: p.Rev, Poll: true, Automation: true, Modes: modes}); err != nil {
+		t.Fatal(err)
+	}
+	_, p, _ = c.lookup(rail.ID)
+	worker.PollRevision = p.Rev
+	if _, err := c.Invoke(t.Context(), worker, journey); err == nil || c.wantsPlaces() {
+		t.Fatal("departure check without the owner's switch")
 	}
 	post := func(req travelRequest, token string, status int) travelPage {
 		t.Helper()

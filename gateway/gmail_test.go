@@ -257,7 +257,7 @@ func TestCalendarRESTGrant(t *testing.T) {
 		return gmailResponse(200, `{"items":[{"attendees":[{"email":"Ada@example.org"},{"email":"unknown@example.org"},{"email":"skip@example.org","responseStatus":"declined"}]}]}`), nil
 	})
 	g := googleReader{token: "fixture", current: func() bool { return true }}
-	guest, err := g.calendar(t.Context(), original, false, map[string]string{"ada@example.org": digest("one"), "skip@example.org": digest("two")})
+	guest, err := g.calendar(t.Context(), original, false, false, map[string]string{"ada@example.org": digest("one"), "skip@example.org": digest("two")})
 	if err != nil || strings.Contains(guest, "example.org") || !strings.Contains(guest, digest("one")) || strings.Contains(guest, digest("two")) {
 		t.Fatal("guest matching or address leakage", err)
 	}

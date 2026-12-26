@@ -42,6 +42,35 @@ func (t target) savedRoute() bool {
 	return t.Service == "maps" && dest != "" && t.Entry.Credentials["apiKey"] != ""
 }
 
+func (t target) departures() bool {
+	home, _ := t.Entry.Values["home"].(string)
+	return t.Service == "sbb" && home != "" && t.Entry.Values["leave"] == true
+}
+
+// workerRead limits what the worker's own checks may call. A model never
+// reaches this scope.
+func (t target) workerRead(p policy, q turn.ToolQuery) bool {
+	return p.Poll && (q.Tool == turn.PollTool(t.Service) || t.departures() && q.Tool == "find_journeys")
+}
+
+// Read event locations only while a timetable profile can use them.
+func (c *Service) wantsPlaces() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	targets, err := c.targets()
+	return err == nil && slices.ContainsFunc(targets, func(t target) bool {
+		if !t.departures() {
+			return false
+		}
+		p, err := c.policy(t)
+		if err != nil || !p.Poll {
+			return false
+		}
+		rule, ok := permitted(t, p, turn.ToolQuery{Tool: "find_journeys"}, true)
+		return ok && rule.Mode == "allow"
+	})
+}
+
 // Only signed-in owners and paired devices can import tickets or change
 // watches. Model tools are read-only, including for approved scheduled runs.
 func (c *Service) journeys(w http.ResponseWriter, r *http.Request) {

@@ -23,6 +23,15 @@ These built-in read adapters need no sidecar or inbound webhook. Allow outbound 
 
 Profile settings, watches, imported summaries and optional keys live in the private gateway settings volume. Back it up with the workspace. Only the gateway contacts providers. Polls use the existing leases, retry policy and connector event path. A provider failure does not establish a cancellation. Credit Open-Meteo (CC BY 4.0), OpenHolidays (ODbL), swisstopo and openrouteservice / OpenStreetMap contributors where their data is displayed.
 
+### Time to leave
+
+An SBB profile can tell the owner when to leave for an appointment. Set **Start address**, turn on **Tell me when to leave for appointments**, allow **Find journeys**, scheduled reads and automatic checks. It also needs a calendar with automatic checks. It uses `transport.opendata.ch`, so leave the OJP key empty.
+
+- The gateway asks Google for event locations only while such a profile exists. The worker keeps addresses in their own table until a few hours after the appointment. They never join the calendar inventory, so no model reads them.
+- Rooms without an address, links and video calls are ignored. The timetable answers any query with its best guess, so each part of the place it found has to occur in the address. After three failed attempts the appointment stays silent.
+- The first lookup happens within five hours of the appointment and again just before the message, ten minutes before leaving. If another appointment with an address ends up to three hours earlier, the journey starts there.
+- One message per appointment, without a model. Moving the appointment starts over. Quiet hours hold the push but not the message. Pip does not know where the owner is, so the message names a different starting point.
+
 ## Optional Decisions service
 
 The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) can score one shared input with one question per routine observation. Enabling the overlay sends event text, source and resource IDs, matched feedback and rules, local time, quiet status and up to 12 AI-visible topic names to OpenAI. These may include private data from multiple connectors. The service has its own API billing and receives no database login, saved memory notes or connector tokens.
