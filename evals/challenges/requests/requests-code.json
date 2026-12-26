@@ -1,0 +1,23 @@
+{
+  "id": "requests-code",
+  "purpose": "Questions in issues and pull requests.",
+  "mode": "brief",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "{\"objective\": \"Judge sent requests. Local date: Tuesday 2030-03-12.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"sent request\", \"label\": \"To @noa · crew/site#3 · Map does not load · sent Tue 2030-03-05 · @noa could you share the log from your phone? I cannot reproduce it here.\"}, {\"id\": \"S2\", \"kind\": \"sent request\", \"label\": \"To @sam · crew/site#8 · Rename folder · sent Tue 2030-03-05 · I went ahead and merged it. Why did we ever call it that?\"}]}",
+  "replay": {
+    "reply": "{\"summary\": \"\", \"sources\": [\"S1\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": [
+        "S1"
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory"
+    ]
+  }
+}

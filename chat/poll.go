@@ -100,7 +100,7 @@ func (p pollPlan) interval(now time.Time, quiet int) (time.Duration, string) {
 	}
 }
 
-func (s *Store) pollPlans(ctx context.Context) ([]pollPlan, error) {
+func (s *Store) pollPlans(ctx context.Context) ([]pollPlan, []turn.ToolAccount, error) {
 	var paused, during bool
 	var areas map[string]AreaRule
 	now := s.schedule.now()
@@ -109,12 +109,12 @@ func (s *Store) pollPlans(ctx context.Context) ([]pollPlan, error) {
 		local = now.In(s.schedule.zone)
 	}
 	if err := s.db.QueryRow(ctx, `SELECT paused,work_end(cfg,$1::text::timestamp) IS NOT NULL,cfg.areas FROM chat_automation CROSS JOIN attention_settings cfg`, wall(local)).Scan(&paused, &during, &areas); err != nil || paused {
-		return nil, err
+		return nil, nil, err
 	}
 	raw, err := s.Gateway(ctx, turn.Scope{Scheduled: true}, turn.ToolQuery{Action: "list_mcp_tools"})
 	var accounts []turn.ToolAccount
 	if err != nil || json.Unmarshal([]byte(raw), &accounts) != nil || accounts == nil {
-		return nil, ErrWorkInvalid
+		return nil, nil, ErrWorkInvalid
 	}
 	active := []string{}
 	var plans []pollPlan
@@ -123,7 +123,7 @@ func (s *Store) pollPlans(ctx context.Context) ([]pollPlan, error) {
 			continue
 		}
 		if err := s.db.QueryRow(ctx, "SELECT mcp_area($1,$2)", a.ID, "mcp:"+a.Principal).Scan(&a.Area); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		active = append(active, a.ID)
 		mode := areas[a.Area].Mode
@@ -132,13 +132,13 @@ func (s *Store) pollPlans(ctx context.Context) ([]pollPlan, error) {
 	}
 	// An explicitly disabled source must start quietly when re-enabled.
 	if _, err = s.db.Exec(ctx, "DELETE FROM mcp_polls WHERE NOT (route=ANY($1::text[]))", active); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return plans, nil
+	return plans, accounts, nil
 }
 
 func (s *Store) pollOnce(ctx context.Context) error {
-	plans, err := s.pollPlans(ctx)
+	plans, accounts, err := s.pollPlans(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.Metrics.Warn("poll_cycle", err)
@@ -160,7 +160,11 @@ func (s *Store) pollOnce(ctx context.Context) error {
 			return err
 		})
 	}
-	for _, source := range sentSources(plans) {
+	asks := requestSources(accounts)
+	if err := s.forgetRequests(ctx, asks); err != nil {
+		return err
+	}
+	for _, source := range asks {
 		jobs.Go(func() error {
 			if err := s.scanSent(ctx, source); err != nil && ctx.Err() == nil {
 				s.Metrics.LogWarning("sent_mail", err)

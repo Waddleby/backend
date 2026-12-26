@@ -50,6 +50,9 @@ func (t target) departures() bool {
 // workerRead limits what the worker's own checks may call. A model never
 // reaches this scope.
 func (t target) workerRead(p policy, q turn.ToolQuery) bool {
+	if q.Action == turn.SentPoll {
+		return t.requestsAllowed(p, q.Tool)
+	}
 	return p.Poll && (q.Tool == turn.PollTool(t.Service) || t.departures() && q.Tool == "find_journeys")
 }
 
