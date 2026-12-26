@@ -56,8 +56,8 @@ func TestEnrollmentAndDeviceAccess(t *testing.T) {
 	issue := func() string {
 		return invoke("POST", "settings/devices", session, map[string]string{"action": "issue", "origin": "https://example.org"}, 200)["code"]
 	}
-	redeem := func(code string, status int) string {
-		return invoke("POST", "pair", "", map[string]string{"platform": "Mac", "code": code}, status)["token"]
+	redeem := func(code string, status int) {
+		invoke("POST", "pair", "", map[string]string{"platform": "Mac", "code": code}, status)
 	}
 	old := issue()
 	current := issue()
@@ -65,10 +65,25 @@ func TestEnrollmentAndDeviceAccess(t *testing.T) {
 	c.access.expires = time.Now().Add(-time.Second)
 	redeem(current, 401)
 	current = issue()
-	key := redeem(current, 200)
+	invoke("POST", "pair", "", map[string]string{"platform": "Mac", "code": current, "name": "two\nlines"}, 400)
+	key := invoke("POST", "pair", "", map[string]string{"platform": "Mac", "code": current, "name": "Nora’s Mac"}, 200)["token"]
 	redeem(current, 401)
 	if c.Device(key) == nil || c.Device(current) != nil {
 		t.Fatal("incorrect credential scope")
+	}
+	rename := func(id, name string, status int) {
+		invoke("POST", "settings/devices", session, map[string]string{"action": "rename", "id": id, "name": name}, status)
+	}
+	paired := c.access.devices[0]
+	if paired.Name != "Nora’s Mac" {
+		t.Fatal("name from pairing", paired.Name)
+	}
+	rename("unknown", "Studio Mac", 404)
+	rename(paired.ID, " ", 422)
+	rename(paired.ID, strings.Repeat("x", 65), 422)
+	rename(paired.ID, " Studio Mac ", 204)
+	if c.Device(key) == nil {
+		t.Fatal("renaming ended access")
 	}
 	invoke("GET", "settings", key, nil, 401)
 	other := login("", password, 200)
@@ -91,6 +106,9 @@ func TestEnrollmentAndDeviceAccess(t *testing.T) {
 	restarted := &Console{Root: c.Root, Store: c.Store}
 	if err := restarted.LoadDevices(); err != nil {
 		t.Fatal(err)
+	}
+	if got := restarted.access.devices[0].Name; got != "Studio Mac" {
+		t.Fatal("name not persisted", got)
 	}
 	revoked := restarted.Device(key)
 	if revoked == nil {

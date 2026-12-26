@@ -20,6 +20,7 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"golang.org/x/crypto/argon2"
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/settings"
 )
 
@@ -31,6 +32,7 @@ type verifier struct {
 type device struct {
 	ID       string    `json:"id"`
 	Platform string    `json:"platform"`
+	Name     string    `json:"name,omitempty"`
 	Created  time.Time `json:"created"`
 	Digest   string    `json:"digest,omitempty"`
 }
@@ -295,6 +297,7 @@ func (c *Console) accessRoute(w http.ResponseWriter, r *http.Request) {
 			Action string `json:"action"`
 			Origin string `json:"origin,omitempty"`
 			ID     string `json:"id,omitempty"`
+			Name   string `json:"name,omitempty"`
 		}
 		if !decode(w, r, &input) {
 			return
@@ -324,6 +327,24 @@ func (c *Console) accessRoute(w http.ResponseWriter, r *http.Request) {
 				a.code = ""
 			}
 			w.WriteHeader(204)
+		case "rename":
+			i := slices.IndexFunc(a.devices, func(d device) bool { return d.ID == input.ID })
+			if i == -1 {
+				w.WriteHeader(404)
+				return
+			}
+			if !deviceName(input.Name) {
+				w.WriteHeader(422)
+				return
+			}
+			next := slices.Clone(a.devices)
+			next[i].Name = strings.TrimSpace(input.Name)
+			if settings.Save(c.authDir(), "devices", next) != nil {
+				w.WriteHeader(503)
+				return
+			}
+			a.devices = next
+			w.WriteHeader(204)
 		case "revoke":
 			i := slices.IndexFunc(a.devices, func(d device) bool { return d.ID == input.ID })
 			if i == -1 {
@@ -348,6 +369,10 @@ func (c *Console) accessRoute(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// A name only helps the owner recognize a device. Without one, clients show
+// the platform.
+func deviceName(name string) bool { return agenttools.Text(name, 64) }
+
 func (c *Console) pair(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("X-Waddleby-Contract") != "v1" {
 		w.WriteHeader(412)
@@ -356,11 +381,12 @@ func (c *Console) pair(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Code     string `json:"code"`
 		Platform string `json:"platform"`
+		Name     string `json:"name,omitempty"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if !slices.Contains([]string{"Mac", "iPad", "iPhone"}, in.Platform) {
+	if !slices.Contains([]string{"Mac", "iPad", "iPhone"}, in.Platform) || in.Name != "" && !deviceName(in.Name) {
 		w.WriteHeader(400)
 		return
 	}
@@ -372,7 +398,7 @@ func (c *Console) pair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := hex.EncodeToString(secret(32))
-	d := device{ID: rand.Text(), Platform: in.Platform, Created: time.Now().UTC(), Digest: digest(key)}
+	d := device{ID: rand.Text(), Platform: in.Platform, Name: strings.TrimSpace(in.Name), Created: time.Now().UTC(), Digest: digest(key)}
 	next := append(slices.Clone(a.devices), d)
 	if settings.Save(c.authDir(), "devices", next) != nil {
 		w.WriteHeader(503)

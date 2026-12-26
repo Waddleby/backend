@@ -639,6 +639,10 @@
           "platform": {
             "type": "string"
           },
+          "name": {
+            "type": "string",
+            "description": "Chosen by the owner. Show the platform without one."
+          },
           "created": {
             "type": "string",
             "format": "date-time"
