@@ -3,6 +3,7 @@
 !go.sum
 !agenttools/*.go
 !api/*.go
+!applekey/*.go
 !broker/*.go
 !bus/*.go
 !chat/*.go

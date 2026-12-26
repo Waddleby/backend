@@ -841,6 +841,14 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 				return false, err
 			}
 			continue
+		case "show_card":
+			// A restarted reply may name a card it no longer has. The text stands.
+			if card := j.cards[p.Target]; card != nil {
+				if _, err := tx.Exec(ctx, "INSERT INTO chat_panels(message_id,panel) VALUES($1,$2)", messageID, card); err != nil {
+					return false, err
+				}
+			}
+			continue
 		case "route_topic":
 			return false, j.routeTopic(ctx, tx, messageID, p.Target, p.Detail)
 		case "hint_dreamer":

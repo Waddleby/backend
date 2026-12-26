@@ -81,6 +81,28 @@ func checkReplies(f workspaceFixture) {
 	if rows[len(rows)-1].Panel == nil {
 		t.Fatal("missing panel")
 	}
+	// The worker keeps a provider's card. The model can show it, not write it.
+	j = f.send(topic, "What is the weather in Lucerne?")
+	const forecast = `{"source":"Apple Weather","checked":"","facts":[],"card":{"kind":"weather","title":"Weather in Lucerne","rows":[{"label":"Saturday","detail":"4–12 °C"}],"weather":{"place":"Lucerne","latitude":47.05,"longitude":8.31,"zone":"UTC","provider":"apple"}}}`
+	if seen := j.keepCard("mcp_0123456789abcdef", forecast); seen != forecast || j.cards != nil {
+		t.Fatal("took a card from another server")
+	}
+	seen := j.keepCard("weather_0123456789abcdef", forecast)
+	if strings.Contains(seen, "Lucerne") || !strings.Contains(seen, `"view":"card-1"`) {
+		t.Fatal("the model sees the card", seen)
+	}
+	j.proposals = []agenttools.Proposal{{Tool: "show_card", Target: "card-1"}}
+	f.complete(j, "Take an umbrella.")
+	rows = f.history(topic)
+	if p := rows[len(rows)-1].Panel; p == nil || p.Weather == nil || p.Weather.Place != "Lucerne" {
+		t.Fatal("missing weather card", p)
+	}
+	j = f.send(topic, "And tomorrow?")
+	j.proposals = []agenttools.Proposal{{Tool: "show_card", Target: "card-7"}}
+	f.complete(j, "Dry.")
+	if rows = f.history(topic); rows[len(rows)-1].Panel != nil {
+		t.Fatal("invented card")
+	}
 	j = f.send(topic, "Ask me about food.")
 	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "What should we eat?", Input: "checklist", Choices: []string{"Noodles", "Rice"}}}
 	f.complete(j, "What should we eat?")
@@ -115,6 +137,8 @@ func TestInertPanels(t *testing.T) {
 	for _, raw := range []string{
 		`{"panel":{"kind":"map","title":"Home","rows":[{"label":"Invalid","latitude":100,"longitude":1}]}}`,
 		`{"panel":{"kind":"budget","title":"Trip","unit":"CHF","rows":[{"label":"Flights","value":400,"action":"approve"}]}}`,
+		`{"panel":{"kind":"weather","title":"Bern","rows":[{"label":"Now","detail":"Sunny"}],"weather":{"place":"Bern","provider":"apple"}}}`,
+		`{"panel":{"kind":"map","title":"Home","rows":[{"label":"A","latitude":1,"longitude":1}],"route":{"mode":"walking"}}}`,
 		`{"panel":{"kind":"chart","title":"Example","rows":[{"label":"Missing"}]}}`,
 	} {
 		if _, err := agenttools.Parse("present", []byte(raw)); err == nil {

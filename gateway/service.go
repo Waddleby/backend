@@ -45,6 +45,7 @@ type Service struct {
 	events        *meetEvents
 	people        recognition
 	receipts      receiptSnapshot
+	Apple         *daily.Apple
 	discordLinks  map[string]*discordLink
 	discordHost
 	homeHost
@@ -75,6 +76,7 @@ func (c *Service) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/settings", c.serve)
 	mux.HandleFunc("POST /v1/settings/journeys", c.journeys)
+	mux.HandleFunc("GET /v1/settings/map", c.mapAccess)
 	mux.HandleFunc("POST /v1/settings/review", c.nativeReview)
 	mux.HandleFunc("POST /v1/settings/meet", c.meetRoute)
 	mux.HandleFunc("POST /v1/settings/people", c.peopleRoute)

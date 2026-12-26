@@ -132,6 +132,7 @@ var definitions = []definition{
 	{"record_answer", "Resolve a pendingQuestions ID only when the latest owner message clearly answers it in full. Uses the entire original text. Never infer from an aside, ambiguity, a question or a permission. If delegated acknowledge briefly, the original task resumes.", []string{"target"}, nil},
 	{"manage_brief", "Schedule or change a recurring named digest here. Read the briefs skill. Use title, sections, window. Scheduled triggers need local at and days. Change or meeting triggers omit both. Changes require id and rev from search_context kind briefs.", []string{"brief"}, nil},
 	{"present", "Attach one native view to your reply. Comparison and timeline rows need detail. Chart and budget rows need value, budget unit is a currency code. Use only verified coordinates for a map. Keep the key conclusion in text.", []string{"panel"}, nil},
+	{"show_card", "Show the forecast or route from this turn as a card in your reply. Use the view name from its result as target. The card has the numbers, so give the takeaway in a sentence or two.", []string{"target"}, nil},
 	{"ask_feedback", "Ask one decision that needs a trackable response. Use natural chat for exploratory follow-ups. Offer 2–6 short choices for concrete alternatives. Use multiple only when several can apply. For a date use input=date alone, or input=checklist with choices. Never request authorization here.", []string{"detail"}, []string{"choices", "multiple", "input"}},
 	{"connector_write", "Propose an exact external write for owner review. Use the listed integration, operation and destination. For create_comment require writable=true on the exact resource. Missing or false means read-only. Skip the call and explain. Never substitute another destination. Use full text in detail, no title. Google uses title for the subject. For a requested reply or correction, include goal (expected result) and followUp (unsent check-in text after 48h). Skip both for one-way actions. Each send needs approval.", []string{"integration", "operation", "destination", "detail"}, []string{"title", "goal", "followUp"}},
 	{"ask_permission", "Only for an external integration action. Name the external service and destination and give the exact proposed action in detail. Records one decision only. Never use for Waddleby workspace actions.", []string{"integration", "destination", "detail"}, nil},
@@ -520,6 +521,9 @@ func CommitmentTime(at string, now time.Time) (time.Time, bool) {
 	return ScheduleTime(at, now)
 }
 
+// A reply has room for one view.
+func (p Proposal) showsPanel() bool { return p.Tool == "present" || p.Tool == "show_card" }
+
 func (p Proposal) Valid() bool {
 	if p.Tool == "connector_write" {
 		p.Integration = Provider(p.Integration)
@@ -765,6 +769,9 @@ func (p Proposal) Valid() bool {
 			return false
 		}
 	}
+	if p.Tool == "show_card" {
+		return cardName.MatchString(p.Target)
+	}
 	if p.Target != "" && !uuid.MatchString(p.Target) && (p.Tool != "rate_update" || p.Target != "reply") {
 		return false
 	}
@@ -884,7 +891,7 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 		if p.Tool == "record_answer" && other.Tool == "record_answer" {
 			return true
 		}
-		if p.Tool == "present" && other.Tool == "present" || p.Tool == "route_topic" || other.Tool == "route_topic" {
+		if p.showsPanel() && other.showsPanel() || p.Tool == "route_topic" || other.Tool == "route_topic" {
 			return true
 		}
 		if p.Target != "" && p.Target == other.Target && (p.Tool == "prioritize_today" || other.Tool == "prioritize_today") {

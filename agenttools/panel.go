@@ -12,6 +12,9 @@ type Panel struct {
 	Title string     `json:"title"`
 	Unit  string     `json:"unit,omitempty"`
 	Rows  []PanelRow `json:"rows"`
+	// Only in cards of kind weather or route. See card.go.
+	Weather *Forecast `json:"weather,omitempty"`
+	Route   *Route    `json:"route,omitempty"`
 }
 
 type PanelRow struct {
@@ -25,7 +28,7 @@ type PanelRow struct {
 var panelKinds = []string{"comparison", "timeline", "budget", "chart", "map"}
 
 func (p Panel) Valid() bool {
-	if !slices.Contains(panelKinds, p.Kind) || !Text(p.Title, 96) || len(p.Rows) < 1 || len(p.Rows) > 12 {
+	if p.Weather != nil || p.Route != nil || !slices.Contains(panelKinds, p.Kind) || !Text(p.Title, 96) || len(p.Rows) < 1 || len(p.Rows) > 12 {
 		return false
 	}
 	numeric := p.Kind == "budget" || p.Kind == "chart"

@@ -86,12 +86,16 @@ func (c *Service) journeys(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	page := travelPage{Profiles: []travelProfile{}}
 	if req.Action == "places" {
-		hits, err := daily.Search(ctx, req.Query)
+		search, source := daily.Search, "geo.admin.ch · swisstopo"
+		if c.Apple != nil {
+			search, source = c.Apple.Places, "Apple Maps"
+		}
+		hits, err := search(ctx, req.Query)
 		if err != nil {
 			w.WriteHeader(502)
 			return
 		}
-		page.Result = &daily.Result{Places: hits, Source: "geo.admin.ch · swisstopo"}
+		page.Result = &daily.Result{Places: hits, Source: source}
 		_ = json.MarshalWrite(w, page)
 		return
 	}

@@ -115,7 +115,7 @@ def check_release(values, extended=False):
             assert peer["namespaceSelector"]["matchLabels"] == {namespace: expected}
             assert peer["podSelector"]["matchLabels"] == {"app": expected}
     assert mounts["api"] == {"bus_api", "chat_token", "chat_db"} | ({"apns_key"} if extended else set())
-    assert mounts["gateway"] == {"bus_gateway"} | ({"google_oauth","google_pubsub"} if extended else set())
+    assert mounts["gateway"] == {"bus_gateway"} | ({"google_oauth","google_pubsub","apple_maps_key"} if extended else set())
     assert mounts["worker"] == {"bus_worker", "runtime_db"}
     assert mounts["agent"] == {"bus_agent"}
     assert mounts["postgres"] == {"admin"} and mounts["nats"] == {"nats.conf"}
@@ -133,7 +133,7 @@ check_release({
     "web": {"origin":"https://assistant.example.org","proxyNamespace":"proxy","proxyLabels":{"app":"proxy"}},
     "metrics":{"enabled":True,"namespace":"monitor","podLabels":{"app":"monitor"}},
     "push":{"topic":"example","team":"team","keyID":"id"},
-    "connectors":{"homeassistant":True,"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
+    "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
                   "meetTopic":"topic","meetSubscription":"subscription","slackRedirectURI":"https://assistant.example.org/oauth/slack/callback"}
 }, True)
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})

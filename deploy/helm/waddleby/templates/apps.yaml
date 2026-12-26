@@ -5,6 +5,7 @@
 {{- $gatewayKeys := list "bus_gateway" }}
 {{- if $c.googleRedirectURI }}{{ $gatewayKeys = append $gatewayKeys "google_oauth" }}{{ end }}
 {{- if $c.meetTopic }}{{ $gatewayKeys = append $gatewayKeys "google_pubsub" }}{{ end }}
+{{- if $c.apple.team }}{{ $gatewayKeys = append $gatewayKeys "apple_maps_key" }}{{ end }}
 {{- if $v.push.topic }}{{ $apiKeys = append $apiKeys "apns_key" }}{{ end }}
 {{- $roles := dict "api" $apiKeys "gateway" $gatewayKeys "worker" (list "runtime_db" "bus_worker") "agent" (list "bus_agent") }}
 {{- if ne $v.triage "local" }}{{ $_ := set $roles "triage" (list "bus_triage") }}{{ end }}
@@ -159,6 +160,11 @@ spec:
             {{- if $c.googleRedirectURI }}
             - {name: WADDLEBY_GOOGLE_REDIRECT_URI, value: {{ $c.googleRedirectURI | quote }}}
             {{- end }}
+            {{- with $c.apple }}{{ if .team }}
+            - {name: WADDLEBY_APPLE_TEAM, value: {{ .team | quote }}}
+            - {name: WADDLEBY_APPLE_KEY_ID, value: {{ .keyID | quote }}}
+            - {name: WADDLEBY_APPLE_WEATHER_SERVICE, value: {{ .weatherService | quote }}}
+            {{- end }}{{ end }}
             {{- if $c.meetTopic }}
             - {name: WADDLEBY_MEET_EVENTS_TOPIC, value: {{ $c.meetTopic | quote }}}
             - {name: WADDLEBY_MEET_EVENTS_SUBSCRIPTION, value: {{ $c.meetSubscription | quote }}}

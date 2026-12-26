@@ -36,12 +36,22 @@ These built-in read adapters need no sidecar or inbound webhook. Allow outbound 
 | Profile | Destinations | Automatic checks |
 | --- | --- | --- |
 | SBB | `transport.opendata.ch` or `api.opentransportdata.swiss`, optionally Gmail through the existing Google connector | 15 minutes, one minute from an hour before departure through scheduled arrival |
-| Weather | `api.open-meteo.com` or `customer-api.open-meteo.com`, optionally `feeds.meteoalarm.org` | 30 minutes |
-| Maps | `api3.geo.admin.ch` for explicit place searches, `api.openrouteservice.org` for routes | One hour for a saved route |
+| Weather | `api.open-meteo.com` or `customer-api.open-meteo.com`, optionally `feeds.meteoalarm.org`. With an Apple key `weatherkit.apple.com` and `maps-api.apple.com` | 30 minutes |
+| Maps | `api3.geo.admin.ch` for explicit place searches, `api.openrouteservice.org` for routes. With an Apple key only `maps-api.apple.com` | One hour for a saved route |
 | Public holidays | `openholidaysapi.org` | Six hours |
 | News feeds | The feed addresses you enter | One hour |
 
 Profile settings, watches, imported summaries and optional keys live in the private gateway settings volume. Back it up with the workspace. Only the gateway contacts providers. Polls use the existing leases, retry policy and connector event path. A provider failure does not establish a cancellation. Credit Open-Meteo (CC BY 4.0), OpenHolidays (ODbL), swisstopo and openrouteservice / OpenStreetMap contributors where their data is displayed.
+
+### Apple Weather and Apple Maps
+
+With a key from your Apple developer account, the Weather and Maps connectors use Apple. Without one they use the services above. The key belongs to the server, so it goes into the deployment. Places and travel mode stay in Settings.
+
+1. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), add a **Services ID** for WeatherKit and a **Maps ID**.
+2. Under **Keys**, create one key with **WeatherKit** and **MapKit JS** enabled. Download the `.p8` file and note the key ID.
+3. With Compose, save the file as `private/apple_maps_key`, set `WADDLEBY_APPLE_TEAM`, `WADDLEBY_APPLE_KEY_ID` and `WADDLEBY_APPLE_WEATHER_SERVICE`, and add `apple` to your apps. With Helm, set `connectors.apple` and put the file into the Secret as `apple_maps_key`.
+
+Only the gateway holds the key. It sends Apple the coordinates or the name you ask about. The web client gets a token that works for half an hour and only loads maps. A card shows the provider's numbers. The model chooses whether to show a card and cannot change what is on it.
 
 ### News feeds
 
