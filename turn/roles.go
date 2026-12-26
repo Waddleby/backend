@@ -55,6 +55,8 @@ type MemoryQuery struct {
 	Scope    string `json:"scope,omitempty"`
 	Category string `json:"category,omitempty"`
 	Offset   int    `json:"offset,omitzero"`
+	// A note about to be saved. Only the server asks this.
+	Compare string `json:"compare,omitempty"`
 }
 
 type MemoryItem struct {
@@ -73,5 +75,7 @@ type MemoryPage struct {
 	Status string       `json:"status"`
 	Items  []MemoryItem `json:"items,omitempty"`
 	Next   int          `json:"next,omitzero"`
+	// Where notes exist when no word matched.
+	Sections map[string]int `json:"sections,omitempty"`
 }
 type Recall func(MemoryQuery) (MemoryPage, error)

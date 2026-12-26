@@ -70,6 +70,11 @@ type rejectedNote string
 
 func (r rejectedNote) Error() string { return "note rejected: " + string(r) }
 
+// A question about new notes comes once and leaves the correction available.
+type noteQuestion string
+
+func (q noteQuestion) Error() string { return "note questioned: " + string(q) }
+
 func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, kind, raw string, round int) (string, error) {
 	var plan finalPlan
 	if !json.Valid([]byte(raw)) || jsonv2.Unmarshal([]byte(raw), &plan, jsonv2.RejectUnknownMembers(true)) != nil || strings.TrimSpace(plan.Text) == "" || len(plan.Text) > 32<<10 || len(plan.Notes) > agenttools.Limit {
@@ -87,6 +92,13 @@ func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, ki
 			return "", rejectedNote("Copy each fact verbatim from the current message, or leave it out.")
 		}
 		plan.Notes[i] = note
+	}
+	notes := make([][]byte, len(plan.Notes))
+	for i, args := range plan.Notes {
+		notes[i] = args
+	}
+	if question := session.ReviewNotes(notes); question != "" {
+		return "", noteQuestion(question)
 	}
 	calls := make([]inference.Call, 0, len(plan.Notes)+1)
 	for _, args := range styleNotes(owner, plan.Notes) {

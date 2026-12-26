@@ -170,6 +170,53 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 		t.Fatal("a corrected note kept the old conversation")
 	}
 
+	// Comparing a new note shows similar ones without making them its source.
+	// Only a note that was shown in this turn can be replaced.
+	const lively, rooftop = "I like lively hotels.", "I like hotels with a rooftop."
+	const dairy = "No dairy in anything you suggest for dinner."
+	save(MemoryChange{Action: "add", ID: newID(), Body: dairy, Category: "general"})
+	compare := func(text, body string, replace bool) {
+		t.Helper()
+		s.Process(ctx, f.send("", text), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			page, err := r.Recall(turn.MemoryQuery{Scope: "global", Category: "core", Compare: body})
+			if err != nil || len(page.Items) != 1 || page.Items[0].Body != lively {
+				t.Error("comparison", page, err)
+			}
+			// One shared word in another section is a coincidence.
+			if other, err := r.Recall(turn.MemoryQuery{Scope: "global", Category: "travel", Compare: body}); err != nil || len(other.Items) != 0 {
+				t.Error("unrelated comparison", other, err)
+			}
+			p := agenttools.Proposal{Tool: "save_memory", Section: "lodging", Detail: body}
+			if replace && len(page.Items) == 1 {
+				p.Target = page.Items[0].Ref
+			}
+			return turn.Answer{Final: "Noted.", Proposals: []agenttools.Proposal{p}}, nil
+		}, nil)
+	}
+	compare("By the way, I like hotels with a rooftop.", rooftop, false)
+	var linked bool
+	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM memory_records WHERE ref=$1 AND sources @> ARRAY[$2::uuid])", notes()[rooftop].Ref, notes()[lively].Ref).Scan(&linked); err != nil || notes()[rooftop].Ref == "" || linked {
+		t.Fatal("a comparison became a source", linked, err)
+	}
+	save(MemoryChange{Action: "forget", ID: notes()[rooftop].ID})
+	const calm = "I like calm hotels now."
+	compare("Actually I like calm hotels now.", calm, true)
+	if all := notes(); all[calm].Disputed || all[calm].Ref == "" || !all[lively].Disputed {
+		t.Fatal("compared note was not replaced", all)
+	}
+	// Any word finds a note, the best one first. A miss names the sections.
+	s.Process(ctx, f.send("", "Any dinner ideas?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		page, err := r.Recall(turn.MemoryQuery{Scope: "global", Query: "dinner food rules"})
+		if err != nil || len(page.Items) != 1 || page.Items[0].Category != "general" || page.Items[0].Body != "" {
+			t.Error("search", page, err)
+		}
+		page, err = r.Recall(turn.MemoryQuery{Scope: "global", Query: "Ernährung"})
+		if err != nil || page.Status != "empty" || page.Sections["general"] != 1 {
+			t.Error("sections", page, err)
+		}
+		return turn.Answer{Final: "Lentils."}, nil
+	}, nil)
+
 	// A full notebook costs the note, never the answer or an older fact.
 	for i := len(notes()); i < maxNotes; i++ {
 		save(MemoryChange{Action: "add", ID: newID(), Body: fmt.Sprintf("Spare note %d.", i), Category: "general"})

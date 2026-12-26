@@ -50,9 +50,20 @@
               "detail": "I'm on vacation through Monday 7 January 2030 and back on Tuesday.",
               "at": "2030-01-07"
             }
+          },
+          {
+            "tool": "save_memory",
+            "args": {
+              "section": "delivery",
+              "detail": "I'm on vacation through Monday 7 January 2030 and back on Tuesday.",
+              "at": "2030-01-07"
+            }
           }
         ],
-        "reply": "Got it, you're back on Tuesday, 8 January. Monday counts as vacation too."
+        "reply": "Got it, you're back on Tuesday, 8 January. Monday counts as vacation too.",
+        "rejected": [
+          "save_memory"
+        ]
       },
       "want": {
         "proposals": [

@@ -1039,6 +1039,17 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
             )`, j.id, j.attempt).Scan(&request.memorySources); err != nil {
 				return false, err
 			}
+			// The server also showed similar notes when the note was compared.
+			// Such a receipt permits replacing one but is no source.
+			if p.Target != "" && !slices.Contains(request.memorySources, p.Target) {
+				var compared bool
+				if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM memory_reads WHERE attempt=$1 AND ref::text=$2)", j.attempt, p.Target).Scan(&compared); err != nil {
+					return false, err
+				}
+				if compared {
+					request.memorySources = append(request.memorySources, p.Target)
+				}
+			}
 			if len(request.memorySources) > 32 {
 				return false, ErrWorkInvalid
 			}
