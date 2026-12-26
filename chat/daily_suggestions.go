@@ -105,6 +105,9 @@ func (s *Store) candidates(ctx context.Context, tx pgx.Tx, now time.Time) ([]Opp
 	if err = add(replyIdea(ctx, tx, now)); err != nil {
 		return nil, nil, err
 	}
+	if err = add(awaitedReply(ctx, tx, now, main)); err != nil {
+		return nil, nil, err
+	}
 	if err = add(parallelWork(ctx, tx, now)); err != nil {
 		return nil, nil, err
 	}

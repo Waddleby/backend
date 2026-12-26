@@ -160,6 +160,14 @@ func (s *Store) pollOnce(ctx context.Context) error {
 			return err
 		})
 	}
+	for _, source := range sentSources(plans) {
+		jobs.Go(func() error {
+			if err := s.scanSent(ctx, source); err != nil && ctx.Err() == nil {
+				s.Metrics.LogWarning("sent_mail", err)
+			}
+			return nil
+		})
+	}
 	if source, ok := departureSource(plans); ok {
 		jobs.Go(func() error {
 			if err := s.planDepartures(ctx, source); err != nil && ctx.Err() == nil {

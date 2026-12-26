@@ -445,6 +445,21 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		c.learnAddress(ctx, t, p)
 		return result, nil
 	}
+	if q.Action == turn.SentPoll {
+		// Reading the owner's own words needs the same permission as reading
+		// any message without asking.
+		body, ok := permitted(t, p, turn.ToolQuery{Tool: "get_message"}, true)
+		if !scope.Scheduled || scope.Topic != "" || t.Service != "gmail" || q.Tool != "search_threads" || !p.Poll || r.Mode != "allow" || !ok || body.Mode != "allow" {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		c.mu.Unlock()
+		result, err := c.execute(ctx, t, p, r, q)
+		if err == nil && !c.current(t, p.Rev) {
+			return "", errDenied
+		}
+		return result, err
+	}
 	if q.Action == "inspect_mcp_tool" {
 		c.mu.Unlock()
 		return encode(r)
@@ -650,6 +665,13 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 		reader := googleReader{token: token, ifMatch: etag, current: func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }}
 		if q.Action == turn.CalendarPoll {
 			return reader.calendar(ctx, q.Arguments, p.Notes != "", c.wantsPlaces(), c.calendarGuests(t, p))
+		}
+		if q.Action == turn.SentPoll {
+			rows, e := reader.unanswered(ctx, time.Now())
+			if e != nil {
+				return "", e
+			}
+			return encode(rows)
 		}
 		if q.Action == turn.WelcomeInbox {
 			return reader.welcomeInbox(ctx, time.Now())

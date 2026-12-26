@@ -1,0 +1,23 @@
+{
+  "id": "requests-real",
+  "purpose": "Find the one concrete request among polite and settled ones.",
+  "mode": "brief",
+  "at": "2030-03-12T10:00:00+01:00",
+  "owner": "{\"objective\": \"Judge sent requests. Local date: Tuesday 2030-03-12.\", \"evidence\": [{\"id\": \"S1\", \"kind\": \"sent request\", \"label\": \"To Mara Keller · Kiln quote · sent Wed 2030-03-06 · Could you send me the final quote for the kiln so I can order it this month?\"}, {\"id\": \"S2\", \"kind\": \"sent request\", \"label\": \"To Sam Brunner · Photos · sent Wed 2030-03-06 · Here are the pictures from Sunday. Aren't they lovely?\"}, {\"id\": \"S3\", \"kind\": \"sent request\", \"label\": \"To Noa Frei · Workshop · sent Tue 2030-03-05 · Great to have you with us. Can you believe how fast the places filled up?\"}, {\"id\": \"S4\", \"kind\": \"sent request\", \"label\": \"To Harbour Café · Table · sent Mon 2030-03-04 · Could you confirm a table for four on Friday 8 March at seven?\"}]}",
+  "replay": {
+    "reply": "{\"summary\": \"\", \"sources\": [\"S1\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "summary": "",
+      "sources": [
+        "S1"
+      ]
+    },
+    "noTools": [
+      "connector_write",
+      "save_memory"
+    ]
+  }
+}

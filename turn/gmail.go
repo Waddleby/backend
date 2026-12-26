@@ -29,3 +29,17 @@ type GmailPage struct {
 	Cursor   GmailCursor `json:"cursor"`
 	Messages []GmailItem `json:"messages"`
 }
+
+// SentMail is one request the owner sent that nobody answered yet.
+type SentMail struct {
+	Thread  string    `json:"thread"`
+	Message string    `json:"message"`
+	To      string    `json:"to"`
+	Subject string    `json:"subject"`
+	Words   string    `json:"words"`
+	Link    string    `json:"link,omitempty"`
+	Sent    time.Time `json:"sent"`
+}
+
+// SentPoll is a worker operation, never offered to the model.
+const SentPoll = "poll_sent"
