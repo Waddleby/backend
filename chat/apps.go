@@ -14,5 +14,7 @@ func (s *Store) Apps(ctx context.Context) (Page, error) {
 		}
 		page.Apps = apps
 	}
-	return page, nil
+	var err error
+	page.Linked, err = s.Linked(ctx)
+	return page, err
 }

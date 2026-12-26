@@ -306,7 +306,13 @@ func (c *Console) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case "set_attention":
-			if command.Attention == nil || command.Attention.Mode != "hours" && !slices.Contains([]string{"work", "work_briefs", "personal", "anytime"}, command.Attention.Mode) {
+			// Corrections of one alert belong to the conversation.
+			if command.Attention == nil || !command.Attention.Valid() || command.Attention.Mode == "classify" {
+				w.WriteHeader(422)
+				return
+			}
+		case "edit_delivery":
+			if command.Target == "" || command.Rev < 1 || command.Status == "" {
 				w.WriteHeader(422)
 				return
 			}

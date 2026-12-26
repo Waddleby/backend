@@ -108,4 +108,8 @@ func TestLinkedDatabase(t *testing.T) {
 	day("work", "owner", "")
 	change(nil, agenttools.AttentionEdit{Mode: "today", Area: "auto"})
 	day("vacation", "calendar", "My annual leave")
+	// A paired device reads the same overview.
+	if page, err := s.Apps(ctx); err != nil || page.Linked == nil || page.Linked.Day != view().Day || len(page.Linked.Accounts) != len(view().Accounts) {
+		t.Fatal("missing overview for devices", err)
+	}
 }

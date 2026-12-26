@@ -521,37 +521,7 @@
         "morning": {
           "$ref": "#/$defs/BriefPlan"
         },
-        "linked": {
-          "type": "object",
-          "additionalProperties": false,
-          "description": "What Pip filed on its own or for the owner. Origin says who decided.",
-          "required": ["day", "accounts"],
-          "properties": {
-            "day": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["mode", "origin"],
-              "properties": {
-                "mode": {"type": "string"},
-                "origin": {"enum": ["owner", "calendar", "holiday", "previous", "hours"]},
-                "detail": {"type": "string"}
-              }
-            },
-            "accounts": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["id", "area", "origin"],
-                "properties": {
-                  "id": {"type": "string"},
-                  "area": {"type": "string"},
-                  "origin": {"enum": ["owner", "learned", "none"]}
-                }
-              }
-            }
-          }
-        },
+        "linked": {"$ref": "#/$defs/Linked"},
         "pattern": {
           "type": "object",
           "required": [
@@ -702,6 +672,7 @@
         "approvals":{"type":"array","items":{"$ref":"#/$defs/ToolApproval"},"maxItems":64},
         "capabilities": {"$ref": "#/$defs/Capabilities"},
         "apps": {"$ref": "#/$defs/AppCatalog"},
+        "linked": {"$ref": "#/$defs/Linked"},
         "activity": {"$ref": "#/$defs/Activity"},
         "chatId": {"$ref": "#/$defs/Identifier"},
         "decisions": {"$ref": "#/$defs/Decisions"},
@@ -2740,6 +2711,37 @@
     },
     "TodayPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["today"]},
     "AppsPage": {"type":"object","allOf":[{"$ref":"#/$defs/Page"}],"required":["apps"]},
+    "Linked": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What Pip filed on its own or for the owner. Origin says who decided.",
+      "required": ["day", "accounts"],
+      "properties": {
+        "day": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "origin"],
+          "properties": {
+            "mode": {"type": "string"},
+            "origin": {"enum": ["owner", "calendar", "holiday", "previous", "hours"]},
+            "detail": {"type": "string"}
+          }
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "area", "origin"],
+            "properties": {
+              "id": {"type": "string"},
+              "area": {"type": "string"},
+              "origin": {"enum": ["owner", "learned", "none"]}
+            }
+          }
+        }
+      }
+    },
     "AppCatalog": {
       "type":"object", "additionalProperties":false, "required":["settings","items"],
       "properties":{
