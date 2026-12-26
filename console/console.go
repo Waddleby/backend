@@ -81,6 +81,14 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'; base-uri 'none'")
 		files.ServeHTTP(w, r)
 	})))
+	// Apple's map runs its own script. The client puts this frame in a sandbox,
+	// so the script reaches neither the page nor its session.
+	if _, err := fs.Stat(site, "map.html"); err == nil {
+		mux.Handle("GET /map.html", secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://cdn.apple-mapkit.com; style-src 'unsafe-inline'; img-src data: blob: https://*.apple-mapkit.com; font-src https://*.apple-mapkit.com; connect-src https://*.apple-mapkit.com https://*.apple.com; worker-src blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'")
+			files.ServeHTTP(w, r)
+		})))
+	}
 	bird, _ := fs.ReadFile(site, "pip.svg")
 	mux.Handle("GET /avatar/{hex}", secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		color := r.PathValue("hex")
@@ -94,7 +102,7 @@ func (c *Console) Mount(mux *http.ServeMux) {
 	// Register each file, so the bundle can neither list a directory nor
 	// shadow an API route.
 	_ = fs.WalkDir(site, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || slices.Contains([]string{"index.html", "artifact.html", "contract.json"}, name) {
+		if err != nil || entry.IsDir() || slices.Contains([]string{"index.html", "artifact.html", "map.html", "contract.json"}, name) {
 			return err
 		}
 		if !strings.HasPrefix(name, "assets/") {
@@ -144,7 +152,7 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		}
 		c.deviceRoute(w, r)
 	})))
-	for _, pattern := range []string{"POST /v1/settings/people", "POST /v1/settings/home", "/v1/settings/discord/login", "/v1/settings/gateway"} {
+	for _, pattern := range []string{"POST /v1/settings/people", "POST /v1/settings/home", "/v1/settings/discord/login", "/v1/settings/gateway", "GET /v1/settings/map"} {
 		mux.Handle(pattern, secure(http.HandlerFunc(c.accountRoute)))
 	}
 	for _, pattern := range []string{"POST /v1/settings/review", "POST /v1/settings/meet"} {

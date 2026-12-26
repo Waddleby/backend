@@ -31,6 +31,8 @@ connectors:
   meetTopic: ""
   meetSubscription: ""
   slackRedirectURI: ""
+  # Apple Weather and Apple Maps, with a key from your developer account.
+  apple: {team: "", keyID: "", weatherService: ""}
 voice: false
 push:
   topic: ""

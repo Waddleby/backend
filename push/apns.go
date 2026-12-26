@@ -4,19 +4,14 @@ package push
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/sha256"
-	"crypto/x509"
-	"encoding/base64"
 	"encoding/json/v2"
-	"encoding/pem"
 	"errors"
 	"io"
 	"net/http"
 	"strconv"
 	"time"
+
+	"waddleby.local/waddleby/applekey"
 )
 
 type Alert struct {
@@ -46,47 +41,37 @@ const (
 // Client belongs to a single delivery loop, reusing the HTTP/2 connection
 // and the provider token between sends.
 type Client struct {
-	http                         *http.Client
-	endpoint, topic, team, keyID string
-	key                          *ecdsa.PrivateKey
-	jwt                          string
-	refresh                      time.Time
+	http            *http.Client
+	endpoint, topic string
+	key             *applekey.Key
+	jwt             string
+	refresh         time.Time
 }
 
 func New(team, keyID, topic, key string, sandbox bool) (*Client, error) {
-	block, _ := pem.Decode([]byte(key))
-	if team == "" || keyID == "" || topic == "" || block == nil {
-		return nil, errors.New("missing APNs configuration or private key")
+	if topic == "" {
+		return nil, errors.New("missing APNs topic")
 	}
-	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-	k, ok := parsed.(*ecdsa.PrivateKey)
-	if err != nil || !ok || k.Curve != elliptic.P256() {
-		return nil, errors.New("expected APNs P-256 signing key")
+	signer, err := applekey.Parse(team, keyID, key)
+	if err != nil {
+		return nil, err
 	}
 	host := "https://api.push.apple.com"
 	if sandbox {
 		host = "https://api.sandbox.push.apple.com"
 	}
-	return &Client{http: &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, endpoint: host, topic: topic, team: team, keyID: keyID, key: k}, nil
+	return &Client{http: &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, endpoint: host, topic: topic, key: signer}, nil
 }
 
 func (c *Client) authorize(now time.Time) error {
 	if now.Before(c.refresh) {
 		return nil
 	}
-	enc := base64.RawURLEncoding.EncodeToString
-	header, _ := json.Marshal(map[string]string{"alg": "ES256", "kid": c.keyID})
-	claims, _ := json.Marshal(map[string]any{"iss": c.team, "iat": now.Unix()})
-	message := enc(header) + "." + enc(claims)
-	digest := sha256.Sum256([]byte(message))
-	r, s, err := ecdsa.Sign(rand.Reader, c.key, digest[:])
+	jwt, err := c.key.Sign(nil, map[string]any{"iat": now.Unix()})
 	if err != nil {
 		return err
 	}
-	var sig [64]byte
-	r.FillBytes(sig[:32])
-	s.FillBytes(sig[32:])
-	c.jwt = message + "." + enc(sig[:])
+	c.jwt = jwt
 	c.refresh = now.Add(40 * time.Minute)
 	return nil
 }

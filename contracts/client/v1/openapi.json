@@ -20,6 +20,16 @@
         }
       }
     },
+    "/v1/settings/map": {
+      "get":{
+        "operationId":"mapAccess","security":[{"settingsSession":[]}],
+        "summary":"Get a short-lived token to show Apple's map in the web client.",
+        "responses":{
+          "200":{"description":"Token for this web address","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/MapAccess"}}}},
+          "401":{"description":"Sign in"},"404":{"description":"This server has no Apple key. Show the route without a map."},"503":{"description":"Try again"}
+        }
+      }
+    },
     "/v1/settings/review": {
       "post":{
         "operationId":"deviceReview","security":[{"pairedDevice":[],"contract":[]}],

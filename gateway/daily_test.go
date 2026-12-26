@@ -35,6 +35,12 @@ func TestDailyConnectors(t *testing.T) {
 	if strings.Contains(string(raw), "fictional-weather") {
 		t.Fatal("secret leaked")
 	}
+	// Without a key there is no map to unlock.
+	access := httptest.NewRecorder()
+	c.mapAccess(access, httptest.NewRequest("GET", "/v1/settings/map", nil))
+	if access.Code != 404 {
+		t.Fatal("map access without a key", access.Code)
+	}
 	list, err := c.Invoke(t.Context(), turn.Scope{Topic: "main"}, turn.ToolQuery{Action: "list_mcp_tools"})
 	var accounts []turn.ToolAccount
 	if err != nil || json.Unmarshal([]byte(list), &accounts) != nil || len(accounts) != 4 {

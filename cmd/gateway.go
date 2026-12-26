@@ -7,7 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
+	"waddleby.local/waddleby/applekey"
 	"waddleby.local/waddleby/bus"
+	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/gateway"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
@@ -24,6 +26,9 @@ type gatewayConfig struct {
 	MeetEventsTopic        string          `mapstructure:"meet-events-topic"`
 	MeetEventsSubscription string          `mapstructure:"meet-events-subscription"`
 	GoogleRedirect         string          `mapstructure:"google-redirect-uri"`
+	AppleTeam              string          `mapstructure:"apple-team"`
+	AppleKeyID             string          `mapstructure:"apple-key-id"`
+	AppleWeather           string          `mapstructure:"apple-weather-service"`
 }
 
 func gatewayCmd() *cobra.Command {
@@ -37,6 +42,9 @@ func gatewayCmd() *cobra.Command {
 	c.Flags().String("meet-events-topic", "", "Full Pub/Sub topic name for Gmail and Meet transcript events")
 	c.Flags().String("meet-events-subscription", "", "Full pull subscription name for Gmail and Meet transcript events")
 	c.Flags().String("google-redirect-uri", "", "Registered Google web redirect URI")
+	c.Flags().String("apple-team", "", "Apple developer team ID, to use Apple Weather and Apple Maps")
+	c.Flags().String("apple-key-id", "", "ID of the Apple key for WeatherKit and Maps")
+	c.Flags().String("apple-weather-service", "", "WeatherKit service ID")
 
 	return c
 }
@@ -72,6 +80,17 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 		}
 	}
 
+	if cfg.AppleTeam != "" || cfg.AppleKeyID != "" || cfg.AppleWeather != "" {
+		file, err := conn.secret("apple_maps_key")
+		if err != nil {
+			return err
+		}
+		key, err := applekey.Parse(cfg.AppleTeam, cfg.AppleKeyID, file)
+		if err != nil || cfg.AppleWeather == "" {
+			return startupError{err, "set the Apple team, key ID and weather service together with the apple_maps_key secret"}
+		}
+		web.Apple = &daily.Apple{Key: key, Service: cfg.AppleWeather}
+	}
 	if cfg.GoogleRedirect != "" {
 		raw, err := conn.secret("google_oauth")
 		if err != nil {

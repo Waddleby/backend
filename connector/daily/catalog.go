@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
 )
 
@@ -30,6 +31,8 @@ type Request struct {
 	Secrets map[string]string
 	Now     time.Time
 	Name    string
+	// The operator's Apple key, if there is one.
+	Apple *Apple
 }
 
 func (r Request) get(k string) string { v, _ := r.Values[k].(string); return v }
@@ -58,6 +61,9 @@ type Result struct {
 	Tickets []Ticket `json:"tickets,omitempty"`
 	// Only for feeds.
 	Articles []Article `json:"articles,omitempty"`
+	// The gateway sends the card to the worker. The model only sees its name.
+	Card *agenttools.Panel `json:"card,omitempty"`
+	View string            `json:"view,omitempty"`
 }
 
 var ErrInvalid = errors.New("invalid connector input")
@@ -80,23 +86,31 @@ func form(name, symbol, description string, fields ...connector.Field) connector
 	return connector.Form{Version: 1, Kind: "connector", Authorization: "direct", Name: name, Symbol: symbol, Description: description, Fields: append([]connector.Field{connector.AccountLabel()}, fields...)}
 }
 
+// The evals check the same descriptions without the providers behind them.
+func shared(tools []agenttools.ReadTool) []Tool {
+	out := make([]Tool, len(tools))
+	for i, t := range tools {
+		out[i] = Tool(t)
+	}
+	return out
+}
+
 var point = field("point", "text", "Saved location", "Search for a place or enter latitude, longitude. Coordinates are sent only to this provider.")
 var Adapters = map[string]Adapter{
-	"weather": {form("Weather", "cloud.sun", "Open-Meteo hourly forecasts for a saved place. The free service is for noncommercial use.", point,
-		field("apiKey", "secret", "Open-Meteo customer key", "Optional. Uses the commercial endpoint when supplied."),
-		field("warnings", "toggle", "Include MeteoAlarm warnings for Switzerland", "Checks published areas against the saved location on this server. Not an emergency alert service.")),
-		[]Tool{{"get_forecast", "Hourly temperature, precipitation probability and gusts at this saved place, for today or tomorrow in local time. Credit Open-Meteo.", "date"}}, forecast},
+	"weather": {form("Weather", "cloud.sun", "Forecasts for your place, or any place you ask about.", point,
+		connector.Field{Key: "apiKey", Type: "secret", Label: "Open-Meteo customer key", Hint: "Optional. For commercial use, if this server has no Apple key.", Advanced: true},
+		field("warnings", "toggle", "Include MeteoAlarm warnings for Switzerland", "For your place. Not an emergency service.")),
+		shared(agenttools.WeatherTools), forecast},
 	"holidays": {form("Public holidays", "calendar.badge.clock", "OpenHolidays public holidays and optional school breaks by region.",
 		field("region", "text", "Country or subdivision", "For example CH-BE or CH-ZH. Use separate profiles for home and work."),
 		field("observe", "toggle", "I take full public holidays here off", "Only matching full-day public holidays affect work. A personal correction takes priority."),
 		field("school", "toggle", "Include school holidays", "These never change your work schedule.")),
 		[]Tool{{"list_holidays", "Upcoming holidays for this region. Optional, local and school observances do not imply time off. Use YYYY-MM-DD for date.", "date"}}, holidays},
-	"maps": {form("Maps", "map", "Swiss place search and routes between saved coordinates.", point,
-		field("destination", "text", "Destination coordinates", "Optional. Add a destination to monitor a regular route."),
+	"maps": {form("Maps", "map", "Finds places and routes. Shows them on a map.", point,
+		field("destination", "text", "Regular destination", "Optional. Coordinates of a route to check automatically."),
 		choice("mode", "Travel by", "Walking", "Cycling", "Driving"),
-		field("apiKey", "secret", "OpenRouteService key", "Required for routes and route checks. Search works without a key.")),
-		[]Tool{{"calculate_route", "Distance and typical duration from this saved place to destination coordinates (latitude,longitude). Omit for saved route. No live traffic.", "destination"},
-			{"resolve_place", "Look up Swiss addresses, localities and stops via geo.admin.ch. Confirm ambiguous results. Never include private notes.", "query!"}}, maps},
+		connector.Field{Key: "apiKey", Type: "secret", Label: "OpenRouteService key", Hint: "Needed for routes if this server has no Apple key.", Advanced: true}),
+		shared(agenttools.MapTools), maps},
 	"sbb": {form("SBB", "tram", "Swiss timetable and journey monitoring. Ticket import uses a separately authorized mailbox, not a SwissPass login.",
 		field("ojp", "secret", "Swiss OJP 2.0 key", "Optional. Without a key, journeys use transport.opendata.ch. With OJP, enter exact Swiss stop names."),
 		field("origin", "text", "Preferred departure stop", "For example Bern"),

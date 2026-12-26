@@ -82,6 +82,7 @@ type Job struct {
 	interactive                  bool
 	scheduled                    bool
 	check                        *assistantCheck
+	cards                        map[string]*agenttools.Panel
 	zone                         string
 	scheduleRevs                 map[string]int64
 	consulted                    []string

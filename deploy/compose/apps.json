@@ -1,4 +1,12 @@
 {
+  "apple": {
+    "secrets": {"apple_maps_key": {"file": "./private/apple_maps_key"}},
+    "environment": {
+      "WADDLEBY_APPLE_TEAM": "${WADDLEBY_APPLE_TEAM:?Set the Apple team ID}",
+      "WADDLEBY_APPLE_KEY_ID": "${WADDLEBY_APPLE_KEY_ID:?Set the ID of the WeatherKit and Maps key}",
+      "WADDLEBY_APPLE_WEATHER_SERVICE": "${WADDLEBY_APPLE_WEATHER_SERVICE:?Set the WeatherKit service ID}"
+    }
+  },
   "discord": {
     "environment": {
       "WADDLEBY_CONNECTIONS_DISCORD": "true"

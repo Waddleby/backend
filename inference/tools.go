@@ -149,7 +149,7 @@ func (scope toolScope) allows(name string) bool {
 		return len(scope.PendingQuestions) > 0 && scope.owner != "" && scope.Task == "" && scope.callback == ""
 	case "manage_brief":
 		return scope.owner != "" && scope.Task == "" && scope.callback == ""
-	case "present":
+	case "present", "show_card":
 		return scope.owner != "" && scope.callback == ""
 	case "hint_dreamer":
 		return scope.Current != "Main Chat" && scope.owner != "" && scope.Task == "" && scope.callback == "" && scope.Learning
@@ -1172,6 +1172,8 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 		if agenttools.ProfileSection(p.Section) {
 			result = "Preference proposed for owner review in the selected notebook in Memory. It is not active until confirmed."
 		}
+	case "show_card":
+		result = "The app shows the card. Give only the takeaway in plain text."
 	case "present":
 		result = "The app displays the view inline. Give the takeaway in plain text. Do not repeat the table."
 	case "route_topic":

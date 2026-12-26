@@ -1381,6 +1381,20 @@
       "properties":{"id":{"$ref":"#/$defs/Identifier"},"seq":{"type":"integer","minimum":1},
                     "text":{"type":"string","maxLength":240},"correctionFor":{"$ref":"#/$defs/Identifier"}}
     },
+    "Sky": {"type":"string","description":"clear, partly_cloudy, cloudy, fog, drizzle, rain, sleet, snow, thunderstorm or wind. Show an unknown one as cloudy."},
+    "WeatherPoint": {"type":"object","required":["at","celsius","sky","rainPercent","windKmh"],"properties":{"at":{"type":"string","format":"date-time"},"celsius":{"type":"number"},"sky":{"$ref":"#/$defs/Sky"},"rainPercent":{"type":"integer","minimum":0,"maximum":100},"windKmh":{"type":"number"},"night":{"type":"boolean"}}},
+    "Forecast": {"type":"object","required":["place","latitude","longitude","zone","provider"],"description":"Filled from the provider. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.","properties":{
+      "place":{"type":"string"},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180},
+      "zone":{"type":"string","description":"Show all times in this zone."},"provider":{"type":"string","description":"apple or open-meteo"},
+      "now":{"$ref":"#/$defs/WeatherPoint"},"hours":{"type":"array","maxItems":24,"items":{"$ref":"#/$defs/WeatherPoint"}},
+      "days":{"type":"array","maxItems":10,"items":{"type":"object","required":["date","low","high","sky","rainPercent"],"properties":{"date":{"type":"string","format":"date"},"low":{"type":"number"},"high":{"type":"number"},"sky":{"$ref":"#/$defs/Sky"},"rainPercent":{"type":"integer","minimum":0,"maximum":100}}}},
+      "alerts":{"type":"array","maxItems":4,"items":{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"until":{"type":"string","format":"date-time"},"link":{"type":"string","format":"uri"}}}}}},
+    "RoutePoint": {"type":"object","required":["name","latitude","longitude"],"properties":{"name":{"type":"string"},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180}}},
+    "Route": {"type":"object","required":["mode","from","to","meters","seconds","provider"],"properties":{
+      "mode":{"type":"string","description":"walking, cycling, driving or transit"},"from":{"$ref":"#/$defs/RoutePoint"},"to":{"$ref":"#/$defs/RoutePoint"},
+      "meters":{"type":"integer","minimum":0},"seconds":{"type":"integer","minimum":0},"provider":{"type":"string"},
+      "path":{"type":"array","maxItems":400,"description":"Latitude and longitude along the way. Missing for transit.","items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}},
+    "MapAccess": {"type":"object","additionalProperties":false,"required":["token","expires"],"description":"Lets a browser on this server's web address load Apple's map.","properties":{"token":{"type":"string"},"expires":{"type":"string","format":"date-time"}}},
     "Panel": {
       "type":"object","required":["kind","title","rows"],
       "properties":{
@@ -1391,9 +1405,12 @@
           "properties":{"label":{"type":"string","minLength":1,"maxLength":80},"detail":{"type":"string","maxLength":240},
             "value":{"type":"number","minimum":-1e12,"maximum":1e12},"latitude":{"type":"number","minimum":-90,"maximum":90},
             "longitude":{"type":"number","minimum":-180,"maximum":180}}
-        }}
+        }},
+        "weather":{"$ref":"#/$defs/Forecast"},"route":{"$ref":"#/$defs/Route"}
       },
       "allOf":[
+        {"if":{"properties":{"kind":{"const":"weather"}}},"then":{"required":["weather"]}},
+        {"if":{"properties":{"kind":{"const":"route"}}},"then":{"required":["route"]}},
         {"if":{"properties":{"kind":{"enum":["timeline","comparison"]}}},"then":{"properties":{"rows":{"items":{"required":["detail"]}}}}},
         {"if":{"properties":{"kind":{"enum":["budget","chart"]}}},"then":{"properties":{"rows":{"items":{"required":["value"]}}}}},
         {"if":{"properties":{"kind":{"const":"budget"}}},"then":{"required":["unit"],"properties":{"unit":{"pattern":"^[A-Z]{3}$"}}}},

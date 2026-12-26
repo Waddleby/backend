@@ -1,0 +1,44 @@
+{
+  "id": "route-distance",
+  "purpose": "A bare number needs no map.",
+  "mode": "main",
+  "at": "2030-05-03T09:00:00+02:00",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced"
+  },
+  "owner": "How far is it on foot from Lucerne station to the Lion Monument? Only the kilometres, no map.",
+  "outdoors": {
+    "calculate_route": {
+      "source": "Apple Maps",
+      "checked": "2030-05-03T07:00:00Z",
+      "facts": [
+        {
+          "key": "route:usual",
+          "text": "Walking · Lucerne station to Lion Monument, Denkmalstrasse 4, Lucerne · 1.6 km · about 21 min · Apple Maps",
+          "signal": "4"
+        }
+      ],
+      "view": "card-1"
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "maps_0123456789abcdef",
+          "tool": "calculate_route",
+          "arguments": "{\"origin\": \"Lucerne station\", \"destination\": \"Lion Monument, Lucerne\", \"mode\": \"walking\"}"
+        }
+      }
+    ],
+    "reply": "1.6 km"
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "1.6"
+    ]
+  }
+}

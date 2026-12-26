@@ -201,6 +201,9 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 				if err == nil && q.Action == "list_mcp_tools" {
 					return s.accountCatalog(ctx, j, result)
 				}
+				if err == nil && q.Action == "call_mcp_tool" {
+					result = j.keepCard(q.Account, result)
+				}
 				return result, err
 			}
 		}

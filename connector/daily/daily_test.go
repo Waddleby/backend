@@ -33,7 +33,7 @@ func TestDailyProviders(t *testing.T) {
 			}
 			return `[{"startDate":"2027-01-02","endDate":"2027-01-02","type":"Public","temporalScope":"FullDay","regionalScope":"Regional","subdivisions":[{"code":"CH-BE"}],"name":[{"text":"Berchtold"}]},{"startDate":"2027-01-02","endDate":"2027-01-02","type":"Optional","temporalScope":"HalfDay","regionalScope":"Local","name":[{"text":"Festival"}]}]`
 		case "api.open-meteo.com":
-			return `{"hourly":{"time":[1798884000],"temperature_2m":[3],"precipitation_probability":[80],"wind_gusts_10m":[22]}}`
+			return `{"hourly":{"time":[1798884000],"temperature_2m":[3],"precipitation_probability":[80],"wind_gusts_10m":[22],"weather_code":[73],"is_day":[1]},"daily":{"time":[1798848000],"temperature_2m_min":[-1],"temperature_2m_max":[4],"precipitation_probability_max":[80],"weather_code":[73]}}`
 		case "feeds.meteoalarm.org":
 			return `<feed><entry><polygon>46,7 48,7 48,8 46,8 46,7</polygon><event>Snow</event><severity>Moderate</severity><message_type>Alert</message_type><status>Actual</status><identifier>a</identifier><onset>2027-01-02T10:00:00Z</onset><expires>2027-01-02T12:00:00Z</expires></entry></feed>`
 		case "api3.geo.admin.ch":
@@ -42,7 +42,7 @@ func TestDailyProviders(t *testing.T) {
 			if req.Header.Get("Authorization") != "fixture" || req.URL.Query().Get("start") != "7.440000,46.950000" {
 				t.Fatal("wrong credential or coordinate order")
 			}
-			return `{"features":[{"properties":{"summary":{"duration":601,"distance":830}}}]}`
+			return `{"features":[{"geometry":{"coordinates":[[7.44,46.95],[7.52,47]]},"properties":{"summary":{"duration":601,"distance":830}}}]}`
 		default:
 			t.Fatal("unexpected host")
 			return ""
@@ -53,6 +53,9 @@ func TestDailyProviders(t *testing.T) {
 	if err != nil || !strings.Contains(result.Facts[0].Text, "11 min") {
 		t.Fatal(result, err)
 	}
+	if c := result.Card.Route; c.Seconds != 601 || len(c.Path) != 2 || c.Path[1] != [2]float64{47, 7.52} {
+		t.Fatal("wrong route card", c)
+	}
 	places, err := Search(t.Context(), "Bern")
 	if err != nil || len(places) != 1 || places[0].Name != "Bern" {
 		t.Fatal(places, err)
@@ -61,6 +64,9 @@ func TestDailyProviders(t *testing.T) {
 	result, err = forecast(t.Context(), r)
 	if err != nil || len(result.Facts) != 2 || !strings.Contains(result.Facts[0].Signal, "rain=true") {
 		t.Fatal(err, result)
+	}
+	if c := result.Card.Weather; c.Provider != "open-meteo" || c.Hours[0].Sky != "snow" || c.Days[0].Low != -1 || len(result.Card.Rows) != 1 {
+		t.Fatal("wrong weather card", c)
 	}
 	result, err = holidays(t.Context(), r)
 	if err != nil || len(result.Facts) != 2 || !strings.HasPrefix(result.Facts[0].Key, "dayoff:") || strings.HasPrefix(result.Facts[1].Key, "dayoff:") {
