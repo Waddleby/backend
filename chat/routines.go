@@ -190,6 +190,9 @@ func (c WorkChange) saveBrief(ctx context.Context, tx pgx.Tx, policy SchedulePol
 	if err != nil {
 		return err
 	}
+	if err := p.noteGap(ctx, tx, brief, main, policy.now().In(policy.zone)); err != nil {
+		return err
+	}
 	if b.ID != "" {
 		var morning bool
 		if err := tx.QueryRow(ctx, "SELECT morning FROM brief_plans WHERE id=$1 AND topic_id=$2 AND rev=$3", b.ID, c.Target, b.Rev).Scan(&morning); err != nil {

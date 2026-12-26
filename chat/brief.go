@@ -374,6 +374,9 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 		}
 		brief.counts(updates, drafts, pending)
 		if area == "" && day != "" {
+			if err := brief.noteGap(ctx, tx, now.In(s.schedule.zone), false); err != nil {
+				return false, err
+			}
 			brief.morningActions()
 		}
 		if len(brief.Sections) == 0 {

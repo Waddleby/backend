@@ -67,6 +67,9 @@ func (s *Store) eveningBrief(ctx context.Context, now time.Time) error {
 		brief := newBrief("Evening brief", local)
 		brief.note("Overview", intro)
 		brief.agenda(items, []string{"decisions", "tasks", "reminders", "deadlines", "calendar", "completed"}, true)
+		if err := brief.noteGap(ctx, tx, local, true); err != nil {
+			return false, err
+		}
 		return len(brief.Sections) > 0, postBrief(ctx, tx, main, "evening", brief)
 	})
 }

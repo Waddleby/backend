@@ -224,6 +224,11 @@ func (s *Store) namedBrief(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return false, err
 		}
+		// Add this after comparing with the last issue, so a gap that opens or
+		// closes never counts as news.
+		if err := plan.noteGap(ctx, tx, brief, main, local); err != nil {
+			return false, err
+		}
 		if plan.Morning {
 			brief.morningActions()
 		}
