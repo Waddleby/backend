@@ -41,8 +41,9 @@ const dayObjective = "Classify the owner's local day from the authorized calenda
 // claim and at settlement so revocation or a moved event invalidates the job.
 func dayEvidence(ctx context.Context, tx pgx.Tx, now time.Time) (string, []briefSource, error) {
 	// Use the whole day so finishing a meeting cannot by itself trigger another model call.
+	// A vacation in a work calendar counts outside work hours too.
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	events, err := areaAppointments(ctx, tx, start, nextDayStart(now), now, "")
+	events, err := calendarAppointments(ctx, tx, start, nextDayStart(now), "")
 	if err != nil || len(events) == 0 {
 		return "", nil, err
 	}
@@ -83,6 +84,14 @@ func (s *Store) assessDay(ctx context.Context, now time.Time) error {
             FROM topics t LEFT JOIN day_context d ON d.day=$1::text::date WHERE t.is_chat`, date, key).Scan(&main, &fixed, &unchanged, &support, &stale)
 		if err != nil {
 			return false, err
+		}
+		// Until every calendar was read and the current entries are judged, the
+		// first day after a vacation is no return yet.
+		if !stale && (key == "" || unchanged) {
+			if _, err = tx.Exec(ctx, `INSERT INTO day_context(day,checked) VALUES($1::text::date,true)
+             ON CONFLICT(day) DO UPDATE SET checked=true WHERE NOT day_context.checked`, date); err != nil {
+				return false, err
+			}
 		}
 		// Another event can move without ending a vacation, and an unread
 		// calendar is no evidence that one was cancelled. Keep the mode while
