@@ -125,7 +125,7 @@ func newSession(r turn.Request, ext Options) *session {
 		file: r.File, profiles: ext.Profiles,
 		role: r.Role, difficult: r.Difficult, private: r.Private, preparation: r.Preparation, memory: r.Memory, recall: r.Recall,
 		stage: r.Stage, model: r.Model, connector: r.Connector, research: r.Research, monitor: r.Monitor, interactive: r.Interactive, tools: r.Tools,
-		scope: scopeFor(r.History), trace: ext.Trace,
+		scope: scopeFor(r.History), projects: projectText(r.History), trace: ext.Trace,
 	}
 	if r.Private && r.Role == turn.Owl && len(r.History) == 1 {
 		var job struct {

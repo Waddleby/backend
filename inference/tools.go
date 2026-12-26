@@ -495,6 +495,9 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 		if !s.private && !s.connector && (!failed || name == "call_mcp_tool" || name == "inspect_mcp_tool") {
 			input = stepInput(name, params.Args)
 		}
+		if !failed {
+			s.expose(params.Tool, params.Args, s.toolResponse)
+		}
 		output := stepResult(name, s.toolResponse, failed, len(s.proposals) > before)
 		s.toolResponse = ""
 		s.step("tool", name, started, failed, input, output)
@@ -667,6 +670,28 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 		return s.scope.startsSearch(other) && (p.Tool != "research_topic" || other.Tool != "research_topic" || strings.EqualFold(p.Detail, other.Detail))
 	})) {
 		return s.toolResult(f, false, "A next step is already planned. Do not duplicate a question or start additional work. Finish with the accepted actions.")
+	}
+	if err == nil {
+		// Only a new search can wait for the owner. Every other way to the
+		// web has no question to attach, so its brief has to be clean.
+		briefs, held := p.PublicText()
+		if p.Tool == "update_schedule" && p.Detail != "" {
+			for _, sc := range s.scope.Schedules {
+				if sc.ID == p.Target && sc.Kind == "research" {
+					briefs = []string{p.Detail}
+				}
+			}
+			if len(briefs) > 0 && !agenttools.PublicBrief(p.Detail) {
+				return s.toolResult(f, false, "This is the public brief of a web search. Leave out addresses, links, phone and account numbers.")
+			}
+		}
+		switch {
+		case len(briefs) == 0 || !s.privateBrief(briefs...):
+		case held:
+			p.Confirm = true
+		default:
+			return s.toolResult(f, false, "This public brief repeats text from a connected app, a file or a note, or has nothing to do with what the owner said. Use only public facts that the owner stated. If the search needs the other details, use research_topic, which asks the owner first.")
+		}
 	}
 	switch params.Tool {
 	case "manage_brief":
@@ -1219,6 +1244,10 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 	case "forward_topic":
 		result += " Waddleby adds the topic link and note. No search has been requested by this call."
 	case "research_topic":
+		if p.Confirm {
+			result = heldSearch
+			break
+		}
 		result += " Progress and results appear in the research topic. When handing off from Main Chat, Waddleby adds the topic link. Confirm briefly and leave research details and questions in the topic."
 	case "create_topic", "link_topic":
 		switch p.Background {
@@ -1229,6 +1258,10 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 				result += " Your question goes into the new topic. Wait for an answer."
 			}
 		case "research":
+			if p.Confirm {
+				result = heldSearch
+				break
+			}
 			result += " Research will run separately. You may also ask one useful question in the new topic via ask_feedback. Never repeat this search."
 		case "followup":
 			result += " The background job and its card are included. Do not call another tool for it."
@@ -1245,6 +1278,8 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 	}
 	return s.toolResult(f, true, result)
 }
+
+const heldSearch = "Accepted, but no search starts yet. The brief contains text that did not come from the owner, so the app shows it and asks first. Say in one short sentence that the search waits for their OK. Do not repeat the question."
 
 // quotesOwner lists the tools whose detail must repeat the owner's own words.
 func quotesOwner(tool string) bool {

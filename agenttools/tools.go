@@ -23,6 +23,9 @@ type Adjustment struct {
 	Brief string `json:"brief,omitempty"`
 }
 type Proposal struct {
+	// Confirm holds a public search until the owner has read its brief. The
+	// agent process sets it. A model can only make a call stricter with it.
+	Confirm        bool           `json:"confirm,omitzero"`
 	Scope          string         `json:"scope,omitempty"`
 	Attention      *AttentionEdit `json:"attention,omitzero"`
 	Area           string         `json:"area,omitempty"`
@@ -549,6 +552,10 @@ func (p Proposal) Valid() bool {
 			}
 		}
 	}
+	search := p.Tool == "research_topic" || p.Tool == "create_topic" && p.Background == "research"
+	if p.Confirm && !search || search && (!PublicBrief(p.Detail) || slices.ContainsFunc(p.Parts, func(part string) bool { return !PublicBrief(part) })) {
+		return false
+	}
 	if p.Tool == "propose_workflow" && len(WorkflowPlan(p.Detail)) == 0 {
 		return false
 	}
@@ -828,8 +835,12 @@ func (p Proposal) Valid() bool {
 // A public lookup must be self-contained. Never expand a placeholder
 // from a private note, attachment, credential or another project's task.
 func PublicBrief(text string) bool {
-	return Text(text, 240) && !strings.ContainsAny(text, "@{}") && !strings.Contains(strings.ToLower(text), "://")
+	return Text(text, 240) && !strings.ContainsAny(text, "@{}") && !strings.Contains(strings.ToLower(text), "://") && !accountNumber.MatchString(text)
 }
+
+// Phone, account and card numbers have no place in a public query. Dates,
+// prices and short references do.
+var accountNumber = regexp.MustCompile(`[0-9]{9,}|\+[0-9]{2}[0-9 ()/.\-]{7,}|\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){3,}`)
 
 // ContainsReference matches whole references. A short booking code must not match a longer code.
 func ContainsReference(text, key string) bool {

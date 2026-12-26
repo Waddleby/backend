@@ -739,6 +739,9 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 		if handled, err := answerQuiet(ctx, tx, c.Target, r, c.Selections, state == "declined"); err != nil || handled {
 			return err
 		}
+		if handled, err := answerSearch(ctx, tx, r, c.Answer, state == "declined"); err != nil || handled {
+			return err
+		}
 		if p.Tool == "ask_feedback" && r.Task == "" {
 			handled, err := answerWorker(ctx, tx, r.Message, r.Topic, c.Answer, state == "declined")
 			if err != nil || handled {
