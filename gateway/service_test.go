@@ -24,6 +24,7 @@ import (
 func (fixture) AccountSuggestions(context.Context) (map[string]chat.AccountHints, error) {
 	return nil, nil
 }
+func (fixture) Linked(context.Context) (*chat.Linked, error)           { return &chat.Linked{}, nil }
 func (fixture) WorkPattern(context.Context) (*chat.WorkPattern, error) { return nil, nil }
 
 func (fixture) WithdrawReports(context.Context, string) error                    { return nil }

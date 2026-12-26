@@ -1339,6 +1339,36 @@
             {
               "type": "object",
               "additionalProperties": false,
+              "description": "File an account under an area from attention.areas. An empty area keeps it out of every area.",
+              "properties": {
+                "mode": {"const": "account"},
+                "account": {"type": "string", "minLength": 1, "maxLength": 96},
+                "area": {"type": "string", "maxLength": 48}
+              },
+              "required": ["mode", "account", "area"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {"const": "auto_account"},
+                "account": {"type": "string", "minLength": 1, "maxLength": 96}
+              },
+              "required": ["mode", "account"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Correct today only. Auto removes the correction.",
+              "properties": {
+                "mode": {"const": "today"},
+                "area": {"enum": ["work", "busy", "off", "travel", "vacation", "auto"]}
+              },
+              "required": ["mode", "area"]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
               "properties": {
                 "mode": {
                   "enum": [

@@ -194,6 +194,8 @@ Review personal skills in their original conversation or in web settings. Enabli
 
 ## What Pip learns
 
+**Settings → What Pip has linked** lists the area of every account Pip checks, today’s kind of day, corrected senders, delivery rules, topic links and grouped updates. Each entry says whether you or Pip decided it, and you can change or remove it there. An account without a scheduled check is not listed.
+
 There is no area field at sign-in. When learning is enabled, Pip can infer an account area from at least two distinct confirmed project links or alert corrections that all agree. Conflicting signals leave it unclassified. In Main Chat say “My Gmail account Office belongs to work” or “Keep Office Gmail unclassified.” Ask to resume automatic classification to remove the override. Use the exact account label and service. Corrections for individual notifications still take priority. Reconnecting with a new grant starts fresh.
 
 With learning enabled, Pip checks once after startup and then every 30 minutes. It looks at activity times in confirmed work conversations over four weeks, then busy times on work calendars over the next 30 days. It requires four days with usable observation windows, and at least two occurrences of a weekday to include it. It rounds the typical observed range out to the hour. This is an estimate. The fallback is the server’s configured window.

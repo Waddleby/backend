@@ -26,9 +26,13 @@ func (j *Job) correctDay(ctx context.Context, tx pgx.Tx, policy SchedulePolicy, 
 	if j.asOf.In(policy.zone).Format(time.DateOnly) != now.Format(time.DateOnly) {
 		return ErrWorkChanged
 	}
+	return correctDay(ctx, tx, j.attentionRev, now, mode)
+}
+
+func correctDay(ctx context.Context, tx pgx.Tx, rev int64, now time.Time, mode string) error {
 	tag, err := tx.Exec(ctx, `WITH edit AS (UPDATE attention_settings SET rev=rev+1 WHERE rev=$1 RETURNING rev)
     INSERT INTO day_context(day,owner_mode) SELECT $2::text::date,nullif($3,'auto') FROM edit
-    ON CONFLICT(day) DO UPDATE SET owner_mode=excluded.owner_mode`, j.attentionRev, now.Format(time.DateOnly), mode)
+    ON CONFLICT(day) DO UPDATE SET owner_mode=excluded.owner_mode`, rev, now.Format(time.DateOnly), mode)
 	if err == nil && tag.RowsAffected() != 1 {
 		return ErrWorkChanged
 	}

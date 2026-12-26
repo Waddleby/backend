@@ -119,6 +119,7 @@ type Page struct {
 	AppPreview   string              `json:"appPreview,omitempty"`
 	Approvals    []ToolApproval      `json:"approvals,omitzero"`
 	Apps         *AppCatalog         `json:"apps,omitempty"`
+	Linked       *Linked             `json:"linked,omitempty"`
 	Trace        *MessageTrace       `json:"trace,omitempty"`
 	Capabilities *ClientCapabilities `json:"capabilities,omitempty"`
 	ReviewParts  []ReviewPart        `json:"reviewParts,omitempty"`

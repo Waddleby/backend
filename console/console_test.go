@@ -16,10 +16,12 @@ import (
 
 	web "github.com/Waddleby/app-web"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/settings"
 )
 
+func (fixture) Linked(context.Context) (*chat.Linked, error)           { return &chat.Linked{}, nil }
 func (fixture) WorkPattern(context.Context) (*chat.WorkPattern, error) { return nil, nil }
 
 type fixture struct{ Store }
@@ -121,6 +123,34 @@ func TestSettingsSkills(t *testing.T) {
 	cmd.Status = "approve"
 	cmd.Answer = ""
 	send(t, mux, "fixture-session", &change{Command: cmd}, 422)
+}
+
+// The settings page sends these commands here instead of to the chat API.
+func TestSettingsCommands(t *testing.T) {
+	store := &skillFixture{}
+	c := &Console{Store: store, Root: t.TempDir()}
+	c.access.sessions = map[string]time.Time{"fixture-session": time.Now().Add(time.Hour)}
+	mux := http.NewServeMux()
+	c.Mount(mux)
+	const calendar = "google_0123456789abcdef.calendar"
+	for _, tc := range []struct {
+		command chat.WorkChange
+		code    int
+	}{
+		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "hours", Days: []string{"mon"}, Start: "09:00", End: "17:00"}}, 204},
+		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "anytime", Area: "garden"}}, 204},
+		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "account", Account: calendar, Area: "work"}}, 204},
+		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "auto_account", Account: calendar}}, 204},
+		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "today", Area: "vacation"}}, 204},
+		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "today", Area: "holiday"}}, 422},
+		{chat.WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "classify", Area: "work", Alert: "reply"}}, 422},
+		{chat.WorkChange{Action: "set_attention", Rev: 1}, 422},
+		{chat.WorkChange{Action: "edit_delivery", Target: "rule", Rev: 2, Status: "sunday"}, 204},
+		{chat.WorkChange{Action: "edit_delivery", Target: "rule", Status: "sunday"}, 422},
+		{chat.WorkChange{Action: "approve", Target: "request", Rev: 1}, 422},
+	} {
+		send(t, mux, "fixture-session", &change{Command: &tc.command}, tc.code)
+	}
 }
 
 // The web client is a separate module. An update must bring every file its

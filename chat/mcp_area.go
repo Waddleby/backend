@@ -13,8 +13,8 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-// Resolve preferences in the worker. Neither a contact's message nor the
-// settings form can set them. A grant identifier never goes to inference.
+// Resolve preferences in the worker. A contact's message cannot set them. A
+// grant identifier never goes to inference or a client.
 func (s *Store) accountCatalog(ctx context.Context, j *Job, raw string) (string, error) {
 	var accounts []struct {
 		turn.ToolAccount
@@ -124,24 +124,27 @@ func (j *Job) changeAccountArea(ctx context.Context, tx pgx.Tx, p agenttools.Pro
 	if !j.main || !ok || a.Principal == "" || !p.Attention.Valid() || !strings.Contains(quote, strings.ToLower(a.Name)) || !strings.Contains(quote, area) {
 		return ErrWorkInvalid
 	}
-	principal := "mcp:" + a.Principal
-	tag, err := tx.Exec(ctx, "UPDATE attention_settings SET rev=rev+1 WHERE rev=$1", j.attentionRev)
+	return assignArea(ctx, tx, j.attentionRev, a.ID, "mcp:"+a.Principal, *p.Attention)
+}
+
+func assignArea(ctx context.Context, tx pgx.Tx, rev int64, route, principal string, c agenttools.AttentionEdit) error {
+	tag, err := tx.Exec(ctx, "UPDATE attention_settings SET rev=rev+1 WHERE rev=$1", rev)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() != 1 {
 		return ErrWorkChanged
 	}
-	if p.Attention.Mode == "auto_account" {
-		_, err = tx.Exec(ctx, "DELETE FROM mcp_area_choices WHERE route=$1 AND principal=$2", a.ID, principal)
+	if c.Mode == "auto_account" {
+		_, err = tx.Exec(ctx, "DELETE FROM mcp_area_choices WHERE route=$1 AND principal=$2", route, principal)
 	} else {
 		_, err = tx.Exec(ctx, `INSERT INTO mcp_area_choices(route,principal,area) VALUES($1,$2,$3)
- ON CONFLICT(route,principal) DO UPDATE SET area=excluded.area`, a.ID, principal, area)
+ ON CONFLICT(route,principal) DO UPDATE SET area=excluded.area`, route, principal, c.Area)
 	}
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE connector_accounts SET owner_context=jsonb_set(owner_context,'{area}',to_jsonb(mcp_area($1,$2))) WHERE id=split_part($1,'.',1) AND account=$2`, a.ID, principal)
+	_, err = tx.Exec(ctx, `UPDATE connector_accounts SET owner_context=jsonb_set(owner_context,'{area}',to_jsonb(mcp_area($1,$2))) WHERE id=split_part($1,'.',1) AND account=$2`, route, principal)
 	return err
 }
 
