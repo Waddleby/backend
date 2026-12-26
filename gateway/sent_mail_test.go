@@ -100,7 +100,7 @@ func TestUnansweredMail(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(rows)
-	got := map[string]turn.SentMail{}
+	got := map[string]turn.OpenRequest{}
 	for _, m := range rows {
 		got[m.Thread] = m
 	}

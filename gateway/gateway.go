@@ -448,8 +448,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	if q.Action == turn.SentPoll {
 		// Reading the owner's own words needs the same permission as reading
 		// any message without asking.
-		body, ok := permitted(t, p, turn.ToolQuery{Tool: "get_message"}, true)
-		if !scope.Scheduled || scope.Topic != "" || t.Service != "gmail" || q.Tool != "search_threads" || !p.Poll || r.Mode != "allow" || !ok || body.Mode != "allow" {
+		if !scope.Scheduled || scope.Topic != "" || len(q.Arguments) > 16384 || !t.requestsAllowed(p, q.Tool) {
 			c.mu.Unlock()
 			return "", errDenied
 		}
@@ -653,6 +652,13 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 				delete(c.accessIssues, key)
 			}
 		}()
+	}
+	if q.Action == turn.SentPoll && t.Service != "gmail" {
+		rows, e := c.openRequests(ctx, t, p, q)
+		if e != nil {
+			return "", e
+		}
+		return encode(rows)
 	}
 	if t.Service == "slack" {
 		return c.executeSlack(ctx, t, p, q)
