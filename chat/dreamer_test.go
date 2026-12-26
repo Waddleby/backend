@@ -138,10 +138,85 @@ func TestDreamerDatabase(t *testing.T) {
 			}
 		}
 	}
+	checkReviewPace(f, main)
 	checkCallHistory(f.workspaceFixture)
 	checkCallPictures(f.workspaceFixture)
 	checkJourney(f)
 	checkResearchRecovery(f.workspaceFixture)
+}
+
+// Main Chat is reviewed after a quiet moment, and less often while the owner
+// ignores what comes of it. What Pip already saved is not suggested again.
+func checkReviewPace(f investigationFixture, main string) {
+	t, ctx, s := f.t, f.ctx, f.store
+	t.Helper()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := s.db.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE agent_jobs SET state='cancelled',claimed_at=NULL WHERE state IN ('queued','running')")
+	exec("UPDATE memory_records SET concise_key=content_key WHERE concise_key IS NULL")
+	now := time.Now()
+	due := func(after time.Duration) bool {
+		t.Helper()
+		if err := s.queueMemoryReviews(ctx, now.Add(after)); err != nil {
+			t.Fatal(err)
+		}
+		var found bool
+		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM agent_jobs WHERE topic_id=$1 AND version='dreamer' AND state='queued')", main).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	rest := func(age string) {
+		t.Helper()
+		exec("UPDATE chat_memory SET dreamed_at=now()-$2::text::interval WHERE chat_id=$1", main, age)
+	}
+	const saved = "I always plan the studio week on Sunday evening."
+	const fresh = "I never want music suggestions with vocals while I am writing."
+	rest("7 hours")
+	short := f.send("", "Thanks!")
+	f.complete(short, "You're welcome.")
+	if due(11 * time.Minute) {
+		t.Fatal("reviewed small talk")
+	}
+	one := f.send("", saved)
+	f.complete(one, "Noted.")
+	two := f.send("", fresh)
+	f.complete(two, "Understood.")
+	if due(5 * time.Minute) {
+		t.Fatal("reviewed during the conversation")
+	}
+	exec(`INSERT INTO memory_records(book,id,revision,content_key,concise_key,after_seq,category,origin,sources) SELECT book,gen_random_uuid(),revision,content_key,content_key,after_seq,'routines','assistant',ARRAY[$2::uuid] FROM memory_records WHERE book=$1 LIMIT 1`, main, one.id)
+	if !due(11 * time.Minute) {
+		t.Fatal("no review after a quiet moment")
+	}
+	f.perform(f.private("reflection"), turn.Owl, func(turn.Request, <-chan turn.Update) turn.Answer {
+		data, _ := json.Marshal(map[string]any{"candidates": []map[string]any{
+			{"kind": "preference", "fact": "Plan the studio week on Sunday evenings.", "category": "routines", "sources": []string{one.id}, "quote": saved},
+			{"kind": "preference", "fact": "No music with vocals while I write.", "category": "general", "sources": []string{two.id}, "quote": fresh},
+		}})
+		return turn.Answer{Final: string(data)}
+	})
+	m, err := readMemory(ctx, s.db, main)
+	if err != nil || slices.ContainsFunc(m.Notes, func(n Note) bool { return n.Body == "Plan the studio week on Sunday evenings." }) ||
+		!slices.ContainsFunc(m.Notes, func(n Note) bool { return n.Body == "No music with vocals while I write." && n.Disputed }) {
+		t.Fatal("wrong suggestions", m.Notes, err)
+	}
+	last := f.send("", "Please keep in mind that I always send invoices to clients on the first Monday of every month.")
+	f.complete(last, "Noted.")
+	exec(`INSERT INTO agent_jobs(job_key,topic_id,kind,version,state) SELECT 'pace:'||n,$1,'reflection','dreamer','done' FROM generate_series(1,9) n`, main)
+	rest("7 hours")
+	if due(11 * time.Minute) {
+		t.Fatal("kept the pace although nothing was confirmed")
+	}
+	rest("25 hours")
+	if !due(11 * time.Minute) {
+		t.Fatal("stopped reviewing")
+	}
+	exec("UPDATE agent_jobs SET state='cancelled' WHERE state='queued'")
 }
 
 func TestWorkBatches(t *testing.T) {

@@ -145,6 +145,12 @@ Scheduled checks revalidate pinned account access. Bounded retries cover confirm
 
 ## Preference patterns
 
+**Saving notes.** Pip keeps what will still hold later and leaves out remarks about particular messages. What the owner says about received updates becomes a rating through `rate_update`, which needs an alert found or quoted in that turn. Before a note is saved, the server asks once about everything unclear: an undated note that refers to a moment, and saved notes on the same subject that it may replace or repeat. An unchanged note then goes through. A compared note is never recorded as a source.
+
+**Finding notes.** A search matches any subject word and ranks rare words first, in the worker and without an index. If nothing fits, it returns the sections that hold notes.
+
+**Learning pace.** Dreamer reviews Main Chat ten minutes after the owner stops, at most every six hours, once there is enough new text. After eight reviews without a confirmed suggestion it waits a day, after fourteen two days. A confirmation restores the pace. Topics are reviewed every two days.
+
 Owl may propose a decision criterion, a communication preference, a routine or an avoidance pattern from two distinct consistent first-person statements in one active conversation. Synthesized suggestions require review. The Apple editor shows up to three eligible owner statements from that same book. Edits and forgetting retain the existing withdrawal checks. Confirmation preserves the proposed category. Explicit instructions take precedence and no preference grants permission.
 
 ## Briefs
