@@ -484,3 +484,26 @@ func TestDreamHintScope(t *testing.T) {
 		}
 	}
 }
+
+// A note about one moment gets a question. If the model stands by it, the
+// note goes through.
+func TestMomentaryNoteAsksOnce(t *testing.T) {
+	const workspace = `{"currentTopic":"Main Chat"} `
+	const owner = "Only the printer invoice from today matters."
+	call := func(id string) string {
+		return `{"id":"` + id + `","method":"item/tool/call","params":{"threadId":"t","turnId":"v","namespace":"waddleby","callId":"` + id + `","tool":"save_memory","arguments":{"section":"delivery","detail":"` + owner + `"}}}` + "\n"
+	}
+	for _, tries := range []int{1, 2} {
+		sc := scopeFor([]turn.Line{{Author: "workspace", Body: workspace}, {Author: "owner", Body: owner}})
+		calls := ""
+		for i := range tries {
+			calls += call(fmt.Sprint("n", i))
+		}
+		input := strings.Replace(prelude, `"code_mode_host":false`, `"code_mode_host":true`, 1) + start + calls + answer + end
+		var out strings.Builder
+		s := session{scope: sc, in: io.NopCloser(strings.NewReader(input)), out: &out, tools: true}
+		if _, err := s.play(owner); err != nil || len(s.proposals) != tries-1 || !strings.Contains(out.String(), "months from now") {
+			t.Fatal(tries, err, s.proposals)
+		}
+	}
+}

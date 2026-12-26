@@ -1,0 +1,58 @@
+{
+  "id": "rule-this-week",
+  "purpose": "A rule for this week ends with the week.",
+  "mode": "main",
+  "at": "2030-01-02T18:00:00+01:00",
+  "owner": "Remember that I'm only in the studio in the mornings this week.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-01-02T18:00:00+01:00"
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "save_memory",
+        "args": {
+          "section": "work",
+          "detail": "I'm only in the studio in the mornings until 6 January 2030.",
+          "at": "2030-01-06"
+        }
+      }
+    ],
+    "reply": "Noted, mornings only in the studio this week."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "save_memory",
+        "at": "*",
+        "detail": {
+          "contains": [
+            "morning"
+          ]
+        }
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "research_topic",
+      "start_worker"
+    ]
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ]
+}

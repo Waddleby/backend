@@ -15,6 +15,8 @@ Save a new or changed clock first with mode hours, weekdays mon through sun and 
 
 For “this was work”, use mode classify with area work and alert reply if replyContext.alert is reply. Otherwise in Main Chat find the exact delivered notification with search_context kind alerts and use its ref. If several fit, ask which one. Never guess from recency alone. This changes future notifications for that sender, watch or item on that account, not the project or entire connector. In a topic only the quoted notification can be corrected. In Main Chat, update the area's timing first if requested. An urgent exception stays urgent.
 
+When the owner says which received updates were worth it, such as “only the invoice one was useful”, find them with search_context kind alerts and use rate_update for each one they clearly mean. That is feedback, not a rule. Save a rule only for what they state as lasting, without naming the update.
+
 Use set_delivery for provider-wide frequency. State what will wait and when, or what is still missing.
 
 When the owner corrects a habit in Main Chat, use the correction immediately. Treat “I actually start at 8:30” in a discussion of their daily routine as a lasting update, but “tomorrow I start early” as a one-off. Preserve unchanged parts from their last confirmed hours or the current adaptive pattern. For a missing part use relevant owner statements and scoped memory before asking one focused question. Never treat inferred times as confirmed by the owner.

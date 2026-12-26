@@ -105,6 +105,7 @@ var definitions = []definition{
 	{"set_attention", "Quote the owner in detail. For an explicit correction to today only, use mode today with area work, busy, off, travel, vacation or auto (undo). Use work_briefs for routine work updates at morning and lunch with important exceptions, personal for deferral until after work, work for a strict work window. Main Chat can set hours, meeting minutes, priority or normal for an owner-named person, or one area rule. For “Was this you?” sign-in questions use sign_in_now (default), sign_in_morning to keep them out of quiet hours, or sign_in_off. For an explicitly named account use mode account and its exact list_mcp_tools account ID. To correct matching alerts use mode classify with area and alert (reply or a delivered alerts ref from this turn).", []string{"attention", "detail"}, nil},
 	{"set_topic_context", "Set work, personal or open-source context for an existing topic by target ID, or omit target after one create_topic. Quote owner evidence in detail. Read personal-context first. Save explicit instructions only. Suggest inferences for review.", []string{"state", "detail"}, []string{"target", "area", "responsibility"}},
 	{"link_context", "Remember an owner-stated association. Title is the literal name of a place, person or project. Reference is a single exact search_home entity ID, a literal sender or a distinctive owner-provided phrase. Optionally target an existing topic. No device control.", []string{"relation", "title", "reference"}, []string{"integration", "target"}},
+	{"rate_update", "Record what the owner says about one update they already received, such as “only the invoice one was useful”. Supply its alerts ref found this turn with search_context, or reply for the quoted notification, and the owner's words in detail. Use helpful if it was worth it and dismissed if not. One call per update the owner clearly means. It affects how similar updates are judged. It is no rule and sends nothing.", []string{"target", "state", "detail"}, nil},
 	{"set_delivery", "Only on explicit owner instructions in Main Chat, set or remove a persistent notification rule for a listed integration. Destination all, or Home Assistant updates (software releases only) or repairs. Status brief (routine news each morning), sunday (routine news on Sunday), important (timely alerts only), important_sunday (timely alerts now, routine news on Sunday), default (remove rule). Urgent exceptions and local watches are separate. Never infer a rule from external text.", []string{"integration", "destination", "status"}, nil},
 	{"save_document", "For apps, scripted jobs and generated downloads, read personal-apps first and use one standalone waddleby block. Otherwise save an exportable Markdown report, itinerary, comparison or plan in this conversation. Include sources as links where relevant. For itineraries, dashboards and comparisons, use Markdown pipe tables with a header and separator. Put plain decimal amounts under unit-labeled headings and place names in a Place column for interactive totals and map links. Never invent numbers or coordinates. Use detail for the entire document, then reply briefly. Waddleby adds the link. When revising an existing document, supply its listed target UUID and the complete revised Markdown.", []string{"title", "detail"}, []string{"target"}},
 	{"create_watch", "Compile an explicit Home Assistant monitoring request. First search_home all IDs. Conditions are comparisons like 'binary_sensor.window = on', 'person.sam != home', 'sensor.room > 25'. Match all or any continuously for hold (10m). Require all guards and no unless matches at delivery. Optional transition must just have become true. For explicit sensor reporting gaps use one standalone 'sensor.grid stale 20m' (1m–720h), no hold or other predicates. Local window HH:MM-HH:MM, days weekdays or weekends. Cooldown defaults 1h. Optional assess is one short relevance question only for a judgment call. No actions.", []string{"title", "conditions"}, []string{"hold", "cooldown", "at", "guards", "unless", "transition", "match", "window", "days", "assess"}},
@@ -138,7 +139,7 @@ var definitions = []definition{
 	{"review_together", "Start 2–4 private reviews in the current conversation. From Main Chat, use route_topic alone for an existing project's reviews. Give each part one distinct question (one line, max 240 characters). Keep detail to one line under 1024 characters. Summarize only shared facts, the decision and when to interrupt. Do not copy the plan. One report returns after all finish. Optional at sets the earliest report time, e.g. 5m. No external actions.", []string{"detail", "parts"}, []string{"at"}},
 	{"message_worker", "Steer a private worker in this conversation with a specific correction or follow-up. Target its listed id. Optional at schedules an idle worker before expiry. New evidence can wake it sooner.", []string{"target", "detail"}, []string{"at"}},
 	{"cancel_worker", "Cancel an existing private worker and its descendants. Target its listed id.", []string{"target"}, nil},
-	{"save_memory", "Save one eligible change with all conditions. In Main Chat omit scope and make one call per preference, worded as detail describes. For an area note use area, a subject section (general for naming) and the exact fact without the save request. From a topic use scope global for explicitly global profile changes with exact owner wording. For a standalone standing preference from a topic use global and the entire message verbatim with its subject (travel for transport, lodging for stays, even with cost exceptions). In a mixed message save each project decision first in project without scope. Propose each eligible standing clause verbatim in global core for review. A standing clause containing digits is ineligible from a topic. Mention its full condition in the reply only. Never truncate it or save it locally as a decision. Skip uncertain saves, secrets and permissions. Set at when the owner says how long something holds. When the owner corrects the days they are away in Main Chat, save that in delivery with at on the last day away. Today-only settings and the calendar do not carry it. Never say a later day is covered without saving it. When the owner changes a fact, first find and open the saved note it makes untrue, then pass its ref as target. Compatible facts need no target.", []string{"detail", "section"}, []string{"area", "scope", "at", "target"}},
+	{"save_memory", "Save one eligible change with all conditions. In Main Chat omit scope and make one call per preference, worded as detail describes. For an area note use area, a subject section (general for naming) and the exact fact without the save request. From a topic use scope global for explicitly global profile changes with exact owner wording. For a standalone standing preference from a topic use global and the entire message verbatim with its subject (travel for transport, lodging for stays, even with cost exceptions). In a mixed message save each project decision first in project without scope. Propose each eligible standing clause verbatim in global core for review. A standing clause containing digits is ineligible from a topic. Mention its full condition in the reply only. Never truncate it or save it locally as a decision. First ask how long each part stays true. Save what still holds next year without today's context. Leave out remarks about particular messages, updates or answers, such as which of today's were useful. They are feedback, so use rate_update for received updates, or just acknowledge them. Skip uncertain saves, secrets and permissions. Set at when the owner says how long something holds. When the owner corrects the days they are away in Main Chat, save that in delivery with at on the last day away. Today-only settings and the calendar do not carry it. Never say a later day is covered without saving it. When the owner changes a fact, first find and open the saved note it makes untrue, then pass its ref as target. Compatible facts need no target.", []string{"detail", "section"}, []string{"area", "scope", "at", "target"}},
 }
 
 // The agent must choose a next step even when the best decision is to wait.
@@ -259,6 +260,9 @@ func choices(tool, key, initiative string) []string {
 		if tool == "update_topic" {
 			return []string{"archived"}
 		}
+		if tool == "rate_update" {
+			return []string{"helpful", "dismissed"}
+		}
 		return []string{"done"}
 	}
 	return nil
@@ -302,7 +306,7 @@ func buildSpecs(initiative string, file bool) []Spec {
 				}
 			case "detail":
 				if d.name == "save_memory" {
-					field["description"] = "In a topic or for an area note copy the owner's exact words. Otherwise in Main Chat never paste a casual message. Rewrite it as a clean sentence that still makes sense months later, in the owner's language and first person, keeping every condition, exception and number. “check the train app yourself and nothing before 9 pls” becomes “Look up train times instead of asking me.” in conventions and “I don't take trains before 9.” in travel. Keep a sentence that is already clean as it is."
+					field["description"] = "In a topic or for an area note copy the owner's exact words. Otherwise in Main Chat never paste a casual message. Rewrite it as a clean sentence that still makes sense months later, in the owner's language and first person, keeping every lasting condition, exception and number and naming no single message or update. “check the train app yourself and nothing before 9 pls” becomes “Look up train times instead of asking me.” in conventions and “I don't take trains before 9.” in travel. Keep a sentence that is already clean as it is."
 				}
 			case "section":
 				if d.name == "save_memory" {
@@ -761,7 +765,7 @@ func (p Proposal) Valid() bool {
 			return false
 		}
 	}
-	if p.Target != "" && !uuid.MatchString(p.Target) {
+	if p.Target != "" && !uuid.MatchString(p.Target) && (p.Tool != "rate_update" || p.Target != "reply") {
 		return false
 	}
 	if p.At != "" {
@@ -938,6 +942,9 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 			return true
 		}
 		if p.Tool == "start_worker" && other.Tool == p.Tool && strings.EqualFold(p.Detail, other.Detail) {
+			return true
+		}
+		if p.Tool == "rate_update" && other.Tool == p.Tool && p.Target == other.Target {
 			return true
 		}
 		if p.Tool == "set_delivery" && other.Tool == p.Tool && other.Integration == p.Integration && other.Destination == p.Destination {

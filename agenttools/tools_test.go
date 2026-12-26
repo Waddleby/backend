@@ -34,6 +34,7 @@ func TestCatalog(t *testing.T) {
 		"track_commitment":        `{"title":"Hotel to confirm","at":"1h","integration":"google","reference":"Royal Inn"}`,
 		"resolve_commitment":      `{"target":"01234567-89ab-cdef-8123-456789abcdef","state":"done","detail":"The refund arrived."}`,
 		"revise_commitment":       `{"target":"01234567-89ab-cdef-8123-456789abcdef","status":"other","nextStep":"Check settlement","detail":"Still waiting for the credit."}`,
+		"rate_update":             `{"target":"reply","state":"helpful","detail":"That one was useful."}`,
 		"set_delivery":            `{"integration":"homeassistant","destination":"all","status":"sunday"}`,
 		"link_context":            `{"relation":"project","title":"Holiday","reference":"ABC-123"}`,
 		"monitor_topic":           `{"title":"Flight deal","detail":"Direct Zurich to Tokyo for April 12","compare":"below","threshold":"900","unit":"CHF","frequency":"once"}`,

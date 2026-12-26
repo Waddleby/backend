@@ -20,8 +20,8 @@ For a blocking question use finish_question alone. If a setting, rule or decisio
 // Main Chat notes are read months later, away from the message. The owner's
 // words go in quote, where the server checks them, and detail is the note.
 var mainInstruction = strings.NewReplacer(
-	"Copy each complete fact verbatim, preserving capitalization, punctuation and exceptions.", "Put the owner's exact words in quote. If they already form one clear standalone sentence, repeat them unchanged in detail. Otherwise put a clean rewrite in detail, with every exception. Do not paste casual or run-on wording into detail.",
-	"Split unrelated subjects or scopes into distinct exact excerpts.", "Write one note per preference, even when one sentence holds two. Every standing rule your reply promises to follow needs its own note.",
+	"Copy each complete fact verbatim, preserving capitalization, punctuation and exceptions.", "Put the owner's exact words in quote. If they already form one clear standalone sentence, repeat them unchanged in detail. Otherwise put a clean rewrite in detail, with every lasting exception. Do not paste casual or run-on wording into detail.",
+	"Split unrelated subjects or scopes into distinct exact excerpts.", "Write one note per preference, even when one sentence holds two. Every standing rule your reply promises to follow needs its own note. A remark about particular messages or updates is no rule and no exception to one. Keep it out of every note. If it says which received updates were worth it, load rate_update and search_context in one step, find them with kind alerts and rate them together before the final reply. If only one was worth it, the others in that brief were not.",
 ).Replace(batchInstruction)
 
 func bundle(tools []obj, allowed map[string]bool, main bool) bool {
@@ -155,7 +155,7 @@ func noteSchema(parameters any, main bool) any {
 	}
 	props := schema["properties"].(obj)
 	props["quote"] = obj{"type": "string", "minLength": minQuote, "maxLength": 1024, "description": "The part of the current owner message this note rests on, copied exactly. Never quote a calendar, email or earlier message. The owner sees detail only."}
-	props["detail"].(obj)["description"] = "The note as the owner will read it months later. Repeat the quote unchanged when it is already one clear standalone sentence, such as “For future invoices, list the hours first.”, and always for an area note. Rewrite only casual, run-on or context-dependent wording, as a clean sentence in their language and first person. Keep every condition, exception and number. For the quote “check the train app yourself” write “Look up train times instead of asking me.” For “nothing before 9 pls” write “I don't take trains before 9.”"
+	props["detail"].(obj)["description"] = "The note as the owner will read it months later. Repeat the quote unchanged when it is already one clear standalone sentence, such as “For future invoices, list the hours first.”, and always for an area note. Rewrite only casual, run-on or context-dependent wording, as a clean sentence in their language and first person. Keep every lasting condition, exception and number. Leave out anything that is only about particular messages, updates or today. For the quote “check the train app yourself” write “Look up train times instead of asking me.” For “nothing before 9 pls” write “I don't take trains before 9.”"
 	schema["required"] = []string{"quote", "detail", "section"}
 	return schema
 }

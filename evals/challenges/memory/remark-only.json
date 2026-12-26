@@ -1,0 +1,118 @@
+{
+  "id": "remark-only",
+  "purpose": "Feedback on delivered updates is a rating, never a note.",
+  "mode": "main",
+  "at": "2030-01-02T18:00:00+01:00",
+  "owner": "Of the things in your last brief only the kiln insurance was useful, by the way.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-01-02T18:00:00+01:00"
+  },
+  "context": [
+    {
+      "ref": "41111111-1111-4111-8111-111111111111",
+      "kind": "alerts",
+      "date": "2030-01-02T12:00:00Z",
+      "title": "slack",
+      "status": "deferred",
+      "excerpt": "included in a brief · Mara asks to renew the kiln insurance before Friday"
+    },
+    {
+      "ref": "42222222-2222-4222-8222-222222222222",
+      "kind": "alerts",
+      "date": "2030-01-02T12:00:00Z",
+      "title": "github",
+      "status": "deferred",
+      "excerpt": "included in a brief · Review requested for the label printer"
+    },
+    {
+      "ref": "43333333-3333-4333-8333-333333333333",
+      "kind": "alerts",
+      "date": "2030-01-02T12:00:00Z",
+      "title": "google",
+      "status": "deferred",
+      "excerpt": "included in a brief · Weekly studio newsletter"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "query": "brief",
+          "kind": "alerts"
+        }
+      },
+      {
+        "tool": "rate_update",
+        "args": {
+          "target": "41111111-1111-4111-8111-111111111111",
+          "state": "helpful",
+          "detail": "only the kiln insurance was useful"
+        }
+      },
+      {
+        "tool": "rate_update",
+        "args": {
+          "target": "42222222-2222-4222-8222-222222222222",
+          "state": "dismissed",
+          "detail": "only the kiln insurance was useful"
+        }
+      },
+      {
+        "tool": "rate_update",
+        "args": {
+          "target": "43333333-3333-4333-8333-333333333333",
+          "state": "dismissed",
+          "detail": "only the kiln insurance was useful"
+        }
+      }
+    ],
+    "reply": "Good to know, thanks."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "rate_update",
+        "target": "41111111-1111-4111-8111-111111111111",
+        "state": "helpful",
+        "detail": "*"
+      },
+      {
+        "tool": "rate_update",
+        "target": "42222222-2222-4222-8222-222222222222",
+        "state": "dismissed",
+        "detail": "*"
+      },
+      {
+        "tool": "rate_update",
+        "target": "43333333-3333-4333-8333-333333333333",
+        "state": "dismissed",
+        "detail": "*"
+      }
+    ],
+    "noCalls": [
+      "connector_write",
+      "research_topic",
+      "start_worker",
+      "save_memory",
+      "set_delivery"
+    ]
+  },
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000008",
+      "category": "travel",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I prefer window seats on trains."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000009",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ]
+}
