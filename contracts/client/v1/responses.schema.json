@@ -521,6 +521,37 @@
         "morning": {
           "$ref": "#/$defs/BriefPlan"
         },
+        "linked": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "What Pip filed on its own or for the owner. Origin says who decided.",
+          "required": ["day", "accounts"],
+          "properties": {
+            "day": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode", "origin"],
+              "properties": {
+                "mode": {"type": "string"},
+                "origin": {"enum": ["owner", "calendar", "holiday", "previous", "hours"]},
+                "detail": {"type": "string"}
+              }
+            },
+            "accounts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "area", "origin"],
+                "properties": {
+                  "id": {"type": "string"},
+                  "area": {"type": "string"},
+                  "origin": {"enum": ["owner", "learned", "none"]}
+                }
+              }
+            }
+          }
+        },
         "pattern": {
           "type": "object",
           "required": [

@@ -171,7 +171,12 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 				if c.Attention == nil || c.Target != "" || c.Title != "" || c.Status != "" || c.At != "" || c.Answer != "" {
 					return ErrWorkInvalid
 				}
-				err = applyAttention(ctx, tx, c.Rev, *c.Attention, s.schedule)
+				switch c.Attention.Mode {
+				case "today", "account", "auto_account":
+					err = assignOwner(ctx, tx, c.Rev, *c.Attention, s.schedule)
+				default:
+					err = applyAttention(ctx, tx, c.Rev, *c.Attention, s.schedule)
+				}
 			case "save_brief", "preview_brief":
 				err = c.saveBrief(ctx, tx, s.schedule)
 			case "brief_status":

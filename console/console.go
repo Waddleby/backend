@@ -30,6 +30,7 @@ type Store interface {
 	Hatched(context.Context) (bool, error)
 	SetupStage(context.Context) (string, error)
 	WorkPattern(context.Context) (*chat.WorkPattern, error)
+	Linked(context.Context) (*chat.Linked, error)
 	History(context.Context, chat.Window) (chat.Page, error)
 	ChangeWork(context.Context, []byte) (chat.Page, error)
 	ChangeMemory(context.Context, []byte) (chat.Page, error)
@@ -196,6 +197,7 @@ func (c *Console) deviceRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 type panel struct {
+	Linked      *chat.Linked      `json:"linked,omitempty"`
 	Pattern     *chat.WorkPattern `json:"pattern,omitempty"`
 	Connections []chat.Connection `json:"connections"`
 	Morning     *chat.BriefPlan   `json:"morning,omitempty"`
@@ -239,6 +241,9 @@ func (c *Console) snapshot(ctx context.Context) (panel, error) {
 		if err != nil {
 			return p, err
 		}
+	}
+	if p.Linked, err = c.Store.Linked(ctx); err != nil {
+		return p, err
 	}
 	p.Attention = history.Workspace.Attention
 	p.ChatID = history.ChatID
