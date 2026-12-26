@@ -54,6 +54,19 @@ func sameWord(a, b string) bool {
 	return n >= 4 && n >= min(len(x), len(y))-2 && n >= max(len(x), len(y))-4
 }
 
+// SameNote reports whether nearly every subject word of a new note is already
+// in a saved one.
+func SameNote(note, saved string) bool {
+	words, have := subjectWords(note), subjectWords(saved)
+	known := 0
+	for _, w := range words {
+		if slices.ContainsFunc(have, func(h string) bool { return sameWord(w, h) }) {
+			known++
+		}
+	}
+	return known >= 2 && known*5 >= len(words)*4
+}
+
 // Match is a note that shares its subject with a query.
 type Match struct{ Index, Words int }
 

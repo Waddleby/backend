@@ -24,8 +24,25 @@ func (p *privateJob) memoryReview() bool {
 	return p.kind == "reflection" && (p.version == dreamer || p.version == condense)
 }
 
-// Reserve at most one conversation and one new note per pass. The first
-// session review is due two days after the first eligible message.
+// reviewPace is how long Main Chat rests between reviews. Look again after a
+// quiet moment while suggestions get confirmed, and return to every two days
+// when the owner ignores them.
+func reviewPace(ctx context.Context, tx pgx.Tx, now time.Time) (time.Duration, error) {
+	var passes int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM agent_jobs j JOIN topics t ON t.id=j.topic_id
+ WHERE t.is_chat AND j.kind='reflection' AND j.version='dreamer' AND j.state='done' AND j.created_at>$1::timestamptz-interval '30 days'
+ AND j.created_at>coalesce((SELECT max(e.at) FROM learning_events e WHERE e.kind='confirmed'),'-infinity')`, now).Scan(&passes)
+	switch {
+	case passes < 8:
+		return 6 * time.Hour, err
+	case passes < 14:
+		return 24 * time.Hour, err
+	}
+	return 48 * time.Hour, err
+}
+
+// Reserve at most one conversation and one new note per pass. Topics rest two
+// days. Main Chat needs some material, unless it has waited just as long.
 func (s *Store) queueMemoryReviews(ctx context.Context, now time.Time) error {
 	return s.withClock(ctx, "memory_review", func(tx pgx.Tx) error {
 		var enabled, learn bool
@@ -36,21 +53,27 @@ func (s *Store) queueMemoryReviews(ctx context.Context, now time.Time) error {
 		if err != nil || !learn {
 			return err
 		}
+		pace, err := reviewPace(ctx, tx, now)
+		if err != nil {
+			return err
+		}
 		var book string
 		var main bool
 		err = tx.QueryRow(ctx, `SELECT t.id::text,t.is_chat FROM topics t JOIN chat_memory b ON b.chat_id=t.id
  WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
- AND (b.dreamed_at IS NULL OR b.dreamed_at<=$1)
+ AND (b.dreamed_at IS NULL OR b.dreamed_at<=CASE WHEN t.is_chat THEN $5::timestamptz ELSE $1::timestamptz END)
  AND NOT EXISTS(SELECT FROM agent_jobs j WHERE j.topic_id=t.id AND j.kind='reflection' AND j.version='dreamer' AND j.state IN ('queued','running'))
  AND NOT EXISTS(SELECT FROM chat_entries WHERE conversation=t.id AND state IN ('queued','running'))
- AND NOT EXISTS(SELECT FROM messages WHERE topic_id=t.id AND author='owner' AND created_at>$2)
+ AND NOT EXISTS(SELECT FROM messages WHERE topic_id=t.id AND author='owner' AND created_at>CASE WHEN t.is_chat THEN $6::timestamptz ELSE $2::timestamptz END)
+ AND (NOT t.is_chat OR b.dreamed_at<=$1 OR (SELECT sum(char_length(d.body)) FROM dream_material d WHERE d.topic_id=t.id AND d.speaker='owner'
+   AND NOT EXISTS(SELECT FROM dream_sources ds WHERE ds.source=d.source))>=80)
  AND EXISTS(SELECT FROM dream_material d JOIN topics x ON x.id=d.topic_id WHERE x.state='active'
  AND d.speaker='owner' AND ((t.is_chat AND (x.is_chat OR d.dream_hint)) OR (NOT t.is_chat AND x.id=t.id AND NOT d.dream_hint))
- AND (b.dreamed_at IS NOT NULL OR d.created_at<=$1)
+ AND (b.dreamed_at IS NOT NULL OR t.is_chat OR d.created_at<=$1)
  AND (NOT EXISTS(SELECT FROM dream_sources ds WHERE ds.source=d.source)
  OR (d.topic_id=t.id AND d.created_at>$3
  AND EXISTS(SELECT FROM learning_outcomes o WHERE o.topic_id=t.id AND o.at>b.dreamed_at AND o.at<=$4 AND o.at>$3))))
- ORDER BY t.is_chat DESC,b.dreamed_at NULLS FIRST,t.id LIMIT 1`, now.Add(-48*time.Hour), now.Add(-30*time.Minute), now.Add(-14*24*time.Hour), now).Scan(&book, &main)
+ ORDER BY t.is_chat DESC,b.dreamed_at NULLS FIRST,t.id LIMIT 1`, now.Add(-48*time.Hour), now.Add(-30*time.Minute), now.Add(-14*24*time.Hour), now, now.Add(-pace), now.Add(-10*time.Minute)).Scan(&book, &main)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -98,7 +121,7 @@ func queueDream(ctx context.Context, tx pgx.Tx, topic string, now time.Time, mod
  (SELECT d.* FROM dream_material d CROSS JOIN fresh_feedback f WHERE d.topic_id=$1 AND d.speaker='owner'
  AND ($4 OR NOT d.dream_hint) AND EXISTS(SELECT FROM dream_sources s WHERE s.source=d.source)
  AND (f.fresh AND d.created_at>$2 OR ($4 AND d.created_at>$5 AND NOT EXISTS(SELECT FROM routine_ideas i WHERE d.source=ANY(i.sources))))
- ORDER BY (f.fresh AND d.created_at>$2) DESC,d.seq DESC LIMIT 4)
+ ORDER BY (f.fresh AND d.created_at>$2) DESC,d.seq DESC LIMIT 8)
  ) SELECT source::text,topic_id::text,body FROM candidates ORDER BY (topic_id=$1) DESC,seq`
 	args := []any{topic, now.Add(-14 * 24 * time.Hour), now, mode == mainReview, now.Add(-30 * 24 * time.Hour)}
 	if mode == closingReview {
@@ -338,6 +361,20 @@ func (j *Job) finishReview(ctx context.Context, tx pgx.Tx, final string) error {
 		}
 		if strings.TrimSpace(c.Fact) == "" {
 			continue
+		}
+		// Pip saves clear statements during the conversation. Do not ask the
+		// owner to confirm the same thing again in other words.
+		if (c.Kind == "preference" || c.Kind == "correction") && slices.ContainsFunc(m.Notes, func(n Note) bool { return agenttools.SameNote(c.Fact, n.Body) }) {
+			continue
+		}
+		if c.Kind == "preference" && len(c.Sources) == 1 {
+			var saved bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM memory_records WHERE sources @> $1::uuid[])", c.Sources).Scan(&saved); err != nil {
+				return err
+			}
+			if saved {
+				continue
+			}
 		}
 		if c.Kind == "procedure" {
 			if err := j.dreamProcedure(ctx, tx, c.Title, c.Fact, c.Sources[0]); err != nil {

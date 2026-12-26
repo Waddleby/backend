@@ -32,6 +32,9 @@ func TestMatchNotes(t *testing.T) {
 			t.Errorf("%q: got %v, want %v", query, got, want)
 		}
 	}
+	if !SameNote("Keep hotels quiet and near the station.", notes[3]) || SameNote("Hotels should be cheap and near the beach.", notes[3]) || SameNote("Trains.", notes[0]) {
+		t.Error("same note")
+	}
 	if sameWord("interrupt", "interest") || sameWord("arbeitszeit", "arbeitstag") || !sameWord("vacation", "vacations") {
 		t.Error("word forms")
 	}
