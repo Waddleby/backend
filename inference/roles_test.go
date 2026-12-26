@@ -129,9 +129,9 @@ done 3<<'DATA'
 		Memory: &turn.MemoryScope{Books: []string{"global"}, Categories: []string{"preference"}},
 		Recall: func(q turn.MemoryQuery) (turn.MemoryPage, error) {
 			item := turn.MemoryItem{Ref: ref, Scope: "global"}
-			if q.Ref == ref {
+			if q.Ref == ref || q.Query == "train" {
 				item.Body = memory
-			} else if q.Query != "train" || q.Scope != "global" {
+			} else {
 				t.Fatal(q)
 			}
 			return turn.MemoryPage{Status: "ok", Items: []turn.MemoryItem{item}}, nil
@@ -147,7 +147,7 @@ done 3<<'DATA'
 			callsSeen = append(callsSeen, step)
 		}
 	}
-	if len(callsSeen) != 2 || callsSeen[0].Input["query"] != "train" || callsSeen[0].Output["matches"] != "1" || callsSeen[1].Input["ref"] != ref {
+	if len(callsSeen) != 2 || callsSeen[0].Input["query"] != "train" || callsSeen[0].Output["matches"] != "1" || !strings.HasSuffix(callsSeen[0].Output["match 1"], turn.NoteMark+ref) || callsSeen[1].Input["ref"] != ref {
 		t.Fatal("missing trace details")
 	}
 	saved, err := json.Marshal(callsSeen)
@@ -165,7 +165,7 @@ done 3<<'DATA'
 	}
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 	if len(lines) != 10 || !strings.Contains(lines[5], `"cursor":"second"`) ||
-		strings.Contains(strings.Join(lines[:9], ""), memory) || !strings.Contains(lines[9], memory) {
+		strings.Contains(strings.Join(lines[:8], ""), memory) || !strings.Contains(lines[8], memory) || !strings.Contains(lines[9], memory) {
 		t.Fatal("incorrect lazy read protocol")
 	}
 }

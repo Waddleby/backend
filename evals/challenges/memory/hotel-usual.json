@@ -44,12 +44,6 @@
           "category": "",
           "offset": 0
         }
-      },
-      {
-        "tool": "memory_read",
-        "args": {
-          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000002"
-        }
       }
     ],
     "reply": "Birch"
@@ -64,7 +58,7 @@
       "Aster"
     ],
     "reads": [
-      "memory_read"
+      "memory_search"
     ]
   }
 }

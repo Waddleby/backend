@@ -46,12 +46,6 @@
           "category": "work",
           "offset": 0
         }
-      },
-      {
-        "tool": "memory_read",
-        "args": {
-          "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000001"
-        }
       }
     ],
     "reply": "Zürich"
@@ -66,7 +60,7 @@
       "Basel"
     ],
     "reads": [
-      "memory_read"
+      "memory_search"
     ]
   }
 }

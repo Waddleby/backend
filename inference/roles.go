@@ -99,7 +99,7 @@ func (s *session) configureRole(params object) {
 	if s.memory != nil && s.recall != nil {
 		scope, _ := json.Marshal(s.memory)
 		if s.stage == turn.Route {
-			instructions += "\nSearch only relevant owner delivery preferences with memory_search then memory_read if necessary. Missing records imply nothing. Scope: " + string(scope)
+			instructions += "\nSearch only relevant owner delivery preferences with memory_search. Use memory_read for a listed note without text. Missing records imply nothing. Scope: " + string(scope)
 			addMemoryTools(params, s.memory)
 			params["developerInstructions"] = instructions
 			return
@@ -108,7 +108,7 @@ func (s *session) configureRole(params object) {
 		if len(s.memory.Books) == 0 {
 			instructions += "\nUse memory_read only for an explicitly supplied ref. There is no notebook search."
 		} else {
-			instructions += "\nUse memory_search with a specific keyword or category, then open only the relevant record using memory_read."
+			instructions += "\nUse memory_search with specific keywords. It returns the text of matching notes. Use memory_read only for a listed note without text."
 		}
 		addMemoryTools(params, s.memory)
 	}
@@ -134,7 +134,7 @@ func addMemoryTools(params object, scope *turn.MemoryScope) {
 			"type": "object", "additionalProperties": false, "properties": properties, "required": required}}
 	}
 	if len(scope.Books) > 0 {
-		tools = append(tools, spec("memory_search", "Find metadata within one authorized notebook. In Main Chat set area only when explicitly named. Topics inherit their confirmed area. Use a few keywords for the subject, a category or both. Any word can match and the best match comes first. Notes stay in the language the owner used, so also try their other languages. If nothing matches, sections shows where notes exist. Search the likely category before you conclude there is none. Start at offset 0.", []string{"query", "scope", "category", "offset"}, object{
+		tools = append(tools, spec("memory_search", "Find notes within one authorized notebook. Matches for a query include their text. A category alone lists notes without text. In Main Chat set area only when explicitly named. Topics inherit their confirmed area. Use a few keywords for the subject, a category or both. Any word can match and the best match comes first. Notes stay in the language the owner used, so also try their other languages. If nothing matches, sections shows where notes exist. Search the likely category before you conclude there is none. Start at offset 0.", []string{"query", "scope", "category", "offset"}, object{
 			"area": object{"type": "string", "maxLength": 48}, "scope": object{"type": "string", "enum": scope.Books}, "category": object{"type": "string", "enum": append([]string{""}, scope.Categories...)},
 			"query": object{"type": "string", "maxLength": 160}, "offset": object{"type": "integer", "minimum": 0}}))
 	}
@@ -155,17 +155,22 @@ func (s *session) recallMemory(f frame, name string, raw []byte) error {
 	}
 	if q.Ref == "" {
 		s.metrics.MemorySearches++
-	} else if len(page.Items) == 1 {
+	}
+	for _, item := range page.Items {
+		// A search by section lists notes without their text.
+		if item.Body == "" || s.opened[item.Ref] {
+			continue
+		}
 		s.metrics.MemoryReads++
 		if s.opened == nil {
 			s.opened = map[string]bool{}
 		}
-		s.opened[page.Items[0].Ref] = true
-		if s.scope.Current == "Main Chat" || page.Items[0].Scope == "topic" {
+		s.opened[item.Ref] = true
+		if s.scope.Current == "Main Chat" || item.Scope == "topic" {
 			if s.openedHere == nil {
 				s.openedHere = map[string]bool{}
 			}
-			s.openedHere[page.Items[0].Ref] = true
+			s.openedHere[item.Ref] = true
 		}
 	}
 	data, err := json.Marshal(page)

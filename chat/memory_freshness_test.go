@@ -207,7 +207,7 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 	// Any word finds a note, the best one first. A miss names the sections.
 	s.Process(ctx, f.send("", "Any dinner ideas?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		page, err := r.Recall(turn.MemoryQuery{Scope: "global", Query: "dinner food rules"})
-		if err != nil || len(page.Items) != 1 || page.Items[0].Category != "general" || page.Items[0].Body != "" {
+		if err != nil || len(page.Items) != 1 || page.Items[0].Category != "general" || !strings.Contains(page.Items[0].Body, "dinner") {
 			t.Error("search", page, err)
 		}
 		page, err = r.Recall(turn.MemoryQuery{Scope: "global", Query: "Ernährung"})

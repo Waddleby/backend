@@ -113,20 +113,55 @@ func (s *Store) Trace(ctx context.Context, id string) (Page, error) {
 		return Page{}, err
 	}
 	for _, a := range trace.Attempts {
-		for _, s := range a.Steps {
-			if s.Name == "memory_read" && s.Output["status"] == "ok" {
-				key := s.Output["note"]
-				if key != "" && key != "This revision is no longer available." {
+		for _, step := range a.Steps {
+			if step.Name == "memory_search" {
+				if err := s.searchedNotes(ctx, trace.Topic, step.Output); err != nil {
+					return Page{}, err
+				}
+			}
+			if step.Name == "memory_read" && step.Output["status"] == "ok" {
+				key := step.Output["note"]
+				if key != "" && key != withdrawnNote {
 					if err := content.Memory.Load(&key); err != nil {
 						return Page{}, err
 					}
-					s.Output["note"] = key
+					step.Output["note"] = key
 				}
 			}
 		}
 	}
 	trace.describeSteps()
 	return page, nil
+}
+
+const withdrawnNote = "This revision is no longer available."
+
+// searchedNotes replaces each reference with the note's current text, if the
+// conversation can still see the same revision.
+func (s *Store) searchedNotes(ctx context.Context, topic string, output map[string]string) error {
+	for key, value := range output {
+		label, ref, ok := strings.Cut(value, turn.NoteMark)
+		if !ok || !strings.HasPrefix(key, "match ") {
+			continue
+		}
+		note := withdrawnNote
+		_, revision, _ := strings.Cut(label, "revision ")
+		if ValidID(ref) {
+			var body string
+			err := s.db.QueryRow(ctx, `SELECT n.content_key FROM memory_records n JOIN topics t ON t.id=n.book
+ WHERE n.ref=$1 AND n.revision::text=$2 AND NOT n.disputed AND (n.expires_at IS NULL OR n.expires_at>now())
+ AND t.state='active' AND (t.is_chat OR t.id=$3 AND t.in_workspace AND t.codex_visible)`, ref, revision, topic).Scan(&body)
+			if err == nil {
+				err = content.Memory.Load(&body)
+				note = body
+			}
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
+		output[key] = label + " · " + note
+	}
+	return nil
 }
 
 // Estimate public text API rates only on retrieval. Plan quota is not an API

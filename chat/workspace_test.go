@@ -970,12 +970,8 @@ func (f workspaceFixture) checkScheduledMemory(t *testing.T, now time.Time) {
 			t.Fatal(e)
 		}
 		if attempts == 1 {
-			if len(result.Items) != 1 || result.Items[0].Body != "" {
-				t.Fatal("expected metadata only", result)
-			}
-			open, e := r.Recall(turn.MemoryQuery{Ref: result.Items[0].Ref})
-			if e != nil || len(open.Items) != 1 || open.Items[0].Body != fact {
-				t.Fatal("missing scheduled memory", open, e)
+			if len(result.Items) != 1 || result.Items[0].Body != fact {
+				t.Fatal("missing scheduled memory", result)
 			}
 			change("forget", "", mem.Version+1)
 			return turn.Answer{}, turn.ErrBusy

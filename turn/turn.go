@@ -232,6 +232,10 @@ type Answer struct {
 	Accepted []int64 `json:"accepted,omitempty"`
 }
 
+// NoteMark precedes the reference of a saved note whose text a search returned.
+// The text itself never enters a step.
+const NoteMark = " · note "
+
 // Step describes an observable provider event with bounded display fields.
 type Step struct {
 	Input      map[string]string `json:"input,omitempty"`

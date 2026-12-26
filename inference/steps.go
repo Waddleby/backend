@@ -113,7 +113,11 @@ func stepResult(tool, result string, failed, proposed bool) fields {
 					output["category"] = item.Category
 					output["revision"] = strconv.FormatInt(item.Revision, 10)
 				} else {
-					output[fmt.Sprintf("match %d", i+1)] = fmt.Sprintf("%s · %s · revision %d", item.Scope, item.Category, item.Revision)
+					match := fmt.Sprintf("%s · %s · revision %d", item.Scope, item.Category, item.Revision)
+					if item.Body != "" && traceRef.MatchString(item.Ref) {
+						match += turn.NoteMark + item.Ref
+					}
+					output[fmt.Sprintf("match %d", i+1)] = match
 				}
 			}
 			if page.Next > 0 {
