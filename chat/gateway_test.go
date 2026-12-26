@@ -474,14 +474,14 @@ func checkWebhookPoll(t *testing.T, s *Store, now time.Time) {
 			if err := s.completePoll(ctx, c); err != nil {
 				t.Fatal(err)
 			}
+			// Step past the gap that collects a burst.
+			if _, err := s.db.Exec(ctx, "UPDATE mcp_polls SET last_success=last_success-interval '10 seconds' WHERE route=$1", a.ID); err != nil {
+				t.Fatal(err)
+			}
 		}
 		signal := func(id string) {
 			t.Helper()
 			if err := s.Webhook(ctx, a, id, "", "", connector.Origin{}, now); err != nil {
-				t.Fatal(err)
-			}
-			// Step past the gap that collects a burst.
-			if _, err := s.db.Exec(ctx, "UPDATE mcp_polls SET last_success=last_success-interval '10 seconds' WHERE route=$1", a.ID); err != nil {
 				t.Fatal(err)
 			}
 		}
