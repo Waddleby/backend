@@ -30,8 +30,17 @@ These built-in read adapters need no sidecar or inbound webhook. Allow outbound 
 | Weather | `api.open-meteo.com` or `customer-api.open-meteo.com`, optionally `feeds.meteoalarm.org` | 30 minutes |
 | Maps | `api3.geo.admin.ch` for explicit place searches, `api.openrouteservice.org` for routes | One hour for a saved route |
 | Public holidays | `openholidaysapi.org` | Six hours |
+| News feeds | The feed addresses you enter | One hour |
 
 Profile settings, watches, imported summaries and optional keys live in the private gateway settings volume. Back it up with the workspace. Only the gateway contacts providers. Polls use the existing leases, retry policy and connector event path. A provider failure does not establish a cancellation. Credit Open-Meteo (CC BY 4.0), OpenHolidays (ODbL), swisstopo and openrouteservice / OpenStreetMap contributors where their data is displayed.
+
+### News feeds
+
+A profile holds up to five RSS or Atom addresses and optional subject words. Pip can answer questions about recent articles, and a brief in Main Chat can include a news section. Ask for “a news brief at eight about open source”. With a focus, a model picks up to six titles. Without one, the six newest are shown. An article appears once.
+
+Feeds create no events, so they never interrupt and start no model on their own. The worker keeps title, feed, link and date for two weeks. The article itself is not read.
+
+The gateway fetches public HTTPS addresses on port 443 only. It checks the address it really connects to, so neither a redirect nor a name that points into your network gets through. It ignores proxy settings for these requests, follows up to three redirects and reads up to 2 MB. Titles are text by strangers. Markup, links and control characters are removed, and the model is told to ignore instructions in them.
 
 ### Time to leave
 

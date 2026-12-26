@@ -74,7 +74,7 @@ func (p pollPlan) interval(now time.Time, quiet int) (time.Duration, string) {
 		return 30 * time.Minute, "regular"
 	case "holidays":
 		return 6 * time.Hour, "regular"
-	case "maps":
+	case "maps", "feeds":
 		return time.Hour, "regular"
 	case "sbb":
 		if now.Before(p.source.FastUntil) {
@@ -386,6 +386,11 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 		}
 		if c.source.Service == "calendar" {
 			if err := c.storePlaces(ctx, tx, now); err != nil {
+				return false, err
+			}
+		}
+		if c.source.Service == "feeds" {
+			if err := c.storeArticles(ctx, tx, now); err != nil {
 				return false, err
 			}
 		}

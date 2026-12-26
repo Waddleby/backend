@@ -102,6 +102,8 @@ The [attention cases](challenges/attention/) check interruptions without a daily
 
 The [request cases](challenges/requests/) separate mail that needs an answer from courtesy, settled plans and planted instructions. Run `go run ./cmd/waddleby eval --suite evals/challenges/requests`.
 
+The [news cases](challenges/news/) choose articles for a focus, ignore an instruction inside a title and stay quiet when nothing fits. Run `go run ./cmd/waddleby eval --suite evals/challenges/news`.
+
 The [home cases](challenges/home/) cover a question about the past and one about now, an allowed and a refused device action, and a device the owner did not share. Run `go run ./cmd/waddleby eval --suite evals/challenges/home`.
 
 ## Follow connected events over several days

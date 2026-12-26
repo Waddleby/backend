@@ -52,7 +52,7 @@ const WelcomeInbox = "welcome_inbox"
 const CalendarPoll = "poll_calendar"
 
 func PollTool(service string) string {
-	return map[string]string{"sbb": "check_journeys", "weather": "get_forecast", "holidays": "list_holidays", "maps": "calculate_route", "tasks": "list_tasks", "drive": "list_recent_files", "gmail": "search_threads", "calendar": "list_events", "linear": "ListIssues", "github": "list_notifications"}[service]
+	return map[string]string{"sbb": "check_journeys", "feeds": "list_articles", "weather": "get_forecast", "holidays": "list_holidays", "maps": "calculate_route", "tasks": "list_tasks", "drive": "list_recent_files", "gmail": "search_threads", "calendar": "list_events", "linear": "ListIssues", "github": "list_notifications"}[service]
 }
 
 // GatewayDelay carries only the provider's next permissible read time.

@@ -156,6 +156,11 @@ func (p BriefPlan) snapshot(ctx context.Context, tx pgx.Tx, main bool, local tim
 			brief.note("Across projects", text)
 		}
 	}
+	if main && slices.Contains(p.Sections, "news") {
+		if err := brief.addNews(ctx, tx, p, local); err != nil {
+			return nil, nil, err
+		}
+	}
 	if slices.Contains(p.Sections, "updates") {
 		labels, err := recentUpdates(ctx, tx, topic, p.Area, local)
 		if err != nil {
