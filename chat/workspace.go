@@ -294,11 +294,12 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			At      time.Time `json:"endedAt"`
 			Summary string    `json:"summary"`
 		} `json:"recentCalls,omitempty"`
-		Reports []string    `json:"untrustedProjectReports,omitempty"`
-		Current string      `json:"currentTopic"`
-		Topics  []WorkTopic `json:"topics,omitempty"`
-		Tasks   []WorkTask  `json:"tasks,omitempty"`
-		Run     string      `json:"executingTask,omitempty"`
+		Earlier []earlierPoint `json:"earlier,omitempty"`
+		Reports []string       `json:"untrustedProjectReports,omitempty"`
+		Current string         `json:"currentTopic"`
+		Topics  []WorkTopic    `json:"topics,omitempty"`
+		Tasks   []WorkTask     `json:"tasks,omitempty"`
+		Run     string         `json:"executingTask,omitempty"`
 	}
 	loc, err := time.LoadLocation(j.zone)
 	if err != nil {
@@ -361,6 +362,9 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
  WHERE m.topic_id=$1 AND m.erased_at IS NULL AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
  AND e.seq<$2 AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
  ORDER BY e.seq DESC LIMIT 3) recent`, j.topic, j.seq).Scan(&view.RecentCalls); err != nil {
+			return "", err
+		}
+		if view.Earlier, err = earlier(ctx, tx, j.topic, j.seq); err != nil {
 			return "", err
 		}
 		if err := tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('id',id,'name',title,'helpful',rating='helpful') ORDER BY id) FROM personal_skills WHERE topic_id=$1 AND state='enabled'`, j.topic).Scan(&view.Skills); err != nil {
@@ -653,6 +657,10 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		}
 		if n := len(view.Reports); n > 0 {
 			view.Reports = view.Reports[:n-1]
+			continue
+		}
+		if n := len(view.Earlier); n > 0 {
+			view.Earlier = view.Earlier[1:]
 			continue
 		}
 		if n := len(view.Links); n > 0 {

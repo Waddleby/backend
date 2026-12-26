@@ -113,7 +113,15 @@ func checkShortlists(f workspaceFixture) {
 		topicJob := f.send(topic, "Why did we dismiss that hotel?")
 		f.store.Process(f.ctx, topicJob, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			page, err := r.Lookup(turn.SnapshotQuery{Source: "context/decisions", Query: "Too far from the station"})
-			if err != nil || len(page.Hits) != want {
+			// Another option near the station can be the closest entry once
+			// the reason is withdrawn. The reason itself must be gone.
+			found := 0
+			for _, hit := range page.Hits {
+				if strings.Contains(hit.Excerpt, "Too far from the station") {
+					found++
+				}
+			}
+			if err != nil || found != want {
 				t.Fatal("decision feedback", page, err)
 			}
 			return turn.Answer{Final: "Checked."}, nil

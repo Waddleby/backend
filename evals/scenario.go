@@ -241,13 +241,10 @@ func (c scenario) request() (turn.Request, error) {
 					}
 					cutoff = at
 				}
-				term := strings.ToLower(strings.TrimSpace(q.Query))
+				// Source visibility is exercised in the persistence suite.
+				// Matching and order use the same function as the worker.
+				var items []turn.ContextHit
 				for _, item := range c.Context {
-					// Fixtures model literal lookups. PostgreSQL's full-text matching
-					// and source visibility are exercised in the persistence suite.
-					if !strings.Contains(strings.ToLower(item.Title+" "+item.Excerpt), term) {
-						continue
-					}
 					inRange := (kind == "timeline" || kind == "changes" && item.Kind != "conversation") && item.Kind != "topics"
 					if !cutoff.IsZero() {
 						observed, err := time.Parse(time.RFC3339, item.Date)
@@ -258,6 +255,20 @@ func (c scenario) request() (turn.Request, error) {
 					if (item.Kind != kind && !inRange) || !turn.ContextSource(item.Kind, c.Mode == "main") {
 						continue
 					}
+					items = append(items, item)
+				}
+				if strings.TrimSpace(q.Query) != "" {
+					passages := make([]agenttools.Passage, len(items))
+					for i, item := range items {
+						passages[i] = agenttools.Passage{Title: item.Title, Body: item.Excerpt}
+					}
+					var ranked []turn.ContextHit
+					for _, hit := range agenttools.RankPassages(q.Query, passages) {
+						ranked = append(ranked, items[hit.Index])
+					}
+					items = ranked
+				}
+				for _, item := range items {
 					if page.Total >= q.Offset && len(page.Hits) < 3 {
 						opened[item.Ref] = item
 						page.Hits = append(page.Hits, item)

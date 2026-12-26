@@ -117,7 +117,10 @@ func (s *Store) prepareBriefs(ctx context.Context, now time.Time) error {
 	if err := s.checkDocuments(ctx, now); err != nil {
 		return err
 	}
-	return s.queueMemoryReviews(ctx, now)
+	if err := s.queueMemoryReviews(ctx, now); err != nil {
+		return err
+	}
+	return s.queueSummaries(ctx, now)
 }
 
 func prepareMorning(ctx context.Context, tx pgx.Tx, due time.Time) (bool, error) {
