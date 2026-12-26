@@ -219,7 +219,7 @@ The private worker runs memory condensation and Dreamer on the existing Owl mode
 
 ### Optional signed webhooks
 
-Migration 116 persists delivery fingerprints for seven days and coalesces wake-ups per account. Automatic checks still use the permission gateway, quiet baseline and provider backoff. GitHub repository changes and Linear issue or comment changes trigger an earlier check of the authorized feed on a worker tick. They cannot expand the feed. Notion has no inbox poll. Its signed change notices enter normal triage with the event type, timestamp and entity ID only. Account-specific setup is in the website guide.
+Migration 116 persists delivery fingerprints for seven days and coalesces wake-ups per account. Automatic checks still use the permission gateway, quiet baseline and provider backoff. GitHub repository changes and Linear issue or comment changes trigger an earlier check of the authorized feed on a worker tick. They cannot expand the feed. Notion has no inbox poll. Its signed change notices enter normal triage with the event type, timestamp and entity ID only. See [events](events.md) for each service. Turning on a Linear webhook creates it when the key has admin permission.
 
 Use a public HTTPS reverse proxy that allows only POST requests to the exact callback paths you enabled. Use a separate hostname in the Caddyfile and forward only those paths to chat on the ingress network. Keep the LAN and owner routes private. Preserve raw JSON and signature headers, disable request body logging, rate-limit deliveries and cap bodies at 2 MiB. For example, on the Docker host, replace the placeholder with a path copied from Settings.
 

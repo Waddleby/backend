@@ -448,7 +448,7 @@ Only the owner settings session may POST `/v1/settings/home`. `list` returns eve
 
 Only the owner settings session may POST `/v1/settings/people`. Use the exact Contacts route as `book`. List or search first. Confirm using the returned revision, contact ID, destination account and identifier. Remove by link ID and revision. Refresh on a conflict. A link never grants access or permits a write to a connector.
 
-Gmail, Calendar and Drive accounts with automatic checks report `events` when the server can receive change announcements: `live`, `pending` or `unavailable`. Regular checks run in every state. Calendar settings advertise `eventsAvailable` when the optional Meet transport is configured. Submit `meetEvents: true` only with automatic polling and an eligible Meet account in `notes`. The event uses the existing recap path, notification controls and client message types.
+GitHub, Gmail, Calendar and Drive accounts with automatic checks report `events` when the server can notice changes between checks: `live`, `pending` or `unavailable`. Regular checks run in every state. Calendar settings advertise `eventsAvailable` when the optional Meet transport is configured. Submit `meetEvents: true` only with automatic polling and an eligible Meet account in `notes`. The event uses the existing recap path, notification controls and client message types.
 
 
 ### Paired gateway reviews

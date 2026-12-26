@@ -121,6 +121,9 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 		if web.Google != nil {
 			group.Go(func() error { return web.ServeGoogleEvents(scope) })
 		}
+		if cfg.Providers["github"] || cfg.Providers["linear"] {
+			group.Go(func() error { return web.ServeWorkEvents(scope) })
+		}
 		group.Go(func() error { return web.ServeReviewReturns(scope) })
 
 		markReady := func() {

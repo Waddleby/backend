@@ -51,13 +51,13 @@ func (s *Store) PollStatuses(ctx context.Context) (map[string]PollStatus, error)
 	return out, rows.Err()
 }
 
-// Google announces every save of an open document and every read of a mail.
+// Services announce every save of an open document and every read of a mail.
 // Collect a burst into one check.
 func eventGap(service string) time.Duration {
 	switch service {
 	case "drive":
 		return 2 * time.Minute
-	case "gmail", "calendar":
+	case "gmail", "calendar", "github", "linear":
 		return 10 * time.Second
 	}
 	return 0

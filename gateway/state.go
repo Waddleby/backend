@@ -21,7 +21,7 @@ type Persistence interface {
 	Store
 	reviewJournal
 	meetQueue
-	googleQueue
+	changeQueue
 	ReplacePeople(context.Context, []integration.PersonAlias) error
 	ContinueReviews(context.Context, string, string, []integration.ToolApproval) (bool, error)
 }
@@ -130,11 +130,11 @@ func (w Worker) MeetSpaces(ctx context.Context, a turn.ToolAccount) ([]string, e
 func (w Worker) MeetReady(ctx context.Context, a turn.ToolAccount, code string, start, end time.Time) error {
 	return w.update(ctx, "meeting", meeting{a, code, start, end})
 }
-func (w Worker) GoogleChanged(ctx context.Context, route, principal string) error {
-	return w.update(ctx, "changed", googleChange{route, principal})
+func (w Worker) SourceChanged(ctx context.Context, route, principal string) error {
+	return w.update(ctx, "changed", sourceChange{route, principal})
 }
 
-type googleChange struct{ Route, Principal string }
+type sourceChange struct{ Route, Principal string }
 
 func reply(value any, err error) ([]byte, error) {
 	if err != nil {
@@ -217,11 +217,11 @@ func StateHandler(s Persistence) bus.Handler {
 			}
 			err = s.MeetReady(ctx, in.Account, in.Code, in.Start, in.End)
 		case "changed":
-			var in googleChange
+			var in sourceChange
 			if !decode(&in) {
 				return nil, errDenied
 			}
-			err = s.GoogleChanged(ctx, in.Route, in.Principal)
+			err = s.SourceChanged(ctx, in.Route, in.Principal)
 		default:
 			return nil, errDenied
 		}

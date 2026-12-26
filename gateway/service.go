@@ -67,6 +67,8 @@ type Service struct {
 	pending     map[string]flow
 	addresses   map[string]accountAddress
 	watches     map[string]googleWatch
+	// Last answers from GitHub, by account.
+	notifications map[string]notificationCheck
 }
 
 func (c *Service) handler() http.Handler {
