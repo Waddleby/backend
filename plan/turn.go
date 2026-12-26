@@ -229,7 +229,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 	if !r.Interactive || r.Research || r.Private || r.File != nil || r.Connector {
 		updates = nil
 	}
-	corrected := false
+	corrected := 0
 	for round := 1; round <= 14; round++ {
 		if ctx.Err() != nil {
 			return ans, ctx.Err()
@@ -378,35 +378,57 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			p["previous_response_id"] = res.ID
 			input = nil
 		}
+		// Other calls go first. A single final call may then end the turn if all
+		// of them were accepted. Several final calls each know only their own
+		// part, so the model writes one reply for all of them afterwards.
+		finals, settled := 0, true
+		asks := slices.ContainsFunc(calls, func(it item) bool { return it.Name == "finish_question" })
+		var order []item
 		for _, it := range calls {
+			if strings.HasPrefix(it.Name, "finish_") {
+				finals++
+				order = append(order, it)
+			} else {
+				order = slices.Insert(order, len(order)-finals, it)
+			}
+		}
+		for _, it := range order {
 			if ctx.Err() != nil {
 				return ans, ctx.Err()
 			}
 			if strings.HasPrefix(it.Name, "finish_") {
-				if len(calls) != 1 {
-					return ans, errors.New("mixed terminal proposals")
+				// This reply was written without the results of the other calls.
+				if !settled || asks && len(calls) > 1 {
+					input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": "Nothing from this call was saved. Use the other results first, then finish again. A blocking question goes alone."})
+					continue
 				}
+				var text string
 				if localLimit(strings.TrimPrefix(it.Name, "finish_")) > 0 {
-					final, err = closeLocal(s, ext.Trace, it.Name, it.Arguments, round)
+					text, err = closeLocal(s, ext.Trace, it.Name, it.Arguments, round)
 				} else {
 					owner := r.Owner
 					if owner == "" {
 						owner = r.History[len(r.History)-1].Body
 					}
-					final, err = closeTurn(s, ext.Trace, owner, it.Name, it.Arguments, round)
-					if question, ok := errors.AsType[noteQuestion](err); ok {
-						err = nil
-						input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": string(question) + " Nothing was saved yet. Finish again with the full reply."})
-						continue
-					}
-					if note, ok := errors.AsType[rejectedNote](err); ok && !corrected {
-						corrected, err = true, nil
-						input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": string(note) + " Nothing was saved. Finish again with a corrected call or a plain reply."})
-						continue
-					}
+					text, err = closeTurn(s, ext.Trace, owner, it.Name, it.Arguments, round)
 				}
-				return ans, err
+				var out string
+				if question, ok := errors.AsType[noteQuestion](err); ok {
+					out = string(question) + " Nothing from this call was saved yet. Finish again with the full reply."
+				} else if call, ok := errors.AsType[rejectedCall](err); ok && (corrected == 0 || corrected == round) {
+					corrected = round
+					out = string(call) + " Nothing from this call was saved. Finish again with a corrected call or a plain reply."
+				} else if err != nil || finals == 1 {
+					final = text
+					return ans, err
+				} else {
+					out = "Proposed. Do not repeat it. Once every request is handled, reply in plain text and cover all of them."
+				}
+				err = nil
+				input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": out})
+				continue
 			}
+			before := len(s.Answer().Proposals)
 			var out string
 			if it.Name == "load_tools" {
 				var arg struct{ Names []string }
@@ -430,6 +452,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 					}
 				}
 			}
+			settled = settled && len(s.Answer().Proposals) > before
 			input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": out})
 		}
 	}

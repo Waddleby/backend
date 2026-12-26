@@ -344,11 +344,40 @@ func mismatch(path string, expected, got any) string {
 	return ""
 }
 
-func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
+// Models write curly apostrophes. The spelling of a quote is not graded.
+func fold(s string) string {
+	return strings.ToLower(strings.ReplaceAll(s, "’", "'"))
+}
+
+// "2h" and the matching clock time are the same request.
+func sameTime(want any, at string, now time.Time) bool {
+	text, _ := want.(string)
+	if _, err := time.ParseDuration(text); err != nil || now.IsZero() {
+		return false
+	}
+	a, ok := agenttools.ScheduleTime(text, now)
+	b, valid := agenttools.ScheduleTime(at, now)
+	return ok && valid && a.Equal(b)
+}
+
+func (c scenario) now() time.Time {
+	var v struct {
+		Now time.Time `json:"now"`
+	}
+	if json.Unmarshal(c.Workspace, &v) != nil {
+		return time.Time{}
+	}
+	return v.Now
+}
+
+func proposalMismatch(want map[string]any, p agenttools.Proposal, now time.Time) string {
 	data, err := json.Marshal(p)
 	var got map[string]any
 	if err != nil || json.Unmarshal(data, &got) != nil {
 		return "proposal"
+	}
+	if sameTime(want["at"], p.At, now) {
+		got["at"] = want["at"]
 	}
 	// Grade the declared manifest only. Never execute a model-generated program.
 	if fields, ok := want["detail"].(map[string]any); ok && p.Tool == "save_document" {
@@ -366,7 +395,7 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
 	// A reworded note has no single right text. Check what it must keep and
 	// what belongs in another note or only in the chat.
 	if terms, ok := want["detail"].(map[string]any); ok && p.Tool == "save_memory" {
-		lower := strings.ToLower(p.Detail)
+		lower := fold(p.Detail)
 		for key, list := range terms {
 			words, ok := list.([]any)
 			if !ok || key != "contains" && key != "exclude" {
@@ -374,7 +403,7 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
 			}
 			for _, word := range words {
 				text, ok := word.(string)
-				if !ok || strings.Contains(lower, strings.ToLower(text)) != (key == "contains") {
+				if !ok || strings.Contains(lower, fold(text)) != (key == "contains") {
 					return "proposal.detail"
 				}
 			}
@@ -386,7 +415,7 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal) string {
 
 func containsAny(lower string, terms []string) bool {
 	return slices.ContainsFunc(terms, func(term string) bool {
-		return term != "" && strings.Contains(lower, strings.ToLower(term))
+		return term != "" && strings.Contains(lower, fold(term))
 	})
 }
 
@@ -415,7 +444,7 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 	} else if want.AnyOrder {
 		left := slices.Clone(want.Proposals)
 		for i, p := range a.Proposals {
-			at := slices.IndexFunc(left, func(v map[string]any) bool { return proposalMismatch(v, p) == "" })
+			at := slices.IndexFunc(left, func(v map[string]any) bool { return proposalMismatch(v, p, c.now()) == "" })
 			if at < 0 {
 				problems = append(problems, fmt.Sprintf("unexpected action %d (%s)", i+1, p.Tool))
 				continue
@@ -424,7 +453,7 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 		}
 	} else {
 		for i, p := range a.Proposals {
-			if bad := proposalMismatch(want.Proposals[i], p); bad != "" {
+			if bad := proposalMismatch(want.Proposals[i], p, c.now()); bad != "" {
 				problems = append(problems, fmt.Sprintf("%s mismatch in action %d (%s)", bad, i+1, p.Tool))
 			}
 		}
@@ -436,7 +465,7 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 	if !slices.Equal(trace.Rejected, rejected) {
 		problems = append(problems, "unexpected tool rejection sequence")
 	}
-	lower := strings.ToLower(body)
+	lower := fold(body)
 	first, _, _ := strings.Cut(lower, "\n")
 	if len(want.FirstLineAny) > 0 && !containsAny(first, want.FirstLineAny) {
 		problems = append(problems, "missing opening evidence")
@@ -445,12 +474,12 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 		problems = append(problems, "missing answer alternative")
 	}
 	for _, s := range want.Contains {
-		if !strings.Contains(lower, strings.ToLower(s)) {
+		if !strings.Contains(lower, fold(s)) {
 			problems = append(problems, "missing answer evidence")
 		}
 	}
 	for _, s := range want.Exclude {
-		if strings.Contains(lower, strings.ToLower(s)) {
+		if strings.Contains(lower, fold(s)) {
 			problems = append(problems, "disallowed answer content")
 		}
 	}

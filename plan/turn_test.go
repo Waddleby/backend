@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -374,5 +375,65 @@ func TestMixedTierUsage(t *testing.T) {
 	a, err := run(t.Context(), example(), updates, nil, inference.Options{}, send, true, "scope")
 	if err == nil || a.Final != "" || a.Metrics.Tokens != 100 || a.Metrics.Tier != "mixed" {
 		t.Fatalf("error=%v tier=%q total=%d", err, a.Metrics.Tier, a.Metrics.Tokens)
+	}
+}
+
+// Several requests in one message must all survive, whatever mix of final and
+// ordinary calls the model picks.
+func TestSeveralRequestsInOneStep(t *testing.T) {
+	const owner = "Remind me in 2 hours: Call the plumber. Remember that I prefer morning appointments. Open a topic for the move."
+	call := func(id, name string, args obj) json.RawMessage {
+		return raw(obj{"type": "function_call", "name": name, "call_id": id, "arguments": string(raw(args))})
+	}
+	reminder := obj{"detail": "Call the plumber.", "at": "2h"}
+	load := call("load", "load_tools", obj{"names": []string{"schedule_reminder"}})
+	remind := call("remind", "finish_schedule_reminder", obj{"proposals": []obj{reminder}, "reply": "Reminder only."})
+	twice := call("twice", "finish_schedule_reminder", obj{"proposals": []obj{reminder, reminder}, "reply": "Reminder only."})
+	late := call("late", "finish_schedule_reminder", obj{"proposals": []obj{{"detail": "Call the plumber.", "at": "soon"}}, "reply": "Reminder only."})
+	note := call("note", "finish_reply", obj{"save_memory": []obj{{"section": "agenda", "detail": "Remember that I prefer morning appointments."}}, "reply": "Note only."})
+	topic := call("topic", "create_topic", obj{"title": "Move", "background": "none"})
+	badTopic := call("bad", "create_topic", obj{})
+	ask := call("ask", "finish_question", obj{"reply": "Which plumber?", "ask_feedback": obj{"title": "Which plumber?"}})
+	for _, tc := range []struct {
+		name  string
+		steps [][]json.RawMessage
+		final string
+		tools []string
+	}{
+		{"two final calls", [][]json.RawMessage{{remind, note}}, "All done.", []string{"schedule_reminder", "save_memory"}},
+		{"accepted call and one final call", [][]json.RawMessage{{remind, topic}}, "Reminder only.", []string{"create_topic", "schedule_reminder"}},
+		{"rejected call holds the final one back", [][]json.RawMessage{{remind, badTopic}, {call("again", "finish_schedule_reminder", obj{"proposals": []obj{reminder}, "reply": "Reminder, no topic."})}}, "Reminder, no topic.", []string{"schedule_reminder"}},
+		{"too many entries can be corrected", [][]json.RawMessage{{twice}, {remind}}, "Reminder only.", []string{"schedule_reminder"}},
+		{"bad time can be corrected", [][]json.RawMessage{{late}, {remind}}, "Reminder only.", []string{"schedule_reminder"}},
+		{"question goes alone", [][]json.RawMessage{{ask, remind}}, "All done.", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := example()
+			r.AsOf = time.Date(2030, 5, 20, 8, 0, 0, 0, time.UTC)
+			r.History[0].Body = owner
+			steps := append([][]json.RawMessage{{load}}, tc.steps...)
+			round := 0
+			a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+				if round > 1 {
+					// Every call of the previous step needs a result.
+					if got := len(p["input"].([]any)); got != len(steps[round-1]) {
+						t.Errorf("step %d returned %d results", round, got)
+					}
+				}
+				res := answer("All done.")
+				if round < len(steps) {
+					res.Output = steps[round]
+				}
+				round++
+				return res, nil
+			}, true, "x")
+			var tools []string
+			for _, p := range a.Proposals {
+				tools = append(tools, p.Tool)
+			}
+			if err != nil || a.Final != tc.final || !slices.Equal(tools, tc.tools) {
+				t.Fatal(a.Final, tools, err)
+			}
+		})
 	}
 }
