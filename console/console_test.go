@@ -187,6 +187,10 @@ func TestWebClient(t *testing.T) {
 	if policy := get("/artifact.html").Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none';") {
 		t.Fatal("artifact frame allows content", policy)
 	}
+	// Apple's script may only load inside the map frame.
+	if policy := get("/map.html").Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none';") || !strings.Contains(policy, "https://cdn.apple-mapkit.com") || strings.Contains(page.Header().Get("Content-Security-Policy"), "apple") {
+		t.Fatal("wrong map frame policy", policy)
+	}
 	if body := get("/avatar/12ab34").Body.String(); !strings.Contains(body, "#12ab34") {
 		t.Fatal("bird cannot be recolored")
 	}
