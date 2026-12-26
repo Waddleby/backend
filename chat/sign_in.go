@@ -16,7 +16,7 @@ const signInSource = "sign_in"
 
 // A sign-in question may stay open for days if the owner missed it. It must
 // not hold back updates or checks that wait for an answer in a conversation.
-const blockingQuestion = `r.state='pending' AND r.proposal->>'tool'='ask_feedback' AND coalesce(r.proposal->>'source','') NOT IN ('` + signInSource + `','` + quietSource + `')`
+const blockingQuestion = `r.state='pending' AND r.proposal->>'tool'='ask_feedback' AND coalesce(r.proposal->>'source','') NOT IN ('` + signInSource + `','` + quietSource + `','` + searchSource + `')`
 
 const (
 	signInMine   = "Yes, that was me"

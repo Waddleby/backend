@@ -1133,7 +1133,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 				planTopic = id
 				question = &agenttools.Proposal{Tool: "ask_feedback", Detail: p.Detail, Choices: p.Choices, Multiple: p.Multiple}
 			case "research", "followup":
-				step := agenttools.Proposal{Tool: "research_topic", Detail: p.Detail, Parts: p.Parts}
+				step := agenttools.Proposal{Tool: "research_topic", Detail: p.Detail, Parts: p.Parts, Confirm: p.Confirm}
 				if p.TaskID != "" {
 					step.TaskID = created[strings.ToLower(strings.TrimSpace(p.TaskID))]
 					if step.TaskID == "" {
@@ -1203,6 +1203,12 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		}
 		var id string
 		var err error
+		if p.Confirm {
+			if err := j.askSearch(ctx, tx, messageID, p, cmp.Or(p.Target, destination), topicRevs); err != nil {
+				return false, err
+			}
+			continue
+		}
 		if p.Tool == "monitor_topic" {
 			if j.main && p.Target == "" && monitorTopic != "" {
 				destination = monitorTopic

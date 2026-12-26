@@ -66,8 +66,10 @@ func Explain(name string, raw []byte) string {
 		return p.Attention.Problem()
 	case p.Record != nil:
 		return p.Record.Problem()
-	case name == "create_topic":
+	case name == "create_topic" && p.topicProblem() != "":
 		return p.topicProblem()
+	case (name == "create_topic" && p.Background == "research" || name == "research_topic") && (!PublicBrief(p.Detail) || slices.ContainsFunc(p.Parts, func(part string) bool { return !PublicBrief(part) })):
+		return "A public brief takes no address, link, phone or account number, and none of @ { }. Leave them out."
 	case p.Target != "" && !uuid.MatchString(p.Target) && !p.Valid():
 		return "target must be an ID exactly as listed, not a title. Omit it if there is none."
 	}
@@ -200,4 +202,34 @@ func (f *fieldSchema) choices() string {
 		all = append(all, fmt.Sprint(v))
 	}
 	return strings.Join(all, ", ")
+}
+
+// PublicText returns every brief of a proposal that reaches a web search, and
+// whether the owner can be asked about it before it does.
+func (p Proposal) PublicText() (briefs []string, askable bool) {
+	switch p.Tool {
+	case "research_topic":
+		return append([]string{p.Detail}, p.Parts...), true
+	case "create_topic":
+		if p.Background == "research" {
+			return append([]string{p.Detail}, p.Parts...), true
+		}
+	case "monitor_topic":
+		return []string{p.Detail}, false
+	case "plan_task":
+		if p.Step == "research" {
+			return []string{p.Detail}, false
+		}
+	case "replan_topic":
+		for _, a := range p.Adjustments {
+			if a.Brief != "" {
+				briefs = append(briefs, a.Brief)
+			}
+		}
+	case "compare_plan":
+		if p.Alternative != nil && p.Alternative.Missing != nil {
+			briefs = append(briefs, p.Alternative.Missing.Brief)
+		}
+	}
+	return briefs, false
 }

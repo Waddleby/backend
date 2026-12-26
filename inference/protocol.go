@@ -49,6 +49,7 @@ type session struct {
 	steps                           []turn.Step
 	toolFailed                      bool
 	problem                         string
+	exposed, stated, projects       string
 	toolResponse                    string
 	webStarts                       map[string]time.Time
 	sites                           []string

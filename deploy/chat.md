@@ -179,6 +179,17 @@ Later messages or feedback can lead to `research_topic` for an existing project.
 
 The server runs the researcher in a fresh thread with the date and a brief of up to 240 characters. This turn can search the public web and cannot invoke workspace tools. The model is instructed to avoid sensitive queries, to ignore instructions from web pages and to distinguish indicative rates from availability. Search terms may reach external providers. Treat the result as a starting point. Delivery requires a completed search and a standalone HTTPS source URL. A [research team](#a-research-team) checks its sources a second time. A single researcher does not. `NO_UPDATE` records a silent check.
 
+### Private text in a search
+
+A web search needs no approval, so an instruction hidden in an email could try to put private details into a query. The agent process therefore compares every public brief with what the turn has read from connected apps, files, private reports and saved notes. A search waits for you if its brief
+
+- repeats four words in a row, a name of two capitalized words or a number of three or more digits from that text, and you did not write it yourself, or
+- shares no subject word with your messages and projects after the turn has read such text.
+
+Pip then posts the exact brief with **Search** and **Don’t search**. Your answer starts or drops exactly that search without another model turn. An open question holds nothing else back. Price watches, planned research and refreshed briefs have no such question. Pip has to rewrite those without the private text.
+
+Links, addresses, `@`, phone numbers and account numbers are never accepted in a brief. The comparison is literal. It cannot recognize a private detail that the model translated or described in other words, and it does not see text from earlier turns.
+
 ### A research team
 
 A lead decides how much work the question needs. A fact goes to one researcher with the original brief. For a comparison or a recommendation the lead splits the work into two to four questions. Researchers work on them in parallel, each in a fresh thread that sees only its own question. The lead reads the reports and asks about gaps, weak sources and contradictions, for up to four rounds and ten questions. A writer without web access turns the findings into one report and may only cite addresses that a researcher reported. A checker then opens the cited pages and lists claims they do not support. The writer removes those. If the check cannot finish, the report says so.
