@@ -403,13 +403,36 @@
             "id"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "enum": [
+                "rename"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "$ref": "#/$defs/DeviceName"
+            }
+          },
+          "required": [
+            "action",
+            "id",
+            "name"
+          ],
+          "additionalProperties": false
         }
       ]
     },
     "PairDevice": {
       "type": "object", "additionalProperties": false, "required": ["code", "platform"],
-      "properties": {"code": {"type": "string", "pattern": "^[A-Z2-7]{26}$"}, "platform": {"enum": ["Mac", "iPhone", "iPad"]}}
+      "properties": {"code": {"type": "string", "pattern": "^[A-Z2-7]{26}$"}, "platform": {"enum": ["Mac", "iPhone", "iPad"]}, "name": {"$ref": "#/$defs/DeviceName"}}
     },
+    "DeviceName": {"type": "string", "minLength": 1, "maxLength": 64, "description": "One line that helps the owner recognize the device."},
     "Identifier": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
     "BookingUpdate": {
       "properties": {
