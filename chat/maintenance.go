@@ -102,6 +102,9 @@ func (s *Store) maintain(ctx context.Context) {
 	if err := s.namedBrief(ctx, time.Now()); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("schedule", err)
 	}
+	if err := s.reviewQuiet(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		s.Metrics.Warn("quiet_check", err)
+	}
 	if err := s.eveningBrief(ctx, time.Now()); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("evening", err)
 	}

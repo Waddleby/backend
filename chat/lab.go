@@ -43,6 +43,7 @@ type feedbackSummary struct {
 type Lab struct {
 	Feedback     feedbackSummary `json:"feedback"`
 	Silent       map[string]int  `json:"silent,omitempty"`
+	Timing       *TimingTrial    `json:"timing,omitempty"`
 	Evaluation   Evaluation      `json:"evaluation"`
 	Days         int             `json:"days"`
 	Observations int             `json:"observations"`
@@ -178,6 +179,9 @@ func (s *Store) DecisionLab(ctx context.Context, days int, before string) (Page,
 		return Page{}, err
 	}
 	lab.Baseline.Kept = lab.Compared
+	if lab.Timing, err = s.timingTrial(ctx, tx, since); err != nil {
+		return Page{}, err
+	}
 	if err = tx.QueryRow(ctx, `SELECT count(*) FILTER(WHERE kind<>'triage'),count(metrics->>'tokens') FILTER(WHERE kind<>'triage'),
  coalesce(sum((metrics->>'tokens')::bigint) FILTER(WHERE kind<>'triage'),0)::bigint,
  coalesce(sum((metrics->>'tokens')::bigint) FILTER(WHERE kind='triage'),0)::bigint,
