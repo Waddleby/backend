@@ -84,6 +84,8 @@ func (s *session) configureRole(params object) {
 				instructions = pictureInstructions
 			case "dreamer":
 				instructions = dreamInstructions
+			case "thread-summary":
+				instructions = earlierInstructions
 			case "condense":
 				instructions = conciseInstructions
 			}

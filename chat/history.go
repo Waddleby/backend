@@ -3,10 +3,10 @@ package chat
 import (
 	"context"
 	"errors"
+	"math"
+	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -99,28 +99,30 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 
 		// Keep a character position with the receipt, never a search term or
 		// excerpt. Opening a long source must include the match we just showed.
-		const projection = `SELECT x.source,x.signature,x.observed_at,x.kind,x.title,x.state,
-             pos.excerpt_start,CASE WHEN x.kind IN ('documents','calls') THEN x.body ELSE substring(x.body FROM pos.excerpt_start FOR $4) END FROM owner_evidence x `
-		const scope = ` WHERE x.seq<$2 AND (x.topic_id=$1 AND x.kind<>'topics' OR $5 AND x.kind='topics') `
-		sql := projection + `CROSS JOIN LATERAL (
-            SELECT greatest(1,strpos(lower(x.body),lower($3))-80) AS excerpt_start
-          ) pos` + scope + `AND (x.kind=$6 OR $6='timeline' AND x.kind NOT IN ('topics','pictures') OR $6='changes' AND x.kind NOT IN ('conversation','topics','pictures'))
-            AND ($7::timestamptz IS NULL OR x.observed_at >= $7)
-            AND (x.kind IN ('documents','calls') OR $3='' OR strpos(lower(x.title||' '||x.body),lower($3))>0
-            OR to_tsvector('simple',x.title||' '||x.body) @@ plainto_tsquery('simple',$3))
-          ORDER BY (CASE WHEN $3<>'' AND strpos(lower(x.title),lower($3))>0 THEN 1 ELSE 0 END) DESC,x.observed_at DESC,x.source`
-		args := []any{j.topic, j.seq, term, 320, j.main, kind, since}
-		skip := q.Offset
-		if open {
-			sql = projection + `JOIN context_reads pos ON pos.signature=x.signature AND pos.source=x.source` +
-				scope + `AND pos.attempt=$3 AND pos.ref=$6`
-			args = []any{j.topic, j.seq, attempt, 1800, j.main, term}
-		} else if term == "" || kind != "documents" && kind != "calls" && kind != "timeline" && kind != "changes" {
-			// One lookahead row signals another page. Searches that may need
-			// file contents must filter those contents before applying the offset.
-			sql += " LIMIT 4 OFFSET $8"
-			args = append(args, skip)
-			skip = 0
+		const projection = `SELECT x.source,x.signature,x.observed_at,x.kind,x.title,x.state,pos.excerpt_start,
+             CASE WHEN x.kind IN ('documents','calls') THEN x.body ELSE substring(x.body FROM pos.excerpt_start FOR $3) END FROM owner_evidence x `
+		const scope = ` WHERE x.seq<$2 AND (x.topic_id=$1 AND x.kind<>'topics' OR $4 AND x.kind='topics') `
+		const listed = `CROSS JOIN (SELECT 1 AS excerpt_start) pos` + scope + `AND (x.kind=$5 OR $5='timeline' AND x.kind NOT IN ('topics','pictures') OR $5='changes' AND x.kind NOT IN ('conversation','topics','pictures'))
+            AND ($6::timestamptz IS NULL OR x.observed_at >= $6) `
+		var sql string
+		var args []any
+		limit := 320
+		switch {
+		case open:
+			limit = 1800
+			sql = projection + `JOIN context_reads pos ON pos.signature=x.signature AND pos.source=x.source` + scope + `AND pos.attempt=$5 AND pos.ref=$6`
+			args = []any{j.topic, j.seq, limit, j.main, attempt, term}
+		case term == "":
+			// One lookahead row signals another page.
+			sql = projection + listed + `ORDER BY x.observed_at DESC,x.source LIMIT 4 OFFSET $7`
+			args = []any{j.topic, j.seq, limit, j.main, kind, since, q.Offset}
+		default:
+			// Preselect anything that shares a word, in full, and rank it below.
+			// Text kept in files is matched after loading it.
+			sql = projection + listed + `AND (x.kind IN ('documents','calls') OR strpos(lower(x.title||' '||x.body),lower($7))>0
+              OR to_tsvector('simple',x.title||' '||x.body) @@ to_tsquery('simple',$8))
+            ORDER BY strpos(lower(x.title||' '||x.body),lower($7))>0 DESC,x.observed_at DESC,x.source LIMIT 1000`
+			args = []any{j.topic, j.seq, math.MaxInt32, j.main, kind, since, term, prefixQuery(term)}
 		}
 		rows, err := tx.Query(read, sql, args...)
 		if err != nil {
@@ -134,7 +136,6 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 			kind, title, state, text string
 		}
 		defer rows.Close()
-		query := strings.ToLower(term)
 		var found []match
 		for rows.Next() {
 			var m match
@@ -146,35 +147,12 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 				if err != nil {
 					return err
 				}
-				limit := 1800
-				if !open {
-					limit = 320
+				if open || term == "" {
+					body = excerptAt(body, m.start, limit)
 				}
-				if !open && term != "" {
-					title := strings.ToLower(m.title)
-					if len(found) == 0 && strings.Contains(title, query) {
-						limit = 1200
-					}
-					lower := strings.ToLower(body)
-					text := title + " " + lower
-					if !strings.Contains(text, query) && !containsTerms(text, query) {
-						continue
-					}
-					m.start = 1
-					if at := strings.Index(lower, query); at > 0 {
-						m.start = max(1, utf8.RuneCountInString(lower[:at])+1-80)
-					}
-				}
-				m.text = excerptAt(body, m.start, limit)
-			}
-			if skip > 0 {
-				skip--
-				continue
+				m.text = body
 			}
 			found = append(found, m)
-			if len(found) == 4 {
-				break
-			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -182,6 +160,26 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 		}
 		if open && len(found) == 0 {
 			return ErrWorkChanged
+		}
+		if !open && term != "" {
+			// The query ordered literal matches first. Rank by date instead.
+			slices.SortStableFunc(found, func(a, b match) int { return b.at.Compare(a.at) })
+			passages := make([]agenttools.Passage, len(found))
+			for i, m := range found {
+				passages[i] = agenttools.Passage{Title: m.title, Body: m.text}
+			}
+			ranked := agenttools.RankPassages(term, passages)
+			ranked = ranked[min(q.Offset, len(ranked)):]
+			var matches []match
+			for i, r := range ranked[:min(4, len(ranked))] {
+				m, limit := found[r.Index], limit
+				if i == 0 && q.Offset == 0 && (m.kind == "documents" || m.kind == "calls") && strings.Contains(strings.ToLower(m.title), strings.ToLower(term)) {
+					limit = 1200
+				}
+				m.start, m.text = r.Start, excerptAt(m.text, r.Start, limit)
+				matches = append(matches, m)
+			}
+			found = matches
 		}
 		if len(found) > 3 {
 			found = found[:3]
@@ -234,20 +232,12 @@ func excerptAt(text string, start, limit int) string {
 	return strings.Clone(text[begin:])
 }
 
-func containsTerms(text, query string) bool {
-	split := func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }
-	missing := make(map[string]bool)
-	for term := range strings.FieldsFuncSeq(query, split) {
-		missing[term] = true
+// prefixQuery matches any word of the search by its beginning, so that another
+// ending is found too. Words hold only letters and digits and need no escaping.
+func prefixQuery(term string) string {
+	var parts []string
+	for _, stem := range agenttools.SearchStems(term) {
+		parts = append(parts, "'"+stem+"':*")
 	}
-	if len(missing) == 0 {
-		return false
-	}
-	for word := range strings.FieldsFuncSeq(text, split) {
-		delete(missing, word)
-		if len(missing) == 0 {
-			return true
-		}
-	}
-	return false
+	return strings.Join(parts, " | ")
 }

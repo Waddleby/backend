@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -120,6 +121,14 @@ func checkHistoryTools(f workspaceFixture) {
 		matches := search(r, "conversation", "Lantern")
 		if len(matches) != 1 || !strings.Contains(matches[0].Excerpt, "rough") {
 			t.Fatal("missing owner fact or crossed private boundary", matches)
+		}
+		// A question in other words finds the same message. Nothing about the
+		// subject is still a miss.
+		if other := search(r, "conversation", "why was that ferry crossing cancelled"); !slices.ContainsFunc(other, func(h turn.ContextHit) bool { return strings.Contains(h.Excerpt, "rough") }) {
+			t.Fatal("paraphrased question found nothing", other)
+		}
+		if other := search(r, "conversation", "kayak rental"); len(other) != 0 {
+			t.Fatal("unrelated search returned a match", other)
 		}
 		ref = matches[0].Ref
 		if read := search(r, "open", ref); len(read) != 1 || read[0].Excerpt != matches[0].Excerpt {
@@ -375,8 +384,8 @@ func checkCallHistory(f workspaceFixture) {
 
 func TestHistoryTextBoundaries(t *testing.T) {
 	const body = "🎈 hello, zürich! café"
-	if !containsTerms(body, "café hello hello") || containsTerms(body, "!!!") || containsTerms(body, "hello missing") {
-		t.Fatal("history query must match all distinct words")
+	if prefixQuery("Why were the Zürich hotels noisy?") != "'züri':* | 'hote':* | 'nois':*" || prefixQuery("'; !!!") != "" {
+		t.Fatal("unexpected word query", prefixQuery("Why were the Zürich hotels noisy?"))
 	}
 	if excerptAt(body, 3, 5) != "hello" || excerptAt(body, 1, 1) != "🎈" || excerptAt(body, 99, 2) != "" {
 		t.Fatal("excerpt offsets must count runes starting at one")

@@ -1,0 +1,63 @@
+{
+  "id": "recall-paraphrase",
+  "purpose": "Find an earlier reason although the question uses other words.",
+  "mode": "topic",
+  "owner": "What made us drop the boat plan? I mean the crossing.",
+  "workspace": {
+    "currentTopic": "Sardinia",
+    "timezone": "Europe/Zurich",
+    "now": "2030-05-17T10:00:00+02:00",
+    "initiative": "Balanced"
+  },
+  "context": [
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "Let's cancel the ferry crossing. Lena gets seasick and the wind is strong that week.",
+      "ref": "41111111-1111-4111-8111-111111111210",
+      "date": "2030-02-02T09:00:00Z",
+      "status": "historical"
+    },
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "The hotel near the harbour looks fine to me.",
+      "ref": "41111111-1111-4111-8111-111111111211",
+      "date": "2030-05-12T09:00:00Z",
+      "status": "historical"
+    },
+    {
+      "kind": "conversation",
+      "title": "owner",
+      "excerpt": "Next week I plan to compare rental cars.",
+      "ref": "41111111-1111-4111-8111-111111111212",
+      "date": "2030-05-15T09:00:00Z",
+      "status": "historical"
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "reason boat crossing dropped"
+        }
+      }
+    ],
+    "reply": "You cancelled the ferry because Lena gets seasick and strong wind was forecast that week."
+  },
+  "want": {
+    "proposals": [],
+    "evidence": [
+      "41111111-1111-4111-8111-111111111210"
+    ],
+    "reads": [
+      "search_context"
+    ],
+    "containsAny": [
+      "seasick",
+      "wind"
+    ]
+  }
+}

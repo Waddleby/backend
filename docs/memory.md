@@ -73,6 +73,14 @@ Outside setup, profile suggestions from save_memory need confirmation. Owl may p
 
 Main Chat has global access. Topic conversations can look up their own notebook and global preferences. A private worker starts with no notebook access. A parent can pass an exact excerpt and a narrowly bounded grant. Child grants are subsets. Wren and connector investigations can request delivery preferences. Lark can also consult agenda preferences. Public web research has no notebook. For the full map see [role selection](../deploy/agents.md).
 
+## Earlier in a conversation
+
+A prompt holds at most the last 15 exchanges. With **Learn my routine** on, Owl also keeps up to twelve short points about what a conversation settled before its last eight exchanges. It works after ten quiet minutes, once at least twelve new messages have left that window, and one conversation at a time. A long history starts with its latest 200 messages.
+
+Each point cites the messages it rests on. The points stay in their conversation and never reach `/private` questions, Dreamer or other topics. Notices, briefs and other messages Pip sent by itself are left out. If a covered message is withdrawn, the summary is ignored and rebuilt. Editing or forgetting a note deletes it along with the older history. Pip treats the points as leads and searches for the original before quoting it.
+
+`search_context` first returns entries with the exact text or every word. If there are none, it returns the entries that share the most telling words, so a question in other words still finds its subject.
+
 ## What Owl can learn
 
 When learning is enabled, Dreamer uses Owl’s private queue to review eligible idle conversations on a two-day cadence. It can suggest a durable preference in any language from a single exact owner statement, or infer a pattern from distinct examples. Each suggestion requires confirmation. An active project keeps its own suggestions. Main Chat can use explicitly flagged and recently consulted topic evidence for broader patterns. Closing a project requests an immediate review of visible material. If no transcript review runs, a separate review of eligible saved notes can still carry a verbatim, low-risk preference forward tentatively for three months.

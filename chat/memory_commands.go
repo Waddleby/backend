@@ -123,6 +123,10 @@ func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, c
 		if err := revokeStaleJobs(ctx, tx); err != nil {
 			return err
 		}
+		// A summary must not outlive the messages behind the new boundary.
+		if _, err := tx.Exec(ctx, `DELETE FROM conversation_summaries WHERE topic_id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)`, book); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE chat_memory SET version=version+1,context_floor=CASE WHEN $3 THEN $2 ELSE context_floor END WHERE chat_id=$1`, book, head, cut); err != nil {
 		return err

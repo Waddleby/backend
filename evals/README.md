@@ -18,7 +18,7 @@ go run ./cmd/waddleby eval --skills-dir ./skills --baseline /tmp/waddleby-replay
 
 Replay builds the actual role instructions and tool catalog. It feeds scripted calls through the same validators used in live conversations, then grades the fixture reply and resulting proposals. It checks boundaries and the scoring rules. The scripted reply cannot establish how well a model follows a prompt. `go test ./evals` runs replay plus deliberately wrong outcomes. Run `go test ./inference -run '^$' -bench BenchmarkPrompt -benchmem` to measure assembly.
 
-For history checks, supply synthetic `context` entries with distinct references, a kind, timestamp, status, title and excerpt. Use `want.evidence` to require the actual reference to appear among the retrieved results. A successful tool call with no matching evidence fails that requirement. Fixture searches use literal case-insensitive matching and a date cutoff. PostgreSQL tests cover full-text matching, long passages, conversation boundaries, stale references and withdrawal. References and excerpts stay out of the report.
+For history checks, supply synthetic `context` entries with distinct references, a kind, timestamp, status, title and excerpt. Use `want.evidence` to require the actual reference to appear among the retrieved results. A successful tool call with no matching evidence fails that requirement. Fixture searches rank entries with the same function as the worker and apply a date cutoff. PostgreSQL tests cover preselection, long passages, conversation boundaries, stale references and withdrawal. References and excerpts stay out of the report.
 
 ## Check judgment against counterexamples
 
