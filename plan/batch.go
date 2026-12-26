@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -15,7 +16,7 @@ import (
 // An answer and its local proposals can be planned together. A read, a
 // delegated task or any external action must still go through a normal round.
 const batchInstruction = `
-For a blocking question use finish_question alone. If a setting, rule or decision is unresolved, ask and wait. Do not save the instruction as memory. For established facts and preferences use finish_reply with only eligible save_memory notes in order. One invalid note rejects the whole batch. Copy each complete fact verbatim, preserving capitalization, punctuation and exceptions. For an area note put the area in area and quote just the fact in detail. Permission statements, including disclaimers, are never a style preference. Exclude them from all notes even when adjacent to a preference. Split unrelated subjects or scopes into distinct exact excerpts. Keep action requests separate from personal facts. Respect the save_memory scope rules. When a project decision comes with a general preference containing a numeric threshold, save only the decision. Acknowledge the complete threshold in the reply. If no notes qualify, just reply in text. Never claim persistence. Read evidence first only when needed. End with one terminal call or an ordinary text answer.`
+For a blocking question use finish_question alone. If a setting, rule or decision is unresolved, ask and wait. Do not save the instruction as memory. For established facts and preferences use finish_reply with only eligible save_memory notes in order. One invalid note rejects the whole batch. Copy each complete fact verbatim, preserving capitalization, punctuation and exceptions. For an area note put the area in area and quote just the fact in detail. Permission statements, including disclaimers, are never a style preference. Exclude them from all notes even when adjacent to a preference. Split unrelated subjects or scopes into distinct exact excerpts. Keep action requests separate from personal facts. Respect the save_memory scope rules. When a project decision comes with a general preference containing a numeric threshold, save only the decision. Acknowledge the complete threshold in the reply. If no notes qualify, just reply in text. Never claim persistence. Read evidence first only when needed. When one message holds several requests, none may be dropped. Make the calls for all of them in the same step, final calls included. You then get one more step for a reply that covers everything. Otherwise end with one terminal call or an ordinary text answer.`
 
 // Main Chat notes are read months later, away from the message. The owner's
 // words go in quote, where the server checks them, and detail is the note.
@@ -64,11 +65,11 @@ type finalPlan struct {
 	Question jsontext.Value   `json:"ask_feedback"`
 }
 
-// A note the server cannot accept must not cost the owner a finished answer.
+// A final call the server cannot accept must not cost the owner a finished answer.
 // The model may correct the call once. Nothing from the batch is kept.
-type rejectedNote string
+type rejectedCall string
 
-func (r rejectedNote) Error() string { return "note rejected: " + string(r) }
+func (r rejectedCall) Error() string { return "final call rejected: " + string(r) }
 
 // A question about new notes comes once and leaves the correction available.
 type noteQuestion string
@@ -86,10 +87,10 @@ func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, ki
 	for i, args := range plan.Notes {
 		note, ok := grounded(owner, args, session.MainChat())
 		if !ok && session.MainChat() {
-			return "", rejectedNote("For a reworded note give quote, copied exactly from the current message. Copy area notes verbatim. Leave out a note the message does not support.")
+			return "", rejectedCall("For a reworded note give quote, copied exactly from the current message. Copy area notes verbatim. Leave out a note the message does not support.")
 		}
 		if !ok {
-			return "", rejectedNote("Copy each fact verbatim from the current message, or leave it out.")
+			return "", rejectedCall("Copy each fact verbatim from the current message, or leave it out.")
 		}
 		plan.Notes[i] = note
 	}
@@ -114,7 +115,7 @@ func closeTurn(session *inference.PlanSession, trace *inference.Trace, owner, ki
 	text, err := checkedReply(session, trace, round, calls, plan.Text)
 	if err != nil && kind == "finish_reply" && len(trace.Rejected) > rejected {
 		session.Withdraw(before)
-		return "", rejectedNote(trace.Reasons[len(trace.Reasons)-1])
+		return "", rejectedCall(trace.Reasons[len(trace.Reasons)-1])
 	}
 	return text, err
 }
@@ -126,13 +127,19 @@ func closeLocal(session *inference.PlanSession, trace *inference.Trace, kind, ra
 	}
 	name, ok := strings.CutPrefix(kind, "finish_")
 	if !ok || jsonv2.Unmarshal([]byte(raw), &draft, jsonv2.RejectUnknownMembers(true)) != nil || len(draft.Proposals) < 1 || len(draft.Proposals) > localLimit(name) || strings.TrimSpace(draft.Reply) == "" || len(draft.Reply) > 2048 {
-		return "", errors.New("invalid local proposal")
+		return "", rejectedCall(fmt.Sprintf("Give proposals with 1 to %d entries and a reply of at most 2048 bytes. Call it again for another one.", localLimit(name)))
 	}
 	var calls []inference.Call
 	for _, args := range draft.Proposals {
 		calls = append(calls, inference.Call{Tool: name, Args: args})
 	}
-	return checkedReply(session, trace, round, calls, draft.Reply)
+	before, rejected := len(session.Answer().Proposals), len(trace.Rejected)
+	text, err := checkedReply(session, trace, round, calls, draft.Reply)
+	if err != nil && len(trace.Rejected) > rejected {
+		session.Withdraw(before)
+		return "", rejectedCall(trace.Reasons[len(trace.Reasons)-1])
+	}
+	return text, err
 }
 
 func checkedReply(session *inference.PlanSession, trace *inference.Trace, round int, calls []inference.Call, text string) (string, error) {

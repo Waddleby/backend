@@ -73,7 +73,7 @@ func finishSchema(spec obj) obj {
 		return spec
 	}
 	return obj{"name": "finish_" + name, "type": "function", "strict": false,
-		"description": spec["description"].(string) + " Use this final call alone. Include the proposed records in order and the final owner-facing reply. Describe intent, never claim completion or permission.",
+		"description": spec["description"].(string) + " Include the proposed records in order and the final owner-facing reply. If the message asks for anything else, make those calls in the same step. Describe intent, never claim completion or permission.",
 		"parameters": obj{"type": "object", "properties": obj{
 			"proposals": obj{"type": "array", "minItems": 1, "maxItems": n, "items": spec["parameters"]},
 			"reply":     obj{"type": "string", "minLength": 1, "maxLength": 2048}},
