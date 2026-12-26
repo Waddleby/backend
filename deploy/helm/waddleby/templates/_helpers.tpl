@@ -51,7 +51,7 @@ securityContext:
 {{- if and $v.network.dnsCIDR (not (hasSuffix "/32" $v.network.dnsCIDR)) }}{{ fail "dnsCIDR must be a single IPv4 /32" }}{{ end -}}
 {{- $c := $v.connectors -}}
 {{- if and (or $c.meetTopic $c.meetSubscription) (not (and $c.googleRedirectURI $c.meetTopic $c.meetSubscription)) }}{{ fail "Meet requires Google OAuth, topic and subscription" }}{{ end -}}
-{{- if and (or $c.googleRedirectURI $c.slackRedirectURI $c.github $c.linear $c.notion) (not $v.network.gatewayHTTPS) }}{{ fail "selected integrations need network.gatewayHTTPS" }}{{ end -}}
+{{- if and (or $c.googleRedirectURI $c.slackRedirectURI $c.github $c.linear $c.notion $c.discord) (not $v.network.gatewayHTTPS) }}{{ fail "selected integrations need network.gatewayHTTPS" }}{{ end -}}
 {{- with $c.apple }}{{ if and (or .team .keyID .weatherService) (not (and .team .keyID .weatherService $v.network.gatewayHTTPS)) }}{{ fail "Apple Weather and Maps need team, keyID, weatherService and network.gatewayHTTPS" }}{{ end }}{{ end -}}
 {{- if and $c.homeassistant (not (or $v.network.gatewayHTTPS $v.network.homeAssistant.cidr)) }}{{ fail "Home Assistant needs network.homeAssistant.cidr or network.gatewayHTTPS" }}{{ end -}}
 {{- if and (or $v.push.topic $v.voice) (not $v.network.apiHTTPS) }}{{ fail "voice and push need network.apiHTTPS" }}{{ end -}}

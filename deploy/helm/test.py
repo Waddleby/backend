@@ -72,6 +72,7 @@ def check_release(values, extended=False):
             assert "WADDLEBY_LIVE_VOICE_API_KEY" not in container_env
             assert ("WADDLEBY_SLACK_CLIENT_SECRET" in container_env) == extended
             assert container_env["WADDLEBY_CONNECTIONS_HOMEASSISTANT"] == str(extended).lower()
+            assert container_env["WADDLEBY_CONNECTIONS_DISCORD"] == str(extended).lower()
         rules = policies[role]
         assert rules["spec"]["podSelector"]["matchLabels"] == pod["metadata"]["labels"]
         if role in ("postgres", "nats"):
@@ -133,7 +134,7 @@ check_release({
     "web": {"origin":"https://assistant.example.org","proxyNamespace":"proxy","proxyLabels":{"app":"proxy"}},
     "metrics":{"enabled":True,"namespace":"monitor","podLabels":{"app":"monitor"}},
     "push":{"topic":"example","team":"team","keyID":"id"},
-    "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
+    "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"discord":True,"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
                   "meetTopic":"topic","meetSubscription":"subscription","slackRedirectURI":"https://assistant.example.org/oauth/slack/callback"}
 }, True)
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})
@@ -147,7 +148,7 @@ for bad in [
     {"web":{"proxyNamespace":"proxy","origin":"https://assistant.example.org"}},
     {"network":{"dnsCIDR":"0.0.0.0/0"}}, {"network":{"apiHTTPS":"false"}},
     {"connectors":{"github":True},"network":{"apiHTTPS":True}},
-    {"connectors":{"homeassistant":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
+    {"connectors":{"homeassistant":True}}, {"connectors":{"discord":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
     {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
 ]:
     render(bad, invalid=True)
