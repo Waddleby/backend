@@ -36,6 +36,7 @@ type Store struct {
 	schedule       SchedulePolicy
 	changes        changes
 	pollNow        chan struct{}
+	lanes          chan struct{}
 }
 
 func NewStore(db *pgxpool.Pool, policy SchedulePolicy, notify func()) *Store {

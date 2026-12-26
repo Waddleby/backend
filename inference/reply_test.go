@@ -293,7 +293,7 @@ func TestServerRequestsAreDenied(t *testing.T) {
 func TestTranscriptBounds(t *testing.T) {
 	owner := turn.Line{Author: "owner", Body: "hello"}
 	full := slices.Repeat([]turn.Line{owner}, 33)
-	if _, err := transcript(full); err != nil {
+	if _, err := transcript(full, 16<<10); err != nil {
 		t.Fatal("valid full history rejected", err)
 	}
 	for _, bad := range [][]turn.Line{
@@ -302,7 +302,7 @@ func TestTranscriptBounds(t *testing.T) {
 		{{Author: "owner", Body: strings.Repeat("a", 16<<10+1)}},
 		{{Author: "assistant", Body: strings.Repeat("a", 64<<10)}, {Author: "owner", Body: "a"}},
 	} {
-		if _, err := transcript(bad); err == nil {
+		if _, err := transcript(bad, 16<<10); err == nil {
 			t.Errorf("accepted invalid transcript with %d lines", len(bad))
 		}
 	}

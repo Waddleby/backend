@@ -66,7 +66,7 @@ func BenchmarkPrompt(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			r := turn.Request{History: []turn.Line{{Author: "owner", Body: "How much remains?"}}, Role: turn.Robin, Tools: true, Interactive: true, File: tc.file}
-			input, err := transcript(r.History)
+			input, err := transcript(r.History, 16<<10)
 			if err != nil {
 				b.Fatal(err)
 			}

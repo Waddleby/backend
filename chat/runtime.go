@@ -294,6 +294,12 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 		return
 	}
 	run = s.track(j, run)
+	if j.long() {
+		run = s.lane(run)
+		renew, stop := context.WithCancel(ctx)
+		defer stop()
+		go s.keepLease(renew, j)
+	}
 	if j.private != nil {
 		s.processPrivate(ctx, j, model, run)
 		return
@@ -335,7 +341,11 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 	go func() { defer close(stopped); s.monitor(live, j, cursor, updates, cancel) }()
 	var a turn.Answer
 	var runErr error
-	if len(j.parts) > 0 {
+	if j.team {
+		if runErr = s.checkJobAccess(live, j); runErr == nil {
+			a, runErr = j.researchTeam(live, r, run, func(index string, st teamState) (teamState, error) { return s.saveTeam(live, j, index, st) })
+		}
+	} else if len(j.parts) > 0 {
 		a, runErr = j.researchGroup(live, r, run, func(index int, report string) error {
 			return s.checkpoint(live, j, index, report)
 		})
@@ -347,7 +357,7 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 	// A scheduled occurrence advances its clock when claimed. Keep that same
 	// occurrence and isolated input during a short admission outage. Never
 	// retry an ambiguous outcome, or requeue it as a normal conversation.
-	for retry := 0; len(j.parts) == 0 && j.scheduled && refused(runErr) && retry < 3 && live.Err() == nil; retry++ {
+	for retry := 0; !j.grouped() && j.scheduled && refused(runErr) && retry < 3 && live.Err() == nil; retry++ {
 		select {
 		case <-live.Done():
 			runErr = live.Err()
@@ -421,6 +431,10 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 	} else if err != nil && a.Final != "" {
 		j.reason = "commit_failed"
 		err = s.finish(save, j, "")
+	}
+	if err == nil && j.long() && ctx.Err() != nil {
+		// The worker is stopping. Pick the research up again afterwards.
+		err = s.withClock(save, "continue", func(tx pgx.Tx) error { return continueResearch(save, tx, j.id) })
 	}
 	outcome := turnSettlement(a.Final)
 	if j.reason == "commit_failed" {

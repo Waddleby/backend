@@ -79,7 +79,7 @@ func (p *Provider) release(l *lane, ok bool) {
 	p.idle = append(p.idle, l)
 }
 func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (ans turn.Answer, err error) {
-	ctx, stop := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, stop := r.Bound(ctx, 2*time.Minute)
 	defer stop()
 	l, err := p.lease(ctx)
 	if err != nil {

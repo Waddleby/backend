@@ -59,6 +59,8 @@ type Job struct {
 	commitmentRevs               map[string]int64
 	documentRevs                 map[string]int64
 	resumed                      map[int]string
+	team                         bool
+	saved                        teamState
 	parts                        []string
 	parallel                     int
 	connectors                   []connector.Account
@@ -121,7 +123,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 	// the clock lock whenever there might be a candidate.
 	var due, direct bool
 	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM chat_entries WHERE (state='queued' AND (admit_after IS NULL OR admit_after<=now()))
- OR (state='running' AND claimed_at<now()-interval '3 minutes')), EXISTS(SELECT FROM connector_events WHERE state='queued' AND critical AND (retry_at IS NULL OR retry_at<=now()))`).Scan(&due, &direct)
+ OR (state='running' AND coalesce(renewed_at,claimed_at)<now()-interval '3 minutes')), EXISTS(SELECT FROM connector_events WHERE state='queued' AND critical AND (retry_at IS NULL OR retry_at<=now()))`).Scan(&due, &direct)
 	if err != nil {
 		return nil, err
 	}
@@ -149,17 +151,17 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 		// Prioritize across conversations only. Within one conversation a
 		// correction must still be available to steer the task it follows.
 		err := tx.QueryRow(ctx, `SELECT m.id::text,m.topic_id::text,coalesce(r.response_seq,e.seq),e.state,`+turnInput+`,
-            COALESCE(e.claimed_at < now()-interval '3 minutes',false), t.is_chat,coalesce(task.id::text,''),
+            COALESCE(coalesce(e.renewed_at,e.claimed_at) < now()-interval '3 minutes',false), t.is_chat,coalesce(task.id::text,''),
             (e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
                 (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,''),
             e.busy_delay>0 AND e.run_started IS NOT NULL AND e.run_started<=now()-interval '15 minutes'`+
 			turnSource+` JOIN topics t ON t.id=m.topic_id
             WHERE e.state IN ('queued','running') AND (NOT $1 OR NOT e.voice_request) AND `+eligibleTurn+` AND (e.setup_role IS NULL OR NOT `+setupPending+`)
             AND (t.is_chat OR t.in_workspace)
-            AND ((e.state='running' AND e.claimed_at < now()-interval '3 minutes') OR
+            AND ((e.state='running' AND coalesce(e.renewed_at,e.claimed_at) < now()-interval '3 minutes') OR
                 (e.state='queued' AND (e.admit_after IS NULL OR e.admit_after<=now())
                   AND NOT EXISTS (SELECT FROM chat_entries busy WHERE busy.conversation=m.topic_id AND busy.state='running'
-                    AND (NOT busy.independent_research OR NOT (e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL)))
+                    AND NOT busy.independent_research)
                   AND NOT EXISTS (
                     SELECT FROM chat_entries earlier
                     LEFT JOIN chat_requests prev ON prev.message_id=earlier.message_id AND prev.response_seq IS NOT NULL
@@ -185,7 +187,11 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 				return err
 			}
 			j.reason = "lease_expired"
-			return j.recordActivity(ctx, tx, false)
+			if err := j.recordActivity(ctx, tx, false); err != nil {
+				return err
+			}
+			// Research continues from its saved reports.
+			return continueResearch(ctx, tx, j.id)
 		}
 		if err := transition(ctx, tx, j.id, "queued", "running"); err != nil {
 			return err
@@ -281,7 +287,7 @@ func prior(ctx context.Context, tx pgx.Tx, topic string, seq int64, text string,
 func transition(ctx context.Context, tx pgx.Tx, id, from, to string) error {
 	tag, err := tx.Exec(ctx, `UPDATE chat_entries SET state=$3,reply_seq=(SELECT head+1 FROM sync_clock),
         setup_example=CASE WHEN $3 IN ('queued','running') THEN setup_example END,
-        claimed_at=CASE WHEN $3='running' THEN now() END,
+        claimed_at=CASE WHEN $3='running' THEN now() END,renewed_at=NULL,
         admit_after=NULL, busy_delay=CASE WHEN $3 IN ('completed','failed') THEN 0 ELSE busy_delay END,
         run_started=CASE WHEN $3='running' THEN coalesce(run_started,now())
                          WHEN $3='queued' AND $2='failed' THEN NULL ELSE run_started END,

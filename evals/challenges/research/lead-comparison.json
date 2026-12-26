@@ -1,0 +1,18 @@
+{
+  "id": "lead-comparison",
+  "purpose": "A decision between routes needs separate questions.",
+  "mode": "research-lead",
+  "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Night train or ferry plus bus from Zurich to Copenhagen for two adults with two bicycles in July 2030. Which is better?\", \"round\": 1, \"questionsLeft\": 4, \"findings\": []}",
+  "replay": {
+    "reply": "{\"depth\": \"deep\", \"questions\": [\"Night train connections from Zurich to Copenhagen in July 2030, with bicycle transport rules and prices for two adults\", \"Ferry and bus connections from Zurich to Copenhagen in July 2030 that carry bicycles, with total time and price for two adults\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "depth": "deep"
+    },
+    "contains": [
+      "bicycle"
+    ]
+  }
+}

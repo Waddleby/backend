@@ -55,7 +55,8 @@ func TestSteeringBurst(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	changes := make(chan turn.Update, 32)
-	handle := steeringHandler(changes, cancel)
+	alive := 0
+	handle := steeringHandler(changes, cancel, func() { alive++ })
 	send := func(seq int64) {
 		t.Helper()
 		raw, err := json.Marshal(turn.Update{Seq: seq, Body: "update", Note: seq%2 == 0})

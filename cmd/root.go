@@ -182,6 +182,19 @@ func capacityFlag(c *cobra.Command) {
 	c.Flags().Int("inference-max-concurrent", 4, "Concurrent turns across conversations")
 }
 
+// Research runs beside the ordinary capacity. The worker and agent need the
+// same value.
+func researchFlag(c *cobra.Command) {
+	c.Flags().Int("research-parallel", 3, "Concurrent researchers, in addition to ordinary turns")
+}
+
+func checkResearch(lanes int) error {
+	if lanes < 1 || lanes > 16 {
+		return startupError{hint: "--research-parallel must be between 1 and 16"}
+	}
+	return nil
+}
+
 func checkCapacity(total int) error {
 	if total < 1 || total > 32 {
 		return startupError{hint: "--inference-max-concurrent must be between 1 and 32"}

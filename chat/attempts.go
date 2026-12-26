@@ -105,7 +105,7 @@ func (j *Job) kind(r turn.Request) string {
 		return string(j.stage)
 	case j.event:
 		return "connector"
-	case len(j.parts) > 0:
+	case j.grouped():
 		if r.Research {
 			return "part"
 		}
@@ -133,7 +133,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		r.ID = attemptID()
 		r.Role = j.role()
-		if j.meeting() || j.voiceRequest && r.Interactive || len(j.parts) > 1 && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
+		if j.meeting() || j.voiceRequest && r.Interactive || (len(j.parts) > 1 || j.team) && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
 			r.Difficult = true
 		}
 		r.Review = j.reviewID != ""
@@ -156,7 +156,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		if err != nil {
 			return turn.Answer{}, err
 		}
-		if len(j.parts) == 0 {
+		if !j.grouped() {
 			j.attempt = r.ID
 		}
 		if j.investigation != nil {
@@ -238,7 +238,7 @@ func (j *Job) active(ctx context.Context, tx pgx.Tx) error {
 	if j.private != nil {
 		return j.private.active(ctx, tx, j)
 	}
-	query := `SELECT EXISTS(SELECT FROM chat_entries WHERE message_id=$1 AND state='running' AND claimed_at=$2 AND claimed_at>now()-interval '3 minutes')`
+	query := `SELECT EXISTS(SELECT FROM chat_entries WHERE message_id=$1 AND state='running' AND claimed_at=$2 AND coalesce(renewed_at,claimed_at)>now()-interval '3 minutes')`
 	if j.side != "" {
 		query = sideActive
 	}
@@ -256,7 +256,7 @@ func (j *Job) active(ctx context.Context, tx pgx.Tx) error {
 }
 
 func (j *Job) settle(ctx context.Context, tx pgx.Tx, disposition string) error {
-	if j.attempt == "" && len(j.parts) == 0 {
+	if j.attempt == "" && !j.grouped() {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `UPDATE inference_attempts SET disposition=CASE WHEN outcome='unknown' THEN 'uncertain' ELSE $3 END

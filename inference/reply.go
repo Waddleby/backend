@@ -21,15 +21,15 @@ func validText(s string) bool {
 	return utf8.ValidString(s) && !strings.ContainsRune(s, 0) && strings.TrimSpace(s) != ""
 }
 
-func transcript(history []turn.Line) (string, error) {
+func transcript(history []turn.Line, limit int) (string, error) {
 	if len(history) == 0 || len(history) > 33 {
 		return "", errors.New("invalid chat history")
 	}
 	last := history[len(history)-1]
-	if last.Author != "owner" || len(last.Body) > 16<<10 {
+	if last.Author != "owner" || len(last.Body) > limit {
 		return "", errors.New("invalid current message")
 	}
-	remaining := 64 << 10
+	remaining := max(limit, 64<<10)
 	for i, line := range history {
 		remaining -= len(line.Body)
 		if line.Author == "workspace" && i == 0 && len(line.Body) <= 32<<10 && jsontext.Value(line.Body).IsValid() {
@@ -105,11 +105,22 @@ func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, er
 	if f := r.File; f != nil && (r.Private && !picture || r.Connector || r.Research || r.Callback != "" || !picture && r.Role != turn.Pip && r.Role != turn.Robin && r.Role != turn.Kite || len(f.Text) > limit || len(f.JPEG) > 384<<10 || len(f.Name) > 720 || len(f.Text) == 0 && len(f.JPEG) == 0) {
 		return "", errors.New("invalid attachment scope")
 	}
-	return transcript(r.History)
+	size := 16 << 10
+	if r.Team != "" {
+		if !r.Long || r.Role != turn.Kite || len(r.History) != 1 || r.Private || r.Connector || r.Review || r.Monitor || r.File != nil || r.Memory != nil || r.MCP || r.Callback != "" || r.Research != (r.Team == turn.Check) || r.Team != turn.Lead && r.Team != turn.Writer && r.Team != turn.Check {
+			return "", errors.New("invalid research team scope")
+		}
+		// The lead and the writer read every report of the team.
+		size = 96 << 10
+	}
+	if r.Long && (r.Interactive || r.Tools) {
+		return "", errors.New("a conversation has a time limit")
+	}
+	return transcript(r.History, size)
 }
 
 func newSession(r turn.Request, ext Options) *session {
-	s := session{resume: r.Resume,
+	s := session{resume: r.Resume, team: r.Team,
 		asOf: r.AsOf, guidance: ext.Skills, review: r.Review,
 		file: r.File, profiles: ext.Profiles,
 		role: r.Role, difficult: r.Difficult, private: r.Private, preparation: r.Preparation, memory: r.Memory, recall: r.Recall,
@@ -166,7 +177,7 @@ func Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 	if err := ctx.Err(); err != nil {
 		return turn.Answer{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := r.Bound(ctx, 2*time.Minute)
 	defer cancel()
 	s := newSession(r, ext)
 	s.started, s.report, s.visit, s.search = started, r.Report, r.Visit, r.Search
@@ -318,7 +329,10 @@ func (s *session) threadParams(text string) (object, error) {
 	if s.connector {
 		params["developerInstructions"] = params["developerInstructions"].(string) + fulfillmentInstructions
 	}
-	if !fileProcedure {
+	if s.team != "" {
+		params["baseInstructions"] = analysisBase
+		params["developerInstructions"] = map[turn.TeamPart]string{turn.Lead: teamLeadInstructions, turn.Writer: teamWriterInstructions, turn.Check: teamCheckInstructions}[s.team]
+	} else if !fileProcedure {
 		s.configureRole(params)
 	}
 	if s.file != nil {
@@ -474,7 +488,7 @@ func (s *session) runTurn(text string) (string, error) {
 		return "", errors.New("invalid codex answer")
 	}
 	if s.research && strings.TrimSpace(s.answer) != "NO_UPDATE" {
-		if !s.searched || !hasSource(s.answer) {
+		if !s.searched || s.team == "" && !hasSource(s.answer) {
 			return "", errors.New("research requires a completed search and source")
 		}
 	}

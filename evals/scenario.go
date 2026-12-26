@@ -135,6 +135,10 @@ func (c scenario) request() (turn.Request, error) {
 		r.Google = c.Pages["google"] != nil
 	case "review":
 		r.Role, r.Review = turn.Robin, true
+	case "research-lead":
+		r.Role, r.Team, r.Long = turn.Kite, turn.Lead, true
+	case "research-writer":
+		r.Role, r.Team, r.Long, r.Difficult = turn.Kite, turn.Writer, true, true
 	case "critical":
 		r.Role, r.Connector = turn.Kite, true
 	case "route":

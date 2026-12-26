@@ -178,7 +178,7 @@ func (a *assembler) accept(b []byte, emit func(string) error) (response, bool, e
 			a.items = make(map[int]json.RawMessage)
 		}
 		a.size += len(part.Item)
-		if part.Index < 0 || part.Index > 127 || a.items[part.Index] != nil || len(part.Item) == 0 || a.size > 8<<20 {
+		if part.Index < 0 || part.Index > 4095 || a.items[part.Index] != nil || len(part.Item) == 0 || a.size > 32<<20 {
 			return response{}, false, errors.New("unexpected output item")
 		}
 		a.items[part.Index] = part.Item
@@ -221,7 +221,7 @@ func (a *assembler) complete(r response) (response, bool, error) {
 
 func stream(r io.Reader, emit func(string) error) (response, error) {
 	var assembled assembler
-	s := bufio.NewScanner(io.LimitReader(r, 16<<20))
+	s := bufio.NewScanner(io.LimitReader(r, 64<<20))
 	s.Buffer(nil, 4<<20)
 	var data []string
 	for s.Scan() {
@@ -258,7 +258,14 @@ func (a *connection) send(ctx context.Context, p obj, emit func(string) error) (
 	req.Header.Set("Authorization", "Bearer "+a.Token.Access)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
-	res, err := client.Do(req)
+	// The client's own timeout would also end a long stream.
+	sender := client
+	if _, limited := ctx.Deadline(); !limited {
+		untimed := *client
+		untimed.Timeout = 0
+		sender = &untimed
+	}
+	res, err := sender.Do(req)
 	if err != nil {
 		return response{}, errors.New("connection to Responses failed")
 	}

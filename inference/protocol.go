@@ -34,6 +34,7 @@ type turnInfo struct {
 }
 
 type session struct {
+	team                            turn.TeamPart
 	resume                          bool
 	alertRefs                       map[string]bool
 	dayMoves                        map[string][]string

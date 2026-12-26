@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -136,13 +137,15 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 	if !validAttempt(r.ID) {
 		return a, errors.New("invalid attempt identifier")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 130*time.Second)
+	ctx, cancel := r.Bound(ctx, 130*time.Second)
 	defer cancel()
 	if b.results == nil {
 		return a, errors.New("worker result stream is not prepared")
 	}
-	deadline, _ := ctx.Deadline()
-	r.AdmitBefore = min(deadline.UnixMilli(), time.Now().Add(4*time.Second).UnixMilli())
+	r.AdmitBefore = time.Now().Add(4 * time.Second).UnixMilli()
+	if deadline, ok := ctx.Deadline(); ok {
+		r.AdmitBefore = min(deadline.UnixMilli(), r.AdmitBefore)
+	}
 	raw, err := json.Marshal(r)
 	if err != nil {
 		return a, err
@@ -185,6 +188,8 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 	defer tick.Stop()
 	var firstPreview *int64
 	var lookupFailed bool
+	// Tell the agent that someone still waits, and notice when it is gone.
+	heard, told := time.Now(), time.Time{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -264,6 +269,10 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 				}
 				continue
 			}
+			heard = time.Now()
+			if f.Header.Get(aliveHeader) != "" {
+				continue
+			}
 			if f.Header.Get("Waddleby-Search") != "" {
 				var queries []string
 				if r.Research && !r.Monitor && r.Search != nil && len(f.Data) <= 16<<10 && json.Unmarshal(f.Data, &queries) == nil {
@@ -296,6 +305,10 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 				continue
 			}
 		case <-tick.C:
+			if r.Long && time.Since(told) >= aliveEvery {
+				_ = b.nc.Publish(control+r.ID, []byte("alive"))
+				told = time.Now()
+			}
 		}
 		// Completion hints can be lost. Only read the acknowledged JetStream record.
 		lookup, stop := context.WithTimeout(ctx, 2*time.Second)
@@ -305,6 +318,9 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 			// Retry the read only. A successful empty read clears a prior outage.
 			if ctx.Err() == nil {
 				lookupFailed = err != nil
+			}
+			if r.Long && time.Since(heard) > aliveWithin {
+				return a, errLostAgent
 			}
 			continue
 		}
@@ -318,6 +334,18 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 		return a, nil
 	}
 }
+
+// A long request has no deadline. Each side sends a sign of life and gives up
+// only when the other one has been silent for several of them.
+const aliveHeader = "Waddleby-Alive"
+
+// Tests shorten these before they start any request.
+var (
+	aliveEvery  = 20 * time.Second
+	aliveWithin = 2 * time.Minute
+)
+
+var errLostAgent = errors.New("agent stopped responding")
 
 func validAttempt(id string) bool {
 	if len(id) != 32 {
@@ -421,13 +449,17 @@ func (b *Bus) Serve(ctx context.Context, limit int, run Run, ready func()) error
 	}
 }
 
-func steeringHandler(changes chan<- turn.Update, cancel context.CancelFunc) nats.MsgHandler {
+func steeringHandler(changes chan<- turn.Update, cancel context.CancelFunc, alive func()) nats.MsgHandler {
 	// NATS serializes callbacks for this subscription.
 	var seq int64
 	var overflow bool
 	return func(msg *nats.Msg) {
 		if string(msg.Data) == "stop" {
 			cancel()
+			return
+		}
+		if string(msg.Data) == "alive" {
+			alive()
 			return
 		}
 		if overflow {
@@ -449,8 +481,14 @@ func steeringHandler(changes chan<- turn.Update, cancel context.CancelFunc) nats
 }
 
 func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run Run) {
-	ctx, cancel := context.WithTimeout(parent, 125*time.Second)
+	if r.Interactive || r.Tools {
+		r.Long = false
+	}
+	ctx, cancel := r.Bound(parent, 125*time.Second)
 	defer cancel()
+	var heard atomic.Int64
+	alive := func() { heard.Store(time.Now().UnixNano()) }
+	alive()
 	chatRead := (r.Home || r.Google || r.Workers || r.Records || r.Context) && r.Interactive && r.Tools && !r.Research && !r.Connector
 	investigation := r.Connector && r.Stage == turn.Investigate && !r.Tools && !r.Interactive && !r.Research
 	if r.Memory != nil && !r.Research {
@@ -506,7 +544,7 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 		}
 	}
 	changes := make(chan turn.Update, 32)
-	sub, err := b.nc.Subscribe(control+r.ID, steeringHandler(changes, cancel))
+	sub, err := b.nc.Subscribe(control+r.ID, steeringHandler(changes, cancel, alive))
 	if err != nil {
 		b.Metrics.Count("admission", "busy")
 		_ = m.Respond([]byte("busy"))
@@ -520,6 +558,26 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	}
 	if err = m.Respond([]byte("accepted")); err != nil {
 		return
+	}
+	if r.Long {
+		go func() {
+			tick := time.NewTicker(aliveEvery)
+			defer tick.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+				}
+				if time.Since(time.Unix(0, heard.Load())) > aliveWithin {
+					cancel()
+					return
+				}
+				msg := nats.NewMsg(delta + r.ID)
+				msg.Header.Set(aliveHeader, "1")
+				_ = b.nc.PublishMsg(msg)
+			}
+		}()
 	}
 	if r.Interactive {
 		r.Report = func(p turn.Phase) { b.progress(delta+r.ID, p) }

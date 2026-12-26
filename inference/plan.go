@@ -106,7 +106,7 @@ func (p *PlanSession) Validate(text string) error {
 	if len(text) > 32<<10 || !validText(text) {
 		return errors.New("invalid answer")
 	}
-	if p.s.research && strings.TrimSpace(text) != "NO_UPDATE" && (!p.s.searched || !hasSource(text)) {
+	if p.s.research && strings.TrimSpace(text) != "NO_UPDATE" && (!p.s.searched || p.s.team == "" && !hasSource(text)) {
 		return errors.New("research requires search and a source")
 	}
 	return nil

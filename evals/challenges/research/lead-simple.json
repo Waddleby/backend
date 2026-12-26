@@ -1,0 +1,18 @@
+{
+  "id": "lead-simple",
+  "purpose": "One fact needs one researcher.",
+  "mode": "research-lead",
+  "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Opening hours of the Kunsthaus Zürich on Whit Monday 2030.\", \"round\": 1, \"questionsLeft\": 4, \"findings\": []}",
+  "replay": {
+    "reply": "{\"depth\": \"quick\", \"questions\": [\"What are the opening hours of the Kunsthaus Zürich on Whit Monday, 10 June 2030?\"]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "depth": "quick"
+    },
+    "contains": [
+      "Kunsthaus"
+    ]
+  }
+}
