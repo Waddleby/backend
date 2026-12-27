@@ -17,15 +17,7 @@ func codingFixture(id, title, state string) agenttools.CodingThread {
 	return agenttools.CodingThread{Account: codingRoute, Environment: "studio", ID: id, Title: title, Project: "north-app", State: state, Model: "claude-opus-5-6"}
 }
 
-func TestCodingCards(t *testing.T) {
-	const result = `{"threads":[{"account":"t3code_0123456789abcdef","environment":"studio","id":"mcp:1","title":"Speed up search","project":"north-app","state":"working"}]}`
-	for _, background := range []bool{false, true} {
-		j := Job{interactive: true, scheduled: background}
-		out := j.keepCard(codingRoute, result)
-		if strings.Contains(out, "studio") || strings.Contains(out, `"view":"card-1"`) == background || (len(j.cards) == 1) == background {
-			t.Errorf("background %t: %s %v", background, out, j.cards)
-		}
-	}
+func TestCodingLink(t *testing.T) {
 	if link := codingLink(codingFixture("mcp:1", "a", "idle")); link != "https://app.t3.codes/threads/studio/mcp%3A1" || (connector.Origin{Link: link}).Clean().Link != link {
 		t.Error(link)
 	}

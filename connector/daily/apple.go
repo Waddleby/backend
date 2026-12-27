@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/applekey"
+	"waddleby.local/waddleby/widget"
 )
 
 // Apple answers weather and map questions with the operator's developer key.
@@ -132,7 +132,7 @@ func (a *Apple) where(ctx context.Context, p pointPair) (name, country string) {
 	return page.Results[0].Address.Locality, page.Results[0].Country
 }
 
-func (a *Apple) forecast(ctx context.Context, p pointPair, from time.Time, country string) (*agenttools.Forecast, error) {
+func (a *Apple) forecast(ctx context.Context, p pointPair, from time.Time, country string) (*widget.Forecast, error) {
 	signed, err := a.weatherToken(time.Now())
 	if err != nil {
 		return nil, ErrUnavailable
@@ -181,10 +181,10 @@ func (a *Apple) forecast(ctx context.Context, p pointPair, from time.Time, count
 		return nil, err
 	}
 	zone := from.Location()
-	read := func(h hour, at time.Time) agenttools.Weather {
-		return agenttools.Weather{At: at.In(zone).Format(time.RFC3339), Celsius: round(*h.Temp), Sky: appleSky(h.Code), Rain: percent(h.Rain), Wind: round(max(h.Wind, h.Gust)), Night: h.Bright != nil && !*h.Bright}
+	read := func(h hour, at time.Time) widget.Weather {
+		return widget.Weather{At: at.In(zone).Format(time.RFC3339), Celsius: round(*h.Temp), Sky: appleSky(h.Code), Rain: percent(h.Rain), Wind: round(max(h.Wind, h.Gust)), Night: h.Bright != nil && !*h.Bright}
 	}
-	f := &agenttools.Forecast{Latitude: p.lat, Longitude: p.lon, Zone: zone.String(), Provider: "apple"}
+	f := &widget.Forecast{Latitude: p.lat, Longitude: p.lon, Zone: zone.String(), Provider: "apple"}
 	if n := page.Now; n != nil && n.Temp != nil {
 		now := read(*n, n.At)
 		f.Now = &now
@@ -196,7 +196,7 @@ func (a *Apple) forecast(ctx context.Context, p pointPair, from time.Time, count
 	}
 	for _, d := range page.Daily.Days {
 		if len(f.Days) < 10 {
-			f.Days = append(f.Days, agenttools.WeatherDay{Date: d.Start.In(zone).Format(time.DateOnly), Low: round(d.Low), High: round(d.High), Sky: appleSky(d.Code), Rain: percent(d.Rain)})
+			f.Days = append(f.Days, widget.WeatherDay{Date: d.Start.In(zone).Format(time.DateOnly), Low: round(d.Low), High: round(d.High), Sky: appleSky(d.Code), Rain: percent(d.Rain)})
 		}
 	}
 	for _, w := range page.Alerts.Alerts {
@@ -208,7 +208,7 @@ func (a *Apple) forecast(ctx context.Context, p pointPair, from time.Time, count
 		if until.IsZero() {
 			until = w.Until
 		}
-		f.Alerts = append(f.Alerts, agenttools.WeatherAlert{Title: w.Title, Until: until.In(zone).Format(time.RFC3339), Link: w.Link})
+		f.Alerts = append(f.Alerts, widget.WeatherAlert{Title: w.Title, Until: until.In(zone).Format(time.RFC3339), Link: w.Link})
 	}
 	if len(f.Hours) == 0 {
 		return nil, ErrUnavailable
@@ -216,8 +216,8 @@ func (a *Apple) forecast(ctx context.Context, p pointPair, from time.Time, count
 	return f, nil
 }
 
-func (a *Apple) route(ctx context.Context, from, to pointPair, mode string) (*agenttools.Route, error) {
-	out := &agenttools.Route{Mode: mode, Provider: "apple"}
+func (a *Apple) route(ctx context.Context, from, to pointPair, mode string) (*widget.Route, error) {
+	out := &widget.Route{Mode: mode, Provider: "apple"}
 	if mode == "transit" {
 		var page struct {
 			ETAs []struct {

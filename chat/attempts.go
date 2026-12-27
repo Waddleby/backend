@@ -183,7 +183,8 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 				}
 				scope := turn.Scope{ReadOnly: j.side != "", Scheduled: j.scheduled, Topic: j.topic, Origin: j.id, Resume: j.resume, Depth: j.returnDepth}
 				if j.workflow != nil {
-					return j.workflow.invoke(ctx, s.Gateway, scope, q)
+					read, err := j.workflow.invoke(ctx, s.Gateway, scope, q)
+					return read.Text, err
 				}
 				if j.check != nil {
 					scope.Routes = j.check.Routes
@@ -196,7 +197,8 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 						return "", ErrWorkInvalid
 					}
 				}
-				result, err := s.Gateway(ctx, scope, q)
+				read, err := s.Gateway(ctx, scope, q)
+				result := read.Text
 				if j.check != nil && err == nil && q.Action == "call_mcp_tool" {
 					j.check.observe(q.Tool, result)
 				}
@@ -204,7 +206,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 					return s.accountCatalog(ctx, j, result)
 				}
 				if err == nil && q.Action == "call_mcp_tool" {
-					result = j.keepCard(q.Account, result)
+					result += j.holdViews(read.Views)
 				}
 				return result, err
 			}

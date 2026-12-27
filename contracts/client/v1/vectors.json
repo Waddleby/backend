@@ -1,20 +1,26 @@
 [
-  {"name":"coding thread card","schema":"responses.Panel","valid":true,"value":{"kind":"thread","title":"Speed up booking search","rows":[{"label":"T3 Code","detail":"Has a question for you"}],"thread":{"account":"t3code_0123456789abcdef","environment":"studio","id":"mcp:1","title":"Speed up booking search","project":"north-app","state":"question","model":"claude-opus-5-6","since":"2031-05-03T10:00:00Z","pullRequest":{"number":214,"state":"open","url":"https://github.com/north/north-app/pull/214"}}}},
-  {"name":"thread card without a thread","schema":"responses.Panel","valid":false,"value":{"kind":"thread","title":"Speed up booking search","rows":[{"label":"T3 Code","detail":"Working"}]}},
+  {"name":"agenda","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"list","style":"agenda","items":[{"title":"Site visit","detail":"Pier 1","start":"2031-05-03T14:00:00+02:00","end":"2031-05-03T15:30:00+02:00","badge":{"text":"Overlaps","tone":"warning"},"link":{"kind":"web","url":"https://calendar.google.com/a","own":true}},{"title":"Holiday","date":"2031-05-03","endDate":"2031-05-04"}],"omitted":3}],"zone":"Europe/Zurich","source":{"name":"Google Calendar","account":"Studio","checkedAt":"2031-05-03T10:39:00+02:00"},"text":["14:00 to 15:30 Site visit"]}},
+  {"name":"widget with a command","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"command":"delete"}},
+  {"name":"widget without a summary","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","blocks":[]}},
+  {"name":"widget with an insecure link","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"links":[{"kind":"web","label":"Open","url":"http://calendar.example/"}]}},
+  {"name":"coding thread","schema":"responses.Widget","valid":true,"value":{"key":"t3code_0123456789abcdef/mcp:1","symbol":"terminal","title":"Speed up booking search","summary":"Speed up booking search: Working","blocks":[{"type":"text","text":"Added an index."}],"detail":"north-app · Claude Opus 5.6","status":{"text":"Working","tone":"info","since":"2031-05-03T10:00:00Z"},"links":[{"kind":"t3code","label":"Open","environment":"studio","thread":"mcp:1"},{"kind":"web","label":"PR #214 · Open","url":"https://github.com/a/214","own":true}]}},
+  {"name":"thread link without an address","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"links":[{"kind":"t3code","label":"Open"}]}},
+  {"name":"route","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"route","title":"Home to Lake Hotel","summary":"2 events","blocks":[{"type":"map","route":{"mode":"walking","provider":"apple","meters":1640,"seconds":1240,"from":{"name":"Home","latitude":47.05,"longitude":8.3},"to":{"name":"Lake Hotel","latitude":47.056,"longitude":8.318},"path":[[47.05,8.3],[47.056,8.318]]}}],"lead":{"kind":"duration","seconds":1240},"links":[{"kind":"maps","label":"Open in Maps","from":{"name":"Home","latitude":47.05,"longitude":8.3},"to":{"name":"Lake Hotel","latitude":47.056,"longitude":8.318},"mode":"walking"}]}},
+  {"name":"map without places","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"map"}]}},
+  {"name":"place outside the world","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"map","places":[{"name":"Nowhere","latitude":91,"longitude":0}]}]}},
+  {"name":"budget","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"chart","title":"Trip","summary":"2 events","blocks":[{"type":"chart","style":"bars","bars":[{"label":"Lunch","detail":"For six","value":{"kind":"money","amount":"0.1","currency":"CHF"}},{"label":"Ferry","value":{"kind":"money","amount":"0.2","currency":"CHF"}}]}],"lead":{"kind":"money","amount":"0.3","currency":"CHF"}}},
+  {"name":"money with a comma","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"lead":{"kind":"money","amount":"12,50","currency":"CHF"}}},
+  {"name":"value of a newer server","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"lead":{"kind":"rating","number":4}}},
+  {"name":"readings with a gap","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"thermometer","title":"Today","summary":"2 events","blocks":[{"type":"chart","style":"line","unit":"°C","digits":1,"points":[{"at":"2031-05-03T08:00:00+02:00","value":20.5,"low":20,"high":21},{"at":"2031-05-03T09:00:00+02:00"},{"at":"2031-05-03T10:00:00+02:00","value":21.4}]}],"zone":"Europe/Zurich"}},
+  {"name":"open and closed","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"door","title":"Today","summary":"2 events","blocks":[{"type":"chart","style":"spans","from":"2031-05-03T06:00:00+02:00","to":"2031-05-03T10:00:00+02:00","rest":"Closed","spans":[{"from":"2031-05-03T07:10:00+02:00","to":"2031-05-03T07:35:00+02:00","label":"Open","tone":"warning"}]}],"zone":"Europe/Zurich"}},
+  {"name":"forecast","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"weather","title":"Weather in Lucerne","summary":"2 events","blocks":[{"type":"forecast","place":"Lucerne","latitude":47.05,"longitude":8.31,"zone":"Europe/Zurich","provider":"apple","now":{"at":"2031-05-03T10:30:00+02:00","celsius":7.6,"sky":"cloudy","rainPercent":20,"windKmh":18},"days":[{"date":"2031-05-03","low":4,"high":12,"sky":"rain","rainPercent":80}]}]}},
+  {"name":"trips","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"train","title":"Lucerne to Bern","summary":"2 events","blocks":[{"type":"trips","from":"Lucerne","to":"Bern","zone":"Europe/Zurich","provider":"transport.opendata.ch","trips":[{"departure":"2031-05-03T14:00:00+02:00","arrival":"2031-05-03T15:00:00+02:00","line":"IC 61","platform":"7","transfers":0,"delayMinutes":4}]}]}},
+  {"name":"trips without a train","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"trips","from":"A","to":"B","zone":"UTC","provider":"x","trips":[]}]}},
   {"name":"coding question","schema":"responses.Presentation","valid":true,"value":{"kind":"coding_question","version":1,"thread":{"account":"t3code_0123456789abcdef","environment":"studio","id":"mcp:1","title":"Speed up booking search","project":"north-app","state":"question","model":"claude-opus-5-6","since":"2031-05-03T10:00:00Z","pullRequest":{"number":214,"state":"open","url":"https://github.com/north/north-app/pull/214"}},"questions":[{"prompt":"Which build should the two test runs use?","options":[{"label":"Atlas","detail":"The current release branch."},{"label":"Birch"}]}]}},
   {"name":"coding approval","schema":"responses.Presentation","valid":true,"value":{"kind":"coding_question","version":1,"outcome":"resolved"}},
   {"name":"list coding projects","schema":"requests.CodingEdit","valid":true,"value":{"action":"list","id":"t3code_0123456789abcdef"}},
   {"name":"share coding projects","schema":"requests.CodingEdit","valid":true,"value":{"action":"save","id":"t3code_0123456789abcdef","rev":"","projects":["mcp:p1"]}},
   {"name":"coding projects need a revision","schema":"requests.CodingEdit","valid":false,"value":{"action":"save","id":"t3code_0123456789abcdef","projects":[]}},
-  {"name":"weather card","schema":"responses.Panel","valid":true,"value":{"kind":"weather","title":"Weather in Lucerne","rows":[{"label":"2031-05-03","detail":"4–12 °C, rain 80%"}],"weather":{"place":"Lucerne","latitude":47.05,"longitude":8.31,"zone":"Europe/Zurich","provider":"apple","now":{"at":"2031-05-03T10:30:00+02:00","celsius":7.6,"sky":"cloudy","rainPercent":20,"windKmh":18},"days":[{"date":"2031-05-03","low":4,"high":12,"sky":"rain","rainPercent":80}],"alerts":[{"title":"Strong wind","link":"https://weatherkit.apple.com/alertDetails/example"}]}}},
-  {"name":"journeys card","schema":"responses.Panel","valid":true,"value":{"kind":"journeys","title":"Lucerne to Bern","rows":[{"label":"14:00","detail":"arrives 15:00, IC 61"}],"journeys":{"from":"Lucerne","to":"Bern","zone":"Europe/Zurich","provider":"transport.opendata.ch","trips":[{"departure":"2031-05-03T14:00:00+02:00","arrival":"2031-05-03T15:00:00+02:00","line":"IC 61","platform":"7","transfers":0,"delayMinutes":4}]}}},
-  {"name":"offers with unknown delivery","schema":"responses.Panel","valid":true,"value":{"kind":"results","title":"55-inch television","rows":[{"label":"Shop","detail":"CHF 649"}],"results":{"style":"offers","checked":"2031-05-03T09:00:00Z","picture":{"id":"f1","topicId":"t1","name":"tv.jpg","kind":"image","size":20480,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","rev":1,"thumbnailSize":9000},"items":[{"name":"Shop","link":"https://shop.example/tv","currency":"CHF","price":"649"}]}}},
-  {"name":"result that is not a secure link","schema":"responses.Panel","valid":false,"value":{"kind":"results","title":"55-inch television","rows":[{"label":"Shop","detail":"CHF 649"}],"results":{"style":"offers","checked":"2031-05-03T09:00:00Z","items":[{"name":"Shop","link":"http://shop.example/tv"}]}}},
-  {"name":"pictures card","schema":"responses.Panel","valid":true,"value":{"kind":"pictures","title":"Fiat 500","rows":[{"label":"Fiat 500"}],"pictures":{"items":[{"file":{"id":"f1","topicId":"t1","name":"tv.jpg","kind":"image","size":20480,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","rev":1,"thumbnailSize":9000},"caption":"Fiat 500","link":"https://cars.example/500"}]}}},
-  {"name":"pictures card without pictures","schema":"responses.Panel","valid":false,"value":{"kind":"pictures","title":"Fiat 500","rows":[{"label":"Fiat 500"}],"pictures":{"items":[]}}},
-  {"name":"browser card","schema":"responses.Panel","valid":true,"value":{"kind":"browser","title":"Reserve a table","rows":[{"label":"Choosing a time"}],"browser":{"id":"11111111-1111-4111-8111-111111111111","state":"working","step":"Choosing a time","link":"https://lago.example/reserve","updated":"2031-05-03T09:00:00Z"}}},
-  {"name":"weather card without a forecast","schema":"responses.Panel","valid":false,"value":{"kind":"weather","title":"Weather in Lucerne","rows":[{"label":"2031-05-03","detail":"4–12 °C"}]}},
-  {"name":"route card","schema":"responses.Panel","valid":true,"value":{"kind":"route","title":"Route to Lake Hotel","rows":[{"label":"Home to Lake Hotel","detail":"1.6 km"}],"route":{"mode":"walking","provider":"apple","meters":1640,"seconds":1240,"from":{"name":"Home","latitude":47.05,"longitude":8.3},"to":{"name":"Lake Hotel","latitude":47.056,"longitude":8.318},"path":[[47.05,8.3],[47.056,8.318]]}}},
   {"name":"request travel profiles","schema":"requests.TravelRequest","valid":true,"value":{"action":"profiles"}},
   {"name":"watch requires a trip","schema":"requests.TravelRequest","valid":false,"value":{"action":"watch","account":"example","revision":"a"}},
   {"name":"ticket import needs revision","schema":"requests.TravelRequest","valid":false,"value":{"action":"import","account":"example","text":"Example"}},
@@ -1637,100 +1643,6 @@
       "action": "cancel_reviews",
       "target": "0000006f-1111-4111-8111-00000000006f",
       "mode": "codex"
-    },
-    "valid": false
-  },
-  {
-    "name": "display comparison",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "comparison",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here"
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "display timeline",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "timeline",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here"
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "display map",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "map",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here",
-          "latitude": 47.37,
-          "longitude": 8.54
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "display budget",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "budget",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here",
-          "value": 200
-        }
-      ],
-      "unit": "CHF"
-    },
-    "valid": true
-  },
-  {
-    "name": "display chart",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "chart",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here",
-          "value": 200
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "missing coordinates",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "map",
-      "title": "Places",
-      "rows": [
-        {
-          "label": "London"
-        }
-      ]
     },
     "valid": false
   },

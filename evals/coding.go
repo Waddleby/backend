@@ -36,5 +36,5 @@ func (f fictionalCoding) invoke(q turn.ToolQuery) (string, error) {
 	if q.Action != "call_mcp_tool" || json.Unmarshal([]byte(q.Arguments), &args) != nil || len(f[q.Tool]) == 0 {
 		return "", turn.GatewayFailure("arguments")
 	}
-	return string(f[q.Tool]), nil
+	return named(f[q.Tool])
 }

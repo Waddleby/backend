@@ -119,11 +119,11 @@ func TestGatewayBus(t *testing.T) {
 	ready := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		done <- gateway.ServeGateway(ctx, func(_ context.Context, scope turn.Scope, query turn.ToolQuery) (string, error) {
+		done <- gateway.ServeGateway(ctx, func(_ context.Context, scope turn.Scope, query turn.ToolQuery) (turn.ToolResult, error) {
 			if !scope.Scheduled || query.Action != "list_mcp_tools" {
-				return "", turn.GatewayFailure("denied")
+				return turn.ToolResult{}, turn.GatewayFailure("denied")
 			}
-			return "[]", nil
+			return turn.ToolResult{Text: "[]"}, nil
 		}, func() { close(ready) })
 	}()
 	select {
@@ -135,7 +135,7 @@ func TestGatewayBus(t *testing.T) {
 	}
 	worker := open("worker")
 	out, err := worker.Gateway(ctx, turn.Scope{Scheduled: true}, turn.ToolQuery{Action: "list_mcp_tools"})
-	if err != nil || out != "[]" {
+	if err != nil || out.Text != "[]" {
 		t.Fatal("scoped gateway failed", err)
 	}
 	// Losing a client mid-request must cancel the corresponding handler.

@@ -36,7 +36,7 @@ func TestDependencyBoundary(t *testing.T) {
 					graph[name] = fields[2:]
 				}
 			}
-			isolated := []string{"integration", "evals", "inference", "turn", "agenttools", "contracts"}
+			isolated := []string{"integration", "evals", "inference", "turn", "agenttools", "widget", "contracts"}
 			for _, name := range isolated {
 				deps, ok := graph[name]
 				if !ok {

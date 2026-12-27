@@ -207,17 +207,18 @@ With `answerCorrections`, include the answered feedback request ID as `correctio
 
 A message can include `loginCode` with a `code` and `expiresAt`. Show it with a way to copy it, and hide it at that time. The server deletes it then, so later reads omit it. Keep it out of caches, drafts, quotes, logs and notifications. The message body never contains the code and stays useful without it.
 
-### Native data views
+### Widgets
 
-Render the message body even if a panel is unsupported. Optional `panel` data is informational. It contains a title, kind, optional unit and one to twelve ordered rows. Use the paired schema for value and coordinate limits. The kinds `weather`, `route` and `journeys` carry a provider's answer beside the rows, and `map` lists places. The kinds `results`, `pictures` and `browser` are defined for clients to draw. No server fills them yet. No row can carry a command or a confirmation. Local expansion, chart selection and map display are transient. The original message and panel sync together.
+A message can have one `widget`. It is display data and carries no command or permission. Always show the words of the message as well.
 
-| Feature | Native behavior |
-| --- | --- |
-| `comparison`, `timeline` | Expand and collapse ordered labels and details. |
-| `budget`, `chart` | Render numeric rows. Budget values share a currency and sum to a display total. Use the project budget for authoritative costs. |
-| `map` | Show location labels first. Open the native map only on request. Coordinates are supplied data. |
-| `date` | A text question with `presentation.input=date`. Offer a calendar, use a local Gregorian YYYY-MM-DD value and submit explicitly. |
-| `checklist` | A multiple-choice question with `presentation.input=checklist`. Submit the offered IDs in display order. |
+- **Blocks.** Draw each type of block once and put them below the title. Skip an unknown type. If none is left, show title, status, `summary` and links. `forecast` and `trips` draw the whole card.
+- **Values and times** are data. Format them for the device, show times in `zone`, and decide what is "now", "today" or past when the owner looks.
+- **Links** name a target. Show the host of a web address unless `own` is set.
+- **`source`** is missing on a view the assistant wrote itself.
+- **In a call** replace an older widget that has the same `key`. Minimized, show `summary`. Give `text` to the voice.
+- **`workspace.widgets`** has the newest state of cards that can change. Prefer it to the widget of a message with the same `key`.
+
+For a date or a checklist, `presentation.input` of a question is `date` or `checklist`. Offer a calendar for a date and submit it as a local Gregorian YYYY-MM-DD.
 
 ### Private reviews and decisions
 

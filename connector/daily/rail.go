@@ -11,7 +11,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/widget"
 )
 
 var swiss, _ = time.LoadLocation("Europe/Zurich")
@@ -194,41 +194,20 @@ func rail(ctx context.Context, r Request) (Result, error) {
 	return out, nil
 }
 
-// journeysCard lists the connections by departure. The rows describe them to a
-// client that cannot draw the card.
-func journeysCard(provider string, trips []Trip) *agenttools.Panel {
+// journeysCard lists the connections by departure.
+func journeysCard(provider string, trips []Trip) *widget.Widget {
 	if len(trips) == 0 {
 		return nil
 	}
-	from, to := trips[0].Origin, trips[0].Destination
-	list := &agenttools.Journeys{From: from, To: to, Zone: swiss.String(), Provider: provider}
-	card := &agenttools.Panel{Kind: "journeys", Title: from + " to " + to, Journeys: list}
+	list := widget.Trips{From: trips[0].Origin, To: trips[0].Destination, Zone: swiss.String(), Provider: provider}
 	for _, t := range trips {
-		departure, e := time.Parse(time.RFC3339, t.Departure)
-		arrival, f := time.Parse(time.RFC3339, t.Arrival)
-		if e != nil || f != nil {
-			continue
-		}
-		j := agenttools.Journey{Departure: t.Departure, Arrival: t.Arrival, Expected: t.Expected, Platform: t.Platform, Board: t.Board, BoardAt: t.BoardAt, Line: t.Train, Transfers: t.Transfers, Cancelled: t.Cancelled, Warning: t.Warning}
+		j := widget.Trip{Departure: t.Departure, Arrival: t.Arrival, Expected: t.Expected, Platform: t.Platform, Board: t.Board, BoardAt: t.BoardAt, Line: t.Train, Transfers: t.Transfers, Cancelled: t.Cancelled, Warning: t.Warning}
 		if t.Delay != nil {
 			j.Delay = *t.Delay
 		}
 		list.Trips = append(list.Trips, j)
-		detail := "arrives " + arrival.In(swiss).Format("15:04")
-		if t.Train != "" {
-			detail += ", " + t.Train
-		}
-		if t.Cancelled {
-			detail += ", cancelled"
-		} else if j.Delay > 0 {
-			detail += fmt.Sprintf(", %d min late", j.Delay)
-		}
-		card.Rows = append(card.Rows, agenttools.PanelRow{Label: departure.In(swiss).Format("15:04"), Detail: detail})
 	}
-	if len(card.Rows) == 0 {
-		return nil
-	}
-	return card
+	return widget.ForTrips(list)
 }
 
 func (out *Result) monitor(r Request, dep time.Time) {

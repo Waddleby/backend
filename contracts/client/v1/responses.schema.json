@@ -1451,66 +1451,68 @@
     },
     "Sky": {"type":"string","description":"clear, partly_cloudy, cloudy, fog, drizzle, rain, sleet, snow, thunderstorm or wind. Show an unknown one as cloudy."},
     "WeatherPoint": {"type":"object","required":["at","celsius","sky","rainPercent","windKmh"],"properties":{"at":{"type":"string","format":"date-time"},"celsius":{"type":"number"},"sky":{"$ref":"#/$defs/Sky"},"rainPercent":{"type":"integer","minimum":0,"maximum":100},"windKmh":{"type":"number"},"night":{"type":"boolean"}}},
-    "Forecast": {"type":"object","required":["place","latitude","longitude","zone","provider"],"description":"Filled from the provider. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.","properties":{
+    "MapAccess": {"type":"object","additionalProperties":false,"required":["token","expires"],"description":"Lets a browser on this server's web address load Apple's map.","properties":{"token":{"type":"string"},"expires":{"type":"string","format":"date-time"}}},
+    "WidgetTone": {"type":"string","description":"info: the assistant works on it. attention: the owner's move. warning: changed or late. good. bad. Show an unknown one as neutral. The words always say it too."},
+    "WidgetValue": {"type":"object","required":["kind"],"description":"Format it for the device. Leave out an unknown kind.","properties":{
+      "kind":{"type":"string","description":"time, date, duration, distance, money, number or text"},
+      "at":{"type":"string","format":"date-time"},"date":{"type":"string","format":"date"},"seconds":{"type":"integer","minimum":0},"meters":{"type":"integer","minimum":0},
+      "amount":{"type":"string","pattern":"^-?[0-9]{1,15}(\\.[0-9]{1,6})?$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+      "number":{"type":"number","minimum":-1e12,"maximum":1e12},"unit":{"type":"string","maxLength":12},"digits":{"type":"integer","minimum":0,"maximum":6},"text":{"type":"string","maxLength":60}},
+      "allOf":[
+        {"if":{"properties":{"kind":{"const":"time"}}},"then":{"required":["at"]}},{"if":{"properties":{"kind":{"const":"date"}}},"then":{"required":["date"]}},
+        {"if":{"properties":{"kind":{"const":"money"}}},"then":{"required":["amount","currency"]}},{"if":{"properties":{"kind":{"const":"number"}}},"then":{"required":["number"]}},
+        {"if":{"properties":{"kind":{"const":"text"}}},"then":{"required":["text"]}}]},
+    "WidgetBadge": {"type":"object","required":["text"],"properties":{"text":{"type":"string","minLength":1,"maxLength":60},"tone":{"$ref":"#/$defs/WidgetTone"}}},
+    "WidgetStatus": {"type":"object","required":["text"],"description":"Add how long it lasts since then, or how long it took until then.","properties":{"text":{"type":"string","minLength":1,"maxLength":60},"tone":{"$ref":"#/$defs/WidgetTone"},"since":{"type":"string","format":"date-time"},"until":{"type":"string","format":"date-time"}}},
+    "WidgetPoint": {"type":"object","required":["name","latitude","longitude"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180}}},
+    "WidgetLink": {"type":"object","required":["kind"],"description":"A target. Build the address from it. Ignore an unknown kind.","properties":{
+      "kind":{"type":"string","description":"web, maps, t3code or waddleby"},"label":{"type":"string","maxLength":60,"description":"For t3code the verb, such as Answer. The client adds where."},
+      "url":{"type":"string","format":"uri","pattern":"^https://","maxLength":2000},"own":{"type":"boolean","description":"An address of the service itself. Show the host of any other."},
+      "from":{"$ref":"#/$defs/WidgetPoint"},"to":{"$ref":"#/$defs/WidgetPoint"},"mode":{"type":"string"},
+      "environment":{"type":"string"},"thread":{"type":"string"},"topicId":{"type":"string"},"documentId":{"type":"string"}},
+      "allOf":[{"if":{"properties":{"kind":{"const":"web"}}},"then":{"required":["url"]}},{"if":{"properties":{"kind":{"const":"maps"}}},"then":{"required":["to"]}},{"if":{"properties":{"kind":{"const":"t3code"}}},"then":{"required":["environment","thread"]}}]},
+    "WidgetItem": {"type":"object","required":["title"],"properties":{
+      "title":{"type":"string","minLength":1,"maxLength":200},"detail":{"type":"string","maxLength":240},
+      "start":{"type":"string","format":"date-time"},"end":{"type":"string","format":"date-time"},
+      "date":{"type":"string","format":"date","description":"For the whole day."},"endDate":{"type":"string","format":"date","description":"The day after the last one."},
+      "value":{"$ref":"#/$defs/WidgetValue"},"badge":{"$ref":"#/$defs/WidgetBadge"},"link":{"$ref":"#/$defs/WidgetLink"}}},
+    "WidgetText": {"type":"object","required":["type","text"],"properties":{"type":{"const":"text"},"text":{"type":"string","minLength":1,"maxLength":1000}}},
+    "WidgetFacts": {"type":"object","required":["type","items"],"properties":{"type":{"const":"facts"},"items":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["label","text"],"properties":{"label":{"type":"string","minLength":1,"maxLength":80},"text":{"type":"string","minLength":1,"maxLength":500}}}}}},
+    "WidgetList": {"type":"object","required":["type","items"],"properties":{"type":{"const":"list"},"style":{"type":"string","description":"agenda, numbered or missing. The numbers belong to the pins of a map."},"items":{"type":"array","minItems":1,"maxItems":12,"items":{"$ref":"#/$defs/WidgetItem"}},"omitted":{"type":"integer","minimum":1,"description":"Rows that were not sent."}}},
+    "WidgetChart": {"type":"object","required":["type","style"],"properties":{"type":{"const":"chart"},"style":{"type":"string","description":"bars, line or spans"},
+      "bars":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["label","value"],"properties":{"label":{"type":"string","minLength":1,"maxLength":80},"detail":{"type":"string","maxLength":240},"value":{"$ref":"#/$defs/WidgetValue"}}}},
+      "points":{"type":"array","minItems":2,"maxItems":120,"description":"In order of time. A point without a value is a gap.","items":{"type":"object","required":["at"],"properties":{"at":{"type":"string","format":"date-time"},"value":{"type":"number"},"low":{"type":"number"},"high":{"type":"number"}}}},
+      "unit":{"type":"string","maxLength":12},"digits":{"type":"integer","minimum":0,"maximum":6},
+      "from":{"type":"string","format":"date-time"},"to":{"type":"string","format":"date-time"},"rest":{"type":"string","maxLength":40,"description":"The state between the spans."},
+      "spans":{"type":"array","maxItems":120,"items":{"type":"object","required":["from","to","label"],"properties":{"from":{"type":"string","format":"date-time"},"to":{"type":"string","format":"date-time"},"label":{"type":"string","minLength":1,"maxLength":40},"tone":{"$ref":"#/$defs/WidgetTone"}}}}},
+      "allOf":[{"if":{"properties":{"style":{"const":"bars"}}},"then":{"required":["bars"]}},{"if":{"properties":{"style":{"const":"line"}}},"then":{"required":["points"]}},{"if":{"properties":{"style":{"const":"spans"}}},"then":{"required":["from","to","rest"]}}]},
+    "WidgetRoute": {"type":"object","required":["mode","from","to","meters","seconds","provider"],"properties":{
+      "mode":{"type":"string","description":"walking, cycling, driving or transit"},"from":{"$ref":"#/$defs/WidgetPoint"},"to":{"$ref":"#/$defs/WidgetPoint"},
+      "meters":{"type":"integer","minimum":0},"seconds":{"type":"integer","minimum":0},"provider":{"type":"string"},
+      "path":{"type":"array","maxItems":400,"description":"Latitude and longitude along the way. Missing for transit.","items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}},
+    "WidgetMap": {"type":"object","required":["type"],"description":"Places or one route.","properties":{"type":{"const":"map"},"places":{"type":"array","minItems":1,"maxItems":12,"items":{"$ref":"#/$defs/WidgetPoint"}},"route":{"$ref":"#/$defs/WidgetRoute"}},"oneOf":[{"required":["places"]},{"required":["route"]}]},
+    "WidgetForecast": {"type":"object","required":["type","place","latitude","longitude","zone","provider"],"description":"It draws the whole card. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.","properties":{"type":{"const":"forecast"},
       "place":{"type":"string"},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180},
       "zone":{"type":"string","description":"Show all times in this zone."},"provider":{"type":"string","description":"apple or open-meteo"},
       "now":{"$ref":"#/$defs/WeatherPoint"},"hours":{"type":"array","maxItems":24,"items":{"$ref":"#/$defs/WeatherPoint"}},
       "days":{"type":"array","maxItems":10,"items":{"type":"object","required":["date","low","high","sky","rainPercent"],"properties":{"date":{"type":"string","format":"date"},"low":{"type":"number"},"high":{"type":"number"},"sky":{"$ref":"#/$defs/Sky"},"rainPercent":{"type":"integer","minimum":0,"maximum":100}}}},
       "alerts":{"type":"array","maxItems":4,"items":{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"until":{"type":"string","format":"date-time"},"link":{"type":"string","format":"uri"}}}}}},
-    "RoutePoint": {"type":"object","required":["name","latitude","longitude"],"properties":{"name":{"type":"string"},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180}}},
-    "Route": {"type":"object","required":["mode","from","to","meters","seconds","provider"],"properties":{
-      "mode":{"type":"string","description":"walking, cycling, driving or transit"},"from":{"$ref":"#/$defs/RoutePoint"},"to":{"$ref":"#/$defs/RoutePoint"},
-      "meters":{"type":"integer","minimum":0},"seconds":{"type":"integer","minimum":0},"provider":{"type":"string"},
-      "path":{"type":"array","maxItems":400,"description":"Latitude and longitude along the way. Missing for transit.","items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}},
-    "Journeys": {"type":"object","required":["from","to","zone","provider","trips"],"description":"The next connections between two stops, filled from the timetable.","properties":{
+    "WidgetTrips": {"type":"object","required":["type","from","to","zone","provider","trips"],"description":"The next connections between two stops. It draws the whole card.","properties":{"type":{"const":"trips"},
       "from":{"type":"string"},"to":{"type":"string"},"zone":{"type":"string","description":"Show all times in this zone."},"provider":{"type":"string","description":"The timetable to credit."},
       "trips":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["departure","arrival","transfers"],"properties":{
         "departure":{"type":"string","format":"date-time"},"arrival":{"type":"string","format":"date-time"},"expected":{"type":"string","format":"date-time","description":"The arrival with current delays."},
         "platform":{"type":"string"},"board":{"type":"string","description":"The stop where the first ride starts, if there is a way to walk first."},"boardAt":{"type":"string","format":"date-time"},"line":{"type":"string","description":"The trains in order, separated by an arrow."},"transfers":{"type":"integer","minimum":0},
         "delayMinutes":{"type":"integer","minimum":0},"cancelled":{"type":"boolean"},"warning":{"type":"string"}}}}}},
-    "WebResults": {"type":"object","required":["style","checked","items"],"description":"Pages found for one question, in the order to show them. The server sorts offers by total. Show the host of each link.","properties":{
-      "style":{"type":"string","description":"offers, options or sources. Show an unknown one as options."},"checked":{"type":"string","format":"date-time"},"picture":{"$ref":"#/$defs/ChatFile"},
-      "items":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["name","link"],"properties":{
-        "name":{"type":"string","minLength":1,"maxLength":100},"detail":{"type":"string","maxLength":220},"link":{"type":"string","format":"uri","pattern":"^https://"},"picture":{"$ref":"#/$defs/ChatFile"},
-        "currency":{"type":"string","pattern":"^[A-Z]{3}$"},"price":{"type":"string","description":"Decimal price of the item alone."},
-        "delivery":{"type":"string","description":"Decimal delivery cost, 0 when free. Missing means unknown, never free."},
-        "total":{"type":"string","description":"Price and delivery. Only present if both are known."},
-        "cheapest":{"type":"boolean","description":"Only set if every offer has a total."},
-        "pick":{"type":"boolean","description":"The one the assistant recommends in its reply. At most one."}}}}}},
-    "WebPictures": {"type":"object","required":["items"],"description":"Pictures from the web. The server keeps a copy, so a client never contacts the website to show one.","properties":{
-      "items":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["file","link"],"properties":{"file":{"$ref":"#/$defs/ChatFile"},"caption":{"type":"string","maxLength":160},"link":{"type":"string","format":"uri","pattern":"^https://"}}}}}},
-    "BrowserWork": {"type":"object","required":["id","state","step","updated"],"description":"What the assistant is doing in its own browser. An action that needs the owner is a separate request with its exact content.","properties":{
-      "id":{"$ref":"#/$defs/Identifier"},"state":{"type":"string","description":"working, waiting, done, stopped or failed. Show an unknown one without actions."},
-      "step":{"type":"string","minLength":1,"maxLength":160},"link":{"type":"string","format":"uri","pattern":"^https://"},"picture":{"$ref":"#/$defs/ChatFile"},"updated":{"type":"string","format":"date-time"}}},
-    "MapAccess": {"type":"object","additionalProperties":false,"required":["token","expires"],"description":"Lets a browser on this server's web address load Apple's map.","properties":{"token":{"type":"string"},"expires":{"type":"string","format":"date-time"}}},
-    "Panel": {
-      "type":"object","required":["kind","title","rows"],
-      "properties":{
-        "kind":{"type":"string"},"title":{"type":"string","minLength":1,"maxLength":96},
-        "unit":{"type":"string","maxLength":12},
-        "rows":{"type":"array","minItems":1,"maxItems":12,"items":{
-          "type":"object","required":["label"],
-          "properties":{"label":{"type":"string","minLength":1,"maxLength":80},"detail":{"type":"string","maxLength":240},
-            "value":{"type":"number","minimum":-1e12,"maximum":1e12},"latitude":{"type":"number","minimum":-90,"maximum":90},
-            "longitude":{"type":"number","minimum":-180,"maximum":180}}
-        }},
-        "weather":{"$ref":"#/$defs/Forecast"},"route":{"$ref":"#/$defs/Route"},"journeys":{"$ref":"#/$defs/Journeys"},
-        "results":{"$ref":"#/$defs/WebResults"},"pictures":{"$ref":"#/$defs/WebPictures"},"browser":{"$ref":"#/$defs/BrowserWork"},"thread":{"$ref":"#/$defs/CodingThread"}
-      },
-      "allOf":[
-        {"if":{"properties":{"kind":{"const":"weather"}}},"then":{"required":["weather"]}},
-        {"if":{"properties":{"kind":{"const":"route"}}},"then":{"required":["route"]}},
-        {"if":{"properties":{"kind":{"const":"thread"}}},"then":{"required":["thread"]}},
-        {"if":{"properties":{"kind":{"const":"journeys"}}},"then":{"required":["journeys"]}},
-        {"if":{"properties":{"kind":{"const":"results"}}},"then":{"required":["results"]}},
-        {"if":{"properties":{"kind":{"const":"pictures"}}},"then":{"required":["pictures"]}},
-        {"if":{"properties":{"kind":{"const":"browser"}}},"then":{"required":["browser"]}},
-        {"if":{"properties":{"kind":{"enum":["timeline","comparison"]}}},"then":{"properties":{"rows":{"items":{"required":["detail"]}}}}},
-        {"if":{"properties":{"kind":{"enum":["budget","chart"]}}},"then":{"properties":{"rows":{"items":{"required":["value"]}}}}},
-        {"if":{"properties":{"kind":{"const":"budget"}}},"then":{"required":["unit"],"properties":{"unit":{"pattern":"^[A-Z]{3}$"}}}},
-        {"if":{"properties":{"kind":{"const":"map"}}},"then":{"properties":{"rows":{"items":{"required":["latitude","longitude"]}}}}}
-      ]
-    },
+    "WidgetBlock": {"description":"Skip an unknown type. If none is left, show title, status, summary and links.","oneOf":[{"$ref":"#/$defs/WidgetText"},{"$ref":"#/$defs/WidgetFacts"},{"$ref":"#/$defs/WidgetList"},{"$ref":"#/$defs/WidgetChart"},{"$ref":"#/$defs/WidgetMap"},{"$ref":"#/$defs/WidgetForecast"},{"$ref":"#/$defs/WidgetTrips"}]},
+    "Widget": {"type":"object","additionalProperties":false,"required":["key","symbol","title","blocks","summary"],"description":"Display data. It carries no commands and no permissions.","properties":{
+      "key":{"type":"string","minLength":1,"maxLength":600,"description":"What it is about. In a call a newer widget with the same key replaces the older one."},
+      "symbol":{"type":"string","description":"calendar, chart, door, drive, issue, list, mail, map, news, note, pull, route, tasks, terminal, thermometer, train or weather. Show an unknown one with a neutral symbol."},
+      "title":{"type":"string","minLength":1,"maxLength":200},"detail":{"type":"string","maxLength":240},"zone":{"type":"string","description":"Show all times in this zone."},
+      "lead":{"$ref":"#/$defs/WidgetValue","description":"The one thing to see first."},"status":{"$ref":"#/$defs/WidgetStatus"},
+      "blocks":{"type":"array","maxItems":4,"items":{"$ref":"#/$defs/WidgetBlock"}},"links":{"type":"array","maxItems":2,"items":{"$ref":"#/$defs/WidgetLink"}},
+      "source":{"type":"object","required":["name"],"description":"Missing on a view the assistant wrote itself.","properties":{"name":{"type":"string"},"account":{"type":"string"},"checkedAt":{"type":"string","format":"date-time"}}},
+      "summary":{"type":"string","minLength":1,"maxLength":240,"description":"One line for a minimized call and for a client that knows none of the blocks."},
+      "text":{"type":"array","maxItems":12,"items":{"type":"string"},"description":"What the blocks show, in words. Give it to the voice in a call."}}},
     "CallReceipt": {"type":"object","required":["id"],"properties":{"id":{"type":"string","format":"uuid"}}},
     "CallPicture": {"type":"object","required":["id","startMs","reason","state"],"properties":{
       "id":{"type":"string","format":"uuid"},"startMs":{"type":"integer","minimum":0},"reason":{"type":"string"},
@@ -1534,7 +1536,7 @@
         "call":{"$ref":"#/$defs/CallInfo"},
         "callId": {"$ref": "#/$defs/Identifier", "description": "The call this owner message was spoken in. The call message has this ID once the call ends."},
         "brief": {"$ref":"#/$defs/MessageBrief"},
-        "quote": {"$ref":"#/$defs/Quote"}, "panel": {"$ref":"#/$defs/Panel"},
+        "quote": {"$ref":"#/$defs/Quote"}, "widget": {"$ref":"#/$defs/Widget"},
         "loginCode": {"type":"object","additionalProperties":false,"required":["code","expiresAt"],"properties":{"code":{"type":"string","minLength":4,"maxLength":24},"expiresAt":{"type":"string","format":"date-time"}}},
         "author": {"type": "string"},
         "body": {"type": "string"},
@@ -2098,7 +2100,7 @@
           "minimum": 0,
           "description": "Snapshot watermark. Replace the current workspace only after checking chat identity and revision."
         },
-        "codingThreads": {"type":"array","maxItems":100,"items":{"$ref":"#/$defs/CodingThread"},"description":"Newest state of recent threads. Prefer it over the thread in an older card with the same account and id."},
+        "widgets": {"type":"array","maxItems":100,"items":{"$ref":"#/$defs/Widget"},"description":"Newest state of cards that can change, such as coding threads. Prefer it to the card of a message with the same key."},
         "watches": {
           "items": {
             "properties": {

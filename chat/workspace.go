@@ -18,6 +18,7 @@ import (
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/content"
 	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 type WorkTopic struct {
@@ -135,25 +136,27 @@ type Workspace struct {
 	ResearchRatings   []ResearchRating `json:"researchRatings,omitempty"`
 	Records           []RecordCount    `json:"records,omitempty"`
 	reviews           []reviewState
-	Reviews           []ProjectReview           `json:"reviews,omitempty"`
-	Choices           []ProjectChoice           `json:"choices,omitempty"`
-	Scenarios         []ProjectScenario         `json:"scenarios,omitempty"`
-	Opportunities     []Opportunity             `json:"opportunities,omitempty"`
-	Shortlists        []Shortlist               `json:"shortlists,omitempty"`
-	Sources           []SignalSource            `json:"planSources,omitempty"`
-	Monitors          []WebMonitor              `json:"monitors,omitempty"`
-	Decisions         []projectDecision         `json:"projectDecisions,omitempty"`
-	Links             []Link                    `json:"links,omitempty"`
-	Connections       []Connection              `json:"connections,omitempty"`
-	Files             []ChatFile                `json:"files,omitempty"`
-	Assignments       []Assignment              `json:"assignments,omitempty"`
-	Commitments       []Commitment              `json:"commitments,omitempty"`
-	Highlights        []Highlight               `json:"highlights,omitempty"`
-	Rules             []DeliveryRule            `json:"deliveryRules,omitempty"`
-	Documents         []Document                `json:"documents,omitempty"`
-	Notifications     []NotificationRule        `json:"notifications,omitempty"`
-	CodingThreads     []agenttools.CodingThread `json:"codingThreads,omitempty"`
-	Watches           []struct {
+	Reviews           []ProjectReview    `json:"reviews,omitempty"`
+	Choices           []ProjectChoice    `json:"choices,omitempty"`
+	Scenarios         []ProjectScenario  `json:"scenarios,omitempty"`
+	Opportunities     []Opportunity      `json:"opportunities,omitempty"`
+	Shortlists        []Shortlist        `json:"shortlists,omitempty"`
+	Sources           []SignalSource     `json:"planSources,omitempty"`
+	Monitors          []WebMonitor       `json:"monitors,omitempty"`
+	Decisions         []projectDecision  `json:"projectDecisions,omitempty"`
+	Links             []Link             `json:"links,omitempty"`
+	Connections       []Connection       `json:"connections,omitempty"`
+	Files             []ChatFile         `json:"files,omitempty"`
+	Assignments       []Assignment       `json:"assignments,omitempty"`
+	Commitments       []Commitment       `json:"commitments,omitempty"`
+	Highlights        []Highlight        `json:"highlights,omitempty"`
+	Rules             []DeliveryRule     `json:"deliveryRules,omitempty"`
+	Documents         []Document         `json:"documents,omitempty"`
+	Notifications     []NotificationRule `json:"notifications,omitempty"`
+	// Widgets are the newest state of cards that can change after their reply.
+	Widgets []*widget.Widget `json:"widgets,omitempty"`
+	coding  []agenttools.CodingThread
+	Watches []struct {
 		Routine    agenttools.Routine `json:"routine"`
 		Since      *time.Time         `json:"since,omitempty"`
 		ID         string             `json:"id"`
@@ -859,14 +862,18 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			if !j.interactive || j.scheduled || j.event || j.callback != "" {
 				return false, ErrWorkInvalid
 			}
-			if _, err := tx.Exec(ctx, "INSERT INTO chat_panels(message_id,panel) VALUES($1,$2)", messageID, p.Panel); err != nil {
+			card := p.Panel.Widget()
+			if card.Clean() != nil {
+				return false, ErrWorkInvalid
+			}
+			if err := saveWidget(ctx, tx, messageID, card); err != nil {
 				return false, err
 			}
 			continue
 		case "show_card":
 			// A restarted reply may name a card it no longer has. The text stands.
 			if card := j.cards[p.Target]; card != nil {
-				if _, err := tx.Exec(ctx, "INSERT INTO chat_panels(message_id,panel) VALUES($1,$2)", messageID, card); err != nil {
+				if err := saveWidget(ctx, tx, messageID, card); err != nil {
 					return false, err
 				}
 			}

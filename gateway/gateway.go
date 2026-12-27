@@ -1116,15 +1116,15 @@ func gatewayOutcome(ctx context.Context, err error) string {
 }
 
 // Preserve rate-limit deadlines and provider errors for adaptive polling.
-func (c *Service) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+func (c *Service) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (turn.ToolResult, error) {
 	result, err := c.Invoke(ctx, scope, q)
 	if err == nil {
-		return result, nil
+		return c.show(ctx, scope, q, result), nil
 	}
 	switch kind := gatewayOutcome(ctx, err); kind {
 	case "large", "arguments", "policy", "disabled", "sign_in", "denied", "timeout":
-		return "", turn.GatewayFailure(kind)
+		return turn.ToolResult{}, turn.GatewayFailure(kind)
 	default:
-		return "", err
+		return turn.ToolResult{}, err
 	}
 }

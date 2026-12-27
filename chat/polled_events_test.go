@@ -49,7 +49,7 @@ func TestPolledEventsDatabase(t *testing.T) {
 	sources := []turn.ToolAccount{mail, calendar, train}
 	start := now.Add(20 * time.Hour).Truncate(time.Hour)
 	messages, history := `[]`, 100
-	s.Gateway = func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
 		switch {
 		case q.Action == "list_mcp_tools":
 			raw, err := json.Marshal(sources)
@@ -62,7 +62,7 @@ func TestPolledEventsDatabase(t *testing.T) {
 			return `{"source":"fixture","facts":[{"key":"journey:one","text":"IC 1 Bern → Zurich HB · platform 7 · arrives 10:28","signal":"normal"}]}`, nil
 		}
 		return "", ErrWorkInvalid
-	}
+	})
 	poll := func() {
 		t.Helper()
 		if err := s.pollOnce(ctx); err != nil {
@@ -429,7 +429,7 @@ func TestPolledMeetingsDatabase(t *testing.T) {
 	exec(`UPDATE attention_settings SET areas=areas||'{"work":{"mode":"anytime"}}'`)
 	start := now.Add(59 * time.Minute)
 	invited := true
-	s.Gateway = func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
 		switch {
 		case q.Action == "list_mcp_tools":
 			raw, err := json.Marshal(sources)
@@ -445,7 +445,7 @@ func TestPolledMeetingsDatabase(t *testing.T) {
 		}
 		return fmt.Sprintf(`{"events":[{"id":"shared-invite","summary":"Harbour timetable","start":{"dateTime":%q},"end":{"dateTime":%q},"attendees":[{"self":true},{"responseStatus":"accepted"}],"conferenceData":{"conferenceId":"abc-defg-hij","conferenceSolution":{"key":{"type":"hangoutsMeet"}}}}]}`,
 			start.Format(time.RFC3339), start.Add(time.Hour).Format(time.RFC3339)), nil
-	}
+	})
 	poll := func() {
 		t.Helper()
 		if err := s.pollOnce(ctx); err != nil {

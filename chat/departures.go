@@ -111,7 +111,7 @@ func (s *Store) planDepartures(ctx context.Context, source turn.ToolAccount) err
 	}
 	data, err := s.Gateway(ctx, turn.Scope{Scheduled: true, PollRevision: source.Revision}, turn.ToolQuery{Action: "call_mcp_tool", Account: source.ID, Tool: "find_journeys", Arguments: string(args)})
 	var result daily.Result
-	if err == nil && json.Unmarshal([]byte(data), &result) != nil {
+	if err == nil && json.Unmarshal([]byte(data.Text), &result) != nil {
 		err = ErrWorkInvalid
 	}
 	if err != nil {

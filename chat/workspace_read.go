@@ -70,7 +70,7 @@ func (w *workspaceRow) columns(add func(string, any)) {
 	add(workspaceDocuments, &w.Documents)
 	add(workspaceNotifications, &w.Notifications)
 	add(workspaceWatches, &w.Watches)
-	add(codingThreads, &w.CodingThreads)
+	add(codingThreads, &w.coding)
 
 	add(workFactRows, &w.work)
 	add(workspaceTopics, &w.Topics)
@@ -98,6 +98,11 @@ func readWorkspace(ctx context.Context, db interface {
 	}
 	w.suggestConnections()
 	w.Work = workItems(&w.Workspace, w.work)
+	for _, t := range w.coding {
+		if card := t.Widget(); card.Clean() == nil {
+			w.Widgets = append(w.Widgets, card)
+		}
+	}
 	identity, e := readIdentity(w.identityKey)
 	if e != nil {
 		return nil, e

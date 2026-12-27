@@ -3,6 +3,8 @@ package turn
 import (
 	"context"
 	"time"
+
+	"waddleby.local/waddleby/widget"
 )
 
 // The worker chooses the scope. A model can supply only a lookup and arguments.
@@ -26,7 +28,21 @@ type Scope struct {
 	Scheduled       bool              `json:"scheduled"`
 	Topic           string            `json:"topic"`
 }
-type Gateway func(context.Context, Scope, ToolQuery) (string, error)
+
+// ToolResult keeps what the owner can see apart from what the model reads.
+type ToolResult struct {
+	Text  string `json:"text"`
+	Views []View `json:"views,omitempty"`
+}
+
+// View is a widget the model can show by name. Ref is the ID in the text it
+// belongs to, if the text has several.
+type View struct {
+	Ref    string         `json:"ref,omitempty"`
+	Widget *widget.Widget `json:"widget"`
+}
+
+type Gateway func(context.Context, Scope, ToolQuery) (ToolResult, error)
 
 type ToolAccount struct {
 	Notes     string    `json:"notes,omitempty"`

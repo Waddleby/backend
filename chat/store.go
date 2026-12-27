@@ -19,6 +19,7 @@ import (
 	"waddleby.local/waddleby/content"
 	"waddleby.local/waddleby/migrations"
 	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 type Store struct {
@@ -64,7 +65,7 @@ type Message struct {
 	MemoriesSaved     int                      `json:"memoriesSaved,omitzero"`
 	MemoriesSuggested int                      `json:"memoriesSuggested,omitzero"`
 	Brief             *MessageBrief            `json:"brief,omitempty"`
-	Panel             *agenttools.Panel        `json:"panel,omitempty"`
+	Widget            *widget.Widget           `json:"widget,omitempty"`
 	LoginCode         *LoginCode               `json:"loginCode,omitempty"`
 	Quote             *Quote                   `json:"quote,omitempty"`
 	SteeredInto       string                   `json:"steeredInto,omitempty"`
@@ -225,7 +226,7 @@ const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,'
         JOIN chat_entries se ON se.message_id=src.id
         WHERE l.destination_id=m.id AND l.topic_id=m.topic_id AND orig.is_chat AND src.erased_at IS NULL
         ORDER BY se.seq LIMIT 1),
-       ` + hasSources + `,` + quoteInfo + `, ` + codingCard + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
+       ` + hasSources + `,` + quoteInfo + `, ` + storedWidget + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
        (SELECT jsonb_build_object('code',code,'expiresAt',date_trunc('second',expires_at)) FROM login_codes WHERE message_id=m.id AND expires_at>now())
        FROM chat_entries e JOIN messages m ON m.id=e.message_id
        JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
@@ -235,8 +236,10 @@ const readMessages = messageBase + " AND m.topic_id=$1"
 
 func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
-	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief, &m.LoginCode)
+	var card *messageWidget
+	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
+	m.Widget = card.current()
 	return m, err
 }
 

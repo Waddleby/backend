@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"waddleby.local/waddleby/widget"
 )
 
 type roundTrip func(*http.Request) string
@@ -53,7 +55,7 @@ func TestDailyProviders(t *testing.T) {
 	if err != nil || !strings.Contains(result.Facts[0].Text, "11 min") {
 		t.Fatal(result, err)
 	}
-	if c := result.Card.Route; c.Seconds != 601 || len(c.Path) != 2 || c.Path[1] != [2]float64{47, 7.52} {
+	if c := result.Card.Blocks[0].(*widget.Map).Route; c.Seconds != 601 || len(c.Path) != 2 || c.Path[1] != [2]float64{47, 7.52} {
 		t.Fatal("wrong route card", c)
 	}
 	places, err := Search(t.Context(), "Bern")
@@ -65,7 +67,7 @@ func TestDailyProviders(t *testing.T) {
 	if err != nil || len(result.Facts) != 2 || !strings.Contains(result.Facts[0].Signal, "rain=true") {
 		t.Fatal(err, result)
 	}
-	if c := result.Card.Weather; c.Provider != "open-meteo" || c.Hours[0].Sky != "snow" || c.Days[0].Low != -1 || len(result.Card.Rows) != 1 {
+	if c := result.Card.Blocks[0].(*widget.Forecast); c.Provider != "open-meteo" || c.Hours[0].Sky != "snow" || c.Days[0].Low != -1 {
 		t.Fatal("wrong weather card", c)
 	}
 	result, err = holidays(t.Context(), r)
@@ -92,8 +94,8 @@ func TestRail(t *testing.T) {
 	if err != nil || len(res.Trips) != 1 || res.Trips[0].Platform != "8" || res.Trips[0].Expected == "" {
 		t.Fatal(err, res)
 	}
-	if c := res.Card; c.Title != "Bern to Thun" || c.Rows[0].Label != "11:00" || c.Journeys.Trips[0].Line != "IC 6" || c.Journeys.Trips[0].Platform != "8" {
-		t.Fatal("wrong card", c, c.Journeys)
+	if c := res.Card.Blocks[0].(*widget.Trips); res.Card.Title != "Bern to Thun" || c.Trips[0].Line != "IC 6" || c.Trips[0].Platform != "8" {
+		t.Fatal("wrong card", c)
 	}
 	r.Watch = &res.Trips[0]
 	if !ValidWatch(r.Watch, now) {
@@ -125,7 +127,7 @@ func TestJourneyFromHome(t *testing.T) {
 		t.Fatal(err, res.Trips)
 	}
 	// The platform belongs to the first stop, not to the front door.
-	if j := res.Card.Journeys.Trips[0]; j.Board != "Bern" || j.BoardAt != clock(1798884660) {
+	if j := res.Card.Blocks[0].(*widget.Trips).Trips[0]; j.Board != "Bern" || j.BoardAt != clock(1798884660) {
 		t.Fatal("card hides the way to the stop", j)
 	}
 }

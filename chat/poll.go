@@ -113,7 +113,7 @@ func (s *Store) pollPlans(ctx context.Context) ([]pollPlan, []turn.ToolAccount, 
 	}
 	raw, err := s.Gateway(ctx, turn.Scope{Scheduled: true}, turn.ToolQuery{Action: "list_mcp_tools"})
 	var accounts []turn.ToolAccount
-	if err != nil || json.Unmarshal([]byte(raw), &accounts) != nil || accounts == nil {
+	if err != nil || json.Unmarshal([]byte(raw.Text), &accounts) != nil || accounts == nil {
 		return nil, nil, ErrWorkInvalid
 	}
 	active := []string{}
@@ -288,7 +288,7 @@ func (s *Store) checkRoute(ctx context.Context, p pollPlan) error {
 		if e != nil {
 			return s.delayPoll(ctx, c, e)
 		}
-		rows, next, ok := scan.readPage(a.Service, data, scan.Page)
+		rows, next, ok := scan.readPage(a.Service, data.Text, scan.Page)
 		if !ok || next != "" && next == scan.Next {
 			return s.delayPoll(ctx, c, ErrWorkInvalid)
 		}
@@ -553,7 +553,7 @@ func (s *Store) checkGmail(ctx context.Context, c *pollClaim) error {
 			return s.delayPoll(ctx, c, err)
 		}
 		var page turn.GmailPage
-		if json.Unmarshal([]byte(data), &page, json.RejectUnknownMembers(true)) != nil || page.Cursor.HistoryID == "" || page.Cursor.More() && page.Cursor == scan.Gmail {
+		if json.Unmarshal([]byte(data.Text), &page, json.RejectUnknownMembers(true)) != nil || page.Cursor.HistoryID == "" || page.Cursor.More() && page.Cursor == scan.Gmail {
 			return s.delayPoll(ctx, c, ErrWorkInvalid)
 		}
 		for _, m := range page.Messages {

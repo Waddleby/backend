@@ -1,6 +1,6 @@
 # 19 · One interface for widgets and prompts
 
-**Decided on 27 December 2026. Step 1 is implemented, the rest is planned.** A connector should be able to show its answer as a card by writing one Go function. Today a new card needs changes in about 18 places across three repositories. Personal apps go away.
+**Decided on 27 December 2026. Steps 1 and 2 are implemented, the rest is planned.** A connector should be able to show its answer as a card by writing one Go function. Today a new card needs changes in about 18 places across three repositories. Personal apps go away.
 
 ## What we have
 
@@ -46,8 +46,7 @@ One widget answers one question. It has one thing to see first, and everything e
 
 ```json
 {
-  "id": "5f0c…",
-  "key": "calendar:studio:2031-05-03",
+  "key": "calendar_0123456789abcdef/2031-05-03",
   "symbol": "calendar",
   "title": "Today",
   "detail": "Saturday, 3 May",
@@ -69,11 +68,10 @@ One widget answers one question. It has one thing to see first, and everything e
 
 | Field | Rule |
 | --- | --- |
-| `id` | Set by the server |
 | `key` | What the widget is about. In a call, a newer widget with the same key replaces the older one. The presenter names the thing, the gateway puts the account in front, so two accounts never collide |
 | `lead` | A value. The one thing to see first, such as 21 min or CHF 612. Leave it out if a row or a block already does that |
-| `status` | One short line with a tone, for a thing that has a state |
-| `zone` | Show every time in this zone. Required if a block has times. `forecast` and `trips` use it too, instead of their own |
+| `status` | One short line with a tone, for a thing that has a state. With `since` and `until` the client adds how long it lasts or took |
+| `zone` | Show every time in this zone. Required if a block has times. `forecast` and `trips` bring their own |
 | `summary` | One sentence for a minimized call, VoiceOver and a client that knows none of the blocks. Required |
 | `text` | Up to 12 lines, written by the server from the blocks. The voice uses them. A producer never writes them |
 | `source` | Set by the gateway, never by a presenter or the model. A view that Pip wrote has none, so the client can tell them apart |
@@ -104,7 +102,7 @@ A value is one object with a `kind`. An unknown kind is left out and the rest of
 | Block | Content | Replaces |
 | --- | --- | --- |
 | `list` | Items with `title`, `detail`, `value`, `note`, `badge`, `link`. Style `plain`, `agenda` or `numbered`. An agenda item has `start` and `end`, or `date` and an exclusive `endDate` for all day. `omitted` counts what was not sent | `comparison`, `timeline`, the places under a map |
-| `chart` | `bars` with label, value and optional detail. `line` with a value, or low, high and average, over time. `spans` for states such as open and closed. Gaps stay gaps. Money is a decimal string | `chart`, `budget` |
+| `chart` | `bars` with label, value and optional detail. `line` with a value over time, and its low and high if several readings are one point. `spans` for states such as open and closed. Gaps stay gaps. Money is a decimal string | `chart`, `budget` |
 | `map` | Places. Or a route: named ends, path, `meters`, `seconds`, `mode` | `map`, `route` |
 | `facts` | Label and text | Approval fields |
 | `forecast` | As `Forecast` today | `weather` |
@@ -127,7 +125,7 @@ A link names a target. The client builds the address, as it does for T3 Code tod
 | --- | --- |
 | `web` | `url`. Only `https`, with a host, without a user name, up to 2,000 characters. The client shows the host unless `own` is set. The gateway sets `own` from a fixed list of hosts per service, never from the result |
 | `maps` | Destination, optional start and mode |
-| `t3code` | Environment and thread |
+| `t3code` | Environment and thread. The label is the verb, the client adds where it opens |
 | `waddleby` | Topic, document or work item. Opening it checks access as usual |
 
 Only our own presenters choose a kind. Text from a provider can fill a `web` address and nothing else.
@@ -175,7 +173,7 @@ type Value struct{ /* kind and the fields of that kind */ }
 
 // Clean checks limits, coordinates and links, and removes control and
 // direction characters from display text.
-func (w *Widget) Clean() error
+func (w *Widget) Clean() error // also writes Text
 ```
 
 The gateway adds what a presenter must not decide: account, source, time and `own` links. One function writes the outgoing JSON, including `text`.
@@ -231,16 +229,16 @@ A presenter copies named fields and never forwards a whole result. If a provider
 
 ```go
 type ToolResult struct {
-	Text   string
-	Widget *widget.Widget
+	Text  string
+	Views []View // a widget, and the ID in the text it belongs to
 }
 type Gateway func(context.Context, Scope, ToolQuery) (ToolResult, error)
 ```
 
 1. The gateway reads, then calls the presenter. Scheduled reads skip this.
 2. A read that needed approval, such as `get_event`, returns through `mcp_result`. Its widget is made at that moment from the stored query and result. It never enters the approval journal.
-3. The bus carries 64 KiB. The limit counts the encoded envelope, and the widget is dropped before the text is.
-4. The worker holds the widget and adds a line to the text: `View: card-1`. No title from a provider is in that line. A list of threads keeps one view per thread. This replaces `keepCard`, `keepThreads` and the list of names.
+3. The bus carried 64 KiB of text. JSON inside JSON needs room for its escapes, so the envelope may have 192 KiB while the text keeps its 64. A widget is dropped before the text is.
+4. The worker holds the widget and adds a line to the text: `View: card-1`, or `View: card-1 for mcp:1` when the text has several things. No title from a provider is in that line. This replaces `keepCard`, `keepThreads` and the list of names.
 5. The model picks with `show_card`. The rule for when to show one moves into that tool and out of each connector tool.
 6. `present` keeps its simple input for charts, budgets, comparisons, timelines and maps. Go turns it into blocks, so clients see one format. Both tool names stay, so eval baselines stay comparable.
 
@@ -249,12 +247,13 @@ type Gateway func(context.Context, Scope, ToolQuery) (ToolResult, error)
 ```sql
 CREATE TABLE chat_widgets(
  message_id uuid PRIMARY KEY REFERENCES messages ON DELETE CASCADE,
- body jsonb NOT NULL CHECK(jsonb_typeof(body)='object')
+ body jsonb NOT NULL CHECK(jsonb_typeof(body)='object'),
+ connector text, thread text -- only for a coding thread
 );
 ```
 
 - **Old cards keep everything.** The migration converts each panel in Go with the same functions that make new widgets, forecast, train and thread data included. `chat_panels` is dropped one release later, after that worked on the real database.
-- **Coding threads stay live as they are**, through the join on account and thread. The result is projected into a widget. A general live system waits until a second connector needs one.
+- **Coding threads stay live as they are**, through the join on account and thread. The result is projected into a widget, and `workspace.widgets` has the newest state of recent ones. A general live system waits until a second connector needs one.
 - **Erasing** a message only marks it, so erasing must delete its widget too. History already hides erased messages.
 - **A disconnected account** leaves old widgets as they were, like the words of the reply. They are never refreshed from another account.
 - **Mail** passes the code and link redaction before a widget is made, even if the owner lets the model read codes, because a widget is kept.

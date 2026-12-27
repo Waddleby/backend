@@ -25,10 +25,10 @@ func TestSideDatabase(t *testing.T) {
 	s := NewStore(db, SchedulePolicy{zone: time.UTC, scheduledAI: true, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
 	var scopes []turn.Scope
-	s.Gateway = func(_ context.Context, scope turn.Scope, _ turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, scope turn.Scope, _ turn.ToolQuery) (string, error) {
 		scopes = append(scopes, scope)
 		return "[]", nil
-	}
+	})
 	var main string
 	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
 		t.Fatal(err)

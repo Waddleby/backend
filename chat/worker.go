@@ -12,6 +12,7 @@ import (
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 type line = turn.Line
@@ -85,7 +86,7 @@ type Job struct {
 	interactive                  bool
 	scheduled                    bool
 	check                        *assistantCheck
-	cards                        map[string]*agenttools.Panel
+	cards                        map[string]*widget.Widget
 	zone                         string
 	scheduleRevs                 map[string]int64
 	consulted                    []string

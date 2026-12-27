@@ -19,6 +19,7 @@
 !mcpclient/*.go
 !migrations/*.go
 !turn/*.go
+!widget/*.go
 !week/*.go
 !worker/*.go
 !cmd/*/*.go

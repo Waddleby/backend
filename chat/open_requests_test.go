@@ -42,7 +42,7 @@ func TestSentMailDatabase(t *testing.T) {
 	inbox := turn.ToolAccount{ID: google + ".gmail", Principal: "owner", Revision: "r1", Name: "Studio", Service: "gmail", Read: []string{"search_threads"}, Poll: true}
 	sent := []turn.OpenRequest{{Thread: "t1", Message: "m1", To: "Mara Keller", Subject: "Kiln quote", Words: "Could you send the quote?", Sent: now.AddDate(0, 0, -5)}, {Thread: "t3", Message: "m3", To: "Noa", Subject: "Photos", Words: "Aren't they lovely?", Sent: now.AddDate(0, 0, -6)}, {Thread: "t2", Message: "m2", To: "Sam", Subject: "Door code", Words: "Which door?", Sent: now.AddDate(0, 0, -2)}}
 	scans, mail := 0, `[]`
-	s.Gateway = func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 		switch q.Action {
 		case "list_mcp_tools":
 			raw, err := json.Marshal([]turn.ToolAccount{inbox})
@@ -56,7 +56,7 @@ func TestSentMailDatabase(t *testing.T) {
 			return string(raw), err
 		}
 		return `{"cursor":{"historyId":"100"},"messages":` + mail + `}`, nil
-	}
+	})
 	poll := func() {
 		t.Helper()
 		if err := s.pollOnce(ctx); err != nil {
@@ -147,7 +147,7 @@ func TestSentMailDatabase(t *testing.T) {
 		}
 	}
 	var asked []turn.RequestLead
-	s.Gateway = func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
 		var rows []turn.OpenRequest
 		switch {
 		case q.Action == "list_mcp_tools":
@@ -165,7 +165,7 @@ func TestSentMailDatabase(t *testing.T) {
 		}
 		raw, err := json.Marshal(rows)
 		return string(raw), err
-	}
+	})
 	poll()
 	if len(asked) != 1 || asked[0] != late {
 		t.Fatal("wrong places", asked)

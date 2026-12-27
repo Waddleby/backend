@@ -41,7 +41,7 @@ func TestSuggestionsDatabase(t *testing.T) {
 	}
 	event := `{"events":[{"id":"review","summary":"Planning","attendees":[{}],"start":{"dateTime":"` + opening.Format(time.RFC3339) + `"},"end":{"dateTime":"` + opening.Add(time.Hour).Format(time.RFC3339) + `"}}]}`
 	raw := event
-	s.Gateway = func(context.Context, turn.Scope, turn.ToolQuery) (string, error) { return raw, nil }
+	s.Gateway = textGateway(func(context.Context, turn.Scope, turn.ToolQuery) (string, error) { return raw, nil })
 	poll := func() {
 		if _, err := db.Exec(ctx, "UPDATE mcp_polls SET webhook_due=true,last_success=last_success-interval '1 minute'"); err != nil {
 			t.Fatal(err)

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 func TestQuestionReply(t *testing.T) {
@@ -79,29 +81,28 @@ func checkReplies(f workspaceFixture) {
 	j.proposals = []agenttools.Proposal{{Tool: "present", Panel: &agenttools.Panel{Kind: "chart", Title: "Usage", Rows: []agenttools.PanelRow{{Label: "Tuesday", Value: new(3.5)}}}}}
 	f.complete(j, "Tuesday")
 	rows := f.history(topic)
-	if rows[len(rows)-1].Panel == nil {
-		t.Fatal("missing panel")
+	if w := rows[len(rows)-1].Widget; w == nil || w.Source != nil || len(w.Text) != 1 || w.Text[0] != "Tuesday 3.5" {
+		t.Fatal("missing view", w)
 	}
 	// The worker keeps a provider's card. The model can show it, not write it.
 	j = f.send(topic, "What is the weather in Lucerne?")
-	const forecast = `{"source":"Apple Weather","checked":"","facts":[],"card":{"kind":"weather","title":"Weather in Lucerne","rows":[{"label":"Saturday","detail":"4–12 °C"}],"weather":{"place":"Lucerne","latitude":47.05,"longitude":8.31,"zone":"UTC","provider":"apple"}}}`
-	if seen := j.keepCard("mcp_0123456789abcdef", forecast); seen != forecast || j.cards != nil {
-		t.Fatal("took a card from another server")
+	forecast := widget.ForForecast(widget.Forecast{Place: "Lucerne", Latitude: 47.05, Longitude: 8.31, Zone: "UTC", Provider: "apple", Days: []widget.WeatherDay{{Date: "2031-05-03", Low: 4, High: 12}}})
+	if err := forecast.Clean(); err != nil {
+		t.Fatal(err)
 	}
-	seen := j.keepCard("weather_0123456789abcdef", forecast)
-	if strings.Contains(seen, "Lucerne") || !strings.Contains(seen, `"view":"card-1"`) {
-		t.Fatal("the model sees the card", seen)
+	if line := j.holdViews([]turn.View{{Widget: forecast}}); line != "\nView: card-1" {
+		t.Fatal("the model sees the card", line)
 	}
 	j.proposals = []agenttools.Proposal{{Tool: "show_card", Target: "card-1"}}
 	f.complete(j, "Take an umbrella.")
 	rows = f.history(topic)
-	if p := rows[len(rows)-1].Panel; p == nil || p.Weather == nil || p.Weather.Place != "Lucerne" {
-		t.Fatal("missing weather card", p)
+	if w := rows[len(rows)-1].Widget; w == nil || w.Blocks[0].(*widget.Forecast).Days[0].High != 12 {
+		t.Fatal("missing weather card", w)
 	}
 	j = f.send(topic, "And tomorrow?")
 	j.proposals = []agenttools.Proposal{{Tool: "show_card", Target: "card-7"}}
 	f.complete(j, "Dry.")
-	if rows = f.history(topic); rows[len(rows)-1].Panel != nil {
+	if rows = f.history(topic); rows[len(rows)-1].Widget != nil {
 		t.Fatal("invented card")
 	}
 	j = f.send(topic, "Ask me about food.")

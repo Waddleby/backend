@@ -73,7 +73,7 @@ func TestDeparturesDatabase(t *testing.T) {
 	resolved := map[string]string{studio: "Thun, Lakeside 4", museum: "Bern, Museumsplatz 9", "Meeting room 4": "Meeting Point, St. Gallen"}
 	travel := 40 * time.Minute
 	var asked []map[string]string
-	s.Gateway = func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 		switch {
 		case q.Action == "list_mcp_tools":
 			raw, err := json.Marshal([]turn.ToolAccount{calendar, train})
@@ -102,7 +102,7 @@ func TestDeparturesDatabase(t *testing.T) {
 			return string(raw), err
 		}
 		return `{"source":"fixture","facts":[]}`, nil
-	}
+	})
 	tick := func(d time.Duration) {
 		t.Helper()
 		now = now.Add(d)

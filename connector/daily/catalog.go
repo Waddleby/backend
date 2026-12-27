@@ -15,6 +15,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/widget"
 )
 
 type Tool struct{ Name, Description, Fields string }
@@ -61,9 +62,8 @@ type Result struct {
 	Tickets []Ticket `json:"tickets,omitempty"`
 	// Only for feeds.
 	Articles []Article `json:"articles,omitempty"`
-	// The gateway sends the card to the worker. The model only sees its name.
-	Card *agenttools.Panel `json:"card,omitempty"`
-	View string            `json:"view,omitempty"`
+	// The gateway takes the card out before the model reads the result.
+	Card *widget.Widget `json:"card,omitempty"`
 }
 
 var ErrInvalid = errors.New("invalid connector input")
@@ -121,7 +121,7 @@ var Adapters = map[string]Adapter{
 		field("walking", "number", "Walking speed in km/h", "2–10. Default 5."),
 		field("gmail", "text", "Import SBB receipts from Gmail", "Optional. Choose a connected Gmail account. Requires separate Search threads and Read message access.")),
 		[]Tool{{"check_journeys", "Current watched trip, alternatives and authorized SBB receipt summaries. A purchase alone does not establish travel.", ""},
-			{"find_journeys", "Plan Swiss journeys between stops. Supply arriveBy OR departAt as RFC3339, including zone. Use home as origin for the saved start address. A saved arrival buffer applies. If the owner asked for connections, show their view with show_card. Credit transport.opendata.ch.", "origin destination arriveBy departAt"},
+			{"find_journeys", "Plan Swiss journeys between stops. Supply arriveBy OR departAt as RFC3339, including zone. Use home as origin for the saved start address. A saved arrival buffer applies. Credit transport.opendata.ch.", "origin destination arriveBy departAt"},
 			{"list_tickets", "List imported SBB purchases and EasyRide receipts. No ticket tokens or passenger identity.", ""}}, rail},
 	"feeds": {form("News feeds", "newspaper", "RSS and Atom feeds of sites you follow. Read them in chat or add a news section to a brief.",
 		connector.Field{Key: "feed", Type: "text", Required: true, Label: "Feed address", Hint: "For example https://example.org/feed.xml. Public HTTPS addresses only."},

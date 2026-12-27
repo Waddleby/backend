@@ -180,10 +180,10 @@ func TestLinkedDatabase(t *testing.T) {
 	}
 
 	// A repository with other hours keeps a work account on regular checks.
-	s.Gateway = func(context.Context, turn.Scope, turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(context.Context, turn.Scope, turn.ToolQuery) (string, error) {
 		raw, err := json.Marshal([]turn.ToolAccount{{ID: code, Service: "github", Principal: "old", Poll: true, Read: []string{turn.PollTool("github")}}})
 		return string(raw), err
-	}
+	})
 	exec(`INSERT INTO mcp_polls(route,connector,principal,last_success,next_check,reason,revision) VALUES($1,$1,'mcp:old',now(),now()+interval '5 minutes','regular','1')`, code)
 	for area, work := range map[string]bool{"personal": false, "work": true} {
 		change(nil, agenttools.AttentionEdit{Mode: "account", Account: code, Area: "work", Repositories: []agenttools.RepositoryArea{{Name: "lake/ferry", Area: area}}})
