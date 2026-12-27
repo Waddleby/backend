@@ -163,9 +163,9 @@ func TestResearchAndPrivateMode(t *testing.T) {
 }
 func TestImageBoundary(t *testing.T) {
 	r := example()
-	r.File = &turn.Attachment{Name: "sample.jpg", JPEG: []byte("image")}
+	r.File = &turn.Attachment{Name: "sample.jpg", JPEG: []byte("image"), More: []turn.Attachment{{Name: "second.jpg", JPEG: []byte("other")}}}
 	_, err := run(t.Context(), r, nil, nil, inference.Options{}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
-		if !strings.Contains(string(raw(p["input"])), "data:image/jpeg;base64,") || strings.Contains(string(raw(p["tools"])), "call_mcp_tool") {
+		if strings.Count(string(raw(p["input"])), "data:image/jpeg;base64,") != 2 || strings.Contains(string(raw(p["tools"])), "call_mcp_tool") {
 			t.Fatal("bad file boundary")
 		}
 		return answer("image received"), nil

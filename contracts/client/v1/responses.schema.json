@@ -1555,6 +1555,7 @@
         "destinations": {"additionalProperties": {"$ref": "#/$defs/MessageAnchor"}, "type": "object"},
         "documents": {"items": {"$ref": "#/$defs/Document"}, "type": "array"},
         "file": {"$ref": "#/$defs/ChatFile"},
+        "moreImages": {"type":"array","items":{"$ref":"#/$defs/ChatFile"},"description":"The images after file in the order sent. Each has its own ID for file.get."},
         "forwardedFrom": {"$ref": "#/$defs/MessageAnchor"},
         "fromMainChat": {"type": "boolean"},
         "memoriesSaved": {"type":"integer","minimum":1,"description":"New notes saved by this reply."},

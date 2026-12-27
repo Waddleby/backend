@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -82,7 +83,7 @@ func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, er
 	}
 	// The only private work with an image is describing one call picture.
 	picture := r.Private && r.Role == turn.Owl && r.Memory == nil && r.File != nil && r.File.Text == "" && len(r.File.JPEG) > 0
-	if f := r.File; f != nil && (r.Private && !picture || r.Connector || r.Research || r.Callback != "" || !picture && r.Role != turn.Pip && r.Role != turn.Robin && r.Role != turn.Kite || len(f.Text) > limit || len(f.JPEG) > 384<<10 || len(f.Name) > 720 || len(f.Text) == 0 && len(f.JPEG) == 0) {
+	if f := r.File; f != nil && (r.Private && !picture || r.Connector || r.Research || r.Callback != "" || !picture && r.Role != turn.Pip && r.Role != turn.Robin && r.Role != turn.Kite || len(f.Text) > limit || len(f.JPEG) > 384<<10 || len(f.Name) > 720 || len(f.Text) == 0 && len(f.JPEG) == 0 || !validPictures(*f, picture)) {
 		return "", errors.New("invalid attachment scope")
 	}
 	size := 16 << 10
@@ -97,6 +98,17 @@ func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, er
 		return "", errors.New("a conversation has a time limit")
 	}
 	return transcript(r.History, size)
+}
+
+// validPictures checks the further pictures of a message. Only a message whose
+// first file is a picture can have them.
+func validPictures(f turn.Attachment, single bool) bool {
+	if len(f.More) == 0 {
+		return true
+	}
+	return !single && !f.Meeting && len(f.JPEG) > 0 && len(f.More) <= 5 && !slices.ContainsFunc(f.More, func(p turn.Attachment) bool {
+		return p.Meeting || p.Indexed || len(p.More) > 0 || len(p.JPEG) == 0 || len(p.JPEG) > 384<<10 || len(p.Text) > 32<<10 || len(p.Name) > 720
+	})
 }
 
 func newSession(r turn.Request, ext Options) *session {

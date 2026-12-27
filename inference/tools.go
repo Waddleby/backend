@@ -1104,7 +1104,7 @@ func (s *session) propose(f frame) (resultErr error) {
 		}
 		text := s.scope.owner
 		if s.file != nil {
-			text = s.file.Text
+			text = s.file.Source()
 		}
 		if s.problem = p.Record.CiteProblem(text); s.problem != "" {
 			return s.toolResult(f, false, "Use complete verbatim quotes from this source, one per page or passage. Include the exact title, reference and fact values. If there is no readable text, ask the owner.")

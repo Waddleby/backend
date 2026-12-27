@@ -256,5 +256,8 @@ func parseCommand(data []byte) (chat.Command, bool) {
 
 func validateCommand(c chat.Command) (chat.Command, bool) {
 	c.CommandID = strings.ToLower(c.CommandID)
+	for i := range c.MoreImages {
+		c.MoreImages[i].ID = strings.ToLower(c.MoreImages[i].ID)
+	}
 	return c, (c.TopicID == "" || chat.ValidID(c.TopicID)) && chat.ValidID(c.CommandID) && len(c.Body) <= MaxBody && strings.TrimSpace(c.Body) != "" && !strings.ContainsRune(c.Body, 0)
 }
