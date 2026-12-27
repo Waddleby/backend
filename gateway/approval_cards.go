@@ -195,6 +195,12 @@ func (c *Service) present(t target, p policy, r rule, q turn.ToolQuery, topic st
 			homeApproval(&card, d, values)
 		}
 	}
+	if link := c.discordLinks[t.ID]; t.Service == "discord" && q.Tool == discord.SendTool && link != nil {
+		// Draft refuses unknown arguments, so only the session can supply this name.
+		if ch, ok := link.client.Destination(values["channelId"]); ok {
+			values[discord.ChannelName] = ch.Name
+		}
+	}
 	if present := approvalPresenters[t.Service]; present != nil {
 		present(q.Tool, r.Read, &card, values)
 	}

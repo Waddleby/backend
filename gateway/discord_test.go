@@ -24,6 +24,15 @@ type testDiscord struct {
 
 func (s *testDiscord) Account() connector.Account { return s.account }
 func (s *testDiscord) Connected() bool            { return true }
+func (s *testDiscord) Destination(id string) (connector.Resource, bool) {
+	for _, r := range s.account.Resources {
+		if r.ID == "discord:"+id && r.Writable {
+			r.Name = "Direct message with Sam (@sam)"
+			return r, true
+		}
+	}
+	return connector.Resource{}, false
+}
 func (s *testDiscord) SendApproved(_ context.Context, w connector.Write) connector.Receipt {
 	if w.Destination == "discord:42" && w.Body == "Test message" && w.Digest == w.Fingerprint(s.account.ID, s.account.User) {
 		s.sent++
@@ -132,6 +141,9 @@ func TestDiscordProfileLifecycle(t *testing.T) {
 		return r.ID
 	}
 	first := ask()
+	if card := c.reviews[first].Card; len(card.Fields) != 3 || card.Fields[0].Value != "Direct message with Sam (@sam)" || card.Fields[1].Value != "Test message" || card.Fields[2].Value != "42" {
+		t.Fatal("the review does not say where the message goes", card.Fields)
+	}
 	if fake.sent != 0 {
 		t.Fatal("automatic send")
 	}

@@ -18,8 +18,9 @@ func Form() connector.Form {
 			{Key: "acknowledge", Type: "toggle", Required: true, Label: "I understand the risk to my Discord account"},
 			connector.AccountLabel(),
 			{Key: "events", Type: "toggle", DefaultOn: true, Label: "Follow Discord notifications", Hint: "Pip gets direct and server messages that match your Discord notification settings and skips muted conversations."},
-			{Key: "channels", Type: "list", Advanced: true, Label: "Only follow these conversations", Placeholder: "Channel links or DM IDs", Hint: "Separate entries with commas, or leave blank for no limit. To include a thread, add its own link."},
-			{Key: "sendTo", Type: "list", Advanced: true, Label: "Where Pip can propose messages", Placeholder: "Channel links or DM IDs", Hint: "Pip asks for your approval before sending a message. Leave blank to block sending. If you listed conversations above, choose from those."},
+			{Key: "propose", Type: "toggle", DefaultOn: true, Label: "Let Pip propose messages", Hint: "Pip can suggest a message in any channel or DM. It sends one only after you approve it."},
+			{Key: "channels", Type: "list", Advanced: true, Label: "Only follow these conversations", Placeholder: "Channel links or DM IDs", Hint: "Separate entries with commas. Leave blank to follow every conversation that would notify you. To include a thread, add its own link."},
+			{Key: "sendTo", Type: "list", Advanced: true, Label: "Where Pip can propose messages", Placeholder: "Channel links or DM IDs", Hint: "Separate entries with commas. Leave blank for any channel. If you listed conversations above, choose from those."},
 			{Key: "publish", Type: "toggle", Advanced: true, Label: "Let Pip see which conversations you listed", Hint: "Pip can look up their channel IDs, without message history."},
 		},
 	}
@@ -29,6 +30,7 @@ type Preferences struct {
 	Channels    []string `json:"channels"`
 	Events      bool     `json:"events"`
 	Publish     bool     `json:"publish"`
+	Propose     bool     `json:"propose"`
 	SendTo      []string `json:"sendTo"`
 	Acknowledge bool     `json:"acknowledge"`
 }
@@ -49,7 +51,7 @@ func parseChannel(raw string) (Channel, bool) {
 // The same validation runs on save and again when binding a verified identity.
 func PreferencesFor(values map[string]any) (Preferences, []Channel, error) {
 	data, err := json.Marshal(values)
-	p := Preferences{Events: true}
+	p := Preferences{Events: true, Propose: true}
 	if err != nil || json.Unmarshal(data, &p, json.RejectUnknownMembers(true)) != nil || !p.Acknowledge || len(p.Channels) > 100 || len(p.SendTo) > 100 {
 		return p, nil, ErrConfig
 	}
@@ -77,8 +79,18 @@ func PreferencesFor(values map[string]any) (Preferences, []Channel, error) {
 		}
 		channels[i].AllowSend = true
 	}
+	if !p.Propose {
+		// Keep the saved list for later, without any effect now.
+		channels = channels[:len(p.Channels)]
+		for i := range channels {
+			channels[i].AllowSend = false
+		}
+	}
 	return p, channels, nil
 }
+
+// Anywhere reports that proposals are not narrowed to a list.
+func (p Preferences) Anywhere() bool { return p.Propose && len(p.SendTo) == 0 }
 
 func (p Preferences) Summary() string {
 	parts := []string{"Monitoring off"}
@@ -92,17 +104,21 @@ func (p Preferences) Summary() string {
 	if p.Publish {
 		parts = append(parts, "Channel list shared on request")
 	}
-	if len(p.SendTo) == 0 {
+	if !p.Propose {
 		parts = append(parts, "Sending blocked")
+	} else if p.Anywhere() {
+		parts = append(parts, "Approval required to send")
 	} else {
 		parts = append(parts, fmt.Sprintf("Approval required in %d", len(p.SendTo)))
 	}
 	return strings.Join(parts, " · ")
 }
 
-// Draft binds a proposed plain-text send to a selected destination. Only the
+// Draft binds a proposed plain-text send to an allowed destination. Only the
 // owner's subsequent one-use approval can release it.
-func Draft(a connector.Account, raw string) (connector.Write, error) {
+func Draft(c interface {
+	Destination(string) (connector.Resource, bool)
+}, raw string) (connector.Write, error) {
 	var request struct {
 		Channel string `json:"channelId"`
 		Text    string `json:"text"`
@@ -110,16 +126,18 @@ func Draft(a connector.Account, raw string) (connector.Write, error) {
 	if json.Unmarshal([]byte(raw), &request, json.RejectUnknownMembers(true)) != nil || !ValidSnowflake(request.Channel) || !validBody(request.Text) {
 		return connector.Write{}, ErrConfig
 	}
-	for _, ch := range a.Resources {
-		if ch.ID == "discord:"+request.Channel && ch.Writable {
-			return connector.Write{Operation: send, Destination: ch.ID, Version: ch.Version, Body: request.Text}, nil
-		}
+	ch, ok := c.Destination(request.Channel)
+	if !ok {
+		return connector.Write{}, ErrConfig
 	}
-	return connector.Write{}, ErrConfig
+	return connector.Write{Operation: send, Destination: ch.ID, Version: ch.Version, Body: request.Text}, nil
 }
 
 const ListTool = "list_selected_channels"
 const SendTool = "send_message"
+
+// ChannelName is a display value from the live session, never an argument.
+const ChannelName = "channelName"
 
 type Tool struct {
 	Name, Description, Schema, Fingerprint string
@@ -134,8 +152,8 @@ func (p Preferences) Tools() []Tool {
 	if p.Publish {
 		add(ListTool, "List the selected Discord channel IDs. Does not fetch messages.", `{"type":"object","properties":{},"additionalProperties":false}`, true)
 	}
-	if len(p.SendTo) > 0 {
-		add(SendTool, "Propose one plain-text message as the owner. Each send requires review.", `{"type":"object","properties":{"channelId":{"type":"string"},"text":{"type":"string","maxLength":2000}},"required":["channelId","text"],"additionalProperties":false}`, false)
+	if p.Propose {
+		add(SendTool, "Propose one plain-text message as the owner. Each send requires review. channelId is the number after discord: in an update, or the last channel number in a Discord link from the owner.", `{"type":"object","properties":{"channelId":{"type":"string"},"text":{"type":"string","maxLength":2000}},"required":["channelId","text"],"additionalProperties":false}`, false)
 	}
 	return tools
 }
@@ -147,8 +165,13 @@ func PresentApproval(tool string, read bool, card *connector.ApprovalCard, value
 		card.Reject = "Don’t send"
 		card.Effect = "This message will be sent from your account."
 
+		if name := values.Take(ChannelName); name != "" {
+			card.Add("Channel", name)
+			card.Add("Message", values.Take("text"))
+			values.Show(card, "Channel ID", "channelId")
+			return
+		}
 		values.Show(card, "Channel", "channelId")
-
 		values.Show(card, "Message", "text")
 	}
 }

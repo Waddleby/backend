@@ -61,7 +61,7 @@ func (c *Service) editText(v *review, text string) error {
 		if link == nil {
 			return errDenied
 		}
-		_, err = discord.Draft(link.client.Account(), encoded)
+		_, err = discord.Draft(link.client, encoded)
 	}
 	if err != nil {
 		return err
