@@ -42,10 +42,11 @@ const linkedEvent = `EXISTS(SELECT FROM active_context_links l WHERE l.connector
  AND strpos(lower(e.body||' '||e.resource_id),lower(l.reference))>0)))`
 
 func (l Link) matches(id, text string) bool {
-	if l.Source == "github" && strings.Contains(l.Reference, "/") {
-		repo, _, _ := strings.Cut(id, "#")
+	if agenttools.Provider(l.Source) == "github" && strings.Contains(l.Reference, "/") {
+		item := repositoryItem(id, text)
+		repo, _, _ := strings.Cut(item, "#")
 		repo, _, _ = strings.Cut(repo, "~")
-		return strings.EqualFold(id, l.Reference) || strings.EqualFold(repo, l.Reference)
+		return strings.EqualFold(item, l.Reference) || strings.EqualFold(repo, l.Reference)
 	}
 	if l.Source == "homeassistant" {
 		return l.Reference == id
@@ -195,11 +196,11 @@ func (j *Job) eventLinks(ctx context.Context, tx pgx.Tx, topics map[string]int64
 	}
 	for i := range j.events {
 		item := &j.events[i]
-		area, err := serviceArea(ctx, tx, j.source, j.account, item.Resource, context.Area)
+		var err error
+		item.AccountArea, item.noArea, err = sourceArea(ctx, tx, j.source, j.account, *item, context.Area)
 		if err != nil {
 			return err
 		}
-		item.AccountArea = area
 		item.AccountLabel = label
 		for _, l := range all {
 			if !l.matches(item.Resource, item.Text) {
@@ -261,7 +262,7 @@ func (j *Job) currentLinks(ctx context.Context, tx pgx.Tx) error {
 			return err
 		}
 		for i, item := range latest.events {
-			if j.events[i].AccountArea != item.AccountArea || j.events[i].AccountLabel != item.AccountLabel || !slices.Equal(j.events[i].Links, item.Links) {
+			if j.events[i].AccountArea != item.AccountArea || j.events[i].noArea != item.noArea || j.events[i].AccountLabel != item.AccountLabel || !slices.Equal(j.events[i].Links, item.Links) {
 				return errNewInput
 			}
 		}

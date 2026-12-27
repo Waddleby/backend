@@ -17,6 +17,16 @@ func TestContextMatches(t *testing.T) {
 	if !repo.matches("north/atlas#7", "") || repo.matches("lake/atlas#7", "See north/atlas") || repo.matches("north/atlas-docs#7", "") {
 		t.Fatal("repository identity lost")
 	}
+	// A connected account has its own ID and names the repository in the text.
+	repo.Source = "github_0123456789abcdef"
+	for text, want := range map[string]bool{
+		"north/atlas#7 · Fix login": true, "North/Atlas · v2.0": true, "north/atlas-docs#7 · Fix login": false,
+		"lake/atlas#7 · See north/atlas": false, "Compare north/atlas · today": false,
+	} {
+		if repo.matches("notification:7", text) != want {
+			t.Fatal("repository match", text)
+		}
+	}
 	links := []calendarLink{{Reference: "Atlas Guild", Source: "google", Area: "work"}}
 	if !calendarMatches(links, "work", "calendar:x", "Atlas Guild planning") || calendarMatches(links, "personal", "calendar:x", "Atlas Guild") || calendarMatches(links, "work", "calendar:x", "Atlas Guildhall") {
 		t.Fatal("incorrect calendar scope")

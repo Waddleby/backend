@@ -18,7 +18,8 @@ import (
 type wakeItem struct {
 	AccountArea  string `json:"accountArea,omitempty"`
 	AccountLabel string `json:"accountLabel,omitempty"`
-	Routine      bool   `json:"routine,omitempty"`
+	noArea       bool
+	Routine      bool `json:"routine,omitempty"`
 	routineTopic string
 	Links        []linkHint `json:"relationships,omitempty"`
 	sample       *connector.Sample

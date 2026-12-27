@@ -122,12 +122,15 @@ func (s *Store) pollPlans(ctx context.Context) ([]pollPlan, []turn.ToolAccount, 
 		if !a.Poll || a.Principal == "" || turn.PollTool(a.Service) == "" || !slices.Contains(a.Read, turn.PollTool(a.Service)) {
 			continue
 		}
-		if err := s.db.QueryRow(ctx, "SELECT mcp_area($1,$2)", a.ID, "mcp:"+a.Principal).Scan(&a.Area); err != nil {
+		// A repository with other hours keeps the whole account on regular checks.
+		var mixed bool
+		if err := s.db.QueryRow(ctx, `SELECT mcp_area($1,$2),EXISTS(SELECT FROM repository_areas r CROSS JOIN attention_settings cfg
+ WHERE r.route=$1 AND r.principal=$2 AND cfg.areas->r.area->>'mode' IS DISTINCT FROM 'work')`, a.ID, "mcp:"+a.Principal).Scan(&a.Area, &mixed); err != nil {
 			return nil, nil, err
 		}
 		active = append(active, a.ID)
 		mode := areas[a.Area].Mode
-		work := mode == "work" || mode == "" && a.Area == "work"
+		work := !mixed && (mode == "work" || mode == "" && a.Area == "work")
 		plans = append(plans, pollPlan{source: a, work: work, offHours: work && !during, night: s.schedule.quiet(now)})
 	}
 	// An explicitly disabled source must start quietly when re-enabled.

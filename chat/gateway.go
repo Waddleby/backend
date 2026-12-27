@@ -145,6 +145,9 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 			Updated string `json:"updated_at"`
 			Reason  string `json:"reason"`
 			Unread  bool   `json:"unread"`
+			Repo    struct {
+				Name string `json:"full_name"`
+			} `json:"repository"`
 			Subject struct {
 				Type  string `json:"type"`
 				Title string `json:"title"`
@@ -158,9 +161,17 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 			next = strconv.Itoa(page + 1)
 		}
 		for _, n := range notifications {
-			title := n.Subject.Title
-			if m := githubPR.FindStringSubmatch(n.Subject.URL); m != nil && title != "" {
-				title = m[1] + "#" + m[2] + " · " + title
+			// Lead with the repository. Links and areas depend on it. A discussion
+			// or an alert has no address of its own.
+			title, repo := n.Subject.Title, n.Repo.Name
+			if m := githubSubject.FindStringSubmatch(n.Subject.URL); m != nil {
+				repo = m[1]
+				if m[2] != "" {
+					repo += "#" + m[2]
+				}
+			}
+			if title != "" && (repoName.MatchString(repo) || repoRef.MatchString(repo)) {
+				title = repo + " · " + title
 			}
 			add("notification", n.ID, title, n.Updated)
 			if n.Subject.Type == "Issue" || n.Subject.Type == "PullRequest" {

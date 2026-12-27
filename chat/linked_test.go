@@ -1,10 +1,15 @@
 package chat
 
 import (
+	"context"
+	"encoding/json/v2"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/turn"
 )
 
 func TestLinkedDatabase(t *testing.T) {
@@ -85,7 +90,25 @@ func TestLinkedDatabase(t *testing.T) {
 	account(calendar, "", "owner")
 	change(nil, agenttools.AttentionEdit{Mode: "auto_account", Account: calendar})
 	account(calendar, "", "none")
-	change(ErrWorkInvalid, agenttools.AttentionEdit{Mode: "account", Account: calendar, Area: "unknown"})
+	areas := func(name string, want bool) {
+		t.Helper()
+		var found bool
+		if err := db.QueryRow(ctx, "SELECT areas ? $1 FROM attention_settings", name).Scan(&found); err != nil || found != want {
+			t.Fatal("area", name, found, err)
+		}
+	}
+	// A new name becomes an area. A corrected typo leaves none behind.
+	change(nil, agenttools.AttentionEdit{Mode: "account", Account: calendar, Area: "voluntering"})
+	areas("voluntering", true)
+	change(nil, agenttools.AttentionEdit{Mode: "account", Account: calendar, Area: "volunteering"})
+	account(calendar, "volunteering", "owner")
+	areas("voluntering", false)
+	areas("volunteering", true)
+	change(nil, agenttools.AttentionEdit{Mode: "auto_account", Account: calendar})
+	areas("volunteering", false)
+	areas("garden", true)
+	change(ErrWorkInvalid, agenttools.AttentionEdit{Mode: "account", Account: calendar, Area: "Not Lower"})
+	change(ErrWorkInvalid, agenttools.AttentionEdit{Mode: "account", Account: calendar, Area: "work", Repositories: []agenttools.RepositoryArea{{Name: "lake/ferry", Area: "work"}}})
 	change(ErrWorkChanged, agenttools.AttentionEdit{Mode: "account", Account: "linear_0123456789abcdef", Area: "work"})
 	change(ErrWorkChanged, agenttools.AttentionEdit{Mode: "account", Account: "slack_ffffffffffffffff", Area: "work"})
 	f.do(WorkChange{Action: "set_attention", Rev: 1, Attention: &agenttools.AttentionEdit{Mode: "account", Account: calendar, Area: "work"}}, ErrWorkChanged)
@@ -96,6 +119,49 @@ func TestLinkedDatabase(t *testing.T) {
 	account(chat, "work", "learned")
 	change(nil, agenttools.AttentionEdit{Mode: "account", Account: chat})
 	account(chat, "", "owner")
+
+	// Repositories differ from their GitHub account.
+	const code = "github_0123456789abcdef"
+	delivered := func(source, principal, resource, text, want string) {
+		t.Helper()
+		if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+			j := Job{source: source, account: principal, event: true, events: []wakeItem{{Resource: resource, Text: text}}}
+			if err := j.eventLinks(ctx, tx, nil); err != nil {
+				return err
+			}
+			if area := j.events[0].deliveryArea("guess"); area != want {
+				t.Fatal(text, "got", area, "want", want)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repositories := []agenttools.RepositoryArea{{Name: "lake/*", Area: "work"}, {Name: "Lake/Ferry", Area: "boats"}, {Name: "lake/notes", Area: ""}}
+	change(nil, agenttools.AttentionEdit{Mode: "auto_account", Account: code, Repositories: repositories})
+	account(code, "", "none")
+	areas("boats", true)
+	for text, want := range map[string]string{
+		"lake/ferry#7 · Fix": "boats", "lake/ferry-docs#7 · Fix": "work", "Lake/Site · v2": "work", "lake/notes#1 · Fix": "", "hill/ferry#7 · Fix": "guess", "See lake/ferry": "guess",
+	} {
+		delivered(code, "mcp:old", "notification:1", text, want)
+	}
+	// Another sign-in starts fresh. A change to the account alone keeps the list.
+	delivered(code, "mcp:new", "notification:1", "lake/ferry#7 · Fix", "guess")
+	change(nil, agenttools.AttentionEdit{Mode: "account", Account: code})
+	delivered(code, "mcp:old", "notification:1", "hill/ferry#7 · Fix", "")
+	delivered(code, "mcp:old", "notification:1", "lake/ferry#7 · Fix", "boats")
+	for _, a := range view().Accounts {
+		if (a.Repositories != nil) != (a.ID == code) || a.ID == code && len(a.Repositories) != 3 {
+			t.Fatal("repositories", a)
+		}
+	}
+	change(ErrWorkInvalid, agenttools.AttentionEdit{Mode: "auto_account", Account: code, Repositories: append(repositories, agenttools.RepositoryArea{Name: "LAKE/ferry"})})
+	change(nil, agenttools.AttentionEdit{Mode: "auto_account", Account: code, Repositories: []agenttools.RepositoryArea{}})
+	areas("boats", false)
+	delivered(code, "mcp:old", "notification:1", "lake/ferry#7 · Fix", "guess")
+	// An excluded account ignores a guess as well.
+	delivered(chat, "mcp:owner", "slack:1", "Lunch", "")
 
 	day("ordinary", "hours", "")
 	exec("INSERT INTO day_context(day,inferred) VALUES('2030-05-09','vacation')")
@@ -111,5 +177,19 @@ func TestLinkedDatabase(t *testing.T) {
 	// A paired device reads the same overview.
 	if page, err := s.Apps(ctx); err != nil || page.Linked == nil || page.Linked.Day != view().Day || len(page.Linked.Accounts) != len(view().Accounts) {
 		t.Fatal("missing overview for devices", err)
+	}
+
+	// A repository with other hours keeps a work account on regular checks.
+	s.Gateway = func(context.Context, turn.Scope, turn.ToolQuery) (string, error) {
+		raw, err := json.Marshal([]turn.ToolAccount{{ID: code, Service: "github", Principal: "old", Poll: true, Read: []string{turn.PollTool("github")}}})
+		return string(raw), err
+	}
+	exec(`INSERT INTO mcp_polls(route,connector,principal,last_success,next_check,reason,revision) VALUES($1,$1,'mcp:old',now(),now()+interval '5 minutes','regular','1')`, code)
+	for area, work := range map[string]bool{"personal": false, "work": true} {
+		change(nil, agenttools.AttentionEdit{Mode: "account", Account: code, Area: "work", Repositories: []agenttools.RepositoryArea{{Name: "lake/ferry", Area: area}}})
+		plans, _, err := s.pollPlans(ctx)
+		if err != nil || len(plans) != 1 || plans[0].work != work {
+			t.Fatal("work checks", area, plans, err)
+		}
 	}
 }
