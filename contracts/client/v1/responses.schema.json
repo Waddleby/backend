@@ -1207,6 +1207,7 @@
       "properties": {
         "adaptive": {"$ref": "#/$defs/Trial"},
         "baseline": {"$ref": "#/$defs/Trial"},
+        "busy": {"$ref": "#/$defs/BusyTrial"},
         "calls": {"format": "int64", "type": "integer"},
         "compared": {"format": "int64", "type": "integer"},
         "days": {"format": "int64", "type": "integer"},
@@ -1214,6 +1215,7 @@
         "evaluation": {"$ref": "#/$defs/Evaluation"},
         "feedback": {"$ref": "#/$defs/FeedbackSummary"},
         "flagged": {"format": "int64", "type": "integer"},
+        "limits": {"items": {"$ref": "#/$defs/LimitTrial"}, "type": "array"},
         "medianMs": {"format": "int64", "type": "integer"},
         "next": {"type": "string"},
         "observations": {"format": "int64", "type": "integer"},
@@ -1246,6 +1248,29 @@
         "scorer",
         "recent"
       ],
+      "type": "object"
+    },
+    "BusyTrial": {
+      "description": "What updates did when they reached a conversation in the middle of an exchange, or would have done while the worker only observes. Right and wrong compare interruptions with the owner's rating.",
+      "properties": {
+        "interrupt": {"format": "int64", "type": "integer"},
+        "interruptRight": {"format": "int64", "type": "integer"},
+        "interruptWrong": {"format": "int64", "type": "integer"},
+        "note": {"format": "int64", "type": "integer"},
+        "queue": {"format": "int64", "type": "integer"}
+      },
+      "required": ["queue", "note", "interrupt", "interruptRight", "interruptWrong"],
+      "type": "object"
+    },
+    "LimitTrial": {
+      "description": "What one confidence limit would have dropped. Risks turned out useful. Nobody assessed the unverified ones.",
+      "properties": {
+        "confidence": {"type": "number"},
+        "dropped": {"format": "int64", "type": "integer"},
+        "risks": {"format": "int64", "type": "integer"},
+        "unverified": {"format": "int64", "type": "integer"}
+      },
+      "required": ["confidence", "dropped", "risks", "unverified"],
       "type": "object"
     },
     "TimingTrial": {

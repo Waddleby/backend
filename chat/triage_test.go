@@ -38,11 +38,11 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 			case <-c.Done():
 				return triage.Result{}, c.Err()
 			}
-			votes := map[string]string{}
+			votes := map[string]triage.Answer{}
 			for i := range b.Items {
-				votes[triage.Name(i)] = "ignore"
+				votes[triage.Name(i)] = triage.Answer{Choice: "ignore", Confidence: new(1.0)}
 			}
-			return triage.Result{Votes: votes, Tokens: 200}, nil
+			return triage.Result{Answers: votes, Tokens: 200}, nil
 		})
 	}()
 	defer func() {
@@ -163,9 +163,9 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	s.triage.SelfHosted = true
 	s.triage.MonthlyTokens = 0
 	s.triage.Decide = func(_ context.Context, b triage.Batch) (triage.Result, error) {
-		out := triage.Result{Votes: map[string]string{}}
+		out := triage.Result{Answers: map[string]triage.Answer{}}
 		for i, item := range b.Items {
-			out.Votes[triage.Name(i)] = item.Text
+			out.Answers[triage.Name(i)] = triage.Answer{Choice: item.Text}
 		}
 		return out, nil
 	}

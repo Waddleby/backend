@@ -257,15 +257,50 @@ func (j *Job) classifyNotification(ctx context.Context, tx pgx.Tx, c agenttools.
 // questions with deadlines, connector approvals and manual requests retain
 // their own delivery path. Snoozed or hidden questions do not count. After an
 // hour an unanswered question no longer means the owner is in the conversation.
-func conversationBusy(ctx context.Context, tx pgx.Tx, topic string) (bool, error) {
-	var busy bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (
+func exchange(ctx context.Context, tx pgx.Tx, topic string) (replying, asking bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT EXISTS (
  SELECT FROM chat_entries ce JOIN messages m ON ce.message_id=m.id
- WHERE m.topic_id=$1 AND ce.state IN ('queued','running') AND m.author='owner')
- OR EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=$1 AND `+blockingQuestion+` AND r.created_at>now()-interval '1 hour'
+ WHERE m.topic_id=$1 AND ce.state IN ('queued','running') AND m.author='owner'),
+ EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=$1 AND `+blockingQuestion+` AND r.created_at>now()-interval '1 hour'
  AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
- AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=r.id AND sn.resume_at>now()))`, topic).Scan(&busy)
-	return busy, err
+ AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=r.id AND sn.resume_at>now()))`, topic).Scan(&replying, &asking)
+	return replying, asking, err
+}
+
+type arrivedUpdate struct {
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
+}
+
+// arrivedUpdates lists what connected apps placed into this conversation during
+// an exchange, newest first. History holds only the owner's own exchanges, so
+// without this the owner could ask about a message that Pip never read.
+func arrivedUpdates(ctx context.Context, tx pgx.Tx, topic string, before int64) ([]arrivedUpdate, error) {
+	rows, err := tx.Query(ctx, `SELECT m.created_at,left(m.body,600) FROM connector_events e
+ JOIN messages m ON m.id=e.message_id JOIN chat_entries c ON c.message_id=m.id
+ WHERE m.topic_id=$1 AND e.state='delivered' AND e.reason IN ('interrupted','noted') AND m.erased_at IS NULL AND m.created_at>now()-interval '24 hours'
+ AND c.seq<$2 AND c.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
+ ORDER BY c.seq DESC LIMIT 4`, topic, before)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[arrivedUpdate])
+}
+
+func conversationBusy(ctx context.Context, tx pgx.Tx, topic string) (bool, error) {
+	replying, asking, err := exchange(ctx, tx, topic)
+	return replying || asking, err
+}
+
+// whileBusy picks what a timely update does in a conversation that is waiting
+// for a reply or an answer. Anything unclear waits its turn. A late report
+// never interrupts, and a quiet note must not push an open question out of view.
+func (d decision) whileBusy(late, asking bool) string {
+	switch {
+	case d.Busy == "interrupt" && !late, d.Busy == "note" && !asking:
+		return d.Busy
+	}
+	return "queue"
 }
 
 // Anchor the morning batch to the owner's workday. A shift without a

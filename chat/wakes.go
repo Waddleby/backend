@@ -61,7 +61,9 @@ type decision struct {
 	ID         string          `json:"id"`
 	Decision   string          `json:"decision"`
 	// Chance is how likely the owner wants to hear about this now, 0 to 100.
-	Chance     *int   `json:"chance,omitempty"`
+	Chance *int `json:"chance,omitempty"`
+	// Busy is what a notify may do while the conversation is mid-exchange.
+	Busy       string `json:"busy,omitempty"`
 	Urgency    string `json:"urgency"`
 	Topic      string `json:"topicId"`
 	Worker     string `json:"workerId,omitempty"`
@@ -219,6 +221,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	}
 	// A message stream carries dated observations, not a polled inventory.
 	// This never makes the event eligible for a current-state write.
+	late := d.Historical
 	stream := agenttools.Provider(source)
 	if (stream == "slack" || stream == "discord") && strings.HasPrefix(item.Resource, stream+":") && item.Observed != nil && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil && (d.Decision == "background" || d.Decision == "notify") {
 		d.Historical = true
@@ -349,12 +352,28 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		}
 	}
 	if state == "delivered" && alert == "update" && !important && !protected && choice == "" && rule == "" && d.Worker == "" && d.Draft == nil && d.Finding == "" && len(item.Waiting) == 0 {
-		busy, e := conversationBusy(ctx, tx, topic)
+		replying, asking, e := exchange(ctx, tx, topic)
 		if e != nil {
 			return "", e
 		}
-		if busy {
-			state, reason, alert = "deferred", "conversation_busy", ""
+		if replying || asking {
+			action := d.whileBusy(late, asking)
+			if s.triage.Busy != "off" {
+				if _, err := tx.Exec(ctx, "UPDATE connector_events SET busy_action=$2 WHERE id=$1", id, action); err != nil {
+					return "", err
+				}
+			}
+			if s.triage.Busy != "adaptive" {
+				action = "queue"
+			}
+			switch action {
+			case "interrupt":
+				reason = "interrupted"
+			case "note":
+				reason, alert = "noted", ""
+			default:
+				state, reason, alert = "deferred", "conversation_busy", ""
+			}
 		}
 	}
 	var review *reviewDraft

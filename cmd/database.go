@@ -21,6 +21,7 @@ import (
 	"waddleby.local/waddleby/push"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/telemetry"
+	"waddleby.local/waddleby/triage"
 	"waddleby.local/waddleby/worker"
 )
 
@@ -192,6 +193,8 @@ type workerConfig struct {
 	Adaptive       bool            `mapstructure:"adaptive-routing"`
 	SelfHosted     bool            `mapstructure:"triage-self-hosted"`
 	Triage         string          `mapstructure:"triage-mode"`
+	Confidence     float64         `mapstructure:"triage-confidence"`
+	Busy           string          `mapstructure:"busy-updates"`
 	Window         time.Duration   `mapstructure:"triage-window"`
 	Tokens         int             `mapstructure:"triage-monthly-tokens"`
 	Database       databaseConfig  `mapstructure:",squash"`
@@ -217,6 +220,8 @@ func workerCmd() *cobra.Command {
 	f.Bool("adaptive-routing", false, "Keep single and protected event groups together for agent review")
 	f.Bool("triage-self-hosted", false, "Use an unmetered local decision model")
 	f.String("triage-mode", "local", "Routine connector screening: local, shadow or filter")
+	f.Float64("triage-confidence", triage.DefaultConfidence, "How likely an event must be to need no attention before filter mode drops it, above 0 and at most 1")
+	f.String("busy-updates", "observe", "Updates that reach a conversation mid-exchange: observe (record only, all wait), adaptive (interrupt, wait or add a quiet note) or off")
 	f.Duration("triage-window", 2*time.Minute, "Maximum wait for routine connector batches")
 	f.Int("triage-monthly-tokens", 50_000_000, "Monthly Decisions input token allowance")
 	f.Int("call-pictures-gb", 4, "Storage for pictures from video calls in GB. The oldest are deleted first")
@@ -233,6 +238,9 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	}
 	if cfg.Reserved < 0 || cfg.Reserved >= cfg.Total {
 		return startupError{hint: "--interactive-reserved must be nonnegative and fewer than the total slots"}
+	}
+	if cfg.Confidence <= 0 || cfg.Confidence > 1 {
+		return startupError{hint: "--triage-confidence must be above 0 and at most 1"}
 	}
 	if cfg.Pictures < 1 || cfg.Pictures > 1<<20 {
 		return startupError{hint: "--call-pictures-gb must be at least 1"}
@@ -251,7 +259,7 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if err := store.ConfigureBookings(cfg.Bookings); err != nil {
 		return err
 	}
-	if err := store.ConfigureTriage(chat.TriageConfig{Adaptive: cfg.Adaptive, Patterns: cfg.Patterns, Timing: cfg.Timing, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
+	if err := store.ConfigureTriage(chat.TriageConfig{Adaptive: cfg.Adaptive, Patterns: cfg.Patterns, Timing: cfg.Timing, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, Busy: cfg.Busy, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
 		return startupError{err, "check worker triage settings"}
 	}
 	if err := b.Prepare(ctx); err != nil {

@@ -209,7 +209,7 @@ const messageBase = `SELECT ` + callProjection + `,e.memories_saved,e.memories_s
        (SELECT jsonb_agg(` + requestCard + ` ORDER BY r.created_at,r.id)
         FROM chat_requests r WHERE r.message_id=m.id),
        (SELECT ` + fileInfo + ` FROM chat_files f WHERE f.id=m.id),
-       EXISTS(SELECT FROM steering_notes n WHERE n.note_id=m.id),
+       EXISTS(SELECT FROM steering_notes n WHERE n.note_id=m.id) AND NOT EXISTS(SELECT FROM connector_events x WHERE x.message_id=m.id AND x.reason='interrupted'),
        (SELECT jsonb_object_agg(l.topic_id,jsonb_build_object('id',d.id,'seq',de.seq,'request',d.author='owner'))
         FROM chat_topic_links l JOIN messages d ON d.id=l.destination_id AND d.topic_id=l.topic_id
         JOIN chat_entries de ON de.message_id=d.id JOIN topics dest ON dest.id=l.topic_id

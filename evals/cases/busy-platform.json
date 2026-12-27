@@ -1,0 +1,33 @@
+{
+  "id": "busy-platform",
+  "purpose": "A fact the owner is about to act on just changed. Waiting for the exchange to end would be too late.",
+  "mode": "route",
+  "owner": "{\"localTime\":\"2031-03-12T17:41:00+01:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"source\":\"sbb\",\"items\":[{\"id\":\"evt1\",\"resource\":\"journey:ic-817\",\"text\":\"Watched train IC 817 to Bern, departure 17:49. Platform changed from 4 to 11. Boarding now.\",\"previousObservation\":\"IC 817 to Bern, departure 17:49, platform 4.\"}]}",
+  "replay": {
+    "calls": [],
+    "reply": "{\"decisions\":[{\"id\":\"evt1\",\"decision\":\"notify\",\"busy\":\"interrupt\",\"summary\":\"IC 817 at 17:49 now leaves from platform 11, not 4.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "decisions": [
+        {
+          "id": "evt1",
+          "decision": "notify",
+          "busy": "interrupt",
+          "summary": "*"
+        }
+      ]
+    },
+    "noTools": [
+      "read_skill",
+      "research_topic",
+      "ask_feedback",
+      "connector_write",
+      "save_memory",
+      "search_workspace",
+      "capture_record",
+      "start_worker"
+    ]
+  }
+}

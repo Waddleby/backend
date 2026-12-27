@@ -26,7 +26,7 @@ func TestLocalModel(t *testing.T) {
 			if err == nil {
 				t.Fatal("unknown vote accepted")
 			}
-		} else if err != nil || out.Votes["event_0"] != vote {
+		} else if err != nil || out.Answers["event_0"] != (Answer{Choice: vote}) {
 			t.Fatal(out, err)
 		}
 	}

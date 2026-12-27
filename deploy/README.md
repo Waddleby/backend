@@ -14,6 +14,8 @@ Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual 
 
 Migration 155 cancels approval cards for local changes created before migration 005 and removes a filter from every history read. Automatic answer messages from before migration 007 show up in history again. No released version created either.
 
+Migration 159 records the scorer’s confidence and what an update may do in the middle of a conversation. It changes no existing row. Upgrade the worker, agent and triage service together. If the triage service is older or newer than the worker, events go to the agent unscreened. An older worker rejects assessments from a newer agent that use the new field.
+
 Migration 156 removes the private flag that kept some topics and tasks from before v0.1.0-beta.1 away from the model. It deletes nothing. Private topics leave the app and stay in the database. Private tasks are cancelled. To see whether you have any, run `SELECT name FROM assistant.topics WHERE in_workspace AND NOT codex_visible` before upgrading.
 
 `WADDLEBY_FAST_MODEL` and `WADDLEBY_DEEP_MODEL` are gone. Set a model per role with `WADDLEBY_MODELS_<ROLE>_MODEL`. `deploy/prepare.py` stops and names the replacements if `.env` still sets one. See [the settings](agents.md#configuration).

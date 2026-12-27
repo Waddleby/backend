@@ -1,4 +1,4 @@
-// Package triage scores routine connector evidence. Low-confidence suppression votes fall back to agent review.
+// Package triage scores routine connector evidence. The worker decides how sure an answer must be to suppress an event.
 package triage
 
 import (
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -16,6 +17,10 @@ import (
 
 const BatchLimit = 24
 const DefaultDecisionModel = "gpt-6-luna"
+
+// DefaultConfidence is how likely an event must be to need no attention before
+// a suppressing answer takes effect.
+const DefaultConfidence = 0.99
 
 type Item struct {
 	Source     string `json:"source"`
@@ -31,9 +36,24 @@ type Batch struct {
 	Topics []string `json:"topics,omitempty"`
 	Items  []Item   `json:"items"`
 }
+
+// Answer keeps the score of an unsure choice, so the worker can apply its own
+// limit and record what a different one would have done. Confidence is the
+// probability of the chosen side, quiet or not. The provider's own confidence
+// is about a single choice, so an event split between ignore and digest looks
+// unsure although both keep it quiet. A local model reports none. An empty
+// choice means there was no usable answer.
+type Answer struct {
+	Choice     string   `json:"choice"`
+	Confidence *float64 `json:"confidence,omitempty"`
+}
+
+// Sure reports whether the answer may suppress an event.
+func (a Answer) Sure(limit float64) bool { return a.Confidence == nil || *a.Confidence >= limit }
+
 type Result struct {
-	Votes  map[string]string `json:"votes"`
-	Tokens int               `json:"tokens"`
+	Answers map[string]Answer `json:"answers"`
+	Tokens  int               `json:"tokens"`
 }
 type Decide func(context.Context, Batch) (Result, error)
 
@@ -90,13 +110,22 @@ func OpenAI(key, model string) Decide {
 	}
 }
 
+func quiet(choice string) bool {
+	return choice == "ignore" || choice == "remember" || choice == "digest"
+}
+
+func known(choice string) bool { return quiet(choice) || choice == "wake" || choice == "urgent" }
+
 func decode(raw []byte) (Result, error) {
 	var response struct {
 		Answers []struct {
-			Name       string  `json:"name"`
-			Type       string  `json:"type"`
-			Choice     string  `json:"choice"`
-			Confidence float64 `json:"confidence"`
+			Name          string `json:"name"`
+			Type          string `json:"type"`
+			Choice        string `json:"choice"`
+			Probabilities []struct {
+				Value       string  `json:"value"`
+				Probability float64 `json:"probability"`
+			} `json:"probabilities"`
 		} `json:"answers"`
 		Usage struct {
 			Tokens int `json:"input_tokens"`
@@ -105,20 +134,25 @@ func decode(raw []byte) (Result, error) {
 	if json.Unmarshal(raw, &response) != nil || response.Usage.Tokens <= 0 {
 		return Result{}, errors.New("missing decision usage")
 	}
-	out := Result{Votes: map[string]string{}, Tokens: response.Usage.Tokens}
+	out := Result{Answers: map[string]Answer{}, Tokens: response.Usage.Tokens}
 	for _, a := range response.Answers {
-		_, duplicate := out.Votes[a.Name]
-		out.Votes[a.Name] = ""
-		if duplicate || a.Type != "choice" || a.Confidence < 0 || a.Confidence > 1 {
+		_, duplicate := out.Answers[a.Name]
+		out.Answers[a.Name] = Answer{}
+		if duplicate || a.Type != "choice" || !known(a.Choice) {
 			continue
 		}
-		switch a.Choice {
-		case "ignore", "remember", "digest":
-			if a.Confidence >= 0.99 {
-				out.Votes[a.Name] = a.Choice
+		// A hosted answer without a score counts as unsure, never as unscored.
+		var side float64
+		valid := true
+		for _, p := range a.Probabilities {
+			valid = valid && p.Probability >= 0 && p.Probability <= 1
+			if known(p.Value) && quiet(p.Value) == quiet(a.Choice) {
+				side += p.Probability
 			}
-		case "wake", "urgent", "brief", "attention":
-			out.Votes[a.Name] = a.Choice
+		}
+		if valid {
+			// Rounded parts can add up to slightly more or less than they should.
+			out.Answers[a.Name] = Answer{a.Choice, new(min(1, math.Round(side*1e4)/1e4))}
 		}
 	}
 	return out, nil
