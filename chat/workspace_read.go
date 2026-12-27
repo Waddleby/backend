@@ -16,6 +16,7 @@ type workspaceRow struct {
 	Workspace
 	identityKey string
 	evidence    map[string]string
+	work        workFacts
 }
 
 // Keep each SQL expression next to its destination. The query is assembled
@@ -71,6 +72,7 @@ func (w *workspaceRow) columns(add func(string, any)) {
 	add(workspaceNotifications, &w.Notifications)
 	add(workspaceWatches, &w.Watches)
 
+	add(workFactRows, &w.work)
 	add(workspaceTopics, &w.Topics)
 	add(workspaceTasks, &w.Tasks)
 	add(workspaceRequests, &w.Requests)
@@ -95,6 +97,7 @@ func readWorkspace(ctx context.Context, db interface {
 		return nil, err
 	}
 	w.suggestConnections()
+	w.Work = workItems(&w.Workspace, w.work)
 	identity, e := readIdentity(w.identityKey)
 	if e != nil {
 		return nil, e

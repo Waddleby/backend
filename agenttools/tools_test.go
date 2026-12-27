@@ -59,6 +59,7 @@ func TestCatalog(t *testing.T) {
 		"forward_topic":           `{"target":"55555555-1111-1111-1111-111111111111","detail":"Travel dates confirmed."}`,
 		"link_topic":              `{"target":"55555555-1111-1111-1111-111111111111"}`,
 		"run_task":                `{"target":"55555555-1111-1111-1111-111111111111"}`,
+		"settle_task":             `{"state":"wait","status":"No reply yet","detail":"Asked the hotel for the garden room.","at":"48h"}`,
 		"ask_feedback":            `{"detail":"When?"}`,
 		"connector_write":         `{"integration":"mail","operation":"create_message","destination":"m@example.org","detail":"Hello!"}`,
 		"ask_permission":          `{"integration":"Slack","destination":"#travel","detail":"Post the itinerary?"}`,

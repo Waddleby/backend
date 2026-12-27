@@ -145,6 +145,8 @@ func (scope toolScope) allows(name string) bool {
 		return false
 	}
 	switch name {
+	case "settle_task":
+		return scope.Task != ""
 	case "record_answer":
 		return len(scope.PendingQuestions) > 0 && scope.owner != "" && scope.Task == "" && scope.callback == ""
 	case "manage_brief":
@@ -222,7 +224,7 @@ func (scope toolScope) allows(name string) bool {
 
 func (scope toolScope) planningInstructions() string {
 	if scope.Task != "" {
-		return "Complete the assigned work. Keep questions with this task. Do not delegate another task or start research."
+		return "Complete the assigned work. Keep questions with this task. End with settle_task, unless you ask the owner a question. Do not delegate another task or start research."
 	}
 	if !scope.allows("research_topic") {
 		return "Background research is off. Choose none or ask when creating a project."

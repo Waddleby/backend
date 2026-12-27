@@ -112,6 +112,7 @@ type ActiveBrief struct {
 type Workspace struct {
 	tradeoffs         []priorityGroup
 	assessments       map[string]string
+	Work              []WorkItem         `json:"work,omitzero"`
 	Workflows         []Workflow         `json:"workflows,omitempty"`
 	People            []PersonProfile    `json:"people,omitempty"`
 	Knowledge         []KnowledgeEdge    `json:"knowledge,omitempty"`
@@ -859,6 +860,12 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			continue
 		case "route_topic":
 			return false, j.routeTopic(ctx, tx, messageID, p.Target, p.Detail)
+		case "settle_task":
+			// Applied with the task state, after every other action succeeded.
+			if j.task == "" {
+				return false, ErrWorkInvalid
+			}
+			continue
 		case "hint_dreamer":
 			if j.main || !j.interactive || j.scheduled || j.task != "" || j.callback != "" || j.file != nil || currentOnly(j.owner) || !strings.Contains(j.owner, p.Detail) {
 				return false, ErrWorkInvalid

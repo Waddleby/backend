@@ -700,6 +700,33 @@
         }
       }
     },
+    "/v1/chat/work/{id}": {
+      "get": {
+        "operationId": "workGet",
+        "summary": "Read one item of the work list with its history.",
+        "x-websocket-method": "work.get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/WorkDetailPage"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/v1/chat/investigations/{id}": {
       "get": {
         "operationId": "investigationGet",

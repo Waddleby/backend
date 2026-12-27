@@ -43,6 +43,7 @@ type WorkChange struct {
 	Booking        *BookingUpdate            `json:"booking,omitempty"`
 	At             string                    `json:"at,omitempty"`
 	fromProposal   bool
+	reply          string
 	ChatID         string `json:"chatId"`
 	Mode           string `json:"mode"`
 	CommandID      string `json:"commandId"`
@@ -326,6 +327,14 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 		return c.controlReviews(ctx, tx)
 	case "steer_review_part", "cancel_review_part", "prioritize_review_part", "reset_review_priority":
 		return c.changeReviewPart(ctx, tx)
+	case "accept_task", "check_task":
+		return c.followTask(ctx, tx)
+	case "reopen_commitment":
+		return c.reopenCommitment(ctx, tx)
+	case "resume_schedule":
+		return c.resumeSchedule(ctx, tx)
+	case "stop_worker":
+		return c.stopWorker(ctx, tx)
 	case "retry_research":
 		return c.retryResearch(ctx, tx)
 	case "stop_reply":
@@ -610,7 +619,18 @@ func (c WorkChange) modifyTask(ctx context.Context, tx pgx.Tx) error {
 		if blocked {
 			return ErrWorkBusy
 		}
-		return startTask(ctx, tx, topic, c.CommandID, c.Target, title)
+		goal := taskGoal{title: title}
+		if err := tx.QueryRow(ctx, "UPDATE chat_tasks SET turns_left=$2 WHERE id=$1 RETURNING done_when,checkpoint", c.Target, taskTurns).Scan(&goal.doneWhen, &goal.notes); err != nil {
+			return err
+		}
+		line := "You started it"
+		if c.fromProposal {
+			line = "Started"
+		}
+		if err := logTask(ctx, tx, c.Target, "started", line, c.reply); err != nil {
+			return err
+		}
+		return startTask(ctx, tx, topic, c.CommandID, c.Target, goal.request(""))
 	case "cancel":
 		if state == "done" || state == "cancelled" {
 			return ErrWorkChanged
@@ -628,11 +648,21 @@ func (c WorkChange) modifyTask(ctx context.Context, tx pgx.Tx) error {
 			return err
 		}
 		state = "cancelled"
+		if err = logTask(ctx, tx, c.Target, "stopped", "You stopped it", ""); err != nil {
+			return err
+		}
 	case "reopen":
 		if state != "done" && state != "cancelled" && state != "failed" {
 			return ErrWorkChanged
 		}
+		if err = logTask(ctx, tx, c.Target, "reopened", "You reopened it", ""); err != nil {
+			return err
+		}
 		state = "open"
+		// A task that was waiting keeps its next check, so Reopen undoes Stop.
+		if err = tx.QueryRow(ctx, "SELECT CASE WHEN state='cancelled' AND wake_at IS NOT NULL THEN 'waiting' ELSE 'open' END FROM chat_tasks WHERE id=$1", c.Target).Scan(&state); err != nil {
+			return err
+		}
 	case "complete", "update_task":
 		if state != "open" {
 			return ErrWorkChanged
@@ -642,6 +672,13 @@ func (c WorkChange) modifyTask(ctx context.Context, tx pgx.Tx) error {
 		}
 		if c.Action == "complete" {
 			state = "done"
+			line := "You marked it done"
+			if c.fromProposal {
+				line = "Marked done in the conversation"
+			}
+			if err = logTask(ctx, tx, c.Target, "done", line, ""); err != nil {
+				return err
+			}
 		}
 	default:
 		return ErrWorkInvalid
@@ -657,15 +694,16 @@ func (c WorkChange) modifyTask(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE chat_tasks SET state=$2,title=coalesce(nullif($3,''),title),
-        status=CASE WHEN $5 THEN $4 ELSE coalesce(nullif($4,''),status) END,rev=rev+1,updated_at=now(),turn_id=NULL,result_id=NULL WHERE id=$1`, c.Target, state, c.Title, c.Status, c.Action == "update_task" && c.Title != "" && !c.fromProposal)
+        status=CASE WHEN $5 THEN $4 ELSE coalesce(nullif($4,''),status) END,rev=rev+1,updated_at=now(),turn_id=NULL,result_id=NULL,
+        outcome='',wake_at=CASE WHEN $2 IN ('waiting','cancelled') THEN wake_at END,accepted_at=CASE WHEN $2='done' THEN now() END WHERE id=$1`, c.Target, state, c.Title, c.Status, c.Action == "update_task" && c.Title != "" && !c.fromProposal)
 	return err
 }
 
 // A task may be started by a tool while handling feedback. Keep its queue
 // input internal too, so only the actual task result appears in the topic.
-func startTask(ctx context.Context, tx pgx.Tx, topic, id, task, title string) error {
+func startTask(ctx context.Context, tx pgx.Tx, topic, id, task, request string) error {
 	if _, err := tx.Exec(ctx, `INSERT INTO messages(id,topic_id,author,body,quiet)
-        VALUES($1,$2,'system',$3,true)`, id, topic, "Work on this task now and return the result here: "+title); err != nil {
+        VALUES($1,$2,'system',$3,true)`, id, topic, request); err != nil {
 		return err
 	}
 	seq, err := publish(ctx, tx, id, nil)
@@ -680,7 +718,7 @@ func startTask(ctx context.Context, tx pgx.Tx, topic, id, task, title string) er
 
 func queueTask(ctx context.Context, tx pgx.Tx, id, task string) error {
 	if task != "" {
-		tag, err := tx.Exec(ctx, `UPDATE chat_tasks SET state='queued',rev=rev+1,updated_at=now(),turn_id=$2,result_id=NULL,origin_message=CASE WHEN state='waiting' THEN origin_message END
+		tag, err := tx.Exec(ctx, `UPDATE chat_tasks SET state='queued',rev=rev+1,updated_at=now(),turn_id=$2,result_id=NULL,outcome='',wake_at=NULL,accepted_at=NULL,origin_message=CASE WHEN state='waiting' THEN origin_message END
             WHERE id=$1 AND state IN ('open','failed','waiting')`, task, id)
 		if err != nil {
 			return err
@@ -766,6 +804,15 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 	if tag.RowsAffected() != 1 {
 		return ErrWorkChanged
 	}
+	if r.Task != "" {
+		line := "You answered"
+		if state == "declined" {
+			line = "You declined the question"
+		}
+		if err := logTask(ctx, tx, r.Task, "answered", line, r.Message); err != nil {
+			return err
+		}
+	}
 	return queueTask(ctx, tx, r.Message, r.Task)
 }
 
@@ -778,7 +825,7 @@ func linkTopic(ctx context.Context, tx pgx.Tx, message, topic string) error {
 // free text nor a permission answer grants an integration any capabilities.
 func applyInternal(ctx context.Context, tx pgx.Tx, chatID, commandID string, r Request) error {
 	p := r.Proposal
-	applied := WorkChange{fromProposal: true, ChatID: chatID, Mode: "codex", CommandID: commandID, Action: p.Tool, Target: p.Target, Title: p.Title, Status: p.Status, Rev: r.TargetRev}
+	applied := WorkChange{fromProposal: true, reply: r.Message, ChatID: chatID, Mode: "codex", CommandID: commandID, Action: p.Tool, Target: p.Target, Title: p.Title, Status: p.Status, Rev: r.TargetRev}
 	switch p.Tool {
 	case "create_topic":
 		if err := applied.execute(ctx, tx); err != nil {
@@ -799,6 +846,11 @@ func applyInternal(ctx context.Context, tx pgx.Tx, chatID, commandID string, r R
 		return linkTopic(ctx, tx, r.Message, p.Target)
 	case "run_task":
 		applied.Action = "run"
+		if p.Goal != "" {
+			if _, err := tx.Exec(ctx, "UPDATE chat_tasks SET done_when=$2 WHERE id=$1 AND done_when=''", p.Target, p.Goal); err != nil {
+				return err
+			}
+		}
 	case "create_task":
 		if applied.Target == "" {
 			applied.Target = r.Topic
@@ -841,5 +893,13 @@ func applyInternal(ctx context.Context, tx pgx.Tx, chatID, commandID string, r R
 	default:
 		return ErrWorkInvalid
 	}
-	return applied.execute(ctx, tx)
+	if err := applied.execute(ctx, tx); err != nil || p.Tool != "create_task" {
+		return err
+	}
+	if p.Goal != "" {
+		if _, err := tx.Exec(ctx, "UPDATE chat_tasks SET done_when=$2 WHERE id=$1", commandID, p.Goal); err != nil {
+			return err
+		}
+	}
+	return logTask(ctx, tx, commandID, "started", "Added to the list", r.Message)
 }

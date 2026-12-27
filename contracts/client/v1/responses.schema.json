@@ -669,6 +669,7 @@
     },
     "Page": {
       "properties": {
+        "work": {"$ref": "#/$defs/WorkDetail"},
         "approvals":{"type":"array","items":{"$ref":"#/$defs/ToolApproval"},"maxItems":64},
         "capabilities": {"$ref": "#/$defs/Capabilities"},
         "apps": {"$ref": "#/$defs/AppCatalog"},
@@ -1947,6 +1948,7 @@
     "RoutineIdea": {"type":"object","required":["id","topicId","detail","cadence","rev","examples"],"additionalProperties":false,"properties":{"id":{"$ref":"#/$defs/Identifier"},"topicId":{"$ref":"#/$defs/Identifier"},"detail":{"type":"string"},"cadence":{"enum":["daily","weekly"]},"rev":{"type":"integer","minimum":1,"format":"int64"},"examples":{"type":"array","minItems":2,"maxItems":8,"items":{"type":"object","required":["at","request"],"additionalProperties":false,"properties":{"at":{"type":"string","format":"date-time"},"request":{"type":"string","maxLength":160}}}}}},
     "Workspace": {
       "properties": {
+        "work": {"type": "array", "items": {"$ref": "#/$defs/WorkItem"}},
         "notificationAreas": {
           "type": "array",
           "items": {
@@ -2551,6 +2553,82 @@
       "required": ["kind", "target", "until"],
       "type": "object"
     },
+    "WorkAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A complete command. Add only chatId, mode and commandId.",
+      "required": ["action", "target", "rev"],
+      "properties": {
+        "action": {
+          "enum": [
+            "cancel", "reopen", "complete", "run", "accept_task", "check_task", "cancel_commitment", "complete_commitment", "reopen_commitment",
+            "cancel_schedule", "resume_schedule", "stop_monitor", "check_monitor", "resume_monitor", "stop_worker", "cancel_reviews"
+          ]
+        },
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      }
+    },
+    "WorkItem": {
+      "type": "object",
+      "description": "One thing Pip does for the owner. The server derives group, phase and line on every read. Show an unknown phase as text without a symbol of its own.",
+      "required": ["id", "kind", "topicId", "title", "group", "phase"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "kind": {"type": "string", "description": "Currently task, request, commitment, schedule, monitor, worker or reviews."},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "title": {"type": "string"},
+        "group": {"enum": ["needs", "progress", "todo", "closed"]},
+        "phase": {"type": "string", "description": "Currently decide, failed, ready, working, waiting, todo, done or stopped."},
+        "line": {"type": "string"},
+        "nextAt": {"type": "string", "format": "date-time", "description": "When Pip looks again, or the deadline of the owner's own work."},
+        "repeat": {"enum": ["daily", "weekly"]},
+        "requestId": {"$ref": "#/$defs/Identifier", "description": "The decision that belongs to this item. Never show another one in its place."},
+        "messageId": {"$ref": "#/$defs/Identifier", "description": "The message that shows this item as a card."},
+        "actions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stop": {"$ref": "#/$defs/WorkAction"},
+            "reopen": {"$ref": "#/$defs/WorkAction"},
+            "check": {"$ref": "#/$defs/WorkAction"},
+            "done": {"$ref": "#/$defs/WorkAction"},
+            "start": {"$ref": "#/$defs/WorkAction"},
+            "final": {"type": "boolean", "description": "Reopen cannot undo this stop. Ask before sending it."}
+          }
+        }
+      }
+    },
+    "WorkDetail": {
+      "type": "object",
+      "required": ["item", "log"],
+      "properties": {
+        "item": {"$ref": "#/$defs/WorkItem"},
+        "detail": {"type": "string"},
+        "doneWhen": {"type": "string"},
+        "unconfirmed": {"type": "boolean", "description": "The run ended without showing that the task is complete."},
+        "result": {"type": "string"},
+        "documentIds": {"type": "array", "items": {"$ref": "#/$defs/Identifier"}},
+        "log": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Newest first.",
+          "items": {
+            "type": "object",
+            "required": ["at", "kind", "line"],
+            "properties": {
+              "at": {"type": "string", "format": "date-time"},
+              "kind": {
+                "type": "string",
+                "description": "Currently started, progress, waiting, woke, asked, answered, sent, result, blocked, failed, done, stopped or reopened."
+              },
+              "line": {"type": "string"},
+              "messageId": {"$ref": "#/$defs/Identifier"}
+            }
+          }
+        }
+      }
+    },
     "WorkTask": {
       "properties": {
         "id": {"type": "string"},
@@ -2852,6 +2930,7 @@
     },
     "SourcesPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["evidence"]},
     "InvestigationPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["reviewParts"]},
+    "WorkDetailPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["work"]},
     "DocumentPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["document"]},
     "UploadPage": {
       "type": "object",

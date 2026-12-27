@@ -360,7 +360,7 @@ func changeSchedule(ctx context.Context, tx pgx.Tx, action, id string, rev int64
 				return err
 			}
 		}
-		_, err = tx.Exec(ctx, "UPDATE chat_schedules SET cancelled=true,due_at=NULL,rev=rev+1 WHERE id=$1", id)
+		_, err = tx.Exec(ctx, "UPDATE chat_schedules SET cancelled=true,stopped_at=now(),due_at=NULL,rev=rev+1 WHERE id=$1", id)
 		return err
 	}
 	var planned bool

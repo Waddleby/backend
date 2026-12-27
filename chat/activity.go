@@ -123,6 +123,10 @@ func (j *Job) recordActivity(ctx context.Context, tx pgx.Tx, completed bool) err
 	disposition := "discarded"
 	if completed {
 		disposition = "committed"
+	} else if j.task != "" {
+		if err := logTask(ctx, tx, j.task, "failed", "The run ended without a result", ""); err != nil {
+			return err
+		}
 	}
 	if err := j.settle(ctx, tx, disposition); err != nil {
 		return err

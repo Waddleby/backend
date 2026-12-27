@@ -235,6 +235,68 @@
     }
   },
   {
+    "name": "accept_task",
+    "schema": "requests.DoAcceptTask",
+    "valid": true,
+    "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "00000095-1111-4111-8111-000000000095", "action": "accept_task", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}
+  },
+  {
+    "name": "check_task",
+    "schema": "requests.DoCheckTask",
+    "valid": true,
+    "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "00000095-1111-4111-8111-000000000095", "action": "check_task", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}
+  },
+  {
+    "name": "reopen_commitment",
+    "schema": "requests.DoReopenCommitment",
+    "valid": true,
+    "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "00000095-1111-4111-8111-000000000095", "action": "reopen_commitment", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}
+  },
+  {
+    "name": "resume_schedule",
+    "schema": "requests.DoResumeSchedule",
+    "valid": true,
+    "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "00000095-1111-4111-8111-000000000095", "action": "resume_schedule", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}
+  },
+  {
+    "name": "stop_worker",
+    "schema": "requests.DoStopWorker",
+    "valid": true,
+    "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "00000095-1111-4111-8111-000000000095", "action": "stop_worker", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}
+  },
+  {
+    "name": "work.get",
+    "schema": "websocket.ClientFrame",
+    "valid": true,
+    "value": {"id": "00000097-1111-4111-8111-000000000097", "method": "work.get", "params": {"id": "00000007-1111-4111-8111-000000000007"}}
+  },
+  {
+    "name": "work detail",
+    "schema": "websocket.ServerFrame",
+    "valid": true,
+    "value": {
+      "id": "00000097-1111-4111-8111-000000000097",
+      "result": {
+        "chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false,
+        "work": {
+          "item": {
+            "id": "00000007-1111-4111-8111-000000000007", "kind": "task", "topicId": "00000001-1111-4111-8111-000000000001", "title": "Watch the ferry timetable", "group": "progress", "phase": "waiting",
+            "line": "Not published yet", "nextAt": "2031-05-04T09:00:00Z",
+            "actions": {"stop": {"action": "cancel", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}, "check": {"action": "check_task", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}}
+          },
+          "doneWhen": "The new timetable is published",
+          "log": [{"at": "2031-05-03T09:00:00Z", "kind": "waiting", "line": "Not published yet"}]
+        }
+      }
+    }
+  },
+  {
+    "name": "work action outside the list",
+    "schema": "responses.WorkAction",
+    "valid": false,
+    "value": {"action": "confirm_write", "target": "00000007-1111-4111-8111-000000000007", "rev": 1}
+  },
+  {
     "name": "document.get",
     "schema": "websocket.ClientFrame",
     "valid": true,

@@ -125,13 +125,14 @@ var definitions = []definition{
 	{"cancel_schedule", "Cancel one listed schedule by schedule UUID.", []string{"target"}, nil},
 	{"create_topic", "Create a project with up to five task titles. Use research for a safe public check. You may also call ask_feedback once in that new topic. For background ask, put one question in detail with optional choices and multiple. For none omit detail. Omit unused fields. Waddleby adds the link.", []string{"title", "background"}, []string{"status", "tasks", "parts", "detail", "at", "goal", "nextStep", "blocker", "taskId", "choices", "multiple"}},
 	{"update_topic", TopicUpdate, []string{"target"}, []string{"title", "status", "state", "goal", "nextStep", "blocker"}},
-	{"create_task", "Add an open task. Target an existing topic UUID or omit for the current conversation.", []string{"title"}, []string{"target"}},
+	{"create_task", "Add an open task. The title names what to achieve, never a finished outcome. Give goal as the visible result that means it is done, when the owner made that clear. Target an existing topic UUID or omit for the current conversation.", []string{"title"}, []string{"target", "goal"}},
 	{"update_task", TaskUpdate, []string{"target"}, []string{"title", "status", "state"}},
 	{"route_topic", "Hand a clear request from Main Chat to one existing topic. Its speaker receives the latest owner message and performs the work there. Use the listed topic ID. Optional detail must be a verbatim excerpt when only part belongs. Use alone. Skip ambiguous matches, private asides and general preferences.", []string{"target"}, []string{"detail"}},
 	{"forward_topic", "Record one new project fact from Main Chat as a short note in an existing topic. Supply the listed topic UUID and a standalone summary in detail. Automatically links that topic. Does not start research.", []string{"target", "detail"}, nil},
 	{"prioritize_today", "Move a task from read_today for today only. Use an allowed status and quote the owner's request in detail. Never change a deadline, schedule, approval or task state.", []string{"target", "status", "detail"}, nil},
 	{"link_topic", "Attach a native link to an existing topic using its listed UUID. Prefer this over duplicating an existing topic.", []string{"target"}, nil},
-	{"run_task", "Start one listed open task by UUID when the owner wants its work done now. Only from a conversation, never during a task run.", []string{"target"}, nil},
+	{"run_task", "Start one listed open task by UUID when the owner wants its work done now. Only from a conversation, never during a task run. Give goal as the visible result that means it is done, unless the task already has one.", []string{"target"}, []string{"goal"}},
+	{"settle_task", "End this task run, once, with your final reply. status is one plain sentence for the task list about where it stands, without repeating the title. State done only if the reply or a saved document contains the result. When the task says what done means, copy into reference the exact words of your reply that show it. State wait to look again at a time that makes sense for this task. State continue for more work now. State blocked if only the owner or someone else can move it on, and say what is missing in status. For wait and continue put what you know and what remains in detail. Skip this call when you ask the owner a question.", []string{"state", "status"}, []string{"reference", "detail", "at"}},
 	{"record_answer", "Resolve a pendingQuestions ID only when the latest owner message clearly answers it in full. Uses the entire original text. Never infer from an aside, ambiguity, a question or a permission. If delegated acknowledge briefly, the original task resumes.", []string{"target"}, nil},
 	{"manage_brief", "Schedule or change a recurring named digest here. Read the briefs skill. Use title, sections, window. Scheduled triggers need local at and days. Change or meeting triggers omit both. Changes require id and rev from search_context kind briefs.", []string{"brief"}, nil},
 	{"present", "Attach one native view to your reply. Comparison and timeline rows need detail. Chart and budget rows need value, budget unit is a currency code. Use only verified coordinates for a map. Keep the key conclusion in text.", []string{"panel"}, nil},
@@ -227,6 +228,9 @@ func choices(tool, key, initiative string) []string {
 	if (tool == "track_commitment" || tool == "revise_commitment") && key == "status" {
 		return []string{"owner", "pip", "other"}
 	}
+	if tool == "settle_task" && key == "state" {
+		return []string{"done", "wait", "continue", "blocked"}
+	}
 	if tool == "resolve_commitment" && key == "state" {
 		return []string{"done", "cancelled"}
 	}
@@ -279,7 +283,7 @@ const taskTitleLimit = 240
 // load the remaining schemas on demand. This never changes the allowlist.
 func deferSchema(name string) bool {
 	switch name {
-	case "save_memory", "route_topic", "review_together", "ask_feedback", "connector_write", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
+	case "settle_task", "save_memory", "route_topic", "review_together", "ask_feedback", "connector_write", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
 		return false
 	}
 	return true
@@ -425,6 +429,9 @@ func maxLength(name, key string) int {
 	}
 	if name == "connector_write" && key == "detail" {
 		return 4096
+	}
+	if name == "settle_task" && key == "status" {
+		return 160
 	}
 	if key == "reference" {
 		return 160
@@ -826,6 +833,9 @@ func (p Proposal) Valid() bool {
 		default:
 			return p.At == "" && p.Detail != ""
 		}
+	case "settle_task":
+		return p.State == "done" && p.At == "" || p.State == "wait" && p.At != "" && p.Detail != "" && p.Reference == "" ||
+			p.State == "continue" && p.At == "" && p.Detail != "" && p.Reference == "" || p.State == "blocked" && p.At == "" && p.Reference == ""
 	case "update_topic", "update_task":
 		return p.Goal != "" || p.Next != "" || p.Blocker != "" || p.Title != "" || p.Status != "" || p.State != ""
 	}
@@ -899,7 +909,7 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 		if p.Tool == "set_topic_context" && other.Tool == p.Tool && p.Target == other.Target {
 			return true
 		}
-		if p.Tool == "record_answer" && other.Tool == "record_answer" {
+		if p.Tool == other.Tool && (p.Tool == "record_answer" || p.Tool == "settle_task") {
 			return true
 		}
 		if p.showsPanel() && other.showsPanel() || p.Tool == "route_topic" || other.Tool == "route_topic" {

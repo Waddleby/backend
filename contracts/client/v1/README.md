@@ -34,6 +34,19 @@ A side question sees the conversation, its memory and connected reads set to Alw
 
 `chat.send` refuses a message that starts with `/btw`. Open the panel instead, or tell the owner that the app does not support it yet.
 
+## Tasks
+
+`workspace.work` is the one list of what the assistant does for the owner, in the order to show it. A server without it sends no field. An empty list is an empty array. Never build the list from the other records, because two of them can describe the same item.
+
+- `group` is `needs`, `progress`, `todo` or `closed`. Show `phase` as a symbol with a spoken name, and an unknown one as text. `line` is one sentence. `nextAt` is the next check, or the deadline in `todo`.
+- `actions` holds complete commands. Send one through `work.change` with `chatId`, `mode` and a new `commandId`. An absent action is not available. Ask before a stop only when `final` is true, because Reopen can undo every other one. A `work_changed` answer means the item moved on. Refresh and offer the new actions.
+- `requestId` names the one decision that belongs to the item. Show that request and no other. If it is no longer pending, offer no buttons.
+- `messageId` is the message that shows the item as a card. Show one card for each item and update it in place. A card for an approval opens the request and never approves it.
+
+`work.get` returns the page of one item with `log`, newest first, at most 50 lines. An `unconfirmed` result needs its warning. An item that left the list answers `work_changed`. A message about an item is an ordinary `chat.send` to its `topicId`. Quote `messageId` only if that message is in the same conversation.
+
+Count the items in `needs` for the badge, without snoozed ones, and add the pending tool approvals.
+
 ## Assistant identity
 
 The guided setup conversation sends `set_identity` at revision zero with the name in `title`, `status` set to `custom`, a color in `avatar` (six-digit `#RRGGBB` or named swatch) and a [SetupPlan](requests.schema.json). The plan can include morning, meeting and followup workflows, working days and times, workOnly and holdPersonal notification rules, and a reviewed personality instruction. Use the server timezone and pass the attention revision from the snapshot. Reject a stale revision and save the identity, rules and brief plans atomically. Replay the same command ID only for identical input. Keep `setup.priority`, `setup.guidance` and `setup.replyExample` separate. The first two share a 1024-byte limit. The example is limited to 1024 bytes. Private agents receive the corresponding questions, validate evidence against each answer, and store only distilled preferences and supported settings. The example can inform writing style but never a personal fact. A later owner color edit wins.

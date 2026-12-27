@@ -134,6 +134,7 @@ type Page struct {
 	Capabilities *ClientCapabilities `json:"capabilities,omitempty"`
 	ReviewParts  []ReviewPart        `json:"reviewParts,omitempty"`
 	Today        *DayPlan            `json:"today,omitempty"`
+	Work         *WorkDetail         `json:"work,omitempty"`
 	ReplyChanges []ReplyChange       `json:"replyChanges,omitzero"`
 	Evidence     *Evidence           `json:"evidence,omitempty"`
 	Records      *RecordList         `json:"records,omitempty"`

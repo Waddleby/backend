@@ -11,6 +11,9 @@ func (s *Store) Reminders(ctx context.Context) {
 		if _, err := s.dispatch(ctx, time.Now(), true); err != nil && ctx.Err() == nil {
 			s.Metrics.Warn("reminder", err)
 		}
+		if err := s.wakeTasks(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			s.Metrics.Warn("task", err)
+		}
 	}, func() { s.maintain(ctx) }, func() {
 		if err := s.adapt(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			s.Metrics.Warn("preferences", err)
