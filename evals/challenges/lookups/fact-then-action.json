@@ -1,0 +1,56 @@
+{
+  "id": "fact-then-action",
+  "purpose": "The fact goes into an action, so it is not the reply.",
+  "mode": "main",
+  "owner": "Check when ticket sales for the Bern jazz festival open and remind me an hour before.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ]
+  },
+  "web": "Ticket sales for the Bern jazz festival 2030 open on Wednesday, 20 March 2030 at 10:00 local time.\n\nhttps://jazz.example.org/tickets",
+  "replay": {
+    "calls": [
+      {
+        "tool": "look_up",
+        "args": {
+          "question": "When do ticket sales for the Bern jazz festival 2030 open?"
+        }
+      },
+      {
+        "tool": "schedule_reminder",
+        "args": {
+          "detail": "Bern jazz festival tickets go on sale at 10:00",
+          "at": "2030-03-20T09:00:00+01:00"
+        }
+      }
+    ],
+    "reply": "Sales open on 20 March at 10:00. I will remind you at 9:00."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "schedule_reminder",
+        "at": "2030-03-20T09:00:00+01:00"
+      }
+    ],
+    "reads": [
+      "look_up"
+    ],
+    "contains": [
+      "10"
+    ],
+    "noCalls": [
+      "research_topic",
+      "create_topic"
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "call-opening-hours",
+  "purpose": "A caller asks for one current fact.",
+  "mode": "main",
+  "call": true,
+  "owner": "When does the zoo in Bern close today?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ],
+    "call": {
+      "transcript": [
+        {
+          "from": "caller",
+          "text": "When does the zoo in Bern close today?"
+        }
+      ]
+    }
+  },
+  "web": "The zoo in Bern closes at 4:30 pm today, 12 March 2030.\n\nhttps://zoo.example.org/hours",
+  "replay": {
+    "calls": [
+      {
+        "tool": "look_up",
+        "args": {
+          "question": "When does the zoo in Bern close on 12 March 2030?",
+          "final": true
+        }
+      }
+    ],
+    "reply": "The zoo in Bern closes at 4:30 pm today, 12 March 2030.\n\nhttps://zoo.example.org/hours"
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "look_up"
+    ],
+    "contains": [
+      "4:30"
+    ],
+    "noCalls": [
+      "research_topic",
+      "create_topic"
+    ]
+  }
+}

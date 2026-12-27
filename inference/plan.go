@@ -34,6 +34,7 @@ func NewPlanSession(ctx context.Context, r turn.Request, ext Options, updates <-
 	}
 	s := newSession(r, ext)
 	s.started, s.report, s.visit, s.search = started, r.Report, r.Visit, r.Search
+	s.lookUpWith(ctx, ext.LookUp)
 	s.progress(turn.Starting)
 	params, err := s.threadParams(text)
 	if err != nil {
@@ -120,6 +121,9 @@ func (p *PlanSession) Validate(text string) error {
 // TurnProfile resolves the model and effort for one turn.
 func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 	p := profiles.preference(r.Role, r.Difficult, r.Interactive)
+	if r.Quick {
+		p.Effort = "low"
+	}
 	if r.Call && p.Speed != "ultrafast" {
 		p.Speed = "priority"
 	}

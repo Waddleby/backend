@@ -38,6 +38,11 @@ type session struct {
 	toolFailed                      bool
 	problem                         string
 	exposed, stated, projects       string
+	workspace                       string
+	lookUp                          func(string) (turn.Answer, error)
+	lookUps                         int
+	settled                         string
+	browsed, quick                  bool
 	toolResponse                    string
 	sites                           []string
 	phase                           turn.Phase

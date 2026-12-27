@@ -178,7 +178,7 @@ func (w *weekTrial) scripted(ctx context.Context, r turn.Request, _ <-chan turn.
 	select {
 	case step := <-w.scripts:
 		var trace inference.Trace
-		a, err := inference.Replay(ctx, r, nil, &trace, step.calls)
+		a, err := inference.Replay(ctx, r, inference.Options{Trace: &trace}, step.calls)
 		if err != nil || len(trace.Rejected) > 0 {
 			return turn.Answer{}, errors.New("fixture tool rejected")
 		}

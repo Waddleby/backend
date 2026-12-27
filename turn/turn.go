@@ -218,7 +218,9 @@ type Request struct {
 	History     []Line         `json:"history"`
 	Interactive bool           `json:"interactive"`
 	Research    bool           `json:"research"`
-	Tools       bool           `json:"tools"`
+	// Quick research answers one question for a running turn. It never leaves the agent.
+	Quick bool `json:"-"`
+	Tools bool `json:"tools"`
 }
 
 type Update struct {
@@ -297,7 +299,7 @@ type Step struct {
 // Keep operation labels separate from bounded details. Never use provider text as a label.
 func ToolLabel(name string) string {
 	switch name {
-	case "read_skill", "memory_search", "memory_read", "search_context", "read_context", "consult_topic", "read_today", "read_worker", "search_records", "list_mcp_tools", "inspect_mcp_tool", "call_mcp_tool", "mcp_result", "search_workspace", "search_home", "search_evidence":
+	case "read_skill", "memory_search", "memory_read", "search_context", "read_context", "consult_topic", "read_today", "look_up", "read_worker", "search_records", "list_mcp_tools", "inspect_mcp_tool", "call_mcp_tool", "mcp_result", "search_workspace", "search_home", "search_evidence":
 		return name
 	}
 	for _, spec := range agenttools.Specs("Proactive") {

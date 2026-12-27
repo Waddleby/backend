@@ -507,3 +507,96 @@ func TestSeveralRequestsInOneStep(t *testing.T) {
 		})
 	}
 }
+
+// A web answer that is the whole reply ends the turn. Anything else goes back
+// to the model, which then writes the reply itself.
+func TestLookUpCanEndTheTurn(t *testing.T) {
+	call := func(id, name string, args obj) json.RawMessage {
+		return raw(obj{"type": "function_call", "name": name, "call_id": id, "arguments": string(raw(args))})
+	}
+	ask := call("a", "look_up", obj{"question": "When does the Bern zoo close today?", "final": true})
+	for _, tc := range []struct {
+		name  string
+		calls []json.RawMessage
+		web   string
+		err   error
+		final string
+	}{
+		{"whole reply", []json.RawMessage{ask}, "At five.\n\nhttps://zoo.test/hours", nil, "At five.\n\nhttps://zoo.test/hours"},
+		{"part of a reply", []json.RawMessage{call("a", "look_up", obj{"question": "When does the Bern zoo close today?"})}, "At five.\nhttps://zoo.test/hours", nil, "Written."},
+		{"another action", []json.RawMessage{call("b", "create_task", obj{"title": "Visit the zoo"}), ask}, "At five.\nhttps://zoo.test/hours", nil, "Written."},
+		{"nothing found", []json.RawMessage{ask}, "NO_UPDATE", nil, "Written."},
+		{"no connection", []json.RawMessage{ask}, "", errors.New("timeout"), "Written."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := example()
+			r.History[0].Body = "When does the zoo in Bern close?"
+			rounds := 0
+			send := func(_ context.Context, p obj, _ func(string) error) (response, error) {
+				if rounds++; rounds > 1 {
+					return answer("Written."), nil
+				}
+				if strings.Contains(string(raw(p["tools"])), `"web_search"`) {
+					t.Error("the conversation can search the web itself")
+				}
+				res := answer("")
+				res.Output = tc.calls
+				return res, nil
+			}
+			web := func(context.Context, string) (turn.Answer, error) {
+				return turn.Answer{Final: tc.web, Metrics: turn.Metrics{Tokens: 100, Input: 90, Output: 10, Searches: 1}}, tc.err
+			}
+			a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}, LookUp: web}, send, true, "x")
+			want := int64(50*rounds + 100)
+			if err != nil || a.Final != tc.final || a.Metrics.Tokens != want || a.Metrics.Searches != 1 || (rounds == 1) != (tc.name == "whole reply") {
+				t.Fatal(err, a.Final, rounds, a.Metrics)
+			}
+		})
+	}
+}
+
+// The owner still has to hear about an action from an earlier step.
+func TestLookUpAfterAnAction(t *testing.T) {
+	r := example()
+	r.History[0].Body = "Put the zoo on my list. When does it close?"
+	rounds := 0
+	send := func(context.Context, obj, func(string) error) (response, error) {
+		rounds++
+		res := answer("On your list. It closes at five.")
+		switch rounds {
+		case 1:
+			res.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "create_task", "call_id": "a", "arguments": `{"title":"Visit the zoo"}`})}
+		case 2:
+			res.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "look_up", "call_id": "b", "arguments": `{"question":"When does the Bern zoo close?","final":true}`})}
+		}
+		return res, nil
+	}
+	web := func(context.Context, string) (turn.Answer, error) {
+		return turn.Answer{Final: "At five.\nhttps://zoo.test/hours"}, nil
+	}
+	a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}, LookUp: web}, send, true, "x")
+	if err != nil || a.Final != "On your list. It closes at five." || len(a.Proposals) != 1 {
+		t.Fatal(err, a.Final, a.Proposals)
+	}
+}
+
+// The request for a lookup holds the question and nothing of the conversation.
+func TestLookUpRequestIsIsolated(t *testing.T) {
+	r := example()
+	r.Call = true
+	r.Memory = &turn.MemoryScope{Books: []string{"global"}}
+	r.History = []turn.Line{{Author: "workspace", Body: `{"profile":"Private note"}`}, {Author: "owner", Body: "Private question"}}
+	send := func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		wire := string(raw(p))
+		if strings.Contains(wire, "Private") || string(raw(p["tools"])) != `[{"type":"web_search"}]` || p["service_tier"] != "priority" || string(raw(p["reasoning"])) != `{"effort":"low"}` {
+			t.Error("unexpected request", wire)
+		}
+		res := answer("At five.\nhttps://zoo.test/hours")
+		res.Output = append(res.Output, raw(obj{"type": "web_search_call", "id": "s", "status": "completed", "action": obj{"type": "search", "query": "zoo hours"}}))
+		return res, nil
+	}
+	a, err := run(t.Context(), inference.LookUpRequest(r, "When does the zoo close?"), nil, nil, inference.Options{}, send, true, "x")
+	if err != nil || a.Final == "" || a.Metrics.Searches != 1 {
+		t.Fatal(a, err)
+	}
+}

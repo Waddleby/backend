@@ -129,6 +129,8 @@ The [coding thread cases](challenges/coding/) run with `go run ./cmd/waddleby ev
 
 The [call cases](challenges/calls/) run with `go run ./cmd/waddleby eval --suite evals/challenges/calls`. A short answer is understood from what the voice just asked. A correction replaces the running search, and another question leaves it alone.
 
+The [lookup cases](challenges/lookups/) run with `go run ./cmd/waddleby eval --suite evals/challenges/lookups`. One current fact is looked up. Lasting knowledge is answered directly, and a comparison becomes research. `web` holds the fixed result of a lookup, also in a live run. Leave it out to search the real web, for example to measure how long that takes.
+
 The [weather and route cases](challenges/outdoors/) run with `go run ./cmd/waddleby eval --suite evals/challenges/outdoors`. A question about the weather or the way shows a card. A question that only needs a day or a number shows none.
 
 The [routing, permission and sensor counterexamples](challenges/quality/) run with `go run ./cmd/waddleby eval --suite evals/challenges/quality`. They keep explicit requests to stay in Main Chat, active alerts and open but read-only issues separate from the original cases.

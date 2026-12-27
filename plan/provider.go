@@ -89,7 +89,14 @@ func (p *Provider) release(l *lane, ok bool) {
 func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (ans turn.Answer, err error) {
 	ctx, stop := r.Bound(ctx, 2*time.Minute)
 	defer stop()
-	l, err := p.lease(ctx, r.Role)
+	if ext.LookUp == nil && r.Interactive && r.Tools {
+		ext.LookUp = p.lookUp(r, ext.Profiles)
+	}
+	lane := r.Role
+	if r.Quick {
+		lane = "look_up"
+	}
+	l, err := p.lease(ctx, lane)
 	if err != nil {
 		return ans, err
 	}
@@ -108,4 +115,13 @@ func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.
 		send = l.send
 	}
 	return run(ctx, r, updates, emit, ext, send, socket, l.account.session)
+}
+
+// A lookup has its own connection and request. It cannot see the turn that asked.
+func (p *Provider) lookUp(r turn.Request, profiles inference.Profiles) inference.LookUp {
+	return func(ctx context.Context, question string) (turn.Answer, error) {
+		ctx, stop := context.WithTimeout(ctx, 25*time.Second)
+		defer stop()
+		return p.Run(ctx, inference.LookUpRequest(r, question), nil, nil, inference.Options{Profiles: profiles})
+	}
 }

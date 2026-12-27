@@ -21,7 +21,7 @@ func TestSideQuestionOnlyReads(t *testing.T) {
 		History: []turn.Line{{Author: "workspace", Body: `{"currentTopic":"Main Chat","initiative":"Proactive"}`},
 			{Author: "owner", Body: "Remember that I prefer window seats and remind me tomorrow."}}}
 	var trace Trace
-	if _, err := Replay(t.Context(), r, nil, &trace, []Call{{Tool: "search_context", Args: []byte(`{"kind":"conversation","query":"seats","offset":0}`)}}); err != nil {
+	if _, err := Replay(t.Context(), r, Options{Trace: &trace}, []Call{{Tool: "search_context", Args: []byte(`{"kind":"conversation","query":"seats","offset":0}`)}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"search_context", "memory_search", "list_mcp_tools", "call_mcp_tool"} {

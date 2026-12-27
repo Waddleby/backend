@@ -58,6 +58,10 @@ func stepInput(tool string, raw []byte) fields {
 		}
 	}
 	switch tool {
+	case "look_up":
+		if q, ok := arg["question"].(string); ok {
+			input["query"] = displayValue(q)
+		}
 	case "memory_search", "search_context", "inspect_records", "read_today":
 		if q, ok := arg["query"].(string); ok && (tool != "search_context" || arg["kind"] != "people") {
 			input["query"] = displayValue(q)
