@@ -38,8 +38,8 @@ func (p panel) convert() *widget.Widget {
 		w = p.Thread.Widget()
 	case p.Pictures != nil:
 		w = widget.ForPictures(strings.TrimPrefix(p.Title, "Images from "), *p.Pictures)
-	case p.Panel.Valid():
-		w = p.Panel.Widget()
+	case p.Valid():
+		w = p.Widget()
 	}
 	if w != nil && w.Clean() == nil {
 		return w

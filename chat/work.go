@@ -263,11 +263,9 @@ func commitmentItem(c Commitment) WorkItem {
 		Group: inProgress, Phase: "waiting", Actions: WorkActions{Stop: command("cancel_commitment"), Done: command("complete_commitment")}}
 	switch c.State {
 	case "waiting":
-		switch {
-		case c.WaitingOn == "owner":
+		item.Line = "No reply yet"
+		if c.WaitingOn == "owner" {
 			item.Group, item.Phase, item.Line = toDo, "todo", c.NextStep
-		default:
-			item.Line = "No reply yet"
 		}
 	case "due":
 		item.Group, item.Phase, item.Next, item.Line = needsOwner, "decide", nil, "Is this done?"

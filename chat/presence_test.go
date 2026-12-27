@@ -9,9 +9,18 @@ import (
 	"waddleby.local/waddleby/push"
 )
 
-func checkPresence(t *testing.T, f workspaceFixture) {
-	t.Helper()
-	s, ctx := f.store, f.ctx
+func TestPresenceDatabase(t *testing.T) {
+	ctx, db := disposableChat(t)
+	cfg, err := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(db, cfg, nil)
+	f := workspaceFixture{t: t, ctx: ctx, store: s}
+	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&f.chat); err != nil {
+		t.Fatal(err)
+	}
+	f.complete(f.send("", "Make a list."), "Ready.")
 	s.EnablePush()
 	register := func(device, token, state string) {
 		raw, _ := json.Marshal(map[string]any{"chatId": f.chat, "deviceId": device, "token": token, "zone": "UTC", "availability": state})

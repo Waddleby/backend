@@ -36,7 +36,7 @@ type briefItem struct {
 	link                                  string
 	important                             bool
 	turn                                  *string
-	main, active, pending, draft          bool
+	main, active, pending                 bool
 }
 
 // An all-day block can explain a constraint in a brief, but does not
