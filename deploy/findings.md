@@ -11,7 +11,7 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 | `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. |
 | `WADDLEBY_TRIAGE_CONFIDENCE` | `0.99` | How sure the scorer must be before `filter` drops an event. See [the limit](#choose-the-confidence-limit). |
 | `WADDLEBY_BUSY_UPDATES` | `observe` | What an update may do in the middle of a conversation. See [updates during a conversation](#updates-during-a-conversation). |
-| `WADDLEBY_TRIAGE_WINDOW` | `2m` | Collect routine changes across connectors before screening. Priority and critical events bypass routine screening. |
+| `WADDLEBY_TRIAGE_WINDOW` | `3m` | Collect routine changes across connectors before screening, from `1s` to `1h`. Changes that waited together and belong to the same area share one check, also from different accounts. A longer wait means fewer model runs and later routine updates. Priority and critical events bypass routine screening. In the Helm chart set `usage.triageWindow`, up to `59m`. |
 | `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
 | `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work, controlled separately. |
 

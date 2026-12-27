@@ -43,7 +43,7 @@ func (j *Job) complexInvestigation() bool {
 	}
 	for _, a := range j.investigation.accounts {
 		for _, r := range a.Resources {
-			if a.ID == j.source && r.ID == first.Resource {
+			if a.ID == first.connector && r.ID == first.Resource {
 				continue
 			}
 			additional++
@@ -101,8 +101,8 @@ func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job, floor int64, histo
 		}
 	}
 	i := &investigation{job: j.id, accounts: accounts, offered: make(map[string]connector.Evidence)}
-	if j.source == "google" {
-		if err := tx.QueryRow(ctx, `SELECT coalesce(jsonb_object_agg(reference,generation),'{}') FROM booking_findings WHERE account=$1 AND mode<>'off'`, j.account).Scan(&i.generations); err != nil {
+	if first := j.events[0]; first.connector == "google" {
+		if err := tx.QueryRow(ctx, `SELECT coalesce(jsonb_object_agg(reference,generation),'{}') FROM booking_findings WHERE account=$1 AND mode<>'off'`, first.account).Scan(&i.generations); err != nil {
 			return nil, err
 		}
 	}

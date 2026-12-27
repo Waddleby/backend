@@ -130,6 +130,7 @@ spec:
             - {name: WADDLEBY_PLAN_DIR, value: /home/waddleby/plan}
             - {name: WADDLEBY_PLAN_BACKGROUND, value: {{ $v.planBackground | quote }}}
             {{- else if eq $role "worker" }}
+            - {name: WADDLEBY_TRIAGE_WINDOW, value: {{ $v.usage.triageWindow | quote }}}
             - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $v.usage.triageMonthlyTokens | int64 | quote }}}
             - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
             - {name: WADDLEBY_ADAPTIVE_ROUTING, value: {{ eq $v.provider "plan" | quote }}}

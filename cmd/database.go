@@ -222,7 +222,7 @@ func workerCmd() *cobra.Command {
 	f.String("triage-mode", "local", "Routine connector screening: local, shadow or filter")
 	f.Float64("triage-confidence", triage.DefaultConfidence, "How likely an event must be to need no attention before filter mode drops it, above 0 and at most 1")
 	f.String("busy-updates", "observe", "Updates that reach a conversation mid-exchange: observe (record only, all wait), adaptive (interrupt, wait or add a quiet note) or off")
-	f.Duration("triage-window", 2*time.Minute, "Maximum wait for routine connector batches")
+	f.Duration("triage-window", 3*time.Minute, "Maximum wait for routine connector batches")
 	f.Int("triage-monthly-tokens", 50_000_000, "Monthly Decisions input token allowance")
 	f.Int("call-pictures-gb", 4, "Storage for pictures from video calls in GB. The oldest are deleted first")
 	f.Int("interactive-reserved", 1, "Capacity reserved for owner input")

@@ -117,6 +117,7 @@ func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler, chec
 	t.Run("booking findings", func(t *testing.T) { checkFindings(t, testWindow(t), &store, initial.ChatID) })
 	t.Run("coverage", func(t *testing.T) { checkCoverage(t, testWindow(t), &store) })
 	t.Run("screening replay", func(t *testing.T) { checkScreeningReplay(t, testWindow(t), &store) })
+	t.Run("mixed sources", func(t *testing.T) { checkMixedSources(t, testWindow(t), &store) })
 	t.Run("investigations", func(t *testing.T) { checkInvestigations(t, testWindow(t), &store, initial.ChatID) })
 	t.Run("roles", func(t *testing.T) { checkRoles(t, testWindow(t), &store, initial.ChatID) })
 	t.Run("attachments", func(t *testing.T) { checkFiles(workspaceFixture{t, testWindow(t), &store, initial.ChatID}) })

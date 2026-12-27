@@ -175,13 +175,28 @@ type linkHint struct {
 // A source change can nominate a topic but cannot add or alter a link.
 // Only matching labels leave the server. Never forward a contact address.
 func (j *Job) eventLinks(ctx context.Context, tx pgx.Tx, topics map[string]int64) error {
+	seen := map[[2]string]bool{}
+	for _, item := range j.events {
+		key := [2]string{item.connector, item.account}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		if err := j.accountLinks(ctx, tx, item.connector, item.account, topics); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (j *Job) accountLinks(ctx context.Context, tx pgx.Tx, source, account string, topics map[string]int64) error {
 	var context connector.AccountContext
 	var label string
-	if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT owner_context FROM connector_accounts WHERE id=$1 AND account=$2),'{}'),coalesce((SELECT display_label FROM connector_accounts WHERE id=$1 AND account=$2),'')`, j.source, j.account).Scan(&context, &label); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT owner_context FROM connector_accounts WHERE id=$1 AND account=$2),'{}'),coalesce((SELECT display_label FROM connector_accounts WHERE id=$1 AND account=$2),'')`, source, account).Scan(&context, &label); err != nil {
 		return err
 	}
 	var learned []string
-	if err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT subject FROM adaptations WHERE kind='priority' AND positive AND (connector='' OR connector=$1 AND principal=$2) ORDER BY pinned DESC,changed_at DESC LIMIT 64)`, j.source, j.account).Scan(&learned); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT subject FROM adaptations WHERE kind='priority' AND positive AND (connector='' OR connector=$1 AND principal=$2) ORDER BY pinned DESC,changed_at DESC LIMIT 64)`, source, account).Scan(&learned); err != nil {
 		return err
 	}
 	context.People = append(slices.Clone(context.People), learned...)
@@ -191,13 +206,16 @@ func (j *Job) eventLinks(ctx context.Context, tx pgx.Tx, topics map[string]int64
 		Role string `json:"role"`
 	}
 	if err := tx.QueryRow(ctx, `SELECT jsonb_agg(`+linkFields+`||jsonb_build_object('area',CASE WHEN t.context_state='confirmed' THEN t.context_area ELSE '' END,'role',CASE WHEN t.context_state='confirmed' THEN t.context_role ELSE '' END) ORDER BY l.changed_at DESC,l.id)
- FROM active_context_links l JOIN topics t ON t.id=l.topic_id WHERE l.connector=$1 AND l.account=$2`, j.source, j.account).Scan(&all); err != nil {
+ FROM active_context_links l JOIN topics t ON t.id=l.topic_id WHERE l.connector=$1 AND l.account=$2`, source, account).Scan(&all); err != nil {
 		return err
 	}
 	for i := range j.events {
 		item := &j.events[i]
+		if item.connector != source || item.account != account {
+			continue
+		}
 		var err error
-		item.AccountArea, item.noArea, err = sourceArea(ctx, tx, j.source, j.account, *item, context.Area)
+		item.AccountArea, item.noArea, err = sourceArea(ctx, tx, source, account, *item, context.Area)
 		if err != nil {
 			return err
 		}
@@ -244,7 +262,7 @@ func (j *Job) currentLinks(ctx context.Context, tx pgx.Tx) error {
 	if j.event {
 		// Re-match even when this attempt had no links. A new link or a
 		// correction in flight can change whether a notification is warranted.
-		latest := Job{topic: j.topic, source: j.source, account: j.account, events: slices.Clone(j.events)}
+		latest := Job{topic: j.topic, events: slices.Clone(j.events)}
 		for i := range latest.events {
 			latest.events[i].Links = nil
 		}

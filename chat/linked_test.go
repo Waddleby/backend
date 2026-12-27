@@ -125,7 +125,7 @@ func TestLinkedDatabase(t *testing.T) {
 	delivered := func(source, principal, resource, text, want string) {
 		t.Helper()
 		if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-			j := Job{source: source, account: principal, event: true, events: []wakeItem{{Resource: resource, Text: text}}}
+			j := Job{event: true, events: []wakeItem{{connector: source, account: principal, Resource: resource, Text: text}}}
 			if err := j.eventLinks(ctx, tx, nil); err != nil {
 				return err
 			}

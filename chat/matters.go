@@ -96,7 +96,7 @@ func authorRef(source, text, sender string) string {
 	return ""
 }
 
-func (j *Job) matterNode(ctx context.Context, tx pgx.Tx, topic, kind, ref string) (string, string, error) {
+func (j *Job) matterNode(ctx context.Context, tx pgx.Tx, item wakeItem, topic, kind, ref string) (string, string, error) {
 	if ref == "" {
 		return "", "", nil
 	}
@@ -105,7 +105,7 @@ func (j *Job) matterNode(ctx context.Context, tx pgx.Tx, topic, kind, ref string
 	err := tx.QueryRow(ctx, `INSERT INTO matter_nodes(topic_id,connector,account,kind,ref,cluster)
  VALUES($1,$2,$3,$4,$5,coalesce((SELECT min(cluster::text)::uuid FROM matter_nodes WHERE topic_id=$1 AND kind=$4 AND ref=$5 AND NOT independent AND $6
  HAVING count(DISTINCT cluster)=1),gen_random_uuid()))
- ON CONFLICT(topic_id,connector,account,kind,ref) DO UPDATE SET rev=matter_nodes.rev RETURNING id::text,cluster::text`, topic, j.source, j.account, kind, ref, kind == "issue" && strings.Contains(ref, "/") && !strings.Contains(ref, "#")).Scan(&id, &cluster)
+ ON CONFLICT(topic_id,connector,account,kind,ref) DO UPDATE SET rev=matter_nodes.rev RETURNING id::text,cluster::text`, topic, item.connector, item.account, kind, ref, kind == "issue" && strings.Contains(ref, "/") && !strings.Contains(ref, "#")).Scan(&id, &cluster)
 	return id, cluster, err
 }
 
@@ -123,7 +123,7 @@ func (j *Job) recordReport(ctx context.Context, tx pgx.Tx, topic string, item wa
 			return false, err
 		}
 	}
-	actor := authorRef(j.source, item.Text, sender)
+	actor := authorRef(item.connector, item.Text, sender)
 	key := issueRef(item.Text)
 	// Keep a standalone problem addressable even before it has a ticket.
 	if key == "" && !issueKey.MatchString(item.Text) && actor != "" && d.Phase != "" {
@@ -137,7 +137,7 @@ func (j *Job) recordReport(ctx context.Context, tx pgx.Tx, topic string, item wa
 			key = "Message " + m[1]
 		}
 	}
-	if key == "" && agenttools.Provider(j.source) == "github" && strings.HasPrefix(item.Resource, "notification:") && !issueKey.MatchString(item.Text) {
+	if key == "" && agenttools.Provider(item.connector) == "github" && strings.HasPrefix(item.Resource, "notification:") && !issueKey.MatchString(item.Text) {
 		if repo, _, ok := strings.Cut(item.Text, " · "); ok && repoRef.MatchString(repo) {
 			key = repo
 		}
@@ -145,11 +145,11 @@ func (j *Job) recordReport(ctx context.Context, tx pgx.Tx, topic string, item wa
 	if key == "" && actor == "" {
 		return false, nil
 	}
-	issue, cluster, err := j.matterNode(ctx, tx, topic, "issue", key)
+	issue, cluster, err := j.matterNode(ctx, tx, item, topic, "issue", key)
 	if err != nil {
 		return false, err
 	}
-	person, _, err := j.matterNode(ctx, tx, topic, "person", actor)
+	person, _, err := j.matterNode(ctx, tx, item, topic, "person", actor)
 	if err != nil {
 		return false, err
 	}
@@ -278,7 +278,7 @@ func (j *Job) matterHints(ctx context.Context, tx pgx.Tx, item *wakeItem, topics
 	if !ValidID(item.ID) {
 		return nil
 	}
-	actor := authorRef(j.source, item.Text, "")
+	actor := authorRef(item.connector, item.Text, "")
 	issue := issueRef(item.Text)
 	if actor == "" && issue == "" && !strings.HasPrefix(item.Resource, "mail:") {
 		return nil
@@ -293,7 +293,7 @@ func (j *Job) matterHints(ctx context.Context, tx pgx.Tx, item *wakeItem, topics
  OR (n.kind='issue' AND n.ref=$6))
  AND EXISTS(SELECT FROM visible_reports v WHERE v.issue=n.id OR v.person=n.id)
  AND EXISTS(SELECT FROM visible_reports v WHERE v.issue=a.id OR v.person=a.id)
- ORDER BY 1,2,3 LIMIT 2) h`, j.topic, j.source, j.account, actor, item.ID, issue).Scan(&hints)
+ ORDER BY 1,2,3 LIMIT 2) h`, j.topic, item.connector, item.account, actor, item.ID, issue).Scan(&hints)
 	if err != nil {
 		return err
 	}
