@@ -15,6 +15,13 @@ func AreaName(s string) bool {
 		}) < 0
 }
 
+// RepositoryArea files one repository, or every repository of an owner written
+// as owner/*. An empty area keeps it out of every area.
+type RepositoryArea struct {
+	Name string `json:"name"`
+	Area string `json:"area"`
+}
+
 type AttentionEdit struct {
 	Account string   `json:"account,omitempty"`
 	Minutes int      `json:"minutes,omitzero"`
@@ -26,12 +33,31 @@ type AttentionEdit struct {
 	Days    []string `json:"days,omitempty"`
 	Start   string   `json:"start,omitempty"`
 	End     string   `json:"end,omitempty"`
+	// The complete list for a GitHub account. Nil leaves it unchanged. Only the
+	// settings offer it, so the tool schema leaves it out.
+	Repositories []RepositoryArea `json:"repositories,omitzero"`
 }
 
 // SignIn reports when questions about new sign-ins may appear.
 func (c AttentionEdit) SignIn() (when string, ok bool) {
 	when, ok = strings.CutPrefix(c.Mode, "sign_in_")
 	return when, ok && slices.Contains([]string{"now", "morning", "off"}, when)
+}
+
+const maxRepositories = 64
+
+var repositoryName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,39}/(?:\*|[A-Za-z0-9_.-]{1,100})$`)
+
+func validRepositories(rows []RepositoryArea) bool {
+	seen := map[string]bool{}
+	for _, r := range rows {
+		name := strings.ToLower(r.Name)
+		if !repositoryName.MatchString(r.Name) || seen[name] || r.Area != "" && !AreaName(r.Area) {
+			return false
+		}
+		seen[name] = true
+	}
+	return len(rows) <= maxRepositories
 }
 
 var clock = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
@@ -45,7 +71,7 @@ var attentionFields = map[string][]string{
 	"today": {"area"}, "hours": {"days", "start", "end"}, "quiet": {"start", "end"},
 	"work": {"area", "digest"}, "work_briefs": {"area", "digest"}, "personal": {"area", "digest"}, "anytime": {"area"},
 	"classify": {"area", "alert"}, "priority": {"person"}, "normal": {"person"}, "meeting": {"minutes"},
-	"account": {"account", "area"}, "auto_account": {"account"}, "sign_in_now": {}, "sign_in_morning": {}, "sign_in_off": {},
+	"account": {"account", "area", "repositories"}, "auto_account": {"account", "repositories"}, "sign_in_now": {}, "sign_in_morning": {}, "sign_in_off": {},
 }
 
 // Problem says what keeps an edit from being complete, in words the model can
@@ -59,7 +85,7 @@ func (c AttentionEdit) Problem() string {
 		name string
 		set  bool
 	}{{"account", c.Account != ""}, {"minutes", c.Minutes != 0}, {"person", c.Person != ""}, {"alert", c.Alert != ""}, {"area", c.Area != ""},
-		{"digest", c.Digest != ""}, {"days", c.Days != nil}, {"start", c.Start != ""}, {"end", c.End != ""}} {
+		{"digest", c.Digest != ""}, {"days", c.Days != nil}, {"start", c.Start != ""}, {"end", c.End != ""}, {"repositories", c.Repositories != nil}} {
 		if f.set && !slices.Contains(fields, f.name) {
 			takes := "no other field"
 			if len(fields) > 0 {
@@ -79,6 +105,9 @@ func (c AttentionEdit) Problem() string {
 		}
 		if c.Area != "" && !AreaName(c.Area) {
 			return areaProblem
+		}
+		if !validRepositories(c.Repositories) {
+			return "attention.repositories needs different names like owner/repository or owner/*."
 		}
 	case "priority", "normal":
 		if strings.TrimSpace(c.Person) != c.Person || len([]rune(c.Person)) < 2 || !Text(c.Person, 160) || strings.ContainsAny(c.Person, "\r\n,") {

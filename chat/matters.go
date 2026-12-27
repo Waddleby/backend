@@ -56,7 +56,8 @@ const reportRows = `(SELECT jsonb_agg(jsonb_build_object('id',event_id,'issue',i
  FROM (` + recentReports + `) recent)`
 
 var repoRef = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*$`)
-var githubPR = regexp.MustCompile(`^https://api\.github\.com/repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pulls/([1-9][0-9]*)$`)
+var repoName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+var githubSubject = regexp.MustCompile(`^https://api\.github\.com/repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?:(?:pulls|issues)/([1-9][0-9]*)$)?`)
 var linearURL = regexp.MustCompile(`https://linear\.app/([a-zA-Z0-9_-]+)/issue/([A-Z][A-Z0-9]*-[1-9][0-9]*)\b`)
 var slackThread = regexp.MustCompile(`^Slack ([A-Z0-9]+) · [^·\n]*?(?:reply to ([0-9.]+) )?from [UW][A-Z0-9]+ at ([0-9.]+) · `)
 var discordMessage = regexp.MustCompile(`^Discord (?:message|edit) · message ([0-9]+) · from `)

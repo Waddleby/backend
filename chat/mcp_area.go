@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -121,7 +122,7 @@ func (j *Job) changeAccountArea(ctx context.Context, tx pgx.Tx, p agenttools.Pro
 	a, ok := j.accounts[p.Attention.Account]
 	area := p.Attention.Area
 	quote := strings.ToLower(p.Detail)
-	if !j.main || !ok || a.Principal == "" || !p.Attention.Valid() || !strings.Contains(quote, strings.ToLower(a.Name)) || !strings.Contains(quote, area) {
+	if !j.main || p.Attention.Repositories != nil || !ok || a.Principal == "" || !p.Attention.Valid() || !strings.Contains(quote, strings.ToLower(a.Name)) || !strings.Contains(quote, area) {
 		return ErrWorkInvalid
 	}
 	return assignArea(ctx, tx, j.attentionRev, a.ID, "mcp:"+a.Principal, *p.Attention)
@@ -144,19 +145,67 @@ func assignArea(ctx context.Context, tx pgx.Tx, rev int64, route, principal stri
 	if err != nil {
 		return err
 	}
+	if c.Repositories != nil {
+		if _, err := tx.Exec(ctx, "DELETE FROM repository_areas WHERE route=$1 AND principal=$2", route, principal); err != nil {
+			return err
+		}
+		for _, r := range c.Repositories {
+			if _, err := tx.Exec(ctx, "INSERT INTO repository_areas(route,principal,repository,area) VALUES($1,$2,$3,$4)", route, principal, strings.ToLower(r.Name), r.Area); err != nil {
+				return err
+			}
+		}
+	}
 	_, err = tx.Exec(ctx, `UPDATE connector_accounts SET owner_context=jsonb_set(owner_context,'{area}',to_jsonb(mcp_area($1,$2))) WHERE id=split_part($1,'.',1) AND account=$2`, route, principal)
 	return err
 }
 
-// Services added through one Google account share a stored record, but the
-// owner assigns an area to each service. Never use the last one polled.
-func serviceArea(ctx context.Context, tx pgx.Tx, source, principal, resource, shared string) (string, error) {
-	kind, _, _ := strings.Cut(resource, ":")
-	service := map[string]string{"mail": "gmail", "calendar": "calendar", "task": "tasks", "drive": "drive"}[kind]
-	if service == "" || agenttools.Provider(source) != "google" || !strings.HasPrefix(principal, "mcp:") {
-		return shared, nil
+// sourceArea returns the area the owner or Pip gave the source of an item.
+// None means that the owner kept it out of every area. Services added through
+// one Google account share a stored record, but each has its own area, so never
+// use the last one polled. A repository goes before its GitHub account.
+func sourceArea(ctx context.Context, tx pgx.Tx, source, principal string, item wakeItem, shared string) (area string, none bool, err error) {
+	if !strings.HasPrefix(principal, "mcp:") {
+		return shared, false, nil
 	}
-	var area string
-	err := tx.QueryRow(ctx, "SELECT mcp_area($1,$2)", source+"."+service, principal).Scan(&area)
-	return area, err
+	route := source
+	switch agenttools.Provider(source) {
+	case "github":
+		repo, _, _ := strings.Cut(strings.ToLower(repositoryItem(item.Resource, item.Text)), "#")
+		owner, _, ok := strings.Cut(repo, "/")
+		if !ok {
+			break
+		}
+		err := tx.QueryRow(ctx, `SELECT area FROM repository_areas WHERE route=$1 AND principal=$2 AND repository IN ($3,$4)
+ ORDER BY repository=$3 DESC LIMIT 1`, route, principal, repo, owner+"/*").Scan(&area)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return area, err == nil && area == "", err
+		}
+	case "google":
+		kind, _, _ := strings.Cut(item.Resource, ":")
+		service := map[string]string{"mail": "gmail", "calendar": "calendar", "task": "tasks", "drive": "drive"}[kind]
+		if service == "" {
+			break
+		}
+		route += "." + service
+		if err := tx.QueryRow(ctx, "SELECT mcp_area($1,$2)", route, principal).Scan(&shared); err != nil {
+			return "", false, err
+		}
+	}
+	if shared == "" {
+		err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM mcp_area_choices WHERE route=$1 AND principal=$2 AND area='')", route, principal).Scan(&none)
+	}
+	return shared, none, err
+}
+
+// repositoryItem names the repository of a GitHub item, with its number if it
+// has one. A checked notification carries it at the start of its text.
+func repositoryItem(id, text string) string {
+	if strings.Contains(id, "/") {
+		return id
+	}
+	name, _, ok := strings.Cut(text, " · ")
+	if repo, _, _ := strings.Cut(name, "#"); ok && repoName.MatchString(repo) && (repo == name || repoRef.MatchString(name)) {
+		return name
+	}
+	return ""
 }

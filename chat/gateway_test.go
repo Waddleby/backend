@@ -647,6 +647,22 @@ func TestMeetOccurrenceRead(t *testing.T) {
 		}
 	}
 }
+func TestGitHubRepositories(t *testing.T) {
+	const api = "https://api.github.com/repos/lake/ferry"
+	for want, raw := range map[string]string{
+		"lake/ferry#7 · Fix login": `"subject":{"type":"PullRequest","title":"Fix login","url":"` + api + `/pulls/7"}`,
+		"lake/ferry#8 · Crash":     `"subject":{"type":"Issue","title":"Crash","url":"` + api + `/issues/8"}`,
+		"lake/ferry · v2.0":        `"subject":{"type":"Release","title":"v2.0","url":"` + api + `/releases/9"}`,
+		"lake/ferry · Ideas":       `"repository":{"full_name":"lake/ferry"},"subject":{"type":"Discussion","title":"Ideas","url":null}`,
+		"No repository":            `"subject":{"type":"Discussion","title":"No repository"}`,
+	} {
+		rows, ok := observations("github", `[{"id":"a",`+raw+`}]`)
+		if !ok || len(rows) != 1 || rows[0].State != want {
+			t.Fatal("got", rows, "want", want)
+		}
+	}
+}
+
 func TestExternalAssignments(t *testing.T) {
 	for _, tc := range []struct {
 		service, raw, key string

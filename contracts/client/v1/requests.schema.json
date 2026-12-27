@@ -3,6 +3,20 @@
   "title": "Waddleby v1 client inputs",
   "description": "Definition library. Validate a named input by reference. Only send documented properties. See README.md for byte, time and state constraints.",
   "$defs": {
+    "RepositoryAreas": {
+      "type": "array",
+      "maxItems": 64,
+      "description": "The complete list for a GitHub account. Omit it to leave the list unchanged. An empty area keeps a repository out of every area.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "area"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,39}/(\\*|[A-Za-z0-9_.-]{1,100})$"},
+          "area": {"type": "string", "maxLength": 48}
+        }
+      }
+    },
     "TravelRequest":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"account":{"type":"string"},"revision":{"type":"string"},"text":{"type":"string"},"query":{"type":"string"},"action":{"enum":["profiles","places","watch","stop","clear","preview","import","find_journeys","check_journeys","list_tickets","get_forecast","resolve_place","calculate_route","list_holidays"]},"args":{"type":"object","additionalProperties":{"type":"string"}},"trip":{"$ref":"responses.schema.json#/$defs/Journey"}},"allOf":[{"if":{"properties":{"action":{"enum":["profiles","places"]}}},"else":{"required":["account","revision"]}},{"if":{"properties":{"action":{"enum":["places"]}}},"then":{"required":["query"]}},{"if":{"properties":{"action":{"enum":["watch"]}}},"then":{"required":["trip"]}},{"if":{"properties":{"action":{"enum":["preview","import"]}}},"then":{"required":["text"]}}]},
     "ReviewAction":{"oneOf":[{"$ref":"#/$defs/SingleReview"},{"$ref":"#/$defs/ReviewBatch"}]},
     "ReviewBatch":{"type":"object","additionalProperties":false,"required":["id","action","decisions"],"properties":{
@@ -1338,11 +1352,12 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "description": "File an account under an area from attention.areas. An empty area keeps it out of every area.",
+              "description": "File an account under an area. A new name creates the area. An empty area keeps the account out of every area.",
               "properties": {
                 "mode": {"const": "account"},
                 "account": {"type": "string", "minLength": 1, "maxLength": 96},
-                "area": {"type": "string", "maxLength": 48}
+                "area": {"type": "string", "maxLength": 48},
+                "repositories": {"$ref": "#/$defs/RepositoryAreas"}
               },
               "required": ["mode", "account", "area"]
             },
@@ -1351,7 +1366,8 @@
               "additionalProperties": false,
               "properties": {
                 "mode": {"const": "auto_account"},
-                "account": {"type": "string", "minLength": 1, "maxLength": 96}
+                "account": {"type": "string", "minLength": 1, "maxLength": 96},
+                "repositories": {"$ref": "#/$defs/RepositoryAreas"}
               },
               "required": ["mode", "account"]
             },

@@ -55,6 +55,7 @@ const areaInUse = `($2::text IN ('work','personal')
  OR EXISTS(SELECT FROM brief_plans WHERE area=$2)
  OR EXISTS(SELECT FROM notification_areas WHERE area=$2)
  OR EXISTS(SELECT FROM mcp_area_choices WHERE area=$2)
+ OR EXISTS(SELECT FROM repository_areas WHERE area=$2)
  OR EXISTS(SELECT FROM connector_accounts WHERE owner_context->>'area'=$2))`
 
 func changeAttention(ctx context.Context, tx pgx.Tx, rev int64, c agenttools.AttentionEdit) error {
@@ -148,6 +149,10 @@ func (item wakeItem) deliveryArea(guess string) string {
 	}
 	if area == "" && agenttools.AreaName(item.AccountArea) {
 		return item.AccountArea
+	}
+	// The owner kept this source out of every area. A guess cannot undo that.
+	if item.noArea {
+		return area
 	}
 	if area == "" && agenttools.AreaName(guess) {
 		return guess

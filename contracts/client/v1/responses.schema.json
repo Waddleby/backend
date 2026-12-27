@@ -2771,7 +2771,17 @@
             "properties": {
               "id": {"type": "string"},
               "area": {"type": "string"},
-              "origin": {"enum": ["owner", "learned", "none"]}
+              "origin": {"enum": ["owner", "learned", "none"]},
+              "repositories": {
+                "type": "array",
+                "description": "Present for GitHub. A repository goes before its owner, written as owner/*, and both go before the account.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "area"],
+                  "properties": {"name": {"type": "string"}, "area": {"type": "string"}}
+                }
+              }
             }
           }
         }
