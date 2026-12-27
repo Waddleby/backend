@@ -45,6 +45,11 @@
     "reads": "Shared devices, live changes and local watches",
     "writes": {}
   },
+  "t3code": {
+    "name": "T3 Code",
+    "reads": "Coding threads, questions and results in the projects you share",
+    "writes": {}
+  },
   "demo": {
     "name": "Fixture",
     "reads": "Synthetic observations",

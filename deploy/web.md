@@ -96,6 +96,7 @@ WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 | `linear` | Linear API key for each workspace |
 | `notion` | Browser OAuth with dynamic registration on the settings origin |
 | `homeassistant` | Home Assistant address and long-lived token. Then [choose which devices to share](homeassistant.md) |
+| `t3code` | [T3 Code](t3code.md) address, then a read-only sign-in in the browser |
 | `meet-events` | [Google Meet events](meet-events.md) also require `google` |
 | `push` | [Apple push notifications](connectors.md#enable-approval-notifications) |
 | `voice` | Live voice calls using a dedicated project key |

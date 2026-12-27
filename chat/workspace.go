@@ -59,7 +59,8 @@ type WorkTask struct {
 }
 
 type Request struct {
-	Selections    []string `json:"selections,omitempty"`
+	Selections    []string    `json:"selections,omitempty"`
+	Coding        *codingView `json:"coding,omitempty"`
 	createdTasks  map[string]string
 	memorySources []string
 	memoryExpires *time.Time
@@ -135,23 +136,24 @@ type Workspace struct {
 	ResearchRatings   []ResearchRating `json:"researchRatings,omitempty"`
 	Records           []RecordCount    `json:"records,omitempty"`
 	reviews           []reviewState
-	Reviews           []ProjectReview    `json:"reviews,omitempty"`
-	Choices           []ProjectChoice    `json:"choices,omitempty"`
-	Scenarios         []ProjectScenario  `json:"scenarios,omitempty"`
-	Opportunities     []Opportunity      `json:"opportunities,omitempty"`
-	Shortlists        []Shortlist        `json:"shortlists,omitempty"`
-	Sources           []SignalSource     `json:"planSources,omitempty"`
-	Monitors          []WebMonitor       `json:"monitors,omitempty"`
-	Decisions         []projectDecision  `json:"projectDecisions,omitempty"`
-	Links             []Link             `json:"links,omitempty"`
-	Connections       []Connection       `json:"connections,omitempty"`
-	Files             []ChatFile         `json:"files,omitempty"`
-	Assignments       []Assignment       `json:"assignments,omitempty"`
-	Commitments       []Commitment       `json:"commitments,omitempty"`
-	Highlights        []Highlight        `json:"highlights,omitempty"`
-	Rules             []DeliveryRule     `json:"deliveryRules,omitempty"`
-	Documents         []Document         `json:"documents,omitempty"`
-	Notifications     []NotificationRule `json:"notifications,omitempty"`
+	Reviews           []ProjectReview           `json:"reviews,omitempty"`
+	Choices           []ProjectChoice           `json:"choices,omitempty"`
+	Scenarios         []ProjectScenario         `json:"scenarios,omitempty"`
+	Opportunities     []Opportunity             `json:"opportunities,omitempty"`
+	Shortlists        []Shortlist               `json:"shortlists,omitempty"`
+	Sources           []SignalSource            `json:"planSources,omitempty"`
+	Monitors          []WebMonitor              `json:"monitors,omitempty"`
+	Decisions         []projectDecision         `json:"projectDecisions,omitempty"`
+	Links             []Link                    `json:"links,omitempty"`
+	Connections       []Connection              `json:"connections,omitempty"`
+	Files             []ChatFile                `json:"files,omitempty"`
+	Assignments       []Assignment              `json:"assignments,omitempty"`
+	Commitments       []Commitment              `json:"commitments,omitempty"`
+	Highlights        []Highlight               `json:"highlights,omitempty"`
+	Rules             []DeliveryRule            `json:"deliveryRules,omitempty"`
+	Documents         []Document                `json:"documents,omitempty"`
+	Notifications     []NotificationRule        `json:"notifications,omitempty"`
+	CodingThreads     []agenttools.CodingThread `json:"codingThreads,omitempty"`
 	Watches           []struct {
 		Routine    agenttools.Routine `json:"routine"`
 		Since      *time.Time         `json:"since,omitempty"`
@@ -190,7 +192,7 @@ const requestCard = `jsonb_build_object('id',r.id,'topicId',r.topic_id,'messageI
     'observed',(SELECT observation FROM connector_writes WHERE request_id=r.id),
     'receiptReason',(SELECT receipt_reason FROM connector_writes WHERE request_id=r.id),
     'checked',EXISTS(SELECT FROM connector_writes WHERE request_id=r.id AND checked_at IS NOT NULL),'account',(SELECT account FROM connector_writes WHERE request_id=r.id),'delivery',(SELECT state FROM connector_writes WHERE request_id=r.id),
-    'expiresAt',(SELECT to_timestamp((binding->>'expires')::bigint) FROM connector_writes WHERE request_id=r.id AND state='pending'),'taskId',r.task_id,'state',r.state,'answer',r.answer,'selections',r.selections,'targetRev',CASE WHEN r.draft_rev>0 THEN r.draft_rev ELSE r.target_rev END,
+    'expiresAt',(SELECT to_timestamp((binding->>'expires')::bigint) FROM connector_writes WHERE request_id=r.id AND state='pending'),'taskId',r.task_id,'coding',CASE WHEN r.proposal->>'tool'='` + agenttools.CodingRequest + `' THEN ` + codingQuestion + ` END,'state',r.state,'answer',r.answer,'selections',r.selections,'targetRev',CASE WHEN r.draft_rev>0 THEN r.draft_rev ELSE r.target_rev END,
     'continuation',CASE WHEN r.response_seq IS NOT NULL THEN
         (SELECT state FROM chat_entries WHERE message_id=r.message_id AND state IN ('queued','running','failed')) END,
     'proposal', CASE WHEN r.proposal->>'tool'='booking_draft' AND r.state='pending'

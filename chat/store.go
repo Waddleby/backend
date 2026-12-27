@@ -221,7 +221,7 @@ const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,'
         JOIN chat_entries se ON se.message_id=src.id
         WHERE l.destination_id=m.id AND l.topic_id=m.topic_id AND orig.is_chat AND src.erased_at IS NULL
         ORDER BY se.seq LIMIT 1),
-       ` + hasSources + `,` + quoteInfo + `, (SELECT panel FROM chat_panels WHERE message_id=m.id), (SELECT content FROM chat_briefs WHERE message_id=m.id),
+       ` + hasSources + `,` + quoteInfo + `, ` + codingCard + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
        (SELECT jsonb_build_object('code',code,'expiresAt',date_trunc('second',expires_at)) FROM login_codes WHERE message_id=m.id AND expires_at>now())
        FROM chat_entries e JOIN messages m ON m.id=e.message_id
        JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
@@ -309,7 +309,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 	}
 	p.Capabilities = &ClientCapabilities{
 		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
-		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1},
+		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1, agenttools.CodingRequest: 1},
 		FeedbackModes:   []string{"text", "single", "multiple"},
 		DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
 	}

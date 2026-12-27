@@ -18,6 +18,8 @@ Migration 159 records the scorer’s confidence and what an update may do in the
 
 Migration 156 removes the private flag that kept some topics and tasks from before v0.1.0-beta.1 away from the model. It deletes nothing. Private topics leave the app and stay in the database. Private tasks are cancelled. To see whether you have any, run `SELECT name FROM assistant.topics WHERE in_workspace AND NOT codex_visible` before upgrading.
 
+Migration 161 adds three tables for the optional [T3 Code connector](t3code.md). It changes no existing data.
+
 `WADDLEBY_FAST_MODEL` and `WADDLEBY_DEEP_MODEL` are gone. Set a model per role with `WADDLEBY_MODELS_<ROLE>_MODEL`. `deploy/prepare.py` stops and names the replacements if `.env` still sets one. See [the settings](agents.md#configuration).
 
 Migration 130 adds local day context and a flag for routine work held for later. Back up the database and private content together before upgrading. Apply the migration before restarting the API, worker and agent with matching versions. See [daily briefs](agents.md#briefs) for worker behavior and model use.

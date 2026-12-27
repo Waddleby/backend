@@ -71,6 +71,7 @@ func (w *workspaceRow) columns(add func(string, any)) {
 	add(workspaceDocuments, &w.Documents)
 	add(workspaceNotifications, &w.Notifications)
 	add(workspaceWatches, &w.Watches)
+	add(codingThreads, &w.CodingThreads)
 
 	add(workFactRows, &w.work)
 	add(workspaceTopics, &w.Topics)

@@ -16,6 +16,7 @@ import (
 	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/discord"
 	"waddleby.local/waddleby/connector/home"
+	"waddleby.local/waddleby/connector/t3code"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
@@ -92,6 +93,10 @@ type account struct {
 	Tools           []rule                  `json:"tools"`
 	// Devices counts what the owner shared from one home.
 	Devices *int `json:"devices,omitempty"`
+	// Projects counts what the owner shared from one T3 Code server. Its
+	// sign-in ends at Expires and cannot be renewed.
+	Projects *int       `json:"projects,omitempty"`
+	Expires  *time.Time `json:"expires,omitempty"`
 }
 type gatewayEdit struct {
 	Decisions  []reviewChoice    `json:"decisions,omitempty"`
@@ -145,6 +150,20 @@ func (c *Service) policy(t target) (policy, error) {
 		}
 		p = fixedPolicy(t, p, homeTools)
 		// A changed selection also ends every open approval.
+		p.Rev = digest(p.Rev + "|" + selection.Rev)
+		return p, nil
+	}
+	if t.Service == t3code.ID {
+		selection, err := c.codingSelection(t.Entry)
+		if err != nil {
+			return policy{}, err
+		}
+		if p.Rev != "" && p.Binding != t.binding() {
+			p.Automation, p.Binding = false, t.binding()
+			p.Rev = digest(p.Rev + "|" + p.Binding)
+		}
+		p = fixedPolicy(t, p, codingTools)
+		// Another selection of projects is another permission.
 		p.Rev = digest(p.Rev + "|" + selection.Rev)
 		return p, nil
 	}
@@ -633,6 +652,9 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 	if t.Service == home.ID {
 		return c.executeHome(ctx, t, p, q, etag)
 	}
+	if t.Service == t3code.ID {
+		return c.executeCoding(ctx, t, p, q)
+	}
 	if googleService(t.Service) || t.Service == "slack" {
 		defer func() {
 			c.mu.Lock()
@@ -725,7 +747,7 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 	}
 	switch in.Action {
 	case "discover":
-		if daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID {
+		if daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID || t.Service == t3code.ID {
 			return errDenied
 		}
 		timer := c.Metrics.Provider(t.Service, true)
@@ -891,7 +913,7 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 						p.Notes = ""
 					}
 				}
-				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID, Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
+				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID || t.Service == t3code.ID, Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
 				if c.watchable(t, p) && c.loadWatches() == nil {
 					a.Events = c.watches[t.ID].status()
 				}
@@ -910,6 +932,17 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 					a.Devices = new(len(selection.Devices))
 					if c.homeStatus[t.ID] == "sign_in" {
 						a.AccessIssue = "sign_in"
+					}
+				}
+				if t.Service == t3code.ID {
+					selection, err := c.codingSelection(t.Entry)
+					if err != nil {
+						w.WriteHeader(503)
+						return
+					}
+					a.Projects = new(len(selection.Projects))
+					if g := codingGrant(t.Entry); !g.Expires.IsZero() {
+						a.Expires = &g.Expires
 					}
 				}
 				accounts = append(accounts, a)

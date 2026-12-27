@@ -20,7 +20,7 @@ RUN set -eu; case "$TARGETARCH" in \
 FROM buildbase AS files
 RUN set -eu; umask 077; \
   mkdir -p /certs/etc/ssl/certs /agent/home/waddleby/.codex /agent/run/waddleby /data/var/lib/waddleby/critical /data/var/lib/waddleby/content; \
-  for name in mcp access homeassistant github google linear notion slack discord; do mkdir -p "/data/var/lib/waddleby/settings/$name"; done; \
+  for name in mcp access homeassistant github google linear notion slack discord t3code; do mkdir -p "/data/var/lib/waddleby/settings/$name"; done; \
   cp /etc/ssl/certs/ca-certificates.crt /certs/etc/ssl/certs/; \
   chmod -R a+rX /certs; chmod 0755 /agent/home /agent/home/waddleby /agent/run /agent/run/waddleby /data/var /data/var/lib /data/var/lib/waddleby /data/var/lib/waddleby/settings/*; \
   chown -R 10001:10001 /agent/home/waddleby /agent/run/waddleby /data/var/lib/waddleby; \

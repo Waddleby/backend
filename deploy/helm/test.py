@@ -148,7 +148,7 @@ for bad in [
     {"web":{"proxyNamespace":"proxy","origin":"https://assistant.example.org"}},
     {"network":{"dnsCIDR":"0.0.0.0/0"}}, {"network":{"apiHTTPS":"false"}},
     {"connectors":{"github":True},"network":{"apiHTTPS":True}},
-    {"connectors":{"homeassistant":True}}, {"connectors":{"discord":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
+    {"connectors":{"homeassistant":True}}, {"connectors":{"discord":True}}, {"connectors":{"t3code":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
     {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
 ]:
     render(bad, invalid=True)

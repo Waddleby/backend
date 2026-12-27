@@ -38,6 +38,7 @@
 !connector/discord/*.go
 !connector/daily/*.go
 !connector/home/*.go
+!connector/t3code/*.go
 !connector/capabilities.json
 !push/*.go
 !triage/*.go

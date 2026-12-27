@@ -540,6 +540,7 @@ func agendaFor(ctx context.Context, tx pgx.Tx, now, observed time.Time, topic, a
 // Describe the decision without copying a draft or an address into Main Chat.
 const decisionLabel = `CASE r.proposal->>'tool'
  WHEN 'ask_feedback' THEN 'Answer a question'
+ WHEN 'coding_question' THEN r.proposal->>'detail'
  WHEN 'booking_draft' THEN 'Review a booking conflict'
  WHEN 'connector_write' THEN CASE r.proposal->>'operation'
   WHEN 'create_email' THEN 'Review an email'

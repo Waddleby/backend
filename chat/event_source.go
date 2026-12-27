@@ -31,6 +31,9 @@ var gmailResource = regexp.MustCompile(`^mail:([0-9a-f]{8,32})$`)
 // briefs and messages. An event without an address stays plain text.
 func eventLink(source, resource, address, stored string) string {
 	if stored != "" {
+		if strings.HasPrefix(stored, "https://app.t3.codes/") {
+			return "[Open in T3 Code](" + stored + ")"
+		}
 		return "[Open in Slack](" + stored + ")"
 	}
 	if m := gmailResource.FindStringSubmatch(resource); m != nil && agenttools.Provider(source) == "google" {

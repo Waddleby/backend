@@ -749,6 +749,14 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 	if c.Action == "confirm_write" {
 		return ErrWorkInvalid
 	}
+	if p.Tool == agenttools.CodingRequest {
+		// Only T3 Code can take an answer. The owner can stop seeing it here.
+		if c.Action != "decline" || c.fromProposal {
+			return ErrWorkInvalid
+		}
+		_, err := tx.Exec(ctx, "UPDATE chat_requests SET state='declined',resolved_at=now() WHERE id=$1", c.Target)
+		return err
+	}
 	if p.Tool != "ask_feedback" && p.Tool != "ask_permission" {
 		return ErrWorkInvalid
 	}

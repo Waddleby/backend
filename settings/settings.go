@@ -18,6 +18,7 @@ import (
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/connector/t3code"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings/records"
 )
@@ -150,6 +151,10 @@ func (f *File) Edit(service string, e Entry, remove bool) error {
 			}
 		case "mcp":
 			if err := f.validateServers(); err != nil {
+				return ErrInvalid
+			}
+		case t3code.ID:
+			if t3code.Origin(e.URL) == "" || e.Credentials["environment"] == "" {
 				return ErrInvalid
 			}
 		case "homeassistant":

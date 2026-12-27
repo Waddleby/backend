@@ -27,6 +27,7 @@ connectors:
   linear: false
   notion: false
   homeassistant: false
+  t3code: false
   # Unofficial. It signs in as you, and Discord may close such accounts.
   discord: false
   googleRedirectURI: ""

@@ -91,6 +91,7 @@ Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints
 | Slack | `connectors.slackRedirectURI` | `slack_client_id`, `slack_client_secret` and optionally `slack_app_token` |
 | GitHub, Linear and Notion | Corresponding flag under `connectors` | None |
 | Home Assistant | `connectors.homeassistant`. For a private address also `network.homeAssistant.cidr` and `port` | None |
+| T3 Code | `connectors.t3code`. [Share projects](../../t3code.md) after signing in | None |
 | Discord, unofficial | `connectors.discord`. Discord may close accounts that use it. Read the [account risk](../../web.md#discord) first | None |
 | Calls | `voice: true` | `live_voice_api_key` |
 | APNs | `push.topic`, `push.team`, `push.keyID`, `push.sandbox` | `apns_key` |

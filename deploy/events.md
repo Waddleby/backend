@@ -10,6 +10,7 @@ With automatic checks on, Pip reads a service every few minutes, and every 30 mi
 | GitHub | One small request per minute | None with a classic token. [Details](#github) |
 | Linear | Webhook | [Turn on the webhook](#linear) |
 | Notion | Webhook | [Create a subscription in Notion](#notion) |
+| T3 Code | One small request every 30 seconds | [Share projects](t3code.md) |
 | Gmail | Google Pub/Sub | [Topic and permission](#gmail) |
 | Google Calendar, Drive | Call from Google | [A public callback address](#calendar-and-drive) |
 | Google Meet | Google Pub/Sub, finished transcripts | [Event-driven recaps](meet-events.md) |

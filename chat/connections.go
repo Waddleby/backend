@@ -40,13 +40,14 @@ const visibleConnections = `(SELECT jsonb_agg(jsonb_build_object('id',h.source,'
        CASE WHEN poll.failed THEN 'read_failed' WHEN poll.late THEN 'delayed'
             WHEN poll.partial THEN 'partial' ELSE 'online' END
        WHEN x.last_gap='read_failed' AND x.gap_at>x.read_at THEN 'read_failed'
-       WHEN x.read_at<now()-interval '5 minutes' THEN 'delayed'
+       WHEN x.read_at<now()-CASE WHEN x.account LIKE 't3code:%' THEN interval '12 minutes' ELSE interval '5 minutes' END THEN 'delayed'
        WHEN s.status='partial' THEN 'partial' ELSE 'online' END, NULL,NULL
    FROM connector_accounts x LEFT JOIN connector_sync s ON s.connector=x.id AND s.account=x.account
    LEFT JOIN LATERAL (SELECT count(*)>0 AS active,bool_or(p.failures>0) AS failed,
     bool_or(p.next_check<now()-interval '2 minutes') AS late,bool_or(p.reason='catch_up') AS partial
     FROM mcp_polls p WHERE p.connector=x.id AND p.principal=x.account) poll ON true
-   WHERE x.display_label<>'' AND CASE WHEN x.account LIKE 'mcp:%' THEN poll.active ELSE x.seen_at>now()-interval '60 seconds' END
+   WHERE x.display_label<>'' AND CASE WHEN x.account LIKE 'mcp:%' THEN poll.active
+    WHEN x.account LIKE 't3code:%' THEN x.seen_at>now()-interval '30 minutes' ELSE x.seen_at>now()-interval '60 seconds' END
  ) h LEFT JOIN connector_accounts a ON a.id=h.source)`
 
 // Only worker startup can change this list. A previously connected account
