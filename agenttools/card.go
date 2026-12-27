@@ -15,10 +15,10 @@ var WeatherTools = []ReadTool{
 
 var MapTools = []ReadTool{
 	{"calculate_route", "Distance and time from origin (default the saved place) to destination. Both accept a name, an address or latitude,longitude. Omit destination for the saved route. Mode is walking, cycling, driving or transit. Transit gives only an estimate, never lines or stops. If the owner asked for a route, show its view with show_card.", "origin destination mode"},
-	{"resolve_place", "Look up addresses, towns and places. Confirm ambiguous results. Never include private notes.", "query!"},
+	{"resolve_place", "Look up addresses, towns and places. Confirm ambiguous results. Never include private notes. If the owner asked where something is or for places to go, show its view with show_card.", "query!"},
 }
 
-// Forecast and Route fill a card with a provider's answer. The model picks a
+// Forecast, Route and Journeys fill a card with a provider's answer. The model picks a
 // card by its name and never supplies its content.
 type Forecast struct {
 	Place     string  `json:"place"`
@@ -73,4 +73,29 @@ type Route struct {
 	Seconds  int          `json:"seconds"`
 	Provider string       `json:"provider"`
 	Path     [][2]float64 `json:"path,omitempty"`
+}
+
+// Journeys are the next connections between two stops.
+type Journeys struct {
+	From     string    `json:"from"`
+	To       string    `json:"to"`
+	Zone     string    `json:"zone"`
+	Provider string    `json:"provider"`
+	Trips    []Journey `json:"trips"`
+}
+
+type Journey struct {
+	Departure string `json:"departure"`
+	Arrival   string `json:"arrival"`
+	// The arrival with today's delays.
+	Expected string `json:"expected,omitempty"`
+	Platform string `json:"platform,omitempty"`
+	// Where and when the first ride starts, if there is a way to walk first.
+	Board     string `json:"board,omitempty"`
+	BoardAt   string `json:"boardAt,omitempty"`
+	Line      string `json:"line,omitempty"`
+	Transfers int    `json:"transfers"`
+	Delay     int    `json:"delayMinutes,omitzero"`
+	Cancelled bool   `json:"cancelled,omitzero"`
+	Warning   string `json:"warning,omitempty"`
 }

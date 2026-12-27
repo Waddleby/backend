@@ -3,19 +3,18 @@ package chat
 import (
 	"encoding/json/v2"
 	"fmt"
-	"strings"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector/daily"
 )
 
-// keepCard holds back the card a forecast or route came with. The model gets
+// keepCard holds back the card a forecast, route, place or connection came with. The model gets
 // its name to show it, so the numbers and places on it stay the provider's.
 func (j *Job) keepCard(account, result string) string {
 	if agenttools.CodingAccount(account) {
 		return j.keepThreads(result)
 	}
-	if !strings.HasPrefix(account, "weather_") && !strings.HasPrefix(account, "maps_") {
+	if provider := agenttools.Provider(account); provider != "weather" && provider != "maps" && provider != "sbb" {
 		return result
 	}
 	var r daily.Result

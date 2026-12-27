@@ -121,6 +121,11 @@ func TestAppleProviders(t *testing.T) {
 	if res, err = maps(t.Context(), r); err != nil || res.Card.Route.Path != nil || res.Card.Route.Seconds != 3900 {
 		t.Fatal(err, res)
 	}
+	r.Tool, r.Args = "resolve_place", map[string]string{"query": "Luzern"}
+	if res, err = maps(t.Context(), r); err != nil || res.Card.Kind != "map" || res.Card.Title != "Luzern" || *res.Card.Rows[0].Latitude != 47.05 {
+		t.Fatal("wrong places card", err, res.Card)
+	}
+	r.Tool = ""
 	if tokens != 1 {
 		t.Fatal("access token not reused", tokens)
 	}
