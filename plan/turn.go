@@ -59,14 +59,17 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 		}
 	}
 	input := append([]any{obj{"type": "message", "role": "developer", "content": []obj{{"type": "input_text", "text": text}}}}, messages(s.Text)...)
-	if f := r.File; f != nil {
-		meta, err := json.Marshal(obj{"attachment": f.Name, "extract": f.Extract(), "clipped": f.Clipped})
-		if err != nil {
-			return nil, nil, err
-		}
-		parts := []obj{{"type": "input_text", "text": string(meta)}}
-		if len(f.JPEG) > 0 {
-			parts = append(parts, obj{"type": "input_image", "image_url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(f.JPEG)})
+	if r.File != nil {
+		var parts []obj
+		for _, f := range r.File.All() {
+			meta, err := json.Marshal(obj{"attachment": f.Name, "extract": f.Extract(), "clipped": f.Clipped})
+			if err != nil {
+				return nil, nil, err
+			}
+			parts = append(parts, obj{"type": "input_text", "text": string(meta)})
+			if len(f.JPEG) > 0 {
+				parts = append(parts, obj{"type": "input_image", "image_url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(f.JPEG)})
+			}
 		}
 		input = append(input, obj{"type": "message", "role": "user", "content": parts})
 	}

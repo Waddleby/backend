@@ -32,6 +32,25 @@ func TestAttachmentScope(t *testing.T) {
 	if _, err := NewPlanSession(t.Context(), r, Options{}, nil); err == nil || !strings.Contains(err.Error(), "attachment") {
 		t.Fatal("leaked image", err)
 	}
+	largest := turn.Attachment{Name: "1.jpg", JPEG: make([]byte, 384<<10)}
+	r = turn.Request{Role: turn.Pip, Interactive: true, History: r.History}
+	for _, c := range []struct {
+		name string
+		more []turn.Attachment
+		ok   bool
+	}{
+		{"six images", slices.Repeat([]turn.Attachment{largest}, 5), true},
+		{"seven images", slices.Repeat([]turn.Attachment{largest}, 6), false},
+		{"document", []turn.Attachment{{Name: "a.txt", Text: "text"}}, false},
+		{"oversized", []turn.Attachment{{Name: "a.jpg", JPEG: make([]byte, 384<<10+1)}}, false},
+	} {
+		first := largest
+		first.More = c.more
+		r.File = &first
+		if _, err := NewPlanSession(t.Context(), r, Options{}, nil); (err == nil) != c.ok {
+			t.Error(c.name, err)
+		}
+	}
 }
 
 func research(t *testing.T) (*PlanSession, turn.Request) {

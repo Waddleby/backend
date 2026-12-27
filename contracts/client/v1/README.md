@@ -99,6 +99,8 @@ With `briefPlans`, the workspace lists recurring plans. Times use the server zon
 
 With `imageThumbnails`, an image can advertise thumbnailSize. Request `file.get` with thumbnail true and parts 0 through 5 until that byte count is reached. Validate each returned part, topic, file, size and thumbnail flag. These bytes are the image preview. The digest on ChatFile belongs to the original. Keep Quick Look and export on the original path.
 
+With `multipleImages`, one `chat.send` can carry up to six images. Send the first as `file`, staged under the command ID as before. Send the others in `moreImages`, each with a fresh UUID as `id`, and stage its parts under that ID and the same topic. Every file in such a message must be an image. A retry repeats the same IDs in the same order. The committed message returns the first image in `file` and the rest in `moreImages`. Each has its own ID for `file.get` and for linking to a task. A server without this feature rejects the field, so offer one file there.
+
 ## Files to review
 
 | File | Use |
@@ -136,7 +138,7 @@ The UI should render local drafts while reconnecting. A typed draft, an unsent c
 | Responses | Accept added properties. Distinguish missing fields, false, zero, empty collections and explicit null. For example, watch `expires` and `last` can be null. Missing usage is unknown. |
 | Unknown variants | Show unfamiliar read-only items conservatively. Disable an unknown action, proposal or unsafe state. Preserve the option to refresh or update the client. Never fall back to generic approval. |
 | Limits | Ordinary JSON POST bodies and socket request frames have a 128 KiB ceiling. Account for envelope and base64 overhead. Message text is limited to 16 KiB, memory notes to 1 KiB and a voice offer to 64 KiB including JSON. Check UTF-8 bytes in addition to character limits. |
-| Files | Originals are at most 8 MiB. Stage zero-based 64 KiB parts with the future message ID. Preview parts have a separate sequence. Verify size and SHA-256 on download. A staged part is not a posted message. |
+| Files | Originals are at most 8 MiB. Stage zero-based 64 KiB parts with the future message ID, or with the ID of the image in `moreImages`. Preview parts have a separate sequence. Verify size and SHA-256 on download. A staged part is not a posted message. |
 
 The input schemas define the canonical subset new clients should emit. Server checks still decide eligibility, ownership, time windows, evidence freshness, file validation and business constraints. Schema acceptance alone never authorizes an action.
 
@@ -227,7 +229,7 @@ Persist the original payload and its identity before the first send. On transpor
 
 | Operation | Identity and recovery |
 | --- | --- |
-| Chat send | `commandId` becomes the owner message ID. For HTTP, move chatId and mode out of the socket params and send exactly one quoted `If-Match` value, for example `"22222222-2222-4222-8222-222222222222:codex"`. Do not rely on a response ETag. Reuse the same topic, text and attachment. |
+| Chat send | `commandId` becomes the owner message ID. Keep the IDs in `moreImages`. For HTTP, move chatId and mode out of the socket params and send exactly one quoted `If-Match` value, for example `"22222222-2222-4222-8222-222222222222:codex"`. Do not rely on a response ETag. Reuse the same topic, text and attachment. |
 | Work change | `commandId` identifies the mutation. A retry reuses every field. The server checks a stored digest. A new user decision after a conflict gets a new ID. Request IDs used to correlate socket replies are unrelated. |
 | Memory | Use note ID, book and version. Read back after uncertainty. Reconcile edits before submitting another change. There is no general work-command receipt for memory. |
 | File part | Use file ID, topic, part index, preview flag and identical bytes for retries. Confirm the send separately. |

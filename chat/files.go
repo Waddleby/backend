@@ -12,6 +12,7 @@ import (
 	"image/jpeg"
 	"io"
 	"path"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -25,6 +26,10 @@ import (
 const partSize = 64 << 10
 const fileLimit = 8 << 20
 const excerptLimit = 32 << 10
+
+// Every picture reaches the model as its own preview. Six of the largest
+// previews still fit in one request to the agent.
+const imageLimit = 6
 
 type FileSpec struct {
 	Recognized string `json:"recognized,omitempty"`
@@ -44,11 +49,18 @@ type ChatFile struct {
 	Rev   int64  `json:"rev"`
 }
 
+// ChatImage is a further picture of a message. The first file uses the ID of
+// the message, so each of these needs one of its own.
+type ChatImage struct {
+	ID string `json:"id"`
+	FileSpec
+}
+
 const fileInfo = `jsonb_strip_nulls(jsonb_build_object('id',f.id,'topicId',f.topic_id,'name',f.name,'kind',f.kind,
  'thumbnailSize',CASE WHEN f.kind='image' THEN f.preview_size END,'size',f.original_size,'digest',f.digest,'clipped',f.clipped,'taskId',f.task_id,'rev',f.revision))`
-const visibleFiles = `(SELECT jsonb_agg(` + fileInfo + ` ORDER BY f.created_at DESC)
- FROM chat_files f JOIN messages m ON m.id=f.id WHERE m.erased_at IS NULL AND (f.task_id IS NOT NULL
- OR f.id IN (SELECT id FROM chat_files ORDER BY created_at DESC LIMIT 100)))`
+const visibleFiles = `(SELECT jsonb_agg(` + fileInfo + ` ORDER BY f.created_at DESC,f.message_id,f.position)
+ FROM chat_files f JOIN messages m ON m.id=f.message_id WHERE m.erased_at IS NULL AND (f.task_id IS NOT NULL
+ OR f.id IN (SELECT id FROM chat_files ORDER BY created_at DESC,message_id,position LIMIT 100)))`
 
 type FilePart struct {
 	Thumbnail bool   `json:"thumbnail,omitempty"`
@@ -74,7 +86,7 @@ func (s *Store) FilePart(ctx context.Context, data []byte, upload bool) (Page, e
 		var hash []byte
 		var size int
 		err := s.db.QueryRow(ctx, `SELECT CASE WHEN $4 THEN f.preview_key ELSE 'attachments/'||f.digest||'.bin' END, f.part_hashes[$5::int+1],f.original_size
-  FROM chat_files f JOIN messages m ON m.id=f.id
+  FROM chat_files f JOIN messages m ON m.id=f.message_id
   WHERE f.id=$1 AND f.topic_id=$2 AND (NOT $4 OR f.kind='image') AND m.erased_at IS NULL AND EXISTS(SELECT FROM topics WHERE id=$3 AND is_chat)`,
 			q.ID, q.Topic, q.ChatID, q.Thumbnail, q.Part).Scan(&key, &hash, &size)
 		if err == nil {
@@ -137,6 +149,49 @@ func (s *Store) FilePart(ctx context.Context, data []byte, upload bool) (Page, e
 func fileLock(ctx context.Context, tx pgx.Tx, id string) error {
 	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,42))", id)
 	return err
+}
+
+// validFiles checks how files are combined. Preparing them checks each one.
+func (c Command) validFiles() bool {
+	if len(c.MoreImages) == 0 {
+		return true
+	}
+	if c.File == nil || c.File.Kind != "image" || c.VoiceRequest || len(c.MoreImages) >= imageLimit {
+		return false
+	}
+	seen := map[string]bool{c.CommandID: true}
+	for _, f := range c.MoreImages {
+		if !ValidID(f.ID) || seen[f.ID] || f.Kind != "image" {
+			return false
+		}
+		seen[f.ID] = true
+	}
+	return true
+}
+
+// files lists what the message will carry, in the order the owner chose.
+func (c Command) files(topic string) []preparedFile {
+	if c.File == nil {
+		return nil
+	}
+	out := []preparedFile{{FileSpec: *c.File, ID: c.CommandID, Topic: topic, Rev: 1}}
+	for _, f := range c.MoreImages {
+		out = append(out, preparedFile{FileSpec: f.FileSpec, ID: f.ID, Topic: topic, Rev: 1})
+	}
+	return out
+}
+
+// sameFiles compares a repeated command with the message it created.
+func (c Command) sameFiles(m Message) bool {
+	same := func(sent FileSpec, saved ChatFile) bool {
+		return sent.Name == saved.Name && sent.Digest == saved.Digest && sent.Kind == saved.Kind && sent.Size == saved.Size
+	}
+	if (c.File == nil) != (m.File == nil) || c.File != nil && !same(*c.File, *m.File) {
+		return false
+	}
+	return slices.EqualFunc(c.MoreImages, m.MoreImages, func(sent ChatImage, saved ChatFile) bool {
+		return sent.ID == saved.ID && same(sent.FileSpec, saved)
+	})
 }
 
 func (f FileSpec) valid() bool {
@@ -265,9 +320,9 @@ func (f *preparedFile) prepare(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-func (f *preparedFile) publish(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `INSERT INTO chat_files(id,topic_id,name,kind,digest,original_size,excerpt_key,preview_key,preview_size,clipped,part_hashes)
- VALUES($1,$2,$3,$4,$5,$6,$7,nullif($8,''),nullif($9,0),$10,$11)`, f.ID, f.Topic, f.Name, f.Kind, f.Digest, f.Size, f.excerptKey, f.previewKey, f.previewSize, f.Clipped, f.hashes)
+func (f *preparedFile) publish(ctx context.Context, tx pgx.Tx, message string, position int) error {
+	_, err := tx.Exec(ctx, `INSERT INTO chat_files(message_id,position,id,topic_id,name,kind,digest,original_size,excerpt_key,preview_key,preview_size,clipped,part_hashes)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,nullif($10,''),nullif($11,0),$12,$13)`, message, position, f.ID, f.Topic, f.Name, f.Kind, f.Digest, f.Size, f.excerptKey, f.previewKey, f.previewSize, f.Clipped, f.hashes)
 	if err != nil {
 		return err
 	}
@@ -353,7 +408,7 @@ func (c WorkChange) linkFile(ctx context.Context, tx pgx.Tx) error {
 	}
 	tag, err := tx.Exec(ctx, `UPDATE chat_files f SET task_id=nullif($3,'')::uuid,revision=revision+1
  WHERE id=$1 AND revision=$2 AND f.kind<>'meeting' AND EXISTS(SELECT FROM topics WHERE id=f.topic_id AND state='active')
- AND NOT EXISTS(SELECT FROM chat_entries WHERE message_id=f.id AND private_input)
+ AND NOT EXISTS(SELECT FROM chat_entries WHERE message_id=f.message_id AND private_input)
  AND NOT EXISTS(SELECT FROM chat_tasks WHERE id=f.task_id AND state IN ('queued','running','waiting'))
  AND ($3='' OR EXISTS(SELECT FROM chat_tasks WHERE id=nullif($3,'')::uuid AND topic_id=f.topic_id AND state IN ('open','failed')))`, c.Target, c.Rev, c.Status)
 	if err == nil && tag.RowsAffected() == 0 {
@@ -362,37 +417,56 @@ func (c WorkChange) linkFile(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
+// sourceDigest identifies everything a message carries. A single file keeps the
+// digest of its bytes.
+const sourceDigest = `(SELECT CASE WHEN count(*)=1 THEN min(x.digest)
+ ELSE encode(sha256(convert_to(string_agg(x.digest,'' ORDER BY x.position),'UTF8')),'hex') END FROM chat_files x WHERE x.message_id=f.message_id)`
+
 func (j *Job) loadFile(ctx context.Context, tx pgx.Tx) error {
-	var f turn.Attachment
-	var preview *string
-	err := tx.QueryRow(ctx, `SELECT f.name,f.excerpt_key,f.preview_key,f.clipped,f.kind='meeting',
- EXISTS(SELECT FROM project_records pr JOIN messages src ON src.id=pr.source_id
- WHERE pr.file_digest=f.digest AND (pr.topic_id=$1 OR src.topic_id=$1) AND src.erased_at IS NULL
- AND pr.source_id<>f.id AND pr.status NOT IN ('dismissed','undone'))
- FROM chat_files f JOIN messages m ON m.id=f.id
- WHERE f.topic_id=$1 AND m.erased_at IS NULL AND (f.id=$2 OR f.task_id=nullif($3,'')::uuid)`, j.topic, j.id, j.task).Scan(&f.Name, &f.Text, &preview, &f.Clipped, &f.Meeting, &f.Indexed)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+	type row struct {
+		turn.Attachment
+		preview *string
 	}
-	if err == nil {
+	rows, err := tx.Query(ctx, `SELECT f.name,f.excerpt_key,f.preview_key,f.clipped,f.kind='meeting',
+ EXISTS(SELECT FROM project_records pr JOIN messages src ON src.id=pr.source_id
+ WHERE pr.file_digest=`+sourceDigest+` AND (pr.topic_id=$1 OR src.topic_id=$1) AND src.erased_at IS NULL
+ AND pr.source_id<>f.message_id AND pr.status NOT IN ('dismissed','undone'))
+ FROM chat_files f JOIN messages m ON m.id=f.message_id
+ WHERE f.topic_id=$1 AND m.erased_at IS NULL AND (f.message_id=$2 OR f.task_id=nullif($3,'')::uuid)
+ ORDER BY f.message_id,f.position`, j.topic, j.id, j.task)
+	if err != nil {
+		return err
+	}
+	files, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (f row, err error) {
+		err = r.Scan(&f.Name, &f.Text, &f.preview, &f.Clipped, &f.Meeting, &f.Indexed)
+		return f, err
+	})
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
 		kind := content.Excerpt
 		if f.Meeting {
 			kind = content.Original
 			f.Indexed = false
 		}
-		if err = kind.Load(&f.Text); err != nil {
+		if err := kind.Load(&f.Text); err != nil {
 			return err
 		}
-		if preview != nil {
-			f.JPEG, err = content.Preview.Read(*preview)
-			if err != nil {
+		if f.preview != nil {
+			if f.JPEG, err = content.Preview.Read(*f.preview); err != nil {
 				return err
 			}
 		}
 		if currentOnly(j.owner) {
 			f.Indexed = false
 		}
-		j.file = &f
+		if j.file == nil {
+			j.file = &f.Attachment
+		} else {
+			f.Indexed = false
+			j.file.More = append(j.file.More, f.Attachment)
+		}
 	}
-	return err
+	return nil
 }

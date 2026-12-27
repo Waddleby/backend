@@ -76,6 +76,7 @@ type Message struct {
 	Retrying          bool                     `json:"retrying,omitzero"`
 	Records           []RecordLink             `json:"records,omitempty"`
 	File              *ChatFile                `json:"file,omitempty"`
+	MoreImages        []ChatFile               `json:"moreImages,omitempty"`
 	Documents         []Document               `json:"documents,omitempty"`
 	BriefLinks        []BriefLink              `json:"briefLinks,omitempty"`
 	FromMainChat      bool                     `json:"fromMainChat,omitzero"`
@@ -159,13 +160,14 @@ type Command struct {
 	VoiceRequest bool   `json:"voiceRequest,omitzero"`
 	CallID       string `json:"callId,omitempty"`
 	// Heard comes from the server's own connection to the call, never from a client.
-	Heard         []CallLine `json:"-"`
-	QuoteID       string     `json:"quoteId,omitempty"`
-	CorrectionFor string     `json:"correctionFor,omitempty"`
-	File          *FileSpec  `json:"file,omitempty"`
-	TopicID       string     `json:"topicId,omitempty"`
-	CommandID     string     `json:"commandId"`
-	Body          string     `json:"body"`
+	Heard         []CallLine  `json:"-"`
+	QuoteID       string      `json:"quoteId,omitempty"`
+	CorrectionFor string      `json:"correctionFor,omitempty"`
+	File          *FileSpec   `json:"file,omitempty"`
+	MoreImages    []ChatImage `json:"moreImages,omitempty"`
+	TopicID       string      `json:"topicId,omitempty"`
+	CommandID     string      `json:"commandId"`
+	Body          string      `json:"body"`
 }
 
 func (p Page) Tag() string { return fmt.Sprintf(`"%s:%s"`, p.ChatID, p.Mode) }
@@ -213,6 +215,7 @@ const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,'
        (SELECT jsonb_agg(` + requestCard + ` ORDER BY r.created_at,r.id)
         FROM chat_requests r WHERE r.message_id=m.id),
        (SELECT ` + fileInfo + ` FROM chat_files f WHERE f.id=m.id),
+       (SELECT jsonb_agg(` + fileInfo + ` ORDER BY f.position) FROM chat_files f WHERE f.message_id=m.id AND f.position>0),
        EXISTS(SELECT FROM steering_notes n WHERE n.note_id=m.id) AND NOT EXISTS(SELECT FROM connector_events x WHERE x.message_id=m.id AND x.reason='interrupted'),
        (SELECT jsonb_object_agg(l.topic_id,jsonb_build_object('id',d.id,'seq',de.seq,'request',d.author='owner'))
         FROM chat_topic_links l JOIN messages d ON d.id=l.destination_id AND d.topic_id=l.topic_id
@@ -233,7 +236,7 @@ const readMessages = messageBase + " AND m.topic_id=$1"
 
 func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
-	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief, &m.LoginCode)
+	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
 	return m, err
 }
@@ -310,7 +313,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1, agenttools.CodingRequest: 1},
 		FeedbackModes:   []string{"text", "single", "multiple"},
 		DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
@@ -434,6 +437,9 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 	if c.QuoteID != "" && !ValidID(c.QuoteID) || c.CorrectionFor != "" && (!ValidID(c.CorrectionFor) || c.QuoteID == "") {
 		return Page{}, ErrWorkInvalid
 	}
+	if !c.validFiles() {
+		return Page{}, ErrWorkInvalid
+	}
 	inserted := false
 	var topic string
 	resolveTopic := func(tx pgx.Tx) error {
@@ -453,13 +459,20 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 		return nil
 	}
 	writer := "send"
-	var file preparedFile
+	var files []preparedFile
 	var prepare func(pgx.Tx) error
 	if c.File != nil {
 		writer = "attachment"
 		prepare = func(tx pgx.Tx) error {
-			if err := fileLock(ctx, tx, c.CommandID); err != nil {
-				return err
+			// One order for every sender, so two sends cannot wait for each other.
+			ids := []string{c.CommandID}
+			for _, f := range c.MoreImages {
+				ids = append(ids, f.ID)
+			}
+			for _, id := range slices.Sorted(slices.Values(ids)) {
+				if err := fileLock(ctx, tx, id); err != nil {
+					return err
+				}
 			}
 			if err := resolveTopic(tx); err != nil {
 				return err
@@ -473,8 +486,19 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 			if err := activeTopic(ctx, tx, topic); err != nil {
 				return err
 			}
-			file.ChatFile = ChatFile{FileSpec: *c.File, ID: c.CommandID, Topic: topic, Rev: 1}
-			return file.prepare(ctx, tx)
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM chat_files WHERE id=ANY($1::uuid[]))", ids).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				return ErrConflict
+			}
+			files = c.files(topic)
+			for i := range files {
+				if err := files[i].prepare(ctx, tx); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 	}
 	err := s.writeWithClock(ctx, writer, prepare, func(tx pgx.Tx) error {
@@ -505,11 +529,18 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 				m, err = scanMessage(tx.QueryRow(ctx, readMessages+" AND m.id=$2", topic, c.CommandID))
 			}
 			if err == nil && c.File != nil {
-				if file.Topic != topic {
+				if len(files) == 0 || files[0].Topic != topic {
 					return ErrConflict
 				}
-				m.File = &file.ChatFile
-				err = file.publish(ctx, tx)
+				m.File = &files[0].ChatFile
+				for i := range files {
+					if err = files[i].publish(ctx, tx, m.ID, i); err != nil {
+						return err
+					}
+					if i > 0 {
+						m.MoreImages = append(m.MoreImages, files[i].ChatFile)
+					}
+				}
 			}
 			if err == nil && state == "completed" {
 				book := topic
@@ -529,9 +560,7 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 			return err
 		case (m.Quote == nil) != (c.QuoteID == "") || m.Quote != nil && (m.Quote.ID != c.QuoteID || m.Quote.CorrectionFor != c.CorrectionFor):
 			return ErrConflict
-		case m.Author != "owner" || m.Body != c.Body || m.TopicID != c.TopicID || (c.File == nil) != (m.File == nil):
-			return ErrConflict
-		case c.File != nil && (c.File.Name != m.File.Name || c.File.Digest != m.File.Digest || c.File.Kind != m.File.Kind || c.File.Size != m.File.Size):
+		case m.Author != "owner" || m.Body != c.Body || m.TopicID != c.TopicID || !c.sameFiles(m):
 			return ErrConflict
 		}
 		if !inserted {

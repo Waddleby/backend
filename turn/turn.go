@@ -99,7 +99,29 @@ type Attachment struct {
 	Text    string `json:"text,omitempty"`
 	JPEG    []byte `json:"jpeg,omitempty"`
 	Clipped bool   `json:"clipped,omitempty"`
+	// More holds the further pictures of the same message in order.
+	More []Attachment `json:"more,omitempty"`
 }
+
+// All lists every file of the message, starting with this one.
+func (f Attachment) All() []Attachment {
+	first := f
+	first.More = nil
+	return append([]Attachment{first}, f.More...)
+}
+
+// Source is the text a record can quote. Each picture is a page of its own.
+func (f Attachment) Source() string {
+	var pages []string
+	for _, v := range f.All() {
+		pages = append(pages, v.Text)
+	}
+	return JoinPages(pages)
+}
+
+// JoinPages puts the text of several pictures into one source. A form feed
+// separates pages, as in a document.
+func JoinPages(pages []string) string { return strings.Join(pages, "\f") }
 
 func (f Attachment) MeetingLines() []string {
 	var out []string

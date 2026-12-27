@@ -68,20 +68,29 @@ func (j *Job) recordSource(ctx context.Context, tx pgx.Tx) (recordSource, error)
 	if !j.interactive || j.task != "" || j.event || j.callback != "" || j.scheduled || currentOnly(j.owner) {
 		return source, ErrWorkInvalid
 	}
+	var excerpts []string
 	// In a steered turn the latest accepted statement can be a different
 	// message. Never bind a quote to the assistant-generated prompt context.
-	err := tx.QueryRow(ctx, `SELECT m.id::text,coalesce(f.digest,''),coalesce(f.excerpt_key,m.body),coalesce(f.clipped,false)
+	err := tx.QueryRow(ctx, `SELECT m.id::text,CASE WHEN f.id IS NULL THEN '' ELSE `+sourceDigest+` END,m.body,
+ coalesce((SELECT bool_or(clipped) FROM chat_files WHERE message_id=m.id),false),
+ ARRAY(SELECT excerpt_key FROM chat_files WHERE message_id=m.id ORDER BY position)
  FROM messages m JOIN chat_entries e ON e.message_id=m.id LEFT JOIN chat_files f ON f.id=m.id
  WHERE m.topic_id=$1 AND m.author='owner' AND m.erased_at IS NULL AND NOT e.private_input AND NOT e.memory_command
  AND CASE WHEN $4 THEN f.id=$2 ELSE (m.id=$2 OR e.steered_into=$2) AND m.body=$3 AND f.id IS NULL END
- ORDER BY e.seq DESC LIMIT 1`, j.topic, j.id, j.owner, j.file != nil).Scan(&source.id, &source.digest, &source.text, &source.clipped)
+ ORDER BY e.seq DESC LIMIT 1`, j.topic, j.id, j.owner, j.file != nil).Scan(&source.id, &source.digest, &source.text, &source.clipped, &excerpts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrWorkInvalid
 	}
-	if err == nil && source.digest != "" {
-		err = content.Excerpt.Load(&source.text)
+	if err != nil || source.digest == "" {
+		return source, err
 	}
-	return source, err
+	for i := range excerpts {
+		if err := content.Excerpt.Load(&excerpts[i]); err != nil {
+			return source, err
+		}
+	}
+	source.text = turn.JoinPages(excerpts)
+	return source, nil
 }
 
 func recordKey(r agenttools.Record) string {

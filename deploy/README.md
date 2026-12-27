@@ -20,6 +20,8 @@ Migration 156 removes the private flag that kept some topics and tasks from befo
 
 Migration 161 adds three tables for the optional [T3 Code connector](t3code.md). It changes no existing data.
 
+Migration 165 lets one message carry several images. It links each existing file to its message and keeps every ID. Upgrade the worker and agent together, because an older agent ignores the images after the first.
+
 `WADDLEBY_FAST_MODEL` and `WADDLEBY_DEEP_MODEL` are gone. Set a model per role with `WADDLEBY_MODELS_<ROLE>_MODEL`. `deploy/prepare.py` stops and names the replacements if `.env` still sets one. See [the settings](agents.md#configuration).
 
 Migration 130 adds local day context and a flag for routine work held for later. Back up the database and private content together before upgrading. Apply the migration before restarting the API, worker and agent with matching versions. See [daily briefs](agents.md#briefs) for worker behavior and model use.

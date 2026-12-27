@@ -710,30 +710,32 @@
       "if": {"required": ["recognized"]},
       "then": {"properties": {"kind": {"const": "image"}}}
     },
+    "ImageAttachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "size", "digest"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^(?!\\.)(?!\\s)(?!.*\\s$)[^/\\\\:\\u0000-\\u001f\\u202a-\\u202e\\u2066-\\u2069]+$"
+        },
+        "kind": {"const": "image"},
+        "size": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 8388608},
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "clipped": {"type": "boolean"},
+        "recognized": {"type": "string", "maxLength": 8192}
+      },
+      "description": "One image after the first. Use a fresh UUID as its id and stage its parts with that id. Keep the id for a retry."
+    },
     "Send": {
       "type": "object",
       "additionalProperties": false,
       "required": ["commandId", "body"],
-      "dependentRequired": {"correctionFor": ["quoteId"], "callId": ["voiceRequest"]},
-      "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
-      "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
-      "properties": {
-        "voiceRequest": {"type":"boolean","description":"Run delegated speech with the reasoning profile for calls and normal owner permissions. With the videoCalls feature it can carry one image file."},
-        "callId": {"$ref": "#/$defs/Identifier", "description": "With the callRequests feature, the ID of the call this was spoken in. The later call record uses the same ID. Requires voiceRequest."},
-        "quoteId": {"$ref": "#/$defs/Identifier"},
-        "correctionFor": {"$ref": "#/$defs/Identifier"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "topicId": {"$ref": "#/$defs/Identifier"},
-        "body": {"type": "string", "minLength": 1, "maxLength": 16384, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
-        "file": {"$ref": "#/$defs/Attachment"}
-      },
-      "description": "Text must contain non-whitespace and fit in 16,384 UTF-8 bytes. Omit topicId for Main Chat."
-    },
-    "SocketSend": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["commandId", "body", "chatId", "mode"],
-      "dependentRequired": {"correctionFor": ["quoteId"], "callId": ["voiceRequest"]},
+      "dependentRequired": {"correctionFor": ["quoteId"], "callId": ["voiceRequest"], "moreImages": ["file"]},
+      "allOf":[{"if":{"required":["moreImages"]},"then":{"properties":{"file":{"properties":{"kind":{"const":"image"}}},"voiceRequest":{"const":false}}}}],
       "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
       "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
       "properties": {
@@ -745,6 +747,28 @@
         "topicId": {"$ref": "#/$defs/Identifier"},
         "body": {"type": "string", "minLength": 1, "maxLength": 16384, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
         "file": {"$ref": "#/$defs/Attachment"},
+        "moreImages": {"type":"array","minItems":1,"maxItems":5,"items":{"$ref":"#/$defs/ImageAttachment"},"description":"With the multipleImages feature, the images after file in the order chosen. Requires an image as file. Not available with voiceRequest."}
+      },
+      "description": "Text must contain non-whitespace and fit in 16,384 UTF-8 bytes. Omit topicId for Main Chat."
+    },
+    "SocketSend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commandId", "body", "chatId", "mode"],
+      "dependentRequired": {"correctionFor": ["quoteId"], "callId": ["voiceRequest"], "moreImages": ["file"]},
+      "allOf":[{"if":{"required":["moreImages"]},"then":{"properties":{"file":{"properties":{"kind":{"const":"image"}}},"voiceRequest":{"const":false}}}}],
+      "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
+      "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
+      "properties": {
+        "voiceRequest": {"type":"boolean","description":"Run delegated speech with the reasoning profile for calls and normal owner permissions. With the videoCalls feature it can carry one image file."},
+        "callId": {"$ref": "#/$defs/Identifier", "description": "With the callRequests feature, the ID of the call this was spoken in. The later call record uses the same ID. Requires voiceRequest."},
+        "quoteId": {"$ref": "#/$defs/Identifier"},
+        "correctionFor": {"$ref": "#/$defs/Identifier"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "body": {"type": "string", "minLength": 1, "maxLength": 16384, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
+        "file": {"$ref": "#/$defs/Attachment"},
+        "moreImages": {"type":"array","minItems":1,"maxItems":5,"items":{"$ref":"#/$defs/ImageAttachment"},"description":"With the multipleImages feature, the images after file in the order chosen. Requires an image as file. Not available with voiceRequest."},
         "chatId": {"$ref": "#/$defs/Identifier"},
         "mode": {"const": "codex"}
       },
