@@ -41,9 +41,13 @@ const attentionJSON = `(SELECT jsonb_build_object('rev',rev,'adaptive',learn,'me
 // database host timezone, a travelling phone and the owner's business clock.
 func wall(now time.Time) string { return now.Format("2006-01-02 15:04:05") }
 
-func attentionAllowed(ctx context.Context, tx pgx.Tx, topic, area string, at time.Time, important bool) (bool, error) {
+// attentionAllowed is for reminders and notices with their own time. A timely
+// one may pass the batching rules, but the work window still holds it. Only an
+// update judged important passes that, see attention_allowed.
+func attentionAllowed(ctx context.Context, tx pgx.Tx, topic, area string, at time.Time, timely bool) (bool, error) {
 	var open bool
-	err := tx.QueryRow(ctx, `SELECT attention_allowed(coalesce(nullif(topic_area($1),''),$2),$3::text::timestamp,$4)`, topic, area, wall(at), important).Scan(&open)
+	err := tx.QueryRow(ctx, `SELECT attention_allowed(area,$3::text::timestamp,$4 AND coalesce(cfg.areas->area->>'mode','')<>'work')
+ FROM attention_settings cfg, coalesce(nullif(topic_area($1),''),$2) area`, topic, area, wall(at), timely).Scan(&open)
 	return open, err
 }
 

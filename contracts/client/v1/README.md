@@ -355,7 +355,7 @@ Use the active web session and POST `current` and `password` to `/v1/settings/pa
 
 An outgoing message is Sent when queued and Read when running or completed. Keep failure recovery visible. Only a writing phase for a currently running message shows typing dots. No partial assistant text is displayed or persisted as chat.
 
-Setup can save quoted delivery preferences as area rules. Mode `work_briefs` collects routine connector updates at work start and lunch. Important updates are exempt from this batching, subject to quiet hours and explicit rules. The existing personal mode holds routine items during work. Both can be changed with a versioned set_attention command.
+Setup can save quoted delivery preferences as area rules. Mode `work_briefs` collects routine connector updates at work start and lunch. Important updates are exempt from this batching, subject to quiet hours and explicit rules. Mode `work` holds routine items outside work hours and `personal` holds them during work. Important updates are exempt from both. All of them can be changed with a versioned set_attention command.
 
 
 ## Live voice

@@ -96,7 +96,7 @@ func checkAttention(f workspaceFixture) {
 	if count != 1 {
 		t.Fatal("after work brief count", count)
 	}
-	late := emit(decision{Area: "work", Important: true, Decision: "notify", Summary: "Review a proposal"})
+	late := emit(decision{Area: "work", Decision: "notify", Summary: "Review a proposal"})
 	v.assertState(late, "deferred", "area_hours")
 	now = now.AddDate(0, 0, 1)
 	now = time.Date(now.Year(), now.Month(), now.Day(), 9, 0, 0, 0, zone)
@@ -134,7 +134,7 @@ func checkAttention(f workspaceFixture) {
 		v.ingest(a, r)
 		job := v.take(turn.Route)
 		s.Process(ctx, job, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
-			return answerFor(t, job.id, decision{Area: "personal", Important: true, Decision: "notify", Summary: "Travel update"}), nil
+			return answerFor(t, job.id, decision{Area: "personal", Decision: "notify", Summary: "Travel update"}), nil
 		}, nil)
 		return job.id
 	}
@@ -226,6 +226,9 @@ func checkAttention(f workspaceFixture) {
 	urgent := emit(decision{Area: "work", Decision: "urgent", Urgency: "irreversible_loss", Summary: "Last copy will be deleted"})
 	v.assertState(urgent, "delivered", "irreversible_loss")
 	changeDay("auto")
+	now = time.Date(2030, 5, 11, 10, 0, 0, 0, zone)
+	saturday := emit(decision{Area: "work", Important: true, Decision: "notify", Summary: "The booking page needs your rollback"})
+	v.assertState(saturday, "delivered", "timely")
 	now = beforeDay
 	work, club := newID(), newID()
 	for _, v := range []struct{ id, name, area string }{{work, "Client release", "work"}, {club, "Club notes", "garden club"}} {
