@@ -70,6 +70,9 @@ func TestWorkItems(t *testing.T) {
 			{ID: "sending", State: "approved", Delivery: "executing", Proposal: email}, {ID: "lost", State: "approved", Delivery: "unknown", Proposal: email},
 			{ID: "arrived", State: "approved", Delivery: "completed", Proposal: email}, {ID: "bounced", State: "approved", Delivery: "failed", Proposal: email},
 			{ID: "refused", State: "declined", Proposal: email}, {ID: "replied", State: "answered", Proposal: agenttools.Proposal{Tool: "ask_feedback", Detail: "Which day?"}},
+			{ID: "agent", State: "pending", Proposal: agenttools.Proposal{Tool: agenttools.CodingRequest, Title: "Speed up search"}, Coding: &codingView{Questions: []agenttools.CodingQuestion{{Prompt: "Which build?"}}}},
+			{ID: "permit", State: "pending", Proposal: agenttools.Proposal{Tool: agenttools.CodingRequest, Title: "Upgrade the SDK"}, Coding: &codingView{}},
+			{ID: "dismissed", State: "declined", Proposal: agenttools.Proposal{Tool: agenttools.CodingRequest, Title: "Old question"}},
 		},
 		Commitments: []Commitment{
 			{ID: "c", WriteID: "sent", Title: "Get the hotel’s confirmation", State: "waiting", WaitingOn: "other", Due: due, Rev: 2},
@@ -97,6 +100,8 @@ func TestWorkItems(t *testing.T) {
 	for _, want := range []struct{ id, group, phase, line, stop, reopen, check string }{
 		{"asks", "needs", "decide", "Has a question for you", "cancel", "", ""},
 		{"draft", "needs", "decide", "Email ready to review", "", "", ""},
+		{"agent", "needs", "decide", "Has a question for you in T3 Code", "", "", ""},
+		{"permit", "needs", "decide", "Needs your permission in T3 Code", "", "", ""},
 		{"lost", "needs", "failed", "Check if it was sent", "", "", ""},
 		{"late", "needs", "decide", "Still no reply", "cancel_commitment", "", "reopen_commitment"},
 		{"ready", "needs", "ready", "11 ready, 1 missing", "", "reopen", ""},
@@ -128,7 +133,7 @@ func TestWorkItems(t *testing.T) {
 			t.Errorf("%s: %+v", want.id, item)
 		}
 	}
-	if len(got) != 20 || got["weekly"].Actions.Final || !got["once"].Actions.Final || got["sent"].Actions.Stop.Target != "c" {
+	if len(got) != 22 || got["weekly"].Actions.Final || !got["once"].Actions.Final || got["sent"].Actions.Stop.Target != "c" {
 		t.Error("unexpected items or stop", order)
 	}
 	groups := []string{"needs", "progress", "todo", "closed"}

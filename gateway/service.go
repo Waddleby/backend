@@ -23,6 +23,7 @@ import (
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/home"
+	"waddleby.local/waddleby/connector/t3code"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
@@ -49,6 +50,7 @@ type Service struct {
 	discordLinks  map[string]*discordLink
 	discordHost
 	homeHost
+	codingHost
 	slack     *slackApp
 	Providers map[string]bool
 	Servers   []mcpclient.Server
@@ -81,10 +83,11 @@ func (c *Service) handler() http.Handler {
 	mux.HandleFunc("POST /v1/settings/meet", c.meetRoute)
 	mux.HandleFunc("POST /v1/settings/people", c.peopleRoute)
 	mux.HandleFunc("POST /v1/settings/home", c.homeRoute)
+	mux.HandleFunc("POST /v1/settings/coding", c.codingRoute)
 	mux.HandleFunc("/v1/settings/discord/login", c.discordLoginRoute)
 	mux.HandleFunc("/v1/settings/gateway", c.gatewayRoute)
 	mux.HandleFunc("POST /v1/hooks/{id}/{key}", c.webhook)
-	for _, provider := range []string{"google", "notion", "slack"} {
+	for _, provider := range []string{"google", "notion", "slack", t3code.ID} {
 		mux.HandleFunc("GET "+callbackFor(provider), c.callback)
 	}
 	return mux
@@ -161,7 +164,7 @@ func (c *Service) snapshot(suggestions map[string]integration.AccountHints) (pan
 		live := settings.Live{Form: definition}
 		switch id {
 		case "mcp":
-		case "homeassistant", "github", "linear", "notion", "slack", "discord":
+		case "homeassistant", "github", "linear", "notion", "slack", "discord", t3code.ID:
 			if !c.Providers[id] || id == "slack" && c.slack == nil {
 				continue
 			}
@@ -269,7 +272,7 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 		// Editing labels, area and filters does not change the grant. Only
 		// permission changes or explicit reauthorization require a browser hop.
 		for _, prior := range file.Entries {
-			if prior.ID == in.bound.ID && prior.Write == in.bound.Write && prior.Filters == in.bound.Filters && prior.OtherContacts == in.bound.OtherContacts && prior.Directory == in.bound.Directory && !in.Reauthorize {
+			if prior.ID == in.bound.ID && prior.Write == in.bound.Write && prior.Filters == in.bound.Filters && prior.OtherContacts == in.bound.OtherContacts && prior.Directory == in.bound.Directory && prior.URL == in.bound.URL && !in.Reauthorize {
 				err = c.apply(r.Context(), in)
 				if err != nil {
 					w.WriteHeader(422)
@@ -287,6 +290,11 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 			c.grants.Unlock()
 			defer func() { c.grants.Lock(); c.mu.Lock() }()
 			c.beginNotion(w, r, in)
+		case t3code.ID:
+			c.mu.Unlock()
+			c.grants.Unlock()
+			defer func() { c.grants.Lock(); c.mu.Lock() }()
+			c.beginCoding(w, r, in)
 		default:
 			c.begin(w, r, in)
 		}
@@ -317,6 +325,17 @@ func (c *Service) apply(ctx context.Context, in change) error {
 			return err
 		}
 	}
+	var coding settings.Entry
+	if in.Service == t3code.ID {
+		if !in.Remove {
+			if err = checkCodingAccount(&in.bound, f.Entries); err != nil {
+				return err
+			}
+		}
+		if i := slices.IndexFunc(f.Entries, func(e settings.Entry) bool { return e.ID == in.bound.ID }); i >= 0 && (in.Remove || in.bound.Token != "") {
+			coding = f.Entries[i]
+		}
+	}
 	if daily.Known(in.Service) && !in.Remove {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return err
@@ -339,6 +358,10 @@ func (c *Service) apply(ctx context.Context, in change) error {
 		}
 	}
 	changedAccess := in.bound.ID != "" && (in.Remove || daily.Known(in.Service) || in.bound.Token != "" || in.Service == "discord" || in.Service == "slack" && !in.bound.Events)
+	// A renewed sign-in to the same computer shows the same threads.
+	if in.Service == t3code.ID && !in.Remove && coding.Credentials["environment"] == in.bound.Credentials["environment"] {
+		changedAccess = false
+	}
 	if err = f.Edit(in.Service, in.bound, in.Remove); err != nil {
 		return err
 	}
@@ -364,6 +387,13 @@ func (c *Service) apply(ctx context.Context, in change) error {
 				}
 			}
 		}
+	}
+	if coding.ID != "" {
+		if err := c.forgetCoding(coding, in.Remove); err != nil {
+			return err
+		}
+	} else if in.Service == t3code.ID {
+		c.wakeCoding()
 	}
 	if in.Service == home.ID {
 		c.dropHome()

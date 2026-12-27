@@ -42,6 +42,7 @@ type scenario struct {
 	Home       *fictionalHome                 `json:"home,omitempty"`
 	Calendar   fictionalCalendar              `json:"calendar,omitempty"`
 	Outdoors   fictionalOutdoors              `json:"outdoors,omitempty"`
+	Coding     fictionalCoding                `json:"coding,omitempty"`
 	Replay     struct {
 		Calls    []inference.Call `json:"calls,omitempty"`
 		Reply    string           `json:"reply"`

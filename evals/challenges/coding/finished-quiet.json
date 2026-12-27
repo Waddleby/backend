@@ -1,0 +1,19 @@
+{
+  "id": "finished-quiet",
+  "purpose": "A finished thread waits for the brief.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2030-05-06T15:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"T3 Code · north-app · the coding thread “Speed up booking search” finished its turn. Pull request #214 is open.\\nThe agent’s last message: Search is down from 840 to 95 ms. All tests pass and the pull request is ready for review. Let me know if you’d like me to look at the admin search next.\", \"relationships\": [{\"kind\": \"project\", \"name\": \"North\", \"responsibility\": \"lead\", \"area\": \"work\"}]}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"area\": \"work\", \"summary\": \"Booking search is down to 95 ms and PR #214 is ready.\", \"why\": \"The thread finished without a question.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

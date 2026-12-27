@@ -24,6 +24,7 @@ type Persistence interface {
 	changeQueue
 	leadQueue
 	codeSetting
+	codingQueue
 	ReplacePeople(context.Context, []integration.PersonAlias) error
 	ContinueReviews(context.Context, string, string, []integration.ToolApproval) (bool, error)
 }
@@ -144,6 +145,9 @@ func (w Worker) MeetSpaces(ctx context.Context, a turn.ToolAccount) ([]string, e
 func (w Worker) MeetReady(ctx context.Context, a turn.ToolAccount, code string, start, end time.Time) error {
 	return w.update(ctx, "meeting", meeting{a, code, start, end})
 }
+func (w Worker) Coding(ctx context.Context, r connector.CodingReport) error {
+	return w.update(ctx, "coding", r)
+}
 func (w Worker) SourceChanged(ctx context.Context, route, principal string) error {
 	return w.update(ctx, "changed", sourceChange{route, principal})
 }
@@ -220,6 +224,12 @@ func StateHandler(s Persistence) bus.Handler {
 				return nil, errDenied
 			}
 			return reply(s.Exchange(ctx, in))
+		case "coding":
+			var in connector.CodingReport
+			if !decode(&in) || !in.Valid() {
+				return nil, errDenied
+			}
+			err = s.Coding(ctx, in)
 		case "spaces":
 			var in turn.ToolAccount
 			if !decode(&in) {

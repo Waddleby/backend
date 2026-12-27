@@ -261,6 +261,11 @@ func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 				return false, err
 			}
 		}
+		if agenttools.CodingAccount(id) {
+			if err := withdrawCoding(ctx, tx, id); err != nil {
+				return false, err
+			}
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO matter_withdrawals VALUES($1,clock_timestamp())
  ON CONFLICT(connector) DO UPDATE SET withdrawn_at=excluded.withdrawn_at`, id)
 		if err != nil {

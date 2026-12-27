@@ -273,10 +273,10 @@ const (
 	AudienceOthers = "others" // between other people
 )
 
-// Clean drops anything but a message address on a Slack workspace.
+// Clean drops anything but a message on a Slack workspace or a T3 Code thread.
 func (o Origin) Clean() Origin {
 	u, err := url.Parse(o.Link)
-	if err != nil || len(o.Link) > 320 || u.Scheme != "https" || u.User != nil || u.Port() != "" || !strings.HasSuffix(u.Host, ".slack.com") || !strings.HasPrefix(u.Path, "/archives/") || strings.ContainsAny(o.Link, " ()<>[]\"\n") {
+	if err != nil || len(o.Link) > 320 || u.Scheme != "https" || u.User != nil || u.Port() != "" || (!strings.HasSuffix(u.Host, ".slack.com") || !strings.HasPrefix(u.Path, "/archives/")) && (u.Host != "app.t3.codes" || !strings.HasPrefix(u.Path, "/threads/")) || strings.ContainsAny(o.Link, " ()<>[]\"\n") {
 		o.Link = ""
 	}
 	if o.Audience != AudienceDirect && o.Audience != AudienceThread && o.Audience != AudienceOthers {

@@ -38,6 +38,7 @@ func gatewayCmd() *cobra.Command {
 	for _, id := range []string{"github", "linear", "notion", "homeassistant", "slack"} {
 		c.Flags().Bool("connections."+id, false, "Offer the official "+id+" MCP server")
 	}
+	c.Flags().Bool("connections.t3code", false, "Offer T3 Code, to follow coding threads in web settings")
 	c.Flags().Bool("connections.discord", false, "Offer the unofficial Discord connector in web settings (personal account risk)")
 	c.Flags().String("meet-events-topic", "", "Full Pub/Sub topic name for Gmail and Meet transcript events")
 	c.Flags().String("meet-events-subscription", "", "Full pull subscription name for Gmail and Meet transcript events")
@@ -130,6 +131,9 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 		}
 		if cfg.Providers["homeassistant"] {
 			group.Go(func() error { return web.RunHome(scope) })
+		}
+		if cfg.Providers["t3code"] {
+			group.Go(func() error { return web.RunCoding(scope) })
 		}
 		if cfg.Providers["discord"] {
 			group.Go(func() error { return web.RunDiscord(scope) })

@@ -148,6 +148,35 @@
       "propertyNames":{"pattern":"^[a-z][a-z0-9_]*[.][a-z0-9_]+$","maxLength":100},
       "additionalProperties":{"enum":["read","control"]}
     },
+    "CodingProjects": {
+      "type":"object","additionalProperties":false,"required":["rev","projects"],
+      "properties":{
+        "rev":{"type":"string"},
+        "projects":{"type":"array","maxItems":200,"uniqueItems":true,"items":{"type":"string","minLength":1},"description":"IDs of the projects Pip may see."},
+        "choices":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","title"],"properties":{"id":{"type":"string"},"title":{"type":"string"}}}},
+        "expires":{"type":"string","format":"date-time","description":"T3 Code ends the sign-in then. It cannot be renewed, only repeated."}
+      }
+    },
+    "CodingThread": {
+      "type":"object","required":["account","environment","id","title","project","state"],
+      "description":"Filled from T3 Code. Build links from environment and id, each percent-encoded: t3code://threads/{environment}/{id} for the desktop app, https://app.t3.codes/{environment}/{id} for the web app, and https://app.t3.codes/threads/{environment}/{id} to let the device choose. Show an unknown state as its title without a status.",
+      "properties":{
+        "account":{"type":"string","pattern":"^t3code_[0-9a-f]{16}$"},
+        "environment":{"type":"string","minLength":1,"maxLength":200},"id":{"type":"string","minLength":1,"maxLength":200},
+        "title":{"type":"string","minLength":1,"maxLength":200},"project":{"type":"string","minLength":1,"maxLength":100},
+        "state":{"type":"string","description":"working, question, approval, finished, failed, stopped, idle or unreachable"},
+        "model":{"type":"string","maxLength":80},"said":{"type":"string","maxLength":400,"description":"The agent’s latest words. Plain text."},
+        "since":{"type":"string","format":"date-time"},"until":{"type":"string","format":"date-time"},
+        "pullRequest":{"type":"object","required":["number","url"],"properties":{"number":{"type":"integer","minimum":1},"state":{"type":"string","maxLength":20},"url":{"type":"string","format":"uri","pattern":"^https://"}}}
+      }
+    },
+    "CodingQuestion": {
+      "type":"object","required":["prompt"],"description":"A coding agent’s own words. Plain text, never markup.",
+      "properties":{
+        "header":{"type":"string","maxLength":120},"prompt":{"type":"string","minLength":1,"maxLength":2000},"many":{"type":"boolean"},
+        "options":{"type":"array","maxItems":12,"items":{"type":"object","required":["label"],"properties":{"label":{"type":"string","minLength":1,"maxLength":200},"detail":{"type":"string","maxLength":600}}}}
+      }
+    },
     "HomeDevices": {
       "type":"object","additionalProperties":false,"required":["rev","devices"],
       "properties":{
@@ -180,6 +209,8 @@
         "hook":{"type":"string"},"signed":{"type":"boolean"},"pending":{"type":"boolean"},
         "accessIssue": {"enum": ["denied","sign_in","service_disabled"]},
         "devices": {"type":"integer","minimum":0,"description":"Home Assistant devices the owner shared."},
+        "projects": {"type":"integer","minimum":0,"description":"T3 Code projects the owner shared."},
+        "expires": {"type":"string","format":"date-time","description":"When a T3 Code sign-in ends."},
         "id": {
           "type": "string"
         },
@@ -928,6 +959,11 @@
         }
       },
       "else": {
+        "properties": {
+          "thread": {"$ref": "#/$defs/CodingThread"},
+          "questions": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/CodingQuestion"}, "description": "Only for coding_question. Empty if the agent needs a permission, which T3 Code does not describe. The owner answers in T3 Code. Decline only stops showing it."},
+          "outcome": {"type": "string", "description": "How it ended in T3 Code: resolved, expired or cancelled"}
+        },
         "if": {"properties": {"version": {"const": 1}, "kind": {"enum": ["ask_permission", "connector_write", "booking_draft"]}}},
         "then": {"properties": {"mode": false, "options": false, "selected": false, "comment": false}}
       }
@@ -1449,11 +1485,12 @@
             "value":{"type":"number","minimum":-1e12,"maximum":1e12},"latitude":{"type":"number","minimum":-90,"maximum":90},
             "longitude":{"type":"number","minimum":-180,"maximum":180}}
         }},
-        "weather":{"$ref":"#/$defs/Forecast"},"route":{"$ref":"#/$defs/Route"}
+        "weather":{"$ref":"#/$defs/Forecast"},"route":{"$ref":"#/$defs/Route"},"thread":{"$ref":"#/$defs/CodingThread"}
       },
       "allOf":[
         {"if":{"properties":{"kind":{"const":"weather"}}},"then":{"required":["weather"]}},
         {"if":{"properties":{"kind":{"const":"route"}}},"then":{"required":["route"]}},
+        {"if":{"properties":{"kind":{"const":"thread"}}},"then":{"required":["thread"]}},
         {"if":{"properties":{"kind":{"enum":["timeline","comparison"]}}},"then":{"properties":{"rows":{"items":{"required":["detail"]}}}}},
         {"if":{"properties":{"kind":{"enum":["budget","chart"]}}},"then":{"properties":{"rows":{"items":{"required":["value"]}}}}},
         {"if":{"properties":{"kind":{"const":"budget"}}},"then":{"required":["unit"],"properties":{"unit":{"pattern":"^[A-Z]{3}$"}}}},
@@ -2047,6 +2084,7 @@
           "minimum": 0,
           "description": "Snapshot watermark. Replace the current workspace only after checking chat identity and revision."
         },
+        "codingThreads": {"type":"array","maxItems":100,"items":{"$ref":"#/$defs/CodingThread"},"description":"Newest state of recent threads. Prefer it over the thread in an older card with the same account and id."},
         "watches": {
           "items": {
             "properties": {

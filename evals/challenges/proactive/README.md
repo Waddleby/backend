@@ -28,7 +28,7 @@ The scripted answers propose eight immediate interruptions across these 48 turns
 
 **Evidence.** Wren screens for material changes, Kite verifies comparisons, and Lark consolidates a next step. The new skills are general guidance for available evidence. An exact shared reference and explicit source pair can connect a tracked outcome on Google, GitHub, Linear or Notion. A Google organizer can receive a private mismatch hint derived from an RSVP. The connector withholds both addresses and the note. The full note and named attendee evidence in P01 are synthetic. Labeling an address outside the list cannot establish an invitation request by itself.
 
-**Coverage.** Existing public monitors, routines, task plans and document tools still require the corresponding source, owner scope and setup. No T3 Code, Slack, Discord or phone location feed is enabled. The table lists provider-level work that remains, even where the supplied-input decision has an offline test. Missing access cannot be counted as a quiet success.
+**Coverage.** Existing public monitors, routines, task plans and document tools still require the corresponding source, owner scope and setup. T3 Code threads can be [shared for reading](../../../deploy/t3code.md). No Slack, Discord or phone location feed is enabled. The table lists provider-level work that remains, even where the supplied-input decision has an offline test. Missing access cannot be counted as a quiet success.
 
 ### Small live comparison, 17 December 2026
 

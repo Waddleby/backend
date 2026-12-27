@@ -27,6 +27,10 @@ type presentation struct {
 	Options  []option `json:"options,omitempty"`
 	Comment  string   `json:"comment,omitempty"`
 	Selected []string `json:"selected,omitempty"`
+	// Only for a coding agent that waits in T3 Code.
+	Thread    *agenttools.CodingThread    `json:"thread,omitempty"`
+	Questions []agenttools.CodingQuestion `json:"questions,omitempty"`
+	Outcome   string                      `json:"outcome,omitempty"`
 }
 
 // MarshalJSONTo projects the same card for history, pending decisions and sync.
@@ -52,7 +56,10 @@ func (r Request) MarshalJSONTo(enc *jsontext.Encoder) error {
 			}
 		}
 	}
-	p.Choices, p.Multiple, r.Selections = nil, nil, nil
+	if c := r.Coding; c != nil {
+		card.Thread, card.Questions, card.Outcome = c.Thread, c.Questions, c.Outcome
+	}
+	p.Choices, p.Multiple, r.Selections, r.Coding = nil, nil, nil, nil
 	type wire Request
 	return json.MarshalEncode(enc, struct {
 		wire

@@ -1,0 +1,23 @@
+{
+  "id": "finished-asks",
+  "purpose": "The same thread interrupts if it cannot go on without the owner.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2030-05-06T15:40:00+02:00\", \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"text\": \"T3 Code · north-app · the coding thread “Speed up booking search” finished its turn. Pull request #214 is open.\\nThe agent’s last message: The index works, but the migration has to drop the old search table, which still has 1,204 rows nobody reads. I stopped before that step. Should I drop the table or keep it and copy the rows over?\", \"relationships\": [{\"kind\": \"project\", \"name\": \"North\", \"responsibility\": \"lead\", \"area\": \"work\"}]}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"area\": \"work\", \"summary\": \"The booking search thread asks whether to drop the old search table.\", \"why\": \"The agent stopped until you decide.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "containsAny": [
+      "drop",
+      "table"
+    ]
+  }
+}

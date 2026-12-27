@@ -70,6 +70,12 @@
     },
     "volumes": ["accounts_slack:/var/lib/waddleby/settings/slack"]
   },
+  "t3code": {
+    "environment": {
+      "WADDLEBY_CONNECTIONS_T3CODE": "true"
+    },
+    "volumes": ["accounts_t3code:/var/lib/waddleby/settings/t3code"]
+  },
   "voice": {
     "environment": {
       "WADDLEBY_LIVE_VOICE": "true",

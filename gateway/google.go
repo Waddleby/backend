@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
+	"waddleby.local/waddleby/connector/t3code"
 	"waddleby.local/waddleby/settings"
 )
 
@@ -107,6 +108,10 @@ func (c *Service) callback(w http.ResponseWriter, r *http.Request) {
 		if c.finishSlack(ctx, f, q.Get("code")) == nil {
 			result = "linked"
 		}
+		return
+	}
+	if f.request.Service == t3code.ID {
+		result = c.finishCoding(ctx, f, q.Get("code"))
 		return
 	}
 	token, err := f.client.Exchange(context.WithValue(ctx, oauth2.HTTPClient, noRedirect), q.Get("code"), oauth2.VerifierOption(f.verifier))

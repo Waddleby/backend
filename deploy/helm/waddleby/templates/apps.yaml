@@ -72,7 +72,7 @@ spec:
           args:
             - |
               umask 077
-              for dir in {{ if $api }}access{{ else if $gateway }}mcp github notion linear google slack discord homeassistant{{ else }}.codex plan{{ end }}; do
+              for dir in {{ if $api }}access{{ else if $gateway }}mcp github notion linear google slack discord homeassistant t3code{{ else }}.codex plan{{ end }}; do
                 mkdir -p "/state/$dir"
                 chmod 0700 "/state/$dir"
               done
@@ -154,7 +154,7 @@ spec:
             {{- end }}
             {{- else if $gateway }}
             - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
-            {{- range $provider := list "github" "linear" "notion" "homeassistant" "discord" }}
+            {{- range $provider := list "github" "linear" "notion" "homeassistant" "t3code" "discord" }}
             - {name: WADDLEBY_CONNECTIONS_{{ upper $provider }}, value: {{ index $c $provider | quote }}}
             {{- end }}
             {{- if $c.googleRedirectURI }}
@@ -189,7 +189,7 @@ spec:
             - {name: state, mountPath: /var/lib/waddleby/settings/access, subPath: access}
             - {name: skills, mountPath: /opt/waddleby/skills, readOnly: true}
             {{- else if $gateway }}
-            {{- range $dir := list "mcp" "github" "notion" "linear" "google" "slack" "discord" "homeassistant" }}
+            {{- range $dir := list "mcp" "github" "notion" "linear" "google" "slack" "discord" "homeassistant" "t3code" }}
             - {name: state, mountPath: /var/lib/waddleby/settings/{{ $dir }}, subPath: {{ $dir }}}
             {{- end }}
             {{- else if $agent }}

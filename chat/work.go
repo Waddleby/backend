@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
 )
 
 // WorkItem is one thing Pip does for the owner, whichever engine runs it. It
@@ -304,6 +306,12 @@ func requestLine(r Request) string {
 		return "Has a question for you"
 	case "booking_draft":
 		return "Draft ready to review"
+	case agenttools.CodingRequest:
+		// Without a question, the agent waits for a permission.
+		if r.Coding == nil || len(r.Coding.Questions) == 0 {
+			return "Needs your permission in T3 Code"
+		}
+		return "Has a question for you in T3 Code"
 	}
 	return "Needs your approval"
 }

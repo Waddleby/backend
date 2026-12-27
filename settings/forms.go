@@ -9,6 +9,7 @@ import (
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/connector/t3code"
 )
 
 // Built-ins use the same contract as separately deployed connectors. Keep
@@ -20,7 +21,7 @@ func Definition(id string) connector.Form {
 	switch id {
 	case "discord":
 		return discord.Form()
-	case "gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "homeassistant", "linear", "github", "notion", "slack":
+	case "gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "homeassistant", "linear", "github", "notion", "slack", "t3code":
 		f := connector.Form{Version: 1, Icon: id, Kind: "connector", Authorization: "direct", Fields: []connector.Field{connector.AccountLabel()}}
 		switch id {
 		case "gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides":
@@ -68,6 +69,10 @@ func Definition(id string) connector.Form {
 			f.Symbol = "number"
 			f.Name, f.Description, f.Authorization = "Slack", "Pip can list conversations, read channels and threads, and check profiles and reactions. Sending always requires approval.", "oauth"
 			f.Fields = append(f.Fields, connector.Field{Key: "events", Type: "toggle", Label: "Receive DMs, mentions, thread replies and reactions", Hint: "Enables background reads for this account. Pip will assess incoming messages and reactions. You can change access in Permissions."})
+		case "t3code":
+			f.Symbol = "terminal"
+			f.Name, f.Description, f.Authorization = "T3 Code", "Pip follows the coding threads in the projects you pick and tells you when an agent needs you. It can read, never answer, approve or start anything.", "oauth"
+			f.Fields = append(f.Fields, connector.Field{Key: "url", Type: "url", Label: "T3 Code address", Required: true, Placeholder: "https://your-computer.example/mcp", Hint: "In T3 Code, open Settings, Sharing & access and copy the MCP URL. Turn on T3 Connect if Waddleby runs on another computer. On the next page, choose Read only."})
 		case "notion":
 			f.Symbol = "book.closed"
 			f.Name, f.Description, f.Authorization = "Notion", "Official Notion MCP server · Sign in to one workspace at a time", "oauth"
@@ -210,7 +215,7 @@ func Bind(service string, form connector.Form, values Values, remove bool, previ
 			}
 			if field.Type == "url" && s != "" {
 				u, err := url.Parse(s)
-				if err != nil || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && (u.Scheme != "http" || values["allowHTTP"] != true) {
+				if err != nil || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && (u.Scheme != "http" || values["allowHTTP"] != true && (service != "t3code" || t3code.Origin(s) == "")) {
 					return e, ErrInvalid
 				}
 			}

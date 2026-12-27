@@ -152,13 +152,13 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		}
 		c.deviceRoute(w, r)
 	})))
-	for _, pattern := range []string{"POST /v1/settings/people", "POST /v1/settings/home", "/v1/settings/discord/login", "/v1/settings/gateway", "GET /v1/settings/map"} {
+	for _, pattern := range []string{"POST /v1/settings/people", "POST /v1/settings/home", "POST /v1/settings/coding", "/v1/settings/discord/login", "/v1/settings/gateway", "GET /v1/settings/map"} {
 		mux.Handle(pattern, secure(http.HandlerFunc(c.accountRoute)))
 	}
 	for _, pattern := range []string{"POST /v1/settings/review", "POST /v1/settings/meet"} {
 		mux.Handle(pattern, secure(http.HandlerFunc(c.deviceRoute)))
 	}
-	for _, pattern := range []string{"POST /v1/hooks/{id}/{key}", "GET /oauth/slack/callback", "GET /oauth/notion/callback", "GET /oauth/google/callback"} {
+	for _, pattern := range []string{"POST /v1/hooks/{id}/{key}", "GET /oauth/slack/callback", "GET /oauth/notion/callback", "GET /oauth/t3code/callback", "GET /oauth/google/callback"} {
 		mux.Handle(pattern, secure(http.HandlerFunc(c.forward)))
 	}
 }

@@ -53,7 +53,7 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). Read `docker compose logs chat` pr
 ## Before connecting accounts
 
 - **Inference** uses your configured provider. Selected conversation and connector context can leave the server. See [model routing](deploy/agents.md) and [ChatGPT plan authorization](deploy/plan.md).
-- **Connectors** have per-account permissions. Review [Google Workspace](deploy/web.md#google-oauth), [Slack](deploy/slack.md) and [Discord account risks](connector/discord/README.md) before enabling them.
+- **Connectors** have per-account permissions. Review [Google Workspace](deploy/web.md#google-oauth), [Slack](deploy/slack.md), [T3 Code](deploy/t3code.md) and [Discord account risks](connector/discord/README.md) before enabling them.
 - **Recovery** requires PostgreSQL and the matching content archive. [Back up both](deploy/content.md) and protect configuration, credentials and pairing data separately. See [upgrades](deploy/README.md) and [private metrics](deploy/metrics.md).
 - **Client developers** can use the [v1 API contract](contracts/client/v1/README.md) and its HTTP and WebSocket fixtures.
 

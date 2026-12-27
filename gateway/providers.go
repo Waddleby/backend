@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/oauth2"
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/connector/t3code"
 	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 )
@@ -55,7 +56,7 @@ func (c *Service) targets() ([]target, error) {
 	for _, s := range c.Servers {
 		out = append(out, target{ID: "host_" + s.Name, Name: s.Name, Service: "host", URL: s.URL, Token: c.Tokens[s.Name], Allowed: s.Tools})
 	}
-	providers := []string{"gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", "mcp"}
+	providers := []string{"gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", t3code.ID, "mcp"}
 	for id := range daily.Adapters {
 		providers = append(providers, id)
 	}
@@ -94,6 +95,8 @@ func (c *Service) targets() ([]target, error) {
 				add(provider, endpoint, nil)
 			case "homeassistant":
 				add(provider, "", nil)
+			case t3code.ID:
+				out = append(out, codingTarget(e))
 			case "slack":
 				if c.slack != nil && e.Credentials["client"] == c.slack.client.ClientID {
 					add("slack", "", nil)
@@ -155,6 +158,8 @@ func (t target) read(tool mcpclient.Tool) bool {
 		}
 	case "homeassistant":
 		return tool.Name == agenttools.HomeHistory
+	case t3code.ID:
+		return tool.Name == agenttools.CodingList || tool.Name == agenttools.CodingRead
 	case "host", "mcp":
 		return tool.Read
 	}

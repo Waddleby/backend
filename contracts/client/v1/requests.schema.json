@@ -24,6 +24,16 @@
       "decisions":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","required":["id","action"],"additionalProperties":false,"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["approve","deny"]},"text":{"type":"string","minLength":1,"maxLength":8192}},"if":{"required":["text"]},"then":{"properties":{"action":{"const":"approve"}}}}}
     }},
     "SingleReview":{"type":"object","additionalProperties":false,"required":["id","action"],"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["inspect","approve","deny"]}}},
+    "CodingEdit": {
+      "type":"object","additionalProperties":false,"required":["action","id"],
+      "properties":{
+        "action":{"enum":["list","save"]},
+        "id":{"type":"string","minLength":1},
+        "rev":{"type":"string"},
+        "projects":{"type":"array","maxItems":200,"uniqueItems":true,"items":{"type":"string","minLength":1}}
+      },
+      "allOf":[{"if":{"properties":{"action":{"const":"save"}}},"then":{"required":["rev","projects"]}}]
+    },
     "HomeEdit": {
       "type":"object","additionalProperties":false,"required":["action","id"],
       "properties":{
