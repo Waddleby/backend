@@ -59,9 +59,9 @@ var repoRef = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*$`
 var repoName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 var githubSubject = regexp.MustCompile(`^https://api\.github\.com/repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?:(?:pulls|issues)/([1-9][0-9]*)$)?`)
 var linearURL = regexp.MustCompile(`https://linear\.app/([a-zA-Z0-9_-]+)/issue/([A-Z][A-Z0-9]*-[1-9][0-9]*)\b`)
-var slackThread = regexp.MustCompile(`^Slack ([A-Z0-9]+) · [^·\n]*?(?:reply to ([0-9.]+) )?from [UW][A-Z0-9]+ at ([0-9.]+) · `)
+var slackThread = regexp.MustCompile(`^Slack ([A-Z0-9]+) · [^·\n]*?(?:reply to ([0-9.]+) )?from [UWB][A-Z0-9]+ at ([0-9.]+) · `)
 var discordMessage = regexp.MustCompile(`^Discord (?:message|edit) · message ([0-9]+) · from `)
-var slackAuthor = regexp.MustCompile(`^Slack [A-Z0-9]+ · [^·\n]+ from ([UW][A-Z0-9]+) at [0-9.]+ · `)
+var slackAuthor = regexp.MustCompile(`^Slack [A-Z0-9]+ · [^·\n]+ from ([UWB][A-Z0-9]+) at [0-9.]+ · `)
 var discordAuthor = regexp.MustCompile(`^Discord [^·\n]+ · message [0-9]+ · from ([0-9]+)(?:\n| · )`)
 
 func issueRef(s string) string {

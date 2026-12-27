@@ -26,6 +26,7 @@ func TestEventSource(t *testing.T) {
 	}
 	for raw, want := range map[string]string{
 		"Slack C7 · mention from U7 at 1234567890.123456 · Mia Keller in #venue: @you can you confirm?":    "Mia Keller in #venue: you can you confirm?",
+		"Slack C7 · mention from B7 at 1234567890.123456 · @you the booking page is down":                  "you the booking page is down",
 		"Slack C7 · reaction_added by U7 :eyes: on message 1234567890.123456 by U1 · Mia Keller in #venue": "Reaction :eyes: added · Mia Keller in #venue",
 		"events@example.org · Final quote": "events@example.org · Final quote",
 	} {

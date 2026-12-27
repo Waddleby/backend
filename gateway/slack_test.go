@@ -423,6 +423,9 @@ func checkSlackAudience(t *testing.T, f *slackStore, frame string, deliver func(
 		{"followed", message("C7", "channel", `,"thread_ts":"1234567800.000002"`, "Booked"), "thread", ": Booked", link},
 		{"own thread", message("C7", "channel", `,"thread_ts":"1234567800.000001","parent_user_id":"U1"`, "Booked"), "direct", ": Booked", link},
 		{"unknown", message("C7", "channel", `,"thread_ts":"1234567800.000003"`, "Booked"), "", ": Booked", link},
+		{"forwarded", message("C7", "channel", `,"attachments":[{"is_share":true,"author_name":"Status bot","text":"<@U1> <@U8> the booking page is down"}]`, "<@U1> can you look?"), "direct", "Mia Keller in #venue: @you can you look? | Forwarded message from Status bot: @you @Jonas x(https://bad.example) the booking page is down", link},
+		{"only forwarded", message("D7", "im", `,"attachments":[{"is_share":true,"fallback":"The hall is booked"}]`, ""), "direct", "Mia Keller: Forwarded message: The hall is booked", link},
+		{"alert", message("C7", "channel", `,"bot_id":"B1","thread_ts":"1234567800.000001"`, "<@U1> the booking page is down"), "direct", "Mia Keller in #venue: @you the booking page is down", link},
 		{"team", message("C7", "channel", `,"thread_ts":"1234567800.000001"`, "<!subteam^S1|@crew> booked"), "", "@crew booked", link},
 	} {
 		deliver(tc.raw)
@@ -431,8 +434,24 @@ func checkSlackAudience(t *testing.T, f *slackStore, frame string, deliver func(
 			t.Errorf("%s: %q %+v", tc.name, got, origin)
 		}
 	}
-	// Writing in a thread makes later replies relevant.
 	count := len(f.got)
+	for name, raw := range map[string]string{
+		"bot chatter":         message("C7", "channel", `,"bot_id":"B1"`, "<@U8> the booking page is down"),
+		"bot message":         message("D7", "im", `,"bot_id":"B1"`, "Weekly digest"),
+		"named in a forward":  message("C7", "channel", `,"attachments":[{"is_share":true,"text":"<@U1> look"}]`, "Interesting"),
+		"named by a bot card": message("C7", "channel", `,"bot_id":"B1","attachments":[{"text":"<@U1> look"}]`, "Build 7"),
+	} {
+		if deliver(raw); len(f.got) != count {
+			t.Fatal("stored", name)
+		}
+	}
+	// An older integration has no user, only its own ID.
+	deliver(strings.Replace(message("C7", "channel", `,"subtype":"bot_message","bot_id":"B1","attachments":[{"text":"card"}]`, "<@U1> paused"), `"user":"U7",`, "", 1))
+	if len(f.got) != count+1 || !strings.Contains(f.got[count], "mention from B1 at 1234567890.123456 · @you paused C7") {
+		t.Fatal("missed an integration", f.got[count:])
+	}
+	// Writing in a thread makes later replies relevant.
+	count = len(f.got)
 	deliver(strings.Replace(message("C7", "channel", `,"thread_ts":"1234567800.000001"`, "I can help"), `"user":"U7"`, `"user":"U1"`, 1))
 	if len(f.got) != count {
 		t.Fatal("stored the owner's own message")

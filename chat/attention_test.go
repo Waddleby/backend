@@ -221,6 +221,8 @@ func checkAttention(f workspaceFixture) {
 	}
 	v.assertState(routine, "delivered", "")
 	changeDay("vacation")
+	outage := emit(decision{Area: "work", Important: true, Decision: "notify", Summary: "The booking page needs your rollback"})
+	v.assertState(outage, "delivered", "timely")
 	urgent := emit(decision{Area: "work", Decision: "urgent", Urgency: "irreversible_loss", Summary: "Last copy will be deleted"})
 	v.assertState(urgent, "delivered", "irreversible_loss")
 	changeDay("auto")
