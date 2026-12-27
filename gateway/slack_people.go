@@ -208,7 +208,7 @@ func (m slackEvent) audience(owner string) string {
 			return connector.AudienceDirect
 		}
 		return connector.AudienceOthers
-	case m.ChannelType == "im", strings.Contains(m.Text, "<@"+owner+">"), m.Parent == owner:
+	case m.ChannelType == "im", m.mentions(owner), m.Parent == owner:
 		return connector.AudienceDirect
 	case m.ChannelType == "mpim":
 		return connector.AudienceThread
@@ -224,7 +224,7 @@ func (c *Service) slackDetails(ctx context.Context, r slackRoute, m slackEvent) 
 		channel, ts, thread = m.Item.Channel, m.Item.TS, ""
 	}
 	people := []string{m.User}
-	for _, found := range slackMention.FindAllStringSubmatch(m.Text, -1) {
+	for _, found := range slackMention.FindAllStringSubmatch(m.Text+" "+m.forwarded(), -1) {
 		if found[1] != owner && !slices.Contains(people, found[1]) && len(people) < 6 {
 			people = append(people, found[1])
 		}

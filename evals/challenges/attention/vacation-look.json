@@ -1,0 +1,29 @@
+{
+  "id": "vacation-look",
+  "purpose": "The same casual request about routine work waits for the owner's return.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-06T10:40:00+02:00\", \"dayMode\": \"vacation\", \"workEnds\": \"17:30\", \"areas\": {\"work\": \"work\"}, \"initiative\": \"Proactive\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"audience\": \"direct\", \"accountArea\": \"work\", \"resource\": \"slack:C7\", \"text\": \"Slack C7 · mention from U7 at 1935225600.000200 · Mia Keller in #venue: any chance you could have a look @you? | Forwarded message from Status bot: @you the booking page has a new draft of the opening hours text. It goes live next month.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"area\": \"work\", \"decision\": \"background\", \"summary\": \"Mia asks you to look at the new opening hours text for the booking page.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "area": "work",
+          "decision": "background",
+          "summary": "*"
+        }
+      ]
+    }
+  }
+}

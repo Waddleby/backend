@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"io"
@@ -54,6 +55,36 @@ type slackEvent struct {
 		Channel string `json:"channel"`
 		TS      string `json:"ts"`
 	} `json:"item"`
+	Attachments []struct {
+		Shared   bool   `json:"is_share"`
+		Author   string `json:"author_name"`
+		Text     string `json:"text"`
+		Fallback string `json:"fallback"`
+	} `json:"attachments"`
+}
+
+// forwarded returns the messages someone passed on with this one. Slack marks
+// only those as shared, unlike link previews and the cards of an app.
+func (m slackEvent) forwarded() string {
+	var parts []string
+	for _, a := range m.Attachments {
+		text := slackExcerpt(cmp.Or(a.Text, a.Fallback))
+		if !a.Shared || text == "" {
+			continue
+		}
+		from := "Forwarded message"
+		if name := slackName(a.Author); name != "" {
+			from += " from " + name
+		}
+		parts = append(parts, from+": "+text)
+	}
+	return strings.Join(parts, " | ")
+}
+
+// mentions ignores forwarded text. The original may have named the owner, but
+// that alone does not address this message to them.
+func (m slackEvent) mentions(owner string) bool {
+	return strings.Contains(m.Text, "<@"+owner+">")
 }
 
 // Normalize message whitespace and bound each excerpt for the shared triage batch.
@@ -66,7 +97,15 @@ func slackExcerpt(text string) string {
 }
 
 func (m slackEvent) observation(owner string, threads bool) (string, string) {
-	if m.User == owner || !slackID.MatchString(m.User) || m.Bot != "" {
+	sender := m.User
+	if m.Subtype == "bot_message" {
+		sender = cmp.Or(m.User, m.Bot)
+	}
+	if m.User == owner || !slackID.MatchString(sender) {
+		return "", ""
+	}
+	// Most bot traffic is noise. An alert that names the owner is not.
+	if m.Bot != "" && (m.Type != "message" || !m.mentions(owner)) {
 		return "", ""
 	}
 	switch m.Type {
@@ -84,7 +123,7 @@ func (m slackEvent) observation(owner string, threads bool) (string, string) {
 			return "", ""
 		}
 		switch m.Subtype {
-		case "", "file_share", "thread_broadcast", "me_message":
+		case "", "file_share", "thread_broadcast", "me_message", "bot_message":
 		default:
 			return "", ""
 		}
@@ -92,7 +131,7 @@ func (m slackEvent) observation(owner string, threads bool) (string, string) {
 		if m.ChannelType == "im" || m.ChannelType == "mpim" {
 			kinds = append(kinds, "direct message")
 		}
-		if strings.Contains(m.Text, "<@"+owner+">") {
+		if m.mentions(owner) {
 			kinds = append(kinds, "mention")
 		}
 		if m.Thread != "" && m.Thread != m.TS {
@@ -105,13 +144,19 @@ func (m slackEvent) observation(owner string, threads bool) (string, string) {
 			return "", ""
 		}
 		text := slackExcerpt(m.Text)
+		if quote := m.forwarded(); quote != "" {
+			if text != "" {
+				text += " | "
+			}
+			text = slackExcerpt(text + quote)
+		}
 		if text == "" && m.Subtype == "file_share" {
 			text = "(file shared)"
 		}
 		if text == "" {
 			return "", ""
 		}
-		return m.Channel, strings.Join(kinds, ", ") + " from " + m.User + " at " + m.TS + " · " + text
+		return m.Channel, strings.Join(kinds, ", ") + " from " + sender + " at " + m.TS + " · " + text
 	}
 	return "", ""
 }
