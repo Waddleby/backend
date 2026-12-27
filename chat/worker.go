@@ -25,6 +25,7 @@ type Job struct {
 	knowledgeSnapshot            []string
 	matterSnapshot               []string
 	voiceRequest                 bool
+	call                         string // The conversation of a spoken request, instead of its topic.
 	accounts                     map[string]turn.ToolAccount
 	setupRole                    string
 	setupNotes                   []string
@@ -78,6 +79,7 @@ type Job struct {
 	meetingWork                  []pendingPromise
 	owner                        string
 	research, noResearch         bool
+	called                       bool // Research that a caller asked for.
 	retried                      bool
 	admissionExpired             bool
 	interactive                  bool
@@ -155,11 +157,11 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
                 (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,''),
             e.busy_delay>0 AND e.run_started IS NOT NULL AND e.run_started<=now()-interval '15 minutes'`+
 			turnSource+` JOIN topics t ON t.id=m.topic_id
-            WHERE e.state IN ('queued','running') AND (NOT $1 OR NOT e.voice_request) AND `+eligibleTurn+` AND (e.setup_role IS NULL OR NOT `+setupPending+`)
+            WHERE e.state IN ('queued','running') AND (NOT $1 OR NOT e.voice_request OR e.conversation<>m.topic_id) AND `+eligibleTurn+` AND (e.setup_role IS NULL OR NOT `+setupPending+`)
             AND (t.is_chat OR t.in_workspace)
             AND ((e.state='running' AND coalesce(e.renewed_at,e.claimed_at) < now()-interval '3 minutes') OR
                 (e.state='queued' AND (e.admit_after IS NULL OR e.admit_after<=now())
-                  AND NOT EXISTS (SELECT FROM chat_entries busy WHERE busy.conversation=m.topic_id AND busy.state='running'
+                  AND NOT EXISTS (SELECT FROM chat_entries busy WHERE busy.conversation=e.conversation AND busy.state='running'
                     AND NOT busy.independent_research)
                   AND NOT EXISTS (
                     SELECT FROM chat_entries earlier
@@ -222,9 +224,9 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 // Claims and recovery must reconstruct the same owner and continuation scope.
 // A voice request uses a background slot but remains an interactive owner turn.
 func (j *Job) loadConversation(ctx context.Context, tx pgx.Tx) error {
-	err := tx.QueryRow(ctx, `SELECT e.voice_request,coalesce(r.origin::text,''),coalesce(r.depth,0)
- FROM chat_entries e LEFT JOIN review_returns r ON r.message_id=e.message_id
- WHERE e.message_id=$1`, j.id).Scan(&j.voiceRequest, &j.resume, &j.returnDepth)
+	err := tx.QueryRow(ctx, `SELECT e.voice_request,CASE WHEN e.conversation<>m.topic_id THEN e.conversation::text ELSE '' END,coalesce(r.origin::text,''),coalesce(r.depth,0)
+ FROM chat_entries e JOIN messages m ON m.id=e.message_id LEFT JOIN review_returns r ON r.message_id=e.message_id
+ WHERE e.message_id=$1`, j.id).Scan(&j.voiceRequest, &j.call, &j.resume, &j.returnDepth)
 	if err != nil {
 		return err
 	}
@@ -235,7 +237,8 @@ func (j *Job) loadConversation(ctx context.Context, tx pgx.Tx) error {
 
 // Select complete, explicitly model-enabled exchanges in owner submission order.
 // Never send legacy unsent messages, failed turns, other topics or call transcripts.
-func prior(ctx context.Context, tx pgx.Tx, topic string, seq int64, text string, workspace string) ([]line, error) {
+// A call reads the conversation it started in. That one only gets the recap.
+func prior(ctx context.Context, tx pgx.Tx, topic, call string, seq int64, text string, workspace string) ([]line, error) {
 	if currentOnly(text) {
 		return []line{{Author: "owner", Body: text}}, nil
 	}
@@ -255,9 +258,10 @@ func prior(ctx context.Context, tx pgx.Tx, topic string, seq int64, text string,
         AND (cb.message_id IS NULL OR EXISTS(SELECT FROM chat_entries se JOIN messages sm ON sm.id=se.message_id
             WHERE se.steered_into=m.id AND sm.author='owner' AND sm.erased_at IS NULL AND se.seq>$3 AND se.seq<$1))
         AND NOT e.memory_command AND NOT e.private_input AND m.topic_id=$2 AND `+eligibleTurn+`
+        AND (e.conversation::text=$4 OR NOT `+hiddenInCall("coalesce(response.seq,r.response_seq,e.seq)")+`)
         AND ((e.state='completed' AND response.message_id IS NOT NULL)
             OR (e.state IS NULL AND r.state='declined' AND r.task_id IS NULL))
-        ORDER BY coalesce(r.response_seq,e.seq) DESC LIMIT 15`, seq, topic, floor)
+        ORDER BY coalesce(r.response_seq,e.seq) DESC LIMIT 15`, seq, topic, floor, call)
 	if err != nil {
 		return nil, err
 	}

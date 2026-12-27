@@ -85,6 +85,8 @@
   {"name":"spoken delegation","schema":"requests.Send","valid":true,"value":{"commandId":"00330000-0000-4000-8000-000000000011","body":"Compare the options","voiceRequest":true}},
   {"name":"spoken in a call","schema":"requests.Send","valid":true,"value":{"commandId":"00330000-0000-4000-8000-000000000011","body":"Compare the options","voiceRequest":true,"callId":"00330000-0000-4000-8000-000000000012"}},
   {"name":"typed in a call","schema":"requests.Send","valid":false,"value":{"commandId":"00330000-0000-4000-8000-000000000011","body":"Compare the options","callId":"00330000-0000-4000-8000-000000000012"}},
+  {"name":"server takes part in the call","schema":"responses.VoiceAnswer","valid":true,"value":{"sdp":"v=0","managed":true}},
+  {"name":"voice offer for a managed call","schema":"requests.VoiceOffer","valid":true,"value":{"chatId":"00000001-1111-4111-8111-000000000001","callId":"00000002-1111-4111-8111-000000000002","voice":"cedar","pace":"normal","sdp":"v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"}},
   {"name":"greet after playout","schema":"responses.VoiceAnswer","valid":true,"value":{"sdp":"v=0","greeting":"Greet the caller."}},
   {"name":"wait for caller","schema":"responses.VoiceAnswer","valid":true,"value":{"sdp":"v=0"}},
   {"name":"browser sign-in profile","schema":"responses.AppCatalog","valid":true,"value":{"settings":true,"items":[],"setups":[{"authorization":"oauth","service":"slack","title":"Slack","symbol":"number","description":"Sign in using the browser","warning":"","profiles":[]}]}},

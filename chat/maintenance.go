@@ -75,6 +75,9 @@ func (s *Store) maintain(ctx context.Context) {
 	if err := s.expireSide(ctx); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("side", err)
 	}
+	if err := s.expireCalls(ctx); err != nil && ctx.Err() == nil {
+		s.Metrics.Warn("expiry", err)
+	}
 	if err := s.expireCodes(ctx); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("codes", err)
 	}

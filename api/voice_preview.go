@@ -80,7 +80,7 @@ func (s *Server) previewVoice(w http.ResponseWriter, r *http.Request) {
 	data.Options = request.Options
 	ctx, cancel := context.WithTimeout(r.Context(), 14*time.Second)
 	defer cancel()
-	clip, err := v.sample(ctx, "wss://api.openai.com/v1/live/sessions", data, request.Traits)
+	clip, err := v.sample(ctx, "wss://"+liveSessions, data, request.Traits)
 	if err != nil {
 		problem(w, 502, "voice_preview_failed")
 		return

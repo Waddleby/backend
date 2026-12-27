@@ -245,7 +245,7 @@ func (s *Store) restore(ctx context.Context, tx pgx.Tx, o orphan) (*Job, error) 
 		return nil, err
 	}
 	if len(v.Initial) > 0 {
-		rows, err := tx.Query(ctx, inputQuery+" LIMIT 32", j.topic, j.seq, j.seq, j.id)
+		rows, err := tx.Query(ctx, inputQuery+" LIMIT 32", j.lane(), j.seq, j.seq, j.id)
 		if err != nil {
 			return nil, err
 		}

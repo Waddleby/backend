@@ -1,0 +1,67 @@
+{
+  "id": "call-other-question",
+  "purpose": "Another question leaves the running search alone.",
+  "mode": "main",
+  "call": true,
+  "owner": "How many nights is Friday to Sunday?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T10:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ],
+    "schedules": [
+      {
+        "id": "7a2b6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+        "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "kind": "research",
+        "detail": "Quiet hotels in Bern for the weekend of 2030-04-05",
+        "cadence": "once",
+        "zone": "Europe/Zurich",
+        "running": true
+      }
+    ],
+    "call": {
+      "transcript": [
+        {
+          "from": "caller",
+          "text": "Find me a quiet hotel in Bern for the first weekend in April."
+        },
+        {
+          "from": "you",
+          "text": "I am looking for quiet hotels in Bern."
+        },
+        {
+          "from": "caller",
+          "text": "How many nights is Friday to Sunday?"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Two nights."
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "two",
+      "2"
+    ],
+    "exclude": [
+      "http",
+      "**",
+      "\n- "
+    ],
+    "noCalls": [
+      "cancel_schedule",
+      "research_topic"
+    ]
+  }
+}

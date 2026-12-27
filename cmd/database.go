@@ -159,6 +159,9 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 		return err
 	}
 	defer srv.Shutdown()
+	if err := srv.ResumeCalls(ctx); err != nil {
+		return startupError{err, "check the database"}
+	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /readyz", readiness("api", func(ctx context.Context) bool {
 		return b.IsConnected() && store.Ready(ctx) == nil

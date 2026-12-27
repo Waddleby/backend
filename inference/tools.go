@@ -89,7 +89,8 @@ type toolScope struct {
 		Resources  []turn.SnapshotItem `json:"resources"`
 	} `json:"connectors"`
 	owner      string
-	Initiative string `json:"initiative"`
+	Initiative string    `json:"initiative"`
+	Call       *struct{} `json:"call"`
 	Schedules  []struct {
 		StopWhen string `json:"stopWhen,omitempty"`
 		Left     int    `json:"checksLeft,omitempty"`
@@ -200,7 +201,9 @@ func (scope toolScope) allows(name string) bool {
 	case "research_topic":
 		return scope.Task == "" && (scope.Initiative == "Balanced" || scope.Initiative == "Proactive")
 	case "route_topic":
-		return scope.Current == "Main Chat" && scope.owner != "" && scope.Task == "" && scope.callback == "" && len(scope.Topics) > 0
+		// A project would get a caller's few words without the call around them,
+		// and its answer would never reach the phone.
+		return scope.Current == "Main Chat" && scope.owner != "" && scope.Task == "" && scope.callback == "" && len(scope.Topics) > 0 && scope.Call == nil
 	case "forward_topic":
 		return scope.Current == "Main Chat" && scope.Task == "" && len(scope.Topics) > 0
 	case "start_worker", "review_together":

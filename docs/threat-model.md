@@ -7,7 +7,7 @@ Treat messages, provider responses, files and model-generated proposals as untru
 | Boundary | What to protect | Where to check |
 | --- | --- | --- |
 | Browser and paired clients | Bootstrap password, sessions, device credentials and drafts | [Enrollment and device access](../console/access_test.go) |
-| API | Owner and device authentication, optional push and voice credentials, authenticated approval decisions | [Web settings](../deploy/web.md) |
+| API | Owner and device authentication, optional push and voice credentials, authenticated approval decisions, transcripts of running calls. Copies of the call audio arrive with them and are dropped unread | [Web settings](../deploy/web.md) |
 | MCP gateway | Account grants, connector credentials, provider sessions and external writes | [Connector permissions](../deploy/connectors.md) and [consent tests](../gateway/gateway_test.go) |
 | Worker | Conversation history, pending work, database transactions and content references | [Scheduling](../deploy/chat.md#scheduling) and [delivery](../deploy/findings.md) |
 | Agent | Model credentials and the context sent for each job | [Role selection](../deploy/agents.md#role-selection) and [service mounts](../compose.yaml) |

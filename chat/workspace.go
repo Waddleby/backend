@@ -297,6 +297,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			At      time.Time `json:"endedAt"`
 			Summary string    `json:"summary"`
 		} `json:"recentCalls,omitempty"`
+		Call    *callContext    `json:"call,omitempty"`
 		Arrived []arrivedUpdate `json:"untrustedUpdates,omitempty"`
 		Earlier []earlierPoint  `json:"earlier,omitempty"`
 		Reports []string        `json:"untrustedProjectReports,omitempty"`
@@ -377,6 +378,9 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		if err := tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('id',id,'name',title,'helpful',rating='helpful') ORDER BY id) FROM personal_skills WHERE topic_id=$1 AND state='enabled'`, j.topic).Scan(&view.Skills); err != nil {
 			return "", err
 		}
+	}
+	if view.Call, err = j.spoken(ctx, tx); err != nil {
+		return "", err
 	}
 	if !j.main && j.task == "" && j.file == nil && j.callback == "" && !currentOnly(j.owner) {
 		view.Feedback, err = recentResearch(ctx, tx, j.topic)
@@ -880,7 +884,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			if j.main || !j.interactive || j.scheduled || j.task != "" || j.callback != "" || j.file != nil || currentOnly(j.owner) || !strings.Contains(j.owner, p.Detail) {
 				return false, ErrWorkInvalid
 			}
-			if _, err := tx.Exec(ctx, `UPDATE chat_entries SET dream_hint=true WHERE message_id=$1 AND conversation=$2 AND NOT private_input AND NOT memory_command AND (SELECT learn AND NOT paused AND initiative<>'Quiet' FROM attention_settings CROSS JOIN chat_automation)`, j.id, j.topic); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE chat_entries SET dream_hint=true WHERE message_id=$1 AND conversation=$2 AND NOT private_input AND NOT memory_command AND (SELECT learn AND NOT paused AND initiative<>'Quiet' FROM attention_settings CROSS JOIN chat_automation)`, j.id, j.lane()); err != nil {
 				return false, err
 			}
 			continue

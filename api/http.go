@@ -28,6 +28,8 @@ type Server struct {
 	Device     func(string) <-chan struct{}
 	voiceKey   func() string
 	voices     voiceVault
+	calls      sync.WaitGroup
+	attachURL  string // Only tests replace the provider.
 	store      *chat.Store
 	sockets    sync.RWMutex
 	closing    chan struct{}

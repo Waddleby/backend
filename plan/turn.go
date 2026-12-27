@@ -74,6 +74,10 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 	if pref.Effort != "" && pref.Effort != "default" {
 		p["reasoning"] = obj{"effort": pref.Effort}
 	}
+	// Priority uses the plan up faster, so only a call asks for it.
+	if r.Call {
+		p["service_tier"] = pref.Speed
+	}
 	if r.Research {
 		if len(tools) != 0 {
 			return nil, nil, errors.New("invalid research tool scope")

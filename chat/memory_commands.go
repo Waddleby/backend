@@ -133,7 +133,7 @@ func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, c
 	}
 	// The first change seals the boundary even if another edit follows it.
 	_, err := tx.Exec(ctx, `UPDATE chat_entries SET steer_until=$2
-        WHERE (conversation=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat))
+        WHERE (EXISTS(SELECT FROM messages WHERE id=message_id AND topic_id=$1) OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat))
         AND state IN ('queued','running') AND steer_until IS NULL`, book, head)
 	return err
 }

@@ -15,6 +15,7 @@ func (s *Server) Shutdown() {
 	close(s.closing)
 	s.sockets.Lock()
 	defer s.sockets.Unlock()
+	s.calls.Wait()
 }
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {

@@ -64,7 +64,7 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
             WHERE a.id=$1 AND a.job_id=$2 AND a.lease_at=$3 AND a.outcome='pending'
               AND a.disposition='' AND e.state='running' AND e.claimed_at=a.lease_at
               AND e.conversation=$4 AND NOT e.private_input AND NOT e.memory_command
-            FOR SHARE OF a,e)`, attempt, j.id, j.lease, j.topic).Scan(&active); err != nil {
+            FOR SHARE OF a,e)`, attempt, j.id, j.lease, j.lane()).Scan(&active); err != nil {
 			return err
 		}
 		if !active {

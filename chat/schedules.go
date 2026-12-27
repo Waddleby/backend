@@ -280,6 +280,9 @@ func (j *Job) applySchedule(ctx context.Context, tx pgx.Tx, p agenttools.Proposa
 		p.At = "15s"
 	}
 	due, ok := agenttools.ScheduleTime(p.At, now)
+	if p.Tool == "research_topic" && j.call != "" {
+		due = now // The caller waits.
+	}
 	if !ok || due.Before(now.Add(-2*time.Minute)) {
 		return "", ErrWorkInvalid
 	}
