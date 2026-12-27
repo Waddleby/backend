@@ -1486,7 +1486,8 @@
         "currency":{"type":"string","pattern":"^[A-Z]{3}$"},"price":{"type":"string","description":"Decimal price of the item alone."},
         "delivery":{"type":"string","description":"Decimal delivery cost, 0 when free. Missing means unknown, never free."},
         "total":{"type":"string","description":"Price and delivery. Only present if both are known."},
-        "cheapest":{"type":"boolean","description":"Only set if every offer has a total."}}}}}},
+        "cheapest":{"type":"boolean","description":"Only set if every offer has a total."},
+        "pick":{"type":"boolean","description":"The one the assistant recommends in its reply. At most one."}}}}}},
     "WebPictures": {"type":"object","required":["items"],"description":"Pictures from the web. The server keeps a copy, so a client never contacts the website to show one.","properties":{
       "items":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["file","link"],"properties":{"file":{"$ref":"#/$defs/ChatFile"},"caption":{"type":"string","maxLength":160},"link":{"type":"string","format":"uri","pattern":"^https://"}}}}}},
     "BrowserWork": {"type":"object","required":["id","state","step","updated"],"description":"What the assistant is doing in its own browser. An action that needs the owner is a separate request with its exact content.","properties":{
