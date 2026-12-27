@@ -72,7 +72,7 @@ func (s *session) readGuide(name string) string {
 	return body
 }
 
-// Call is a synthetic app-server request. A replay uses the real tool
+// Call is one tool request. A replay uses the real tool
 // handlers and the same scoped catalog as a live turn, without a model.
 type Call struct {
 	Tool string         `json:"tool"`
@@ -88,17 +88,17 @@ func Replay(ctx context.Context, r turn.Request, skills Skills, trace *Trace, ca
 	if _, err = s.threadParams(text); err != nil {
 		return turn.Answer{}, err
 	}
-	s.out, s.threadID, s.turnID, s.confirmed = io.Discard, "fixture", "turn", true
+	s.out = io.Discard
 	for i, c := range calls {
 		if !slices.Contains(trace.Offered, c.Tool) {
 			return turn.Answer{}, fmt.Errorf("tool %q was not offered", c.Tool)
 		}
 		id := strconv.Itoa(i + 1)
-		data, err := json.Marshal(object{"threadId": s.threadID, "turnId": s.turnID, "callId": id, "namespace": "waddleby", "tool": c.Tool, "arguments": c.Args})
+		data, err := json.Marshal(object{"callId": id, "tool": c.Tool, "arguments": c.Args})
 		if err != nil {
 			return turn.Answer{}, err
 		}
-		if err := s.propose(frame{ID: jsontext.Value(id), Method: "item/tool/call", Params: data}, false); err != nil {
+		if err := s.propose(frame{ID: jsontext.Value(id), Params: data}); err != nil {
 			return turn.Answer{}, err
 		}
 	}

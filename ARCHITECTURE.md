@@ -1,5 +1,7 @@
 # Proactive assistant — architecture v3
 
+> The Codex app-server described below was replaced in December 2026. The agent now calls the Responses API with the owner’s ChatGPT plan. See [plan setup](deploy/plan.md).
+>
 > This document describes the broader target design. For the implemented services, see the [runtime layout](README.md#backend-layout), [agent roles and wake behavior](deploy/agents.md), [memory contract](docs/memory.md) and [deployment guide](deploy/README.md).
 
 11 December 2026 · Single user, self-hosted (one box or one Kubernetes namespace) · **v1 ships OpenAI-only on the Codex app-server** · SwiftUI apps for iPhone and Mac

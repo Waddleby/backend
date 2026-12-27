@@ -225,6 +225,9 @@ services:
       WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
       WADDLEBY_RESEARCH_PARALLEL: ${WADDLEBY_RESEARCH_PARALLEL:-3}
       WADDLEBY_SKILLS_DIR: /opt/waddleby/skills
+      WADDLEBY_PLAN_DIR: /var/lib/waddleby/plan
+      # Scheduled work, connected events and research use the same ChatGPT plan.
+      WADDLEBY_PLAN_BACKGROUND: ${WADDLEBY_PLAN_BACKGROUND:-true}
       WADDLEBY_MODELS_PIP_MODEL: ${WADDLEBY_MODELS_PIP_MODEL:-}
       WADDLEBY_MODELS_PIP_EFFORT: ${WADDLEBY_MODELS_PIP_EFFORT:-}
       WADDLEBY_MODELS_PIP_SPEED: ${WADDLEBY_MODELS_PIP_SPEED:-}
@@ -248,7 +251,7 @@ services:
       WADDLEBY_MODELS_LARK_SPEED: ${WADDLEBY_MODELS_LARK_SPEED:-}
     secrets: [bus_agent]
     volumes:
-      - codex_home:/home/waddleby/.codex
+      - plan_home:/var/lib/waddleby/plan
       - ./skills:/opt/waddleby/skills:ro
     user: "10001:10001"
     init: true
@@ -297,7 +300,7 @@ volumes:
   web_access: {}
   web_mcp: {}
   jetstream: {}
-  codex_home: {}
+  plan_home: {}
   pgdata: {}
   content: {}
 secrets:

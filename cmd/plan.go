@@ -20,14 +20,3 @@ func planCmd() *cobra.Command {
 	c.Flags().StringVar(&dir, "plan-dir", "", "Private registration directory on this host")
 	return c
 }
-
-func (cfg agentConfig) provider() (*plan.Provider, error) {
-	switch cfg.Provider {
-	case "", "codex":
-		return nil, nil
-	case "plan":
-		return plan.New(cfg.PlanDir), nil
-	default:
-		return nil, startupError{hint: "provider must be codex or plan"}
-	}
-}

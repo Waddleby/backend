@@ -1,10 +1,18 @@
 # Use this owner's ChatGPT plan
 
-Waddleby has two inference providers. Choose `codex` for the existing app-server or `plan` for the direct Responses adapter. Each process uses one owner's installation. Keep the plan directory outside the checkout. Never mount someone else's registration, a Codex home as a plan directory, or a registration from another machine. The directions below assume Docker and a browser on the same host.
+Every model call uses the owner’s ChatGPT plan through the Responses API. Each process uses one owner’s installation. Never mount someone else’s registration or one from another machine.
 
 ## Connect
 
-Use the CLI from the backend checkout to connect the plan provider. The plan’s browser callback is local to that machine. It cannot run through the [Caddy HTTPS proxy](web.md#https-with-caddy). This is separate from Slack and Google OAuth. Use a private plan directory with mode 0700 that the agent container can read and write (UID 10001 on Linux). Keep it outside the checkout.
+Sign in to Waddleby in the browser and choose **Connect ChatGPT**. The callback only works on a loopback address, never through the [Caddy HTTPS proxy](web.md#https-with-caddy). If the server is another machine, forward its port first and open [127.0.0.1:8080](http://127.0.0.1:8080) on your computer.
+
+```sh
+ssh -L 8080:127.0.0.1:8080 your-server
+```
+
+The agent keeps the registration in the `plan_home` volume. This is separate from Slack and Google OAuth.
+
+To keep it in a host directory, or to run evaluations from a checkout, use the CLI on a machine with a browser. Use a private directory with mode 0700 outside the checkout that the agent container can read and write (UID 10001 on Linux).
 
 ```sh
 export WADDLEBY_PLAN_DIR="$HOME/.config/waddleby/plan"
@@ -12,11 +20,13 @@ go run ./cmd/waddleby plan login --plan-dir "$WADDLEBY_PLAN_DIR"
 go run ./cmd/waddleby plan check --plan-dir "$WADDLEBY_PLAN_DIR"
 ```
 
-Use the system browser to approve plan usage. Waddleby exchanges a PKCE code on loopback and validates the ID token, state, nonce, identity and scope. The host registration and rotating grant are stored in an owner-only directory and file, without application-level encryption. Keep that folder on an encrypted disk and out of source control and shared backups. Restrict access to the owner and the local agent. A pre-existing Waddleby registration can be reused on the same installation. Stop the agent before switching registrations or signing out. Use `plan logout --plan-dir "$WADDLEBY_PLAN_DIR"` to clear the grant and request revocation.
+Use the system browser to approve plan usage. Waddleby exchanges a PKCE code on loopback and validates the ID token, state, nonce, identity and scope. The registration and rotating grant are stored in an owner-only directory and file, without application-level encryption. Keep that folder on an encrypted disk and out of source control and shared backups. Restrict access to the owner and the local agent. A pre-existing Waddleby registration can be reused on the same installation. Stop the agent before switching registrations or signing out. Use `plan logout --plan-dir "$WADDLEBY_PLAN_DIR"` to clear the grant and request revocation.
 
-Append `deploy/compose/plan.yaml` to the deployment's Compose file list and configure the absolute host path in `WADDLEBY_PLAN_DIR`. Set `WADDLEBY_PLAN_BACKGROUND=true` only when the owner expressly authorizes background plan use, including scheduled work, connected events, private workers and research. Without this permission the plan adapter serves interactive conversations and the existing Codex setup is still required for background work. To return to Codex remove that overlay and restart the agent and worker. No failing plan request is automatically switched to a billed API key.
+For a host directory append `deploy/compose/plan.yaml` to the Compose file list and set its absolute path in `WADDLEBY_PLAN_DIR`.
 
-The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. The provider may return the default tier regardless of configured Codex speed. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
+`WADDLEBY_PLAN_BACKGROUND` authorizes scheduled work, connected events, private workers and research on the plan. The base Compose file sets it to `true`. The host directory overlay and the Helm chart leave it off until you set it. Without it the agent answers interactive conversations and refuses other jobs. `WADDLEBY_SCHEDULED_AI` and `WADDLEBY_CONNECTOR_CHECKS` turn off scheduled work and event checks separately. No failing plan request is switched to a billed API key.
+
+The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. The plan currently answers at its default tier, whatever speed a role asks for. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
 
 ## Prompt cache
 
@@ -42,4 +52,4 @@ Decisions defaults to shadow scoring. Set `WADDLEBY_TRIAGE_MODE=filter` to apply
 
 ## Check
 
-Run `go run ./cmd/waddleby eval` offline. With consent, `go run ./cmd/waddleby eval --provider plan --plan-dir "$WADDLEBY_PLAN_DIR" --live --json` uses plan quota for synthetic turns. For the week fixture set `WADDLEBY_PROVIDER=plan`, export the same directory and run `sh deploy/eval-week.sh --live`. The week uses a disposable database, simulated exchange and isolated message bus. Never supply real account data in fixtures.
+Run `go run ./cmd/waddleby eval` offline. With consent, `go run ./cmd/waddleby eval --plan-dir "$WADDLEBY_PLAN_DIR" --live --json` uses plan quota for synthetic turns. For the week fixture export the same directory and run `sh deploy/eval-week.sh --live`. The week uses a disposable database, simulated exchange and isolated message bus. Never supply real account data in fixtures.

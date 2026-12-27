@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["images","existingSecret","secretRevision","maintenance","timezone","provider","planBackground","triage","usage","connectors","push","voice","storage","web","network","metrics","resources"],
+  "required": ["images","existingSecret","secretRevision","maintenance","timezone","planBackground","triage","usage","connectors","push","voice","storage","web","network","metrics","resources"],
   "definitions": {
     "labels": {"type":"object","additionalProperties":{"type":"string"}},
     "name": {"type":"string","minLength":1,"maxLength":253,"pattern":"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"},
@@ -32,7 +32,7 @@
     },
     "existingSecret":{"$ref":"#/definitions/name"},
     "secretRevision":{"type":"string","minLength":1},
-    "provider":{"enum":["codex","plan"]},
+    "provider":{"description":"Deprecated. The ChatGPT plan is the only provider.","const":"plan"},
     "maintenance":{"type":"boolean"},
     "planBackground":{"type":"boolean"},
     "timezone":{"type":"string","minLength":1},

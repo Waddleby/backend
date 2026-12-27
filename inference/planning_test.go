@@ -107,7 +107,7 @@ func TestFareComparisonAgreement(t *testing.T) {
 func TestBudgetToolSequence(t *testing.T) {
 	const text = "Create a project for two people. Flights CHF 900 each. Could an earlier flight be cheaper?"
 	call := func(id, name, args string) string {
-		return `{"id":"` + id + `","method":"item/tool/call","params":{"threadId":"t","turnId":"v","namespace":"waddleby","callId":"` + id + `","tool":"` + name + `","arguments":` + args + `}}` + "\n"
+		return `{"id":"` + id + `","params":{"callId":"` + id + `","tool":"` + name + `","arguments":` + args + `}}` + "\n"
 	}
 	costs := call("expense", "record_costs", `{"budget":{"people":2,"costs":[{"title":"Flights","amount":"900","quantity":1,"scope":"person","currency":"CHF","stage":"estimated"}]},"detail":"Flights CHF 900 each"}`)
 	alt := call("comparison", "compare_plan", `{"alternative":{"title":"Earlier trip","missing":{"title":"Flights","scope":"person","currency":"CHF","quantity":1,"brief":"Direct Zurich to Tokyo on 12 April in CHF"}}}`)
@@ -122,9 +122,9 @@ func TestBudgetToolSequence(t *testing.T) {
 		{"tool cannot commit", link + call("adopt", "use_scenario", `{}`), 1, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			data := strings.Replace(prelude, `"code_mode_host":false`, `"code_mode_host":true`, 1) + start + test.calls + answer + end
-			s := session{scope: toolScope{Current: "Main Chat", Initiative: "Balanced", owner: text}, tools: true, in: io.NopCloser(strings.NewReader(data)), out: io.Discard}
-			if _, err := s.play(text); (err != nil) != test.rejected || len(s.proposals) != test.count {
+			data := test.calls
+			s := session{scope: toolScope{Current: "Main Chat", Initiative: "Balanced", owner: text}, tools: true, out: io.Discard}
+			if err := s.play(text, data); (err != nil) != test.rejected || len(s.proposals) != test.count {
 				t.Fatal(err, len(s.proposals))
 			}
 		})

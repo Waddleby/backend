@@ -42,7 +42,7 @@ func NewPlanSession(ctx context.Context, r turn.Request, ext Options, updates <-
 	base, _ := params["baseInstructions"].(string)
 	tools, _ := params["dynamicTools"].(jsontext.Value)
 	p := &PlanSession{s: s, Instruction: base + "\n" + params["developerInstructions"].(string), Text: text, Tools: tools}
-	s.out, s.threadID, s.turnID, s.confirmed = &p.out, "responses", "turn", true
+	s.out = &p.out
 	return p, nil
 }
 
@@ -57,13 +57,13 @@ func (p *PlanSession) Call(c Call, round int) (string, error) {
 	}
 	s.metrics.ModelRounds = round
 	id := strconv.Itoa(len(s.calls) + 1)
-	data, err := json.Marshal(object{"threadId": s.threadID, "turnId": s.turnID, "callId": id, "namespace": "waddleby", "tool": c.Tool, "arguments": c.Args})
+	data, err := json.Marshal(object{"callId": id, "tool": c.Tool, "arguments": c.Args})
 	if err != nil {
 		return "", err
 	}
 	p.out.Reset()
 	p.Images = nil
-	if err = s.propose(frame{ID: jsontext.Value(id), Method: "item/tool/call", Params: data}, false); err != nil {
+	if err = s.propose(frame{ID: jsontext.Value(id), Params: data}); err != nil {
 		return "", err
 	}
 	var reply struct {
@@ -100,14 +100,12 @@ func (p *PlanSession) ModelStep(start time.Time, input, cached, output, total in
 	p.s.step("model", "usage_update", start, failed, fields{"input tokens": strconv.FormatInt(input, 10), "cached tokens": strconv.FormatInt(cached, 10)}, fields{"output tokens": strconv.FormatInt(output, 10), "total so far": strconv.FormatInt(total, 10)})
 }
 func (p *PlanSession) Web(id string, action jsontext.Value) error {
-	if !p.s.research || id == "" {
+	var a webAction
+	if !p.s.research || id == "" || json.Unmarshal(action, &a) != nil {
 		return errors.New("unexpected research")
 	}
-	params, err := json.Marshal(object{"threadId": p.s.threadID, "turnId": p.s.turnID, "item": object{"id": id, "type": "webSearch", "action": action}})
-	if err != nil {
-		return err
-	}
-	return p.s.notify(frame{Method: "item/completed", Params: params})
+	p.s.web(a)
+	return nil
 }
 func (p *PlanSession) Validate(text string) error {
 	if len(text) > 32<<10 || !validText(text) {
@@ -119,7 +117,7 @@ func (p *PlanSession) Validate(text string) error {
 	return nil
 }
 
-// TurnProfile shares the same role and effort choices with the Codex adapter.
+// TurnProfile resolves the model and effort for one turn.
 func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 	p := profiles.preference(r.Role, r.Difficult, r.Interactive)
 	if p.Model == "" || p.Model == "auto" || p.Model == "default" {

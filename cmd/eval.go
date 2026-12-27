@@ -7,6 +7,7 @@ import (
 
 	"waddleby.local/waddleby/evals"
 	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/plan"
 )
 
 func evalCmd() *cobra.Command {
@@ -42,14 +43,9 @@ func evalCmd() *cobra.Command {
 			}
 			run.Skills, run.Profiles = skills, cfg.Models
 			if run.Live {
-				provider, err := cfg.provider()
-				if err != nil {
-					return err
-				}
-				if provider != nil {
-					defer provider.Close()
-					run.Provider = provider.Run
-				}
+				provider := plan.New(cfg.PlanDir)
+				defer provider.Close()
+				run.Provider = provider.Run
 			}
 			return evals.Run(c.Context(), run, c.OutOrStdout())
 		},
@@ -57,7 +53,7 @@ func evalCmd() *cobra.Command {
 	modelFlags(c)
 	f := c.Flags()
 	// Only an explicit flag can enable billable inference.
-	f.BoolVar(&run.Live, "live", false, "Use the configured provider on synthetic inputs (uses quota)")
+	f.BoolVar(&run.Live, "live", false, "Use the ChatGPT plan on synthetic inputs (uses quota)")
 	f.StringVar(&run.Suite, "suite", "", "Trusted directory of synthetic JSON cases, replacing the built-in suite")
 	f.StringSliceVar(&run.IDs, "case", nil, "Select case IDs, comma-separated or repeated")
 	f.IntVar(&run.Repeat, "repeat", 1, "Trials per case")

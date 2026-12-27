@@ -14,7 +14,6 @@ secretRevision: "1"
 # Stop application writers before a backup or schema upgrade.
 maintenance: false
 timezone: Europe/Zurich
-provider: plan
 planBackground: false
 triage: local
 # Scheduled work and notifications use the server's local day.

@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// The direct API has no Codex deferred tool loader. Send the standard eager
+// The API has no deferred tool loader here. Send the standard eager
 // set plus scoped search and read. Never advertise an unavailable operation.
 func catalog(data []byte, namesToLoad []string) ([]obj, map[string]bool, error) {
 	var groups []struct {

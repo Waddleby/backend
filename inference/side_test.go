@@ -38,10 +38,10 @@ func TestSideQuestionOnlyReads(t *testing.T) {
 		}
 	}
 	s := newSession(r, Options{Trace: &Trace{}})
-	s.out, s.threadID, s.turnID, s.confirmed = io.Discard, "fixture", "turn", true
+	s.out = io.Discard
 	data, _ := json.Marshal(object{"threadId": "fixture", "turnId": "turn", "callId": "1", "namespace": "waddleby", "tool": "save_memory",
 		"arguments": object{"section": "core", "detail": "I prefer window seats"}})
-	if err := s.propose(frame{ID: []byte("1"), Method: "item/tool/call", Params: data}, false); err == nil && len(s.proposals) != 0 {
+	if err := s.propose(frame{ID: []byte("1"), Params: data}); err == nil && len(s.proposals) != 0 {
 		t.Error("accepted an action that was not offered")
 	}
 	r.Private = true

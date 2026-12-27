@@ -1,5 +1,5 @@
 // Package bus carries ephemeral inference traffic and acknowledged results.
-// No database login, prompt history or Codex login lives in NATS configuration.
+// No database login, prompt history or ChatGPT login lives in NATS configuration.
 package bus
 
 import (

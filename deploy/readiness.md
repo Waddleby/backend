@@ -19,9 +19,9 @@ Use Git, Python 3 and Docker with Compose v2.24.4 or newer for source builds. A 
 python3 deploy/install.py
 ```
 
-The installer validates the selected services and mounts, prepares credentials, builds or pulls images, prompts for Codex device sign-in and starts the stack. Never share the device code. The installer does not send a test prompt. Finishing onboarding and enabling integrations can use provider quota.
+The installer validates the selected services and mounts, prepares credentials, builds or pulls images and starts the stack. It does not send a test prompt. Finishing onboarding and enabling integrations can use provider quota.
 
-For a local test without provider sign-in use `python3 deploy/install.py --skip-login`. Set the owner password in the browser, then stop at the ChatGPT step. To continue later, run `docker compose exec agent codex login --device-auth` and retry the step. The separate plan provider has its own sign-in flow.
+For a local test without a ChatGPT plan, set the owner password in the browser and stop at the ChatGPT step. Continue later with the [plan setup](plan.md).
 
 For manual connectors, prepare your [complete app list](web.md#deploy-connectors) first, including any credential files, and add `private/apps.json` to your Compose selection. If you downloaded the website generator ZIP, follow its `setup.sh` instructions instead. That script checks one live model reply.
 

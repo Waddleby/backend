@@ -41,7 +41,7 @@ def exercise(directory, soak_minutes=0):
 
     install = [sys.executable, "deploy/install.py"]
     try:
-        run(*install, "--skip-login")
+        run(*install)
         run(*install, "--check")
         # Exercise an optional connector without starting it or calling Google.
         run(sys.executable, "deploy/prepare.py", "--apps", "google")
@@ -96,7 +96,7 @@ def exercise(directory, soak_minutes=0):
         assert request(settings, session=session)["groups"]["github"]["entries"][0]["name"] == "Fixture"
         print("PASS independent API and gateway restarts, scoped credentials and account persistence")
         try:
-            run(*install, "--skip-login", capture_output=True)
+            run(*install, capture_output=True)
         except subprocess.CalledProcessError as error:
             assert "Existing database volume" in error.stderr
         else:

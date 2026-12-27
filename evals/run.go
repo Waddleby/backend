@@ -17,7 +17,6 @@ import (
 
 type Config struct {
 	Provider        func(context.Context, turn.Request, <-chan turn.Update, func(string) error, inference.Options) (turn.Answer, error)
-	standby         *inference.Standby
 	Suite, Baseline string
 	IDs             []string
 	Repeat          int
@@ -101,9 +100,7 @@ func Run(ctx context.Context, cfg Config, out io.Writer) error {
 	if cfg.Live {
 		summary.Mode = "live"
 		if cfg.Provider == nil {
-			cfg.Provider = inference.Run
-			cfg.standby = inference.NewStandby(ctx)
-			defer cfg.standby.Close()
+			return errors.New("live evaluation needs a provider")
 		}
 	}
 	var base map[string]result

@@ -17,7 +17,7 @@ Choose [certificate handling](#https-with-caddy) first. Add [Slack](slack.md) an
 python3 deploy/install.py
 ```
 
-The installer builds the source checkout or pulls images in a verified release. It prompts for Codex sign-in unless you specified `--skip-login` or selected the plan provider. For existing installations, follow the [upgrade procedure](releases.md#upgrade-and-rollback) and [diagnostics](readiness.md).
+The installer builds the source checkout or pulls images in a verified release. Connect your [ChatGPT plan](plan.md) in the browser afterwards. For existing installations, follow the [upgrade procedure](releases.md#upgrade-and-rollback) and [diagnostics](readiness.md).
 
 Open your HTTPS address. On an unclaimed installation find the one-time password in the chat service console with `docker compose logs chat`. It expires after 30 minutes or a restart. Keep those logs private. Choose a different password of at least 8 characters. The server saves an Argon2id verifier in the web_access volume. One sign-in opens chat and Settings. Both use the same owner password, optional passkeys and in-memory browser session. The conversation inspector shows current tasks, scheduled work, media, documents and topic memory. Main Chat’s Memory tab holds global notes. Settings holds personal details, assistant behavior and activity. Topic search opens with Command-F or Control-F. Sessions expire after 30 idle minutes, on restart or when locked.
 
@@ -66,7 +66,7 @@ Open **Settings → Devices → Pair device**. It uses your current web session.
 
 Keep the one-time password, device codes and passwords private. Protect and back up the `web_access` volume along with the other settings volumes. For password recovery, stop chat and take a secure backup. Remove the `password` verifier and `passkeys` record from that volume and restart chat. Confirm ownership again using the newly printed password. Leave the `devices` file intact to keep pairing.
 
-Save COMPOSE_FILE in your private environment so subsequent commands select the same services. For the [ChatGPT plan provider](plan.md), add its overlay before Caddy and sign in on the host. Skip Codex sign-in if all inference uses the plan.
+Save COMPOSE_FILE in your private environment so subsequent commands select the same services. To keep the [ChatGPT registration](plan.md) in a host directory, add its overlay before Caddy.
 
 ## Deploy connectors
 

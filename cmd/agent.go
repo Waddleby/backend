@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"os/exec"
 	"sync/atomic"
 
 	"waddleby.local/waddleby/telemetry"
@@ -22,7 +21,6 @@ import (
 
 type agentConfig struct {
 	MetricsAddr string `mapstructure:"metrics-addr"`
-	Provider    string `mapstructure:"provider"`
 	PlanDir     string `mapstructure:"plan-dir"`
 	Background  bool   `mapstructure:"plan-background"`
 
@@ -44,7 +42,6 @@ func agentCmd() *cobra.Command {
 }
 
 func modelFlags(c *cobra.Command) {
-	c.Flags().String("provider", "codex", "Inference provider (codex or plan)")
 	c.Flags().String("plan-dir", "", "Private ChatGPT plan registration directory")
 	c.Flags().Bool("plan-background", false, "Authorize this owner's background jobs on the ChatGPT plan")
 	for _, name := range inference.ProfileNames() {
@@ -61,14 +58,6 @@ func modelFlags(c *cobra.Command) {
 }
 
 func runAgent(ctx context.Context, cfg agentConfig) error {
-	provider, err := cfg.provider()
-	if err != nil {
-		return err
-	}
-	if provider != nil {
-		defer provider.Close()
-
-	}
 	if err := checkCapacity(cfg.Total); err != nil {
 		return err
 	}
@@ -87,36 +76,29 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 	}
 	defer b.Close()
 	b.Observe(telemetry.New("agent", os.Stderr))
-	login := func(ctx context.Context, action string) string {
-		if action == "status" && exec.CommandContext(ctx, "codex", "login", "status").Run() == nil {
-			return "codex_connected"
-		}
-		return "codex"
-	}
-	if provider != nil {
-		login = plan.WebLogin(cfg.PlanDir)
-	}
-	if err := b.ServeLogin(ctx, login); err != nil {
+	provider := plan.New(cfg.PlanDir)
+	defer provider.Close()
+	if err := b.ServeLogin(ctx, plan.WebLogin(cfg.PlanDir)); err != nil {
 		return err
 	}
 	var subscribed atomic.Bool
 	ready := readiness("agent", func(context.Context) bool { return subscribed.Load() && b.IsConnected() })
 	return serve(ctx, privateAddr, ready, cfg.Profile, cfg.MetricsAddr, b.Metrics.Handler(), func(ctx context.Context) error {
-		var standby *inference.Standby
-		if provider == nil || !cfg.Background {
-			standby = inference.NewStandby(ctx)
-			defer standby.Close()
+		if !cfg.Background {
+			slog.Warn("background work is off, set --plan-background to authorize it on this ChatGPT plan")
 		}
 		b.Metrics.Slots("capacity", cfg.Total)
-		return b.Serve(ctx, cfg.Total+cfg.Research, agentRunner(cfg, standby, provider, b.Metrics), func() { subscribed.Store(true) })
+		return b.Serve(ctx, cfg.Total+cfg.Research, agentRunner(cfg, provider, b.Metrics), func() { subscribed.Store(true) })
 	})
 }
 
-func agentRunner(cfg agentConfig, standby *inference.Standby, provider *plan.Provider, metrics *telemetry.Metrics) bus.Run {
+var errBackground = errors.New("background work is not authorized on this ChatGPT plan")
+
+func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Metrics) bus.Run {
 	return func(ctx context.Context, r turn.Request, updates <-chan turn.Update, _ func(string) error) (turn.Answer, error) {
 		// Observe the writing transition without relaying provisional text.
 		discard := func(string) error { return nil }
-		ext := inference.Options{Profiles: cfg.Models, Standby: standby}
+		ext := inference.Options{Profiles: cfg.Models}
 		if cfg.Skills != "" && (r.Tools || r.Review) && !r.Private && r.Callback == "" {
 			skills, err := inference.LoadSkills(cfg.Skills)
 			if err != nil {
@@ -129,12 +111,11 @@ func agentRunner(cfg agentConfig, standby *inference.Standby, provider *plan.Pro
 			// Research uses an isolated, immutable brief.
 			updates = nil
 		}
-		backend, run := "codex", inference.Run
-		if provider != nil && (cfg.Background || r.Interactive && !r.Research && !r.Connector && !r.Private && r.Callback == "") {
-			backend, run = "plan", provider.Run
+		if !cfg.Background && (!r.Interactive || r.Research || r.Connector || r.Private || r.Callback != "") {
+			return turn.Answer{}, errBackground
 		}
-		span := metrics.Begin(backend)
-		answer, err := run(ctx, r, updates, discard, ext)
+		span := metrics.Begin("plan")
+		answer, err := provider.Run(ctx, r, updates, discard, ext)
 		span.End(telemetry.Reason(err))
 		metrics.Inference(answer.Metrics)
 		return answer, err

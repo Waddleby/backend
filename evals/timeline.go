@@ -345,7 +345,7 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 				return nil
 			}
 		}
-		a, err = cfg.Provider(ctx, r, nil, emit, inference.Options{Standby: cfg.standby, Profiles: cfg.Profiles, Skills: cfg.Skills, Trace: &item.Trace})
+		a, err = cfg.Provider(ctx, r, nil, emit, inference.Options{Profiles: cfg.Profiles, Skills: cfg.Skills, Trace: &item.Trace})
 		a.Metrics.FirstPreviewMS = first
 	} else {
 		a, err = replay(ctx, c, r, cfg.Skills, &item.Trace)

@@ -29,7 +29,7 @@ The **Publish backend** workflow builds the Linux AMD64 and ARM64 indexes for `g
 | `<version>`, for example `0.1.0-beta.11` | An approved, signed version is published. It matches the chart version, including numbered alpha, beta and release candidate versions. |
 | `latest` | The highest stable semantic version is released. It stays absent until the first stable release. |
 
-Main images copy in binaries that the runner cross-compiled with a cache only main can write. Release images compile from scratch inside Docker. Both run [deploy/build.sh](../deploy/build.sh), which gives the same files for the same commit and stamps. Files carry fixed timestamps, so an unchanged Codex CLI keeps its layer digest and hosts do not download it again. Release images are pushed by digest and receive the version tag after signing.
+Main images copy in binaries that the runner cross-compiled with a cache only main can write. Release images compile from scratch inside Docker. Both run [deploy/build.sh](../deploy/build.sh), which gives the same files for the same commit and stamps. Files carry fixed timestamps, so unchanged files keep their layer digest and hosts do not download them again. Release images are pushed by digest and receive the version tag after signing.
 
 Main publication requires `WADDLEBY_MERGE_QUEUE=true`. It does not create Git tags, charts or releases. The versioned release build embeds the release version. Moving aliases reuse the exact signed index digests. The two registry writes are independent. If a promotion fails, check both digests before using the alias. For reproducible installations use the digest pair from the release notes.
 

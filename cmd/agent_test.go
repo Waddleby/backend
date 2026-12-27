@@ -13,6 +13,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/plan"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -43,6 +44,28 @@ func TestAgentModelSettings(t *testing.T) {
 	}
 	if _, err = execute(t, NewRootCmd(), "agent", "--models.pip.effort=invalid"); err == nil || !strings.Contains(err.Error(), "models.pip.effort") {
 		t.Fatal("bad settings reached startup", err)
+	}
+}
+
+// Without consent a scheduled job must stop before it reaches the account.
+func TestBackgroundNeedsConsent(t *testing.T) {
+	provider := plan.New(t.TempDir())
+	defer provider.Close()
+	line := []turn.Line{{Author: "owner", Body: "Hello"}}
+	for name, r := range map[string]turn.Request{
+		"scheduled": {Role: turn.Robin}, "event": {Role: turn.Wren, Connector: true}, "private": {Role: turn.Owl, Private: true},
+		"research": {Role: turn.Kite, Research: true}, "callback": {Role: turn.Pip, Interactive: true, Callback: "wake_parent"},
+	} {
+		r.History = line
+		if _, err := agentRunner(agentConfig{}, provider, nil)(t.Context(), r, nil, nil); !errors.Is(err, errBackground) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if _, err := agentRunner(agentConfig{Background: true}, provider, nil)(t.Context(), r, nil, nil); err == nil || errors.Is(err, errBackground) {
+			t.Errorf("%s with consent: %v", name, err)
+		}
+	}
+	if _, err := agentRunner(agentConfig{}, provider, nil)(t.Context(), turn.Request{Role: turn.Pip, Interactive: true, History: line}, nil, nil); err == nil || errors.Is(err, errBackground) {
+		t.Error("a chat needs no background consent", err)
 	}
 }
 
