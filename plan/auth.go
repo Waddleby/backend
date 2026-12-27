@@ -44,6 +44,18 @@ type connection struct {
 	Host, ClientID, Subject string
 	Until                   time.Time
 	Token                   grant
+	// Requests with the same value reach the same prompt cache. Never saved.
+	session string
+}
+
+// headers identify the account and the cache. The plan endpoint ignores
+// prompt_cache_key. Without a session every new connection starts cold.
+func (a *connection) headers() http.Header {
+	h := http.Header{"Authorization": {"Bearer " + a.Token.Access}}
+	if a.session != "" {
+		h.Set("Session-Id", a.session)
+	}
+	return h
 }
 
 func randomValue() string {
@@ -246,7 +258,7 @@ func (pending pendingLogin) finish(ctx context.Context, a *connection, path stri
 	if !slices.Contains(strings.Fields(t.Scope), permission) {
 		return errors.New("ChatGPT plan usage was not authorized")
 	}
-	return save(path, connection{a.Host, id, identity.Subject, time.Now().Add(time.Duration(t.Expires) * time.Second), t})
+	return save(path, connection{Host: a.Host, ClientID: id, Subject: identity.Subject, Until: time.Now().Add(time.Duration(t.Expires) * time.Second), Token: t})
 }
 
 func (a *connection) login(ctx context.Context, path string) error {

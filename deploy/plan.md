@@ -18,6 +18,22 @@ Append `deploy/compose/plan.yaml` to the deployment's Compose file list and conf
 
 The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. The provider may return the default tier regardless of configured Codex speed. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
 
+## Prompt cache
+
+The plan reuses input that starts exactly like an earlier request. It finds that input through the `Session-Id` header, which the agent derives from the registration and the role. `prompt_cache_key` has no effect here, and explicit cache breakpoints are rejected. These rules were measured in December 2026 and are not documented by the provider.
+
+- Reuse ends at the end of a message. Past exchanges are separate messages, and the workspace snapshot with the current time comes last.
+- Partial reuse starts at about 2,000 shared tokens. Shorter private jobs do not benefit.
+- Entries were still there after nine minutes in three of three trials. After twenty minutes the first request missed in all three.
+
+Measure a change before keeping it. The command spends quota on invented events and chats and opens a new connection for every turn, as turns minutes apart do.
+
+```sh
+go run ./cmd/waddleby eval cache --live --plan-dir "$WADDLEBY_PLAN_DIR"
+```
+
+See [cache metrics](metrics.md#prompt-cache) for a running installation.
+
 ## Optional services
 
 Use `deploy/compose/triage.yaml` for Decisions and `voice` in the [app selection](web.md#deploy-connectors) for GPT-Live. Set `WADDLEBY_DECISIONS_API_KEY` and `WADDLEBY_LIVE_VOICE_API_KEY` in the private Compose environment. Prefer separate restricted project keys. The agent receives neither key. Project charges are separate from plan sign-in.

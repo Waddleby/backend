@@ -2,6 +2,7 @@ package plan
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/json/jsontext"
@@ -57,7 +58,7 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 			tools[0]["tools"] = append(tools[0]["tools"].([]obj), obj{"type": "function", "name": "load_tools", "description": "Load additional scoped functions by exact name before calling them. A guide may also load its functions.", "parameters": obj{"type": "object", "required": []string{"names"}, "additionalProperties": false, "properties": obj{"names": obj{"type": "array", "minItems": 1, "maxItems": 8, "items": obj{"type": "string", "enum": extra}}}}, "strict": false})
 		}
 	}
-	input := []any{obj{"type": "message", "role": "developer", "content": []obj{{"type": "input_text", "text": text}}}, message(s.Text)}
+	input := append([]any{obj{"type": "message", "role": "developer", "content": []obj{{"type": "input_text", "text": text}}}}, messages(s.Text)...)
 	if f := r.File; f != nil {
 		meta, err := json.Marshal(obj{"attachment": f.Name, "extract": f.Extract(), "clipped": f.Clipped})
 		if err != nil {
@@ -109,6 +110,18 @@ func reveal(s *inference.PlanSession, p obj, allowed map[string]bool, names []st
 		}
 	}
 	return nil
+}
+
+// A tool can open a saved picture. Most results are plain text.
+func toolOutput(text string, images []string) any {
+	if len(images) == 0 {
+		return text
+	}
+	parts := []obj{{"type": "input_text", "text": text}}
+	for _, image := range images {
+		parts = append(parts, obj{"type": "input_image", "image_url": image})
+	}
+	return parts
 }
 
 func webResult(s *inference.PlanSession, it item) error {
@@ -189,6 +202,9 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 		wire, _ := json.Marshal(tools)
 		m.ToolBytes = len(wire)
 	}
+	prefix := sha256.New()
+	_ = json.NewEncoder(prefix).Encode([]any{pref.Model, pref.Effort, p["tools"], input[0]})
+	m.Cache.Prefix = fmt.Sprintf("%x", prefix.Sum(nil)[:6])
 	m.ContextBytes = len(s.Text)
 	m.Model = pref.Model
 	m.Effort = pref.Effort
@@ -291,6 +307,9 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			} else {
 				m.Tier = tier
 			}
+		}
+		if round == 1 {
+			m.Cache.Input, m.Cache.Cached = u.Input, u.Details.Cached
 		}
 		m.Tokens += u.Total
 		m.Input += u.Input
@@ -430,6 +449,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			}
 			before := len(s.Answer().Proposals)
 			var out string
+			var images []string
 			if it.Name == "load_tools" {
 				var arg struct{ Names []string }
 				if json.Unmarshal([]byte(it.Arguments), &arg) != nil || len(arg.Names) == 0 || len(arg.Names) > 8 {
@@ -445,6 +465,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 				if err != nil {
 					return ans, err
 				}
+				images = s.Images
 				if it.Name == "read_skill" && len(ext.Trace.Skills) > count {
 					names := strings.FieldsFunc(out, func(r rune) bool { return r != '_' && (r < 'a' || r > 'z') })
 					if err = reveal(s, p, allowed, names); err != nil {
@@ -453,7 +474,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 				}
 			}
 			settled = settled && len(s.Answer().Proposals) > before
-			input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": out})
+			input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": toolOutput(out, images)})
 		}
 	}
 	return ans, fmt.Errorf("model round limit reached")
