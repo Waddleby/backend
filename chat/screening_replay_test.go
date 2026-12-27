@@ -45,13 +45,13 @@ func checkScreeningReplay(t *testing.T, ctx context.Context, parent *Store) {
 				if tc.name == "timeout" {
 					return triage.Result{}, context.DeadlineExceeded
 				}
-				r := triage.Result{Votes: make(map[string]string)}
+				r := triage.Result{Answers: make(map[string]triage.Answer)}
 				for i, item := range b.Items {
 					vote := "ignore"
 					if item.Resource == "contact.front" && tc.name != "miss" {
 						vote = "wake"
 					}
-					r.Votes[triage.Name(i)] = vote
+					r.Answers[triage.Name(i)] = triage.Answer{Choice: vote}
 				}
 				return r, nil
 			}})

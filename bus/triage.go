@@ -23,7 +23,7 @@ func (b *Bus) Decide(ctx context.Context, input triage.Batch) (triage.Result, er
 		return triage.Result{}, err
 	}
 	var result triage.Result
-	if json.Unmarshal(reply.Data, &result) != nil || result.Tokens < 0 || len(result.Votes) == 0 {
+	if json.Unmarshal(reply.Data, &result) != nil || result.Tokens < 0 || len(result.Answers) == 0 {
 		return triage.Result{}, errors.New("triage unavailable")
 	}
 	return result, nil

@@ -9,6 +9,8 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 | `WADDLEBY_INVESTIGATION_MODE` | `sources` | Allow selected follow-ups to search synced records. `history` also includes recent owner messages. `off` uses the previous single-pass check. |
 | `WADDLEBY_BOOKING_MODE` | `shadow` | Compare explicit reservation references locally and keep evidence revisions. Choose `active` to show conflicts or `off` to stop comparing. |
 | `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. |
+| `WADDLEBY_TRIAGE_CONFIDENCE` | `0.99` | How sure the scorer must be before `filter` drops an event. See [the limit](#choose-the-confidence-limit). |
+| `WADDLEBY_BUSY_UPDATES` | `observe` | What an update may do in the middle of a conversation. See [updates during a conversation](#updates-during-a-conversation). |
 | `WADDLEBY_TRIAGE_WINDOW` | `2m` | Collect routine changes across connectors before screening. Priority and critical events bypass routine screening. |
 | `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
 | `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work, controlled separately. |
@@ -71,6 +73,30 @@ Every assessment also estimates how likely you want to hear about the update bef
 The Decision Lab response reports the trial under `timing`. `holdWrong` counts updates it would have held although you wanted them. Keep `observe` until you have rated some changes and few of them are wrong. Current clients do not show these numbers yet, so read them from `GET /v1/chat/lab`.
 
 The threshold never applies to urgent, critical, important or watched updates, tracked commitments, verified findings or anything with a delivery rule or preference. It never turns a silent decision into a message.
+
+## Updates during a conversation
+
+A timely update can arrive while Pip is writing a reply or waiting for an answer. The assessment says what it may do then.
+
+| Action | Effect | Example |
+| --- | --- | --- |
+| `interrupt` | Appears at once with a push. The running turn reads it too, so the reply does not rest on the old fact. | The platform changes shortly before departure |
+| `queue` | Waits for the exchange to end. The worker looks again every five minutes. | A colleague moved next week's review |
+| `note` | Appears without a push. The next turn sees it. | The hotel confirmed the late arrival you just asked about |
+
+Everything unclear is queued. So is a report that arrives late. A note also waits while a question is open, so that it does not push the question out of view. Only the model that assessed the update can choose, never the [scorer](connectors.md#optional-decisions-service), and it cannot see the conversation. The running turn gets the summary as data, never as an instruction.
+
+This changes only updates that would otherwise wait. Quiet hours, work hours, delivery rules, preferences and pauses apply first. Urgent and important updates do not wait for the exchange, as before.
+
+Set `WADDLEBY_BUSY_UPDATES` on the worker.
+
+| Value | Effect |
+| --- | --- |
+| `observe` (default) | Record the action. Everything waits. |
+| `adaptive` | Apply it. |
+| `off` | Record nothing. Everything waits. |
+
+The Decision Lab response counts the actions under `busy`. `interruptWrong` counts interruptions you rated as less useful.
 
 ## What survives a crash
 
@@ -135,6 +161,20 @@ GROUP BY kind, outcome, reason;
 SELECT outcome, count(*) FROM assistant.push_attempts
 WHERE started_at >= now() - interval '24 hours' GROUP BY outcome;
 ```
+
+## Choose the confidence limit
+
+The limit applies to the combined probability that an event can be ignored, remembered or left for the brief. The provider’s own confidence covers a single choice only. An event split between ignore and digest looks unsure there, although both keep it quiet.
+
+OpenAI recommends setting the limit from your own examples.
+
+1. Run `WADDLEBY_TRIAGE_MODE=shadow` for a week or more. Every event still goes to the agent, and its result shows whether the vote was right.
+2. Read `limits` from `GET /v1/chat/lab?days=30`. Each entry shows how many events that limit would have dropped. `risks` counts the ones that turned out useful. `unverified` counts the ones nobody assessed, which includes everything `filter` already dropped.
+3. Take the lowest limit without risks and set `WADDLEBY_TRIAGE_CONFIDENCE`. Keep 0.99 with fewer than about a hundred dropped events, since a rare mistake would not show up yet.
+
+Filter mode works too, but then nobody checks the dropped events and they count as `unverified`. Mark a missed one in the Decision Lab.
+
+Repeat this after changing the Decisions model. A different model scores differently, and the report does not separate them.
 
 ## Decide whether to enable filtering
 

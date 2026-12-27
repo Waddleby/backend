@@ -21,11 +21,11 @@ func checkCommitments(f workspaceFixture) {
 	filterCalled := false
 	ignore := func(_ context.Context, b triage.Batch) (triage.Result, error) {
 		filterCalled = true
-		votes := map[string]string{}
+		votes := map[string]triage.Answer{}
 		for i := range b.Items {
-			votes[triage.Name(i)] = "ignore"
+			votes[triage.Name(i)] = triage.Answer{Choice: "ignore"}
 		}
-		return triage.Result{Votes: votes}, nil
+		return triage.Result{Answers: votes}, nil
 	}
 	if err := s.ConfigureTriage(TriageConfig{Mode: "filter", SelfHosted: true, Decide: ignore, Window: time.Minute, Investigations: "sources"}); err != nil {
 		t.Fatal(err)

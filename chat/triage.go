@@ -21,6 +21,8 @@ type TriageConfig struct {
 	Investigations string
 	SelfHosted     bool
 	Mode           string
+	Confidence     float64
+	Busy           string
 	Window         time.Duration
 	MonthlyTokens  int
 	Decide         triage.Decide
@@ -30,6 +32,19 @@ type TriageConfig struct {
 func (s *Store) ConfigureTriage(c TriageConfig) error {
 	if c.Mode != "local" && c.Mode != "shadow" && c.Mode != "filter" || c.Window < time.Second || c.Window > time.Hour || c.MonthlyTokens < 0 || c.MonthlyTokens > 1_000_000_000 || c.Mode != "local" && c.Decide == nil {
 		return errors.New("invalid triage mode, window or input token budget")
+	}
+	if c.Confidence == 0 {
+		c.Confidence = triage.DefaultConfidence
+	}
+	if !(c.Confidence > 0 && c.Confidence <= 1) {
+		return errors.New("triage confidence must be above 0 and at most 1")
+	}
+	switch c.Busy {
+	case "":
+		c.Busy = "observe"
+	case "off", "observe", "adaptive":
+	default:
+		return errors.New("invalid busy update policy")
 	}
 	switch c.Patterns {
 	case "":
@@ -249,36 +264,35 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 				return false, err
 			}
 		} else {
-			result.Votes = nil
+			result.Answers = nil
 		}
 		for i, id := range ids {
-			vote := result.Votes[triage.Name(i)]
+			answer := result.Answers[triage.Name(i)]
 			route := cfg.Mode
-			switch vote {
-			case "brief":
-				vote = "digest"
-			case "attention":
-				vote = "urgent"
+			switch answer.Choice {
 			case "ignore", "remember", "digest", "wake", "urgent":
 			default:
-				vote = ""
+				answer = triage.Answer{}
 				route = "fallback"
 			}
+			vote := answer.Choice
+			sure := answer.Sure(cfg.Confidence)
 			// Only opt-in filtering can drop noise. Recheck explicit preferences
 			// and pending commitments under the clock, including changes made
-			// during the Decisions call.
+			// during the Decisions call. Mark an unsure vote too, so the lab can
+			// show what a lower confidence limit would have dropped.
 			item := input.Items[i]
 			if (route == "filter" || route == "shadow") && item.Preference == "" && item.Rule == "" && (vote == "ignore" || vote == "digest" || vote == "remember" && item.Resource != "") {
-				tag, err := tx.Exec(ctx, `UPDATE connector_events e SET shadow_skip=true FROM wake_preferences p,connector_accounts a
+				tag, err := tx.Exec(ctx, `UPDATE connector_events e SET triage_eligible=true,shadow_skip=$2 FROM wake_preferences p,connector_accounts a
  WHERE e.id=$1 AND p.id=e.id AND a.id=e.connector AND a.account=e.account AND e.state='queued'
  AND e.triage='checking' AND NOT EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) AND NOT e.priority AND NOT e.critical AND e.watch_id IS NULL AND p.choice='' AND `+matchingRule+`=''
  AND NOT EXISTS (SELECT FROM chat_commitments c WHERE `+matchingCommitment+`) AND NOT `+linkedEvent+` AND NOT `+recentMiss+` AND NOT `+watchedEntity+`
- AND NOT (SELECT paused FROM chat_automation)`, id)
+ AND NOT (SELECT paused FROM chat_automation)`, id, sure)
 				if err != nil {
 					return false, err
 				}
-				if route == "filter" && tag.RowsAffected() == 1 {
-					handled, err := s.applyVote(ctx, tx, id, item, vote, now)
+				if route == "filter" && sure && tag.RowsAffected() == 1 {
+					handled, err := s.applyVote(ctx, tx, id, item, answer, now)
 					if err != nil {
 						return false, err
 					}
@@ -287,7 +301,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 					}
 				}
 			}
-			_, err := tx.Exec(ctx, `UPDATE connector_events SET triage=$2,triage_vote=$3 WHERE id=$1 AND triage='checking'`, id, route, vote)
+			_, err := tx.Exec(ctx, `UPDATE connector_events SET triage=$2,triage_vote=$3,triage_confidence=$4 WHERE id=$1 AND triage='checking'`, id, route, vote, answer.Confidence)
 			if err != nil {
 				return false, err
 			}
@@ -315,7 +329,8 @@ func dismissOverheard(ctx context.Context, tx pgx.Tx, ids []string) error {
 
 // Only an existing observation can supply brief text or short-lived context.
 // A scorer can never set the recipient, edit a fact or write owner memory.
-func (s *Store) applyVote(ctx context.Context, tx pgx.Tx, id string, item triage.Item, vote string, now time.Time) (bool, error) {
+func (s *Store) applyVote(ctx context.Context, tx pgx.Tx, id string, item triage.Item, answer triage.Answer, now time.Time) (bool, error) {
+	vote := answer.Choice
 	state, reason := "silent", "triage_noise"
 	switch vote {
 	case "ignore":
@@ -330,10 +345,10 @@ func (s *Store) applyVote(ctx context.Context, tx pgx.Tx, id string, item triage
 		return false, nil
 	}
 	var topic, label string
-	err := tx.QueryRow(ctx, `UPDATE connector_events e SET triage='filter',triage_vote=$2,state=$3,reason=$4,
+	err := tx.QueryRow(ctx, `UPDATE connector_events e SET triage='filter',triage_vote=$2,triage_confidence=$5,state=$3,reason=$4,
  body=CASE WHEN $2='remember' THEN left(e.body,512) ELSE '' END,finished_at=now(),counted=false,topic_id=(SELECT id FROM topics WHERE is_chat)
  WHERE e.id=$1 AND e.state='queued' AND e.triage='checking' AND e.shadow_skip
- RETURNING e.topic_id::text,coalesce((SELECT display_label FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account),'')`, id, vote, state, reason).Scan(&topic, &label)
+ RETURNING e.topic_id::text,coalesce((SELECT display_label FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account),'')`, id, vote, state, reason, answer.Confidence).Scan(&topic, &label)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

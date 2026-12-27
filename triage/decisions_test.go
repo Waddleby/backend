@@ -49,21 +49,55 @@ func TestDecisionBatch(t *testing.T) {
 	}
 }
 
-func TestNoSuppressionOnUncertainDecision(t *testing.T) {
-	for _, choice := range []string{"ignore", "remember", "digest"} {
-		r, err := decode([]byte(strings.ReplaceAll(`{"answers":[
- {"name":"event_2","type":"choice","choice":"ignore","confidence":0.99},
- {"name":"event_0","type":"choice","choice":"ignore","confidence":0.989},
- {"name":"event_1","type":"choice","choice":"ignore","confidence":1},
- {"name":"event_1","type":"refusal"},
- {"name":"event_3","type":"choice","choice":"attention","confidence":0.9}
- ,{"name":"event_4","type":"choice","choice":"ignore","confidence":1.1}
- ],"usage":{"input_tokens":100}}`, "ignore", choice)))
-		if err != nil || r.Tokens != 100 || r.Votes[Name(0)] != "" || r.Votes[Name(1)] != "" || r.Votes[Name(2)] != choice || r.Votes[Name(4)] != "" || r.Votes[Name(3)] != "attention" {
-			t.Fatal(r, err)
+// An event split between two quiet choices is sure to need no attention. A
+// missing or impossible score must never pass as a vote from a model without one.
+func TestDecisionScores(t *testing.T) {
+	r, err := decode([]byte(`{"answers":[
+ {"name":"event_0","type":"choice","choice":"digest","confidence":0.4,"probabilities":[{"value":"digest","probability":0.5},{"value":"ignore","probability":0.3},{"value":"remember","probability":0.19},{"value":"wake","probability":0.01}]},
+ {"name":"event_1","type":"choice","choice":"ignore","confidence":1,"probabilities":[{"value":"ignore","probability":0.7},{"value":"wake","probability":0.3}]},
+ {"name":"event_2","type":"choice","choice":"ignore","probabilities":[{"value":"ignore","probability":1}]},
+ {"name":"event_2","type":"refusal"},
+ {"name":"event_3","type":"choice","choice":"wake","probabilities":[{"value":"wake","probability":0.5},{"value":"urgent","probability":0.3},{"value":"digest","probability":0.2}]},
+ {"name":"event_4","type":"choice","choice":"remember","probabilities":[{"value":"remember","probability":1.1}]},
+ {"name":"event_5","type":"choice","choice":"ignore","confidence":1},
+ {"name":"event_6","type":"choice","choice":"send","probabilities":[{"value":"send","probability":1}]},
+ {"name":"event_7","type":"choice","choice":"ignore","probabilities":[{"value":"ignore","probability":0.6},{"value":"digest","probability":0.41}]}
+ ],"usage":{"input_tokens":100}}`))
+	if err != nil || r.Tokens != 100 {
+		t.Fatal(r, err)
+	}
+	for i, want := range []struct {
+		choice string
+		score  float64
+		sure   bool
+	}{{"digest", 0.99, true}, {"ignore", 0.7, false}, {}, {"wake", 0.8, false}, {}, {"ignore", 0, false}, {}, {"ignore", 1, true}} {
+		a := r.Answers[Name(i)]
+		if a.Choice != want.choice || a.Choice != "" && (a.Confidence == nil || *a.Confidence != want.score || a.Sure(DefaultConfidence) != want.sure) {
+			t.Errorf("event %d: %+v, want %+v", i, a, want)
 		}
 	}
 	if _, err := decode([]byte(`{"answers":[]}`)); err == nil {
 		t.Fatal("unmetered request")
+	}
+}
+
+func TestChoicesExplained(t *testing.T) {
+	for _, n := range []int{1, BatchLimit} {
+		raw, err := decisionBody(Batch{Items: make([]Item, n)}, "scope", DefaultDecisionModel)
+		var request struct {
+			Questions []question `json:"questions"`
+		}
+		if err != nil || json.Unmarshal(raw, &request) != nil || len(request.Questions) != n {
+			t.Fatal("invalid request", err)
+		}
+		for _, q := range request.Questions {
+			seen := map[string]bool{"": true}
+			for _, c := range q.Choices {
+				if seen[c.Description] {
+					t.Fatalf("%s: %q has no description of its own", q.Name, c.Value)
+				}
+				seen[c.Description] = true
+			}
+		}
 	}
 }

@@ -103,7 +103,7 @@ func checkPatterns(f workspaceFixture) {
 	s.triage.SelfHosted = true
 	s.triage.Decide = func(_ context.Context, b triage.Batch) (triage.Result, error) {
 		called++
-		return triage.Result{Votes: map[string]string{triage.Name(0): "ignore"}}, nil
+		return triage.Result{Answers: map[string]triage.Answer{triage.Name(0): {Choice: "ignore"}}}, nil
 	}
 	push(at.Add(time.Minute), 20.1, false, "familiar")
 	if called != 1 {

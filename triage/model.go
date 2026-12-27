@@ -62,13 +62,15 @@ func Model(endpoint, model string, temperature float64) (Decide, error) {
 		if err != nil || resp.StatusCode != 200 || len(body) > 65536 || json.Unmarshal(body, &reply) != nil || len(reply.Choices) != 1 || json.Unmarshal([]byte(reply.Choices[0].Message.Content), &out, json.RejectUnknownMembers(true)) != nil || len(out.Votes) != len(b.Items) {
 			return Result{}, decisionError(err, "invalid local decision response")
 		}
+		answers := make(map[string]Answer, len(b.Items))
 		for i := range b.Items {
-			switch out.Votes[Name(i)] {
+			switch vote := out.Votes[Name(i)]; vote {
 			case "ignore", "remember", "digest", "wake", "urgent":
+				answers[Name(i)] = Answer{Choice: vote}
 			default:
 				return Result{}, errors.New("invalid local vote")
 			}
 		}
-		return Result{Votes: out.Votes, Tokens: reply.Usage.Input}, nil
+		return Result{Answers: answers, Tokens: reply.Usage.Input}, nil
 	}, nil
 }

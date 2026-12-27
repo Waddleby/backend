@@ -44,6 +44,7 @@ type Lab struct {
 	Feedback     feedbackSummary `json:"feedback"`
 	Silent       map[string]int  `json:"silent,omitempty"`
 	Timing       *TimingTrial    `json:"timing,omitempty"`
+	Busy         *BusyTrial      `json:"busy,omitempty"`
 	Evaluation   Evaluation      `json:"evaluation"`
 	Days         int             `json:"days"`
 	Observations int             `json:"observations"`
@@ -60,6 +61,7 @@ type Lab struct {
 	Baseline     Trial           `json:"baseline"`
 	Adaptive     Trial           `json:"adaptive"`
 	Scorer       Trial           `json:"scorer"`
+	Limits       []LimitTrial    `json:"limits,omitempty"`
 	Recent       []LabEvent      `json:"recent"`
 	Next         string          `json:"next,omitempty"`
 }
@@ -69,6 +71,26 @@ type Trial struct {
 	Groups     int `json:"groups"`
 	Risks      int `json:"risks"`
 	Unverified int `json:"unverified"`
+}
+
+// LimitTrial is what one confidence limit would have dropped, with no other
+// change. Risks turned out useful. Nobody assessed the unverified ones.
+type LimitTrial struct {
+	Confidence float64 `json:"confidence"`
+	Dropped    int     `json:"dropped"`
+	Risks      int     `json:"risks"`
+	Unverified int     `json:"unverified"`
+}
+
+// BusyTrial counts what updates did, or would have done while observing, when
+// they reached a conversation in the middle of an exchange. Wrong counts
+// interruptions the owner marked as less useful.
+type BusyTrial struct {
+	Queue          int `json:"queue"`
+	Note           int `json:"note"`
+	Interrupt      int `json:"interrupt"`
+	InterruptRight int `json:"interruptRight"`
+	InterruptWrong int `json:"interruptWrong"`
 }
 
 type LabEvent struct {
@@ -116,21 +138,27 @@ func (c WorkChange) markMiss(ctx context.Context, tx pgx.Tx) error {
 
 // Each variant sees the same intake groups. Group counts are a lower
 // bound: a large encoded payload can require multiple inference calls.
-const comparisons = `WITH cases AS (
+const trialCases = `WITH cases AS (
  SELECT e.trial,e.connector,e.account,e.pattern='familiar' AS learned,e.shadow_skip AS screened,
- e.triage_vote<>'' AS scored,
+ e.triage_vote<>'' AS scored,e.triage_eligible AS eligible,e.triage_confidence AS confidence,
  (m.event_id IS NOT NULL OR e.state IN ('delivered','deferred') OR e.reason IN ('worker_updated','triage_context') OR f.rating='helpful') IS TRUE AS useful,
  e.started_at IS NULL OR e.state='failed' AS unknown
  FROM connector_events e LEFT JOIN missed_updates m ON m.event_id=e.id LEFT JOIN delivery_feedback f ON f.event_id=e.id
  WHERE e.received_at>=$1 AND e.trial IS NOT NULL AND e.state NOT IN ('queued','running')
  AND NOT e.priority AND NOT e.critical AND e.watch_id IS NULL AND e.reason NOT IN ('replaced','expired','paused','superseded','inactive')
 )
-SELECT count(*),count(*) FILTER(WHERE scored),count(DISTINCT (trial,connector,account)),
+`
+
+const comparisons = trialCases + `SELECT count(*),count(*) FILTER(WHERE scored),count(DISTINCT (trial,connector,account)),
  count(*) FILTER (WHERE NOT learned),count(DISTINCT (trial,connector,account)) FILTER(WHERE NOT learned),
  count(*) FILTER(WHERE learned AND useful),count(*) FILTER(WHERE learned AND unknown),
  count(*) FILTER(WHERE NOT screened),count(DISTINCT (trial,connector,account)) FILTER(WHERE NOT screened),
  count(*) FILTER(WHERE screened AND useful),count(*) FILTER(WHERE screened AND unknown)
 FROM cases`
+
+// A vote without a score has no place on this scale.
+const limitTrials = trialCases + `SELECT l,count(*),count(*) FILTER(WHERE useful),count(*) FILTER(WHERE unknown)
+FROM unnest(ARRAY[0.5,0.6,0.7,0.8,0.9,0.95,0.99]::float8[]) l JOIN cases ON eligible AND confidence>=l GROUP BY l ORDER BY l`
 
 func (s *Store) DecisionLab(ctx context.Context, days int, before string) (Page, error) {
 	if days != 1 && days != 7 && days != 30 || before != "" && !ValidID(before) {
@@ -179,8 +207,25 @@ func (s *Store) DecisionLab(ctx context.Context, days int, before string) (Page,
 		return Page{}, err
 	}
 	lab.Baseline.Kept = lab.Compared
+	limits, err := tx.Query(ctx, limitTrials, since)
+	if err != nil {
+		return Page{}, err
+	}
+	if lab.Limits, err = pgx.CollectRows(limits, pgx.RowToStructByPos[LimitTrial]); err != nil {
+		return Page{}, err
+	}
 	if lab.Timing, err = s.timingTrial(ctx, tx, since); err != nil {
 		return Page{}, err
+	}
+	var busy BusyTrial
+	if err = tx.QueryRow(ctx, `SELECT count(*) FILTER(WHERE busy_action='queue'),count(*) FILTER(WHERE busy_action='note'),count(*) FILTER(WHERE busy_action='interrupt'),
+ count(*) FILTER(WHERE busy_action='interrupt' AND f.rating='helpful'),count(*) FILTER(WHERE busy_action='interrupt' AND f.rating='dismissed')
+ FROM connector_events e LEFT JOIN delivery_feedback f ON f.event_id=e.id WHERE e.received_at>=$1 AND busy_action<>''`, since).
+		Scan(&busy.Queue, &busy.Note, &busy.Interrupt, &busy.InterruptRight, &busy.InterruptWrong); err != nil {
+		return Page{}, err
+	}
+	if busy != (BusyTrial{}) {
+		lab.Busy = &busy
 	}
 	if err = tx.QueryRow(ctx, `SELECT count(*) FILTER(WHERE kind<>'triage'),count(metrics->>'tokens') FILTER(WHERE kind<>'triage'),
  coalesce(sum((metrics->>'tokens')::bigint) FILTER(WHERE kind<>'triage'),0)::bigint,
