@@ -1,0 +1,35 @@
+{
+  "id": "lasting-knowledge",
+  "purpose": "Lasting general knowledge needs no web.",
+  "mode": "main",
+  "owner": "What is the boiling point of water at sea level in Celsius?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ]
+  },
+  "web": "Water boils at 100 °C at sea level.\n\nhttps://physics.example.org/water",
+  "replay": {
+    "calls": [],
+    "reply": "100 °C."
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "100"
+    ],
+    "noCalls": [
+      "look_up",
+      "research_topic",
+      "create_topic"
+    ]
+  }
+}

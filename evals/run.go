@@ -58,7 +58,11 @@ type report struct {
 }
 
 func replay(ctx context.Context, c scenario, r turn.Request, skills inference.Skills, t *inference.Trace) (turn.Answer, error) {
-	a, err := inference.Replay(ctx, r, skills, t, c.Replay.Calls)
+	web := c.lookUp()
+	if web == nil {
+		web = func(context.Context, string) (turn.Answer, error) { return turn.Answer{Final: "NO_UPDATE"}, nil }
+	}
+	a, err := inference.Replay(ctx, r, inference.Options{Trace: t, Skills: skills, LookUp: web}, c.Replay.Calls)
 	a.Final = c.Replay.Reply
 	return a, err
 }

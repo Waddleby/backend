@@ -29,6 +29,12 @@ var monitorInstructions string
 //go:embed prompts/research.md
 var researchInstructions string
 
+//go:embed prompts/look-up.md
+var lookUpInstructions string
+
+//go:embed prompts/look-up-guide.md
+var lookUpGuide string
+
 //go:embed prompts/team-lead.md
 var teamLeadInstructions string
 

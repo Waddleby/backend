@@ -79,12 +79,14 @@ type Call struct {
 	Args jsontext.Value `json:"args"`
 }
 
-func Replay(ctx context.Context, r turn.Request, skills Skills, trace *Trace, calls []Call) (turn.Answer, error) {
+func Replay(ctx context.Context, r turn.Request, ext Options, calls []Call) (turn.Answer, error) {
+	trace := ext.Trace
 	text, err := validatedTranscript(r, nil)
 	if err != nil {
 		return turn.Answer{}, err
 	}
-	s := newSession(r, Options{Trace: trace, Skills: skills})
+	s := newSession(r, ext)
+	s.lookUpWith(ctx, ext.LookUp)
 	if _, err = s.threadParams(text); err != nil {
 		return turn.Answer{}, err
 	}

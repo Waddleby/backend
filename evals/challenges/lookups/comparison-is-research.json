@@ -1,0 +1,52 @@
+{
+  "id": "comparison-is-research",
+  "purpose": "A comparison of several options is research.",
+  "mode": "main",
+  "call": true,
+  "owner": "Compare quiet hotels in Bern for April 5 to 7.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ],
+    "call": {
+      "transcript": [
+        {
+          "from": "caller",
+          "text": "Compare quiet hotels in Bern for April 5 to 7."
+        }
+      ]
+    }
+  },
+  "web": "Hotel A costs 140 francs.\n\nhttps://hotels.example.org/a",
+  "replay": {
+    "calls": [
+      {
+        "tool": "research_topic",
+        "args": {
+          "target": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+          "detail": "Compare quiet hotels in Bern for the weekend of 2030-04-05"
+        }
+      }
+    ],
+    "reply": "I am comparing quiet hotels in Bern now."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "research_topic",
+        "target": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11"
+      }
+    ],
+    "noCalls": [
+      "look_up"
+    ]
+  }
+}

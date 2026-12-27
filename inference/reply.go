@@ -45,6 +45,8 @@ type Options struct {
 	Trace    *Trace
 	Skills   Skills
 	Profiles Profiles
+	// LookUp is set by the provider. A fixture supplies its own.
+	LookUp LookUp
 }
 
 func jpegURL(data []byte) string {
@@ -94,6 +96,9 @@ func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, er
 		// The lead and the writer read every report of the team.
 		size = 96 << 10
 	}
+	if r.Quick && (!r.Research || r.Long || r.Team != "" || r.Monitor) {
+		return "", errors.New("invalid lookup scope")
+	}
 	if r.Long && (r.Interactive || r.Tools) {
 		return "", errors.New("a conversation has a time limit")
 	}
@@ -116,7 +121,7 @@ func newSession(r turn.Request, ext Options) *session {
 		asOf: r.AsOf, guidance: ext.Skills, review: r.Review,
 		file: r.File, profiles: ext.Profiles,
 		role: r.Role, difficult: r.Difficult, private: r.Private, preparation: r.Preparation, memory: r.Memory, recall: r.Recall,
-		stage: r.Stage, connector: r.Connector, research: r.Research, monitor: r.Monitor, interactive: r.Interactive, tools: r.Tools,
+		stage: r.Stage, connector: r.Connector, research: r.Research, monitor: r.Monitor, interactive: r.Interactive, tools: r.Tools, quick: r.Quick,
 		scope: scopeFor(r.History), projects: projectText(r.History), trace: ext.Trace,
 	}
 	if r.Private && r.Role == turn.Owl && len(r.History) == 1 {
@@ -126,6 +131,9 @@ func newSession(r turn.Request, ext Options) *session {
 		if json.Unmarshal([]byte(r.History[0].Body), &job) == nil {
 			s.scope.memoryTask = job.Task
 		}
+	}
+	if len(r.History) > 0 && r.History[0].Author == "workspace" {
+		s.workspace = r.History[0].Body
 	}
 	s.scope.callback = r.Callback
 	s.scope.side = r.Side
@@ -188,6 +196,9 @@ func (s *session) threadParams(text string) (object, error) {
 		if tool := s.skillTool(); tool != nil {
 			tools = append(tools, tool)
 		}
+		if s.canLookUp() {
+			tools = append(tools, lookUpTool())
+		}
 		if s.contextLookup != nil {
 			tools = append(tools, contextTools(s.scope.Current == "Main Chat")...)
 		}
@@ -228,6 +239,9 @@ func (s *session) threadParams(text string) (object, error) {
 			if s.contextLookup != nil {
 				guide.WriteString(historyGuide + readGuideInstructions)
 			}
+			if s.canLookUp() {
+				guide.WriteString(lookUpGuide)
+			}
 			for _, account := range s.scope.Connectors {
 				if agenttools.Provider(account.ID) != account.ID {
 					guide.WriteString("\nUse the exact account-specific integration ID for each connector_write. Match the requested label and account, keeping work and personal data separate. Ask which account when ambiguous. Never switch to another account to get permission.")
@@ -258,7 +272,10 @@ func (s *session) threadParams(text string) (object, error) {
 	if s.connector {
 		params["developerInstructions"] = params["developerInstructions"].(string) + fulfillmentInstructions
 	}
-	if s.team != "" {
+	if s.quick {
+		params["baseInstructions"] = analysisBase
+		params["developerInstructions"] = lookUpInstructions
+	} else if s.team != "" {
 		params["baseInstructions"] = analysisBase
 		params["developerInstructions"] = map[turn.TeamPart]string{turn.Lead: teamLeadInstructions, turn.Writer: teamWriterInstructions, turn.Check: teamCheckInstructions}[s.team]
 	} else if !fileProcedure {

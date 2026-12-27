@@ -544,6 +544,9 @@ func (s *session) propose(f frame) (resultErr error) {
 	if params.Tool == "read_today" {
 		return s.readDay(f, params.Args, params.Format)
 	}
+	if params.Tool == "look_up" {
+		return s.quickAnswer(f, params.Args)
+	}
 	if params.Tool == "search_context" || params.Tool == "read_context" || params.Tool == "consult_topic" {
 		return s.retrieve(f, params.Tool, params.Args)
 	}

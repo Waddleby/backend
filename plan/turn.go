@@ -239,6 +239,11 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 		m.MemoryReads = a.Metrics.MemoryReads
 		m.Reads = a.Metrics.Reads
 		m.Searches = a.Metrics.Searches
+		// Lookups used the plan too.
+		m.Tokens += a.Metrics.Tokens
+		m.Input += a.Metrics.Input
+		m.Output += a.Metrics.Output
+		m.Cached += a.Metrics.Cached
 		m.ContextReads = a.Metrics.ContextReads
 		if err != nil {
 			ans = turn.Answer{Steps: a.Steps, Metrics: m}
@@ -479,6 +484,10 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 						return ans, err
 					}
 				}
+			}
+			if len(calls) == 1 && s.Settled() != "" {
+				final = s.Settled()
+				return ans, nil
 			}
 			settled = settled && len(s.Answer().Proposals) > before
 			input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": toolOutput(out, images)})

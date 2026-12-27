@@ -76,7 +76,7 @@ func TestBriefGuard(t *testing.T) {
 			calls = append([]Call{{Tool: "search_context", Args: []byte(`{"kind":"alerts","query":"viewing"}`)}}, calls...)
 		}
 		var trace Trace
-		a, err := Replay(t.Context(), r, nil, &trace, calls)
+		a, err := Replay(t.Context(), r, Options{Trace: &trace}, calls)
 		if err != nil {
 			t.Fatal(err)
 		}

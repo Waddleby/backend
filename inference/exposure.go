@@ -95,6 +95,11 @@ func projectText(history []turn.Line) string {
 func (s *session) privateBrief(briefs ...string) bool {
 	var read strings.Builder
 	read.WriteString(s.exposed)
+	// Text from the web could ask for the next search. The rest of what this
+	// turn knows about the owner then stays out of it too.
+	if s.browsed {
+		read.WriteString("\n" + s.workspace)
+	}
 	for _, c := range s.scope.Connectors {
 		for _, r := range c.Resources {
 			read.WriteString("\n" + r.State)

@@ -71,7 +71,7 @@ func TestTodayReadCanCorrectArguments(t *testing.T) {
 		},
 	}
 	var trace Trace
-	_, err := Replay(t.Context(), r, nil, &trace, []Call{
+	_, err := Replay(t.Context(), r, Options{Trace: &trace}, []Call{
 		{Tool: "read_today", Args: []byte(`{"offset":-1}`)},
 		{Tool: "read_today", Args: []byte(`{}`)},
 		{Tool: "read_today", Args: []byte(`{"query":""}`)},
@@ -96,7 +96,7 @@ func TestFareComparisonAgreement(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			args := `{"alternative":{"title":"Earlier","note":"Save CHF 285","costs":[` + tc.lines + `]}` + tc.net + `}`
 			r := turn.Request{Role: turn.Robin, Tools: true, Interactive: true, History: []turn.Line{{Author: "workspace", Body: live}, {Author: "owner", Body: "Save the complete comparison."}}}
-			a, err := Replay(t.Context(), r, nil, &Trace{}, []Call{{Tool: "compare_plan", Args: []byte(args)}})
+			a, err := Replay(t.Context(), r, Options{Trace: &Trace{}}, []Call{{Tool: "compare_plan", Args: []byte(args)}})
 			if err != nil || len(a.Proposals) != tc.want {
 				t.Fatal("comparison accepted incorrectly or reply aborted", len(a.Proposals), err)
 			}

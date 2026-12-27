@@ -3,6 +3,7 @@
 package evals
 
 import (
+	"context"
 	"embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -44,7 +45,10 @@ type scenario struct {
 	Calendar   fictionalCalendar              `json:"calendar,omitempty"`
 	Outdoors   fictionalOutdoors              `json:"outdoors,omitempty"`
 	Coding     fictionalCoding                `json:"coding,omitempty"`
-	Replay     struct {
+	// Web is what a lookup finds. Without it a live run searches the real web
+	// and a replay finds nothing.
+	Web    string `json:"web,omitempty"`
+	Replay struct {
 		Calls    []inference.Call `json:"calls,omitempty"`
 		Reply    string           `json:"reply"`
 		Rejected []string         `json:"rejected,omitempty"`
@@ -530,4 +534,12 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 		}
 	}
 	return problems
+}
+
+// lookUp answers every question of a case with its fixed web result.
+func (c scenario) lookUp() inference.LookUp {
+	if c.Web == "" {
+		return nil
+	}
+	return func(context.Context, string) (turn.Answer, error) { return turn.Answer{Final: c.Web}, nil }
 }
