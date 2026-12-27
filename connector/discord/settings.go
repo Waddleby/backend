@@ -17,10 +17,10 @@ func Form() connector.Form {
 		Fields: []connector.Field{
 			{Key: "acknowledge", Type: "toggle", Required: true, Label: "I understand the risk to my Discord account"},
 			connector.AccountLabel(),
-			{Key: "events", Type: "toggle", DefaultOn: true, Label: "Follow Discord notifications", Hint: "Pip gets direct and server messages that match your Discord notification settings. It skips muted conversations."},
+			{Key: "events", Type: "toggle", DefaultOn: true, Label: "Follow Discord notifications", Hint: "Pip gets direct and server messages that match your Discord notification settings and skips muted conversations."},
 			{Key: "channels", Type: "list", Advanced: true, Label: "Only follow these conversations", Placeholder: "Channel links or DM IDs", Hint: "Separate entries with commas, or leave blank for no limit. To include a thread, add its own link."},
-			{Key: "sendTo", Type: "list", Advanced: true, Label: "Where Pip can propose messages", Placeholder: "Channel links or DM IDs", Hint: "You approve every message before it is sent. Leave blank to block sending. If you listed conversations above, use only those."},
-			{Key: "publish", Type: "toggle", Advanced: true, Label: "Let Pip see which conversations you listed", Hint: "Pip gets their channel IDs when it asks, but no message history."},
+			{Key: "sendTo", Type: "list", Advanced: true, Label: "Where Pip can propose messages", Placeholder: "Channel links or DM IDs", Hint: "Pip asks for your approval before sending a message. Leave blank to block sending. If you listed conversations above, choose from those."},
+			{Key: "publish", Type: "toggle", Advanced: true, Label: "Let Pip see which conversations you listed", Hint: "Pip can look up their channel IDs, without message history."},
 		},
 	}
 }
