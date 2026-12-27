@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,10 +11,10 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
-// Replaying the manifest across a restart must not duplicate either the draft
-// or a notification. A new cancellation invalidates even an approved send.
+// Replaying the manifest across a restart must not duplicate the question or
+// its notification. A new cancellation withdraws it.
 func checkFindings(t *testing.T, ctx context.Context, s *Store, chatID string) {
-	for n, order := range []string{"mail first", "calendar first", "shadow", "lost receipt", "confirmed correction"} {
+	for n, order := range []string{"mail first", "calendar first", "shadow", "declined", "cancelled booking"} {
 		t.Run(order, func(t *testing.T) {
 			policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 			if n == 1 {
@@ -35,7 +34,7 @@ func checkFindings(t *testing.T, ctx context.Context, s *Store, chatID string) {
 				t.Fatal(err)
 			}
 			user := fmt.Sprintf("studio%d@example.org", n)
-			account := connector.Account{ID: "google", User: user, Operations: []string{"create_email"}}
+			account := connector.Account{ID: "google", User: user}
 			ref := "RST-223"
 			mail := connector.Resource{ID: "mail:m1", Version: "abc", State: "desk@example.org · Studio booking", Booking: &connector.BookingFact{Reference: ref, Day: "2027-03-03", Sender: "desk@example.org"}}
 			event := connector.Resource{ID: "calendar:c1", Version: "def", State: "Studio A", Booking: &connector.BookingFact{Reference: ref, Day: "2027-03-04"}}
@@ -43,17 +42,10 @@ func checkFindings(t *testing.T, ctx context.Context, s *Store, chatID string) {
 			send := func(resources ...connector.Resource) {
 				t.Helper()
 				account.Resources = resources
-				r, err := store.Exchange(ctx, connector.Call{Account: account, Read: &connector.Read{At: time.Now().UTC(), Status: "history"}})
-				if err != nil || r.Write != nil {
-					t.Fatal("intake", r, err)
-				}
-			}
-			poll := func() connector.Result {
-				r, err := store.Exchange(ctx, connector.Call{Account: account, Heartbeat: true})
+				_, err := store.Exchange(ctx, connector.Call{Account: account, Read: &connector.Read{At: time.Now().UTC(), Status: "history"}})
 				if err != nil {
-					t.Fatal(err)
+					t.Fatal("intake", err)
 				}
-				return r
 			}
 			if n == 1 {
 				send(event)
@@ -83,106 +75,36 @@ func checkFindings(t *testing.T, ctx context.Context, s *Store, chatID string) {
 				want = 0
 			}
 			if count != 1 || notices != want {
-				t.Fatalf("draft count %d, notices %d", count, notices)
+				t.Fatalf("question count %d, notices %d", count, notices)
 			}
-			draft := f.snapshot().Requests[0]
-			if !draft.CanReview || draft.Proposal.Tool != "booking_draft" || !strings.Contains(draft.Proposal.Confirmed, "3 March") || !strings.Contains(draft.Proposal.Calendar, "4 March") {
-				t.Fatal("missing both source dates", draft)
+			asked := f.snapshot().Requests[0]
+			if c := asked.Proposal.Choices; asked.Proposal.Tool != "ask_feedback" || len(c) != 2 || !strings.Contains(c[0], "3 March") || !strings.Contains(c[1], "4 March") {
+				t.Fatal("missing both source dates", asked)
 			}
 			if n == 1 {
-				// A quiet finding resolves before release. Its original draft
+				// A quiet finding resolves before release. Its question
 				// is withdrawn, including the waiting brief item.
 				event.Version = "changed"
 				event.Booking.Day = mail.Booking.Day
 				send(event, mail)
 				var waiting bool
-				if err = s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM brief_items WHERE source_id=$1)`, draft.ID).Scan(&waiting); err != nil || waiting || f.snapshot().Requests[0].State != "cancelled" {
+				if err = s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM brief_items WHERE source_id=$1)`, asked.ID).Scan(&waiting); err != nil || waiting || f.snapshot().Requests[0].State != "cancelled" {
 					t.Fatal("stale brief", waiting, err)
 				}
 				return
 			}
-			f.do(WorkChange{Action: "edit_draft", Target: draft.ID, Rev: 1, Title: "Studio A", Answer: "Could we confirm the fourth?"}, nil)
-			f.do(WorkChange{Action: "review_booking", Target: draft.ID, Rev: 1}, ErrWorkChanged)
-			action := f.do(WorkChange{Action: "review_booking", Target: draft.ID, Rev: 2}, nil).Requests[0]
-			if action.Proposal.Detail != "Could we confirm the fourth?" || action.Proposal.Destination != "desk@example.org" || len(action.Digest) != 64 || poll().Write != nil {
-				t.Fatal("review changed or executed", action)
-			}
-			f.do(WorkChange{Action: "confirm_write", Target: action.ID, Digest: action.Digest}, nil)
-			if result := poll(); !result.Refresh || result.Write != nil {
-				t.Fatal("claimed without post-approval refresh", result)
-			}
-			if n == 4 {
-				send(mail, event)
-				if w := poll().Write; w == nil || w.ID != action.ID || w.Goal == "" || w.FollowUp == "" {
-					t.Fatal("no correction tracking")
-				}
-				_, err := store.Exchange(ctx, connector.Call{Account: account, Heartbeat: true, Receipt: &connector.Receipt{ID: action.ID, Outcome: "completed", Thread: "thread", Sent: "sent"}})
-				if err != nil {
-					t.Fatal(err)
-				}
-				check := func(state string) {
-					t.Helper()
-					for _, v := range f.snapshot().Commitments {
-						if v.WriteID == action.ID && v.State == state && (state != "done" || strings.Contains(v.Evidence, "2027-03-04")) {
-							return
-						}
-					}
-					t.Fatal("correction should be", state)
-				}
-				check("waiting")
-				send(event)
-				check("waiting")
-				mail.Booking.Day = event.Booking.Day
-				mail.Version = "corrected"
-				send(event, mail)
-				check("done")
-				if poll().Write != nil {
-					t.Fatal("resolution sent another message")
-				}
-				return
-			}
 			if n == 3 {
-				send(mail, event)
-				run, stop := context.WithTimeout(ctx, 4*time.Second)
-				defer stop()
-				var sends, lost int
-				client := connector.Client{Account: account, Exchange: func(ctx context.Context, call connector.Call) (connector.Result, error) {
-					if call.Receipt != nil {
-						lost++
-						stop()
-						return connector.Result{}, errors.New("receipt dropped after provider accepted the message")
-					}
-					call.Heartbeat = true
-					call.Account.Resources = nil
-					return store.Exchange(ctx, call)
-				}}
-				err := client.Run(run, func(_ context.Context, w connector.Write) connector.Receipt {
-					if w.ID != action.ID || w.Digest != action.Digest || w.Body != "Could we confirm the fourth?" {
-						t.Fatal("wrong write", w)
-					}
-					sends++
-					return connector.Receipt{Outcome: "completed"}
-				})
-				if err != nil || sends != 1 || lost != 1 {
-					t.Fatal("receipts", err, sends, lost)
+				// Declined once, it stays closed while the facts are the same.
+				f.do(WorkChange{Action: "decline", Target: asked.ID}, nil)
+				send(event, mail)
+				if again := f.snapshot().Requests[0]; again.ID != asked.ID || again.State != "declined" {
+					t.Fatal("asked again", again)
 				}
-				store = NewStore(s.db, policy, nil)
-				_, err = s.db.Exec(ctx, `UPDATE connector_writes SET changed_at=now()-interval '90 seconds' WHERE request_id=$1`, action.ID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err = store.expireConnectors(ctx); err != nil {
-					t.Fatal(err)
-				}
-				if poll().Write != nil || f.snapshot().Requests[0].Delivery != "unknown" {
-					t.Fatal("unconfirmed receipt allowed a resend")
-				}
-				f.do(WorkChange{Action: "confirm_write", Target: action.ID, Digest: action.Digest}, ErrWorkChanged)
 				return
 			}
 			send(mail, event, cancel)
-			if poll().Write != nil || f.snapshot().Requests[0].Delivery != "expired" {
-				t.Fatal("new cancellation did not revoke approval")
+			if f.snapshot().Requests[0].State != "cancelled" {
+				t.Fatal("still asks about a cancelled booking")
 			}
 		})
 	}

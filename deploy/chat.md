@@ -21,7 +21,7 @@ The app stores the connection in Keychain and reconnects automatically after a n
 
 The script prepares files, builds the services, reloads NATS permissions and checks one synthetic live turn. Sign in to ChatGPT from your own terminal when prompted. The agent retains its session in the existing named volume. A failed live check stops setup. New messages, relevant history and notes opened on demand can reach OpenAI. The [model guide](agents.md) explains role selection.
 
-Wait for the services to become healthy. Each text turn starts a fresh, ephemeral app-server thread using a limited workspace summary, up to 15 previous completed pairs from the same conversation and the new message, capped at 64 KiB of text. Failed turns and legacy messages never submitted for inference stay out of future prompts. The agent has no database login, owner token, host workspace or published TCP port. The API, worker and agent communicate over a private NATS network. Only the agent joins the outbound provider network. The adapter requires the pinned version, managed ChatGPT sign-in, a read-only thread and disabled shell, file, browser, plugin and external integration tools. The pinned CLI uses its bundled function host to dispatch the Waddleby tools. Unexpected tool requests fail the turn. Live web search is available only on isolated research turns. Only a separately configured connector can execute an owner-confirmed external write.
+Wait for the services to become healthy. Each text turn starts a fresh, ephemeral app-server thread using a limited workspace summary, up to 15 previous completed pairs from the same conversation and the new message, capped at 64 KiB of text. Failed turns and legacy messages never submitted for inference stay out of future prompts. The agent has no database login, owner token, host workspace or published TCP port. The API, worker and agent communicate over a private NATS network. Only the agent joins the outbound provider network. The adapter requires the pinned version, managed ChatGPT sign-in, a read-only thread and disabled shell, file, browser, plugin and external integration tools. The pinned CLI uses its bundled function host to dispatch the Waddleby tools. Unexpected tool requests fail the turn. Live web search is available only on isolated research turns. Only the gateway can execute a change in another app, after the owner approved it.
 
 The worker can run different conversations in parallel, even with the app closed. Direct messages and forwarded notes steer active conversation turns. Migration 100 gives standalone public research a separate per-topic lease. A later reply can proceed in that topic without becoming search input. Cancellation, Quiet mode, changed limits and stale plans still govern publication. Scheduled tasks, monitors and price scenarios retain the ordinary lease. Each result lists the exact sequence numbers accepted by inference. The worker rechecks them in order under the transaction lock before publishing a reply or applying any proposals. A late or missing input supersedes the result. When the agent is busy or has no subscriber, the worker requeues the conversation turn and releases its slot. Each consecutive refusal doubles the delay from one second up to 30 seconds. Other conversations remain eligible, and later messages stay behind the delayed turn. Uncertain provider outcomes are never automatically retried. See [deployment and routing](agents.md#role-selection). Missing sign-in, protocol errors and timeouts result in a failed reply. If a running turn is interrupted by a crash, the worker marks it failed after three minutes instead of automatically spending another turn. Interrupted research is the exception and [continues by itself](#a-research-team). Check `docker compose -f compose.yaml logs --tail 30 worker agent chat` and the login status above. Send a fresh message to try again. Readiness checks the role and its local dependencies. It does not call the provider.
 
@@ -117,7 +117,7 @@ If the model submits an invalid topic or task update, the agent rejects that cal
 
 For `create_topic`, `forward_topic` and `link_topic`, the assistant message includes a `topicLinks` array of server-validated topic UUIDs. Resolve the titles from the current workspace and open each topic by ID. The links remain usable after a rename, archive or restart. Links never come from parsing generated URLs.
 
-`ask_feedback` and `ask_permission` create questions. Booking checks can also create an unsent draft. Feedback asks for missing information. Permission requires a named external integration, destination and action preview. When a Main Chat reply creates or links exactly one topic, its question appears in that topic. Ambiguous links leave the question in Main Chat. Task and topic questions always stay in their originating conversation.
+`ask_feedback` creates a question for missing information. When a Main Chat reply creates or links exactly one topic, its question appears in that topic. Ambiguous links leave the question in Main Chat. Task and topic questions always stay in their originating conversation. Every change in another app needs its own approval in the gateway, never a question.
 
 When Main Chat starts an existing topic task, the assistant message links back to that topic. The workspace task’s originMessage identifies the handoff while the task runs or waits for feedback. The client can show completion on the link. Results stay in the task’s own topic.
 
@@ -143,9 +143,9 @@ For a future read-only connector, the authenticated `work.change` action `bookin
 {"chatId":"09c29c74-ce90-443d-a127-5c49f587738a","mode":"codex","commandId":"3e373219-004b-478b-9980-70c61f773b98","action":"booking_update","rev":1,"booking":{"key":"studio-742","title":"Studio shoot","source":"confirmation","day":"2027-03-03","recipient":"Studio bookings"}}
 ```
 
-The `rev` increases independently per source. Retry a command with the same `commandId`. Stale revisions fail. Retry paused updates after resuming. Set `withdraw` to true and omit `day` and `recipient` to retract that source. Only conflicting dates produce an alert. Changed evidence retires the old draft, and replaying unchanged evidence leaves edits and dismissals alone. Updates arrive in-app through workspace sync. There is no push delivery.
+The `rev` increases independently per source. Retry a command with the same `commandId`. Stale revisions fail. Retry paused updates after resuming. Set `withdraw` to true and omit `day` and `recipient` to retract that source. Only conflicting dates produce an alert. Changed evidence withdraws the old question, and replaying unchanged evidence never asks again. Updates arrive in-app through workspace sync. There is no push delivery.
 
-A `booking_draft` request holds the two dates and a local clarification email. Use `edit_draft` with the request UUID as `target`, `targetRev` as `rev`, the subject as `title` (160 characters) and the reply as `answer` (4,096 UTF-8 bytes). Use `dismiss_draft` with just the target and revision. Both update the card in place. The server rejects `approve` for a draft. No local draft action sends email, modifies a calendar or queues an approval follow-up.
+Two different dates for one booking become an ordinary question with both dates as choices. It does not hold back other updates. The answer continues the conversation, where Pip can prepare an email or a calendar change for approval.
 
 ### Conversation updates
 
@@ -258,11 +258,11 @@ The owner can submit `notification_feedback` with the event ID as `target` and `
 
 A `save_document` proposal stores Markdown with the reply. Research results are saved on delivery. Messages carry document metadata. Fetch the body using `document.get` with the document ID in `id` or `GET /v1/chat/documents/{id}`.
 
-### Pending decisions
+### Prompts
 
-`decisions.list` accepts `{}` or `{"before":"<last request UUID>"}`. Its HTTP fallback is `GET /v1/chat/decisions?before=<UUID>`. Both return a chat page with empty `messages`, `decisions.version`, at most 25 `decisions.items` and a top-level `more`. Read older cards by the last ID, even if that request has since been resolved. Restart from page one when the workspace version changes. This includes unresolved unknown deliveries and is independent of recent Activity.
+Everything that waits for the owner is a [prompt](../contracts/client/v1/README.md#prompts): a question, an approval for a linked account, or a coding agent that waits in T3 Code. Each history page lists the open and the recently settled ones. `prompt.get` or `GET /v1/chat/prompts/<UUID>` opens one. `POST /v1/chat/prompts` decides, over HTTP only.
 
-Each external write carries a server-generated `digest`. Echo the digest from the displayed card in `work.change` with `action=confirm_write` and its request ID as `target`. Omitted, stale or altered fingerprints cannot authorize a write. The editable booking draft uses `review_booking` with its current revision to prepare a separate exact email approval. See [read coverage and approval checks](findings.md).
+Questions live in PostgreSQL, approvals in the gateway. `prompt_receipts` remembers each decision before an approval leaves for the gateway. If the reply is lost, the client repeats the same command and finds out what happened. Nothing runs twice. The receipt has the decision’s fingerprint and outcome, never the arguments. See [the decision record](../docs/decisions/19-widgets.md#prompts).
 
 ### Commitments
 
@@ -292,14 +292,6 @@ The paperclip accepts one file up to 8 MiB, or up to six images of that size in 
 The Mac transcribes the selected application and microphone on device. Keep on Mac does not queue a command. Explicitly sharing a reviewed transcript uses the attachment transport above with kind `meeting`, a .txt file, no preview and a short title as the message body. Never include raw audio. The server accepts at most 192 KiB of complete UTF-8 and 12,000 newlines per part. Later conversation turns wait separately. Meeting files cannot be linked to tasks.
 
 The OpenAI recap turn uses the configured interactive provider with no search, tools, memory, extra conversations or connector lookups. The worker validates the result against numbered nonblank lines, quotes selected promises directly, and commits the summary and linked notes in the same transaction. Notes do not automatically follow project edits. Out-of-range references and invalid model output fail the turn. Retry the existing failed reply instead of re-uploading.
-
-## After an approved message
-
-For an email or comment that expects a result, `connector_write` may include a short `goal` and an unsent `followUp` together. Both are included in the preview and approval fingerprint. Only the approved message goes to the provider. A committed success receipt starts one 48-hour commitment. Replayed receipts, declines, expired claims, failed sends and unknown results never start another timer.
-
-A supported reply must match the source account and resource. For mail, the connector retains the sent message and thread IDs returned by [Gmail](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send) and compares the [thread](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages) and sender. A keyed booking correction requires a newer matching calendar and confirmation. Inconclusive updates leave the commitment open, but suppress an unanswered-message draft.
-
-Where available, `review_followup` accepts the current commitment UUID, revision and edited `answer`. It only stages a new pending proposal. The owner must approve the new digest and the connector must still pass its freshness checks. A missing thread, incomplete coverage, an update or a changed commitment can make a draft unavailable. Use the existing Complete, Stop or Change deadline controls to manage tracking.
 
 ## Delivery feedback
 

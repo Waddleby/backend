@@ -18,17 +18,9 @@ type Evidence struct {
 // Binding stays immutable from the approval card through the last provider
 // read. Deadline is a shorter, independently enforced execution lease.
 type Binding struct {
-	Follows       string     `json:"follows,omitempty"`
-	Sent          string     `json:"sent,omitempty"`
-	ReplyThread   string     `json:"replyThread,omitempty"`
-	Investigation string     `json:"investigation,omitempty"`
-	Thread        string     `json:"thread,omitempty"`
-	Message       string     `json:"message"`
-	Revision      int64      `json:"revision"`
-	Expires       int64      `json:"expires"`
-	Reference     string     `json:"reference,omitempty"`
-	Generation    int64      `json:"generation,omitempty"`
-	Evidence      []Evidence `json:"evidence,omitempty"`
+	Message  string `json:"message"`
+	Revision int64  `json:"revision"`
+	Expires  int64  `json:"expires"`
 }
 
 func (w Write) Fingerprint(source, account string) string {

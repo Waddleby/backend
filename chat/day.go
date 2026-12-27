@@ -149,7 +149,7 @@ func areaPlan(ctx context.Context, tx pgx.Tx, now time.Time, area string) (*DayP
  WHERE k.state IN ('open','waiting','failed','queued','running')
  UNION ALL
  SELECT r.id,r.topic_id,'decision',`+decisionLabel+`,NULL,'needs',0,'',false,0
- FROM chat_requests r WHERE r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id) AND NOT EXISTS(SELECT FROM approval_status WHERE request_id=r.id AND reason<>'')
+ FROM chat_requests r WHERE r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
  AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')
  UNION ALL
  SELECT c.id,c.topic_id,'commitment',c.title,c.due_at,'needs',0,'',false,0

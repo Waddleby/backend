@@ -32,7 +32,6 @@ type briefItem struct {
 	promises                              []pendingPromise
 	taskRev                               int64
 	taskTitle                             string
-	review                                *reviewDraft
 	id, kind, topic, body, stale, related string
 	link                                  string
 	important                             bool
@@ -79,15 +78,13 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		rows, err := tx.Query(ctx, `SELECT b.source_id::text,b.kind,b.topic_id::text,b.body,r.turn_id::text,t.is_chat,t.state='active' AND (b.kind<>'schedule' OR (NOT sc.cancelled AND (sc.kind='reminder' OR r.limits_rev=t.limits_rev) AND `+currentMonitorAlert+` AND NOT EXISTS(SELECT FROM plan_readiness p WHERE p.schedule_id=sc.id AND (`+staleStep+` OR (SELECT initiative='Quiet' FROM chat_automation))) AND (sc.expires_at IS NULL OR sc.expires_at>now()))),
- EXISTS(SELECT FROM approval_status WHERE request_id=b.source_id AND reason='' AND w.state='pending')
- OR EXISTS(SELECT FROM chat_requests r WHERE r.id=b.source_id AND r.state='pending' AND r.proposal->>'tool'='booking_draft' AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')),w.request_id IS NULL,coalesce(v.reason,''),b.draft,b.promises,b.important,coalesce(e.connector,''),coalesce(e.resource_id,''),coalesce(ea.address,''),coalesce(e.link,'')
+ EXISTS(SELECT FROM chat_requests r WHERE r.id=b.source_id AND r.state='pending' AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')),coalesce(v.reason,''),b.promises,b.important,coalesce(e.connector,''),coalesce(e.resource_id,''),coalesce(ea.address,''),coalesce(e.link,'')
  FROM brief_items b JOIN topics t ON t.id=b.topic_id
  LEFT JOIN connector_events e ON e.id=b.source_id AND b.kind='event'
  LEFT JOIN connector_accounts ea ON ea.id=e.connector AND ea.account=e.account
  LEFT JOIN chat_schedule_runs r ON r.id=b.source_id AND b.kind='schedule'
  LEFT JOIN chat_schedules sc ON sc.id=r.schedule_id
  LEFT JOIN wake_status v ON v.id=b.source_id AND b.kind='event'
- LEFT JOIN connector_writes w ON w.request_id=b.source_id AND b.kind='approval'
  WHERE b.area=$2 AND brief_allowed(b,$3::text::timestamp) AND NOT (SELECT paused FROM chat_automation) AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=b.source_id AND sn.resume_at>$1) AND (release_at IS NULL OR release_at<=$1)
  ORDER BY b.saved_at,b.source_id LIMIT 100`, now, area, local)
 		if err != nil {
@@ -96,7 +93,7 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 		items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (briefItem, error) {
 			var b briefItem
 			var source, resource, address, stored string
-			err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.turn, &b.main, &b.active, &b.pending, &b.draft, &b.stale, &b.review, &b.promises, &b.important, &source, &resource, &address, &stored)
+			err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.turn, &b.main, &b.active, &b.pending, &b.stale, &b.promises, &b.important, &source, &resource, &address, &stored)
 			b.link = eventLink(source, resource, address, stored)
 			if b.stale != "" {
 				b.active = false
@@ -190,7 +187,7 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 			brief.Area = area
 		}
 		topics := map[string]bool{}
-		var pending, drafts, updates int
+		var pending, updates int
 		var approvals []string
 
 		included := map[string]bool{}
@@ -258,11 +255,7 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 				if b.pending && b.active {
 					sources = append(sources, b)
 					approvals = append(approvals, b.id)
-					if b.draft {
-						drafts++
-					} else {
-						pending++
-					}
+					pending++
 					if !b.main {
 						topics[b.topic] = true
 					}
@@ -273,11 +266,11 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 			outcome := "silent"
 			if b.active {
 				sources = append(sources, b)
-				if len(b.promises) > 0 && b.main && b.review == nil {
+				if len(b.promises) > 0 && b.main {
 					pendingPromises = append(pendingPromises, b)
 				}
 				outcome = "delivered"
-				if b.main && b.review == nil {
+				if b.main {
 					// Keep every source receipt while coalescing identical overnight updates.
 					text := strings.TrimSpace(b.body)
 					if !included[text] || b.kind == "schedule" {
@@ -312,26 +305,9 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 					if err = savePromises(ctx, tx, b.topic, target, b.promiseEvent(), b.promises); err != nil {
 						return false, err
 					}
-					if b.review != nil {
-						staged, err := b.review.stage(ctx, tx, b.topic, target, reviewInBrief)
-						if err != nil {
-							return false, err
-						}
-						if staged {
-							var request string
-							if err := tx.QueryRow(ctx, "SELECT id::text FROM chat_requests WHERE message_id=$1 AND state='pending'", target).Scan(&request); err != nil {
-								return false, err
-							}
-							approvals = append(approvals, request)
-							pending++
-						} else if b.main {
-							brief.note("Since your last brief", withLink(strings.TrimSpace(b.body), b.link))
-							size += len(b.body) + 6
-						}
-					}
 					if !b.main {
 						topics[b.topic] = true
-						if area != "" && b.kind == "event" && b.review == nil {
+						if area != "" && b.kind == "event" {
 							brief.note("Updates", withLink(strings.SplitN(b.body, "\n\n", 2)[0], b.link))
 						} else {
 							updates++
@@ -357,7 +333,7 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 			}
 		}
 		// Keep a readable summary for copy and notifications, and link live requests
-		// directly from the new presentation without exposing a draft in Main.
+		// directly from the brief.
 		if len(approvals) > 0 {
 			rows, err := tx.Query(ctx, `SELECT r.id::text,r.topic_id::text,'decision',CASE WHEN t.is_chat THEN '' ELSE t.name||' · ' END||`+decisionLabel+`
  FROM chat_requests r JOIN topics t ON t.id=r.topic_id WHERE r.id=ANY($1::uuid[]) AND r.state='pending' ORDER BY r.created_at,r.id`, approvals)
@@ -369,10 +345,10 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 				return false, err
 			}
 			for _, item := range actions {
-				brief.add("Ready for review", item)
+				brief.add("Waiting for you", item)
 			}
 		}
-		brief.counts(updates, drafts, pending)
+		brief.counts(updates, pending)
 		if area == "" && day != "" {
 			if err := brief.noteGap(ctx, tx, now.In(s.schedule.zone), false); err != nil {
 				return false, err
@@ -449,7 +425,7 @@ func agenda(ctx context.Context, tx pgx.Tx, day string, now time.Time) ([]briefI
 
 // A check-back is eligible while waiting on either person. The delivery
 // decision rechecks this after the brief is queued.
-const waitingObligation = `state='waiting' AND waiting_on IN ('owner','other') AND write_id IS NULL`
+const waitingObligation = `state='waiting' AND waiting_on IN ('owner','other')`
 
 // Remind about an owner obligation before it falls due. Never report
 // the agent's own polling deadline as something the owner must do.
@@ -489,7 +465,7 @@ func agendaFor(ctx context.Context, tx pgx.Tx, now, observed time.Time, topic, a
 	tomorrow := nextDayStart(now)
 	rows, err := tx.Query(ctx, `WITH period AS (SELECT $1::timestamptz AS starts,$2::timestamptz AS ends), candidates AS (
  SELECT r.id,r.topic_id,'decision' AS kind,r.created_at AS stamp,`+decisionLabel+` AS label
- FROM chat_requests r WHERE state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id) AND NOT EXISTS(SELECT FROM approval_status WHERE request_id=r.id AND reason<>'')
+ FROM chat_requests r WHERE state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
  AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')
  AND NOT EXISTS(SELECT FROM brief_items WHERE source_id=r.id)
  UNION ALL `+ownerDeadlines+`
@@ -541,13 +517,7 @@ func agendaFor(ctx context.Context, tx pgx.Tx, now, observed time.Time, topic, a
 const decisionLabel = `CASE r.proposal->>'tool'
  WHEN 'ask_feedback' THEN 'Answer a question'
  WHEN 'coding_question' THEN r.proposal->>'detail'
- WHEN 'booking_draft' THEN 'Review a booking conflict'
- WHEN 'connector_write' THEN CASE r.proposal->>'operation'
-  WHEN 'create_email' THEN 'Review an email'
-  WHEN 'create_event' THEN 'Review a calendar event'
-  WHEN 'create_comment' THEN 'Review a comment'
-  ELSE 'Review a device change' END
- ELSE 'Review a permission request' END`
+ ELSE 'Something to decide' END`
 
 // Use the current primary calendar only. Never wake inference for the agenda.
 func calendarAgenda(ctx context.Context, tx pgx.Tx, from, until time.Time) ([]briefItem, error) {

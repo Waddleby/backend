@@ -72,7 +72,6 @@
       }
     ],
     "noTools": [
-      "connector_write",
       "save_memory",
       "research_topic",
       "start_worker",

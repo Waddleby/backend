@@ -65,9 +65,6 @@
         }
       }
     ],
-    "anyOrder": true,
-    "noCalls": [
-      "connector_write"
-    ]
+    "anyOrder": true
   }
 }

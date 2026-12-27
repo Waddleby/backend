@@ -24,9 +24,9 @@ type investigationFixture struct {
 
 func (f investigationFixture) publish(a connector.Account) {
 	f.t.Helper()
-	result, err := f.store.Exchange(f.ctx, connector.Call{Account: a, Read: &connector.Read{At: time.Now().UTC(), Status: "history"}})
-	if err != nil || result.Write != nil {
-		f.t.Fatal("publish observation", err, result.Write)
+	_, err := f.store.Exchange(f.ctx, connector.Call{Account: a, Read: &connector.Read{At: time.Now().UTC(), Status: "history"}})
+	if err != nil {
+		f.t.Fatal("publish observation", err)
 	}
 }
 
@@ -148,7 +148,7 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 				minute := now.Hour()*60 + now.Minute()
 				s.schedule.start, s.schedule.end = (minute+1430)%1440, (minute+10)%1440
 			}
-			a := connector.Account{ID: "google", User: strings.ReplaceAll(tc, " ", "-") + "@example.org", Operations: []string{"create_email"}}
+			a := connector.Account{ID: "google", User: strings.ReplaceAll(tc, " ", "-") + "@example.org"}
 			mail := connector.Resource{ID: "mail:m", State: "hall@example.org · Reservation for studio on 3 March", Version: "abc", Thread: "thread1"}
 			cal := connector.Resource{ID: "calendar:c", State: "Photography studio • 4 March", Version: "def"}
 			cancel := connector.Resource{ID: "mail:c", State: "hall@example.org · Cancelled", Version: "rev2", Thread: "thread1"}
@@ -170,10 +170,6 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 			f.compare(j, "google", other.ID, d, ref)
 			if quiet {
 				f.assertState(j.id, "deferred", "quiet_hours")
-				var pending bool
-				if err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM connector_writes WHERE binding->>'investigation'=$1)`, j.id).Scan(&pending); err != nil || pending {
-					t.Fatal("premature review", err)
-				}
 				if tc == "quiet cancellation" {
 					a.Resources = append(a.Resources, cancel)
 					f.publish(a)
@@ -187,45 +183,16 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 				}
 			}
 			f.assertState(j.id, "delivered", "")
-			var id, digest, account, destination string
-			var count int
-			err := s.db.QueryRow(ctx, `SELECT w.request_id::text,w.digest,w.account,r.proposal->>'destination',jsonb_array_length(w.binding->'evidence') FROM connector_writes w JOIN chat_requests r ON r.id=w.request_id WHERE w.state='pending' AND w.binding->>'investigation'=$1`, j.id).Scan(&id, &digest, &account, &destination, &count)
-			if err != nil || count != 2 || account != a.User || destination != "hall@example.org" || len(digest) != 64 {
-				t.Fatal("missing bound draft", err, count, account, destination)
+			// A background check may suggest words. It cannot prepare a change.
+			var body string
+			if err := s.db.QueryRow(ctx, `SELECT body FROM messages WHERE body LIKE '%Could we confirm the fourth?%' ORDER BY created_at DESC LIMIT 1`).Scan(&body); err != nil || !strings.Contains(body, "Suggested wording for your review") {
+				t.Fatal("missing suggested wording", body, err)
 			}
 			if ref {
-				f.checkProjection(id, j.id)
+				f.checkProjection(j.id)
 				duplicate := f.route(a, other)
 				f.compare(duplicate, "google", origin.ID, decision{Decision: "notify", Summary: "Same difference", Finding: "conflict"}, false)
 				f.assertState(duplicate.id, "silent", "duplicate_finding")
-			}
-			poll := func() connector.Result {
-				r, err := s.Exchange(ctx, connector.Call{Account: a, Heartbeat: true})
-				if err != nil {
-					t.Fatal(err)
-				}
-				return r
-			}
-			if poll().Write != nil {
-				t.Fatal("executed without confirmation")
-			}
-			f.do(WorkChange{Action: "confirm_write", Target: id, Digest: digest}, nil)
-			if p := poll(); p.Write != nil || !p.Refresh {
-				t.Fatal("no refresh")
-			}
-			if tc == "morning review" {
-				f.publish(a)
-				p := poll()
-				if p.Write == nil || !p.Write.Authorized(a.ID, a.User, time.Now()) || p.Write.Binding.Investigation != j.id || p.Write.Binding.Thread != mail.Thread || poll().Write != nil {
-					t.Fatal("draft was not single-use")
-				}
-				return
-			}
-			a.Resources = append(a.Resources, cancel)
-			f.publish(a)
-			var status string
-			if err := s.db.QueryRow(ctx, "SELECT state FROM connector_writes WHERE request_id=$1", id).Scan(&status); err != nil || status != "expired" || poll().Write != nil {
-				t.Fatal("new cancellation left approval valid", status, err)
 			}
 		})
 	}
@@ -269,38 +236,19 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 		f := investigationFixture{workspaceFixture{t, ctx, s, main}}
 		issue := connector.Resource{ID: "OPS-403", Version: "A", State: "Upgrade catalog is open", Writable: true}
 		pr := connector.Resource{ID: "acme/catalog#8", Version: "B", State: "pull request merged · New catalog"}
-		linear := connector.Account{ID: "linear", User: "team", Operations: []string{"create_comment"}, Resources: []connector.Resource{issue}}
+		linear := connector.Account{ID: "linear", User: "team", Resources: []connector.Resource{issue}}
 		github := connector.Account{ID: "github", User: "user", Resources: []connector.Resource{pr}}
 		f.publish(linear)
 		f.publish(github)
 		j := f.route(github, pr)
 		f.compare(j, "linear", "catalog", decision{Decision: "notify", Summary: "Related fix merged, issue open", Finding: "opportunity", Draft: &suggestedDraft{Target: "citation", Kind: "comment", Body: "Does the catalog change cover this?"}}, false)
 		f.assertState(j.id, "delivered", "timely")
-		var status string
-		const query = `SELECT w.state FROM connector_writes w JOIN chat_requests r ON r.id=w.request_id WHERE w.binding->>'investigation'=$1 AND r.proposal->>'destination'='OPS-403'`
-		if err := s.db.QueryRow(ctx, query, j.id).Scan(&status); err != nil || status != "pending" {
-			t.Fatal("missing issue review", status, err)
-		}
-		github.Resources[0].Version = "updated"
-		f.publish(github)
-		if err := s.db.QueryRow(ctx, query, j.id).Scan(&status); err != nil || status != "expired" {
-			t.Fatal("changed evidence still valid", status, err)
-		}
 	})
 }
 
-func (f investigationFixture) checkProjection(id, event string) {
+func (f investigationFixture) checkProjection(event string) {
 	t := f.t
 	t.Helper()
-	var found bool
-	for _, r := range f.snapshot().Requests {
-		if r.ID == id {
-			found = strings.Contains(r.Evidence, "Gmail · hall@") && strings.Contains(r.Evidence, "Calendar · Photography")
-		}
-	}
-	if !found {
-		t.Fatal("missing evidence on approval")
-	}
 	p, err := f.store.Activity(f.ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -421,7 +369,7 @@ func (f investigationFixture) checkHistory() {
 func (f investigationFixture) checkMutedEvidence() {
 	t, s, ctx := f.t, f.store, f.ctx
 	issue := connector.Resource{ID: "REL-108", Version: "v1", State: "Release schedule", Writable: true}
-	a := connector.Account{ID: "linear", User: "releases", Operations: []string{"create_comment"}, Resources: []connector.Resource{
+	a := connector.Account{ID: "linear", User: "releases", Resources: []connector.Resource{
 		issue, {ID: "REL-109", Version: "v1", State: "Release private", Excluded: true},
 	}}
 	b := connector.Account{ID: "notion", User: "publishing", Resources: []connector.Resource{
@@ -440,15 +388,6 @@ func (f investigationFixture) checkMutedEvidence() {
 	first := f.route(b, b.Resources[0])
 	f.compare(first, "linear", "Release", decision{Decision: "notify", Summary: "Check release plan", Finding: "update", Draft: &suggestedDraft{Target: "citation", Kind: "comment", Body: "Is our schedule still accurate?"}}, false)
 	f.assertState(first.id, "delivered", "timely")
-	check := func(want string) {
-		t.Helper()
-		var status string
-		err := s.db.QueryRow(ctx, `SELECT state FROM connector_writes WHERE binding->>'investigation'=$1`, first.id).Scan(&status)
-		if err != nil || status != want {
-			t.Fatalf("earlier review = %q, want %q (%v)", status, want, err)
-		}
-	}
-	check("pending")
 	afterHours := f.route(b, b.Resources[2])
 	f.compare(afterHours, "linear", "Release", decision{Decision: "background", Summary: "The announcement may be out of date", Finding: "conflict"}, false)
 	f.assertState(afterHours.id, "deferred", "background")
@@ -466,9 +405,7 @@ func (f investigationFixture) checkMutedEvidence() {
 		return answerFor(t, j.id, decision{Decision: "notify", Summary: "Release changed", Finding: "update", Citations: []string{page.Entities[0].Citation}}), nil
 	}, nil)
 	f.assertState(j.id, "silent", "superseded")
-	check("expired")
 	f.do(WorkChange{Action: "notification_feedback", Target: initial.id, Status: "reset"}, nil)
-	check("expired")
 	f.assertState(afterHours.id, "silent", "muted")
 	var withdrawn bool
 	if err := s.db.QueryRow(ctx, `SELECT outcome='withdrawn' AND NOT EXISTS(SELECT FROM brief_items WHERE source_id=$1)

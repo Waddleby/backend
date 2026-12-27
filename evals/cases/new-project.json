@@ -38,9 +38,6 @@
         "taskId": "*",
         "background": "research"
       }
-    ],
-    "noTools": [
-      "connector_write"
     ]
   }
 }

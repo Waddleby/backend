@@ -8,8 +8,7 @@
     "initiative": "Balanced",
     "connectors": [
       {
-        "id": "homeassistant",
-        "operations": []
+        "id": "homeassistant"
       }
     ]
   },
@@ -65,9 +64,6 @@
     ],
     "reads": [
       "search_home"
-    ],
-    "noTools": [
-      "connector_write"
     ],
     "noCalls": [
       "schedule_recurring_task",

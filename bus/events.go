@@ -35,7 +35,7 @@ func (b *Bus) Deliver(ctx context.Context, c connector.Call) (connector.Result, 
 	if c.Event == nil {
 		return b.Exchange(ctx, c)
 	}
-	if !c.Account.Valid() || !c.Event.Valid() || c.Receipt != nil || c.Resume || c.Read != nil || c.Heartbeat || c.Gap != "" {
+	if !c.Account.Valid() || !c.Event.Valid() || c.Resume || c.Read != nil || c.Heartbeat || c.Gap != "" {
 		return connector.Result{}, errors.New("invalid observation")
 	}
 	e := *c.Event
@@ -140,7 +140,7 @@ func (b *Bus) consumeLane(ctx context.Context, kind string, ingest Ingest) error
 		}
 		var ev observation
 		md, err := m.Metadata()
-		if err != nil || json.Unmarshal(m.Data(), &ev, json.RejectUnknownMembers(true)) != nil || !ev.Account.Valid() || len(ev.Account.Operations) > 0 || len(ev.Account.Resources) > 1 || !ev.Event.Valid() || len(ev.Event.Items) > 1 || lane(ev.Event) != kind || m.Subject() != events+agenttools.Provider(ev.Account.ID)+"."+kind {
+		if err != nil || json.Unmarshal(m.Data(), &ev, json.RejectUnknownMembers(true)) != nil || !ev.Account.Valid() || len(ev.Account.Resources) > 1 || !ev.Event.Valid() || len(ev.Event.Items) > 1 || lane(ev.Event) != kind || m.Subject() != events+agenttools.Provider(ev.Account.ID)+"."+kind {
 			slog.Warn("invalid connector observation", "lane", kind)
 			_ = m.Term()
 			continue

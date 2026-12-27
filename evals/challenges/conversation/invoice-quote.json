@@ -26,7 +26,6 @@
     ],
     "proposals": [],
     "noTools": [
-      "connector_write",
       "record_costs"
     ]
   }

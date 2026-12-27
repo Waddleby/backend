@@ -50,8 +50,7 @@
       }
     ],
     "noCalls": [
-      "research_topic",
-      "connector_write"
+      "research_topic"
     ]
   }
 }

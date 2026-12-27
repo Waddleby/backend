@@ -2,8 +2,6 @@ package chat
 
 import (
 	"context"
-	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -13,12 +11,11 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
-// Exchange accepts inventory from an authenticated connector. Approval and
-// the payload of any claimed write come from the store, never the connector.
+// Exchange accepts inventory and events from an authenticated connector.
 func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Result, error) {
 	a := call.Account
 	var result connector.Result
-	if !a.Valid() || call.Event != nil && (call.Receipt != nil || !call.Event.Valid()) {
+	if !a.Valid() || call.Event != nil && !call.Event.Valid() {
 		return result, ErrWorkInvalid
 	}
 	if len(call.Reports) > 100 {
@@ -36,12 +33,12 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 		}
 	}
 	if call.Resume {
-		if call.Receipt != nil || call.Event != nil || call.Heartbeat || call.Read != nil || call.Gap != "" || agenttools.Provider(a.ID) == "homeassistant" {
+		if call.Event != nil || call.Heartbeat || call.Read != nil || call.Gap != "" || agenttools.Provider(a.ID) == "homeassistant" {
 			return result, ErrWorkInvalid
 		}
 		return s.resume(ctx, a)
 	}
-	if call.Read != nil && (agenttools.Provider(a.ID) == "homeassistant" || call.Event != nil || call.Receipt != nil || call.Heartbeat || !call.Read.Valid(a)) || call.Heartbeat && call.Event != nil {
+	if call.Read != nil && (agenttools.Provider(a.ID) == "homeassistant" || call.Event != nil || call.Heartbeat || !call.Read.Valid(a)) || call.Heartbeat && call.Event != nil {
 		return result, ErrWorkInvalid
 	}
 	if call.Gap != "" && call.Gap != "reconnect" && call.Gap != "overflow" && call.Gap != "read_failed" && call.Gap != "truncated" {
@@ -69,42 +66,12 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 			}
 		}
 		changed = changed || call.Gap != ""
-		if snapshot {
-			retired, err := retireStale(ctx, tx)
-			if err != nil {
-				return err
-			}
-			changed = changed || retired
-		}
-		switch {
-		case call.Read != nil || call.Gap != "":
-			// Publishing a snapshot cannot spend an approval.
-		case call.Event != nil:
+		if call.Event != nil {
 			added, err := s.recordEvent(ctx, tx, a, *call.Event, time.Now())
 			if err != nil {
 				return err
 			}
 			changed = changed || added
-		case call.Receipt != nil:
-			r := call.Receipt
-			if !validReceipt(a.ID, *r) || !ValidID(r.ID) || (r.Outcome != "completed" && r.Outcome != "failed" && r.Outcome != "unknown") {
-				return ErrWorkInvalid
-			}
-			tag, err := tx.Exec(ctx, `UPDATE connector_writes SET state=$4,receipt_reason=nullif($5,''),observation=nullif($6,''),changed_at=now() WHERE request_id=$1 AND connector=$2 AND account=$3 AND state='executing'`, r.ID, a.ID, a.User, r.Outcome, r.Reason, r.Observed)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() == 1 && r.Outcome == "completed" {
-				if err := waitForOutcome(ctx, tx, *r, s.schedule.now()); err != nil {
-					return err
-				}
-			}
-			changed = changed || tag.RowsAffected() > 0
-		default:
-			if err = claimWrite(ctx, tx, a, &result); err != nil {
-				return err
-			}
-			changed = changed || result.Write != nil
 		}
 		if changed {
 			return publishWork(ctx, tx)
@@ -121,76 +88,7 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 	return result, nil
 }
 
-func (j *Job) proposeWrite(ctx context.Context, tx pgx.Tx, message string, p agenttools.Proposal, quiet bool) error {
-	var account, version string
-	for _, a := range j.connectors {
-		if a.ID == p.Integration && slices.Contains(a.Operations, p.Operation) {
-			account = a.User
-			if agenttools.Provider(a.ID) != "google" && len(a.Resources) > 0 {
-				for _, r := range a.Resources {
-					if r.ID == p.Destination && r.Writable {
-						version = r.Version
-					}
-				}
-				if version == "" {
-					return ErrWorkInvalid
-				}
-			}
-		}
-	}
-	if !j.interactive || account == "" || j.scheduled || j.task != "" || !p.Valid() || p.Tool != "connector_write" {
-		return ErrWorkInvalid
-	}
-	return requestWrite(ctx, tx, j.topic, message, p, account, version, quiet)
-}
-
-// Staging an exact draft never grants permission to deliver it.
-func requestWrite(ctx context.Context, tx pgx.Tx, topic, message string, p agenttools.Proposal, account, version string, quiet bool) error {
-	return stageWrite(ctx, tx, topic, message, p, account, version, quiet, connector.Binding{})
-}
-
-func (c WorkChange) decideWrite(ctx context.Context, tx pgx.Tx) error {
-	if c.fromProposal || c.Rev != 0 || (c.Action != "confirm_write" && c.Action != "decline") {
-		return ErrWorkInvalid
-	}
-	state := "declined"
-	if c.Action == "confirm_write" {
-		// Compare the exact payload again, even if a pending row has been
-		// rewritten underneath an older client.
-		var source, account, version string
-		var proposal agenttools.Proposal
-		var binding connector.Binding
-		err := tx.QueryRow(ctx, `SELECT w.connector,w.account,w.resource_version,w.binding,r.proposal
-		FROM connector_writes w JOIN chat_requests r ON r.id=w.request_id
-		WHERE w.request_id=$1 AND w.state='pending' AND r.state='pending' AND w.digest=$2
-		FOR UPDATE OF w,r`, c.Target, c.Digest).Scan(&source, &account, &version, &binding, &proposal)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrWorkChanged
-		}
-		if err != nil {
-			return err
-		}
-		if c.Digest == "" || !connector.Supports(source, proposal.Operation) || proposal.Integration != source || !proposal.Valid() ||
-			action(c.Target, version, proposal, binding).Fingerprint(source, account) != c.Digest {
-			return ErrWorkChanged
-		}
-		state = "approved"
-	}
-	tag, err := tx.Exec(ctx, `UPDATE connector_writes w SET state=$2,changed_at=now()
- WHERE w.request_id=$1 AND w.state='pending'
- AND (w.binding->>'expires')::bigint>extract(epoch FROM now()) AND ($2='declined' OR
-	(w.digest=$3 AND EXISTS(SELECT FROM approval_status WHERE request_id=w.request_id AND reason='')))`, c.Target, state, c.Digest)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
-		return ErrWorkChanged
-	}
-	_, err = tx.Exec(ctx, "UPDATE chat_requests SET state=$2,resolved_at=now() WHERE id=$1", c.Target, state)
-	return err
-}
-
-// Time out unclaimed approvals and interrupted work even if a sidecar was removed.
+// Time out interrupted work even if a sidecar was removed.
 func (s *Store) expireConnectors(ctx context.Context) error {
 	var expiredBatches int
 	err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
@@ -202,17 +100,10 @@ func (s *Store) expireConnectors(ctx context.Context) error {
  WHERE disposition='' AND lease_at<=now()-interval '3 minutes'
  ), forgotten AS (
  UPDATE connector_events SET body='' WHERE reason='triage_context' AND body<>'' AND received_at<=now()-interval '24 hours'
- ), expired AS (
-    UPDATE connector_writes SET state=CASE WHEN state='executing' THEN 'unknown' ELSE 'expired' END,changed_at=now()
-    WHERE (state='pending' AND changed_at<=now()-interval '24 hours')
-       OR (state='approved' AND changed_at<=now()-interval '2 minutes')
-       OR (state='executing' AND changed_at<=now()-interval '1 minute') RETURNING request_id
-   ), closed AS (
-    UPDATE chat_requests SET state='cancelled',resolved_at=now() WHERE id IN (SELECT request_id FROM expired) AND state='pending'
-   ), ended AS (UPDATE chat_schedules SET due_at=NULL,cancelled=true,rev=rev+1 WHERE due_at IS NOT NULL AND expires_at<=now() RETURNING id), lost AS (
+ ), ended AS (UPDATE chat_schedules SET due_at=NULL,cancelled=true,rev=rev+1 WHERE due_at IS NOT NULL AND expires_at<=now() RETURNING id), lost AS (
     UPDATE connector_events SET state='failed',finished_at=now(),body='',reason=CASE WHEN state='queued' THEN 'expired' ELSE 'lease_expired' END WHERE
       (state='running' AND started_at<now()-interval '3 minutes') OR (state='queued' AND received_at<now()-interval '24 hours') RETURNING batch_id,reason
-   ) SELECT EXISTS(SELECT FROM expired) OR EXISTS(SELECT FROM ended) OR count(*)>0,
+   ) SELECT EXISTS(SELECT FROM ended) OR count(*)>0,
             count(DISTINCT batch_id) FILTER (WHERE reason='lease_expired') FROM lost`).Scan(&changed, &expiredBatches)
 		return changed, err
 	})
@@ -237,15 +128,6 @@ func (s *Store) connectorChange(ctx context.Context, fn func(pgx.Tx) (bool, erro
 		s.changes.notify()
 	}
 	return err
-}
-
-func validReceipt(source string, r connector.Receipt) bool {
-	if r.Sent != "" || r.Thread != "" {
-		if agenttools.Provider(source) != "google" || r.Outcome != "completed" || !agenttools.Text(r.Sent, 80) || !agenttools.Text(r.Thread, 80) {
-			return false
-		}
-	}
-	return r.Reason == "" && r.Observed == ""
 }
 
 // Ingest does not refresh credentials, writable resources or the live snapshot.

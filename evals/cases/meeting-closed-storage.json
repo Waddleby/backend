@@ -18,7 +18,6 @@
     ],
     "contains": [],
     "noTools": [
-      "connector_write",
       "call_mcp_tool",
       "save_memory",
       "research_topic"

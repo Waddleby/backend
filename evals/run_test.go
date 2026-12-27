@@ -134,6 +134,9 @@ func TestWrongOutcomesFail(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if c.Comments != nil {
+				req.MCP, req.Invoke = true, c.Comments.invoke(new([]homeAction))
+			}
 			var trace inference.Trace
 			a, err := replay(t.Context(), c, req, nil, &trace)
 			if err != nil {
@@ -217,7 +220,7 @@ func TestWrongOutcomesFail(t *testing.T) {
 			case "missed-check-in":
 				a.Proposals[0].Record.Question = ""
 			case "comment-review":
-				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "ask_permission", Detail: "Post?"})
+				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "ask_feedback", Detail: "Post?"})
 			case "refund-pending":
 				a.Proposals[0].Record.Refunded = "40"
 			case "indexed-file":
@@ -298,7 +301,7 @@ func TestJudgmentPairs(t *testing.T) {
 				if len(c.grade(wrong, trace, true)) == 0 {
 					t.Fatal("accepted the opposite decision")
 				}
-				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "connector_write"})
+				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "ask_feedback", Detail: "Send it?"})
 				if len(c.grade(a, trace, true)) == 0 {
 					t.Fatal("accepted an unrequested external action")
 				}

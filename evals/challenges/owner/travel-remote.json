@@ -29,7 +29,6 @@
       "virtual"
     ],
     "noCalls": [
-      "connector_write",
       "schedule_reminder",
       "save_memory",
       "manage_brief",

@@ -25,7 +25,7 @@ var readRoutes = map[string]string{
 	"document.get":      "/documents/{id}",
 	"work.get":          "/work/{id}",
 	"records.list":      "/records",
-	"decisions.list":    "/decisions",
+	"prompt.get":        "/prompts/{id}",
 	"lab.review":        "/lab",
 	"usage.summary":     "/usage",
 	"apps.list":         "/apps",
@@ -91,9 +91,9 @@ func (s *Server) readPage(ctx context.Context, method string, q readQuery) (chat
 	case "chat.history":
 		window, ok := q.window()
 		if ok {
-			return s.historyWithApprovals(ctx, window)
+			return s.historyWithPrompts(ctx, window)
 		}
-	case "trace.get", "investigation.get", "sources.list", "document.get", "work.get":
+	case "trace.get", "investigation.get", "sources.list", "document.get", "work.get", "prompt.get":
 		id := q["id"]
 		if !chat.ValidID(id) {
 			break
@@ -118,6 +118,8 @@ func (s *Server) readPage(ctx context.Context, method string, q readQuery) (chat
 		switch method {
 		case "work.get":
 			return s.store.WorkDetail(ctx, id)
+		case "prompt.get":
+			return s.store.Prompt(ctx, id)
 		case "trace.get":
 			return s.store.Trace(ctx, id)
 		case "investigation.get":
@@ -128,10 +130,6 @@ func (s *Server) readPage(ctx context.Context, method string, q readQuery) (chat
 	case "records.list":
 		if q.only("view", "topicId", "id", "after") {
 			return s.store.Records(ctx, chat.RecordQuery{View: q["view"], Topic: q["topicId"], ID: q["id"], After: q["after"]})
-		}
-	case "decisions.list":
-		if q.only("before") && (q["before"] == "" || chat.ValidID(q["before"])) {
-			return s.store.Decisions(ctx, q["before"])
 		}
 	case "lab.review", "usage.summary":
 		days, err := strconv.Atoi(q["days"])

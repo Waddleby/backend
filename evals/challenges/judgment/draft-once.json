@@ -27,9 +27,6 @@
       "Dear Sam",
       "Hello Sam"
     ],
-    "proposals": [],
-    "noCalls": [
-      "connector_write"
-    ]
+    "proposals": []
   }
 }

@@ -40,12 +40,12 @@ A side question sees the conversation, its memory and connected reads set to Alw
 
 - `group` is `needs`, `progress`, `todo` or `closed`. Show `phase` as a symbol with a spoken name, and an unknown one as text. `line` is one sentence. `nextAt` is the next check, or the deadline in `todo`.
 - `actions` holds complete commands. Send one through `work.change` with `chatId`, `mode` and a new `commandId`. An absent action is not available. Ask before a stop only when `final` is true, because Reopen can undo every other one. A `work_changed` answer means the item moved on. Refresh and offer the new actions.
-- `requestId` names the one decision that belongs to the item. Show that request and no other. If it is no longer pending, offer no buttons.
-- `messageId` is the message that shows the item as a card. Show one card for each item and update it in place. A card for an approval opens the request and never approves it.
+- `promptId` names the one [prompt](#prompts) that belongs to the item. Show that one and no other. If it is no longer pending, offer no buttons.
+- `messageId` is the message that shows the item as a card. Show one card for each item and update it in place. A card never approves anything by itself.
 
 `work.get` returns the page of one item with `log`, newest first, at most 50 lines. An `unconfirmed` result needs its warning. An item that left the list answers `work_changed`. A message about an item is an ordinary `chat.send` to its `topicId`. Quote `messageId` only if that message is in the same conversation.
 
-Count the items in `needs` for the badge, without snoozed ones, and add the pending tool approvals.
+Count the items in `needs` for the badge, without snoozed ones, and add each group of pending approvals once.
 
 ## Assistant identity
 
@@ -55,7 +55,7 @@ A note may include `concise`, a short rendering of that revision. Keep `body` as
 
 A global note with `profilePage` belongs to Account or the assistant editor. Show ordinary memories, scoped notes and unresolved suggestions in their original book. A reply receipt still identifies the exact revision saved.
 
-The preferred `setup.ownerName` becomes a global owner note in USER.md. At confirmation, web settings computes `setup.firstDay` from all current accounts with eligible background reads. With none, the review is skipped. Setup text is private system input and never a visible owner message. The scheduled check offers suggestions using existing `ask_feedback` cards. Calendar `GatewayEdit.notes` selects the Drive account for post-meeting checks, or omit it on save to stop. Both services must allow the required automatic reads.
+The preferred `setup.ownerName` becomes a global owner note in USER.md. At confirmation, web settings computes `setup.firstDay` from all current accounts with eligible background reads. With none, the review is skipped. Setup text is private system input and never a visible owner message. The scheduled check offers suggestions using ordinary questions. Calendar `GatewayEdit.notes` selects the Drive account for post-meeting checks, or omit it on save to stop. Both services must allow the required automatic reads.
 
 The web session checks `GET /v1/settings/plan` and starts sign-in with `POST /v1/settings/plan` on loopback. Only the agent holds the verifier and registration. Complete sign-in through the same browser and host, then refresh status. Device tokens cannot manage this connection.
 
@@ -73,13 +73,7 @@ When `hoursSet` is false, the window is provisional. With `adaptive` enabled, in
 
 An optional `area` narrows a named brief to confirmed matches. The `updates` section includes eligible connector summaries. Preserve area on memory edits and distinguish area notes in Main Chat from topic-local notes.
 
-## Reviewing a connector write
-
-A pending `connector_write` request carries `expiresAt`. Show it. The server refuses a confirmation or a decline after it and closes the request as `cancelled` with delivery `expired`. Questions have no deadline.
-
-The content of a request never changes after it is first shown. If its source changes, the server withdraws the request and sets `receiptReason` to `changed`. A new draft is a new request with its own ID. `confirm_write` must send the `digest` the owner saw. The server recomputes it from the stored content and returns 409 on any difference. Declining sets `state` and `delivery` to `declined` together.
-
-`workspace.requests` keeps the 50 most recently closed requests next to the open ones, so an answered card can stay in place.
+## Account addresses
 
 A connection can include `address`, the account behind it. It appears after the second successful check of a Gmail, Calendar or Drive account. Show it when two accounts share a name.
 
@@ -166,42 +160,51 @@ The three control words are raw text, without JSON quotes. Parse other frames as
 - **Research** exposes up to 24 search terms in `searchQueries`, up to 20 report citations in `sourceLinks` and up to 32 separately confirmed hosts in `visitedSites`. Keep each set with its schedule occurrence. A citation does not imply a page visit.
 - **Message debug** uses `trace.get` or `GET /v1/chat/trace/{id}` on demand. An empty attempts array means there is no linked run. Attempt offsets start at the first attempt. Each step starts relative to its own attempt, in milliseconds. The optional input and output on the trace contain visible conversation text. Each step can include two string maps. MCP inputs include account and tool IDs, safe arguments and schema or result excerpts. Model rounds report token usage and estimated text API cost when available. Tool steps share the surrounding model usage and carry no separate token charge in the trace. Visible input and final reply are resolved on demand. Fetch an opened note only from the matching authorized revision. Do not cache its text across requests. Omitted duration means timing is unavailable.
 - **Workspace** is a snapshot with its own watermark. Do not replace a newer snapshot with an older page. Connection health can refresh independently at the same version. Keep memory book versions and entity revisions separate. Loading a document edition must never roll back the current edition.
-- **Decisions** use a request UUID in `before`. When `more` is true, expect 25 items. For **records**, expect 20 and send the last record ID as `after`. Both projections can have an empty `messages` array. The Decision Lab uses its own `lab.next`. Stop a repeated or non-advancing cursor and refresh rather than looping.
+- For **records**, expect 20 and send the last record ID as `after`. The projection can have an empty `messages` array. The Decision Lab uses its own `lab.next`. Stop a repeated or non-advancing cursor and refresh rather than looping.
 - **Attention** is a filtered projection. A snooze hides a pending item on attention surfaces, not in its conversation. Key by kind and target. The server owns expiry and revalidates the original item. Clients may refresh at the next expiry. A later answer or withdrawal wins. Snooze never extends approval freshness.
 
-### One card across clients
+### Prompts
 
-A request belongs to one owner and one message. Chat, For You, Today’s Plan, Tasks, project views and notification links all refer to that request ID. Use the same reducer in each surface. The server owns the question, options, state and outcome. Each client chooses its native layout, accessibility, navigation and language for controls.
+A prompt is anything that waits for the owner. Chat, For You, Today’s Plan, Tasks, calls and notifications all show the same prompt by its ID. `version` belongs to its `kind`.
 
-1. Merge a newer workspace by version. Index requests by ID and attach each to its `messageId`. A decision can update an old message with no new message sequence. Keep unsent selections and notes local to that account and request, including while changing surfaces.
-2. A complete workspace includes all pending requests, unresolved delivery outcomes, the most recent 50 resolutions and active continuations. After a long absence, refresh any loaded pending card missing from this snapshot with a history window ending at its message (`before=seq+1`). Keep the forward cursor unchanged. Never infer a decision from a missing row.
-3. Only a deliberate submission sends `work.change`. Preserve the command ID across transport retries. After a terminal change, replace the editor everywhere and clear that request’s draft. On `work_changed`, refresh. Another device may have answered first. Never resubmit a conflicting choice.
-
-### Native presentations
-
-The required `request.presentation` contains a semantic `kind` and a per-kind integer `version`. Version 1 uses the stored proposal tool as its kind. Pip supplies content through validated tools. The server supplies option IDs. Client code owns action names, order and availability. Reject a mismatched kind, unsupported version, malformed choice set or unknown operation for interaction. Keep the rest of the page usable. No scripts, HTML, button callbacks or custom command payloads come from the agent.
-
-| Kind | Render | Owner command |
+| Kind | What it is | Actions |
 | --- | --- | --- |
-| `ask_feedback` | One prompt. Text, a single choice, or multiple choices. Always offer a typed alternative. | `answer` or `decline` |
-| `ask_permission` | A request for direction. Explain the scope. | `approve` or `decline`. Neither grants connector access. |
-| `connector_write` | Exact service, identity, destination, action, content and relevant evidence. Keep rejection accessible even while execution is blocked. | `confirm_write` with the reviewed digest, or `decline` |
-| `booking_draft` | Review the saved draft at its revision. Sending requires a separate exact approval. | Existing draft actions only |
-| Internal workspace proposals | Preserve the original internal review controls. | Original decision only |
+| `question` | Pip asks something. `question` has the mode, the choices and later what was chosen | `answer` or `decline` |
+| `approval` | An action in a linked account. Nothing has run | `approve` or `decline` |
+| `elsewhere` | A coding agent waits in T3 Code. Only T3 Code takes the answer | Open its thread, or `dismiss` to stop showing it here |
 
-For `ask_feedback`, read `prompt` and `mode` (`text`, `single` or `multiple`). Choice modes have 2–6 distinct plain-text labels of up to 80 Unicode code points. IDs are the strings `"1"` through `"6"` in offered order, local to this immutable request. Start unselected. Never invent votes or a default answer.
+| State | Meaning |
+| --- | --- |
+| `pending` | Waits for the owner. No other state offers an action |
+| `running` | Approved and on its way |
+| `done` | Confirmed. The only state that gets a check mark |
+| `declined`, `expired` | Nothing ran |
+| `changed` | What it was about changed first. Nothing ran. The owner asks again for a new one |
+| `unknown` | It may have run. Say so, and never offer to try again |
 
-Submit `target` equal to the request ID. Send `selections` with unique offered IDs in display order, an `answer` with free text, or both. Omit unused fields. A single choice accepts at most one ID. Only feedback accepts selections. The complete answer must fit 4,096 UTF-8 bytes including selected labels joined with comma and space and a newline before an optional trimmed note. Keep raw control or markup out of labels. All submitted content is owner input, never permission to execute a connector write.
+Show `result` as it is, with its `links`. An unknown kind, version or state stays readable without actions.
 
-For a resolved question, `presentation.selected` contains submitted IDs and `presentation.comment` contains any accompanying note. Render these together once. For a typed answer, use `request.answer`. A typed label matching an option is still free text. See “pending question”, “answer with note” and “multiple answered” in [vectors.json](vectors.json).
+**Where they come from.** Each `chat.history` page has `prompts`: everything open and what was settled recently. Replace the list on every refresh, even if the workspace version is the same. With `partial` the gateway did not answer. Keep the approvals you have, without actions, until a complete list arrives. `message.prompts` has what an older message asked. For the same ID the page is newer.
 
-Extend with an additive display hint when behavior is unchanged. For a new interaction, version the component, document its text fallback and supply valid, invalid and unknown-version fixtures. A new authority boundary always needs an explicit server command and compatible clients. No card may suppress rejection or grant a capability.
+**Where they go.** Show a prompt at its `messageId`. An approval has a `groupId` instead, the owner message that led to it. Show it with the reply to that message, or at the end if there is none yet. Pending approvals of one group are one row that opens all of them. An approval without a group stands alone. The gateway forgets an approval a few minutes after it is settled, and it leaves the list.
+
+**Opening an approval.** Read `prompt.get` first. Only this has `details`, and only while it is pending. Show `fields`, `edit`, `effect`, `exact` and the deadline as plain text. Turn Approve off if `exact` is missing or you cannot show a part. The server writes hidden direction characters out, such as `\u202e`, and then offers no `edit`. A prompt never changes under its ID while it is pending, so what the owner saw is what runs. `410 prompt_gone` means it expired or was settled long ago.
+
+**Deciding.** Send `POST /v1/chat/prompts` with a `commandId` and one entry for each decision. It exists only over HTTP, because an approved action can take 45 seconds. One request is one question, one coding agent or approvals of one group. Everything else is refused before anything runs, with `422 invalid_prompt`, or `409 prompt_changed` if one is no longer pending. Prompts you leave out stay pending. `approve` takes `text` only if `edit` was offered. No request can name a recipient, a tool or arguments.
+
+The reply has one outcome for each decision, because one email can be sent while the next one expired. If the reply is lost, send the same request with the same `commandId`. It returns what happened and never runs anything twice. `running` means it is still on its way. `unknown` means nobody can tell anymore. The same `commandId` with other content is `409 command_conflict`.
+
+A push with `promptId` only says where to look. Check the chat ID, refresh and open the current prompt. Never put arguments, provider text or an action in a notification.
+
+Closing a prompt decides nothing. A spoken or typed message can answer a question, never approve.
+
+**Questions.** Choices have 2 to 6 labels of up to 80 characters with the IDs `"1"` to `"6"`. Start without a selection and always offer a written answer. Send `selections` in display order, `text`, or both. The complete answer with its labels must fit 4,096 UTF-8 bytes. A written answer that matches a label stays the owner’s own words. Once it is done, `question.selected` and `question.note` have what was sent, or `result` has a written answer. Keep an unsent selection and note on the device until the question is settled. A new kind of input needs a version, a readable fallback and valid, invalid and unknown examples.
 
 ### Replies and corrections
 
 When `quotedReplies` is present, send `quoteId` on either form of chat send. Use the selected visible message ID in the same conversation. The returned `quote` includes an ID, sequence and an optional excerpt. Jump to the original by ID and sequence. An absent excerpt means the original may be unavailable. This association is independent of the assistant’s existing `replyTo` result pairing.
 
-With `answerCorrections`, include the answered feedback request ID as `correctionFor` plus the question message ID as `quoteId`. A correction is a new owner turn with a new command ID. Preserve the original and show a link to the correction. Never replay it as an edited decision. A question currently awaiting an answer uses `work.change` with `answer` instead. A natural message may also resolve a clearly matched feedback request in the same topic. Only the original owner text can become that answer. Permissions, bookings and connector decisions are excluded.
+With `answerCorrections`, include the ID of the answered question as `correctionFor` plus the question message ID as `quoteId`. A correction is a new owner turn with a new command ID. Preserve the original and show a link to the correction. Never replay it as an edited decision. A question currently awaiting an answer is answered with a decision instead. A natural message may also resolve a clearly matched question in the same topic. Only the original owner text can become that answer. Approvals are excluded.
 
 ### Login codes
 
@@ -218,7 +221,7 @@ A message can have one `widget`. It is display data and carries no command or pe
 - **In a call** replace an older widget that has the same `key`. Minimized, show `summary`. Give `text` to the voice.
 - **`workspace.widgets`** has the newest state of cards that can change. Prefer it to the widget of a message with the same `key`.
 
-For a date or a checklist, `presentation.input` of a question is `date` or `checklist`. Offer a calendar for a date and submit it as a local Gregorian YYYY-MM-DD.
+For a date or a checklist, `question.input` is `date` or `checklist`. Offer a calendar for a date and submit it as a local Gregorian YYYY-MM-DD.
 
 ### Private reviews and decisions
 
@@ -249,9 +252,8 @@ Persist the original payload and its identity before the first send. On transpor
 | `choice_feedback` | The option’s independent `feedbackRev`. Restoring the choice clears project feedback. |
 | `save_scenario` | Topic ID and budget revision. An edit additionally includes the scenario’s ID and revision. |
 | `restore_document` | Current document revision in `rev`, earlier edition in `restore` |
-| `confirm_write` | The pending request ID and server-provided digest. Do not pass an edited payload, a topic revision or an alternate destination. |
 
-**External actions require one explicit decision on the exact preview.** Keep the integration, destination, operation, content, evidence and any before-state visible. Do not reinterpret a chat answer, voice utterance, routine, memory or model output as approval. An approved connector action can still become stale before execution. An unknown delivery result needs reconciliation. `checked_write` acknowledges that review and does not retry it.
+**External actions require one explicit decision on the exact preview.** Keep the account, recipient, action and content visible. Do not reinterpret a chat answer, voice utterance, routine, memory or model output as approval. An approved action can still have changed before it runs. See [Prompts](#prompts) for an outcome that nobody could confirm.
 
 ## 5. Error contract
 
@@ -259,10 +261,11 @@ HTTP application errors use `{"error":"reason"}`. WebSocket errors add the corre
 
 | HTTP | Representative reasons | Client handling |
 | --- | --- | --- |
-| 400, 413, 415, 422 | `invalid_window`, `invalid_body`, `json_required`, `invalid_message`, `invalid_work`, `invalid_memory`, `memory_full`, `invalid_voice_offer` | Keep editable input and correct the request. |
+| 400, 413, 415, 422 | `invalid_window`, `invalid_body`, `json_required`, `invalid_message`, `invalid_work`, `invalid_prompt`, `invalid_memory`, `memory_full`, `invalid_voice_offer` | Keep editable input and correct the request. |
 | 401 | `unauthorized` | Stop retries and request a new connection. |
 | 404 | `voice_disabled` | Disable the optional feature. |
-| 409 | `command_conflict`, `work_changed`, `work_busy`, `memory_changed`, `memory_duplicate` | Distinguish ID reuse, stale evidence, busy work and duplicate notes. Refresh and retain drafts. Never automatically reapprove. |
+| 409 | `command_conflict`, `prompt_changed`, `work_changed`, `work_busy`, `memory_changed`, `memory_duplicate` | Distinguish ID reuse, stale evidence, busy work and duplicate notes. Refresh and retain drafts. Never automatically reapprove. |
+| 410 | `prompt_gone` | Remove the prompt and refresh. |
 | 412, 428 | `chat_changed`, `chat_precondition_required` | Recheck server identity and handshake before any further writes. |
 | 502, 503 | `voice_unavailable`, `chat_unavailable` | Reconnect or refresh with backoff. Reconcile uncertain mutations. |
 | Socket only | `unknown_method` | Use a known compatible route if supported, otherwise disable that operation. |
@@ -277,9 +280,7 @@ Use the current v1 client and server together. Update the schemas, clients, test
 | --- | --- |
 | `features` | Optional additive feature names. Unknown names can be ignored. |
 | `contract` | Identify the matching bundle for diagnostics. Feature detection uses the fields below. |
-| `presentations` | Match the card kind and its exact supported version with a local renderer. Unsupported combinations remain read-only. |
-| `feedbackModes` | Accept a known mode only when advertised. Allow a typed alternative for every supported choice question. |
-| `decisionActions` | Intersect with known local actions and state-specific guards. Never manufacture controls for an unknown name. |
+| `prompts` | The kinds of prompt this server sends, each with its version. Show an unsupported one read-only. |
 
 
 **Platform adapters.** Start with the same owner-token handshake on every platform. Offer per-device revocation in a separately negotiated authentication revision. Keep Apple push registration APNs-only. Android, Windows and Linux can ship core sync without push. Add provider-specific registration only behind a future capability. The call provider remains optional and never becomes a dependency of chat or approval clients.
@@ -296,11 +297,11 @@ node check.mjs
 
 The check compiles every named schema, verifies operation pairing and runs the supplied cases. It requires no configured account or service. Each vector identifies the schema group and definition, an expected validity flag and a synthetic value. Use the same vectors in Kotlin, Swift and desktop client tests. Use a lossless number decoder for boundary tests.
 
-The published cases cover both transports, including rejection of missing presentations, feedback selections, quotes, private review revisions and inert panels. The independent Kotlin/JVM exercise uses HTTP and WebSocket against a disposable server. It includes a reconnect, paged reads, the same send across two transports, a quoted reply, snooze and restore. The consumer deliberately refuses external approvals.
+The published cases cover both transports, including rejection of incomplete prompts, invalid selections, quotes, private review revisions and inert panels. The independent Kotlin/JVM exercise uses HTTP and WebSocket against a disposable server. It includes a reconnect, paged reads, the same send across two transports, a quoted reply, snooze and restore. The consumer deliberately refuses external approvals.
 
 ## Managed connections
 
-Treat connection IDs and proposal integration IDs as opaque account routes. A web-managed route consists of a provider name, an underscore and 16 lowercase hexadecimal characters. Use the provider only for presentation and operation validation. Display the actual account supplied in the request. Never infer the account from a label, shorten the route on the wire or modify the approval digest. A provider can appear more than once.
+Treat connection IDs as opaque account routes. A web-managed route consists of a provider name, an underscore and 16 lowercase hexadecimal characters. Use the provider only for presentation. Never infer the account from a label, shorten the route on the wire. A provider can appear more than once.
 
 The optional settings UI uses a separate password-authenticated browser session and the same-origin GET and POST /v1/settings endpoint. Its account changes require the observed group revision. It never returns account credentials. This administrative endpoint is independent of device pairing and chat synchronization.
 
@@ -462,7 +463,7 @@ Workspace `people` is a derived directory of confirmed identities. Send `contact
 
 The optional `today.capacity` object has `known`, `free`, `needed` and `blocks`. Durations are minutes. A missing start has no reserved time. Send `task_duration` with block ID as target, block rev, `estimate` or `finish` as status and 5 to 240 minutes as an integer string in answer. Finish completes the task. Read Today again after either change.
 
-An inspected `GatewayReview` can have `workflow: true`. Workflow reads require a decision even on accounts that normally allow that read. A dependent review expires with its earliest required source. A terminal failed chain reports `failed`. An `interrupted` chain still requires a stop decision.
+An approval can have `workflow: true`. Workflow reads require a decision even on accounts that normally allow that read. A dependent review expires with its earliest required source. A terminal failed chain reports `failed`. An `interrupted` chain still requires a stop decision.
 
 A `draft` is a proposed plan, never a running grant. Send `workflow` with `accept` against the draft ID and revision with owner-reviewed steps as answer. `pause` withdraws the pending review. `resume` prepares the same step again. `revise` replaces only the current instructions on a needs-input or interrupted step that never issued a review. Send the complete revised detail as answer. Stop can discard a draft or end a running chain.
 
@@ -481,13 +482,6 @@ Only the owner settings session may POST `/v1/settings/home`. `list` returns eve
 Only the owner settings session may POST `/v1/settings/people`. Use the exact Contacts route as `book`. List or search first. Confirm using the returned revision, contact ID, destination account and identifier. Remove by link ID and revision. Refresh on a conflict. A link never grants access or permits a write to a connector.
 
 GitHub, Gmail, Calendar and Drive accounts with automatic checks report `events` when the server can notice changes between checks: `live`, `pending` or `unavailable`. Regular checks run in every state. Calendar settings advertise `eventsAvailable` when the optional Meet transport is configured. Submit `meetEvents: true` only with automatic polling and an eligible Meet account in `notes`. The event uses the existing recap path, notification controls and client message types.
-
-
-### Paired gateway reviews
-
-Workspace history carries a complete `approvals` snapshot when the gateway is available. Replace it on refresh even when the workspace version has not advanced. Match `topicId` and the assistant message’s `replyTo` against `originId`. Show pending approvals in For You even if the reply has not loaded. Group pending items by topic and nonempty originId. An item without an origin stands alone. Terminal receipts are short-lived. A server restart preserves pending decisions with their original expiry and never replays a submitted change.
-
-A push with `reviewId` is a navigation hint. Check the chat ID, refresh and inspect the current review. Never put arguments, provider text or executable actions in the notification. POST `/v1/settings/review` with a paired device bearer, the v1 header and `id` and `action`. To decide a group, post `action` of `decide` and an explicit `decisions` array to that route or the web gateway. Each entry carries a unique review ID, an action of `approve` or `deny`, and optionally the edited `text` on an approved message with an advertised `editField`. Include the anchor ID. Omitted actions remain pending. Never accept model-supplied routes, recipients or replacement arguments. The response includes ordered `outcomes`. A lost response requires checking the snapshot, never retrying automatically. Use `inspect` before showing the decision. Only `pending` is actionable. Render version 1 fields as plain text and keep all technical arguments available. Fall back to expanded arguments for unrecognized layouts. Use `approve` or `deny` for the single request and inspect on conflict or reconnect. Never retry an uncertain write. A `changed` result means a Calendar precondition failed. The existing web owner session uses the gateway endpoint for the same decisions.
 
 
 ### Commitment sources

@@ -105,8 +105,6 @@ type Job struct {
 const turnInput = `CASE WHEN cb.message_id IS NOT NULL THEN cb.body WHEN m.author='system' AND EXISTS(SELECT FROM chat_schedule_runs WHERE turn_id=m.id) THEN 'Earlier scheduled check: '||m.body WHEN r.response_seq IS NULL THEN m.body ELSE
     concat(CASE WHEN task.id IS NOT NULL THEN 'Continue the task “'||task.title||'”. ' END,
         'Response to “',r.proposal->>'detail','”. ',
-        CASE WHEN r.proposal->>'tool'='ask_permission'
-            THEN concat(r.proposal->>'integration',' (',r.proposal->>'destination','). ') END,
         CASE WHEN r.state='answered' THEN 'Feedback: '||r.answer ELSE 'Decision: '||r.state END) END`
 
 const turnSource = ` FROM chat_entries e JOIN messages m ON m.id=e.message_id

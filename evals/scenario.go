@@ -43,6 +43,7 @@ type scenario struct {
 	Home       *fictionalHome                 `json:"home,omitempty"`
 	Calendar   fictionalCalendar              `json:"calendar,omitempty"`
 	Outdoors   fictionalOutdoors              `json:"outdoors,omitempty"`
+	Comments   fictionalComments              `json:"comments,omitempty"`
 	Coding     fictionalCoding                `json:"coding,omitempty"`
 	// Web is what a lookup finds. Without it a live run searches the real web
 	// and a replay finds nothing.

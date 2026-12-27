@@ -79,8 +79,8 @@ func checkSignals(f workspaceFixture) {
 	a := connector.Account{ID: "homeassistant", User: "signal-home", Resources: []connector.Resource{{ID: "binary_sensor.window", State: "off", Version: "1"}, {ID: "zone.home", State: "0", Version: "1"}}}
 	report := func() {
 		t.Helper()
-		if r, err := s.Exchange(ctx, connector.Call{Account: a}); err != nil || r.Write != nil {
-			t.Fatal("unexpected device action", err)
+		if _, err := s.Exchange(ctx, connector.Call{Account: a}); err != nil {
+			t.Fatal(err)
 		}
 	}
 	report()

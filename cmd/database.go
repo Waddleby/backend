@@ -178,7 +178,7 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 		srv.Device = web.Device
 		srv.WebSession = web.WebSession
 		store.LinkedApps = client.Apps
-		store.Approvals = client.Approvals
+		store.Approvals = client
 		store.DiscardReview = client.Discard
 		web.Mount(mux)
 	}

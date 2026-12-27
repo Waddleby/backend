@@ -171,14 +171,14 @@ func (j *Job) compareSources(ctx context.Context, tx pgx.Tx, members []connector
 
 // recordFinding runs under the existing clock lock. Never let a late
 // investigation supersede a newer finding or post the same result twice.
-func (j *Job) recordFinding(ctx context.Context, tx pgx.Tx, item wakeItem, d decision) (*reviewDraft, string, error) {
+func (j *Job) recordFinding(ctx context.Context, tx pgx.Tx, item wakeItem, d decision) (string, error) {
 	key, members := j.evidenceSet(item, d)
 	c, err := j.compareSources(ctx, tx, members)
 	if errors.Is(err, ErrWorkChanged) {
-		return nil, "superseded", nil
+		return "superseded", nil
 	}
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
 	var revision int64
 	var duplicate bool
@@ -186,10 +186,10 @@ func (j *Job) recordFinding(ctx context.Context, tx pgx.Tx, item wakeItem, d dec
 		FROM event_findings WHERE identity=$1 ORDER BY revision DESC LIMIT 1`,
 		key, members, c.generation, c.reference).Scan(&revision, &duplicate)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, "", err
+		return "", err
 	}
 	if duplicate {
-		return nil, "duplicate_finding", nil
+		return "duplicate_finding", nil
 	}
 	var stale string
 	err = pgx.BeginFunc(ctx, tx, func(inner pgx.Tx) error {
@@ -207,111 +207,10 @@ func (j *Job) recordFinding(ctx context.Context, tx pgx.Tx, item wakeItem, d dec
 		return nil
 	})
 	if errors.Is(err, ErrWorkChanged) {
-		return nil, stale, nil
+		return stale, nil
 	}
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
-	if _, err = retireStale(ctx, tx); err != nil {
-		return nil, "", err
-	}
-	return j.reviewDraft(item, d, members, c), "", nil
-}
-
-// A draft waiting for the morning brief has no approval ID or digest. The
-// normal write gate must still accept it at delivery, approval and claim.
-type reviewDraft struct {
-	Proposal agenttools.Proposal `json:"proposal"`
-	Account  string              `json:"account"`
-	Version  string              `json:"version"`
-	Binding  connector.Binding   `json:"binding"`
-}
-
-func (j *Job) reviewDraft(item wakeItem, d decision, members []connector.Evidence, c comparison) *reviewDraft {
-	p := d.Draft
-	if p == nil {
-		return nil
-	}
-	to := j.origin(item)
-	if p.Target != "origin" {
-		to = j.investigation.offered[p.Target]
-	}
-	a, r, ok := j.investigation.resource(to)
-	if !ok {
-		return nil
-	}
-	write := agenttools.Proposal{Tool: "connector_write", Integration: a.ID, Title: p.Subject, Detail: p.Body}
-	draft := &reviewDraft{Account: a.User, Binding: connector.Binding{Investigation: item.ID}}
-	switch p.Kind {
-	case "reply":
-		if a.ID != "google" || len(members) != 2 || !strings.HasPrefix(r.ID, "mail:") {
-			return nil
-		}
-		for _, e := range members {
-			if e != to && (e.Source != "google" || e.Account != a.User || !strings.HasPrefix(e.Resource, "calendar:")) {
-				return nil
-			}
-		}
-		if c.reference != "" {
-			// Keep an incomplete or withdrawn reservation local. A matching
-			// reference must cover the entire current occurrence.
-			if c.state != "conflict" || !c.exact {
-				return nil
-			}
-			draft.Binding.Reference = c.reference
-			draft.Binding.Generation = c.generation
-		} else if c.thread == "" || c.state != "" {
-			return nil
-		}
-		draft.Binding.Thread = c.thread
-		draft.Binding.Evidence = members
-		sender, _, ok := strings.Cut(r.State, " · ")
-		if !ok || !agenttools.Mailbox(sender) {
-			return nil
-		}
-		write.Operation, write.Destination = "create_email", sender
-	case "comment":
-		if !r.Writable {
-			return nil
-		}
-		for _, e := range members {
-			switch e.Source {
-			case "github", "linear", "notion":
-			default:
-				return nil
-			}
-			if e != to {
-				draft.Binding.Evidence = append(draft.Binding.Evidence, e)
-			}
-		}
-		// stageWrite adds the exact target to the evidence list.
-		draft.Version = r.Version
-		write.Operation, write.Destination = "create_comment", r.ID
-	default:
-		return nil
-	}
-	if !slices.Contains(a.Operations, write.Operation) || !write.Valid() {
-		return nil
-	}
-	draft.Proposal = write
-	return draft
-}
-
-// A changing account or permission can prevent review. Preserve the useful
-// notification in that case without publishing a broken approval card.
-func (d *reviewDraft) stage(ctx context.Context, tx pgx.Tx, topic, message string, when reviewDelivery) (bool, error) {
-	err := pgx.BeginFunc(ctx, tx, func(inner pgx.Tx) error {
-		tag, err := inner.Exec(ctx, `UPDATE connector_events SET message_id=$2 WHERE id=$1 AND stage='investigate' AND state IN ('running','deferred')`, d.Binding.Investigation, message)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() != 1 {
-			return ErrWorkChanged
-		}
-		return stageReview(ctx, inner, topic, message, d.Proposal, d.Account, d.Version, when, d.Binding)
-	})
-	if errors.Is(err, ErrWorkChanged) || errors.Is(err, ErrWorkInvalid) {
-		return false, nil
-	}
-	return err == nil, err
+	return "", nil
 }

@@ -39,7 +39,7 @@ func TestRiskAndScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Account().Operations) != 0 || !c.Account().Valid() {
+	if !c.Account().Valid() {
 		t.Fatal("expected read-only account")
 	}
 	cfg.Channels[0].AllowSend = true

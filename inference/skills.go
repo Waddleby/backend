@@ -173,7 +173,7 @@ func (s *session) canRead(g guide) bool {
 			return false
 		}
 	case "connected-actions":
-		if !s.scope.allows("connector_write") && s.google == nil || s.file != nil {
+		if s.google == nil && s.invoke == nil || s.file != nil {
 			return false
 		}
 	case "home-automation":

@@ -47,7 +47,7 @@ func (c *Service) returnReviews(ctx context.Context) {
 			waiting[v.origin] = true
 			continue
 		}
-		batches[v.origin] = append(batches[v.origin], v.summary())
+		batches[v.origin] = append(batches[v.origin], v.receipt())
 	}
 	c.mu.Unlock()
 	for origin, batch := range batches {

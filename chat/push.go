@@ -89,7 +89,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 	var quiet, preferred bool
 	// Reserve briefly, then release the SQL connection before contacting APNs.
 	err := s.db.QueryRow(ctx, `WITH next AS (
-  SELECT coalesce(request_id,message_id) AS id,device_id,routing.important FROM chat_push
+  SELECT message_id AS id,device_id,routing.important FROM chat_push
  JOIN push_devices choice ON choice.id=device_id
  CROSS JOIN LATERAL (SELECT EXISTS(SELECT FROM connector_events WHERE message_id=chat_push.message_id AND important)
     OR EXISTS(SELECT FROM meeting_notices WHERE message_id=chat_push.message_id)
@@ -97,22 +97,21 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
     OR EXISTS(SELECT FROM chat_schedule_runs r JOIN chat_schedules s ON s.id=r.schedule_id WHERE r.message_id=chat_push.message_id AND s.kind='reminder')
     OR EXISTS(SELECT FROM commitment_notices WHERE message_id=chat_push.message_id) AS important) routing
  WHERE due_at<=now()
- AND (kind IN ('approval','urgent') OR choice.defer_until IS NULL OR choice.defer_until<=now()
+ AND (kind='urgent' OR choice.defer_until IS NULL OR choice.defer_until<=now()
  OR routing.important OR EXISTS(SELECT FROM chat_requests q WHERE q.message_id=chat_push.message_id AND q.state='pending'))
  AND (kind='urgent' OR attention_allowed(
    coalesce((SELECT a.area FROM matched_notification_areas a JOIN connector_events e ON e.id=a.id WHERE e.message_id=chat_push.message_id AND e.state='delivered' LIMIT 1),
-      nullif(topic_area(coalesce((SELECT topic_id FROM chat_requests WHERE id=chat_push.request_id),
-       (SELECT topic_id FROM messages WHERE id=chat_push.message_id))),''),
+      nullif(topic_area((SELECT topic_id FROM messages WHERE id=chat_push.message_id)),''),
       (SELECT content->>'area' FROM chat_briefs WHERE message_id=chat_push.message_id),
       (SELECT notice_area FROM connector_events WHERE message_id=chat_push.message_id LIMIT 1),''),
    $1::text::timestamp,routing.important)
    AND NOT EXISTS(SELECT FROM snoozed_attention sn
-    WHERE sn.target=chat_push.request_id OR sn.message_id=chat_push.message_id))
- ORDER BY (kind='urgent') DESC,(kind='approval') DESC,coalesce(choice.preferred_until>now(),false) DESC,due_at LIMIT 1 FOR UPDATE OF chat_push SKIP LOCKED
+    WHERE sn.message_id=chat_push.message_id))
+ ORDER BY (kind='urgent') DESC,coalesce(choice.preferred_until>now(),false) DESC,due_at LIMIT 1 FOR UPDATE OF chat_push SKIP LOCKED
  ) UPDATE chat_push p SET due_at=now()+interval '1 minute',attempts=attempts+1
  FROM next n,push_devices d
- WHERE coalesce(p.request_id,p.message_id)=n.id AND p.device_id=n.device_id AND d.id=p.device_id
- RETURNING coalesce(p.request_id::text,''),coalesce(p.message_id::text,''),p.kind,d.id::text,d.token,d.zone,d.quiet,p.attempts,NOT n.important AND coalesce(d.preferred_until>now(),false),
+ WHERE p.message_id=n.id AND p.device_id=n.device_id AND d.id=p.device_id
+ RETURNING p.message_id::text,p.kind,d.id::text,d.token,d.zone,d.quiet,p.attempts,NOT n.important AND coalesce(d.preferred_until>now(),false),
  CASE WHEN EXISTS(SELECT FROM booking_status g JOIN chat_requests r ON r.id=g.request_id WHERE r.message_id=p.message_id AND g.reason<>'') THEN 'stale'
  WHEN EXISTS(SELECT FROM chat_schedule_runs r JOIN chat_schedules sc ON sc.id=r.schedule_id WHERE r.message_id=p.message_id AND (NOT `+currentMonitorAlert+` OR sc.kind<>'reminder' AND r.limits_rev<>(SELECT limits_rev FROM topics WHERE id=sc.topic_id))) THEN 'stale'
  WHEN EXISTS(SELECT FROM connection_notices n WHERE n.message_id=p.message_id AND NOT EXISTS(SELECT FROM connection_health h WHERE h.incident=n.incident)) THEN 'stale'
@@ -143,12 +142,11 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
  OR b.kind='upcoming' AND EXISTS(SELECT FROM chat_schedules WHERE id=b.source_id AND NOT cancelled AND due_at>now())
  OR b.kind='progress' AND EXISTS(SELECT FROM chat_tasks WHERE id=b.source_id AND state='done')
  OR b.kind='task' AND EXISTS(SELECT FROM chat_tasks WHERE id=b.source_id AND state IN ('open','failed'))
- OR b.kind='approval' AND EXISTS(SELECT FROM chat_requests r WHERE r.id=b.source_id AND r.state='pending' AND r.proposal->>'tool'='booking_draft' AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>''))
+ OR b.kind='approval' AND EXISTS(SELECT FROM chat_requests r WHERE r.id=b.source_id AND r.state='pending' AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>''))
  OR b.kind='decision' AND EXISTS(SELECT FROM chat_requests WHERE id=b.source_id AND state='pending'
- AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=b.source_id AND reason<>'') AND NOT EXISTS(SELECT FROM approval_status WHERE request_id=b.source_id AND reason<>''))
- OR b.kind='event' AND EXISTS(SELECT FROM wake_status WHERE id=b.source_id AND reason='')
- OR b.kind='approval' AND EXISTS(SELECT FROM connector_writes WHERE request_id=b.source_id AND state='pending' AND EXISTS(SELECT FROM approval_status WHERE request_id=b.source_id AND reason='') AND changed_at>now()-interval '24 hours')))
- THEN 'stale' WHEN p.request_id IS NULL THEN 'pending' WHEN NOT EXISTS(SELECT FROM approval_status WHERE request_id=p.request_id AND reason='') THEN 'stale' ELSE (SELECT CASE WHEN now()-changed_at<interval '24 hours' THEN state ELSE 'expired' END FROM connector_writes WHERE request_id=p.request_id) END,
+ AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=b.source_id AND reason<>''))
+ OR b.kind='event' AND EXISTS(SELECT FROM wake_status WHERE id=b.source_id AND reason='')))
+ THEN 'stale' ELSE 'pending' END,
  (SELECT id::text FROM topics WHERE is_chat),coalesce((SELECT topic_id::text FROM messages WHERE id=p.message_id),''),
  CASE WHEN p.kind='brief' AND EXISTS(SELECT FROM chat_briefs WHERE message_id=p.message_id AND period='evening') THEN 'evening'
  WHEN p.kind='brief' AND EXISTS(SELECT FROM meeting_notices WHERE message_id=p.message_id) THEN 'meeting'
@@ -156,7 +154,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
  WHEN p.kind='update' THEN coalesce(
  (SELECT 'question' FROM chat_requests WHERE message_id=p.message_id AND state='pending' LIMIT 1),
  (SELECT s.kind FROM chat_schedule_runs r JOIN chat_schedules s ON s.id=r.schedule_id WHERE r.message_id=p.message_id AND s.kind IN ('research','reminder')),p.kind)
- ELSE p.kind END`, wall(s.schedule.now().In(s.schedule.zone))).Scan(&a.RequestID, &a.MessageID, &a.Kind, &device, &a.Token, &zone, &quiet, &attempts, &preferred, &state, &a.ChatID, &a.TopicID, &category)
+ ELSE p.kind END`, wall(s.schedule.now().In(s.schedule.zone))).Scan(&a.MessageID, &a.Kind, &device, &a.Token, &zone, &quiet, &attempts, &preferred, &state, &a.ChatID, &a.TopicID, &category)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -174,7 +172,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 				until = s.schedule.nextMorning(now)
 			}
 			if !until.IsZero() {
-				_, err = s.db.Exec(ctx, "UPDATE chat_push SET due_at=$3,attempts=attempts-1 WHERE coalesce(request_id,message_id)=$1 AND device_id=$2", a.ID(), device, until)
+				_, err = s.db.Exec(ctx, "UPDATE chat_push SET due_at=$3,attempts=attempts-1 WHERE message_id=$1 AND device_id=$2", a.ID(), device, until)
 				return err
 			}
 		}
@@ -209,6 +207,6 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 			slog.Warn("notification rejected")
 		}
 	}
-	_, err = s.db.Exec(ctx, "DELETE FROM chat_push WHERE coalesce(request_id,message_id)=$1 AND device_id=$2", a.ID(), device)
+	_, err = s.db.Exec(ctx, "DELETE FROM chat_push WHERE message_id=$1 AND device_id=$2", a.ID(), device)
 	return err
 }

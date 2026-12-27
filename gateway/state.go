@@ -213,13 +213,13 @@ func StateHandler(s Persistence) bus.Handler {
 			err = s.Webhook(ctx, in.Account, in.Delivery, in.Kind, in.Entity, in.Origin, in.At)
 		case "discord":
 			var in connector.Call
-			if !decode(&in) || in.Event == nil && in.Gap == "" || len(in.Account.Operations) > 0 || in.Receipt != nil || in.Read != nil {
+			if !decode(&in) || in.Event == nil && in.Gap == "" || in.Read != nil {
 				return nil, errDenied
 			}
 			return reply(s.Exchange(ctx, in))
 		case "home":
 			var in connector.Call
-			if !decode(&in) || in.Account.ID != home.ID || len(in.Account.Operations) > 0 || in.Receipt != nil || in.Read != nil || in.Resume ||
+			if !decode(&in) || in.Account.ID != home.ID || in.Read != nil || in.Resume ||
 				slices.ContainsFunc(in.Account.Resources, func(r connector.Resource) bool { return r.Writable || len(r.Actions) > 0 }) {
 				return nil, errDenied
 			}

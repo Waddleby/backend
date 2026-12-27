@@ -23,10 +23,14 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
 		return nil
 	}
 	now := s.schedule.now()
-	pending := map[string]ToolApproval{}
-	for _, r := range s.Approvals(ctx) {
+	approvals, err := s.Approvals.Prompts(ctx)
+	if err != nil {
+		return err
+	}
+	pending := map[string]Prompt{}
+	for _, r := range approvals {
 		if r.State == "pending" && r.Expires.After(now) {
-			key := r.Origin
+			key := r.Group
 			if key == "" {
 				key = r.ID
 			}
@@ -75,7 +79,7 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
     AND attention_allowed(topic_area(t.id),$3::text::timestamp,false)
     AND EXISTS(SELECT FROM push_devices WHERE id=$4 AND token=$5)
     AND ($6='' OR EXISTS (SELECT FROM chat_entries e WHERE e.message_id=$1 AND e.state='completed'))
-    ON CONFLICT DO NOTHING RETURNING id::text`, key, r.Topic, wall(now.In(s.schedule.zone)), dev.ID, dev.Token, r.Origin).Scan(&attempt)
+    ON CONFLICT DO NOTHING RETURNING id::text`, key, r.Topic, wall(now.In(s.schedule.zone)), dev.ID, dev.Token, r.Group).Scan(&attempt)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
@@ -83,18 +87,12 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
 				return err
 			}
 			// The web review may have settled while this device was being checked.
-			current := false
-			for _, item := range s.Approvals(ctx) {
-				if item.ID == r.ID && item.State == "pending" && item.Expires.After(s.schedule.now()) {
-					current = true
-					break
-				}
-			}
-			if !current {
+			latest, err := s.Approvals.Prompt(ctx, r.ID)
+			if err != nil || latest.State != "pending" || !latest.Expires.After(s.schedule.now()) {
 				_, err = s.db.Exec(ctx, "UPDATE push_attempts SET outcome='retry' WHERE id=$1", attempt)
 				return err
 			}
-			outcome := send(ctx, push.Alert{Token: dev.Token, ReviewID: r.ID, TopicID: r.Topic, ChatID: dev.Chat, Kind: "tool", Expires: r.Expires})
+			outcome := send(ctx, push.Alert{Token: dev.Token, PromptID: r.ID, TopicID: r.Topic, ChatID: dev.Chat, Kind: "tool", Expires: r.Expires})
 			prev.tries++
 			prev.next = now.Add(time.Second * time.Duration(1<<prev.tries))
 			if outcome != push.Retry {

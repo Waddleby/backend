@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"encoding/json/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -30,17 +29,9 @@ func TestQuestionReply(t *testing.T) {
 		t.Fatal(answer, err)
 	}
 	r.Answer = answer
-	b, err := json.Marshal(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out struct {
-		Presentation presentation        `json:"presentation"`
-		Proposal     agenttools.Proposal `json:"proposal"`
-	}
-	if err := json.Unmarshal(b, &out); err != nil || out.Presentation.Mode != "multiple" || out.Presentation.Comment != "Afternoons" ||
-		len(out.Presentation.Selected) != 2 || out.Presentation.Selected[1] != "3" || out.Proposal.Detail != "Which dates?\n1. Monday\n2. Tuesday\n3. Friday" || out.Proposal.Choices != nil {
-		t.Fatal(string(b), err)
+	q := r.prompt()
+	if q.Question.Mode != "multiple" || q.Question.Note != "Afternoons" || !slices.Equal(q.Question.Selected, []string{"1", "3"}) || q.Title != "Which dates?" || q.Result != answer || q.State != "done" {
+		t.Fatalf("%+v", q)
 	}
 }
 
@@ -123,17 +114,17 @@ func checkReplies(f workspaceFixture) {
 	}
 	checkSpokenAnswers(f, topic)
 	j = f.send(topic, "Ask before changing it.")
-	j.proposals = []agenttools.Proposal{{Tool: "ask_permission", Integration: "Demo", Destination: "Notes", Detail: "Proceed?"}}
+	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "Proceed?"}}
 	f.complete(j, "Proceed?")
-	permission := f.snapshot().Requests[0].ID
+	settled := f.snapshot().Requests[0].ID
+	f.do(WorkChange{Action: "decline", Target: settled}, nil)
 	j = f.send(topic, "Yes")
-	j.proposals = []agenttools.Proposal{{Tool: "record_answer", Target: permission}}
-	if err := s.finish(ctx, j, "Approved."); err != ErrWorkInvalid {
-		t.Fatal("invalid approval", err)
+	j.proposals = []agenttools.Proposal{{Tool: "record_answer", Target: settled}}
+	if err := s.finish(ctx, j, "Noted."); err != ErrWorkInvalid {
+		t.Fatal("answered a settled question", err)
 	}
 	j.proposals = nil
-	f.complete(j, "Use the approval card.")
-	f.do(WorkChange{Action: "decline", Target: permission}, nil)
+	f.complete(j, "That question is closed.")
 }
 
 // One word is enough in a call, also for a question that went to another topic.

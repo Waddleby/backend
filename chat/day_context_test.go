@@ -44,8 +44,8 @@ func TestDayContextDatabase(t *testing.T) {
 		}
 	}
 	exec("UPDATE chat_automation SET paused=false,initiative='Balanced'")
-	exec(`INSERT INTO connector_accounts(id,account,operations,read_at,resources)
-        VALUES('google','fixture','{}',now(),'[{"id":"calendar:away","version":"1","state":"2030-05-10 – 2030-05-11 busy · My annual leave"}]')`)
+	exec(`INSERT INTO connector_accounts(id,account,read_at,resources)
+        VALUES('google','fixture',now(),'[{"id":"calendar:away","version":"1","state":"2030-05-10 – 2030-05-11 busy · My annual leave"}]')`)
 	mode := func(at time.Time, want string) {
 		t.Helper()
 		var got string

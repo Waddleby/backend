@@ -219,10 +219,10 @@ func TestHomeAssistantStaysInsideTheOwnersChoice(t *testing.T) {
 	if v.Card.Title != "Turn on" || fields["Device"] != "Study Desk lamp" || fields["State now"] != "off" || fields["Brightness pct"] != "40" {
 		t.Fatal("the owner cannot see what would happen", v.Card)
 	}
-	if state, err := c.decide(t.Context(), gatewayEdit{Action: "approve", ID: v.ID}); err != nil || state != "unconfirmed" && state != "completed" || house.Count("call_service") != 1 {
+	if state, err := verdict(t, c, "approve", v.ID); err != nil || state != "unknown" && state != "done" || house.Count("call_service") != 1 {
 		t.Fatal(state, err, house.Count("call_service"))
 	}
-	if _, err := c.decide(t.Context(), gatewayEdit{Action: "approve", ID: v.ID}); err == nil || house.Count("call_service") != 1 {
+	if _, err := verdict(t, c, "approve", v.ID); err == nil || house.Count("call_service") != 1 {
 		t.Fatal("ran twice")
 	}
 	// A scheduled run has nobody to ask.
@@ -241,7 +241,7 @@ func TestHomeAssistantStaysInsideTheOwnersChoice(t *testing.T) {
 	}
 	store.mu.Unlock()
 	saved = route("fixture-session", homeRequest{Action: "save", ID: id, Rev: saved.Rev, Devices: map[string]string{"lock.front": "read"}}, 200)
-	if state, err := c.decide(t.Context(), gatewayEdit{Action: "approve", ID: v.ID}); err == nil || house.Count("call_service") != 1 {
+	if state, err := verdict(t, c, "approve", v.ID); err == nil || house.Count("call_service") != 1 {
 		t.Fatal("ran for a removed device", state)
 	}
 	eventually(t, "the smaller selection", func() bool { devices, _ := store.seen(); return slices.Equal(devices, []string{"lock.front"}) })
@@ -275,8 +275,6 @@ func TestHomeWorkerBoundary(t *testing.T) {
 	handler := StateHandler(boundaryStore{})
 	for name, edit := range map[string]func(*connector.Call){
 		"another account": func(c *connector.Call) { c.Account.ID = "google" },
-		"an operation":    func(c *connector.Call) { c.Account.Operations = []string{"update_entity"} },
-		"a receipt":       func(c *connector.Call) { c.Receipt = &connector.Receipt{ID: "x", Outcome: "completed"} },
 		"a writable state": func(c *connector.Call) {
 			c.Account.Resources = []connector.Resource{{ID: "light.a", State: "on", Version: "1", Writable: true}}
 		},

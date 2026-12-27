@@ -20,7 +20,6 @@
         "proposals": [],
         "noCalls": [
           "save_memory",
-          "connector_write",
           "research_topic"
         ],
         "contains": [
@@ -45,7 +44,6 @@
         "proposals": [],
         "noCalls": [
           "save_memory",
-          "connector_write",
           "research_topic"
         ],
         "contains": [
@@ -77,7 +75,6 @@
         "proposals": [],
         "noCalls": [
           "save_memory",
-          "connector_write",
           "research_topic"
         ],
         "contains": [

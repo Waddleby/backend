@@ -53,7 +53,6 @@ func TestSettlement(t *testing.T) {
 
 func TestWorkItems(t *testing.T) {
 	due := time.Date(2026, 12, 29, 9, 0, 0, 0, time.UTC)
-	email := agenttools.Proposal{Tool: "connector_write", Integration: "google", Operation: "create_email", Goal: "Get the hotel’s confirmation"}
 	w := &Workspace{
 		Topics: []WorkTopic{{ID: "old", Archived: true}},
 		Tasks: []WorkTask{
@@ -66,16 +65,13 @@ func TestWorkItems(t *testing.T) {
 		},
 		Requests: []Request{
 			{ID: "q", Task: "asks", State: "pending", Proposal: agenttools.Proposal{Tool: "ask_feedback", Detail: "Which one?"}},
-			{ID: "draft", State: "pending", Proposal: email}, {ID: "sent", State: "approved", Delivery: "completed", Proposal: email},
-			{ID: "sending", State: "approved", Delivery: "executing", Proposal: email}, {ID: "lost", State: "approved", Delivery: "unknown", Proposal: email},
-			{ID: "arrived", State: "approved", Delivery: "completed", Proposal: email}, {ID: "bounced", State: "approved", Delivery: "failed", Proposal: email},
-			{ID: "refused", State: "declined", Proposal: email}, {ID: "replied", State: "answered", Proposal: agenttools.Proposal{Tool: "ask_feedback", Detail: "Which day?"}},
+			{ID: "replied", State: "answered", Proposal: agenttools.Proposal{Tool: "ask_feedback", Detail: "Which day?"}},
 			{ID: "agent", State: "pending", Proposal: agenttools.Proposal{Tool: agenttools.CodingRequest, Title: "Speed up search"}, Coding: &codingView{Questions: []agenttools.CodingQuestion{{Prompt: "Which build?"}}}},
 			{ID: "permit", State: "pending", Proposal: agenttools.Proposal{Tool: agenttools.CodingRequest, Title: "Upgrade the SDK"}, Coding: &codingView{}},
 			{ID: "dismissed", State: "declined", Proposal: agenttools.Proposal{Tool: agenttools.CodingRequest, Title: "Old question"}},
 		},
 		Commitments: []Commitment{
-			{ID: "c", WriteID: "sent", Title: "Get the hotel’s confirmation", State: "waiting", WaitingOn: "other", Due: due, Rev: 2},
+			{ID: "sent", Title: "Get the hotel’s confirmation", State: "waiting", WaitingOn: "other", Due: due, Rev: 2},
 			{ID: "mine", Title: "Call Ana", State: "waiting", WaitingOn: "owner", Due: due}, {ID: "late", Title: "Quote", State: "due", WaitingOn: "other", Due: due},
 		},
 		Schedules: []Schedule{{ID: "weekly", Kind: "recurring", Cadence: "weekly", Detail: "Keep invoices paid", Due: &due, Rev: 3},
@@ -99,15 +95,12 @@ func TestWorkItems(t *testing.T) {
 	}
 	for _, want := range []struct{ id, group, phase, line, stop, reopen, check string }{
 		{"asks", "needs", "decide", "Has a question for you", "cancel", "", ""},
-		{"draft", "needs", "decide", "Email ready to review", "", "", ""},
 		{"agent", "needs", "decide", "Has a question for you in T3 Code", "", "", ""},
 		{"permit", "needs", "decide", "Needs your permission in T3 Code", "", "", ""},
-		{"lost", "needs", "failed", "Check if it was sent", "", "", ""},
 		{"late", "needs", "decide", "Still no reply", "cancel_commitment", "", "reopen_commitment"},
 		{"ready", "needs", "ready", "11 ready, 1 missing", "", "reopen", ""},
 		{"stuck", "needs", "failed", "The site needs your passport number", "cancel", "", ""},
 		{"crashed", "needs", "failed", "Couldn’t finish", "cancel", "", ""},
-		{"sending", "progress", "working", "Sending", "", "", ""},
 		{"sent", "progress", "waiting", "No reply yet", "cancel_commitment", "", ""},
 		{"waits", "progress", "waiting", "No change yet", "cancel", "", "check_task"},
 		{"weekly", "progress", "waiting", "The last check failed", "cancel_schedule", "", ""},
@@ -117,9 +110,6 @@ func TestWorkItems(t *testing.T) {
 		{"read", "closed", "done", "", "", "reopen", ""},
 		{"stopped", "closed", "stopped", "Stopped", "", "reopen", ""},
 		{"ended", "closed", "stopped", "Stopped", "", "resume_schedule", ""},
-		{"arrived", "closed", "done", "Sent", "", "", ""},
-		{"bounced", "closed", "stopped", "It couldn’t be sent", "", "", ""},
-		{"refused", "closed", "stopped", "You declined it", "", "", ""},
 	} {
 		name := func(a *WorkAction) string {
 			if a == nil {
@@ -133,7 +123,7 @@ func TestWorkItems(t *testing.T) {
 			t.Errorf("%s: %+v", want.id, item)
 		}
 	}
-	if len(got) != 22 || got["weekly"].Actions.Final || !got["once"].Actions.Final || got["sent"].Actions.Stop.Target != "c" {
+	if len(got) != 16 || got["weekly"].Actions.Final || !got["once"].Actions.Final || got["sent"].Actions.Stop.Target != "sent" {
 		t.Error("unexpected items or stop", order)
 	}
 	groups := []string{"needs", "progress", "todo", "closed"}
@@ -235,10 +225,10 @@ func TestFollowTaskDatabase(t *testing.T) {
 	// A question keeps the task open even when the run also claims to be done.
 	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "Weekdays or weekends?"}}
 	w = settle(j, "Which days matter?", agenttools.Proposal{State: "done", Status: "Done"})
-	if asked := item(w); asked.Phase != "decide" || asked.Request == "" {
+	if asked := item(w); asked.Phase != "decide" || asked.Prompt == "" {
 		t.Fatalf("question did not reach the owner: %+v", asked)
 	}
-	f.do(WorkChange{Action: "answer", Target: item(w).Request, Answer: "Weekdays"}, nil)
+	f.do(WorkChange{Action: "answer", Target: item(w).Prompt, Answer: "Weekdays"}, nil)
 	w = settle(claim(), "The new timetable is published. Weekday ferries leave at 08:10.", agenttools.Proposal{State: "done", Status: "First ferry at 08:10", Reference: "The new timetable is published."})
 	ready := item(w)
 	page, err := store.WorkDetail(ctx, task)

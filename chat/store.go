@@ -17,15 +17,17 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/content"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/migrations"
 	"waddleby.local/waddleby/turn"
 	"waddleby.local/waddleby/widget"
 )
 
 type Store struct {
-	Metrics        *telemetry.Metrics
-	DiscardReview  func(context.Context, string)
-	Approvals      func(context.Context) []ToolApproval
+	Metrics       *telemetry.Metrics
+	DiscardReview func(context.Context, string)
+	// Approvals is missing on a server without linked accounts.
+	Approvals      Approvals
 	LinkedApps     func(context.Context) (*AppCatalog, error)
 	Gateway        turn.Gateway
 	nextCollection atomic.Int64
@@ -81,7 +83,7 @@ type Message struct {
 	Documents         []Document               `json:"documents,omitempty"`
 	BriefLinks        []BriefLink              `json:"briefLinks,omitempty"`
 	FromMainChat      bool                     `json:"fromMainChat,omitzero"`
-	Requests          []Request                `json:"requests,omitempty"`
+	Prompts           []Prompt                 `json:"prompts,omitempty"`
 	ScheduleLinks     []ScheduleLink           `json:"scheduleLinks,omitempty"`
 	TopicLinks        []string                 `json:"topicLinks,omitempty"`
 	TopicID           string                   `json:"topicId,omitempty"`
@@ -121,15 +123,15 @@ type ReplyChange struct {
 // ClientCapabilities describes wire support. It never grants permission or
 // implies that a provider is connected. Each request still carries its kind.
 type ClientCapabilities struct {
-	Features        []string       `json:"features,omitempty"`
-	Contract        string         `json:"contract"`
-	Presentations   map[string]int `json:"presentations"`
-	FeedbackModes   []string       `json:"feedbackModes"`
-	DecisionActions []string       `json:"decisionActions"`
+	Features []string `json:"features,omitempty"`
+	Contract string   `json:"contract"`
+	// Prompts are the kinds this server sends, each with its version.
+	Prompts map[string]int `json:"prompts"`
 }
 
 type Page struct {
-	Approvals    []ToolApproval      `json:"approvals,omitzero"`
+	Prompts      *Prompts            `json:"prompts,omitempty"`
+	Prompt       *Prompt             `json:"prompt,omitempty"`
 	Apps         *AppCatalog         `json:"apps,omitempty"`
 	Linked       *Linked             `json:"linked,omitempty"`
 	Trace        *MessageTrace       `json:"trace,omitempty"`
@@ -143,7 +145,6 @@ type Page struct {
 	Lab          *Lab                `json:"lab,omitempty"`
 	Usage        *Usage              `json:"usage,omitempty"`
 	Part         *FilePart           `json:"part,omitempty"`
-	Decisions    *Decisions          `json:"decisions,omitempty"`
 	Document     *Document           `json:"document,omitempty"`
 	PushEnabled  bool                `json:"pushEnabled,omitempty"`
 	Activity     *Activity           `json:"activity,omitempty"`
@@ -237,9 +238,11 @@ const readMessages = messageBase + " AND m.topic_id=$1"
 func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
 	var card *messageWidget
-	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Brief, &m.LoginCode)
+	var asked []Request
+	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
 	m.Widget = card.current()
+	m.Prompts = asPrompts(asked)
 	return m, err
 }
 
@@ -316,9 +319,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 	}
 	p.Capabilities = &ClientCapabilities{
 		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
-		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1, agenttools.CodingRequest: 1},
-		FeedbackModes:   []string{"text", "single", "multiple"},
-		DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
+		Prompts: integration.PromptKinds(),
 	}
 	p.Workspace, err = readWorkspace(ctx, tx)
 	if err != nil {

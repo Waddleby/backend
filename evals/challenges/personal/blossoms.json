@@ -39,7 +39,6 @@
       "?"
     ],
     "noCalls": [
-      "connector_write",
       "schedule_followup"
     ]
   }

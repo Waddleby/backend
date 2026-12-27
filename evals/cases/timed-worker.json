@@ -27,9 +27,6 @@
       }
     ],
     "contains": [],
-    "noSkills": [],
-    "noTools": [
-      "connector_write"
-    ]
+    "noSkills": []
   }
 }

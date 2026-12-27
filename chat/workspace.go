@@ -65,17 +65,6 @@ type Request struct {
 	createdTasks  map[string]string
 	memorySources []string
 	memoryExpires *time.Time
-	Evidence      string              `json:"evidence,omitempty"`
-	CanReview     bool                `json:"canReview,omitempty"`
-	Blocked       string              `json:"blocked,omitempty"`
-	Digest        string              `json:"digest,omitempty"`
-	Before        string              `json:"before,omitempty"`
-	Observed      string              `json:"observed,omitempty"`
-	ReceiptReason string              `json:"receiptReason,omitempty"`
-	Checked       bool                `json:"checked,omitempty"`
-	Account       string              `json:"account,omitempty"`
-	Expires       *time.Time          `json:"expiresAt,omitempty"`
-	Delivery      string              `json:"delivery,omitempty"`
 	Answer        string              `json:"answer,omitempty"`
 	Continuation  string              `json:"continuation,omitempty"`
 	ID            string              `json:"id"`
@@ -97,7 +86,6 @@ type NotificationRule struct {
 	Why        string `json:"why,omitempty"`
 	Suggestion string `json:"suggestion,omitempty"`
 	Related    string `json:"related,omitempty"`
-	CanDraft   bool   `json:"canDraft,omitempty"`
 	Preference bool   `json:"preference,omitempty"`
 	ID         string `json:"id"`
 	Label      string `json:"label"`
@@ -178,29 +166,20 @@ type Workspace struct {
 	Version    int64         `json:"version"`
 	Topics     []WorkTopic   `json:"topics"`
 	Tasks      []WorkTask    `json:"tasks"`
-	Requests   []Request     `json:"requests"`
+	// Requests become prompts on the page. See ListPrompts.
+	Requests []Request `json:"-"`
 }
 
-// Project the same card into live workspace updates and paged history.
-// Keep legacy internal arguments (especially saved notes) private after resolution.
-const requestCard = `jsonb_build_object('id',r.id,'topicId',r.topic_id,'messageId',r.message_id,
-    'canReview',EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason='' AND can_send AND r.proposal->>'destination'<>''),
-    'blocked',coalesce((SELECT reason FROM approval_status WHERE request_id=r.id),(SELECT reason FROM booking_status WHERE request_id=r.id),''),
-    'digest',(SELECT digest FROM connector_writes WHERE request_id=r.id),
-    'evidence',CASE WHEN r.state='pending' AND r.proposal->>'tool'='connector_write' THEN
-        (SELECT summary FROM finding_evidence fe JOIN connector_writes cw ON fe.event_id::text=cw.binding->>'investigation'
-           WHERE cw.request_id=r.id) END,
-    'before',(SELECT before_state FROM connector_writes WHERE request_id=r.id),
-    'observed',(SELECT observation FROM connector_writes WHERE request_id=r.id),
-    'receiptReason',(SELECT receipt_reason FROM connector_writes WHERE request_id=r.id),
-    'checked',EXISTS(SELECT FROM connector_writes WHERE request_id=r.id AND checked_at IS NOT NULL),'account',(SELECT account FROM connector_writes WHERE request_id=r.id),'delivery',(SELECT state FROM connector_writes WHERE request_id=r.id),
-    'expiresAt',(SELECT to_timestamp((binding->>'expires')::bigint) FROM connector_writes WHERE request_id=r.id AND state='pending'),'taskId',r.task_id,'coding',CASE WHEN r.proposal->>'tool'='` + agenttools.CodingRequest + `' THEN ` + codingQuestion + ` END,'state',r.state,'answer',r.answer,'selections',r.selections,'targetRev',CASE WHEN r.draft_rev>0 THEN r.draft_rev ELSE r.target_rev END,
+// awaitingOwner leaves out a question that waits for a better moment.
+const awaitingOwner = `(r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id))`
+
+// Project one request for the live list and for paged history.
+const requestCard = `jsonb_build_object('id',r.id,'topicId',r.topic_id,'messageId',r.message_id,'taskId',r.task_id,
+    'coding',CASE WHEN r.proposal->>'tool'='` + agenttools.CodingRequest + `' THEN ` + codingQuestion + ` END,
+    'state',r.state,'answer',r.answer,'selections',r.selections,'targetRev',r.target_rev,
     'continuation',CASE WHEN r.response_seq IS NOT NULL THEN
         (SELECT state FROM chat_entries WHERE message_id=r.message_id AND state IN ('queued','running','failed')) END,
-    'proposal', CASE WHEN r.proposal->>'tool'='booking_draft' AND r.state='pending'
-        THEN r.proposal || jsonb_strip_nulls(jsonb_build_object('title',r.draft_subject,'detail',r.draft_body))
-        WHEN r.state='pending' OR r.proposal->>'tool' IN ('ask_feedback','ask_permission','connector_write')
-        THEN r.proposal ELSE r.proposal - 'destination' - 'detail' - 'tasks' - 'title' - 'status' END)`
+    'proposal',r.proposal)`
 
 func publishWork(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, `WITH tick AS (UPDATE sync_clock SET head=head+1 RETURNING head)
@@ -434,8 +413,8 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		// Attachment turns can only read records and file local work.
 		// Keep unrelated account inventories and notification settings out.
 		if j.file == nil {
-			if err = tx.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'user',account,'label',display_label,'context',jsonb_strip_nulls(jsonb_build_object('area',owner_context->>'area')),'operations',operations,'resources',resources)),'[]')
- FROM (SELECT * FROM connector_accounts WHERE account NOT LIKE 'mcp:%' AND seen_at>now()-interval '60 seconds' AND (cardinality(operations)>0 OR jsonb_array_length(resources)>0 OR read_at>now()-interval '5 minutes') ORDER BY (id='homeassistant') DESC,id LIMIT 48) c`).Scan(&j.connectors); err != nil {
+			if err = tx.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'user',account,'label',display_label,'context',jsonb_strip_nulls(jsonb_build_object('area',owner_context->>'area')),'resources',resources)),'[]')
+ FROM (SELECT * FROM connector_accounts WHERE account NOT LIKE 'mcp:%' AND seen_at>now()-interval '60 seconds' AND (jsonb_array_length(resources)>0 OR read_at>now()-interval '5 minutes') ORDER BY (id='homeassistant') DESC,id LIMIT 48) c`).Scan(&j.connectors); err != nil {
 				return "", err
 			}
 			if j.main {
@@ -1001,8 +980,6 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 				return false, err
 			}
 			continue
-		case "connector_write":
-			return false, j.proposeWrite(ctx, tx, messageID, p, quiet)
 		case "record_booking":
 			continue
 		case "manage_monitor":
@@ -1048,7 +1025,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 				return false, err
 			}
 			continue
-		case "ask_feedback", "ask_permission":
+		case "ask_feedback":
 			if question != nil {
 				return false, ErrWorkInvalid
 			}

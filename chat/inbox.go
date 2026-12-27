@@ -85,7 +85,6 @@ func (s *Store) eveningAgenda(ctx context.Context, tx pgx.Tx, local time.Time) (
  UNION ALL SELECT id,topic_id,'progress',updated_at,title FROM chat_tasks WHERE state='done' AND updated_at>=$1 AND updated_at<$2
  UNION ALL SELECT r.id,r.topic_id,'decision',r.created_at,`+decisionLabel+` FROM chat_requests r
  WHERE r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
- AND NOT EXISTS(SELECT FROM approval_status WHERE request_id=r.id AND reason<>'')
  AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')
  AND NOT EXISTS(SELECT FROM brief_items b WHERE b.source_id=r.id)
  UNION ALL `+agendaTasks+` AND task.state='open'

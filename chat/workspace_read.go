@@ -128,12 +128,6 @@ func readWorkspace(ctx context.Context, db interface {
 				c.Name = manifest.Name
 			}
 			c.Reads = manifest.Reads
-			c.Actions = map[string]string{}
-			for _, op := range c.Operations {
-				if label := manifest.Writes[op]; label != "" {
-					c.Actions[op] = label
-				}
-			}
 		}
 	}
 	w.comparePlans()
@@ -162,18 +156,14 @@ const workspaceEvidenceRows = `coalesce(` + availableEvidence + `,'{}'::jsonb) |
 
 const workspaceDocuments = `(SELECT jsonb_agg(` + documentInfo + ` ORDER BY coalesce(d.updated_at,d.created_at) DESC,d.id) FROM (SELECT id,title,topic_id,rev,outdated,following,source_kind,checked_at,updated_at,created_at FROM chat_documents ORDER BY coalesce(updated_at,created_at) DESC,id LIMIT 100) d)`
 
-const workspaceNotifications = `(SELECT coalesce(jsonb_agg(jsonb_build_object('id',n.id,'source',n.connector,'revision',n.revision,'rating',n.rating,'ratingRev',coalesce(n.rating_rev,0),'learned',n.learned,'evidence',n.evidence,'why',n.explanation,'suggestion',n.suggestion,'related',n.link,'canDraft',n.can_draft,'label',n.label,'preference',n.saved,'choice',n.choice,'messageId',coalesce(n.message_id::text,''))),'[]') FROM (
+const workspaceNotifications = `(SELECT coalesce(jsonb_agg(jsonb_build_object('id',n.id,'source',n.connector,'revision',n.revision,'rating',n.rating,'ratingRev',coalesce(n.rating_rev,0),'learned',n.learned,'evidence',n.evidence,'why',n.explanation,'suggestion',n.suggestion,'related',n.link,'label',n.label,'preference',n.saved,'choice',n.choice,'messageId',coalesce(n.message_id::text,''))),'[]') FROM (
  SELECT e.id,e.explanation,e.suggestion,
  CASE WHEN fb.rating IN ('helpful','dismissed') THEN fb.rating END AS rating, fb.revision AS rating_rev,
  CASE WHEN e.stage='investigate' THEN (SELECT summary FROM finding_evidence fe WHERE fe.event_id=e.id)
  WHEN e.evidence_key IS NOT NULL THEN (SELECT CASE WHEN e.evidence_service='homeassistant' THEN 'Home Assistant · No tracked people at home' WHEN e.evidence_service='google' THEN 'Calendar · '||(r->>'state') ELSE initcap(b.id)||' · '||e.evidence_key||' · '||(r->>'state') END
  FROM connector_accounts b CROSS JOIN LATERAL jsonb_array_elements(b.resources) r WHERE b.id=e.evidence_service AND b.account=e.evidence_account AND b.seen_at>now()-interval '90 seconds' AND r->>'id'=e.evidence_key AND r->>'version'=e.evidence_rev LIMIT 1) END AS evidence,
  coalesce(e.related_issue,'') AS link,
- e.state='delivered' AND e.related_issue IS NOT NULL AND e.related_version IS NOT NULL AND EXISTS(
- SELECT FROM connector_accounts l WHERE l.id='linear' AND l.account=e.related_owner AND 'create_comment'=ANY(l.operations)
- AND l.resources @> jsonb_build_array(jsonb_build_object('id',e.related_issue,'version',e.related_version,'writable',true))
- AND a.resources @> jsonb_build_array(jsonb_build_object('id',e.resource_id,'version',e.resource_version))
- ) AS can_draft,(e.id IS NOT DISTINCT FROM pref.event_id OR e.id IS NOT DISTINCT FROM lb.event_id) AS saved,coalesce(w.title,e.mail_sender,e.resource_id) AS label,p.choice,e.message_id,e.connector,pref.revision,lb.event_id IS NOT NULL AS learned FROM connector_events e JOIN wake_preferences p USING(id)
+ (e.id IS NOT DISTINCT FROM pref.event_id OR e.id IS NOT DISTINCT FROM lb.event_id) AS saved,coalesce(w.title,e.mail_sender,e.resource_id) AS label,p.choice,e.message_id,e.connector,pref.revision,lb.event_id IS NOT NULL AS learned FROM connector_events e JOIN wake_preferences p USING(id)
  LEFT JOIN notification_preferences pref ON pref.connector=e.connector AND pref.account=e.account AND pref.subject=p.subject
  LEFT JOIN delivery_feedback fb ON fb.event_id=e.id
  LEFT JOIN learned_brief lb ON lb.connector=e.connector AND lb.account=e.account AND lb.subject=p.subject

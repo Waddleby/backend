@@ -78,10 +78,6 @@ func (c WorkChange) feedback(ctx context.Context, tx pgx.Tx) error {
 	)
 	 UPDATE notice_decisions SET outcome='withdrawn',reason='muted'
 	 WHERE source_id IN(SELECT source_id FROM removed) AND released_at IS NULL`, source, account, subject)
-	if err != nil {
-		return err
-	}
-	_, err = retireStale(ctx, tx)
 	return err
 }
 
@@ -156,7 +152,6 @@ func attachSignals(ctx context.Context, tx pgx.Tx, items []wakeItem) error {
  (SELECT count(*) FROM connector_events h WHERE h.account=e.account AND h.connector=e.connector AND h.watch_id IS NOT DISTINCT FROM e.watch_id AND (CASE WHEN e.mail_sender IS NULL THEN h.resource_id=e.resource_id ELSE h.mail_sender=e.mail_sender END) AND h.received_at BETWEEN now()-interval '30 days' AND e.received_at AND h.reason IS DISTINCT FROM 'replaced'),
  (SELECT count(*) FROM delivery_feedback f WHERE f.account=e.account AND f.connector=e.connector AND f.subject=coalesce('watch:'||e.watch_id::text,'from:'||e.mail_sender,e.resource_id) AND f.rated_at>=now()-interval '30 days' AND f.rating='dismissed'),
  (SELECT count(*) FROM delivery_feedback f WHERE f.account=e.account AND f.connector=e.connector AND f.subject=coalesce('watch:'||e.watch_id::text,'from:'||e.mail_sender,e.resource_id) AND f.rated_at>=now()-interval '30 days' AND f.rating='helpful'),
- count(*) FILTER(WHERE w.state='completed'),count(*) FILTER(WHERE w.state='declined'),
  (SELECT count(*) FROM connector_events prior JOIN wake_preferences wp ON wp.id=prior.id
     WHERE prior.connector=e.connector AND prior.account=e.account AND wp.subject=coalesce('watch:'||e.watch_id::text,'from:'||e.mail_sender,e.resource_id)
      AND prior.stage='investigate' AND prior.finished_at>=now()-interval '30 days' AND prior.state IN ('silent','delivered','deferred')),
@@ -164,9 +159,8 @@ func attachSignals(ctx context.Context, tx pgx.Tx, items []wakeItem) error {
     WHERE prior.connector=e.connector AND prior.account=e.account AND wp.subject=coalesce('watch:'||e.watch_id::text,'from:'||e.mail_sender,e.resource_id)
      AND prior.stage='investigate' AND prior.finished_at>=now()-interval '30 days' AND prior.state IN ('delivered','deferred') AND EXISTS(SELECT FROM event_findings ef WHERE ef.event_id=prior.id)),
  (SELECT count(*) FROM missed_updates mi WHERE mi.account=e.account AND mi.connector=e.connector AND mi.subject=coalesce('watch:'||e.watch_id::text,'from:'||e.mail_sender,e.resource_id) AND mi.recorded_at>=now()-interval '30 days')
- FROM connector_events e LEFT JOIN (connector_writes w JOIN chat_requests r ON r.id=w.request_id)
- ON w.account=e.account AND w.connector=e.connector AND w.changed_at>now()-interval '30 days' AND r.proposal->>'destination'=coalesce(e.mail_sender,e.resource_id)
- WHERE e.id=ANY($1::uuid[]) AND e.resource_id<>'' GROUP BY e.id`, ids)
+ FROM connector_events e
+ WHERE e.id=ANY($1::uuid[]) AND e.resource_id<>''`, ids)
 	if err != nil {
 		return err
 	}
@@ -174,7 +168,7 @@ func attachSignals(ctx context.Context, tx pgx.Tx, items []wakeItem) error {
 	for rows.Next() {
 		var id string
 		var stats signals
-		if err = rows.Scan(&id, &stats.Occurrences, &stats.Dismissed, &stats.Useful, &stats.Accepted, &stats.Declined, &stats.Investigated, &stats.Findings, &stats.Missed); err != nil {
+		if err = rows.Scan(&id, &stats.Occurrences, &stats.Dismissed, &stats.Useful, &stats.Investigated, &stats.Findings, &stats.Missed); err != nil {
 			return err
 		}
 		for i := range items {

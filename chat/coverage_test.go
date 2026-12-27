@@ -9,50 +9,6 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
-func checkDecisionPages(t *testing.T, ctx context.Context, s *Store, topic string) {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rollback(ctx, tx)
-	_, err = tx.Exec(ctx, `INSERT INTO chat_requests(topic_id,message_id,proposal,target_rev)
-	SELECT $1,(SELECT id FROM messages LIMIT 1),jsonb_build_object('tool','ask_feedback','detail','page-test-'||n),0 FROM generate_series(1,102) n`, topic)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cursor string
-	seen := map[string]bool{}
-	count := 0
-	for {
-		page, err := readDecisions(ctx, tx, cursor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(page.Decisions.Items) > 25 {
-			t.Fatal("unbounded page")
-		}
-		for _, r := range page.Decisions.Items {
-			if seen[r.ID] {
-				t.Fatal("repeated decision")
-			}
-			seen[r.ID] = true
-			if len(r.Proposal.Detail) >= 10 && r.Proposal.Detail[:10] == "page-test-" {
-				count++
-			}
-			cursor = r.ID
-		}
-		if !page.More {
-			break
-		}
-		if _, err = tx.Exec(ctx, `UPDATE chat_requests SET state='declined',resolved_at=now() WHERE id=$1 AND state='pending'`, cursor); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if count != 102 {
-		t.Fatalf("only %d pending requests", count)
-	}
-}
-
 func checkCoverage(t *testing.T, ctx context.Context, s *Store) {
 	now := time.Now().UTC()
 	a := connector.Account{ID: "coverage", User: "one", Resources: []connector.Resource{

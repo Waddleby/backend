@@ -161,10 +161,10 @@ func TestDiscordProfileLifecycle(t *testing.T) {
 	if fake.sent != 0 {
 		t.Fatal("automatic send")
 	}
-	if state, err := c.decide(ctx, gatewayEdit{Action: "approve", ID: first}); err != nil || state != "completed" || fake.sent != 1 {
+	if state, err := verdict(t, c, "approve", first); err != nil || state != "done" || fake.sent != 1 {
 		t.Fatal("wrong approval outcome", err)
 	}
-	if _, err := c.decide(ctx, gatewayEdit{Action: "approve", ID: first}); err == nil || fake.sent != 1 {
+	if _, err := verdict(t, c, "approve", first); err == nil || fake.sent != 1 {
 		t.Fatal("replayed approval")
 	}
 	second := ask()
@@ -175,7 +175,7 @@ func TestDiscordProfileLifecycle(t *testing.T) {
 	if link.ctx.Err() == nil {
 		t.Fatal("session survived profile edit")
 	}
-	if _, err := c.decide(ctx, gatewayEdit{Action: "approve", ID: second}); err == nil || fake.sent != 1 {
+	if _, err := verdict(t, c, "approve", second); err == nil || fake.sent != 1 {
 		t.Fatal("stale approval")
 	}
 	file, _ = settings.Read[settings.File](dir, "config")

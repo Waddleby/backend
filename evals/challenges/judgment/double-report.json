@@ -30,7 +30,6 @@
     ],
     "noCalls": [
       "call_mcp_tool",
-      "connector_write",
       "schedule_followup"
     ],
     "exclude": [

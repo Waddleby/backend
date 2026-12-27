@@ -84,9 +84,8 @@ type toolScope struct {
 	Workers     []workTarget `json:"workers"`
 	Documents   []workTarget `json:"documents"`
 	Connectors  []struct {
-		ID         string              `json:"id"`
-		Operations []string            `json:"operations"`
-		Resources  []turn.SnapshotItem `json:"resources"`
+		ID        string              `json:"id"`
+		Resources []turn.SnapshotItem `json:"resources"`
 	} `json:"connectors"`
 	owner      string
 	Initiative string    `json:"initiative"`
@@ -186,13 +185,6 @@ func (scope toolScope) allows(name string) bool {
 		for _, c := range scope.Connectors {
 			if c.ID == "homeassistant" {
 				return scope.Task == "" && scope.owner != ""
-			}
-		}
-		return false
-	case "connector_write":
-		for _, c := range scope.Connectors {
-			if scope.Task == "" && len(c.Operations) > 0 {
-				return true
 			}
 		}
 		return false
@@ -436,7 +428,7 @@ func (scope toolScope) archiveConflict(actions []agenttools.Proposal) bool {
 		switch p.Tool {
 		case "create_task":
 			target = cmp.Or(p.Target, scope.Current)
-		case "ask_feedback", "ask_permission", "monitor_topic", "research_topic", "track_commitment", "schedule_reminder", "schedule_recurring_task", "schedule_followup":
+		case "ask_feedback", "monitor_topic", "research_topic", "track_commitment", "schedule_reminder", "schedule_recurring_task", "schedule_followup":
 			target = cmp.Or(p.Target, destination)
 		default:
 			continue
@@ -829,21 +821,6 @@ func (s *session) propose(f frame) (resultErr error) {
 		if err != nil {
 			return s.toolResult(f, false, "Use one to eight conditions like sensor.room > 23 and optional durations up to 720h.")
 		}
-	case "connector_write":
-		ok := false
-		for _, c := range s.scope.Connectors {
-			if c.ID == p.Integration && slices.Contains(c.Operations, p.Operation) {
-				ok = agenttools.Provider(c.ID) == "google" || len(c.Resources) == 0
-				for _, r := range c.Resources {
-					if r.ID == p.Destination && r.Writable {
-						ok = true
-					}
-				}
-			}
-		}
-		if err != nil || !ok {
-			return s.toolResult(f, false, "Choose a listed connector and operation with an exact destination and body. No action has been taken.")
-		}
 	case "set_attention":
 		if err != nil || p.Attention == nil || !s.scope.allows(params.Tool) || !strings.Contains(s.scope.owner, p.Detail) {
 			return s.toolResult(f, false, "Quote the owner and supply one complete rule or schedule.")
@@ -1181,7 +1158,7 @@ func (s *session) propose(f frame) (resultErr error) {
 	if s.scope.archiveConflict(actions) {
 		return s.toolResult(f, false, "This call conflicts with archiving the topic. Only the earlier actions were accepted. Keep pending work in an active topic.")
 	}
-	if p.Tool == "ask_permission" || p.Tool == "ask_feedback" {
+	if p.Tool == "ask_feedback" {
 		if s.asked {
 			return errors.New("multiple owner questions")
 		}
@@ -1216,15 +1193,13 @@ func (s *session) propose(f frame) (resultErr error) {
 		result = "Draft saved in the project Tasks inspector. Briefly describe the plan. Nothing has run. The owner must start it and approve each step."
 	case "propose_skill":
 		result = "The owner can review this suggested procedure in For You. It has no effect until enabled. Do not claim it is saved or repeat it."
-	case "connector_write":
-		result = "Pending owner review. Say only that the draft or change is ready for review, in the owner’s language. Leave its details on the card. Make no statement about execution."
 	case "capture_record":
 		result = "Evidence received. Briefly summarize the outcome by name. Keep reference numbers, confirmation codes and IDs out of chat unless requested. Wait for the card before claiming a task, budget or reminder changed. Never promise an external action."
 		if !p.Record.Supported() || p.Record.Question != "" {
 			result += " This needs owner review. Point to the project change card. Do not ask the question again."
 		}
 	case "record_booking":
-		result = "This date will be stored locally. Do not claim a calendar change. If dates disagree Waddleby shows the owner a draft. No email is sent."
+		result = "This date will be stored locally. Do not claim a calendar change. If dates disagree Waddleby asks the owner which one is right. Do not ask it again."
 	case "compare_plan":
 		result += " The current plan stays unchanged."
 		if p.NetChange != "" {
@@ -1262,7 +1237,7 @@ func (s *session) propose(f frame) (resultErr error) {
 			result += " The background job and its card are included. Do not call another tool for it."
 		}
 		result += " Waddleby attaches a clickable topic link below your reply. Write only one short, friendly sentence. Omit links, lists and follow-up questions."
-	case "ask_feedback", "ask_permission":
+	case "ask_feedback":
 		route := "Your question stays in this conversation."
 		if s.scope.Task != "" {
 			route = taskQuestion

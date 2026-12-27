@@ -310,10 +310,10 @@ func checkAttention(f workspaceFixture) {
 		}
 	}
 	page, err := s.History(ctx, Window{Forward: true, Cursor: cursor, Limit: 50})
-	if err != nil || len(page.Messages) != 1 || page.Messages[0].Body != "Which release?" || len(page.Messages[0].Requests) != 1 {
+	if err != nil || len(page.Messages) != 1 || page.Messages[0].Body != "Which release?" || len(page.Messages[0].Prompts) != 1 {
 		t.Fatal("question missed or repeated", err, len(page.Messages))
 	}
-	f.do(WorkChange{Action: "decline", Target: page.Messages[0].Requests[0].ID}, nil)
+	f.do(WorkChange{Action: "decline", Target: page.Messages[0].Prompts[0].ID}, nil)
 	continuation, err := s.claim(ctx)
 	if err != nil || continuation == nil || continuation.task != task {
 		t.Fatal("missing task continuation", err)

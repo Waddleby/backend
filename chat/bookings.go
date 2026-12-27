@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -111,18 +110,18 @@ func compareBooking(ctx context.Context, tx pgx.Tx, topic, key, message string, 
 	}
 	changed := old.Confirmed != b.Confirmed || old.Calendar != b.Calendar || old.Recipient != b.Recipient || !strings.EqualFold(old.Title, b.Title)
 	if changed && b.draft != nil {
-		if err = withdrawDraft(ctx, tx, *b.draft); err != nil {
+		if err = withdrawQuestion(ctx, tx, *b.draft); err != nil {
 			return err
 		}
 		b.draft = nil
 	}
 	if changed && b.conflict() {
 		// A turn can archive its own topic with a final fact, but must
-		// never leave a new draft waiting in that archive.
+		// never leave a new question waiting in that archive.
 		if err := activeTopic(ctx, tx, topic); err != nil {
 			return err
 		}
-		draft, err := policy.createDraft(ctx, tx, topic, message, b, false)
+		draft, err := policy.askDate(ctx, tx, topic, message, b, false)
 		if err != nil {
 			return err
 		}
@@ -152,30 +151,11 @@ func displayDay(day string) string {
 	return day
 }
 
-func (b booking) proposal() agenttools.Proposal {
-	confirmed, calendar := displayDay(b.Confirmed), displayDay(b.Calendar)
-	return agenttools.Proposal{Tool: "booking_draft", Status: b.Title, Destination: b.Recipient,
-		Title: "Checking the date for " + b.Title, Confirmed: confirmed, Calendar: calendar,
-		Detail: fmt.Sprintf("Hi,\n\nThanks for confirming the booking for %s. Your confirmation says %s, but I have %s in my calendar. Could you confirm which date you have reserved?\n\nThank you!", b.Title, confirmed, calendar)}
+// The owner knows which date is right. Their answer continues the
+// conversation, so a mail to the other side goes through a normal approval.
+func (b booking) question() agenttools.Proposal {
+	return agenttools.Proposal{Tool: "ask_feedback", Source: bookingSource, Detail: "Which date is right for " + b.Title + "?",
+		Choices: []string{"Confirmation: " + displayDay(b.Confirmed), "Calendar: " + displayDay(b.Calendar)}}
 }
 
-func (c WorkChange) changeDraft(ctx context.Context, tx pgx.Tx) error {
-	if c.Target == "" || c.Rev < 1 || c.At != "" || c.Status != "" {
-		return ErrWorkInvalid
-	}
-	dismiss := c.Action == "dismiss_draft"
-	if dismiss && (c.Title != "" || c.Answer != "") || !dismiss && (!agenttools.Text(c.Title, 160) || strings.TrimSpace(c.Answer) == "") {
-		return ErrWorkInvalid
-	}
-	tag, err := tx.Exec(ctx, `UPDATE chat_requests SET draft_rev=draft_rev+1,
-	    draft_subject=CASE WHEN $3 THEN draft_subject ELSE $4 END,
-	    draft_body=CASE WHEN $3 THEN draft_body ELSE $5 END,
-	    state=CASE WHEN $3 THEN 'declined' ELSE state END,
-	    resolved_at=CASE WHEN $3 THEN now() ELSE resolved_at END
-	    WHERE id=$1 AND draft_rev=$2 AND state='pending' AND proposal->>'tool'='booking_draft'`,
-		c.Target, c.Rev, dismiss, c.Title, c.Answer)
-	if err == nil && tag.RowsAffected() != 1 {
-		return ErrWorkChanged
-	}
-	return err
-}
+const bookingSource = "booking"

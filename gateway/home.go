@@ -238,7 +238,7 @@ func (c *Service) homeExchange(link *homeLink, e settings.Entry) connector.Excha
 		c.mu.Lock()
 		active := c.homeLink == link
 		c.mu.Unlock()
-		if !active || ctx.Err() != nil || call.Receipt != nil || len(call.Account.Operations) > 0 {
+		if !active || ctx.Err() != nil {
 			return connector.Result{}, errDenied
 		}
 		call.Account.Label, call.Account.Context = e.Name, e.AccountContext

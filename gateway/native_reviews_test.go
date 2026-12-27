@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,13 +17,13 @@ import (
 	"golang.org/x/oauth2"
 	"waddleby.local/waddleby/bus"
 	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
 
 func TestNativeReviews(t *testing.T) {
-	c, mux := testServer(t)
-	key, revoke := pairDevice(t, mux)
+	c, _ := testServer(t)
 	c.Zone = "Europe/Zurich"
 	c.Google = &oauth2.Config{ClientID: "test"}
 	if err := c.PrepareGoogle(); err != nil {
@@ -81,31 +81,45 @@ func TestNativeReviews(t *testing.T) {
 		}
 		return ticket.ID
 	}
-	post := func(token, body string, code int) string {
+	settle := func(action, id, want string) {
 		t.Helper()
-		req := httptest.NewRequest("POST", "https://example.org/v1/settings/review", strings.NewReader(body))
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("X-Waddleby-Contract", "v1")
-		req.Header.Set("Content-Type", "application/json")
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, req)
-		if w.Code != code {
-			t.Fatalf("status %d want %d", w.Code, code)
+		if state, err := verdict(t, c, action, id); err != nil || state != want {
+			t.Fatal(state, err)
 		}
-		return w.Body.String()
 	}
-	query := func(action, id string) string { return `{"action":"` + action + `","id":"` + id + `"}` }
+	refuse := func(action, id string) {
+		t.Helper()
+		if state, err := verdict(t, c, action, id); err == nil {
+			t.Fatal("decided", state)
+		}
+	}
+	open := func(id string) string {
+		t.Helper()
+		p, err := c.Prompt(id)
+		if err != nil || p.Details == nil {
+			t.Fatal("not open for review", err)
+		}
+		text, err := encode(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return text
+	}
+	gone := func(id string) {
+		t.Helper()
+		if _, err := c.Prompt(id); !errors.Is(err, integration.ErrPromptGone) {
+			t.Fatal("still open", err)
+		}
+	}
 	a, b := ask("first"), ask("second")
-	if a == b || ask("first") != a || len(c.ApprovalSummaries()) != 2 || signals.Load() != 2 {
+	if a == b || ask("first") != a || len(c.Prompts()) != 2 || signals.Load() != 2 {
 		t.Fatal("wrong approval grouping")
 	}
-	if c.ApprovalSummaries()[0].Origin != scope.Origin {
+	if c.Prompts()[0].Group != scope.Origin {
 		t.Fatal("wrong chat")
 	}
-	post("fixture-session", query("approve", a), 401)
-	post(key, `{"action":"approve","id":"`+a+`","arguments":"replacement"}`, 400)
-	post(key, query("save", a), 422)
-	card := post(key, query("inspect", a), 200)
+	refuse("save", a)
+	card := open(a)
 	for _, value := range []string{"Planning", "13:00", "Decline invitation", "Don’t send", "Google Calendar", "Work", "None", "responseStatus"} {
 		if !strings.Contains(card, value) {
 			t.Fatal("missing review field", value, card)
@@ -114,9 +128,7 @@ func TestNativeReviews(t *testing.T) {
 	if strings.Contains(card, "Standup") || writes.Load() != 0 {
 		t.Fatal("mixed requests or early dispatch")
 	}
-	if !strings.Contains(post(key, query("approve", a), 200), "completed") {
-		t.Fatal("missing receipt")
-	}
+	settle("approve", a, "done")
 	calls := 0
 	c.Resume = func(_ context.Context, topic, origin string, batch []chat.ToolApproval) (bool, error) {
 		if topic != scope.Topic || origin != scope.Origin || len(batch) != 2 {
@@ -134,13 +146,8 @@ func TestNativeReviews(t *testing.T) {
 	if _, err := c.Invoke(t.Context(), resumed, read); err == nil {
 		t.Fatal("read before sibling decision")
 	}
-	post(key, query("approve", a), 409)
-	if _, err := c.decide(t.Context(), gatewayEdit{Action: "approve", ID: a}); err == nil {
-		t.Fatal("web replay")
-	}
-	if !strings.Contains(post(key, query("approve", b), 200), "changed") {
-		t.Fatal("event change not surfaced")
-	}
+	refuse("approve", a)
+	settle("approve", b, "changed")
 	c.returnReviews(t.Context())
 	c.returnReviews(t.Context())
 	if calls != 1 {
@@ -159,13 +166,11 @@ func TestNativeReviews(t *testing.T) {
 	scope.Resume = ""
 	c.Resume = nil
 	deny := ask("third")
-	if !strings.Contains(post(key, query("deny", deny), 200), "denied") {
-		t.Fatal("missing denial")
-	}
+	settle("decline", deny, "declined")
 	expired := ask("fourth")
 	c.reviews[expired].Expires = time.Now().Add(-time.Second)
-	post(key, query("inspect", expired), 410)
-	post(key, query("approve", expired), 409)
+	gone(expired)
+	refuse("approve", expired)
 	// A separate successful group may look for alternatives. Its preceding
 	// change can never be issued again by the follow-up.
 	scope.Origin = chat.NewApprovalID()
@@ -184,13 +189,11 @@ func TestNativeReviews(t *testing.T) {
 	if err := json.Unmarshal([]byte(ticket), &workflowTicket); err != nil || workflowTicket.ID == "" {
 		t.Fatal("missing workflow ticket", err)
 	}
-	if detail := post(key, query("inspect", workflowTicket.ID), 200); !strings.Contains(detail, `"tool":"list_events"`) || !strings.Contains(detail, `"workflow":true`) {
+	if detail := open(workflowTicket.ID); !strings.Contains(detail, `"tool":"list_events"`) || !strings.Contains(detail, `"workflow":true`) {
 		t.Fatal("workflow read not inspectable", detail)
 	}
-	if result := post(key, query("approve", workflowTicket.ID), 200); !strings.Contains(result, "completed") {
-		t.Fatal("workflow read not dispatched", result)
-	}
-	post(key, query("approve", workflowTicket.ID), 409)
+	settle("approve", workflowTicket.ID, "done")
+	refuse("approve", workflowTicket.ID)
 	source := c.reviews[workflowTicket.ID]
 	source.Expires = time.Now().UTC().Truncate(time.Second).Add(time.Minute)
 	dependent := pinned
@@ -204,14 +207,14 @@ func TestNativeReviews(t *testing.T) {
 		t.Fatal("dependent approval lifetime", dep, err)
 	}
 	source.restored = true
-	post(key, query("inspect", d.ID), 410)
-	post(key, query("approve", d.ID), 409)
+	gone(d.ID)
+	refuse("approve", d.ID)
 	pinned.StepRevision = "expired"
 	if _, e1 = c.Invoke(t.Context(), pinned, read); e1 == nil {
 		t.Fatal("accepted stale workflow tool")
 	}
 	third := ask("first")
-	post(key, query("approve", third), 200)
+	settle("approve", third, "done")
 	resumed.Resume = scope.Origin
 	if _, err := c.Invoke(t.Context(), resumed, read); err != nil {
 		t.Fatal("read after a confirmed success", err)
@@ -225,15 +228,13 @@ func TestNativeReviews(t *testing.T) {
 	}
 	scope.Origin = chat.NewApprovalID()
 	x, y := ask("first"), ask("second")
-	body := `{"action":"decide","id":"` + x + `","decisions":[{"id":"` + x + `","action":"approve"},{"id":"` + y + `","action":"deny"}]}`
-	post(key, strings.Replace(body, y, x, 1), 409)
-	post(key, strings.Replace(body, `"approve"`, `"approve","text":"change"`, 1), 422)
-	if result := post(key, body, 200); !strings.Contains(result, "completed") || !strings.Contains(result, "denied") {
-		t.Fatal(result)
+	both := []integration.PromptDecision{{ID: x, Action: "approve"}, {ID: y, Action: "decline"}}
+	if out, err := c.Decide(t.Context(), both); err != nil || out[0].State != "done" || out[1].State != "declined" || !strings.HasPrefix(out[0].Result, "Sent at ") {
+		t.Fatal(out, err)
 	}
-	post(key, body, 409)
-	revoke()
-	post(key, query("inspect", a), 401)
+	if _, err := c.Decide(t.Context(), both); !errors.Is(err, integration.ErrPromptChanged) {
+		t.Fatal("decided twice", err)
+	}
 	if writes.Load() != 4 {
 		t.Fatal("additional write")
 	}
@@ -314,7 +315,7 @@ func TestRestoreAndEdit(t *testing.T) {
 		t.Fatal("lost review binding")
 	}
 	text := "Revised"
-	reserved, err := restored.reserve(t.Context(), draft.ID, []reviewChoice{{ID: draft.ID, Action: "approve", Text: &text}})
+	reserved, err := restored.reserve(t.Context(), []integration.PromptDecision{{ID: draft.ID, Action: "approve", Text: &text}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +323,7 @@ func TestRestoreAndEdit(t *testing.T) {
 	if err != nil || a.str("to") != "user@example.org" || a.str("subject") != "Keep subject" || a.str("body") != text {
 		t.Fatal("draft boundaries", err)
 	}
-	if _, err = restored.reserve(t.Context(), draft.ID, []reviewChoice{{ID: draft.ID, Action: "approve"}}); err == nil {
+	if _, err = restored.reserve(t.Context(), []integration.PromptDecision{{ID: draft.ID, Action: "approve"}}); err == nil {
 		t.Fatal("duplicate submit")
 	}
 }
@@ -370,7 +371,7 @@ func TestWorkflowReviewDependencyRecovery(t *testing.T) {
 	if err := c.RestoreReviews(t.Context(), worker); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.reserve(t.Context(), b.ID, []reviewChoice{{ID: b.ID, Action: "approve"}}); err == nil {
+	if _, err := c.reserve(t.Context(), []integration.PromptDecision{{ID: b.ID, Action: "approve"}}); err == nil {
 		t.Fatal("approval accepted after source lost")
 	}
 	if _, ok := c.reviews[b.ID]; ok {
@@ -405,17 +406,17 @@ func TestPendingDecisionDuringJournalWrite(t *testing.T) {
 	c := &Service{}
 	c.journal = journal
 	c.reviews = map[string]*review{id: {ID: id, State: "pending", Expires: time.Now().Add(time.Minute)}}
-	choices := []reviewChoice{{ID: id, Action: "approve"}}
+	choices := []integration.PromptDecision{{ID: id, Action: "approve"}}
 	done := make(chan error, 1)
-	go func() { _, err := c.reserve(ctx, id, choices); done <- err }()
+	go func() { _, err := c.reserve(ctx, choices); done <- err }()
 	select {
 	case <-journal.started:
 	case <-ctx.Done():
 		t.Fatal("reservation did not reach journal")
 	}
 	// Both reads and competing decisions must finish before the first RPC.
-	c.ApprovalSummaries()
-	_, err := c.reserve(ctx, id, choices)
+	c.Prompts()
+	_, err := c.reserve(ctx, choices)
 	close(journal.release)
 	if first := <-done; first != nil || err != settings.ErrConflict || journal.testJournal[id].State != "running" {
 		t.Fatal("reservation blocked or accepted twice", first, err)

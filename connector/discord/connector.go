@@ -104,13 +104,7 @@ func New(cfg Config, exchange connector.Exchange, consume ConsumeApproval) (*Cli
 		if ch.GuildID != "" && !slices.Contains(c.guilds, ch.GuildID) {
 			c.guilds = append(c.guilds, ch.GuildID)
 		}
-		if ch.AllowSend {
-			c.account.Operations = []string{send}
-		}
 		c.account.Resources = append(c.account.Resources, c.resource(ch))
-	}
-	if c.anywhere {
-		c.account.Operations = []string{send}
 	}
 	if !c.account.Valid() {
 		return nil, ErrConfig
@@ -166,7 +160,6 @@ func (c *Client) Find(query string) (list []Match, more bool) {
 func (c *Client) Account() connector.Account {
 	a := c.account
 	a.Resources = slices.Clone(a.Resources)
-	a.Operations = slices.Clone(a.Operations)
 	return a
 }
 

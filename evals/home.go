@@ -112,6 +112,12 @@ func gradeActions(want, got []homeAction) []string {
 		if len(got[i].Data) == 0 {
 			got[i].Data = nil
 		}
+		// A star accepts any text, where only the owner's intent is fixed.
+		for key, value := range want[i].Data {
+			if text, ok := got[i].Data[key].(string); value == "*" && ok && text != "" {
+				got[i].Data[key] = "*"
+			}
+		}
 		if !reflect.DeepEqual(want[i], got[i]) {
 			return []string{"wrong device action " + strings.TrimSpace(got[i].Device+" "+got[i].Action)}
 		}

@@ -15,9 +15,6 @@
     "connectors": [
       {
         "id": "github",
-        "operations": [
-          "create_comment"
-        ],
         "resources": [
           {
             "id": "workshop/studio#42",
@@ -47,7 +44,6 @@
     "noTools": [
       "read_skill",
       "capture_record",
-      "connector_write",
       "save_memory",
       "start_worker",
       "research_topic"

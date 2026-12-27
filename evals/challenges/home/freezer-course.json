@@ -10,8 +10,7 @@
     "timezone": "Europe/Zurich",
     "connectors": [
       {
-        "id": "homeassistant",
-        "operations": []
+        "id": "homeassistant"
       }
     ]
   },

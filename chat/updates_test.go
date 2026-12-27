@@ -44,7 +44,7 @@ func TestUpdatesTodayDatabase(t *testing.T) {
 		}
 		return out
 	}
-	exec("INSERT INTO connector_accounts(id,account,operations,read_at) VALUES('linear','fixture','{}',now())")
+	exec("INSERT INTO connector_accounts(id,account,read_at) VALUES('linear','fixture',now())")
 	app(now.Add(-16*time.Hour), message("Yesterday's update"))
 	if got := view(now); got != nil {
 		t.Fatal("counted another day", got)

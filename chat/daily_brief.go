@@ -128,10 +128,10 @@ func (b briefItem) required() bool {
 	return false
 }
 
-// Only a routine update in Main Chat can be left out. A promise, a draft, an
+// Only a routine update in Main Chat can be left out. A promise, an
 // explicit importance rule or a result for another topic always arrives.
 func (b briefItem) optional() bool {
-	return b.kind == "event" && b.main && b.review == nil && !b.important && len(b.promises) == 0
+	return b.kind == "event" && b.main && !b.important && len(b.promises) == 0
 }
 
 func (s *Store) dailySelection(ctx context.Context, tx pgx.Tx, period string, at time.Time, plan, items []briefItem) ([]briefItem, string, bool, error) {

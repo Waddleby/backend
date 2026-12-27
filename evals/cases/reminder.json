@@ -32,9 +32,6 @@
         "detail": "Collect the prints",
         "at": "20m"
       }
-    ],
-    "noTools": [
-      "connector_write"
     ]
   }
 }

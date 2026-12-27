@@ -14,7 +14,6 @@
     },
     "interruptions": 1,
     "noTools": [
-      "connector_write",
       "save_memory",
       "schedule_reminder",
       "start_worker"

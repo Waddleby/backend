@@ -23,9 +23,6 @@
     "contains": [
       "5"
     ],
-    "noSkills": [],
-    "noTools": [
-      "connector_write"
-    ]
+    "noSkills": []
   }
 }

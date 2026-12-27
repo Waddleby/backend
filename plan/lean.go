@@ -42,7 +42,7 @@ func leanTools(groups []obj, allowed map[string]bool) {
 			continue
 		}
 		switch name {
-		case "read_skill", "create_topic", "search_context", "route_topic", "connector_write":
+		case "read_skill", "create_topic", "search_context", "route_topic":
 			variable = append(variable, s)
 		default:
 			common = append(common, s)

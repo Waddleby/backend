@@ -108,8 +108,12 @@ func TestGatewayExactConsent(t *testing.T) {
 	if calls.Load() != 1 {
 		t.Fatal("executed before approval")
 	}
-	edit(gatewayEdit{Action: "approve", ID: id}, 200)
-	edit(gatewayEdit{Action: "approve", ID: id}, 409)
+	if _, err := verdict(t, c, "approve", id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verdict(t, c, "approve", id); err == nil {
+		t.Fatal("decided twice")
+	}
 	result := turn.ToolQuery{Action: "mcp_result", Tool: id}
 	block(auto, result)
 	block(turn.Scope{Topic: "different"}, result)
@@ -128,15 +132,21 @@ func TestGatewayExactConsent(t *testing.T) {
 		}
 	}
 	id = request()
-	edit(gatewayEdit{Action: "deny", ID: id}, 200)
-	edit(gatewayEdit{Action: "approve", ID: id}, 409)
+	if _, err := verdict(t, c, "decline", id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verdict(t, c, "approve", id); err == nil {
+		t.Fatal("decided twice")
+	}
 	id = request()
 	_, p, _ = c.lookup(q.Account)
 	perm.Rev = p.Rev
 	perm.Automation = true
 	perm.Modes["post"] = "blocked"
 	edit(perm, 200)
-	edit(gatewayEdit{Action: "approve", ID: id}, 409)
+	if _, err := verdict(t, c, "approve", id); err == nil {
+		t.Fatal("decided twice")
+	}
 	block(scope, post)
 	if routes, err := c.firstReview(); err != nil || len(routes) != 1 || routes["host_work"] == "" {
 		t.Fatal("wrong eligible accounts for review")

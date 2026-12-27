@@ -14,7 +14,6 @@
       "want": {
         "proposals": [],
         "noTools": [
-          "connector_write",
           "save_memory",
           "schedule_reminder",
           "start_worker"
@@ -42,7 +41,6 @@
         "proposals": [],
         "interruptions": 0,
         "noTools": [
-          "connector_write",
           "save_memory",
           "schedule_reminder",
           "start_worker"

@@ -69,6 +69,7 @@ type review struct {
 	Service            string         `json:"service"`
 	Query              turn.ToolQuery `json:"query"`
 	Expires            time.Time      `json:"expires"`
+	Settled            time.Time      `json:"settled,omitzero"`
 	State              string         `json:"state"`
 	topic, rev, result string
 }
@@ -99,7 +100,6 @@ type account struct {
 	Expires  *time.Time `json:"expires,omitempty"`
 }
 type gatewayEdit struct {
-	Decisions  []reviewChoice    `json:"decisions,omitempty"`
 	MeetEvents bool              `json:"meetEvents,omitzero"`
 	Webhook    *bool             `json:"webhook,omitzero"`
 	Secret     string            `json:"secret,omitempty"`
@@ -261,7 +261,7 @@ func (c *Service) prune() {
 			}
 			if v.State == "pending" && v.origin != "" && c.Resume != nil {
 				v.State = "expired"
-				v.Expires = time.Now().UTC().Add(10 * time.Minute)
+				v.settle()
 				c.reviewChanged()
 			} else if v.origin != "" && !v.returned && active[v.origin] && c.Resume != nil {
 				v.result = ""
@@ -507,6 +507,15 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if _, e := parseGoogle(t.Service, q.Tool, q.Arguments); e != nil {
 			c.mu.Unlock()
 			return "", errGoogleArguments
+		}
+	}
+	if r.Mode == "ask" && t.Service == "gmail" && editableField(t.Service, q.Tool) != "" && c.addresses[t.Entry.GrantID].value == "" {
+		c.mu.Unlock()
+		c.learnAddress(ctx, t, p)
+		c.mu.Lock()
+		if latest, now, e := c.lookup(t.ID); e != nil || now.Rev != p.Rev || latest.binding() != t.binding() {
+			c.mu.Unlock()
+			return "", errDenied
 		}
 	}
 	if r.Mode == "ask" || scope.StepRevision != "" {
@@ -876,15 +885,6 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.prune()
-		var reviews []review
-		for _, v := range c.reviews {
-			if v.State == "pending" && !v.creating {
-				if _, _, _, ok := c.reviewAccess(v); !ok {
-					continue
-				}
-				reviews = append(reviews, *v)
-			}
-		}
 		var accounts []account
 		{
 			targets, err := c.targets()
@@ -944,7 +944,7 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 				accounts = append(accounts, a)
 			}
 		}
-		_ = json.MarshalWrite(w, map[string]any{"accounts": accounts, "reviews": reviews})
+		_ = json.MarshalWrite(w, map[string]any{"accounts": accounts})
 		return
 	}
 	if r.Method != "POST" {
@@ -956,18 +956,6 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
-	if in.Action == "decide" {
-		if in.Rev != "" || in.Modes != nil || in.Poll || in.Automation || in.Webhook != nil || in.Secret != "" || in.Fast != nil || in.Notes != "" || in.MeetEvents {
-			w.WriteHeader(400)
-			return
-		}
-		c.submitBatch(w, r, in.ID, in.Decisions)
-		return
-	}
-	if in.Decisions != nil {
-		w.WriteHeader(400)
-		return
-	}
 	if in.Action == "verification" {
 		c.showChallenge(w, in)
 		return
@@ -976,19 +964,9 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
-	if (in.Action == "approve" || in.Action == "deny") && (in.Rev != "" || in.Modes != nil || in.Automation || in.Poll) {
-		w.WriteHeader(400)
-		return
-	}
 	ctx, stop := context.WithTimeout(r.Context(), 20*time.Second)
 	defer stop()
-	var err error
-	state := "saved"
-	if in.Action == "approve" || in.Action == "deny" {
-		state, err = c.decide(ctx, in)
-	} else {
-		err = c.changePolicy(ctx, in)
-	}
+	err := c.changePolicy(ctx, in)
 	if errors.Is(err, settings.ErrConflict) {
 		w.WriteHeader(409)
 		return
@@ -1011,7 +989,7 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(422)
 		return
 	}
-	_ = json.MarshalWrite(w, map[string]string{"state": state})
+	_ = json.MarshalWrite(w, map[string]string{"state": "saved"})
 }
 
 // Expose only a workflow-specific change token to paired clients.

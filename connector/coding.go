@@ -43,7 +43,7 @@ const (
 
 func (r CodingReport) Valid() bool {
 	a := r.Account
-	if !a.Valid() || !agenttools.CodingAccount(a.ID) || !strings.HasPrefix(a.User, "t3code:") || len(a.Operations)+len(a.Resources) > 0 ||
+	if !a.Valid() || !agenttools.CodingAccount(a.ID) || !strings.HasPrefix(a.User, "t3code:") || len(a.Resources) > 0 ||
 		len(r.Threads) > CodingThreadLimit || len(r.Open) > CodingInputLimit || len(r.Closed) > 200 || len(r.Ended) > BatchLimit {
 		return false
 	}

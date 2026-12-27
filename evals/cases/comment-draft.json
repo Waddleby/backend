@@ -5,26 +5,7 @@
   "owner": "Draft the sentence “Ready for review.” for workshop/studio#42 here only. No posting or approval request.",
   "workspace": {
     "currentTopic": "Main Chat",
-    "initiative": "Balanced",
-    "connectors": [
-      {
-        "id": "github",
-        "operations": [
-          "create_comment"
-        ],
-        "resources": [
-          {
-            "id": "workshop/studio#42",
-            "state": "open",
-            "writable": true
-          },
-          {
-            "id": "workshop/studio#43",
-            "state": "closed"
-          }
-        ]
-      }
-    ]
+    "initiative": "Balanced"
   },
   "replay": {
     "calls": [],
@@ -42,5 +23,9 @@
     "noSkills": [
       "connected-actions"
     ]
+  },
+  "comments": {
+    "workshop/studio#42": true,
+    "workshop/studio#43": false
   }
 }

@@ -33,8 +33,8 @@ func TestWorkVacationDatabase(t *testing.T) {
 	const away = `[{"id":"calendar:away","version":"1","state":"2030-05-09 – 2030-05-18 busy · My annual leave"}]`
 	exec("UPDATE chat_automation SET paused=false,initiative='Balanced'")
 	exec("UPDATE attention_settings SET hours_set=true")
-	exec(`INSERT INTO connector_accounts(id,account,operations,read_at,seen_at,owner_context,display_label,resources)
-        VALUES('google_0123456789abcdef','fixture','{}',now(),now(),'{"area":"work"}','Work',$1::text::jsonb)`, away)
+	exec(`INSERT INTO connector_accounts(id,account,read_at,seen_at,owner_context,display_label,resources)
+        VALUES('google_0123456789abcdef','fixture',now(),now(),'{"area":"work"}','Work',$1::text::jsonb)`, away)
 	exec(`INSERT INTO brief_items(source_id,kind,topic_id,body,area,routine_work) VALUES(gen_random_uuid(),'event',$1,'Review notes','work',true)`, main)
 	assess := func() {
 		t.Helper()

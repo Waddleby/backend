@@ -1,6 +1,6 @@
 # 19 · One interface for widgets and prompts
 
-**Decided on 27 December 2026. Steps 1 and 2 are implemented, and step 3 for Google Calendar, Google Tasks, Home Assistant and feeds. The rest is planned.** A connector should be able to show its answer as a card by writing one Go function. Today a new card needs changes in about 18 places across three repositories. Personal apps go away.
+**Decided on 27 December 2026. All five steps are implemented. Step 3 covers Google Calendar, Google Tasks, Home Assistant and feeds so far.** A connector should be able to show its answer as a card by writing one Go function. Today a new card needs changes in about 18 places across three repositories. Personal apps go away.
 
 ## What we have
 
@@ -286,20 +286,20 @@ A prompt is anything that waits for the owner. As with [ongoing work](18-always-
 | `approval` | Gateway reviews, one or a group | Approve or decline. Edit where the engine allows it |
 | `elsewhere` | Coding agents in T3 Code, with their questions and outcome | Open the link or dismiss |
 
-Internal proposals and booking drafts are not approvals. Step 4 decides what happens to those still open and keeps old ones readable.
+What the old queue left behind is shown as a settled `approval` that says what happened. Two dates for one booking used to prepare a draft email. Now it is a `question` with both dates.
 
 **What can be read, and for how long.** The gateway deliberately forgets arguments once a review is decided. The API follows that.
 
 | Reading | Contains |
 | --- | --- |
-| List, always | Kind, state, `title`, `line`, `account`, expiry, group, `result` |
+| List, always | Kind, state, `title`, `line`, `account`, expiry, group, `result`, and a question with its choices |
 | `prompt.get` while pending | All fields, effect, exact account, tool and arguments, what can be edited |
 | `prompt.get` later | The same as the list. After that, gone |
 
 ```json
 {
-  "id": "…", "version": 1, "kind": "approval", "state": "pending", "rev": 1,
-  "messageId": "…", "topicId": "…", "groupId": "…", "expiresAt": "…",
+  "id": "…", "version": 1, "kind": "approval", "state": "pending",
+  "topicId": "…", "groupId": "…", "expiresAt": "…",
   "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio",
   "details": {
     "fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}],
@@ -311,23 +311,25 @@ Internal proposals and booking drafts are not approvals. Step 4 decides what hap
 }
 ```
 
+**No revision.** A pending prompt never changes under its ID, so the ID alone says what was seen. The first design had a `rev` that could never differ.
+
 **States:** `pending`, `running`, `done`, `declined`, `expired`, `changed`, `unknown`. An unknown state, kind or version stays readable without actions.
 
 **Approvals look like widgets but are checked harder.** They share the drawing of `facts`, not its cleaning. A hidden direction character is shown as `\u202e`, never removed, and blocks editing. If a field is unknown or `exact` is missing, Approve is off. Mail always shows the sending address, and Cc, Bcc and attachments if there are any.
 
-**Deciding.** `prompt.decide` is a thin adapter in front of the two engines.
+**Deciding.** `POST /v1/chat/prompts` is a thin adapter in front of the two engines. It has no socket method. An approved action can take 45 seconds, and the socket answers one request after the other.
 
 ```json
 {"commandId": "…", "decisions": [
-  {"id": "…", "rev": 1, "action": "approve", "text": "Edited message"},
-  {"id": "…", "rev": 1, "action": "decline"}
+  {"id": "…", "action": "approve", "text": "Edited message"},
+  {"id": "…", "action": "decline"}
 ]}
 ```
 
 - `answer` takes `selections` and `text`. `approve` takes `text` only if `edit` was offered. `decline` and `dismiss` take neither.
-- One call is one question or one group from the gateway. Mixed engines, unknown or repeated IDs and an old `rev` are refused before anything runs.
+- One call is one question or one group from the gateway. Mixed engines and unknown or repeated IDs are refused before anything runs.
 - The reply has one outcome per decision, because one email can succeed while the next has expired.
-- The same `commandId` with the same content returns the recorded outcomes and runs nothing. With other content it is refused. If the outcome is no longer known, the answer is `unknown`.
+- The same `commandId` with the same content returns the recorded outcomes and runs nothing. With other content it is refused. The receipt is written before an approval leaves for the gateway. If its reply is lost, the repeated command asks the gateway what happened. It runs only if everything is still pending. If the outcome is no longer known, the answer is `unknown`.
 - Reservation, journal, policy checks and dispatch in the gateway stay as they are.
 
 Rules that do not change: the server runs the stored call, a client never sends a payload or destination, closing decides nothing, and a spoken or typed message can answer a question but never approve.
@@ -373,11 +375,11 @@ That is about 2,100 lines. Documents, tables, **Explore table** and linked apps 
 
 Each step ships alone and leaves the apps working.
 
-1. **Remove personal apps.** Done, waiting for release.
+1. **Remove personal apps.**
 2. **Widgets.** The `widget` package, `ToolResult`, storage, contract and both renderers, with today's cards moved over. No new content. `widget` replaces `panel` at once. An Apple build from before shows only the text of a reply.
 3. **Connector widgets.** One small backend change each.
 4. **Remove `connector_write`** and `ask_permission`. Close what is still open and keep old outcomes readable.
-5. **Prompts.** The derived list, `prompt.get`, `prompt.decide` and one view per client. They replace `requests` and the review routes. An Apple build from before cannot open a workspace without `requests`, so ship both apps together.
+5. **Prompts.** The derived list, `prompt.get`, one way to decide and one view per client. They replace `requests` and the review routes. An Apple build from before cannot open a workspace without `requests`, so ship both apps together.
 
 ## How to tell it works
 
@@ -386,7 +388,7 @@ Each step ships alone and leaves the apps working.
 - A foreign MCP server that returns `widgets` or `card` in its result gets plain text.
 - Erasing a message removes its widget. A login code in mail never reaches one, also when the model may read codes.
 - Every old panel in a copy of the real database converts without losing a field.
-- A lost reply to `prompt.decide` followed by the same command sends one email, not two.
+- A lost reply to a decision followed by the same command sends one email, not two.
 - Evals: `weather-asked`, `weather-umbrella`, `route-asked` and `status-one` keep their scores. Add one question per new connector that should show a widget and one that should not.
 - Existing approval tests on both clients pass against the new prompt view, above all: closing decides nothing, two clicks send one decision, an expired request cannot be approved.
 
@@ -404,7 +406,7 @@ Each step ships alone and leaves the apps working.
 - **The contract stays at v1.** Everything is an alpha build, so fields may go without a new major version. Server, web and Apple app are updated together.
 - **The designs** for web, iPhone, Mac and calls were approved on 27 December 2026.
 - **PDF and Office files** went with personal apps. `sandbox/exports.go` was not kept.
-- **`connector_write` goes** in step 4, with the drafts that depend on it: follow-up mail after 48 hours, "Review for sending" on a booking, and comments suggested by background checks. As far as the code shows, no linked account can use them. Rebuild the follow-up on gateway reviews if it is missed.
+- **`connector_write` went** in step 4, with the drafts that depend on it: follow-up mail after 48 hours, "Review for sending" on a booking, and comments suggested by background checks. As far as the code shows, no linked account can use them. Rebuild the follow-up on gateway reviews if it is missed. One part was still in use: two dates mentioned in chat created a draft. It became a question.
 
 ## Review
 

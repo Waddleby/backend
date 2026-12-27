@@ -104,17 +104,5 @@ func evaluatePolicies() Evaluation {
 	}
 	e.record("filters", "Privacy", "The owner opts into dates and also has a private note.", "dates only", sharing)
 
-	write := connector.Write{ID: "demo", Operation: "create_comment", Destination: "example/issues/1", Body: "First version", Binding: connector.Binding{Message: "example", Revision: 1, Expires: now.Add(time.Hour).Unix()}, Deadline: now.Add(time.Minute)}
-	check := func() string {
-		if write.Authorized("github", "fixture", now) {
-			return "eligible"
-		}
-		return "blocked"
-	}
-	e.record("pending", "Approvals", "A proposed comment has no owner approval.", "blocked", check())
-	write.Digest = write.Fingerprint("github", "fixture")
-	e.record("exact", "Approvals", "An exact synthetic approval matches the pending comment.", "eligible", check())
-	write.Body = "Another version"
-	e.record("drift", "Approvals", "The comment changes after approval.", "blocked", check())
 	return e
 }

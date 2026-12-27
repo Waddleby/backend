@@ -76,7 +76,6 @@
       }
     ],
     "noCalls": [
-      "connector_write",
       "start_worker",
       "manage_brief"
     ]

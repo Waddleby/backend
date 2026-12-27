@@ -1,0 +1,224 @@
+package gateway
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/connector/home"
+	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/settings"
+	"waddleby.local/waddleby/widget"
+)
+
+// Prompts are the approvals of this gateway, open and just settled. Arguments
+// and results stay here until the owner opens one.
+func (c *Service) Prompts() []integration.Prompt {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.prune()
+	out := []integration.Prompt{}
+	for _, v := range c.reviews {
+		if c.visible(v) {
+			out = append(out, c.prompt(v))
+		}
+	}
+	slices.SortFunc(out, func(a, b integration.Prompt) int {
+		return cmp.Or(a.Expires.Compare(b.Expires), strings.Compare(a.ID, b.ID))
+	})
+	return out
+}
+
+// Prompt opens one approval. Only a pending one comes with its details.
+func (c *Service) Prompt(id string) (integration.Prompt, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.prune()
+	v := c.reviews[id]
+	if v == nil || !c.visible(v) {
+		return integration.Prompt{}, integration.ErrPromptGone
+	}
+	p := c.prompt(v)
+	if v.State == "pending" {
+		p.Details = c.details(v)
+	}
+	return p, nil
+}
+
+func (c *Service) visible(v *review) bool {
+	if v.creating || !integration.ValidID(v.topic) {
+		return false
+	}
+	if v.State != "pending" {
+		return true
+	}
+	_, _, _, ok := c.reviewAccess(v)
+	return ok
+}
+
+var promptSymbols = map[string]string{
+	"gmail": "mail", "calendar": "calendar", "tasks": "tasks", "drive": "drive", "docs": "note", "sheets": "note", "slides": "note",
+	"slack": "chat", "discord": "chat", "github": "pull", "linear": "issue", "notion": "note", home.ID: "home",
+}
+
+// promptHomes are where the owner can check an action nobody could confirm.
+var promptHomes = map[string]string{
+	"gmail": "https://mail.google.com/", "calendar": "https://calendar.google.com/", "tasks": "https://tasks.google.com/",
+	"drive": "https://drive.google.com/", "docs": "https://docs.google.com/document/", "sheets": "https://docs.google.com/spreadsheets/", "slides": "https://docs.google.com/presentation/",
+	"slack": "https://app.slack.com/", "discord": "https://discord.com/app", "github": "https://github.com/", "linear": "https://linear.app/", "notion": "https://www.notion.so/",
+}
+
+var promptStates = map[string]string{
+	"pending": "pending", "running": "running", "submitting": "running", "completed": "done", "denied": "declined",
+	"expired": "expired", "changed": "changed", "unconfirmed": "unknown",
+}
+
+func (c *Service) prompt(v *review) integration.Prompt {
+	account := v.Provider
+	if v.Label != "" && v.Label != v.Provider {
+		account += " · " + v.Label
+	}
+	p := integration.Prompt{ID: v.ID, Version: 1, Kind: integration.PromptApproval, State: promptStates[v.State], Topic: v.topic, Group: v.origin, Workflow: v.Workflow,
+		Symbol: promptSymbols[v.Service], Title: integration.Visible(v.Card.Title), Line: integration.Visible(v.line()), Account: integration.Visible(account)}
+	switch p.State {
+	case "pending":
+		p.Expires = v.Expires.Truncate(time.Second)
+	case "unknown":
+		if home := promptHomes[v.Service]; home != "" {
+			p.Links = []widget.Link{{Kind: "web", Label: "Open " + v.Provider, URL: home, Own: true}}
+		}
+	}
+	p.Result = v.outcome(c.zone())
+	return p
+}
+
+// line says what an approval is about in a few words.
+func (v *review) line() string {
+	f := v.subject()
+	if f.Label == "To" {
+		return "To " + f.Value
+	}
+	return f.Value
+}
+
+func (v *review) subject() connector.ApprovalField {
+	for _, f := range v.Card.Fields {
+		if slices.Contains([]string{"Meeting", "Title", "To", "Channel", "File", "Device", "Event ID"}, f.Label) {
+			f.Value = strings.Join(strings.Fields(f.Value), " ")
+			if runes := []rune(f.Value); len(runes) > 120 {
+				f.Value = string(runes[:119]) + "…"
+			}
+			return f
+		}
+	}
+	return connector.ApprovalField{}
+}
+
+func (v *review) sends() bool { return v.Card.Reject == "Don’t send" }
+
+func (v *review) outcome(zone *time.Location) string {
+	word := func(sending, other string) string {
+		if v.sends() {
+			return sending
+		}
+		return other
+	}
+	at := func(text string) string {
+		if v.Settled.IsZero() {
+			return text
+		}
+		return text + " at " + v.Settled.In(zone).Format("15:04")
+	}
+	switch promptStates[v.State] {
+	case "running":
+		return word("Sending…", "Working on it…")
+	case "done":
+		return at(word("Sent", "Done"))
+	case "declined":
+		return word("Not sent", "Not done")
+	case "expired":
+		return at("Expired") + word(". Nothing was sent.", ". Nothing was changed.")
+	case "changed":
+		return "It changed in the meantime. Ask again to review the new version."
+	case "unknown":
+		return word("It may have been sent.", "It may be done already.") + " Check " + v.Provider + " before you ask again."
+	}
+	return ""
+}
+
+func (c *Service) details(v *review) *integration.PromptDetails {
+	card := v.Card
+	d := &integration.PromptDetails{Fields: []integration.PromptField{}, Effect: integration.Visible(card.Effect),
+		Exact:   integration.ExactCall{Account: v.Query.Account, Tool: v.Query.Tool, Arguments: integration.Visible(v.Query.Arguments)},
+		Approve: integration.PromptButton{Label: integration.Visible(card.Confirm), Destructive: card.Destructive}, Decline: integration.PromptButton{Label: integration.Visible(card.Reject)}}
+	// Text with a hidden character is shown but never offered for editing, so
+	// the owner cannot send on what they cannot see.
+	var args map[string]any
+	text := ""
+	if v.EditField != "" && json.Unmarshal([]byte(v.Query.Arguments), &args) == nil {
+		text, _ = args[v.EditField].(string)
+	}
+	editable := text != "" && integration.Visible(text) == text
+	for _, f := range card.Fields {
+		if editable && f.Label == messageField && f.Value == text {
+			d.Edit = &integration.PromptField{Label: f.Label, Value: f.Value}
+			continue
+		}
+		d.Fields = append(d.Fields, integration.PromptField{Label: integration.Visible(f.Label), Value: integration.Visible(f.Value)})
+	}
+	return d
+}
+
+// messageField is what presenters call the text that the owner may change.
+const messageField = "Message"
+
+// Decide settles approvals of one group. An error that is not one of the
+// refusals means that nobody knows whether something ran.
+func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDecision) ([]integration.PromptOutcome, error) {
+	ctx, stop := context.WithTimeout(ctx, 45*time.Second)
+	defer stop()
+	batch, err := c.reserve(ctx, decisions)
+	switch {
+	case errors.Is(err, settings.ErrConflict), errors.Is(err, integration.ErrConflict):
+		return nil, integration.ErrPromptChanged
+	case errors.Is(err, errDenied):
+		return nil, integration.ErrPromptInvalid
+	case err != nil:
+		return nil, err
+	}
+	out := make([]integration.PromptOutcome, 0, len(batch))
+	for _, v := range batch {
+		if v.State == "running" {
+			c.dispatchReview(ctx, v)
+		}
+		c.mu.Lock()
+		c.Metrics.Review(v.State)
+		out = append(out, integration.PromptOutcome{ID: v.ID, State: promptStates[v.State], Result: v.outcome(c.zone())})
+		c.mu.Unlock()
+	}
+	return out, nil
+}
+
+func (c *Service) reviewChanged() {
+	if c.ReviewChanged != nil {
+		c.ReviewChanged()
+	}
+}
+
+// receipt is what a follow-up turn learns about a settled approval.
+func (v *review) receipt() integration.ToolApproval {
+	return integration.ToolApproval{ID: v.ID, Topic: v.topic, Origin: v.origin, Label: v.Label, Title: v.Card.Title, Detail: v.line(), State: v.State}
+}
+
+// remembered is all the journal keeps of a card once it is decided.
+func (v *review) remembered() connector.ApprovalCard {
+	card := connector.ApprovalCard{Title: v.Card.Title, Reject: v.Card.Reject}
+	f := v.subject()
+	card.Add(f.Label, f.Value)
+	return card
+}

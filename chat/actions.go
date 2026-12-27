@@ -36,7 +36,6 @@ type WorkChange struct {
 	Plan           *PlanEdit                 `json:"plan,omitempty"`
 	Routine        *agenttools.Routine       `json:"routine,omitempty"`
 	Link           *LinkEdit                 `json:"link,omitempty"`
-	Digest         string                    `json:"digest,omitempty"`
 	Restore        int64                     `json:"restore,omitempty"`
 	Cooldown       string                    `json:"cooldown,omitempty"`
 	Booking        *BookingUpdate            `json:"booking,omitempty"`
@@ -64,12 +63,7 @@ func (c WorkChange) validEnvelope() bool {
 	if strings.ContainsRune(c.Answer, 0) || len(c.Answer) > 4096 && c.Action != "edit_document" {
 		return false
 	}
-	if c.Digest != "" && len(c.Digest) != 64 {
-		return false
-	}
 	switch c.Action {
-	case "confirm_write":
-		c.Digest = ""
 	case "set_identity":
 		if c.Rev == 0 {
 			c.Avatar = ""
@@ -104,7 +98,7 @@ func (c WorkChange) validEnvelope() bool {
 	case "connect_commitment", "restore_document":
 		c.Restore = 0
 	}
-	return c.Digest == "" && c.Avatar == "" && c.Setup == nil &&
+	return c.Avatar == "" && c.Setup == nil &&
 		c.Attention == nil && c.Area == "" && c.Responsibility == "" && c.Brief == nil &&
 		c.Selections == nil && c.Scenario == nil && c.Expense == nil && c.Limits == nil &&
 		c.Plan == nil && c.Routine == nil && c.Link == nil && c.Booking == nil &&
@@ -228,12 +222,6 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 				err = c.changeSkill(ctx, tx)
 			case "prioritize_today":
 				err = s.reorder(ctx, tx, c)
-			case "review_followup":
-				err = c.reviewFollowup(ctx, tx, s.schedule.quiet(s.schedule.now()))
-			case "review_booking":
-				err = c.reviewBooking(ctx, tx, s.schedule.quiet(s.schedule.now()))
-			case "draft_comment":
-				err = c.draftComment(ctx, tx, s.schedule.quiet(s.schedule.now()))
 			default:
 				err = c.execute(ctx, tx)
 			}
@@ -418,33 +406,24 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 	if c.Cooldown != "" {
 		return ErrWorkInvalid
 	}
-	if c.Action == "checked_write" || c.Action == "dismiss_update" {
+	if c.Action == "dismiss_update" {
 		if c.fromProposal || c.Target == "" || c.Rev != 0 || c.Title != "" || c.Status != "" || c.At != "" || c.Answer != "" {
 			return ErrWorkInvalid
 		}
-		query := "UPDATE connector_writes SET checked_at=now() WHERE request_id=$1 AND state='unknown' AND checked_at IS NULL"
-		if c.Action == "dismiss_update" {
-			query = `UPDATE connector_events e SET reason='dismissed',state='silent'
+		tag, err := tx.Exec(ctx, `UPDATE connector_events e SET reason='dismissed',state='silent'
  WHERE id=$1 AND state IN ('delivered','deferred') AND NOT EXISTS(
- SELECT FROM chat_requests r WHERE r.message_id=e.message_id AND r.state='pending')`
-		}
-		tag, err := tx.Exec(ctx, query, c.Target)
+ SELECT FROM chat_requests r WHERE r.message_id=e.message_id AND r.state='pending')`, c.Target)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() != 1 {
 			return ErrWorkChanged
 		}
-		if c.Action == "dismiss_update" {
-			if err := rateUpdate(ctx, tx, c.Target, "dismissed"); err != nil {
-				return err
-			}
-			_, err = tx.Exec(ctx, "DELETE FROM brief_items WHERE source_id=$1 AND kind='event'", c.Target)
+		if err := rateUpdate(ctx, tx, c.Target, "dismissed"); err != nil {
+			return err
 		}
+		_, err = tx.Exec(ctx, "DELETE FROM brief_items WHERE source_id=$1 AND kind='event'", c.Target)
 		return err
-	}
-	if c.Action == "edit_draft" || c.Action == "dismiss_draft" {
-		return c.changeDraft(ctx, tx)
 	}
 	if c.Action == "initiative" || c.Action == "pause" || c.Action == "resume" {
 		if c.fromProposal || c.Target != "" || c.Rev != 0 || c.At != "" || c.Answer != "" || c.Status != "" {
@@ -518,8 +497,6 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 		return ErrWorkInvalid
 	}
 	switch c.Action {
-	case "confirm_write", "approve", "decline", "answer":
-		return c.resolve(ctx, tx)
 	case "pin", "unpin", "archive", "restore", "update_topic":
 		return c.modifyTopic(ctx, tx)
 	case "run", "complete", "cancel", "reopen", "update_task":
@@ -733,12 +710,6 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 		return err
 	}
 	p := r.Proposal
-	if p.Tool == "connector_write" {
-		return c.decideWrite(ctx, tx)
-	}
-	if c.Action == "confirm_write" {
-		return ErrWorkInvalid
-	}
 	if p.Tool == agenttools.CodingRequest {
 		// Only T3 Code can take an answer. The owner can stop seeing it here.
 		if c.Action != "decline" || c.fromProposal {
@@ -747,7 +718,7 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, "UPDATE chat_requests SET state='declined',resolved_at=now() WHERE id=$1", c.Target)
 		return err
 	}
-	if p.Tool != "ask_feedback" && p.Tool != "ask_permission" {
+	if p.Tool != "ask_feedback" {
 		return ErrWorkInvalid
 	}
 	state := "declined"
@@ -758,11 +729,9 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 			return ErrWorkInvalid
 		}
 		state = "answered"
-	case "approve":
-		if p.Tool == "ask_feedback" {
-			return ErrWorkInvalid
-		}
-		state = "approved"
+	case "decline":
+	default:
+		return ErrWorkInvalid
 	}
 	// changeWork holds the clock lock. Its next publishWork allocates this tick.
 	if _, err = tx.Exec(ctx, `UPDATE chat_requests SET state=$2,resolved_at=now(),answer=nullif($3,''),selections=coalesce($4::text[],'{}'),
@@ -776,7 +745,7 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 	if handled, err := answerSearch(ctx, tx, r, c.Answer, state == "declined"); err != nil || handled {
 		return err
 	}
-	if p.Tool == "ask_feedback" && r.Task == "" {
+	if r.Task == "" {
 		handled, err := answerWorker(ctx, tx, r.Message, r.Topic, c.Answer, state == "declined")
 		if err != nil || handled {
 			return err

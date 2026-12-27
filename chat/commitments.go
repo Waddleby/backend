@@ -11,12 +11,6 @@ import (
 	"waddleby.local/waddleby/agenttools"
 )
 
-type FollowUp struct {
-	Destination string `json:"destination"`
-	Draft       string `json:"draft"`
-	Reviewable  bool   `json:"reviewable"`
-}
-
 type Commitment struct {
 	Trail []CommitmentSource `json:"trail,omitempty"`
 
@@ -25,9 +19,6 @@ type Commitment struct {
 	WaitingOn string    `json:"waitingOn,omitempty"`
 	Blocker   string    `json:"blocker,omitempty"`
 	NextStep  string    `json:"nextStep,omitempty"`
-	WriteID   string    `json:"writeId,omitempty"`
-	Responded bool      `json:"responded,omitzero"`
-	FollowUp  *FollowUp `json:"followUp,omitempty"`
 	ID        string    `json:"id"`
 	Topic     string    `json:"topicId"`
 	Origin    string    `json:"origin"`
@@ -46,7 +37,7 @@ const commitmentFields = `jsonb_build_object('id',c.id,'topicId',c.topic_id,'ori
  'title',c.title,'checkOnly',c.check_only,'dueAt',date_trunc('second',c.due_at),'state',c.state,'rev',c.revision,
  'source',c.source,'alsoWatch',nullif(c.also_source,''),'cue',c.cue,'notice',coalesce(c.notice_id::text,''),'evidence',c.evidence,'goal',c.success_test,'waitingOn',CASE WHEN c.waiting_on='' AND c.source<>'' THEN 'other' ELSE c.waiting_on END,
  'blocker',c.blocker,'nextStep',c.next_step)`
-const workspaceCommitments = `(SELECT jsonb_agg(` + commitmentFields + ` || ` + trailFields + ` || jsonb_strip_nulls(jsonb_build_object('writeId',c.write_id,'responded',c.responded,'followUp',CASE WHEN c.state='due' AND c.write_id IS NOT NULL THEN ` + followupProjection + ` END)) ORDER BY c.due_at,c.id)
+const workspaceCommitments = `(SELECT jsonb_agg(` + commitmentFields + ` || ` + trailFields + ` ORDER BY c.due_at,c.id)
  FROM chat_commitments c WHERE c.state IN ('waiting','due') OR c.id IN
  (SELECT id FROM chat_commitments WHERE state IN ('done','cancelled') ORDER BY updated_at DESC,id LIMIT 50))`
 
@@ -164,23 +155,17 @@ type expectation struct {
 
 const matchingCommitment = `((c.source=e.connector AND c.account=e.account) OR (c.also_source<>'' AND c.also_source=e.connector AND c.also_account=e.account)) AND c.state IN ('waiting','due')
  AND e.observed_at>=c.created_at AND e.resource_id<>'' AND e.resource_version<>''
- AND ((c.write_id IS NULL AND c.reply_thread<>'' AND e.resource_id LIKE 'mail:%' AND lower(e.mail_sender)=lower(c.cue)
+ AND ((c.reply_thread<>'' AND e.resource_id LIKE 'mail:%' AND lower(e.mail_sender)=lower(c.cue)
  AND EXISTS(SELECT FROM connector_accounts inbox WHERE inbox.id=e.connector AND inbox.account=e.account AND inbox.resources @> jsonb_build_array(jsonb_build_object('id',e.resource_id,'version',e.resource_version,'thread',c.reply_thread))))
- OR (c.write_id IS NULL AND c.reply_thread='' AND strpos(lower(e.body||' '||e.resource_id),lower(c.cue))>0)
- OR c.write_id IS NOT NULL AND (
-   e.connector='google' AND c.reply_thread<>'' AND e.resource_id LIKE 'mail:%' AND lower(e.mail_sender)=lower(c.cue)
-     AND EXISTS(SELECT FROM connector_accounts inbox WHERE inbox.id=e.connector AND inbox.account=e.account AND
-        inbox.resources @> jsonb_build_array(jsonb_build_object('id',e.resource_id,'version',e.resource_version,'thread',c.reply_thread)))
-   OR e.connector<>'google' AND e.resource_id=c.cue AND EXISTS(SELECT FROM connector_writes sent WHERE sent.request_id=c.write_id AND sent.resource_version<>e.resource_version)
- ))`
+ OR (c.reply_thread='' AND strpos(lower(e.body||' '||e.resource_id),lower(c.cue))>0))`
 
 func attachCommitments(ctx context.Context, tx pgx.Tx, items []wakeItem) error {
 	ids := make([]string, 0, len(items))
 	for _, item := range items {
 		ids = append(ids, item.ID)
 	}
-	rows, err := tx.Query(ctx, `SELECT e.id::text,m.id::text,m.title,m.success_test,m.revision,m.cue,m.also_source<>'',CASE WHEN m.write_id IS NULL THEN m.due_at END,CASE WHEN m.write_id IS NOT NULL THEN m.due_at END FROM connector_events e
- CROSS JOIN LATERAL (SELECT id,title,success_test,revision,due_at,write_id,cue,also_source FROM chat_commitments c WHERE `+matchingCommitment+`
+	rows, err := tx.Query(ctx, `SELECT e.id::text,m.id::text,m.title,m.success_test,m.revision,m.cue,m.also_source<>'',m.due_at FROM connector_events e
+ CROSS JOIN LATERAL (SELECT id,title,success_test,revision,due_at,cue,also_source FROM chat_commitments c WHERE `+matchingCommitment+`
  ORDER BY due_at,c.id LIMIT 2) m WHERE e.id=ANY($1::uuid[])`, ids)
 	if err != nil {
 		return err
@@ -190,7 +175,7 @@ func attachCommitments(ctx context.Context, tx pgx.Tx, items []wakeItem) error {
 		var event, cue string
 		var multiple bool
 		var m expectation
-		if err := rows.Scan(&event, &m.ID, &m.Title, &m.Goal, &m.rev, &cue, &multiple, &m.Due, &m.Check); err != nil {
+		if err := rows.Scan(&event, &m.ID, &m.Title, &m.Goal, &m.rev, &cue, &multiple, &m.Due); err != nil {
 			return err
 		}
 		for i := range items {
@@ -207,13 +192,6 @@ func (item wakeItem) fulfill(ctx context.Context, tx pgx.Tx, d decision) error {
 	if len(item.Waiting) == 0 || d.Historical {
 		return nil
 	}
-	// A matching reply can be inconclusive. Keep the commitment, but do not
-	// propose an unanswered-message follow-up after a response arrives.
-	if _, err := tx.Exec(ctx, `UPDATE chat_commitments c SET responded=true,updated_at=now()
-       FROM connector_events e JOIN wake_status v ON v.id=e.id
-       WHERE e.id=$1 AND v.reason='' AND c.write_id IS NOT NULL AND NOT c.responded AND `+matchingCommitment, item.ID); err != nil {
-		return err
-	}
 	if d.Fulfilled == "" || !agenttools.Text(d.Proof, 240) || len(strings.Fields(d.Proof)) < 2 || !strings.Contains(item.Text, d.Proof) {
 		return nil
 	}
@@ -225,8 +203,6 @@ func (item wakeItem) fulfill(ctx context.Context, tx pgx.Tx, d decision) error {
  FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account
  JOIN wake_status v ON v.id=e.id
  WHERE e.id=$1 AND c.id=$2 AND c.revision=$3 AND `+matchingCommitment+` AND v.reason=''
- AND (c.write_id IS NULL OR NOT EXISTS(SELECT FROM connector_writes w JOIN chat_requests q ON q.id=w.request_id WHERE w.request_id=c.write_id
-     AND (w.binding ? 'reference' OR strpos(lower(q.proposal->>'detail'),lower($4))>0)))
  AND (a.account LIKE 'mcp:%' OR a.read_at>now()-interval '5 minutes') AND NOT (a.last_gap='read_failed' AND coalesce(a.gap_at>a.read_at,false))
  AND a.resources @> jsonb_build_array(jsonb_build_object('id',e.resource_id,'version',e.resource_version))`, item.ID, c.ID, c.rev, d.Proof)
 		if err != nil || tag.RowsAffected() == 0 {
@@ -251,15 +227,15 @@ func (s *Store) followCommitments(ctx context.Context, now time.Time) error {
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		var id, topic, title, source, who, next string
-		var healthy, responded, outgoing bool
-		err := tx.QueryRow(ctx, `SELECT c.id::text,c.topic_id::text,c.title,c.source,c.responded,c.write_id IS NOT NULL,c.waiting_on,c.next_step,
+		var healthy bool
+		err := tx.QueryRow(ctx, `SELECT c.id::text,c.topic_id::text,c.title,c.source,c.waiting_on,c.next_step,
  NOT EXISTS(SELECT FROM (VALUES (c.source,c.account),(c.also_source,c.also_account)) watched(service,principal)
  WHERE watched.service<>'' AND NOT EXISTS(SELECT FROM connector_accounts a WHERE a.id=watched.service AND a.account=watched.principal
  AND a.seen_at>now()-interval '90 seconds' AND a.read_at>now()-interval '5 minutes'
  AND (a.gap_at IS NULL OR a.gap_at<c.created_at)))`+due+` AND
  (c.source='' OR c.due_at<$1-interval '5 minutes' OR NOT EXISTS(SELECT FROM connector_events e
  WHERE e.state IN ('running','queued') AND e.received_at>$1-interval '5 minutes' AND `+matchingCommitment+`))
- ORDER BY c.due_at,c.id LIMIT 1`, now).Scan(&id, &topic, &title, &source, &responded, &outgoing, &who, &next, &healthy)
+ ORDER BY c.due_at,c.id LIMIT 1`, now).Scan(&id, &topic, &title, &source, &who, &next, &healthy)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
@@ -278,11 +254,6 @@ func (s *Store) followCommitments(ctx context.Context, now time.Time) error {
 			if !healthy || !s.schedule.connectorChecks {
 				body = "I couldn’t verify “" + title + "” because I don’t have complete updates. Is this done?"
 			}
-		}
-		if outgoing && responded {
-			body = "There was an update, but I couldn’t verify “" + title + "”. Check the reply before following up."
-		} else if outgoing && healthy {
-			body = "I couldn’t confirm “" + title + "”. Check the commitment before following up."
 		}
 		if next != "" {
 			body += "\n" + next
@@ -322,7 +293,7 @@ func (s *Store) followCommitments(ctx context.Context, now time.Time) error {
 // person's reply are not deadlines. Skipped prompts are never backfilled.
 const upcomingPromise = ` FROM chat_commitments c JOIN topics t ON t.id=c.topic_id
  WHERE c.state='waiting' AND c.waiting_on='owner' AND NOT c.check_only
- AND c.write_id IS NULL AND c.notice_id IS NULL AND t.state='active'
+ AND c.notice_id IS NULL AND t.state='active'
  AND c.due_at>$1::timestamptz+interval '10 minutes' AND c.due_at<=$1::timestamptz+interval '90 minutes'
  AND c.updated_at<$1::timestamptz-interval '2 hours'
  AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.kind='commitment' AND sn.target=c.id AND sn.resume_at>$1)

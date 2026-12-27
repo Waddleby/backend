@@ -26,9 +26,6 @@
     ],
     "noSkills": [
       "document-upkeep"
-    ],
-    "noTools": [
-      "connector_write"
     ]
   }
 }

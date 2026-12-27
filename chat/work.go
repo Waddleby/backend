@@ -24,7 +24,7 @@ type WorkItem struct {
 	Line    string      `json:"line,omitempty"`
 	Next    *time.Time  `json:"nextAt,omitempty"`
 	Repeat  string      `json:"repeat,omitempty"`
-	Request string      `json:"requestId,omitempty"`
+	Prompt  string      `json:"promptId,omitempty"`
 	Message string      `json:"messageId,omitempty"`
 	Actions WorkActions `json:"actions,omitzero"`
 	at      time.Time
@@ -124,18 +124,13 @@ func workItems(w *Workspace, facts workFacts) []WorkItem {
 		}
 		add(taskItem(t, asked[t.ID], facts))
 	}
-	// An approved message and the reply it waits for stay one item.
-	sent := map[string]bool{}
 	for _, c := range w.Commitments {
-		if c.WriteID != "" {
-			sent[c.WriteID] = true
-		}
 		item := commitmentItem(c)
 		item.at = facts.Changed[c.ID]
 		add(item)
 	}
 	for _, r := range w.Requests {
-		if r.Task == "" && !sent[r.ID] {
+		if r.Task == "" {
 			if item, ok := requestItem(r); ok {
 				add(item)
 			}
@@ -218,7 +213,7 @@ func taskItem(t WorkTask, asked Request, facts workFacts) WorkItem {
 	item := WorkItem{ID: t.ID, Kind: "task", Topic: t.Topic, Title: t.Title, Line: t.Status, Message: cmp.Or(facts.Links[t.ID], t.Origin),
 		Group: inProgress, Phase: "working", Actions: WorkActions{Stop: command("cancel")}}
 	if asked.ID != "" {
-		item.Group, item.Phase, item.Request, item.Line = needsOwner, "decide", asked.ID, requestLine(asked)
+		item.Group, item.Phase, item.Prompt, item.Line = needsOwner, "decide", asked.ID, requestLine(asked)
 		return item
 	}
 	switch t.State {
@@ -264,21 +259,19 @@ func taskItem(t WorkTask, asked Request, facts workFacts) WorkItem {
 
 func commitmentItem(c Commitment) WorkItem {
 	command := func(action string) *WorkAction { return &WorkAction{action, c.ID, c.Rev} }
-	item := WorkItem{ID: cmp.Or(c.WriteID, c.ID), Kind: "commitment", Topic: c.Topic, Title: c.Title, Message: c.Origin, Next: &c.Due,
+	item := WorkItem{ID: c.ID, Kind: "commitment", Topic: c.Topic, Title: c.Title, Message: c.Origin, Next: &c.Due,
 		Group: inProgress, Phase: "waiting", Actions: WorkActions{Stop: command("cancel_commitment"), Done: command("complete_commitment")}}
 	switch c.State {
 	case "waiting":
 		switch {
 		case c.WaitingOn == "owner":
 			item.Group, item.Phase, item.Line = toDo, "todo", c.NextStep
-		case c.Responded:
-			item.Line = "They replied, not confirmed yet"
 		default:
 			item.Line = "No reply yet"
 		}
 	case "due":
 		item.Group, item.Phase, item.Next, item.Line = needsOwner, "decide", nil, "Is this done?"
-		if c.WaitingOn == "other" && !c.Responded {
+		if c.WaitingOn == "other" {
 			item.Line = "Still no reply"
 		}
 		item.Actions.Check = command("reopen_commitment")
@@ -293,64 +286,24 @@ func commitmentItem(c Commitment) WorkItem {
 }
 
 func requestLine(r Request) string {
-	switch r.Proposal.Operation {
-	case "create_email":
-		return "Email ready to review"
-	case "create_event":
-		return "Event ready to review"
-	case "create_comment":
-		return "Comment ready to review"
-	}
-	switch r.Proposal.Tool {
-	case "ask_feedback":
-		return "Has a question for you"
-	case "booking_draft":
-		return "Draft ready to review"
-	case agenttools.CodingRequest:
+	if r.Proposal.Tool == agenttools.CodingRequest {
 		// Without a question, the agent waits for a permission.
 		if r.Coding == nil || len(r.Coding.Questions) == 0 {
 			return "Needs your permission in T3 Code"
 		}
 		return "Has a question for you in T3 Code"
 	}
-	return "Needs your approval"
+	return "Has a question for you"
 }
 
-// A question or permission leaves the list once it is answered. A change in
-// another app stays under Closed, because its receipt is the result.
+// A question leaves the list once it is answered. Its answer stays in the
+// conversation.
 func requestItem(r Request) (WorkItem, bool) {
-	p := r.Proposal
-	title := cmp.Or(p.Goal, p.Title, p.Detail)
-	title, _, _ = strings.Cut(title, "\n")
+	title, _, _ := strings.Cut(cmp.Or(r.Proposal.Title, r.Proposal.Detail), "\n")
 	if runes := []rune(title); len(runes) > 120 {
 		title = string(runes[:119]) + "…"
 	}
-	item := WorkItem{ID: r.ID, Kind: "request", Topic: r.Topic, Title: title, Message: r.Message, Request: r.ID, Group: needsOwner, Phase: "decide", Line: requestLine(r)}
-	switch {
-	case r.State == "pending":
-	case r.Delivery == "unknown" && !r.Checked:
-		item.Phase, item.Line = "failed", "Check if it was sent"
-	case r.State == "approved" && (r.Delivery == "approved" || r.Delivery == "executing"):
-		item.Group, item.Phase, item.Line = inProgress, "working", "Sending"
-	case p.Tool != "connector_write":
-		return item, false
-	case r.State == "approved":
-		item.Group, item.Phase, item.Line = closedWork, "done", "Done"
-		if p.Operation == "create_email" {
-			item.Line = "Sent"
-		}
-		switch r.Delivery {
-		case "failed":
-			item.Phase, item.Line = "stopped", "It couldn’t be sent"
-		case "unknown":
-			item.Line = "You checked it"
-		}
-	case r.State == "declined":
-		item.Group, item.Phase, item.Line = closedWork, "stopped", "You declined it"
-	default:
-		return item, false
-	}
-	return item, true
+	return WorkItem{ID: r.ID, Kind: "prompt", Topic: r.Topic, Title: title, Message: r.Message, Prompt: r.ID, Group: needsOwner, Phase: "decide", Line: requestLine(r)}, r.State == "pending"
 }
 
 func lastRun(outcome string) string {
@@ -460,7 +413,7 @@ func (s *Store) WorkDetail(ctx context.Context, id string) (Page, error) {
 	case "task":
 		err = d.readTask(ctx, tx)
 	case "request", "commitment":
-		err = d.readRequest(ctx, tx)
+		err = d.readWaiting(ctx, tx)
 	case "schedule", "monitor":
 		err = d.readRuns(ctx, tx)
 	}
@@ -506,9 +459,9 @@ func (d *WorkDetail) readTask(ctx context.Context, tx pgx.Tx) error {
  ORDER BY l.n DESC LIMIT $2`, d.Item.ID, workLines)
 }
 
-// The approval, the message and the reply it waits for share one history.
-func (d *WorkDetail) readRequest(ctx context.Context, tx pgx.Tx) error {
-	err := tx.QueryRow(ctx, "SELECT coalesce((SELECT success_test FROM chat_commitments WHERE write_id=$1 OR id=$1 LIMIT 1),'')", d.Item.ID).Scan(&d.DoneWhen)
+// readWaiting tells the history of a question or of something Pip waits for.
+func (d *WorkDetail) readWaiting(ctx context.Context, tx pgx.Tx) error {
+	err := tx.QueryRow(ctx, "SELECT coalesce((SELECT success_test FROM chat_commitments WHERE id=$1),'')", d.Item.ID).Scan(&d.DoneWhen)
 	if err != nil {
 		return err
 	}
@@ -516,16 +469,13 @@ func (d *WorkDetail) readRequest(ctx context.Context, tx pgx.Tx) error {
 		d.Detail = "Each new message is checked. If nothing arrives by then, you’re asked."
 	}
 	return d.lines(ctx, tx, `SELECT date_trunc('second',at),kind,line,'' FROM (
- SELECT 1 AS step,created_at AS at,'started' AS kind,CASE proposal->>'operation' WHEN 'create_email' THEN 'Drafted the email' WHEN 'create_event' THEN 'Prepared the event'
-   WHEN 'create_comment' THEN 'Drafted the comment' ELSE 'Asked you' END AS line FROM chat_requests WHERE id=$1
- UNION ALL SELECT 2,resolved_at,'answered',CASE state WHEN 'approved' THEN 'You approved it' WHEN 'declined' THEN 'You declined it' WHEN 'answered' THEN 'You answered' ELSE 'No longer needed' END
+ SELECT 1 AS step,created_at AS at,'started' AS kind,'Asked you' AS line FROM chat_requests WHERE id=$1
+ UNION ALL SELECT 2,resolved_at,'answered',CASE state WHEN 'declined' THEN 'You declined it' WHEN 'answered' THEN 'You answered' ELSE 'No longer needed' END
    FROM chat_requests WHERE id=$1 AND resolved_at IS NOT NULL
- UNION ALL SELECT 3,changed_at,CASE state WHEN 'completed' THEN 'sent' ELSE 'failed' END,CASE state WHEN 'completed' THEN 'Sent it' WHEN 'failed' THEN 'It couldn’t be sent' ELSE 'The app didn’t say if it was sent' END
-   FROM connector_writes WHERE request_id=$1 AND state IN ('completed','failed','unknown')
- UNION ALL SELECT 1,created_at,'waiting','Started watching for this' FROM chat_commitments WHERE id=$1 AND write_id IS NULL
- UNION ALL SELECT 4,updated_at,CASE state WHEN 'done' THEN 'done' WHEN 'cancelled' THEN 'stopped' WHEN 'due' THEN 'asked' ELSE 'progress' END,
-   CASE state WHEN 'done' THEN left(coalesce(nullif(evidence,''),'Done'),240) WHEN 'cancelled' THEN 'You stopped it' WHEN 'due' THEN 'Asked you if this is done' ELSE 'A reply arrived without a confirmation' END
-   FROM chat_commitments WHERE (write_id=$1 OR id=$1) AND (state<>'waiting' OR responded)) steps ORDER BY at DESC,step DESC LIMIT $2`, d.Item.ID, workLines)
+ UNION ALL SELECT 1,created_at,'waiting','Started watching for this' FROM chat_commitments WHERE id=$1
+ UNION ALL SELECT 4,updated_at,CASE state WHEN 'done' THEN 'done' WHEN 'cancelled' THEN 'stopped' ELSE 'asked' END,
+   CASE state WHEN 'done' THEN left(coalesce(nullif(evidence,''),'Done'),240) WHEN 'cancelled' THEN 'You stopped it' ELSE 'Asked you if this is done' END
+   FROM chat_commitments WHERE id=$1 AND state<>'waiting') steps ORDER BY at DESC,step DESC LIMIT $2`, d.Item.ID, workLines)
 }
 
 func (d *WorkDetail) readRuns(ctx context.Context, tx pgx.Tx) error {

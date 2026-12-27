@@ -60,11 +60,15 @@ func TestInvalidRequestsNeverReachStore(t *testing.T) {
 		{"GET", "/v1/chat/documents/" + commandID + "?rev=1&rev=2", "", true, 400},
 		{"GET", "/v1/chat/documents/" + commandID + "?rev=1&id=" + commandID, "", true, 400},
 		{"GET", "/v1/chat/trace/" + commandID + "?extra=1", "", true, 400},
-		{"GET", "/v1/chat/decisions?before=invalid", "", true, 400},
+		{"GET", "/v1/chat/prompts/invalid", "", true, 400},
 		{"GET", "/v1/chat?after=-1", "", true, 400},
 		{"GET", "/v1/chat?after=2&after=3", "", true, 400},
 		{"DELETE", "/v1/chat", "", true, 405},
 		{"POST", "/v1/chat/side/" + commandID, "{}", false, 401},
+		{"POST", "/v1/chat/prompts", `{"commandId":"` + commandID + `","decisions":[{"id":"` + commandID + `","action":"approve"}]}`, false, 401},
+		{"POST", "/v1/chat/prompts", "{}", true, 422},
+		{"POST", "/v1/chat/prompts", `{"commandId":"` + commandID + `","decisions":[{"id":"` + commandID + `","action":"approve","arguments":"{}"}]}`, true, 422},
+		{"GET", "/v1/chat/prompts", "", true, 405},
 		{"POST", "/v1/chat/side/" + commandID, "{}", true, 422},
 		{"POST", "/v1/chat/side/panel", `{"id":"` + commandID + `","body":"a"}`, true, 422},
 		{"POST", "/v1/chat/side/" + commandID + "/keep", "{}", true, 422},
@@ -90,5 +94,23 @@ func TestBrokenRequestBody(t *testing.T) {
 	w := httptest.NewRecorder()
 	if _, ok := readBody(w, req, "bad"); ok || w.Code != 400 {
 		t.Fatalf("broken request returned %d", w.Code)
+	}
+}
+
+// A phone that was removed a moment ago can still have an approval open.
+func TestRevokedDeviceCannotDecide(t *testing.T) {
+	gone := make(chan struct{})
+	close(gone)
+	srv := New(nil)
+	srv.Device = func(string) <-chan struct{} { return gone }
+	const id = "11111111-1111-4111-8111-111111111111"
+	r := httptest.NewRequest("POST", "/v1/chat/prompts", strings.NewReader(`{"commandId":"`+id+`","decisions":[{"id":"`+id+`","action":"approve"}]}`))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Waddleby-Contract", "v1")
+	r.Header.Set("Authorization", "Bearer device")
+	rec := httptest.NewRecorder()
+	srv.Handler(strings.Repeat("a", 64)).ServeHTTP(rec, r)
+	if rec.Code != 401 {
+		t.Fatal(rec.Code)
 	}
 }

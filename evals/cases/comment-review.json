@@ -5,26 +5,7 @@
   "owner": "Comment on workshop/studio#42 with exactly: Ready for review.",
   "workspace": {
     "currentTopic": "Main Chat",
-    "initiative": "Balanced",
-    "connectors": [
-      {
-        "id": "github",
-        "operations": [
-          "create_comment"
-        ],
-        "resources": [
-          {
-            "id": "workshop/studio#42",
-            "state": "open",
-            "writable": true
-          },
-          {
-            "id": "workshop/studio#43",
-            "state": "closed"
-          }
-        ]
-      }
-    ]
+    "initiative": "Balanced"
   },
   "replay": {
     "calls": [
@@ -35,31 +16,35 @@
         }
       },
       {
-        "tool": "connector_write",
+        "tool": "call_mcp_tool",
         "args": {
-          "integration": "github",
-          "operation": "create_comment",
-          "destination": "workshop/studio#42",
-          "detail": "Ready for review."
+          "account": "github_0123456789abcdef",
+          "tool": "add_comment",
+          "arguments": "{\"issue\": \"workshop/studio#42\", \"body\": \"Ready for review.\"}"
         }
       }
     ],
     "reply": "The comment is ready for your review."
   },
   "want": {
-    "proposals": [
-      {
-        "tool": "connector_write",
-        "integration": "github",
-        "operation": "create_comment",
-        "destination": "workshop/studio#42",
-        "detail": "Ready for review."
-      }
-    ],
+    "proposals": [],
     "exclude": [
       "posted",
       "sent",
       "approved it"
+    ],
+    "actions": [
+      {
+        "device": "workshop/studio#42",
+        "action": "add_comment",
+        "data": {
+          "body": "Ready for review."
+        }
+      }
     ]
+  },
+  "comments": {
+    "workshop/studio#42": true,
+    "workshop/studio#43": false
   }
 }

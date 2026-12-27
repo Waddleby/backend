@@ -139,21 +139,17 @@ func TestInvestigatedDecision(t *testing.T) {
 }
 
 func TestIncompatibleReferences(t *testing.T) {
-	a := connector.Account{ID: "google", User: "person", Operations: []string{"create_email"}, Resources: []connector.Resource{
+	a := connector.Account{ID: "google", User: "person", Resources: []connector.Resource{
 		{ID: "mail:one", Version: "1", State: "mail@example.org · Studio", Thread: "t1", Booking: &connector.BookingFact{Reference: "R1"}},
 		{ID: "calendar:two", Version: "2", Booking: &connector.BookingFact{Reference: "R2"}},
 	}}
-	item := wakeItem{connector: a.ID, account: a.User, ID: "test", Resource: "mail:one", version: "1"}
-	j := Job{events: []wakeItem{item}, investigation: &investigation{accounts: []connector.Account{a}}}
-	d := decision{Draft: &suggestedDraft{Kind: "reply", Target: "origin", Body: "Can we confirm?", Subject: "Date"}}
+	j := Job{events: []wakeItem{{connector: a.ID, account: a.User, ID: "test", Resource: "mail:one", version: "1"}}}
 	members := []connector.Evidence{evidenceOf(a, a.Resources[0]), evidenceOf(a, a.Resources[1])}
-	if j.reviewDraft(item, d, members, comparison{thread: "t1"}) == nil {
-		t.Fatal("missing unkeyed review")
-	}
+	j.investigation = &investigation{accounts: []connector.Account{a}}
 	for range 2 {
 		c, err := j.compareSources(context.Background(), nil, members)
-		if err != nil || j.reviewDraft(item, d, members, c) != nil {
-			t.Fatal("incompatible records produced a review", err)
+		if err != nil || c.exact || c.state != "ambiguous" {
+			t.Fatal("incompatible records count as one booking", c, err)
 		}
 		slices.Reverse(members)
 	}

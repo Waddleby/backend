@@ -15,16 +15,13 @@ import (
 )
 
 type Alert struct {
-	Token, RequestID, ChatID, MessageID, TopicID, Kind, ReviewID string
-	Expires                                                      time.Time
+	Token, ChatID, MessageID, TopicID, Kind, PromptID string
+	Expires                                           time.Time
 }
 
 func (a Alert) ID() string {
-	if a.ReviewID != "" {
-		return a.ReviewID
-	}
-	if a.RequestID != "" {
-		return a.RequestID
+	if a.PromptID != "" {
+		return a.PromptID
 	}
 	return a.MessageID
 }
@@ -80,17 +77,15 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 	if c.authorize(time.Now()) != nil {
 		return Retry
 	}
-	title, text := "Approval needed", "Open chat to review an external action."
+	var title, text string
 	payload := map[string]any{"chatId": a.ChatID}
-	if a.ReviewID != "" {
+	if a.PromptID != "" {
 		if a.Kind != "tool" || !a.Expires.After(time.Now()) {
 			return Rejected
 		}
 		title, text = "Approval needed", "Open Waddleby to review a request from a connected app."
-		payload["reviewId"] = a.ReviewID
+		payload["promptId"] = a.PromptID
 		payload["topicId"] = a.TopicID
-	} else if a.RequestID != "" {
-		payload["requestId"] = a.RequestID
 	} else {
 		payload["topicId"] = a.TopicID
 		payload["messageId"] = a.MessageID
@@ -128,7 +123,7 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 	req.Header.Set("apns-push-type", "alert")
 	req.Header.Set("apns-priority", "10")
 	req.Header.Set("apns-expiration", "0")
-	if a.ReviewID != "" {
+	if a.PromptID != "" {
 		req.Header.Set("apns-expiration", strconv.FormatInt(a.Expires.Unix(), 10))
 	}
 	req.Header.Set("apns-collapse-id", a.ID())

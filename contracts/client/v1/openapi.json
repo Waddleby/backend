@@ -30,19 +30,6 @@
         }
       }
     },
-    "/v1/settings/review": {
-      "post":{
-        "operationId":"deviceReview","security":[{"pairedDevice":[],"contract":[]}],
-        "summary":"Inspect one request or submit explicit decisions for actions in the same turn.",
-        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/ReviewAction"}}}},
-        "responses":{
-          "200":{"description":"Pending review or outcome","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/ReviewResponse"}}}},
-          "400":{"description":"Invalid request"},"401":{"description":"Active paired device required"},
-          "409":{"description":"Review changed or already submitted"},"410":{"description":"Review expired or unavailable"},
-          "412":{"description":"Send contract v1"},"422":{"description":"Unknown action or review ID"},"503":{"description":"Unable to confirm outcome"}
-        }
-      }
-    },
     "/v1/settings/coding": {
       "post": {
         "operationId":"shareCodingProjects","security":[{"settingsSession":[]}],
@@ -607,27 +594,52 @@
         }
       }
     },
-    "/v1/chat/decisions": {
+    "/v1/chat/prompts": {
+      "post": {
+        "operationId": "promptDecide",
+        "summary": "Decide one prompt or one group. HTTP only, because an approved action can take 45 seconds.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/PromptDecide"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Successful result",
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/PromptOutcomes"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "412": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/prompts/{id}": {
       "get": {
-        "operationId": "decisionsList",
-        "summary": "Read up to 25 pending decisions before a request ID.",
-        "x-websocket-method": "decisions.list",
+        "operationId": "promptGet",
+        "summary": "Read one prompt. A pending approval comes with everything the owner approves.",
+        "x-websocket-method": "prompt.get",
         "parameters": [
           {
-            "name": "before",
-            "in": "query",
-            "required": false,
+            "name": "id",
+            "in": "path",
+            "required": true,
             "schema": {"$ref": "requests.schema.json#/$defs/Identifier"}
           }
         ],
         "responses": {
           "200": {
             "description": "Successful result",
-            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/DecisionsPage"}}}
+            "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/PromptPage"}}}
           },
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "410": {"$ref": "#/components/responses/Error"},
           "412": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}

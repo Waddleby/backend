@@ -104,6 +104,10 @@ func TestGoogleLocalApproval(t *testing.T) {
 				t.Error("not headers only")
 			}
 			out = `{"id":"one","threadId":"thread","labelIds":["INBOX"],"snippet":"SECRET","payload":{"headers":[{"name":"Subject","value":"Agenda"}]}}`
+		case "/gmail/v1/users/me/profile":
+			// Only to say which address a draft would come from.
+			calls.Add(-1)
+			out = `{"emailAddress":"lea@studio.example"}`
 		default:
 			t.Error("wrong URL")
 		}
@@ -128,11 +132,16 @@ func TestGoogleLocalApproval(t *testing.T) {
 	if _, err := c.Invoke(t.Context(), turn.Scope{Topic: "chat"}, q); err != nil || calls.Load() != 0 {
 		t.Fatal("review missing", err)
 	}
+	for _, v := range c.reviews {
+		if from := v.Card.Fields[0]; from.Label != "From" || from.Value != "lea@studio.example" {
+			t.Fatal("the owner cannot see who writes", v.Card.Fields)
+		}
+	}
 	for ticket := range c.reviews {
-		if state, err := c.decide(t.Context(), gatewayEdit{Action: "approve", ID: ticket}); err != nil || state != "completed" {
+		if state, err := verdict(t, c, "approve", ticket); err != nil || state != "done" {
 			t.Fatal(state, err)
 		}
-		if _, err := c.decide(t.Context(), gatewayEdit{Action: "approve", ID: ticket}); err == nil {
+		if _, err := verdict(t, c, "approve", ticket); err == nil {
 			t.Fatal("approval reused")
 		}
 	}

@@ -235,10 +235,8 @@ WITH events AS (
   ORDER BY r.started_at DESC,r.id LIMIT 100)
  UNION ALL
  (SELECT id,topic_id,proposal->>'tool',state,coalesce(resolved_at,created_at),NULL,NULL
-  FROM chat_requests WHERE proposal->>'tool' IN ('ask_permission','ask_feedback','booking_draft')
+  FROM chat_requests WHERE proposal->>'tool' ='ask_feedback'
   ORDER BY coalesce(resolved_at,created_at) DESC,id LIMIT 100)
- UNION ALL
- (SELECT w.request_id,r.topic_id,'connector_write',w.state,w.changed_at,NULL,NULL FROM connector_writes w JOIN chat_requests r ON w.request_id=r.id ORDER BY w.changed_at DESC LIMIT 100)
  UNION ALL
  (SELECT id,coalesce(topic_id,(SELECT id FROM topics WHERE is_chat)),'connector_event',state,coalesce(started_at,received_at),finished_at,coalesce(run_info,'{}'::jsonb)||jsonb_build_object('stage',stage,'reason',reason,'groupSize',group_size,'priority',priority,'critical',critical,'triage',triage,'triageVote',triage_vote,'triageTokens',triage_tokens,'resource',CASE WHEN connector='homeassistant' THEN resource_id ELSE '' END)
   ||coalesce((SELECT jsonb_build_object('finding',f.kind,'revision',f.revision,'evidenceCount',jsonb_array_length(f.members),

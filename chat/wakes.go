@@ -382,10 +382,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			}
 		}
 	}
-	var review *reviewDraft
 	if d.Finding != "" && !paused && stale == "" && (state == "delivered" || state == "deferred" || d.Decision == "silent") {
 		var status string
-		review, status, err = j.recordFinding(ctx, tx, item, d)
+		status, err = j.recordFinding(ctx, tx, item, d)
 		if err != nil {
 			return "", err
 		}
@@ -424,37 +423,17 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		return "", err
 	}
 	body := fromSource(source, label, strings.TrimSpace(d.Summary))
-	if review == nil && d.Draft != nil && (state == "delivered" || state == "deferred") {
+	if d.Draft != nil && (state == "delivered" || state == "deferred") {
 		body += "\n\nSuggested wording for your review\n" + d.Draft.Body
 	}
 	if item.match != nil && (state == "delivered" || state == "deferred") {
 		link := item.match
-		if _, err = tx.Exec(ctx, `UPDATE connector_events SET related_issue=$2,related_owner=$3,related_version=$4 WHERE id=$1`, id, link.key, link.owner, link.version); err != nil {
+		if _, err = tx.Exec(ctx, `UPDATE connector_events SET related_issue=$2 WHERE id=$1`, id, link.key); err != nil {
 			return "", err
 		}
 	}
-	// The classifier supplies text only. Bind a possible recipient to the
-	// connector's own current observation and the same authorized account.
-	var draft agenttools.Proposal
-	var user string
 	if source == "google" && strings.HasPrefix(item.Resource, "mail:") && ref != nil && ref.service == "google" && strings.HasPrefix(ref.key, "calendar:") && strings.TrimSpace(d.Reply) != "" && len(d.Reply) <= 1024 && !strings.ContainsRune(d.Reply, 0) {
-		if state == "delivered" && stale == "" && alert == "update" {
-			var sender string
-			err = tx.QueryRow(ctx, `SELECT e.account,e.mail_sender FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account
- WHERE e.id=$1 AND e.mail_sender IS NOT NULL AND a.seen_at>now()-interval '60 seconds'
- AND NOT EXISTS(SELECT FROM jsonb_array_elements(a.resources) r
-    WHERE r->>'id' IN (e.resource_id,$2) AND r->'booking' IS NOT NULL AND r->'booking'<>'null'::jsonb)
- AND 'create_email'=ANY(a.operations) AND a.resources @> jsonb_build_array(jsonb_build_object('id',e.resource_id,'version',e.resource_version))`, id, ref.key).Scan(&user, &sender)
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return "", err
-			}
-			if err == nil {
-				draft = agenttools.Proposal{Tool: "connector_write", Integration: "google", Operation: "create_email", Destination: sender, Title: "Booking date clarification", Detail: d.Reply}
-			}
-		}
-		if !draft.Valid() {
-			body += "\n\nSuggested reply\n" + d.Reply
-		}
+		body += "\n\nSuggested reply\n" + d.Reply
 	}
 	if d.Worker != "" && (state == "delivered" || state == "deferred") {
 		state, reason, alert = "silent", "worker_updated", ""
@@ -481,7 +460,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			morning := s.schedule.nextMorning(now)
 			release = &morning
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO brief_items(source_id,kind,topic_id,body,release_at,draft,area,important,routine_work) VALUES($1,'event',$2,$3,$4,$5,$6,$7,$8)`, id, topic, body, release, review, area, important, routineWork)
+		_, err = tx.Exec(ctx, `INSERT INTO brief_items(source_id,kind,topic_id,body,release_at,area,important,routine_work) VALUES($1,'event',$2,$3,$4,$5,$6,$7)`, id, topic, body, release, area, important, routineWork)
 	case "delivered":
 		mid := newID()
 		message = &mid
@@ -492,18 +471,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		if err != nil {
 			return "", err
 		}
-		if review != nil {
-			var staged bool
-			staged, err = review.stage(ctx, tx, topic, mid, reviewNow)
-			if err == nil && !staged && alert != "" {
-				err = queueAlert(ctx, tx, mid, alert)
-			}
-		} else if user != "" && draft.Valid() {
-			err = stageWrite(ctx, tx, topic, mid, draft, user, "", false, connector.Binding{Evidence: []connector.Evidence{
-				{Source: source, Account: user, Resource: item.Resource, Version: item.version},
-				{Source: ref.service, Account: ref.account, Resource: ref.key, Version: ref.rev},
-			}})
-		} else if alert != "" {
+		if alert != "" {
 			err = queueAlert(ctx, tx, mid, alert)
 		}
 		if alert == "update" {

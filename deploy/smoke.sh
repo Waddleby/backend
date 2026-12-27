@@ -154,8 +154,8 @@ compose run --rm -T --no-deps migrate
 test "$(admin -Atc 'SELECT count(*) FROM assistant.content_files')" -ge 8
 test "$(admin -Atc "SELECT part_hashes[2]=sha256(convert_to(repeat('data',616),'UTF8')) FROM assistant.chat_files")" = t
 echo 'PASS existing identity, notebook, skill, both editions and multipart file migrated'
-test "$(admin -Atc "SELECT string_agg(r.state||'/'||w.state,',' ORDER BY m.body) FROM assistant.connector_writes w JOIN assistant.chat_requests r ON r.id=w.request_id JOIN assistant.messages m ON m.id=r.message_id")" = "approved/expired,approved/completed,cancelled/expired,approved/unknown"
-echo 'PASS 033 upgrade requires a new review without rewriting old outcomes'
+test "$(admin -Atc "SELECT string_agg(r.state||'/'||(r.proposal->>'status'),',' ORDER BY m.body) FROM assistant.chat_requests r JOIN assistant.messages m ON m.id=r.message_id WHERE r.proposal->>'status' IS NOT NULL")" = "approved/expired,approved/done,cancelled/expired,approved/unknown"
+echo 'PASS 168 closes old approvals and keeps what happened to them'
 test "$(admin -Atc "SELECT string_agg(r.state,',' ORDER BY r.state) FROM assistant.chat_requests r JOIN assistant.messages m ON m.id=r.message_id WHERE m.body='upgrade'")" = "answered,cancelled"
 echo 'PASS 155 closes old local approvals and keeps answers'
 test "$(admin -Atc "SELECT string_agg(name||'/'||in_workspace,',' ORDER BY name) FROM assistant.topics WHERE slug LIKE 'fixture-%'")" = "Open topic/true,Private topic/false"

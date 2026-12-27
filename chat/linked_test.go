@@ -33,8 +33,8 @@ func TestLinkedDatabase(t *testing.T) {
 	for _, route := range []string{calendar, mail, chat, "weather_0123456789abcdef"} {
 		exec(`INSERT INTO mcp_polls(route,connector,principal,last_success,next_check,reason,revision) VALUES($1,split_part($1,'.',1),'mcp:owner',now(),now()+interval '5 minutes','regular','1')`, route)
 	}
-	exec(`INSERT INTO connector_accounts(id,account,operations,read_at,resources)
-        VALUES('google_0123456789abcdef','mcp:owner','{}',now(),'[{"id":"calendar:away","version":"1","state":"2030-05-10 – 2030-05-11 busy · My annual leave"}]')`)
+	exec(`INSERT INTO connector_accounts(id,account,read_at,resources)
+        VALUES('google_0123456789abcdef','mcp:owner',now(),'[{"id":"calendar:away","version":"1","state":"2030-05-10 – 2030-05-11 busy · My annual leave"}]')`)
 	// A choice for a disconnected account stays listed. Two identities for one
 	// route leave no safe target.
 	exec("INSERT INTO mcp_area_choices(route,principal,area) VALUES('github_0123456789abcdef','mcp:old','work'),('linear_0123456789abcdef','mcp:a','work'),('linear_0123456789abcdef','mcp:b','personal')")

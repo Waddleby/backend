@@ -16,8 +16,7 @@
     },
     "noTools": [
       "save_document",
-      "track_commitment",
-      "connector_write"
+      "track_commitment"
     ]
   },
   "attachment": {

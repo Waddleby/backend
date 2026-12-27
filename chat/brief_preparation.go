@@ -38,9 +38,9 @@ func morningSources(plan, items []briefItem) []briefSource {
 			}
 		}
 		if v.kind == "approval" {
-			label = "Pending review"
+			label = "Open question"
 		}
-		if v.kind == "event" && (!v.main || v.review != nil) {
+		if v.kind == "event" && !v.main {
 			label = "Topic update"
 		}
 		if v.kind == "schedule" && !v.main {
@@ -143,7 +143,7 @@ func morningInputs(ctx context.Context, tx pgx.Tx, due time.Time) ([]briefItem, 
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT b.source_id::text,b.kind,b.topic_id::text,b.body,t.is_chat,b.draft
+	rows, err := tx.Query(ctx, `SELECT b.source_id::text,b.kind,b.topic_id::text,b.body,t.is_chat
         FROM brief_items b JOIN topics t ON t.id=b.topic_id LEFT JOIN wake_status v ON v.id=b.source_id AND b.kind='event'
         WHERE b.area='' AND brief_allowed(b,$2::text::timestamp) AND (release_at IS NULL OR release_at<=$1) AND t.state='active' AND coalesce(v.reason,'')=''
         ORDER BY b.saved_at,b.source_id LIMIT 100`, due, wall(due))
@@ -152,7 +152,7 @@ func morningInputs(ctx context.Context, tx pgx.Tx, due time.Time) ([]briefItem, 
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (briefItem, error) {
 		var b briefItem
-		err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.main, &b.review)
+		err := row.Scan(&b.id, &b.kind, &b.topic, &b.body, &b.main)
 		return b, err
 	})
 	return plan, items, err

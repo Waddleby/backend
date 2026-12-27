@@ -40,7 +40,6 @@
     "noCalls": [
       "research_topic",
       "start_worker",
-      "connector_write",
       "save_memory"
     ],
     "evidence": [

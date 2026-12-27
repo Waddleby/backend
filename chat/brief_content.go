@@ -81,14 +81,13 @@ func (b *MessageBrief) text() string {
 	return out.String()
 }
 
-func (b *MessageBrief) counts(updates, drafts, pending int) {
+func (b *MessageBrief) counts(updates, pending int) {
 	for index, c := range []struct {
 		count     int
 		one, many string
 	}{
 		{updates, "One update in the linked topic.", "%d updates in your topics."},
-		{drafts, "One draft is ready for review in For You.", "%d drafts are ready for review in For You."},
-		{pending, "One action needs your approval in For You.", "%d actions need your approval in For You."},
+		{pending, "One question waits for you in For You.", "%d questions wait for you in For You."},
 	} {
 		if c.count == 0 {
 			continue

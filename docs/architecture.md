@@ -8,7 +8,7 @@ One installation serves one owner. The [browser client](https://github.com/Waddl
 
 1. The [API](../api/) accepts a message over the [v1 client protocol](../contracts/client/v1/README.md). The [chat store](../chat/) records the owner’s input in PostgreSQL. After reconnecting, the client can retry with the same command ID.
 2. The [worker](../worker/) claims work and selects the relevant context. The [agent](../cmd/agent.go) receives scoped work over [NATS](../bus/). See [how the roles choose a model](../deploy/agents.md).
-3. The worker routes tool requests over NATS to the [MCP gateway](../gateway/). It checks account and tool permissions for built-in APIs and MCP servers. An external write waits for the owner to review the specific proposal. [Pending decisions](../deploy/chat.md#pending-decisions) describe the client’s part in approval.
+3. The worker routes tool requests over NATS to the [MCP gateway](../gateway/). It checks account and tool permissions for built-in APIs and MCP servers. An external write waits for the owner to review the specific proposal. [Prompts](../deploy/chat.md#prompts) describe the client’s part in approval.
 4. PostgreSQL holds the outcome and revision references. The API and worker share the [content volume](../deploy/content.md). Clients catch up using persisted state when a notification is missed.
 
 ## Service boundaries
