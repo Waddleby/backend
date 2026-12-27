@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"net/url"
 	"strings"
@@ -15,13 +16,26 @@ type slackMessage struct {
 	User    string `json:"user"`
 	Text    string `json:"text"`
 	Subtype string `json:"subtype"`
+	// Older integrations have a name instead of a user.
+	Username    string     `json:"username"`
+	Attachments slackCards `json:"attachments"`
+}
+
+// said is the text with everything passed on. The card of an app only counts
+// if the message has no words of its own.
+func (m slackMessage) said() string {
+	text := strings.TrimSpace(m.Text + " " + m.Attachments.forwarded())
+	if text == "" && len(m.Attachments) > 0 {
+		text = cmp.Or(m.Attachments[0].Fallback, m.Attachments[0].Text)
+	}
+	return slackExcerpt(text)
 }
 
 func (m slackMessage) excerpt(limit int) string {
 	if m.Subtype == "message_deleted" || m.Subtype == "tombstone" || !slackTS.MatchString(m.TS) {
 		return ""
 	}
-	text := slackExcerpt(m.Text)
+	text := m.said()
 	if text == "" {
 		return ""
 	}

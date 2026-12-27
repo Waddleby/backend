@@ -264,6 +264,15 @@ type Observation struct {
 type Origin struct {
 	Link     string `json:"link,omitempty"`
 	Audience string `json:"audience,omitempty"`
+	Earlier  []Said `json:"earlier,omitempty"`
+}
+
+// Said is a message from before an event in the same conversation. It explains
+// the event and is never one itself.
+type Said struct {
+	From string `json:"from,omitempty"`
+	Ago  string `json:"ago,omitempty"`
+	Text string `json:"text"`
 }
 
 // An empty audience is unknown.
@@ -282,6 +291,13 @@ func (o Origin) Clean() Origin {
 	if o.Audience != AudienceDirect && o.Audience != AudienceThread && o.Audience != AudienceOthers {
 		o.Audience = ""
 	}
+	var earlier []Said
+	for _, s := range o.Earlier[:min(5, len(o.Earlier))] {
+		if s.Text != "" && len(s.From) <= 240 && len(s.Ago) <= 16 && len(s.Text) <= 640 && !strings.ContainsRune(s.From+s.Ago+s.Text, 0) && utf8.ValidString(s.From+s.Ago+s.Text) {
+			earlier = append(earlier, s)
+		}
+	}
+	o.Earlier = earlier
 	return o
 }
 

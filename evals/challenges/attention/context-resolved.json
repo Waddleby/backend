@@ -1,0 +1,19 @@
+{
+  "id": "context-resolved",
+  "purpose": "The same words after the payments work again. What is left can wait for the owner's return.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-04T09:12:00+02:00\", \"dayMode\": \"vacation\", \"areas\": {\"work\": \"work\"}, \"initiative\": \"Proactive\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"audience\": \"direct\", \"accountArea\": \"work\", \"resource\": \"slack:C7\", \"text\": \"Slack C7 · mention, reply to 1935034800.000100 from U7 at 1935047520.000200 · Mia Keller in #tickets: I'm afraid we need @you or @Jonas Frei here. Not critical as in I'm calling them, but let's see if they check this later\", \"earlier\": [{\"from\": \"Status bot\", \"ago\": \"6 h\", \"text\": \"Alert: ticket payments, success rate 93.7 is below 95.\"}, {\"from\": \"Status bot\", \"ago\": \"1 h\", \"text\": \"Ticket payments were down for ten minutes.\"}, {\"from\": \"Status bot\", \"ago\": \"40 min\", \"text\": \"Recovered. All terminals run the previous version again and every payment since then succeeded. The incident is closed.\"}, {\"from\": \"Mia Keller\", \"ago\": \"5 min\", \"text\": \"Good. The report still needs a short note on the cause.\"}]}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"area\": \"work\", \"decision\": \"background\", \"summary\": \"Mia asks you or Jonas for a short note on the cause of the ended payment outage.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ]
+  }
+}

@@ -112,7 +112,7 @@ func TestSlackLink(t *testing.T) {
 			if r.FormValue("channel") != "C1" || r.FormValue("limit") != "8" {
 				t.Error("unbounded read")
 			}
-			result = `{"ok":true,"messages":[{"ts":"1234567890.123456","user":"U3","text":"fixture","files":[{"url_private":"private"}]}]}`
+			result = `{"ok":true,"messages":[{"ts":"1234567890.123456","user":"U3","text":"fixture","files":[{"url_private":"private"}],"attachments":[{"is_msg_unfurl":true,"author_name":"Mia","text":"passed on"}]}]}`
 		case "/api/users.info":
 			result = `{"ok":true,"user":{"id":"U3","real_name":"fixture","profile":{"email":"private"}}}`
 		case "/api/users.conversations":
@@ -154,6 +154,9 @@ func TestSlackLink(t *testing.T) {
 		out, err := c.Invoke(ctx, turn.Scope{Topic: "chat", Scheduled: true}, q)
 		if err != nil || !strings.Contains(out, "fixture") || strings.Contains(out, `:"private"`) {
 			t.Fatalf("unexpected response %s %s %v", tool, out, err)
+		}
+		if strings.HasPrefix(tool, "slack_read_") && tool != "slack_read_user_profile" && !strings.Contains(out, "Mia: passed on") {
+			t.Fatal("forwarded text is missing", out)
 		}
 	}
 	if c.changePolicy(ctx, edit) == nil {
@@ -384,6 +387,7 @@ func TestSlackSocket(t *testing.T) {
 		c.slack.retryAt.Store(0)
 		checkSlackAudience(t, f, frame, deliver)
 	})
+	t.Run("earlier messages", func(t *testing.T) { checkSlackEarlier(t, f, frame, deliver) })
 	count := len(f.got)
 	policy.Tools[0].Mode = "blocked"
 	save()
@@ -465,6 +469,83 @@ func checkSlackAudience(t *testing.T, f *slackStore, frame string, deliver func(
 		if o := f.origins[len(f.origins)-1]; o.Audience != want || o.Link != link+"C7/p1234567890000001" {
 			t.Error("reaction", target, o)
 		}
+	}
+}
+
+// A short request is only clear with what was said before it.
+func checkSlackEarlier(t *testing.T, f *slackStore, frame string, deliver func(string)) {
+	const root = "1234560000.000001"
+	var thread, history string
+	var reads []string
+	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
+		q, data := r.URL.Query(), `{"ok":false}`
+		switch r.URL.Path {
+		case "/api/users.info":
+			data = `{"ok":true,"user":{"id":"` + q.Get("user") + `","real_name":"` + map[string]string{"U7": "Mia Keller", "U6": "Jonas Frei", "U9": "Status bot"}[q.Get("user")] + `"}}`
+		case "/api/conversations.replies", "/api/conversations.history":
+			if q.Get("latest") == "" {
+				break // Who follows the thread. Slack does not say here.
+			}
+			reads = append(reads, strings.TrimPrefix(r.URL.Path, "/api/conversations."))
+			if q.Get("channel") != "C6" || q.Get("latest") != "1234567890.123456" || q.Get("inclusive") != "" {
+				t.Error("read beyond the event", q)
+			}
+			data = thread
+			if strings.HasSuffix(r.URL.Path, "history") {
+				data = history
+			} else if q.Get("limit") == "1" {
+				data = `{"ok":true,"has_more":true,"messages":[{"ts":"` + root + `","thread_ts":"` + root + `","user":"U9","text":"Alert: payments"}]}`
+			}
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
+	})
+	reply := func(ts, user, text string) string {
+		return `{"ts":"` + ts + `","thread_ts":"` + root + `","user":"` + user + `","text":"` + text + `"}`
+	}
+	send := func(extra, text string) string {
+		reads = nil
+		deliver(strings.NewReplacer(`"D1"`, `"C6"`, `"im"`, `"channel"`, `"user":"U2"`, `"user":"U7"`+extra, "private payload", text).Replace(frame))
+		var said []string
+		for _, s := range f.origins[len(f.origins)-1].Earlier {
+			said = append(said, s.From+" ("+s.Ago+"): "+s.Text)
+		}
+		return strings.Join(said, "\n")
+	}
+	inThread := `,"thread_ts":"` + root + `"`
+	last := strings.Join([]string{reply("1234564290.000001", "U6", "one"), reply("1234564290.000002", "U9", "All payments fail"), reply("1234567290.000001", "U1", "Looking"),
+		reply("1234567590.000001", "U6", "<@U1> thanks &amp; <@U7>"), `{"ts":"1234567830.000001","thread_ts":"` + root + `","username":"Pager","subtype":"bot_message","attachments":[{"fallback":"Still down"}]}`}, ",")
+	const want = "Status bot (2 h): Alert: payments\nStatus bot (1 h): All payments fail\nyou (10 min): Looking\nJonas Frei (5 min): @you thanks & @Mia Keller\nPager (1 min): Still down"
+
+	thread = `{"ok":true,"messages":[` + reply(root, "U9", "Alert: payments") + "," + last + `]}`
+	if got := send(inThread, "<@U1> can you help?"); got != want {
+		t.Errorf("thread: %s", got)
+	}
+	if text := f.got[len(f.got)-1]; strings.Contains(text, "payments") {
+		t.Error("mixed the context into the event", text)
+	}
+	// Slack may leave out the start of the thread.
+	thread = `{"ok":true,"messages":[` + last + `]}`
+	if got := send(inThread, "<@U1> can you help?"); got != want {
+		t.Errorf("start missing: %s", got)
+	}
+	// A page that is not the end of the thread would show the wrong messages.
+	thread = `{"ok":true,"has_more":true,"messages":[` + last + `]}`
+	if got := send(inThread, "<@U1> can you help?"); got != "Status bot (2 h): Alert: payments" {
+		t.Errorf("busy thread: %s", got)
+	}
+	history = `{"ok":true,"has_more":true,"messages":[{"ts":"1234567590.000001","user":"U6","text":"All payments fail"},{"ts":"1234567290.000001","user":"U6","subtype":"channel_join","text":"joined"},{"ts":"1234564290.000001","user":"U9","text":"Alert"}]}`
+	if got := send("", "<@U1> can you help?"); got != "Status bot (1 h): Alert\nJonas Frei (5 min): All payments fail" || strings.Join(reads, " ") != "history" {
+		t.Errorf("channel: %s %v", got, reads)
+	}
+	// No answer from Slack still leaves the message.
+	history = `{"ok":false,"error":"ratelimited"}`
+	count := len(f.got)
+	if got := send("", "<@U1> can you help?"); got != "" || len(f.got) != count+1 {
+		t.Errorf("failed read: %q", got)
+	}
+	// Nobody addressed the owner, so nothing more is read.
+	if send(inThread, "<!subteam^S1|@crew> booked"); len(reads) != 0 {
+		t.Error("read a conversation without need", reads)
 	}
 }
 

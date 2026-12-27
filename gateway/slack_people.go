@@ -223,30 +223,61 @@ func (c *Service) slackDetails(ctx context.Context, r slackRoute, m slackEvent) 
 	if strings.HasPrefix(m.Type, "reaction_") {
 		channel, ts, thread = m.Item.Channel, m.Item.TS, ""
 	}
-	people := []string{m.User}
-	for _, found := range slackMention.FindAllStringSubmatch(m.Text+" "+m.forwarded(), -1) {
-		if found[1] != owner && !slices.Contains(people, found[1]) && len(people) < 6 {
-			people = append(people, found[1])
-		}
-	}
-	names := make([]string, len(people))
+	people := append([]string{m.User}, slackMentioned(m.Text+" "+m.Attachments.forwarded())...)
 	var reads sync.WaitGroup
-	for i, id := range people {
-		reads.Go(func() { names[i] = c.slackPerson(ctx, r, id) })
-	}
+	reads.Go(func() { c.slackNames(ctx, r, d.names, people) })
 	reads.Go(func() { d.channel = c.slackChannel(ctx, r, channel) })
 	reads.Go(func() { d.origin.Link = c.slackLink(ctx, r, channel, ts, thread) })
-	d.origin.Audience = m.audience(owner)
-	if d.origin.Audience == "" && m.Type == "message" && thread != "" && thread != ts && !strings.Contains(m.Text, "<!subteam^") {
+	audience := m.audience(owner)
+	d.origin.Audience = audience
+	if audience == "" && m.Type == "message" && thread != "" && thread != ts && !strings.Contains(m.Text, "<!subteam^") {
 		reads.Go(func() { d.origin.Audience = c.followsThread(ctx, r, channel, thread) })
 	}
+	// Most messages that reach the owner are known from the event alone.
+	var before []slackMessage
+	if audience == connector.AudienceDirect || audience == connector.AudienceThread {
+		reads.Go(func() { before = c.earlier(ctx, r, m) })
+	}
 	reads.Wait()
-	for i, id := range people {
-		if names[i] != "" {
-			d.names[id] = names[i]
+	if audience == "" && d.origin.Audience == connector.AudienceThread {
+		before = c.earlier(ctx, r, m)
+	}
+	people = nil
+	for _, s := range before {
+		people = append(append(people, s.User), slackMentioned(s.said())...)
+	}
+	c.slackNames(ctx, r, d.names, people)
+	d.origin.Earlier = d.said(before, m, owner)
+	return d
+}
+
+func slackMentioned(text string) []string {
+	var people []string
+	for _, found := range slackMention.FindAllStringSubmatch(text, -1) {
+		people = append(people, found[1])
+	}
+	return people
+}
+
+// slackNames adds up to six missing names.
+func (c *Service) slackNames(ctx context.Context, r slackRoute, known map[string]string, people []string) {
+	var ids []string
+	for _, id := range people {
+		if id != r.Entry.Credentials["user"] && known[id] == "" && !slices.Contains(ids, id) && len(ids) < 6 {
+			ids = append(ids, id)
 		}
 	}
-	return d
+	names := make([]string, len(ids))
+	var reads sync.WaitGroup
+	for i, id := range ids {
+		reads.Go(func() { names[i] = c.slackPerson(ctx, r, id) })
+	}
+	reads.Wait()
+	for i, id := range ids {
+		if names[i] != "" {
+			known[id] = names[i]
+		}
+	}
 }
 
 // describe keeps the exact IDs in the header, which later reads and links need,
@@ -263,6 +294,15 @@ func (d slackDetail) describe(m slackEvent, owner, text string) string {
 		return text
 	}
 	head, body, _ := strings.Cut(text, " · ")
+	body = d.readable(body, owner)
+	if who != "" {
+		body = who + ": " + body
+	}
+	return head + " · " + slackExcerpt(body)
+}
+
+// readable replaces Slack's markup with names and words.
+func (d slackDetail) readable(body, owner string) string {
 	body = slackMention.ReplaceAllStringFunc(body, func(s string) string {
 		id := slackMention.FindStringSubmatch(s)[1]
 		if id == owner {
@@ -287,9 +327,5 @@ func (d slackDetail) describe(m slackEvent, owner, text string) string {
 		}
 		return part[5]
 	})
-	body = strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&").Replace(body)
-	if who != "" {
-		body = who + ": " + body
-	}
-	return head + " · " + slackExcerpt(body)
+	return strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&").Replace(body)
 }

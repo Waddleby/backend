@@ -44,6 +44,8 @@ type wakeItem struct {
 	Resource           string     `json:"resource,omitempty"`
 	Observed           *time.Time `json:"observedAt,omitempty"`
 	Audience           string     `json:"audience,omitempty"`
+	// What was said before it. Quotes and promises never come from here.
+	Earlier []connector.Said `json:"earlier,omitempty"`
 }
 
 type decision struct {

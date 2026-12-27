@@ -146,6 +146,15 @@ func (c *Service) executeSlack(ctx context.Context, t target, p policy, q turn.T
 				text = strings.ToValidUTF8(text[:637], "") + "…"
 			}
 			row := map[string]any{"message_ts": m.Timestamp, "user_id": m.User, "text": text}
+			var quoted []string
+			for _, a := range m.Attachments {
+				if a.IsMsgUnfurl && a.Text != "" {
+					quoted = append(quoted, a.AuthorName+": "+a.Text)
+				}
+			}
+			if len(quoted) > 0 {
+				row["quoted"] = clip(strings.Join(quoted, " | "), 640)
+			}
 			if m.ThreadTimestamp != "" {
 				row["thread_ts"] = m.ThreadTimestamp
 			}

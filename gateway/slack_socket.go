@@ -55,19 +55,21 @@ type slackEvent struct {
 		Channel string `json:"channel"`
 		TS      string `json:"ts"`
 	} `json:"item"`
-	Attachments []struct {
-		Shared   bool   `json:"is_share"`
-		Author   string `json:"author_name"`
-		Text     string `json:"text"`
-		Fallback string `json:"fallback"`
-	} `json:"attachments"`
+	Attachments slackCards `json:"attachments"`
+}
+
+type slackCards []struct {
+	Shared   bool   `json:"is_share"`
+	Author   string `json:"author_name"`
+	Text     string `json:"text"`
+	Fallback string `json:"fallback"`
 }
 
 // forwarded returns the messages someone passed on with this one. Slack marks
 // only those as shared, unlike link previews and the cards of an app.
-func (m slackEvent) forwarded() string {
+func (c slackCards) forwarded() string {
 	var parts []string
-	for _, a := range m.Attachments {
+	for _, a := range c {
 		text := slackExcerpt(cmp.Or(a.Text, a.Fallback))
 		if !a.Shared || text == "" {
 			continue
@@ -144,7 +146,7 @@ func (m slackEvent) observation(owner string, threads bool) (string, string) {
 			return "", ""
 		}
 		text := slackExcerpt(m.Text)
-		if quote := m.forwarded(); quote != "" {
+		if quote := m.Attachments.forwarded(); quote != "" {
 			if text != "" {
 				text += " | "
 			}

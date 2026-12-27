@@ -225,6 +225,25 @@ func checkAttention(f workspaceFixture) {
 	v.assertState(outage, "delivered", "timely")
 	urgent := emit(decision{Area: "work", Decision: "urgent", Urgency: "irreversible_loss", Summary: "Last copy will be deleted"})
 	v.assertState(urgent, "delivered", "irreversible_loss")
+	// The assistant sees what was said before a message. It is gone afterwards.
+	office := connector.Account{ID: "slack_0123456789abcdef", User: "mcp:attention"}
+	if err := s.Webhook(ctx, office, newID(), "mention from U7 at 1234567890.123456 · Mia: @you can you help?", "C8", connector.Origin{Audience: connector.AudienceDirect, Earlier: []connector.Said{{From: "Status bot", Ago: "1 h", Text: "All payments fail"}}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.screen(ctx, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	asked := v.take(turn.Route)
+	if !strings.Contains(asked.history[0].Body, `"earlier":[{"from":"Status bot","ago":"1 h","text":"All payments fail"}]`) {
+		t.Fatal("the assistant did not see the conversation", asked.history[0].Body)
+	}
+	s.Process(ctx, asked, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return answerFor(t, asked.id, decision{Decision: "silent"}), nil
+	}, nil)
+	var kept bool
+	if err := s.db.QueryRow(ctx, "SELECT earlier IS NOT NULL FROM connector_events WHERE id=$1", asked.id).Scan(&kept); err != nil || kept {
+		t.Fatal("kept the conversation after the decision", err)
+	}
 	changeDay("auto")
 	now = time.Date(2030, 5, 11, 10, 0, 0, 0, zone)
 	saturday := emit(decision{Area: "work", Important: true, Decision: "notify", Summary: "The booking page needs your rollback"})
