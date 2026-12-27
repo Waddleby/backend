@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"waddleby.local/waddleby/telemetry"
 
@@ -26,6 +28,7 @@ type discordLink struct {
 		Account() connector.Account
 		Connected() bool
 		Destination(string) (connector.Resource, bool)
+		Find(string) ([]discord.Match, bool)
 		SendApproved(context.Context, connector.Write) connector.Receipt
 	}
 	cancel context.CancelFunc
@@ -192,6 +195,19 @@ func (c *Service) executeDiscord(ctx context.Context, t target, p policy, q turn
 			return "", errDenied
 		}
 		return encode(client.Account().Resources)
+	}
+	if q.Tool == discord.FindTool && v == nil {
+		var args struct {
+			Query string `json:"query"`
+		}
+		if json.Unmarshal([]byte(q.Arguments), &args) != nil || !link.prefs.Propose || strings.TrimSpace(args.Query) == "" || utf8.RuneCountInString(args.Query) > 100 {
+			return "", errDenied
+		}
+		list, more := client.Find(args.Query)
+		return encode(struct {
+			Channels []discord.Match `json:"channels"`
+			More     bool            `json:"more"`
+		}{append([]discord.Match{}, list...), more})
 	}
 	if v == nil || q != v.Query || q.Tool != discord.SendTool {
 		return "", errDenied

@@ -1,12 +1,14 @@
 package discord
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"sync"
 	"unicode"
 
 	dg "github.com/bwmarrin/discordgo"
+	"golang.org/x/text/unicode/norm"
 )
 
 // places names the conversations this session can open, so the owner can read
@@ -213,8 +215,13 @@ func (p *places) find(id string) (guild, name string, ok bool) {
 	if !ok {
 		return "", "", false
 	}
+	return ch.guild, p.title(ch), true
+}
+
+// Caller holds p.mu.
+func (p *places) title(ch place) string {
 	if ch.guild == "" {
-		return "", p.private(ch), true
+		return p.private(ch)
 	}
 	var parts []string
 	for _, part := range []string{ch.name, p.known[ch.parent].name, p.guilds[ch.guild]} {
@@ -222,7 +229,51 @@ func (p *places) find(id string) (guild, name string, ok bool) {
 			parts = append(parts, part)
 		}
 	}
-	return ch.guild, strings.Join(parts, " in "), true
+	return strings.Join(parts, " in ")
+}
+
+// Match is one conversation found by name.
+type Match struct {
+	ID   string `json:"channelId"`
+	Name string `json:"name"`
+	rank int
+}
+
+// search matches every word of the query against the full names, which include
+// the server and the people. A channel named in the query comes before others
+// on the same server and before its own threads. A DM comes before a group.
+func (p *places) search(query string) []Match {
+	terms := words(query)
+	if len(terms) == 0 {
+		return nil
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	var found []Match
+	for id, ch := range p.known {
+		name := p.title(ch)
+		text := strings.Join(words(name), " ")
+		if slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) }) {
+			continue
+		}
+		m := Match{ID: id, Name: name}
+		if own := words(ch.name); len(own) == 0 || slices.ContainsFunc(own, func(word string) bool { return !slices.Contains(terms, word) }) {
+			m.rank = 1
+		}
+		if ch.group {
+			m.rank++
+		}
+		found = append(found, m)
+	}
+	slices.SortFunc(found, func(a, b Match) int {
+		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(len(a.Name), len(b.Name)), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
+	})
+	return found
+}
+
+// Channel names often use symbols and styled letters. Compare plain words.
+func words(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(norm.NFKC.String(s)), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 }
 
 // Names come from other people. Drop line breaks, invisible characters and

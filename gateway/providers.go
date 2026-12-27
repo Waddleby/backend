@@ -118,7 +118,7 @@ func (t target) read(tool mcpclient.Tool) bool {
 	}
 	switch t.Service {
 	case "discord":
-		return tool.Name == discord.ListTool
+		return tool.Name == discord.ListTool || tool.Name == discord.FindTool
 	case "gmail":
 		switch tool.Name {
 		case "get_message", "get_thread", "list_labels", "search_threads", "list_drafts", "get_draft", "list_filters":

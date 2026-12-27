@@ -33,6 +33,9 @@ func (s *testDiscord) Destination(id string) (connector.Resource, bool) {
 	}
 	return connector.Resource{}, false
 }
+func (s *testDiscord) Find(string) ([]discord.Match, bool) {
+	return []discord.Match{{ID: "42", Name: "Direct message with Sam (@sam)"}}, false
+}
 func (s *testDiscord) SendApproved(_ context.Context, w connector.Write) connector.Receipt {
 	if w.Destination == "discord:42" && w.Body == "Test message" && w.Digest == w.Fingerprint(s.account.ID, s.account.User) {
 		s.sent++
@@ -129,6 +132,17 @@ func TestDiscordProfileLifecycle(t *testing.T) {
 	}
 	if _, err := c.Invoke(ctx, scope, turn.ToolQuery{Action: "call_mcp_tool", Tool: discord.ListTool, Account: id, Arguments: "{}"}); err != nil {
 		t.Fatal(err)
+	}
+	find := turn.ToolQuery{Action: "call_mcp_tool", Tool: discord.FindTool, Account: id, Arguments: `{"query":"sam"}`}
+	if text, err := c.Invoke(ctx, scope, find); err != nil || text != `{"channels":[{"channelId":"42","name":"Direct message with Sam (@sam)"}],"more":false}` {
+		t.Fatal("channel lookup", text, err)
+	}
+	if _, err := c.Invoke(ctx, turn.Scope{Topic: "main", Scheduled: true}, find); !errors.Is(err, errDenied) {
+		t.Fatal("scheduled channel lookup")
+	}
+	find.Arguments = `{"query":" "}`
+	if _, err := c.Invoke(ctx, scope, find); !errors.Is(err, errDenied) {
+		t.Fatal("listed every channel")
 	}
 	ask := func() string {
 		result, err := c.Invoke(ctx, scope, q)

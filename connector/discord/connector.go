@@ -146,6 +146,21 @@ func (c *Client) Destination(id string) (connector.Resource, bool) {
 	return r, true
 }
 
+// Find looks up conversations by name where the owner's settings allow a
+// proposal. It reads the session's own list and sends nothing to Discord.
+func (c *Client) Find(query string) (list []Match, more bool) {
+	for _, m := range c.places.search(query) {
+		if _, ok := c.Destination(m.ID); !ok {
+			continue
+		}
+		if len(list) == 10 {
+			return list, true
+		}
+		list = append(list, m)
+	}
+	return list, false
+}
+
 // Account returns the channel inventory for rendering a review. No credential
 // or session object is ever included in an event, a review or a receipt.
 func (c *Client) Account() connector.Account {

@@ -9,7 +9,7 @@ import (
 
 func TestDiscordPreferences(t *testing.T) {
 	p, channels, err := PreferencesFor(map[string]any{"acknowledge": true})
-	if err != nil || !p.Events || len(channels) != 0 || !p.Anywhere() || len(p.Tools()) != 1 || p.Tools()[0].Read {
+	if err != nil || !p.Events || len(channels) != 0 || !p.Anywhere() || len(p.Tools()) != 2 || !p.Tools()[0].Read || p.Tools()[1].Read {
 		t.Fatal("when omitted, filters must follow Discord and allow proposals only")
 	}
 	p, channels, err = PreferencesFor(map[string]any{"acknowledge": true, "events": false, "sendTo": []string{"25/77"}})
