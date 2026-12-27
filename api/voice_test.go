@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"waddleby.local/waddleby/chat"
 )
@@ -60,11 +61,22 @@ func TestLiveSignaling(t *testing.T) {
 }
 
 func TestLiveCallOpensOnceUnlessWaiting(t *testing.T) {
+	known := chat.CallProfile{Name: "Pip", Caller: "Sam", Now: time.Date(2031, 5, 4, 18, 30, 0, 0, time.UTC), Recent: `{"from":"caller","minutesAgo":3,"text":"Which train?"}` + "\n"}
 	for _, choice := range []string{"", "Greet me", "Wait for me"} {
-		data := voiceLibrary{Options: map[string]string{"greeting": choice}}
-		session, ok := data.session("marin", "normal", false, chat.CallProfile{Name: "Pip"})
-		if !ok || session["input"] != nil || (data.greeting() != "") != (choice != "Wait for me") {
-			t.Fatalf("wrong opening for %q", choice)
+		for _, profile := range []chat.CallProfile{{Name: "Pip"}, known} {
+			data := voiceLibrary{Options: map[string]string{"greeting": choice}}
+			session, ok := data.session("marin", "normal", false, profile)
+			cue := data.greeting(profile)
+			// The contract limits the cue. Clients repeat it to the provider unchanged.
+			if !ok || session["input"] != nil || (cue != "") != (choice != "Wait for me") || len(cue) > 512 || strings.Contains(cue, "Sam") {
+				t.Fatalf("wrong opening for %q: %q", choice, cue)
+			}
+			instructions := session["instructions"].(string)
+			for _, part := range []string{`"Sam"`, "Sunday at 18:30", "Which train?"} {
+				if strings.Contains(instructions, part) != (profile.Caller != "") {
+					t.Errorf("context of the call: %q", part)
+				}
+			}
 		}
 	}
 }

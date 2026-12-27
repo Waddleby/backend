@@ -1481,6 +1481,7 @@
     "Message": {
       "properties": {
         "call":{"$ref":"#/$defs/CallInfo"},
+        "callId": {"$ref": "#/$defs/Identifier", "description": "The call this owner message was spoken in. The call message has this ID once the call ends."},
         "brief": {"$ref":"#/$defs/MessageBrief"},
         "quote": {"$ref":"#/$defs/Quote"}, "panel": {"$ref":"#/$defs/Panel"},
         "loginCode": {"type":"object","additionalProperties":false,"required":["code","expiresAt"],"properties":{"code":{"type":"string","minLength":4,"maxLength":24},"expiresAt":{"type":"string","format":"date-time"}}},

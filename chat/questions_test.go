@@ -2,6 +2,7 @@ package chat
 
 import (
 	"encoding/json/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -119,6 +120,7 @@ func checkReplies(f workspaceFixture) {
 	if again, err := s.claim(ctx); err != nil || again != nil {
 		t.Fatal("created second continuation", err)
 	}
+	checkSpokenAnswers(f, topic)
 	j = f.send(topic, "Ask before changing it.")
 	j.proposals = []agenttools.Proposal{{Tool: "ask_permission", Integration: "Demo", Destination: "Notes", Detail: "Proceed?"}}
 	f.complete(j, "Proceed?")
@@ -131,6 +133,78 @@ func checkReplies(f workspaceFixture) {
 	j.proposals = nil
 	f.complete(j, "Use the approval card.")
 	f.do(WorkChange{Action: "decline", Target: permission}, nil)
+}
+
+// One word is enough in a call, also for a question that went to another topic.
+func checkSpokenAnswers(f workspaceFixture, topic string) {
+	t, s, ctx := f.t, f.store, f.ctx
+	call := newID()
+	say := func(where, text string) *Job {
+		t.Helper()
+		if _, err := s.Send(ctx, Command{CommandID: newID(), TopicID: where, Body: text, VoiceRequest: true, CallID: call}, ""); err != nil {
+			t.Fatal(err)
+		}
+		j, err := s.NextJob(ctx, false)
+		if err != nil || j == nil || j.owner != text {
+			t.Fatal("spoken turn missing", err)
+		}
+		return j
+	}
+	pending := func(prompt string) Request {
+		t.Helper()
+		for _, r := range f.snapshot().Requests {
+			if r.Proposal.Detail == prompt || strings.HasPrefix(r.Proposal.Detail, prompt+"\n") {
+				return r
+			}
+		}
+		t.Fatal("missing question", prompt)
+		return Request{}
+	}
+	j := say(topic, "Book a table")
+	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "What time suits you?", Choices: []string{"Seven", "Eight"}}}
+	f.complete(j, "What time suits you?")
+	q := pending("What time suits you?")
+	j = say(topic, " seven. ")
+	j.proposals = []agenttools.Proposal{{Tool: "record_answer", Target: q.ID}}
+	f.complete(j, "Seven it is.")
+	if got := pending("What time suits you?"); got.State != "answered" || got.Answer != "Seven" || !slices.Equal(got.Selections, []string{"1"}) {
+		t.Fatal("spoken choice", got.State, got.Answer, got.Selections)
+	}
+
+	j = say("", "Plan a garden party")
+	j.proposals = []agenttools.Proposal{{Tool: "create_topic", Background: "ask", Title: "Garden party", Goal: "Plan the party", Detail: "How many guests?", Choices: []string{"Ten", "Twenty"}}}
+	f.complete(j, "I made a topic for it.")
+	q = pending("How many guests?")
+	if q.Topic == "" || q.Topic == f.chat {
+		t.Fatal("question stayed in Main Chat")
+	}
+	if j = f.send("", "Twenty"); slices.ContainsFunc(j.questions, func(o openQuestion) bool { return o.ID == q.ID }) {
+		t.Fatal("typed message reached a question in another topic")
+	}
+	f.complete(j, "Twenty what?")
+	j = say("", "About twenty, I think")
+	j.proposals = []agenttools.Proposal{{Tool: "record_answer", Target: q.ID}}
+	f.complete(j, "Noted.")
+	if got := pending("How many guests?"); got.State != "answered" || got.Answer != "About twenty, I think" {
+		t.Fatal("spoken answer to another topic", got.State, got.Answer)
+	}
+	next, err := s.NextJob(ctx, false)
+	if err != nil || next == nil || next.topic != q.Topic {
+		t.Fatal("the topic did not continue", err)
+	}
+	f.complete(next, "Twenty guests.")
+}
+
+func TestChosen(t *testing.T) {
+	choices := []string{"Seven", "Eight", "Rain cover, in case"}
+	for text, want := range map[string]string{"seven.": "1", " Eight!": "2", "rain cover in case": "3", "not seven": "", "Seven or eight": "", "": "", "…": ""} {
+		if got := strings.Join(chosen(choices, text), ","); got != want {
+			t.Errorf("%q chose %q", text, got)
+		}
+	}
+	if chosen([]string{"A", "a"}, "a") != nil {
+		t.Error("picked one of two equal choices")
+	}
 }
 
 func TestInertPanels(t *testing.T) {

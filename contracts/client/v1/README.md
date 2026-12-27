@@ -364,6 +364,17 @@ Show connecting until the initial `session.started`. Use this instant for the ca
 
 Submit an explicit spoken delegation as `chat.send` or its HTTP equivalent with `voiceRequest: true` and a stable command ID. Keep the original conversation and the same flag on retry. This selects background capacity and the GPT-6.3 high reasoning profile. It grants no new access. A completed reply can be read back on the originating active call. Never replay a stale result over a later turn.
 
+With the `callRequests` feature, also send `callId`, the ID of the later call record. A retry must repeat it. The owner message returns it. Show these messages and their answers with the call, not in the conversation. During the call that is the running call, afterwards the message whose `id` is the `callId`. Keep these in the conversation:
+
+- a failed request, so its Retry stays visible
+- an answer with a higher `seq` than the call message, because nobody heard it
+- a pending approval, a login code, and an open question unless the running call shows it
+- everything, while the call has neither ended nor a stored record
+
+Link the topics, documents and scheduled work of the answers from the call message.
+
+An open question from the call can be answered on screen or by voice. When one appears, send its prompt and choices once with `session.thinking.append` and a null `delegation_id`, so the voice can ask it. The voice delegates the answer as an ordinary `voiceRequest` with the `callId`. The server records only the caller's own words. If they are exactly one choice, it selects that choice. This also reaches a question that the call put in another topic. When a question closes, send its answer the same way, so the voice does not ask again. Approvals stay on screen.
+
 On a commitment, `checkOnly: true` means the time in `dueAt` is an automatic check-in. Changing the time explicitly clears the flag.
 
 Live calls greet the caller by default. An explicit **Wait for me** suppresses the opening. Once connected, assemble input and output transcript deltas in speaker turns, ignoring duplicate event IDs. On hangup, POST the ordered text to `/v1/chat/calls` with a stable call UUID, the main chat ID, the original optional topic, elapsed seconds and millisecond offsets. Maximum 1 MiB, 8192 turns. Repeating an identical upload succeeds. Reusing its ID for different content returns 409. Never upload microphone bytes, previews or device-only dictation.

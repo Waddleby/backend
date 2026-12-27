@@ -70,6 +70,8 @@
   {"name":"routine without time","schema":"requests.WorkChange","valid":false,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"routine_idea","status":"weekly","answer":"Prepare a summary"}},
   {"name":"reported deployment","schema":"responses.Report","valid":true,"value":{"id":"00330000-0000-4000-8000-000000000007","issue":"00330000-0000-4000-8000-000000000006","person":"00330000-0000-4000-8000-000000000005","at":"2026-12-21T14:00:00Z","phase":"deployed","summary":"Rollout finished","duplicate":false}},
   {"name":"spoken delegation","schema":"requests.Send","valid":true,"value":{"commandId":"00330000-0000-4000-8000-000000000011","body":"Compare the options","voiceRequest":true}},
+  {"name":"spoken in a call","schema":"requests.Send","valid":true,"value":{"commandId":"00330000-0000-4000-8000-000000000011","body":"Compare the options","voiceRequest":true,"callId":"00330000-0000-4000-8000-000000000012"}},
+  {"name":"typed in a call","schema":"requests.Send","valid":false,"value":{"commandId":"00330000-0000-4000-8000-000000000011","body":"Compare the options","callId":"00330000-0000-4000-8000-000000000012"}},
   {"name":"greet after playout","schema":"responses.VoiceAnswer","valid":true,"value":{"sdp":"v=0","greeting":"Greet the caller."}},
   {"name":"wait for caller","schema":"responses.VoiceAnswer","valid":true,"value":{"sdp":"v=0"}},
   {"name":"browser sign-in profile","schema":"responses.AppCatalog","valid":true,"value":{"settings":true,"items":[],"setups":[{"authorization":"oauth","service":"slack","title":"Slack","symbol":"number","description":"Sign in using the browser","warning":"","profiles":[]}]}},

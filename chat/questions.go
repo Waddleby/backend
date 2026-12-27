@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -95,14 +96,37 @@ type openQuestion struct {
 	Delegated bool     `json:"delegated,omitzero"`
 }
 
+// chosen matches an answer that is nothing but the label of one choice, as
+// people say or type it. Any other wording stays the owner's own text.
+func chosen(choices []string, text string) []string {
+	plain := func(s string) string {
+		return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }), " ")
+	}
+	var ids []string
+	for i, label := range choices {
+		if said := plain(text); said != "" && said == plain(label) {
+			ids = append(ids, strconv.Itoa(i+1))
+		}
+	}
+	if len(ids) != 1 {
+		return nil
+	}
+	return ids
+}
+
+// A call can also answer what it led to in another topic. That question
+// continues in its own conversation, like one from a worker.
 func (j *Job) openQuestions(ctx context.Context, tx pgx.Tx) ([]openQuestion, error) {
 	if !j.interactive || j.callback != "" || j.task != "" || j.file != nil || currentOnly(j.owner) || len(j.owner) > 4096 {
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `SELECT r.id::text,r.proposal->>'detail',r.proposal->'choices',
- r.task_id IS NOT NULL OR EXISTS(SELECT FROM agent_callbacks a WHERE a.question_id=r.message_id)
+ r.task_id IS NOT NULL OR r.topic_id<>$1 OR EXISTS(SELECT FROM agent_callbacks a WHERE a.question_id=r.message_id)
  FROM chat_requests r JOIN chat_entries e ON e.message_id=r.message_id JOIN messages m ON m.id=e.message_id
- WHERE r.topic_id=$1 AND r.state='pending' AND r.proposal->>'tool'='ask_feedback' AND coalesce(r.proposal->>'source','') NOT IN ('`+quietSource+`','`+searchSource+`')
+ WHERE (r.topic_id=$1 OR EXISTS(SELECT FROM chat_entries mine JOIN chat_entries spoken ON spoken.voice_call=mine.voice_call
+  JOIN messages asked ON asked.id=spoken.message_id JOIN messages reply ON reply.reply_to=asked.id JOIN chat_topic_links l ON l.message_id=reply.id
+  WHERE mine.message_id=$3 AND l.topic_id=r.topic_id AND r.created_at>=asked.created_at))
+ AND r.state='pending' AND r.proposal->>'tool'='ask_feedback' AND coalesce(r.proposal->>'source','') NOT IN ('`+quietSource+`','`+searchSource+`')
  AND e.seq<$2 AND m.erased_at IS NULL AND NOT e.private_input
  AND e.seq>(SELECT coalesce(max(context_floor),0) FROM chat_memory cm JOIN topics t ON t.id=cm.chat_id WHERE t.is_chat OR t.id=$1)
  AND EXISTS(SELECT FROM messages x WHERE x.id=$3 AND x.author='owner' AND x.body=$4 AND x.erased_at IS NULL)
@@ -122,16 +146,24 @@ func (j *Job) answerInConversation(ctx context.Context, tx pgx.Tx, id string) er
 		if len(j.accepted) > 0 {
 			return ErrWorkChanged
 		}
+		answer, picked := j.owner, chosen(q.Choices, j.owner)
 		if q.Delegated {
-			change := WorkChange{Action: "answer", Target: id, Answer: j.owner, fromProposal: true}
+			if picked != nil {
+				answer = ""
+			}
+			change := WorkChange{Action: "answer", Target: id, Answer: answer, Selections: picked, fromProposal: true}
 			if err := change.resolve(ctx, tx); err != nil {
 				return err
 			}
 			return publishWork(ctx, tx)
 		}
 		// The current turn is already the continuation. Keep its own sequence.
-		tag, err := tx.Exec(ctx, `UPDATE chat_requests SET answer=$1,state='answered',resolved_at=now(),response_seq=$2
-   WHERE id=$3 AND topic_id=$4 AND state='pending' AND proposal->>'tool'='ask_feedback'`, j.owner, j.seq, id, j.topic)
+		if picked != nil {
+			n, _ := strconv.Atoi(picked[0])
+			answer = q.Choices[n-1]
+		}
+		tag, err := tx.Exec(ctx, `UPDATE chat_requests SET answer=$1,state='answered',resolved_at=now(),response_seq=$2,selections=coalesce($5::text[],'{}')
+   WHERE id=$3 AND topic_id=$4 AND state='pending' AND proposal->>'tool'='ask_feedback'`, answer, j.seq, id, j.topic, picked)
 		if err != nil {
 			return err
 		}

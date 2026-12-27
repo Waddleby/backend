@@ -91,7 +91,7 @@ func TestVoiceLibrary(t *testing.T) {
 	}
 	session, ok := saved.session(reply.Created, "normal", false, chat.CallProfile{Name: "Pip"})
 	b, _ := json.Marshal(session)
-	if !ok || session["speech_eagerness"] != "low" || session["model"] != "gpt-live-1.2" || !strings.Contains(string(b), "voice_secret") || !strings.Contains(string(b), "Voice only") || session["input"] != nil || !strings.Contains(saved.greeting(), "Greet the caller now in German") {
+	if !ok || session["speech_eagerness"] != "low" || session["model"] != "gpt-live-1.2" || !strings.Contains(string(b), "voice_secret") || !strings.Contains(string(b), "Voice only") || session["input"] != nil || !strings.Contains(saved.greeting(chat.CallProfile{}), "Greet the caller now in German") {
 		t.Fatal("wrong live configuration")
 	}
 }

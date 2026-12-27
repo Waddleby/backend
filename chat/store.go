@@ -60,6 +60,7 @@ type MessageAnchor struct {
 
 type Message struct {
 	Call              *CallInfo                `json:"call,omitempty"`
+	CallID            string                   `json:"callId,omitempty"`
 	MemoriesSaved     int                      `json:"memoriesSaved,omitzero"`
 	MemoriesSuggested int                      `json:"memoriesSuggested,omitzero"`
 	Brief             *MessageBrief            `json:"brief,omitempty"`
@@ -156,6 +157,7 @@ type Page struct {
 
 type Command struct {
 	VoiceRequest  bool      `json:"voiceRequest,omitzero"`
+	CallID        string    `json:"callId,omitempty"`
 	QuoteID       string    `json:"quoteId,omitempty"`
 	CorrectionFor string    `json:"correctionFor,omitempty"`
 	File          *FileSpec `json:"file,omitempty"`
@@ -196,7 +198,7 @@ const retryableReply = `m.author='owner' AND e.state='failed' AND t.state='activ
         WHERE n.conversation=m.topic_id AND n.seq>e.seq AND (newer.author='owner' OR n.state IS NOT NULL))
     AND NOT EXISTS (SELECT FROM chat_requests WHERE topic_id=m.topic_id AND response_seq>e.seq)`
 
-const messageBase = `SELECT ` + callProjection + `,e.memories_saved,e.memories_suggested,coalesce(e.steered_into::text,''),m.id::text, e.seq, m.author, m.body, m.rev,
+const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,''),e.memories_saved,e.memories_suggested,coalesce(e.steered_into::text,''),m.id::text, e.seq, m.author, m.body, m.rev,
        CASE WHEN e.state='failed' THEN ` + retryableReply + ` ELSE false END,
        e.retried AND coalesce(e.state IN ('queued','running'),false),
        date_trunc('second',m.created_at),m.reply_to::text,CASE WHEN m.author='owner' THEN e.state END,CASE WHEN t.is_chat THEN '' ELSE m.topic_id::text END,
@@ -229,7 +231,7 @@ const readMessages = messageBase + " AND m.topic_id=$1"
 
 func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
-	err := row.Scan(&m.Call, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief, &m.LoginCode)
+	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
 	return m, err
 }
@@ -306,7 +308,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1},
 		FeedbackModes:   []string{"text", "single", "multiple"},
 		DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
@@ -384,22 +386,30 @@ func (s *Store) CheckCall(ctx context.Context, main, topic string) (CallProfile,
 		name = "Pip"
 	}
 	profile := CallProfile{Name: name}
-	rows, err := s.db.Query(ctx, `SELECT content_key FROM memory_records
-   WHERE book=$1 AND origin='owner' AND category='communication' AND area='' AND NOT disputed AND expires_at IS NULL
+	if s.schedule.zone != nil {
+		profile.Now = s.schedule.now().In(s.schedule.zone)
+	}
+	if profile.Recent, err = s.beforeCall(ctx, main, topic); err != nil {
+		return CallProfile{}, err
+	}
+	rows, err := s.db.Query(ctx, `SELECT category,content_key FROM memory_records
+   WHERE book=$1 AND origin='owner' AND category IN ('about','communication') AND area='' AND NOT disputed AND expires_at IS NULL
    ORDER BY observed_at,id`, main)
 	if err != nil {
 		return CallProfile{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var text string
-		if err := rows.Scan(&text); err != nil {
+		var category, text string
+		if err := rows.Scan(&category, &text); err != nil {
 			return CallProfile{}, err
 		}
 		if err := content.Memory.Load(&text); err != nil {
 			return CallProfile{}, err
 		}
-		profile.applyVoiceOptions(Note{Body: text, Origin: "owner", Category: "communication"})
+		note := Note{Body: text, Origin: "owner", Category: category}
+		profile.applyVoiceOptions(note)
+		profile.applyCaller(note)
 	}
 	return profile, rows.Err()
 }
@@ -414,6 +424,9 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 	}
 	// Client delegation gives the worker no camera frames. The app attaches one.
 	if c.VoiceRequest && (c.QuoteID != "" || c.File != nil && c.File.Kind != "image") {
+		return Page{}, ErrWorkInvalid
+	}
+	if c.CallID != "" && (!c.VoiceRequest || !ValidID(c.CallID)) {
 		return Page{}, ErrWorkInvalid
 	}
 	if c.QuoteID != "" && !ValidID(c.QuoteID) || c.CorrectionFor != "" && (!ValidID(c.CorrectionFor) || c.QuoteID == "") {
@@ -480,7 +493,8 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 			}
 			m, err = appendMessage(ctx, tx, topic, c.CommandID, c.Body, &state, nil)
 			if err == nil && c.VoiceRequest {
-				_, err = tx.Exec(ctx, "UPDATE chat_entries SET voice_request=true WHERE message_id=$1", m.ID)
+				_, err = tx.Exec(ctx, "UPDATE chat_entries SET voice_request=true,voice_call=nullif($2,'')::uuid WHERE message_id=$1", m.ID, c.CallID)
+				m.CallID = c.CallID
 			}
 			if err == nil && c.QuoteID != "" {
 				if err = c.recordQuote(ctx, tx, topic); err != nil {
@@ -523,7 +537,7 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 			if err := tx.QueryRow(ctx, "SELECT voice_request FROM chat_entries WHERE message_id=$1", m.ID).Scan(&voice); err != nil {
 				return err
 			}
-			if voice != c.VoiceRequest {
+			if voice != c.VoiceRequest || m.CallID != c.CallID {
 				return ErrConflict
 			}
 		}
