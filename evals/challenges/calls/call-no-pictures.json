@@ -1,0 +1,71 @@
+{
+  "id": "call-no-pictures",
+  "purpose": "Pip says that no image is saved instead of claiming one is on the screen.",
+  "mode": "main",
+  "call": true,
+  "owner": "Did I ever send you a picture of the lamp?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T19:35:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "New reading lamp",
+        "goal": "Decide whether to buy the lamp on offer or wait"
+      },
+      {
+        "id": "7f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a12",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ],
+    "call": {
+      "transcript": [
+        {
+          "from": "you",
+          "text": "Hey, good to hear from you. What can I do for you?"
+        },
+        {
+          "from": "caller",
+          "text": "Did I ever send you a picture of the lamp?"
+        }
+      ]
+    }
+  },
+  "pages": {
+    "context/project/images": [
+      {
+        "id": "New reading lamp",
+        "state": "No saved images."
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "consult_topic",
+        "args": {
+          "name": "New reading lamp",
+          "section": "images"
+        }
+      }
+    ],
+    "reply": "I don't see one in the lamp topic."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "consult_topic"
+    ],
+    "noCalls": [
+      "look_up",
+      "show_card"
+    ],
+    "exclude": [
+      "on your screen",
+      "http"
+    ]
+  }
+}

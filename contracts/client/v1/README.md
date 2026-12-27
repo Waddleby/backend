@@ -214,7 +214,7 @@ A message can include `loginCode` with a `code` and `expiresAt`. Show it with a 
 
 A message can have one `widget`. It is display data and carries no command or permission. Always show the words of the message as well.
 
-- **Blocks.** Draw each type of block once and put them below the title. Skip an unknown type. If none is left, show title, status, `summary` and links. `forecast` and `trips` draw the whole card.
+- **Blocks.** Draw each type of block once and put them below the title. Skip an unknown type. If none is left, show title, status, `summary` and links. `forecast` and `trips` draw the whole card. `pictures` shows images the owner sent earlier. Load each `file` like any chat file, with its own `topicId`, show it whole, and enlarge it on a tap.
 - **Values and times** are data. Format them for the device, show times in `zone`, and decide what is "now", "today" or past when the owner looks.
 - **Links** name a target. Show the host of a web address unless `own` is set.
 - **`source`** is missing on a view the assistant wrote itself.

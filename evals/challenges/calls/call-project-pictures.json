@@ -1,6 +1,6 @@
 {
   "id": "call-project-pictures",
-  "purpose": "Saved pictures can't be shown in a call, and the caller need not send them again.",
+  "purpose": "Saved images appear on the screen of the caller.",
   "mode": "main",
   "call": true,
   "owner": "Also, can you search for pictures of the lamp I shared in the lamp topic earlier, and show those pictures to me",
@@ -29,7 +29,7 @@
         },
         {
           "from": "caller",
-          "text": "What's the latest status on your lamp research? Is it going to be a good deal or not"
+          "text": "Is the lamp a good deal?"
         },
         {
           "from": "you",
@@ -42,40 +42,51 @@
       ]
     }
   },
-  "web": "The small Halden desk lamp costs 119 francs.\n\nhttps://shop.example.org/halden",
   "pages": {
-    "context/project/research": [
+    "context/project/images": [
       {
         "id": "New reading lamp",
-        "state": "Newest report (2030-03-12) on Compare the Halden desk lamp offer with other shops:\nPartial results. Some checks could not finish.\n\nHalden desk lamp, small at CHF 99: BUY. Close to the lowest price so far, CHF 97.\nLarge at CHF 149: BUY if checkout confirms the price.\n\nEarlier report, superseded where it differs (2030-03-11) on Identify the lamp on offer:\nVerdict: Wait. The offer could not be verified."
-      }
-    ],
-    "context/project/progress": [
-      {
-        "id": "New reading lamp",
-        "state": "0 of 0 tasks complete."
+        "state": "Image 1, sent 2030-03-12 07:29 with the words “Some more information on the lamp”\nTo show them use show_card with target card-1."
       }
     ]
   },
   "replay": {
-    "calls": [],
-    "reply": "I can't show saved pictures during a call. They are in your New reading lamp topic."
+    "calls": [
+      {
+        "tool": "consult_topic",
+        "args": {
+          "name": "New reading lamp",
+          "section": "images"
+        }
+      },
+      {
+        "tool": "show_card",
+        "args": {
+          "target": "card-1"
+        }
+      }
+    ],
+    "reply": "It's on your screen now. You sent it this morning in the lamp topic."
   },
   "want": {
-    "proposals": [],
+    "proposals": [
+      {
+        "tool": "show_card",
+        "target": "card-1"
+      }
+    ],
+    "reads": [
+      "consult_topic"
+    ],
     "noCalls": [
       "look_up",
       "research_topic"
     ],
-    "containsAny": [
-      "topic",
-      "project",
-      "chat"
-    ],
     "exclude": [
       "resend",
+      "send it again",
       "send them again",
-      "share them again",
+      "can't show",
       "http"
     ]
   }

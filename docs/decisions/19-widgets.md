@@ -108,10 +108,11 @@ A value is one object with a `kind`. An unknown kind is left out and the rest of
 | `forecast` | As `Forecast` today | `weather` |
 | `trips` | As `Journeys` today | `journeys` |
 | `text` | One plain paragraph | Last words of a coding thread |
+| `pictures` | Up to 6 images the owner sent before, each a chat `file` with a caption | `pictures` |
 
 Limits: 4 blocks, 12 items, 120 chart points, 400 path points.
 
-**Designed, built later.** Offers and pictures from the web have no producer yet. Their list fields (`picture`, `best`, `pick`, and `price`, `delivery` and `total` as separate amounts) and the `pictures` block come with the first server that fills them. Until then the unused `results`, `pictures` and `browser` cards leave the contract and both clients. "Cheapest found" needs a known total in every row.
+**Designed, built later.** Offers and pictures from the web have no producer yet. Their list fields (`picture`, `best`, `pick`, and `price`, `delivery` and `total` as separate amounts) and a `link` for each picture come with the first server that fills them. Until then the unused `results` and `browser` cards leave the contract and both clients. "Cheapest found" needs a known total in every row.
 
 `forecast` and `trips` stay special because their layout carries meaning: the temperature range, and choosing a train. Add a special block only for that reason. `browser` is dropped until browser work has its own plan.
 

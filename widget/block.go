@@ -46,6 +46,8 @@ func (b *Blocks) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 			block = &Forecast{}
 		case "trips":
 			block = &Trips{}
+		case "pictures":
+			block = &Pictures{}
 		default:
 			continue
 		}
@@ -91,6 +93,41 @@ func (t *Text) clean() error {
 	return nil
 }
 func (t *Text) lines(*time.Location) []string { return []string{line(t.Text, 240)} }
+
+// MaxPictures is what one card holds.
+const MaxPictures = 6
+
+// Pictures are images the owner sent before. The file is the one every client
+// already reads from the chat, so a picture never comes from elsewhere.
+type Pictures struct {
+	Items []Picture `json:"items"`
+}
+
+type Picture struct {
+	File    jsontext.Value `json:"file"`
+	Caption string         `json:"caption,omitempty"`
+}
+
+func (*Pictures) kind() string { return "pictures" }
+func (p *Pictures) clean() error {
+	if len(p.Items) == 0 || len(p.Items) > MaxPictures {
+		return errors.New("wrong number of pictures")
+	}
+	for i := range p.Items {
+		v := &p.Items[i]
+		if v.File.Kind() != '{' {
+			return errors.New("picture without a file")
+		}
+		v.Caption = line(v.Caption, 160)
+	}
+	return nil
+}
+func (p *Pictures) lines(*time.Location) (out []string) {
+	for i, v := range p.Items {
+		out = append(out, Join(": ", fmt.Sprintf("Image %d", i+1), v.Caption))
+	}
+	return out
+}
 
 type Fact struct {
 	Label string `json:"label"`

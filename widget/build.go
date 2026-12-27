@@ -34,6 +34,11 @@ func ForTrips(t Trips) *Widget {
 	return &Widget{Key: "trips:" + title, Symbol: "train", Title: title, Zone: t.Zone, Blocks: Blocks{&t}, Summary: title}
 }
 
+// ForPictures shows images from one conversation.
+func ForPictures(from string, p Pictures) *Widget {
+	return &Widget{Key: "pictures:" + from, Symbol: "image", Title: "Images from " + from, Blocks: Blocks{&p}, Summary: Count(len(p.Items), "image") + " from " + from}
+}
+
 type Place struct {
 	Point
 	Detail string

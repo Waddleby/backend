@@ -20,6 +20,7 @@ type panel struct {
 	Route            *widget.Route            `json:"route"`
 	Journeys         *widget.Trips            `json:"journeys"`
 	Thread           *agenttools.CodingThread `json:"thread"`
+	Pictures         *widget.Pictures         `json:"pictures"`
 }
 
 // convert uses the functions that make new cards, so an old one keeps all of
@@ -35,6 +36,8 @@ func (p panel) convert() *widget.Widget {
 		w = widget.ForTrips(*p.Journeys)
 	case p.Thread != nil:
 		w = p.Thread.Widget()
+	case p.Pictures != nil:
+		w = widget.ForPictures(strings.TrimPrefix(p.Title, "Images from "), *p.Pictures)
 	case p.Panel.Valid():
 		w = p.Panel.Widget()
 	}

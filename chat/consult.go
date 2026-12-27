@@ -95,6 +95,15 @@ func (j *Job) consult(ctx context.Context, tx pgx.Tx, attempt, phrase, section, 
 			return page, err
 		}
 		fact.Date = stamp.UTC().Format(time.RFC3339)
+		if section == turn.ImagesSection {
+			images, err := j.savedImages(ctx, tx, id, "")
+			if err != nil {
+				return page, err
+			}
+			if len(images.Hits) > 0 {
+				fact.Excerpt = images.Hits[0].Excerpt
+			}
+		}
 		page.Hits = append(page.Hits, fact)
 	}
 	page.Total = len(ids)
@@ -199,6 +208,17 @@ func projectFact(ctx context.Context, tx pgx.Tx, id, section string) (turn.Conte
 		hit.Excerpt = "No current selection."
 		if len(picks) > 0 {
 			hit.Excerpt = "Recent selections (no booking implied) · " + strings.Join(picks, " · ")
+		}
+	case turn.ImagesSection:
+		// The receipt says how many there are. savedImages adds the rest.
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM chat_files f JOIN messages m ON m.id=f.message_id JOIN chat_entries e ON e.message_id=m.id
+ WHERE f.topic_id=$1 AND f.kind='image' AND m.author='owner' AND m.erased_at IS NULL AND NOT e.private_input AND e.seq>$2`, id, floor).Scan(&n); err != nil {
+			return hit, "", err
+		}
+		hit.Excerpt = "No saved images."
+		if n > 0 {
+			hit.Excerpt = fmt.Sprintf("Saved images: %d.", n)
 		}
 	case turn.ResearchSection:
 		if hit.Excerpt, err = projectReports(ctx, tx, id, floor); err != nil {

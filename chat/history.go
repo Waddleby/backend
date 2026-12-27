@@ -28,6 +28,8 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 		valid = j.main && q.Since == "" && q.Offset == 0
 	case kind == "briefs":
 		valid = q.Since == "" && j.interactive && j.task == "" && j.callback == ""
+	case kind == "images":
+		valid = valid && q.Since == "" && q.Offset == 0
 	case kind == "skill":
 		valid = q.Since == "" && q.Offset == 0
 	case kind == "people":
@@ -74,6 +76,11 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 		if kind == "briefs" {
 			var err error
 			page, err = findBriefs(read, tx, j.topic, term, q.Offset)
+			return err
+		}
+		if kind == "images" {
+			var err error
+			page, err = j.savedImages(read, tx, j.topic, term)
 			return err
 		}
 		if kind == "skill" {

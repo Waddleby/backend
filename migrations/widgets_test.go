@@ -22,6 +22,7 @@ func TestConvertPanels(t *testing.T) {
 		"chart":    {`{"kind":"chart","title":"Use","unit":"h","rows":[{"label":"Mon","value":-3.25},{"label":"Tue","value":0}]}`, []string{"-3.25", `"unit":"h"`, `"digits":2`}},
 		"map":      {`{"kind":"map","title":"Swim","rows":[{"label":"Lido","detail":"Lake road 6","latitude":47.0525,"longitude":8.3372}]}`, []string{"47.0525", "8.3372", "Lake road 6"}},
 		"timeline": {`{"kind":"timeline","title":"Plan","rows":[{"label":"May","detail":"Start"},{"label":"May","detail":"End"}]}`, []string{"Start", "End"}},
+		"pictures": {`{"kind":"pictures","title":"Images from Rail trip","rows":[{"label":"Image 1","detail":"3 May 2031, 10:00"}],"pictures":{"items":[{"file":{"id":"f1","topicId":"t1","name":"a.jpg","kind":"image","size":9,"digest":"aa","rev":1,"thumbnailSize":4},"caption":"Sent 3 May 2031, 10:00"}]}}`, []string{`"type":"pictures"`, `"topicId":"t1"`, `"thumbnailSize":4`, "Sent 3 May 2031, 10:00", `"title":"Images from Rail trip"`}},
 		"unknown":  {`{"kind":"browser","title":"Reserve","rows":[{"label":"Choosing a time"}],"browser":{"id":"x"}}`, []string{"Choosing a time"}},
 	} {
 		var p panel
