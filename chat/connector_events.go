@@ -35,7 +35,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		Initiative string            `json:"initiative"`
 		Updates    *sentUpdates      `json:"updatesToday,omitempty"`
 
-		Source  string        `json:"source"`
+		Source  string        `json:"source,omitempty"`
 		Items   []wakeItem    `json:"items"`
 		Workers []eventTarget `json:"workers,omitempty"`
 		Topics  []struct {
@@ -46,21 +46,20 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 			Status string `json:"status,omitempty"`
 		} `json:"topics"`
 	}
-	var first string
+	var first, source, account string
 	var deeper bool
 	err := tx.QueryRow(ctx, `SELECT e.id::text,connector,e.account,e.stage='investigate',CASE WHEN e.state='running' THEN e.started_at ELSE now() END,(SELECT id::text FROM topics WHERE is_chat),
  (SELECT coalesce(jsonb_agg(t),'[]') FROM (SELECT id,work_rev AS rev,name,left(goal,160) AS goal,left(status_line,120) AS status FROM topics WHERE in_workspace AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)t)
  FROM connector_events e JOIN wake_preferences pref USING(id) JOIN connector_accounts a ON e.connector=a.id AND e.account=a.account
  WHERE (($2='' AND e.state='queued') OR ($2<>'' AND e.id::text=$2 AND e.state='running')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND e.received_at>now()-interval '24 hours' AND NOT (SELECT paused FROM chat_automation)
  AND e.critical=$1 AND e.triage NOT IN ('pending','checking')
- ORDER BY e.priority DESC,(e.stage='investigate') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &input.Source, &j.account, &deeper, &j.lease, &j.topic, &input.Topics)
+ ORDER BY e.priority DESC,(e.stage='investigate') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &source, &account, &deeper, &j.lease, &j.topic, &input.Topics)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	j.source = input.Source
 	input.Critical = critical
 	j.critical = critical
 	if !critical && s.triage.Investigations != "" && s.triage.Investigations != "off" {
@@ -69,29 +68,32 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 			j.stage = turn.Investigate
 		}
 	}
-	// Pack waiting observations from the same source and principal into
-	// one check. Watch events have no resource and are checked one at a time.
+	// Pack waiting observations into one check. Routing can compare several
+	// sources of one area. Every later stage reads and writes with the access
+	// of a single account. Watch events have no resource and are checked one at
+	// a time.
 	limit := connector.BatchLimit
 	if j.stage == turn.Route {
 		limit = triage.BatchLimit
 	}
-	rows, err := tx.Query(ctx, `SELECT e.routine,coalesce(e.topic_id::text,''),e.sample,e.pattern,`+matchingRule+`,p.choice,e.id::text,e.body,e.resource_id,e.resource_version,e.conflicting_evidence,CASE WHEN e.resource_id<>'' THEN e.observed_at END,e.audience,
+	rows, err := tx.Query(ctx, `SELECT e.connector,e.account,e.routine,coalesce(e.topic_id::text,''),e.sample,e.pattern,`+matchingRule+`,p.choice,e.id::text,e.body,e.resource_id,e.resource_version,e.conflicting_evidence,CASE WHEN e.resource_id<>'' THEN e.observed_at END,e.audience,
  coalesce(nullif(e.prior_state,''),(SELECT prev.body FROM connector_events prev WHERE prev.connector=e.connector AND prev.account=e.account AND prev.resource_id=e.resource_id
   AND prev.reason='triage_context' AND prev.body<>'' AND prev.received_at<e.received_at AND prev.received_at>now()-interval '24 hours'
   ORDER BY prev.received_at DESC LIMIT 1),'')
  FROM connector_events e JOIN wake_preferences p ON p.id=e.id
- JOIN connector_events first ON first.id=$1 AND first.connector=e.connector AND first.account=e.account AND (first.stage='investigate')=(e.stage='investigate') AND first.conflicting_evidence=e.conflicting_evidence
+ JOIN connector_events first ON first.id=$1 AND ($4 OR first.connector=e.connector AND first.account=e.account) AND (first.stage='investigate')=(e.stage='investigate') AND first.conflicting_evidence=e.conflicting_evidence
  WHERE (($3 AND e.batch_id=first.id AND e.state='running') OR (NOT $3 AND e.state='queued')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND e.received_at>now()-interval '24 hours'
+ AND EXISTS(SELECT FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account)
  AND e.triage NOT IN ('pending','checking') AND (e.id=first.id OR (NOT first.critical AND NOT e.critical AND first.resource_id<>'' AND e.resource_id<>''))
- ORDER BY (e.id=first.id) DESC,e.priority DESC,(p.choice='helpful') DESC,
+ ORDER BY (e.id=first.id) DESC,(e.connector=first.connector AND e.account=first.account) DESC,e.priority DESC,(p.choice='helpful') DESC,
    (e.cohort<>'' AND e.cohort=first.cohort) DESC,
-   (e.trial IS NOT NULL AND e.trial=first.trial) DESC,e.received_at,e.observed_at,e.id LIMIT $2`, first, limit, replay != "")
+   (e.trial IS NOT NULL AND e.trial=first.trial) DESC,e.received_at,e.observed_at,e.id LIMIT $2`, first, limit, replay != "", j.stage == turn.Route)
 	if err != nil {
 		return nil, err
 	}
 	j.events, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (wakeItem, error) {
 		var item wakeItem
-		err := r.Scan(&item.Routine, &item.routineTopic, &item.sample, &item.pattern, &item.Rule, &item.Preference, &item.ID, &item.Text, &item.Resource, &item.version, &item.conflicting, &item.Observed, &item.Audience, &item.Previous)
+		err := r.Scan(&item.connector, &item.account, &item.Routine, &item.routineTopic, &item.sample, &item.pattern, &item.Rule, &item.Preference, &item.ID, &item.Text, &item.Resource, &item.version, &item.conflicting, &item.Observed, &item.Audience, &item.Previous)
 		if s.triage.Patterns == "adaptive" && item.pattern == "unusual" {
 			item.Pattern = "unusual"
 		}
@@ -99,6 +101,11 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	})
 	if err != nil || len(j.events) == 0 {
 		return nil, err
+	}
+	if replay == "" {
+		if err = j.keepArea(ctx, tx); err != nil {
+			return nil, err
+		}
 	}
 	topicIDs := map[string]int64{}
 	for _, t := range input.Topics {
@@ -113,13 +120,13 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	if err = attachSignals(ctx, tx, j.events); err != nil {
 		return nil, err
 	}
-	if j.stage == "" && input.Source == "google" {
+	if j.stage == "" && source == "google" {
 		if err = workspaceEvidence(ctx, tx, first, j.events, policy.zone); err != nil {
 			return nil, err
 		}
 	}
-	if j.stage == "" && (input.Source == "github" || input.Source == "notion" || input.Source == "linear") {
-		if err = linkEvidence(ctx, tx, input.Source, j.events); err != nil {
+	if j.stage == "" && (source == "github" || source == "notion" || source == "linear") {
+		if err = linkEvidence(ctx, tx, source, j.events); err != nil {
 			return nil, err
 		}
 	}
@@ -140,6 +147,13 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	}
 	j.id = ids[0]
 	j.events = j.events[:len(ids)]
+	input.Source = source
+	if j.sources() != nil {
+		input.Source = ""
+		for i := range j.events {
+			j.events[i].Source = j.events[i].connector
+		}
+	}
 	input.Items = j.events
 	if replay == "" {
 		_, err = tx.Exec(ctx, `UPDATE connector_events SET state='running',retry_at=NULL,started_at=now(),stage=$3,counted=(id=$2),batch_id=$2,group_size=cardinality($1::uuid[]) WHERE id=ANY($1::uuid[]) AND state='queued'`, ids, j.id, j.stage)
@@ -216,6 +230,56 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	}
 	j.history = append(j.history, line{Author: "owner", Body: string(raw)})
 	return &j, nil
+}
+
+// keepArea leaves events of another area queued for their own check. Mail from
+// one part of the owner's life must not sit next to work from another. Events
+// of the first account always stay together.
+func (j *Job) keepArea(ctx context.Context, tx pgx.Tx) error {
+	type place struct {
+		area string
+		none bool
+	}
+	find := func(item wakeItem) (p place, err error) {
+		var shared string
+		if err := tx.QueryRow(ctx, "SELECT coalesce((SELECT owner_context->>'area' FROM connector_accounts WHERE id=$1 AND account=$2),'')", item.connector, item.account).Scan(&shared); err != nil {
+			return p, err
+		}
+		p.area, p.none, err = sourceArea(ctx, tx, item.connector, item.account, item, shared)
+		return p, err
+	}
+	first := j.events[0]
+	want, err := find(first)
+	if err != nil {
+		return err
+	}
+	kept := j.events[:0]
+	for _, item := range j.events {
+		if item.connector != first.connector || item.account != first.account {
+			got, err := find(item)
+			if err != nil {
+				return err
+			}
+			if got != want {
+				continue
+			}
+		}
+		kept = append(kept, item)
+	}
+	j.events = kept
+	return nil
+}
+
+// sources counts the events of each connector in a mixed batch.
+func (j *Job) sources() map[string]int {
+	counts := map[string]int{}
+	for _, item := range j.events {
+		counts[item.connector]++
+	}
+	if len(counts) < 2 {
+		return nil
+	}
+	return counts
 }
 
 func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {

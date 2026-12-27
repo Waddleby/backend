@@ -517,7 +517,7 @@ func TestPolledMeetingsDatabase(t *testing.T) {
 		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 			j, err := s.claimEvent(ctx, tx, s.schedule, now, false)
 			if err == nil {
-				areas[j.source] = j.events[0].AccountArea
+				areas[j.events[0].connector] = j.events[0].AccountArea
 				planned, e := areaAppointments(ctx, tx, now, start.Add(time.Hour), now, "work")
 				if e != nil || len(planned) != 1 {
 					t.Error("work agenda depends on poll order", planned, e)

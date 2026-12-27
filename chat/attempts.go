@@ -20,23 +20,24 @@ import (
 // Recovery needs to know which inputs were visible, never a second copy of
 // them. Rebuild the prompt at the original clock and compare its fingerprint.
 type inputRevision struct {
-	Profiles       []string  `json:"profiles,omitempty"`
-	WorkerRevision int64     `json:"workerRevision,omitzero"`
-	Observations   int       `json:"observations,omitzero"`
-	Reads          []string  `json:"reads,omitempty"`
-	At             time.Time `json:"at"`
-	Zone           string    `json:"zone,omitempty"`
-	Sequence       int64     `json:"sequence,omitempty"`
-	Initial        []int64   `json:"initial,omitempty"`
-	Overflow       int64     `json:"overflow,omitempty"`
-	Interactive    bool      `json:"interactive,omitempty"`
-	NoTools        bool      `json:"noTools,omitempty"`
-	CheckBack      bool      `json:"checkBack,omitempty"`
-	Hash           string    `json:"hash"`
+	Profiles       []string       `json:"profiles,omitempty"`
+	WorkerRevision int64          `json:"workerRevision,omitzero"`
+	Observations   int            `json:"observations,omitzero"`
+	Sources        map[string]int `json:"sources,omitempty"` // Events of each connector in a mixed batch.
+	Reads          []string       `json:"reads,omitempty"`
+	At             time.Time      `json:"at"`
+	Zone           string         `json:"zone,omitempty"`
+	Sequence       int64          `json:"sequence,omitempty"`
+	Initial        []int64        `json:"initial,omitempty"`
+	Overflow       int64          `json:"overflow,omitempty"`
+	Interactive    bool           `json:"interactive,omitempty"`
+	NoTools        bool           `json:"noTools,omitempty"`
+	CheckBack      bool           `json:"checkBack,omitempty"`
+	Hash           string         `json:"hash"`
 }
 
 func (j *Job) revision(history []line) (inputRevision, error) {
-	v := inputRevision{Profiles: j.profileVersions, Observations: len(j.events), At: j.asOf, Zone: j.zone, Sequence: j.seq, Initial: j.accepted, Overflow: j.overflowAt, Interactive: j.Interactive(), CheckBack: j.checkBack}
+	v := inputRevision{Profiles: j.profileVersions, Observations: len(j.events), Sources: j.sources(), At: j.asOf, Zone: j.zone, Sequence: j.seq, Initial: j.accepted, Overflow: j.overflowAt, Interactive: j.Interactive(), CheckBack: j.checkBack}
 	h := sha256.New()
 	// Include revisions even for resources never shown in the initial prompt
 	// (for instance an entity accessed by a snapshot lookup during a turn).

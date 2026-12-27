@@ -61,7 +61,7 @@ func checkScopedAgenda(f workspaceFixture, accounts []connector.Account) {
 			}
 		}
 		a := accounts[0]
-		job := Job{topic: f.chat, source: a.ID, account: a.User, event: true, events: []wakeItem{{Text: "Jo Lee asked about Exhibit", Resource: "mail:same"}}}
+		job := Job{topic: f.chat, event: true, events: []wakeItem{{connector: a.ID, account: a.User, Text: "Jo Lee asked about Exhibit", Resource: "mail:same"}}}
 		if err := job.eventLinks(f.ctx, tx, nil); err != nil {
 			return err
 		}

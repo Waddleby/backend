@@ -25,7 +25,7 @@ type suggestedDraft struct {
 }
 
 func (j *Job) origin(item wakeItem) connector.Evidence {
-	return connector.Evidence{Source: j.source, Account: j.account, Resource: item.Resource, Version: item.version}
+	return connector.Evidence{Source: item.connector, Account: item.account, Resource: item.Resource, Version: item.version}
 }
 
 func (j *Job) validDecision(item wakeItem, d decision) bool {
@@ -128,11 +128,12 @@ type comparison struct {
 
 func (j *Job) compareSources(ctx context.Context, tx pgx.Tx, members []connector.Evidence) (comparison, error) {
 	var c comparison
-	if j.source != "google" {
+	first := j.events[0] // An investigation covers one account.
+	if first.connector != "google" {
 		return c, nil
 	}
 	for _, e := range members {
-		if e.Source != "google" || e.Account != j.account {
+		if e.Source != "google" || e.Account != first.account {
 			continue
 		}
 		_, r, ok := j.investigation.resource(e)
@@ -156,7 +157,7 @@ func (j *Job) compareSources(ctx context.Context, tx pgx.Tx, members []connector
 	}
 	err := tx.QueryRow(ctx, `SELECT generation,state,members @> $3::jsonb AND members <@ $3::jsonb
 		FROM booking_findings WHERE account=$1 AND reference=$2 AND mode<>'off'`,
-		j.account, c.reference, members).Scan(&c.generation, &c.state, &c.exact)
+		first.account, c.reference, members).Scan(&c.generation, &c.state, &c.exact)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}

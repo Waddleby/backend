@@ -16,30 +16,34 @@ import (
 )
 
 type wakeItem struct {
-	AccountArea  string `json:"accountArea,omitempty"`
-	AccountLabel string `json:"accountLabel,omitempty"`
-	noArea       bool
-	Routine      bool `json:"routine,omitempty"`
-	routineTopic string
-	Links        []linkHint `json:"relationships,omitempty"`
-	sample       *connector.Sample
-	pattern      string
-	Pattern      string        `json:"pattern,omitempty"`
-	Waiting      []expectation `json:"waitingFor,omitempty"`
-	conflicting  bool
-	Previous     string `json:"previousObservation,omitempty"`
-	refs         []evidenceRef
-	Signals      signals `json:"signals,omitzero"`
-	Related      string  `json:"related,omitempty"`
-	Rule         string  `json:"deliveryRule,omitempty"`
-	match        *issueMatch
-	version      string
-	Preference   string     `json:"ownerPreference,omitempty"`
-	ID           string     `json:"id"`
-	Text         string     `json:"text"`
-	Resource     string     `json:"resource,omitempty"`
-	Observed     *time.Time `json:"observedAt,omitempty"`
-	Audience     string     `json:"audience,omitempty"`
+	// Every event keeps its own account. Links, labels and learning use it,
+	// never the one of a neighbor in the same batch.
+	connector, account string
+	Source             string `json:"source,omitempty"` // Only in a batch of several sources.
+	AccountArea        string `json:"accountArea,omitempty"`
+	AccountLabel       string `json:"accountLabel,omitempty"`
+	noArea             bool
+	Routine            bool `json:"routine,omitempty"`
+	routineTopic       string
+	Links              []linkHint `json:"relationships,omitempty"`
+	sample             *connector.Sample
+	pattern            string
+	Pattern            string        `json:"pattern,omitempty"`
+	Waiting            []expectation `json:"waitingFor,omitempty"`
+	conflicting        bool
+	Previous           string `json:"previousObservation,omitempty"`
+	refs               []evidenceRef
+	Signals            signals `json:"signals,omitzero"`
+	Related            string  `json:"related,omitempty"`
+	Rule               string  `json:"deliveryRule,omitempty"`
+	match              *issueMatch
+	version            string
+	Preference         string     `json:"ownerPreference,omitempty"`
+	ID                 string     `json:"id"`
+	Text               string     `json:"text"`
+	Resource           string     `json:"resource,omitempty"`
+	Observed           *time.Time `json:"observedAt,omitempty"`
+	Audience           string     `json:"audience,omitempty"`
 }
 
 type decision struct {
@@ -257,7 +261,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	open := !paused && stale == "" && !protected && !j.critical && choice == "" && rule == "" && !learned && !d.Important && d.Worker == "" && d.Finding == "" && d.Draft == nil && len(item.Waiting) == 0
 	var retimed string
 	if open {
-		if retimed, err = s.timing(ctx, tx, id, source, j.account, d); err != nil {
+		if retimed, err = s.timing(ctx, tx, id, source, item.account, d); err != nil {
 			return "", err
 		}
 		switch retimed {

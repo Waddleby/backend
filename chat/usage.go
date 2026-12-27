@@ -110,7 +110,8 @@ SELECT CASE WHEN grouping(tier)=0 THEN 'agent' WHEN grouping(day)=0 THEN 'day' W
  FROM rows GROUP BY GROUPING SETS ((),(day),(role),(model),(background),(direct),(role,model,tier,effort,promotional))
  ORDER BY 9 DESC,3 DESC,2`
 
-// An investigation is a separate attempt. Triage can combine accounts,
+// A check of several sources counts once for each and shares its tokens by
+// events. An investigation is a separate attempt. Triage can combine accounts,
 // so its tokens are charged to screening, never to the first connector.
 const usageSources = `WITH intake AS (
  SELECT e.connector, count(*) received, count(*) FILTER (WHERE e.critical) critical,
@@ -121,10 +122,12 @@ const usageSources = `WITH intake AS (
  FROM connector_events e LEFT JOIN event_findings f ON e.id=f.event_id
  LEFT JOIN delivery_feedback d ON d.event_id=e.id WHERE e.received_at>=$1 AND e.received_at<$2 GROUP BY e.connector
 ), runs AS (
- SELECT e.connector,count(*) calls,coalesce(sum((i.metrics->>'tokens')::bigint),0)::bigint tokens
+ SELECT coalesce(m.key,e.connector) connector,count(*) calls,
+ coalesce(sum((i.metrics->>'tokens')::bigint*coalesce(m.value::numeric/nullif((i.inputs->>'observations')::int,0),1)),0)::bigint tokens
  FROM inference_attempts i JOIN connector_events e ON e.id=i.job_id
+ LEFT JOIN LATERAL jsonb_each_text(i.inputs->'sources') m ON true
  WHERE i.started_at>=$1 AND i.started_at<$2 AND i.outcome<>'busy'
- AND i.kind IN ('connector','critical','route','investigate') GROUP BY e.connector
+ AND i.kind IN ('connector','critical','route','investigate') GROUP BY 1
 )
 SELECT connector,coalesce(received,0),coalesce(calls,0),coalesce(tokens,0),coalesce(critical,0),
  coalesce(silent,0),coalesce(deferred,0),coalesce(delivered,0),coalesce(findings,0),coalesce(useful,0),

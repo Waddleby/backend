@@ -65,7 +65,6 @@ type Job struct {
 	parallel                     int
 	connectors                   []connector.Account
 	event                        bool
-	source, account              string
 	stage                        turn.ConnectorStage
 	investigation                *investigation
 	memoryVersion                int64

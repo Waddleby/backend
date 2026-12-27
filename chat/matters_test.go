@@ -236,8 +236,8 @@ func TestMattersDatabase(t *testing.T) {
 		if !strings.Contains(strings.Join(snapshot.matterSnapshot, " "), "Alex") {
 			t.Fatal("missing sourced alias")
 		}
-		j := Job{topic: main, source: slack.ID, account: slack.User}
-		item := wakeItem{ID: w.Reports[0].ID, Text: "Slack C87 · direct message from U29 at 123.4 · Please check again"}
+		j := Job{topic: main}
+		item := wakeItem{connector: slack.ID, account: slack.User, ID: w.Reports[0].ID, Text: "Slack C87 · direct message from U29 at 123.4 · Please check again"}
 		if err := j.matterHints(ctx, tx, &item, nil); err != nil {
 			return err
 		}

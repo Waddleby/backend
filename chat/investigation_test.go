@@ -77,9 +77,9 @@ func TestInvestigationScope(t *testing.T) {
 }
 
 func TestInvestigatedDecision(t *testing.T) {
-	origin := wakeItem{ID: "message", Resource: "calendar:s", version: "c1"}
+	origin := wakeItem{connector: "google", account: "person", ID: "message", Resource: "calendar:s", version: "c1"}
 	mail := connector.Evidence{Source: "google", Account: "person", Resource: "mail:m", Version: "m1"}
-	j := &Job{stage: turn.Investigate, topic: "main", source: "google", account: "person",
+	j := &Job{stage: turn.Investigate, topic: "main", events: []wakeItem{origin},
 		targets: map[string]int64{"trip": 1}, investigation: &investigation{offered: map[string]connector.Evidence{"mail": mail}}}
 	j.investigation.offered["self"] = j.origin(origin)
 	d := decision{Decision: "notify", Summary: "The dates differ.", Finding: "conflict", Citations: []string{"mail"},
@@ -143,8 +143,8 @@ func TestIncompatibleReferences(t *testing.T) {
 		{ID: "mail:one", Version: "1", State: "mail@example.org · Studio", Thread: "t1", Booking: &connector.BookingFact{Reference: "R1"}},
 		{ID: "calendar:two", Version: "2", Booking: &connector.BookingFact{Reference: "R2"}},
 	}}
-	j := Job{source: a.ID, account: a.User, investigation: &investigation{accounts: []connector.Account{a}}}
-	item := wakeItem{ID: "test", Resource: "mail:one", version: "1"}
+	item := wakeItem{connector: a.ID, account: a.User, ID: "test", Resource: "mail:one", version: "1"}
+	j := Job{events: []wakeItem{item}, investigation: &investigation{accounts: []connector.Account{a}}}
 	d := decision{Draft: &suggestedDraft{Kind: "reply", Target: "origin", Body: "Can we confirm?", Subject: "Date"}}
 	members := []connector.Evidence{evidenceOf(a, a.Resources[0]), evidenceOf(a, a.Resources[1])}
 	if j.reviewDraft(item, d, members, comparison{thread: "t1"}) == nil {

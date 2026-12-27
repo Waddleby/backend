@@ -155,20 +155,20 @@ func (s *Store) considerPattern(ctx context.Context, tx pgx.Tx, id string) (bool
 }
 
 func (s *Store) learnPattern(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, reason string) error {
-	if item.sample == nil || item.Observed == nil || j.source != "homeassistant" || item.pattern == "" || item.pattern == "protected" || item.pattern == "out_of_order" {
+	if item.sample == nil || item.Observed == nil || item.connector != "homeassistant" || item.pattern == "" || item.pattern == "protected" || item.pattern == "out_of_order" {
 		return nil
 	}
 	slot := patternSlot(*item.Observed, s.schedule.zone, item.sample.Kind)
 	if reason != "no_update" {
-		_, err := tx.Exec(ctx, "DELETE FROM wake_patterns WHERE account=$1 AND resource=$2 AND slot=$3", j.account, item.Resource, slot)
+		_, err := tx.Exec(ctx, "DELETE FROM wake_patterns WHERE account=$1 AND resource=$2 AND slot=$3", item.account, item.Resource, slot)
 		return err
 	}
-	p, err := readPattern(ctx, tx, j.account, item.Resource, slot)
+	p, err := readPattern(ctx, tx, item.account, item.Resource, slot)
 	if err != nil {
 		return err
 	}
 	p = p.observe(*item.sample, *item.Observed, j.memoryVersion)
 	_, err = tx.Exec(ctx, `INSERT INTO wake_patterns(account,resource,slot,stats) VALUES($1,$2,$3,$4)
- ON CONFLICT(account,resource,slot) DO UPDATE SET stats=excluded.stats,updated_at=now()`, j.account, item.Resource, slot, p)
+ ON CONFLICT(account,resource,slot) DO UPDATE SET stats=excluded.stats,updated_at=now()`, item.account, item.Resource, slot, p)
 	return err
 }
