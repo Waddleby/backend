@@ -1,12 +1,13 @@
 package chat
 
 import (
-	"encoding/json/v2"
 	"slices"
 	"strings"
 	"testing"
 
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 func TestQuestionReply(t *testing.T) {
@@ -28,17 +29,9 @@ func TestQuestionReply(t *testing.T) {
 		t.Fatal(answer, err)
 	}
 	r.Answer = answer
-	b, err := json.Marshal(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out struct {
-		Presentation presentation        `json:"presentation"`
-		Proposal     agenttools.Proposal `json:"proposal"`
-	}
-	if err := json.Unmarshal(b, &out); err != nil || out.Presentation.Mode != "multiple" || out.Presentation.Comment != "Afternoons" ||
-		len(out.Presentation.Selected) != 2 || out.Presentation.Selected[1] != "3" || out.Proposal.Detail != "Which dates?\n1. Monday\n2. Tuesday\n3. Friday" || out.Proposal.Choices != nil {
-		t.Fatal(string(b), err)
+	q := r.prompt()
+	if q.Question.Mode != "multiple" || q.Question.Note != "Afternoons" || !slices.Equal(q.Question.Selected, []string{"1", "3"}) || q.Title != "Which dates?" || q.Result != answer || q.State != "done" {
+		t.Fatalf("%+v", q)
 	}
 }
 
@@ -79,29 +72,28 @@ func checkReplies(f workspaceFixture) {
 	j.proposals = []agenttools.Proposal{{Tool: "present", Panel: &agenttools.Panel{Kind: "chart", Title: "Usage", Rows: []agenttools.PanelRow{{Label: "Tuesday", Value: new(3.5)}}}}}
 	f.complete(j, "Tuesday")
 	rows := f.history(topic)
-	if rows[len(rows)-1].Panel == nil {
-		t.Fatal("missing panel")
+	if w := rows[len(rows)-1].Widget; w == nil || w.Source != nil || len(w.Text) != 1 || w.Text[0] != "Tuesday 3.5" {
+		t.Fatal("missing view", w)
 	}
 	// The worker keeps a provider's card. The model can show it, not write it.
 	j = f.send(topic, "What is the weather in Lucerne?")
-	const forecast = `{"source":"Apple Weather","checked":"","facts":[],"card":{"kind":"weather","title":"Weather in Lucerne","rows":[{"label":"Saturday","detail":"4–12 °C"}],"weather":{"place":"Lucerne","latitude":47.05,"longitude":8.31,"zone":"UTC","provider":"apple"}}}`
-	if seen := j.keepCard("mcp_0123456789abcdef", forecast); seen != forecast || j.cards != nil {
-		t.Fatal("took a card from another server")
+	forecast := widget.ForForecast(widget.Forecast{Place: "Lucerne", Latitude: 47.05, Longitude: 8.31, Zone: "UTC", Provider: "apple", Days: []widget.WeatherDay{{Date: "2031-05-03", Low: 4, High: 12}}})
+	if err := forecast.Clean(); err != nil {
+		t.Fatal(err)
 	}
-	seen := j.keepCard("weather_0123456789abcdef", forecast)
-	if strings.Contains(seen, "Lucerne") || !strings.Contains(seen, `"view":"card-1"`) {
-		t.Fatal("the model sees the card", seen)
+	if line := j.holdViews([]turn.View{{Widget: forecast}}); line != "\nView: card-1" {
+		t.Fatal("the model sees the card", line)
 	}
 	j.proposals = []agenttools.Proposal{{Tool: "show_card", Target: "card-1"}}
 	f.complete(j, "Take an umbrella.")
 	rows = f.history(topic)
-	if p := rows[len(rows)-1].Panel; p == nil || p.Weather == nil || p.Weather.Place != "Lucerne" {
-		t.Fatal("missing weather card", p)
+	if w := rows[len(rows)-1].Widget; w == nil || w.Blocks[0].(*widget.Forecast).Days[0].High != 12 {
+		t.Fatal("missing weather card", w)
 	}
 	j = f.send(topic, "And tomorrow?")
 	j.proposals = []agenttools.Proposal{{Tool: "show_card", Target: "card-7"}}
 	f.complete(j, "Dry.")
-	if rows = f.history(topic); rows[len(rows)-1].Panel != nil {
+	if rows = f.history(topic); rows[len(rows)-1].Widget != nil {
 		t.Fatal("invented card")
 	}
 	j = f.send(topic, "Ask me about food.")
@@ -122,17 +114,17 @@ func checkReplies(f workspaceFixture) {
 	}
 	checkSpokenAnswers(f, topic)
 	j = f.send(topic, "Ask before changing it.")
-	j.proposals = []agenttools.Proposal{{Tool: "ask_permission", Integration: "Demo", Destination: "Notes", Detail: "Proceed?"}}
+	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "Proceed?"}}
 	f.complete(j, "Proceed?")
-	permission := f.snapshot().Requests[0].ID
+	settled := f.snapshot().Requests[0].ID
+	f.do(WorkChange{Action: "decline", Target: settled}, nil)
 	j = f.send(topic, "Yes")
-	j.proposals = []agenttools.Proposal{{Tool: "record_answer", Target: permission}}
-	if err := s.finish(ctx, j, "Approved."); err != ErrWorkInvalid {
-		t.Fatal("invalid approval", err)
+	j.proposals = []agenttools.Proposal{{Tool: "record_answer", Target: settled}}
+	if err := s.finish(ctx, j, "Noted."); err != ErrWorkInvalid {
+		t.Fatal("answered a settled question", err)
 	}
 	j.proposals = nil
-	f.complete(j, "Use the approval card.")
-	f.do(WorkChange{Action: "decline", Target: permission}, nil)
+	f.complete(j, "That question is closed.")
 }
 
 // One word is enough in a call, also for a question that went to another topic.

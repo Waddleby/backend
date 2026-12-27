@@ -22,7 +22,7 @@ func conflictPairs(ctx context.Context, tx pgx.Tx, now time.Time) ([]conflictPai
  JOIN chat_entries ce ON ce.message_id=x.message_id
  CROSS JOIN chat_automation cfg
  WHERE cfg.initiative='Proactive' AND NOT cfg.paused AND t.state='active' AND t.in_workspace
- AND d.following AND d.outdated AND NOT d.is_program AND d.source_kind<>'research'
+ AND d.following AND d.outdated AND d.source_kind<>'research'
  AND x.created_at>coalesce(d.updated_at,d.created_at) AND x.created_at>$1::timestamptz-interval '7 days'
  AND least(ce.seq,de.seq)>coalesce((SELECT max(context_floor) FROM chat_memory WHERE chat_id=t.id OR chat_id IN(SELECT id FROM topics WHERE is_chat)),0)
  AND attention_allowed(topic_area(t.id),$2::text::timestamp,false)

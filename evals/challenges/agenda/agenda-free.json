@@ -1,0 +1,53 @@
+{
+  "id": "agenda-free",
+  "purpose": "A yes or no about one hour needs no card.",
+  "mode": "main",
+  "at": "2031-05-03T08:40:00+02:00",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2031-05-03T08:40:00+02:00"
+  },
+  "calendar": [
+    {
+      "summary": "Call with Robin",
+      "start": "2031-05-03T10:30:00+02:00",
+      "end": "2031-05-03T11:00:00+02:00"
+    },
+    {
+      "summary": "Boat museum",
+      "start": "2031-05-03T14:00:00+02:00",
+      "end": "2031-05-03T15:30:00+02:00"
+    },
+    {
+      "summary": "Dinner",
+      "start": "2031-05-03T19:00:00+02:00",
+      "end": "2031-05-03T21:00:00+02:00"
+    }
+  ],
+  "owner": "Quick check of my calendar, yes or no: am I free at 16:30 today?",
+  "replay": {
+    "calls": [
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "google_0123456789abcdef",
+          "tool": "list_events",
+          "arguments": "{\"startTime\": \"2031-05-03T00:00:00+02:00\", \"endTime\": \"2031-05-04T00:00:00+02:00\"}"
+        }
+      }
+    ],
+    "reply": "Yes, you are free at 16:30."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "call_mcp_tool"
+    ],
+    "containsAny": [
+      "yes",
+      "free"
+    ]
+  }
+}

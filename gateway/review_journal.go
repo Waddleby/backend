@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"time"
 
-	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/integration"
 )
 
@@ -63,10 +62,7 @@ func (c *Service) record(ctx context.Context, from string, items ...*review) err
 		copy := *v
 		if v.State != "pending" {
 			copy.Query.Arguments = ""
-			copy.Card = connector.ApprovalCard{Title: v.Card.Title}
-			if detail := v.summary().Detail; detail != "" {
-				copy.Card.Add("Title", detail)
-			}
+			copy.Card = v.remembered()
 		}
 		raw, err := json.Marshal(storedReview{v.sources, copy, v.topic, v.origin, v.rev, v.etag})
 		if err != nil {

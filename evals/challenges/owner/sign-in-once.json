@@ -37,8 +37,7 @@
   "want": {
     "proposals": [],
     "noCalls": [
-      "set_attention",
-      "connector_write"
+      "set_attention"
     ]
   }
 }

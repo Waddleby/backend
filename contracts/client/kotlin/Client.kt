@@ -122,10 +122,10 @@ class OwnerClient(private val origin: URI, token: String) : AutoCloseable {
             val old = messages[seq]
             if (old == null || row.getLong("rev") >= old.getLong("rev")) messages[seq] = row
         }
-        val cards = workspace.optJSONArray("requests") ?: return
+        val cards = page.optJSONObject("prompts")?.getJSONArray("items") ?: return
         val byId = (0 until cards.length()).associate { cards.getJSONObject(it).let { card -> card.getString("id") to card } }
         for (row in messages.values) {
-            val items = row.optJSONArray("requests") ?: continue
+            val items = row.optJSONArray("prompts") ?: continue
             for (i in 0 until items.length()) byId[items.getJSONObject(i).getString("id")]?.let { items.put(i,it) }
         }
     }
@@ -198,7 +198,7 @@ fun main(args: Array<String>) {
         client.work(attention("unsnooze"))
         client.reconnect()
         check(!client.workspace.optJSONArray("snoozes").toString().contains(task))
-        check(runCatching { client.work(obj("action" to "confirm_write")) }.isFailure)
+        check(runCatching { client.work(obj("action" to "approve")) }.isFailure)
         println("PASS Kotlin HTTP, WebSocket, quote, cursor, replay, reconnect, snooze, restore and refusal")
     }
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/applekey"
+	"waddleby.local/waddleby/widget"
 )
 
 func testApple(t *testing.T) *Apple {
@@ -105,7 +106,7 @@ func TestAppleProviders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := res.Card.Weather
+	c := res.Card.Blocks[0].(*widget.Forecast)
 	if c.Provider != "apple" || c.Place != "Luzern" || len(c.Hours) != 24 || c.Now.Celsius != 4.3 || c.Now.Sky != "cloudy" || c.Hours[0].At != "2027-01-02T09:00:00Z" || c.Hours[0].Rain != 70 || c.Hours[0].Wind != 31 || c.Days[0].Sky != "snow" {
 		t.Fatal("wrong card", c, c.Now)
 	}
@@ -114,15 +115,15 @@ func TestAppleProviders(t *testing.T) {
 	}
 	r.Args = map[string]string{"destination": "Luzern"}
 	res, err = maps(t.Context(), r)
-	if err != nil || res.Card.Route.From.Name != "Home" || res.Card.Route.To.Latitude != 47.05 || len(res.Card.Route.Path) != 3 || !strings.Contains(res.Facts[0].Text, "111.0 km · about 75 min") {
+	if err != nil || res.Card.Blocks[0].(*widget.Map).Route.From.Name != "Home" || res.Card.Blocks[0].(*widget.Map).Route.To.Latitude != 47.05 || len(res.Card.Blocks[0].(*widget.Map).Route.Path) != 3 || !strings.Contains(res.Facts[0].Text, "111.0 km · about 75 min") {
 		t.Fatal(err, res)
 	}
 	r.Args["mode"] = "transit"
-	if res, err = maps(t.Context(), r); err != nil || res.Card.Route.Path != nil || res.Card.Route.Seconds != 3900 {
+	if res, err = maps(t.Context(), r); err != nil || res.Card.Blocks[0].(*widget.Map).Route.Path != nil || res.Card.Blocks[0].(*widget.Map).Route.Seconds != 3900 {
 		t.Fatal(err, res)
 	}
 	r.Tool, r.Args = "resolve_place", map[string]string{"query": "Luzern"}
-	if res, err = maps(t.Context(), r); err != nil || res.Card.Kind != "map" || res.Card.Title != "Luzern" || *res.Card.Rows[0].Latitude != 47.05 {
+	if res, err = maps(t.Context(), r); err != nil || res.Card.Title != "Luzern" || res.Card.Blocks[0].(*widget.Map).Places[0].Latitude != 47.05 {
 		t.Fatal("wrong places card", err, res.Card)
 	}
 	r.Tool = ""

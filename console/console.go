@@ -77,10 +77,6 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		})
 	}
 	mux.Handle("GET /{$}", secure(files))
-	mux.Handle("GET /artifact.html", secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'; base-uri 'none'")
-		files.ServeHTTP(w, r)
-	})))
 	// Apple's map runs its own script. The client puts this frame in a sandbox,
 	// so the script reaches neither the page nor its session.
 	if _, err := fs.Stat(site, "map.html"); err == nil {
@@ -102,7 +98,7 @@ func (c *Console) Mount(mux *http.ServeMux) {
 	// Register each file, so the bundle can neither list a directory nor
 	// shadow an API route.
 	_ = fs.WalkDir(site, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || slices.Contains([]string{"index.html", "artifact.html", "map.html", "contract.json"}, name) {
+		if err != nil || entry.IsDir() || slices.Contains([]string{"index.html", "map.html", "contract.json"}, name) {
 			return err
 		}
 		if !strings.HasPrefix(name, "assets/") {
@@ -155,7 +151,7 @@ func (c *Console) Mount(mux *http.ServeMux) {
 	for _, pattern := range []string{"POST /v1/settings/people", "POST /v1/settings/home", "POST /v1/settings/coding", "/v1/settings/discord/login", "/v1/settings/gateway", "GET /v1/settings/map"} {
 		mux.Handle(pattern, secure(http.HandlerFunc(c.accountRoute)))
 	}
-	for _, pattern := range []string{"POST /v1/settings/review", "POST /v1/settings/meet"} {
+	for _, pattern := range []string{"POST /v1/settings/meet"} {
 		mux.Handle(pattern, secure(http.HandlerFunc(c.deviceRoute)))
 	}
 	for _, pattern := range []string{"POST /v1/hooks/{id}/{key}", "GET /oauth/slack/callback", "GET /oauth/notion/callback", "GET /oauth/t3code/callback", "GET /oauth/google/callback"} {

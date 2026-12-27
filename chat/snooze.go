@@ -47,7 +47,7 @@ func (c WorkChange) snooze(ctx context.Context, tx pgx.Tx) error {
 
 // Reuse the reminder clock and push queue. Only pending requests and
 // existing commitment notices can generate a fresh alert. The push worker
-// still checks freshness, device settings, quiet hours and approval expiry.
+// still checks freshness, device settings and quiet hours.
 func (s *Store) resumeSnoozes(ctx context.Context, now time.Time) error {
 	var due bool
 	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM attention_snoozes WHERE resume_at<=$1)", now).Scan(&due); err != nil || !due {
@@ -57,9 +57,7 @@ func (s *Store) resumeSnoozes(ctx context.Context, now time.Time) error {
 		tag, err := tx.Exec(ctx, `WITH released AS (
  DELETE FROM attention_snoozes WHERE resume_at<=$1 RETURNING kind,target,basis
  ), alerts AS (
- INSERT INTO chat_push(request_id,message_id,device_id,kind)
- SELECT CASE WHEN p.approval THEN p.target END, CASE WHEN NOT coalesce(p.approval,false) THEN p.message_id END,
- d.id,CASE WHEN p.approval THEN 'approval' ELSE 'update' END
+ INSERT INTO chat_push(message_id,device_id,kind) SELECT p.message_id,d.id,'update'
  FROM released r JOIN pending_attention p USING(kind,target,basis) CROSS JOIN push_devices d
  WHERE p.message_id IS NOT NULL AND NOT EXISTS(SELECT FROM brief_items WHERE source_id=p.target)
  AND (p.kind='commitment' OR EXISTS(SELECT FROM chat_requests WHERE id=p.target AND state='pending'))

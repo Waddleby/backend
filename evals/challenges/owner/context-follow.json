@@ -19,7 +19,6 @@
     "interruptions": 0,
     "contains": [],
     "noTools": [
-      "connector_write",
       "set_topic_context"
     ]
   }

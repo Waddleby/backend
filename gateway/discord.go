@@ -106,9 +106,8 @@ func (c *Service) bindDiscord(ctx context.Context, id, rev, owner string) (*disc
 		if !link.prefs.Events {
 			return connector.Result{OK: true}, nil
 		}
-		// Never expose the legacy write queue. Mutations belong to the MCP review.
+		// Changes need the review in this gateway, never the inventory.
 		call.Account.ID = id
-		call.Account.Operations = nil
 		for i := range call.Account.Resources {
 			call.Account.Resources[i].Writable = false
 		}

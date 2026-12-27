@@ -9,9 +9,7 @@
   "github": {
     "name": "GitHub",
     "reads": "Issues, pull requests and releases",
-    "writes": {
-      "create_comment": "Post a comment"
-    }
+    "writes": {}
   },
   "slack": {
     "name": "Slack",
@@ -21,24 +19,17 @@
   "notion": {
     "name": "Notion",
     "reads": "Shared pages and updates",
-    "writes": {
-      "create_comment": "Post a comment"
-    }
+    "writes": {}
   },
   "linear": {
     "name": "Linear",
     "reads": "Assigned and selected issues",
-    "writes": {
-      "create_comment": "Post a comment"
-    }
+    "writes": {}
   },
   "google": {
     "name": "Google Workspace",
     "reads": "Connected mail, calendar and file metadata",
-    "writes": {
-      "create_email": "Send an email",
-      "create_event": "Create an event without guests"
-    }
+    "writes": {}
   },
   "homeassistant": {
     "name": "Home Assistant",
@@ -53,10 +44,6 @@
   "demo": {
     "name": "Fixture",
     "reads": "Synthetic observations",
-    "writes": {
-      "create_message": "Create message",
-      "update_message": "Update message",
-      "delete_message": "Delete message"
-    }
+    "writes": {}
   }
 }

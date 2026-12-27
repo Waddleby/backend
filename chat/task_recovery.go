@@ -114,7 +114,7 @@ func (s *Store) checkJobAccess(ctx context.Context, j *Job) error {
 		return err
 	}
 	var accounts []turn.ToolAccount
-	if json.Unmarshal([]byte(raw), &accounts) != nil {
+	if json.Unmarshal([]byte(raw.Text), &accounts) != nil {
 		return errMissingRead
 	}
 	for _, a := range accounts {

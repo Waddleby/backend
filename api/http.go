@@ -49,6 +49,12 @@ func statusFor(err error) (int, string) {
 		return 422, "picture_limit"
 	case errors.Is(err, chat.ErrConflict):
 		return 409, "command_conflict"
+	case errors.Is(err, chat.ErrPromptInvalid):
+		return 422, "invalid_prompt"
+	case errors.Is(err, chat.ErrPromptChanged):
+		return 409, "prompt_changed"
+	case errors.Is(err, chat.ErrPromptGone):
+		return 410, "prompt_gone"
 	case errors.Is(err, chat.ErrWorkInvalid):
 		return 422, "invalid_work"
 	case errors.Is(err, chat.ErrWorkChanged):
@@ -128,6 +134,7 @@ func (s *Server) Handler(token string) http.Handler {
 	routes.HandleFunc("POST /v1/chat/side/{panel}/keep", s.changeSide(s.store.KeepSide))
 	routes.HandleFunc("DELETE /v1/chat/side/{panel}", s.closeSide)
 	routes.HandleFunc("POST /v1/chat/push", change("invalid_device", s.store.RegisterPush))
+	routes.HandleFunc("POST /v1/chat/prompts", s.decide)
 	routes.HandleFunc("POST /v1/chat/work", change("invalid_work", s.store.ChangeWork))
 	routes.HandleFunc("POST /v1/chat/memory", change("invalid_memory", s.store.ChangeMemory))
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
@@ -171,15 +178,51 @@ func writePage(w http.ResponseWriter, page chat.Page, err error) {
 	_ = json.MarshalWrite(w, page)
 }
 
-// Snapshot approvals outside the history transaction. They are session scoped
-// and may change without advancing the persistent chat cursor.
-func (s *Server) historyWithApprovals(ctx context.Context, w chat.Window) (chat.Page, error) {
+// Approvals live in the gateway and can change without advancing the chat
+// cursor, so they are read next to the history and never from it.
+func (s *Server) historyWithPrompts(ctx context.Context, w chat.Window) (chat.Page, error) {
 	page, err := s.store.History(ctx, w)
-	if err == nil && s.store.Approvals != nil {
-		// An unavailable gateway has no snapshot. An empty list clears resolved reviews.
-		page.Approvals = s.store.Approvals(ctx)
+	if err == nil {
+		page.Prompts = s.store.ListPrompts(ctx, page.Workspace)
 	}
 	return page, err
+}
+
+// An approved action can take 45 seconds at its provider. This has no place on
+// the socket, which answers one request after the other.
+const decisionTime = 48 * time.Second
+
+func (s *Server) decide(w http.ResponseWriter, r *http.Request) {
+	data, ok := readBody(w, r, "invalid_prompt")
+	if !ok {
+		return
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(decisionTime + 2*time.Second))
+	ctx, cancel := context.WithTimeout(r.Context(), decisionTime)
+	defer cancel()
+	// A device that was removed meanwhile cannot finish a decision.
+	if revoked, _ := r.Context().Value(revocationKey{}).(<-chan struct{}); revoked != nil {
+		select {
+		case <-revoked:
+			problem(w, 401, "unauthorized")
+			return
+		default:
+		}
+		go func() {
+			select {
+			case <-revoked:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+	}
+	outcomes, err := s.store.DecidePrompts(ctx, data)
+	if err != nil {
+		status, reason := statusFor(err)
+		problem(w, status, reason)
+		return
+	}
+	_ = json.MarshalWrite(w, map[string][]chat.PromptOutcome{"outcomes": outcomes})
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, invalid string) ([]byte, bool) {

@@ -22,6 +22,8 @@ import (
 	"unicode"
 
 	"golang.org/x/net/html/charset"
+
+	"waddleby.local/waddleby/widget"
 )
 
 // Article is one feed entry. Its text comes from a stranger and is never an
@@ -97,6 +99,27 @@ var feedClient = &http.Client{
 	},
 }
 
+func articlesCard(r Request, articles []Article) *widget.Widget {
+	if len(articles) == 0 {
+		return nil
+	}
+	list := &widget.List{}
+	for _, a := range articles {
+		link := widget.Web("", a.Link)
+		item := widget.Item{Title: a.Title, Detail: a.Feed, Link: &link}
+		if at, err := time.Parse(time.RFC3339, a.Published); err == nil {
+			item.Value = widget.Time(at)
+		}
+		list.Items = append(list.Items, item)
+	}
+	w := &widget.Widget{Key: "news:" + r.Args["query"], Symbol: "news", Title: "From your feeds", Zone: r.Now.Location().String(), Blocks: widget.Blocks{list}, Summary: widget.Count(len(articles), "article")}
+	if q := r.Args["query"]; q != "" {
+		w.Detail = "About “" + q + "”"
+		w.Summary += " about " + q
+	}
+	return w
+}
+
 func feeds(ctx context.Context, r Request) (Result, error) {
 	out := r.result("Your feeds")
 	topics := strings.FieldsFunc(strings.ToLower(r.get("topics")), func(c rune) bool { return c == ',' || c == ';' })
@@ -137,6 +160,7 @@ func feeds(ctx context.Context, r Request) (Result, error) {
 	}
 	slices.SortStableFunc(out.Articles, func(a, b Article) int { return strings.Compare(b.Published, a.Published) })
 	out.Articles = out.Articles[:min(len(out.Articles), feedArticles)]
+	out.Card = articlesCard(r, out.Articles)
 	return out, nil
 }
 

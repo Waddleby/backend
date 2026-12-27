@@ -151,6 +151,11 @@ func Run(ctx context.Context, settings *pgx.ConnConfig, secret func(string) (str
 			if _, err := tx.Exec(ctx, m.sql); err != nil {
 				return fmt.Errorf("apply %s: %w", m.name, err)
 			}
+			if m.name == "167.sql" {
+				if err := convertPanels(ctx, tx); err != nil {
+					return fmt.Errorf("convert cards: %w", err)
+				}
+			}
 			if _, err := tx.Exec(ctx, "INSERT INTO assistant.schema_versions(version,checksum) VALUES($1,$2)", i+1, m.checksum); err != nil {
 				return err
 			}

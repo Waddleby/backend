@@ -61,8 +61,6 @@ func TestCatalog(t *testing.T) {
 		"run_task":                `{"target":"55555555-1111-1111-1111-111111111111"}`,
 		"settle_task":             `{"state":"wait","status":"No reply yet","detail":"Asked the hotel for the garden room.","at":"48h"}`,
 		"ask_feedback":            `{"detail":"When?"}`,
-		"connector_write":         `{"integration":"mail","operation":"create_message","destination":"m@example.org","detail":"Hello!"}`,
-		"ask_permission":          `{"integration":"Slack","destination":"#travel","detail":"Post the itinerary?"}`,
 		"save_memory":             `{"section":"travel","detail":"Prefers morning trains."}`,
 	}
 	for name, example := range examples {
@@ -87,10 +85,10 @@ func TestProjectInputs(t *testing.T) {
 		}
 	}
 }
-func TestPermissionNeedsAnExternalDestination(t *testing.T) {
-	for _, raw := range []string{`{"detail":"Create a topic?"}`, `{"integration":"Email","detail":"Send?"}`} {
-		if _, err := Parse("ask_permission", []byte(raw)); err == nil {
-			t.Fatal("accepted unscoped permission")
+func TestNoWriteWithoutTheGateway(t *testing.T) {
+	for _, name := range []string{"connector_write", "ask_permission"} {
+		if _, err := Parse(name, []byte(`{"integration":"Slack","destination":"#trip","detail":"Post?"}`)); err == nil {
+			t.Fatal("accepted", name)
 		}
 	}
 	if _, err := Parse("create_task", []byte(`{"title":"Plan","integration":"Slack","destination":"#travel"}`)); err == nil {
@@ -250,9 +248,6 @@ func TestQuestionChoices(t *testing.T) {
 		if _, err := Parse("ask_feedback", []byte(raw)); err == nil {
 			t.Errorf("accepted %s", raw)
 		}
-	}
-	if _, err := Parse("ask_permission", []byte(`{"integration":"Slack","destination":"#trip","detail":"Post?","choices":["Allow","Decline"]}`)); err == nil {
-		t.Fatal("model supplied permission choices")
 	}
 }
 

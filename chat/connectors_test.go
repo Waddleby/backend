@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -45,7 +44,7 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 			t.Error(err)
 		}
 	}()
-	account := connector.Account{ID: "demo", User: "workspace:owner", Operations: []string{"create_message", "update_message", "delete_message"}}
+	account := connector.Account{ID: "demo", User: "workspace:owner"}
 	client := connector.Client{Account: account, Exchange: sidecar.Exchange}
 	e := connector.Event{ID: "event1", Text: "Booking confirmed"}
 	select {
@@ -93,151 +92,20 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 		t.Fatal(err)
 	}
 	checkToolPush(t, ctx, s, chatID)
-	poll := func(a connector.Account) *connector.Write {
-		r, err := sidecar.Exchange(ctx, connector.Call{Account: a})
-		if err != nil {
+	poll := func(a connector.Account) {
+		t.Helper()
+		if _, err := sidecar.Exchange(ctx, connector.Call{Account: a}); err != nil {
 			t.Fatal(err)
 		}
-		return r.Write
 	}
-	for index, op := range append(account.Operations, "create_message") {
-		j := f.send("", "Please prepare a change")
-		p := agenttools.Proposal{Tool: "connector_write", Operation: op, Integration: "demo", Destination: "room:42", Detail: "Line one\nLine two"}
-		j.proposals = []agenttools.Proposal{p}
-		if err := s.finish(ctx, j, "Review the proposed change."); err != nil {
-			t.Fatalf("stage %d %s: %v", index, op, err)
-		}
-		card := f.snapshot().Requests[0]
-		if card.Account != account.User || card.Delivery != "pending" || card.Proposal.Detail != p.Detail || poll(account) != nil {
-			t.Fatal("unsafe proposal", card)
-		}
-		if left := time.Until(*card.Expires); left < 23*time.Hour || left > 24*time.Hour {
-			t.Fatal("wrong deadline on the card", left)
-		}
-		if index == 0 {
-			// Both decisions close at the deadline, even before the cleanup runs.
-			// Stored bindings are immutable, so add a request that has lapsed.
-			late := newID()
-			b := connector.Binding{Message: card.Message, Revision: 1, Expires: time.Now().Add(-time.Second).Unix()}
-			digest := action(late, "", p, b).Fingerprint(p.Integration, account.User)
-			if _, err := s.db.Exec(ctx, `INSERT INTO chat_requests(id,topic_id,message_id,proposal,target_rev,created_at) SELECT $1,topic_id,message_id,proposal,0,created_at-interval '1 minute' FROM chat_requests WHERE id=$2`, late, card.ID); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := s.db.Exec(ctx, `INSERT INTO connector_writes(request_id,connector,account,resource_version,binding,digest) VALUES($1,$2,$3,'',$4,$5)`, late, p.Integration, account.User, b, digest); err != nil {
-				t.Fatal(err)
-			}
-			f.do(WorkChange{Action: "decline", Target: late}, ErrWorkChanged)
-			f.do(WorkChange{Action: "confirm_write", Target: late, Digest: digest}, ErrWorkChanged)
-		}
-		if index == 0 {
-			until := time.Now().Add(time.Hour)
-			f.do(WorkChange{Action: "snooze", Status: "decision", Target: card.ID, Rev: f.snapshot().Version, At: until.Format(time.RFC3339)}, nil)
-			if err = s.deliverOne(ctx, func(context.Context, push.Alert) push.Outcome {
-				t.Fatal("delivered a snoozed approval")
-				return push.Sent
-			}); err != nil || poll(account) != nil {
-				t.Fatal("snooze affected write authorization", err)
-			}
-			if err = s.resumeSnoozes(ctx, until.Add(time.Second)); err != nil || poll(account) != nil {
-				t.Fatal("resuming must not approve", err)
-			}
-		}
-		sent := false
-		err = s.deliverOne(ctx, func(_ context.Context, a push.Alert) push.Outcome {
-			sent = a.RequestID == card.ID && a.ChatID == chatID
-			return push.Sent
-		})
-		if err != nil || !sent {
-			t.Fatal("push", err)
-		}
-		if index == 0 {
-			if err = s.resumeSnoozes(ctx, time.Now().Add(2*time.Hour)); err != nil {
-				t.Fatal(err)
-			}
-			if err = s.deliverOne(ctx, func(context.Context, push.Alert) push.Outcome {
-				t.Fatal("duplicate resumed approval")
-				return push.Sent
-			}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		f.do(WorkChange{Action: "approve", Target: card.ID}, ErrWorkInvalid)
-		f.do(WorkChange{Action: "confirm_write", Target: card.ID, Title: "replacement"}, ErrWorkInvalid)
-		if index == len(account.Operations) {
-			f.do(WorkChange{Action: "decline", Target: card.ID}, nil)
-
-			if poll(account) != nil {
-				t.Fatal("decline executed")
-			}
-			continue
-		}
-		f.do(WorkChange{Action: "confirm_write", Target: card.ID}, ErrWorkChanged)
-		f.do(WorkChange{Action: "confirm_write", Target: card.ID, Digest: strings.Repeat("0", 64)}, ErrWorkChanged)
-		if poll(account) != nil {
-			t.Fatal("unconfirmed delivery")
-		}
-		confirm := WorkChange{Action: "confirm_write", Target: card.ID, CommandID: newID(), Digest: card.Digest}
-		f.do(confirm, nil)
-		f.do(confirm, nil)
-		wrong := account
-		wrong.User = "workspace:someone-else"
-		if _, err := sidecar.Exchange(ctx, connector.Call{Account: wrong, Heartbeat: true}); err == nil {
-			t.Fatal("different user could claim")
-		}
-		w := poll(account)
-		if w == nil || w.Operation != op || w.Body != p.Detail || w.Destination != p.Destination || w.ID != card.ID || poll(account) != nil {
-			t.Fatal("write claim", w)
-		}
-		if op == "delete_message" {
-			// No second delivery to this destination during an uncertain operation.
-			checkBlocked := func() {
-				t.Helper()
-				tx, err := s.db.Begin(ctx)
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer rollback(ctx, tx)
-				if err = requestWrite(ctx, tx, j.topic, card.Message, p, account.User, "", false); !errors.Is(err, ErrWorkChanged) {
-					t.Fatal("duplicate action while waiting for receipt", err)
-				}
-			}
-			checkBlocked()
-			if _, err := s.db.Exec(ctx, "UPDATE connector_writes SET changed_at=now()-interval '2 minutes' WHERE request_id=$1", card.ID); err != nil {
-				t.Fatal(err)
-			}
-			if err := s.expireConnectors(ctx); err != nil {
-				t.Fatal(err)
-			}
-			if f.snapshot().Requests[0].Delivery != "unknown" || poll(account) != nil {
-				t.Fatal("lost receipt re-executed")
-			}
-			checkBlocked()
-			continue
-		}
-		for range 2 {
-			if _, err := sidecar.Exchange(ctx, connector.Call{Account: account, Receipt: &connector.Receipt{ID: w.ID, Outcome: "completed"}}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if f.snapshot().Requests[0].Delivery != "completed" || poll(account) != nil {
-			t.Fatal("receipt not final")
-		}
+	wrong := account
+	wrong.User = "workspace:someone-else"
+	if _, err := sidecar.Exchange(ctx, connector.Call{Account: wrong, Heartbeat: true}); err == nil {
+		t.Fatal("a different user took over the account")
 	}
+	poll(account)
 	if err := s.expireConnectors(ctx); err != nil {
 		t.Fatal(err)
-	}
-	for _, r := range f.snapshot().Requests {
-		if r.Delivery == "unknown" {
-			w := f.do(WorkChange{Action: "checked_write", Target: r.ID}, nil)
-			for _, v := range w.Requests {
-				if v.ID == r.ID && (!v.Checked || v.Delivery != "unknown") {
-					t.Fatal("receipt rewritten")
-				}
-			}
-			if poll(account) != nil {
-				t.Fatal("review replayed the write")
-			}
-		}
 	}
 	checkBrief(t, f, account)
 	checkWakeBatch(t, f, client)
@@ -246,14 +114,11 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	sidecar = connect("connector_homeassistant")
 	account = connector.Account{ID: "homeassistant", User: "https://home.example.org / owner"}
 	account.Resources = []connector.Resource{{ID: "light.desk", State: "off", Version: "1712345678.1"}}
-	account.Operations = nil
 	// Cross the NATS default single-message size and the workspace prompt budget.
 	for i := range 8000 {
 		account.Resources = append(account.Resources, connector.Resource{ID: "sensor.room_" + strconv.Itoa(i), State: strings.Repeat("a", 96), Version: "100"})
 	}
-	if poll(account) != nil {
-		t.Fatal("unexpected action during discovery")
-	}
+	poll(account)
 	discovered := f.send("", "Which sensor comes last?")
 	page, err := discovered.connectors[0].Search(turn.SnapshotQuery{Query: "room 7999"})
 	if err != nil || page.Total != 1 || page.Entities[0].ID != "sensor.room_7999" {
@@ -266,9 +131,7 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	}
 	f.complete(discovered, "The last sensor is room 7999.")
 	account.Resources = account.Resources[:1]
-	if poll(account) != nil {
-		t.Fatal("unexpected resource write")
-	}
+	poll(account)
 	watchJob := f.send("", "Watch the desk light")
 	watchJob.proposals = []agenttools.Proposal{{Tool: "create_watch", Title: "Desk light on", Conditions: []string{"light.desk = on"}}}
 	f.complete(watchJob, "Watch created.")
@@ -291,26 +154,11 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	f.do(WorkChange{Action: "delete_watch", Target: w.ID, Rev: w.Rev + 1}, nil)
 	account.Resources[0].State = "off"
 	poll(account)
-	// The worker has no path to a device action. Only the gateway can run one,
-	// after its own approval.
-	j := f.send("", "Set the desk light to half brightness")
+	j := f.send("", "Is the desk light on?")
 	if len(j.connectors) != 2 || j.connectors[0].ID != "homeassistant" || len(j.connectors[0].Resources) != 1 || j.connectors[0].Resources[0].Version != "1712345678.1" {
 		t.Fatal("missing observed resource", j.connectors)
 	}
-	j.proposals = []agenttools.Proposal{{Tool: "connector_write", Integration: "homeassistant", Operation: "update_light", Destination: "light.desk", Detail: "50%"}}
-	if err := s.finish(ctx, j, "Review the light change."); !errors.Is(err, ErrWorkInvalid) {
-		t.Fatal("staged a device action outside the gateway", err)
-	}
-	j.proposals = nil
-	f.complete(j, "I can’t do that here.")
-	account.Operations = []string{"update_light"}
-	if _, err := sidecar.Exchange(ctx, connector.Call{Account: account}); err == nil {
-		t.Fatal("accepted a device write operation")
-	}
-	account.Operations = nil
-	if poll(account) != nil {
-		t.Fatal("unexpected control")
-	}
+	f.complete(j, "It is off.")
 	if _, err := s.Activity(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -362,14 +210,6 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 			if err := s.deliverOne(ctx, func(_ context.Context, a push.Alert) push.Outcome { sent = append(sent, a.Kind); return push.Sent }); err != nil {
 				t.Fatal(err)
 			}
-		}
-	}
-	for i := range 2 {
-		j = f.send("", "Prepare a change for review")
-		j.proposals = []agenttools.Proposal{{Tool: "connector_write", Operation: "create_message", Integration: "demo", Destination: "room:42", Detail: "Draft"}}
-		f.complete(j, "Review in chat.")
-		if i == 0 {
-			f.do(WorkChange{Action: "decline", Target: f.snapshot().Requests[0].ID}, nil)
 		}
 	}
 	// Two reminders share a single brief and keep their original links.
@@ -445,10 +285,10 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 		firstBrief = id
 		day = NewStore(s.db, SchedulePolicy{zone: time.UTC}, nil)
 	}
-	var released, approvals int
-	if err := s.db.QueryRow(ctx, `SELECT count(*) FILTER(WHERE kind='reminder'),count(*) FILTER(WHERE kind='approval')
-		FROM notice_decisions WHERE outcome='deferred' AND released_at IS NOT NULL AND message_id=$1`, firstBrief).Scan(&released, &approvals); err != nil || released != 2 || approvals != 1 {
-		t.Fatal("wrong reminders or approvals in brief", released, approvals, err)
+	var released int
+	if err := s.db.QueryRow(ctx, `SELECT count(*) FILTER(WHERE kind='reminder')
+		FROM notice_decisions WHERE outcome='deferred' AND released_at IS NOT NULL AND message_id=$1`, firstBrief).Scan(&released); err != nil || released != 2 {
+		t.Fatal("wrong reminders in brief", released, err)
 	}
 	if err := day.deliverOne(ctx, func(_ context.Context, a push.Alert) push.Outcome { sent = append(sent, a.Kind); return push.Sent }); err != nil {
 		t.Fatal(err)
@@ -479,11 +319,10 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	if !found {
 		t.Fatal("missing planning link", links)
 	}
-	if !strings.Contains(last, "One action needs") || len(rows[len(rows)-1].ScheduleLinks) != 2 || len(sent) != 2 || sent[1] != "brief" || !strings.Contains(last, "Desk lamp on.") || !strings.Contains(last, "Sensor online.") || strings.Contains(last, "Alarm active.") {
+	if len(rows[len(rows)-1].ScheduleLinks) != 2 || len(sent) != 2 || sent[1] != "brief" || !strings.Contains(last, "Desk lamp on.") || !strings.Contains(last, "Sensor online.") || strings.Contains(last, "Alarm active.") {
 		t.Fatal("morning brief", last, sent)
 	}
 
-	f.do(WorkChange{Action: "decline", Target: f.snapshot().Requests[0].ID}, nil)
 	doc := f.send("", "Please make a packing list")
 	doc.proposals = []agenttools.Proposal{{Tool: "save_document", Title: "Packing list", Detail: "# Essentials\n\n- Passport"}}
 	f.complete(doc, "Saved.")
@@ -580,9 +419,8 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	s.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	exchange := func(a connector.Account, e *connector.Event) {
 		t.Helper()
-		result, err := s.Exchange(ctx, connector.Call{Account: a, Event: e})
-		if err != nil || result.Write != nil {
-			t.Fatal("unexpected exchange", result, err)
+		if _, err := s.Exchange(ctx, connector.Call{Account: a, Event: e}); err != nil {
+			t.Fatal(err)
 		}
 	}
 	publish := func(a connector.Account, at time.Time, priority bool) {
@@ -726,7 +564,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 		t.Fatal("failed to reset learned history")
 	}
 	classify(j)
-	linear := connector.Account{ID: "linear", User: "me", Operations: []string{"create_comment"}, Resources: []connector.Resource{{ID: "APP-5", State: "started In progress · Rename", Version: "issue1", Writable: true}}}
+	linear := connector.Account{ID: "linear", User: "me", Resources: []connector.Resource{{ID: "APP-5", State: "started In progress · Rename", Version: "issue1", Writable: true}}}
 	exchange(linear, nil)
 	github := connector.Account{ID: "github", User: "me/repo", Resources: []connector.Resource{{ID: "me/repo#7", State: "pull request merged · APP-5 Rename", Version: "pr1"}}}
 	publish(github, now, false)
@@ -737,28 +575,14 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	classify(j)
 	var offer bool
 	for _, n := range f.snapshot().Notifications {
-		if n.ID == j.id && n.CanDraft && n.Related == "APP-5" && strings.Contains(n.Evidence, "Rename") {
+		if n.ID == j.id && n.Related == "APP-5" && strings.Contains(n.Evidence, "Rename") {
 			offer = true
 		}
 	}
 	if !offer {
-		t.Fatal("missing comment offer")
+		t.Fatal("missing linked issue")
 	}
-	action := WorkChange{Action: "draft_comment", Target: j.id}
-	linear.Resources[0].Version = "issue2"
-	exchange(linear, nil)
-	f.do(action, ErrWorkChanged)
-	linear.Resources[0].Version = "issue1"
-	exchange(linear, nil)
-	w := f.do(action, nil)
-	f.do(action, ErrWorkChanged)
-	exchange(linear, nil)
-	if len(w.Requests) == 0 || !strings.Contains(w.Requests[0].Proposal.Detail, "was merged") || w.Requests[0].Proposal.Destination != "APP-5" || w.Requests[0].State != "pending" {
-		t.Fatal("missing review")
-	}
-	f.do(WorkChange{Action: "decline", Target: w.Requests[0].ID}, nil)
-	exchange(linear, nil)
-	google := connector.Account{ID: "google", User: "me@example.org", Operations: []string{"create_email"}, Resources: []connector.Resource{
+	google := connector.Account{ID: "google", User: "me@example.org", Resources: []connector.Resource{
 		{ID: "mail:one", Version: "v1", State: "studio@example.org · Confirmed for Wednesday"}, {ID: "calendar:one", Version: "v2", State: "Studio Thursday"},
 	}}
 	publish(google, now, false)
@@ -769,21 +593,15 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Final: `{"decision":"notify","summary":"The dates disagree.","why":"The studio confirmed Wednesday, your calendar says Thursday.","reply":"Is Thursday available?"}`}, nil
 	}, nil)
-	exchange(google, nil) // cannot claim pending email
-	w = f.snapshot()
-	if len(w.Requests) == 0 || w.Requests[0].Proposal.Destination != "studio@example.org" || w.Requests[0].Proposal.Detail != "Is Thursday available?" || w.Requests[0].Delivery != "pending" {
-		t.Fatal("missing pending email", w.Requests)
+	rows := f.history(f.chat)
+	if last := rows[len(rows)-1].Body; !strings.Contains(last, "Suggested reply\nIs Thursday available?") {
+		t.Fatal("missing suggested reply", last)
 	}
-	google.Resources[1].Version = "changed"
-	exchange(google, nil)
-	f.do(WorkChange{Action: "confirm_write", Target: w.Requests[0].ID, Digest: w.Requests[0].Digest}, ErrWorkChanged)
-	f.do(WorkChange{Action: "decline", Target: w.Requests[0].ID}, ErrWorkChanged)
-	exchange(google, nil)
 	f.do(WorkChange{Action: "notification_feedback", Target: j.id, Status: "helpful"}, nil)
 	google.Resources[0].ID = "mail:two"
 	publish(google, now.Add(time.Second), false)
 	j = f.run(t, now, true)
-	if len(j.events) != 1 || j.events[0].Preference != "helpful" || j.events[0].Signals.Declined != 0 || j.events[0].Signals.Occurrences != 2 {
+	if len(j.events) != 1 || j.events[0].Preference != "helpful" || j.events[0].Signals.Occurrences != 2 {
 		t.Fatal("sender feedback", j.events)
 	}
 	classify(j)
@@ -916,7 +734,7 @@ func checkDurableEvents(t *testing.T, ctx context.Context, s *Store, worker, sid
 	}
 	retry := make(chan struct{}, 2)
 	stop = start(func(ctx context.Context, account connector.Account, e connector.Event, at time.Time) error {
-		if len(account.Resources) != 0 || len(account.Operations) != 0 {
+		if len(account.Resources) != 0 {
 			return ErrWorkInvalid
 		}
 		if err := s.Ingest(ctx, account, e, at); err != nil {
@@ -979,13 +797,13 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 	defer func() { s.Approvals = prev }()
 	now := s.schedule.now()
 	first, second := NewApprovalID(), NewApprovalID()
-	items := []ToolApproval{
-		{ID: first, Topic: chatID, State: "pending", Expires: now.Add(10 * time.Minute)},
-		{ID: second, Topic: chatID, State: "pending", Expires: now.Add(10 * time.Minute)},
-		{ID: newID(), Topic: chatID, State: "pending", Expires: now.Add(-time.Second)},
-		{ID: newID(), Topic: chatID, State: "denied", Expires: now.Add(time.Minute)},
+	open := func(id string) Prompt {
+		return Prompt{ID: id, Kind: "approval", Topic: chatID, State: "pending", Expires: now.Add(10 * time.Minute)}
 	}
-	s.Approvals = func(context.Context) []ToolApproval { return items }
+	late, settled := open(newID()), open(newID())
+	late.Expires, settled.State = now.Add(-time.Second), "declined"
+	gate := &approvals{items: map[string]Prompt{first: open(first), second: open(second), late.ID: late, settled.ID: settled}}
+	s.Approvals = gate
 	seen := map[string]int{}
 	pending := approvalDelivery{}
 	for range 4 {
@@ -993,7 +811,7 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 			if a.ChatID != chatID || a.TopicID != chatID || a.Kind != "tool" {
 				t.Fatal("missing approval route")
 			}
-			seen[a.ReviewID]++
+			seen[a.PromptID]++
 			return push.Sent
 		})
 		if err != nil {
@@ -1008,8 +826,10 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 	if err := s.db.QueryRow(ctx, `SELECT message_id::text FROM chat_entries WHERE state='completed' LIMIT 1`).Scan(&origin); err != nil {
 		t.Fatal(err)
 	}
-	for i := range 2 {
-		items[i].Origin = origin
+	for _, id := range []string{first, second} {
+		p := gate.items[id]
+		p.Group = origin
+		gate.items[id] = p
 	}
 	sent := 0
 	for range 2 {
@@ -1021,7 +841,7 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 	if sent != 1 {
 		t.Fatal("group alerts", sent)
 	}
-	items = nil
+	gate.items = nil
 	if err := pending.sendOne(ctx, s, nil); err != nil || len(pending) != 0 {
 		t.Fatal("did not clear completed review", err)
 	}

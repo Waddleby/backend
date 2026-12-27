@@ -87,18 +87,16 @@ func (r Resource) Valid() bool {
 }
 
 // Account identifies the delegated principal, including the tenant.
-// Operations are a closed set of writes, with no raw API/URL passthrough.
 type Account struct {
-	Context    AccountContext `json:"context,omitzero"`
-	Label      string         `json:"label,omitempty"`
-	Resources  []Resource     `json:"resources,omitempty"`
-	ID         string         `json:"id"`
-	User       string         `json:"user"`
-	Operations []string       `json:"operations"`
+	Context   AccountContext `json:"context,omitzero"`
+	Label     string         `json:"label,omitempty"`
+	Resources []Resource     `json:"resources,omitempty"`
+	ID        string         `json:"id"`
+	User      string         `json:"user"`
 }
 
 func (a Account) Valid() bool {
-	if !a.Context.Valid() || a.Label != "" && !agenttools.Text(a.Label, 64) || !ValidName(a.ID) || !label(a.User) || len(a.Operations) > 16 {
+	if !a.Context.Valid() || a.Label != "" && !agenttools.Text(a.Label, 64) || !ValidName(a.ID) || !label(a.User) {
 		return false
 	}
 	seen := make(map[string]bool)
@@ -107,11 +105,6 @@ func (a Account) Valid() bool {
 			return false
 		}
 		seen[r.ID] = true
-	}
-	for i, op := range a.Operations {
-		if !Supports(a.ID, op) || (!strings.HasPrefix(op, "create_") && !strings.HasPrefix(op, "update_") && !strings.HasPrefix(op, "delete_")) || !ValidName(op) || slices.Contains(a.Operations[:i], op) {
-			return false
-		}
 	}
 	return true
 }
@@ -338,9 +331,6 @@ func (e Event) Valid() bool {
 }
 
 type Write struct {
-	// Local follow-through is bound to the preview but never part of a provider payload.
-	Goal        string    `json:"goal,omitempty"`
-	FollowUp    string    `json:"followUp,omitempty"`
 	Digest      string    `json:"digest"`
 	Binding     Binding   `json:"binding"`
 	Version     string    `json:"version,omitempty"`
@@ -352,9 +342,6 @@ type Write struct {
 	Deadline    time.Time `json:"deadline"`
 }
 type Receipt struct {
-	// Opaque identifiers for a reply check. Only returned on confirmed mail delivery.
-	Sent     string `json:"sent,omitempty"`
-	Thread   string `json:"thread,omitempty"`
 	Reason   string `json:"reason,omitempty"`
 	Observed string `json:"observed,omitempty"`
 	ID       string `json:"id"`
@@ -389,14 +376,11 @@ type Call struct {
 	Gap       string    `json:"gap,omitempty"`
 	Account   Account   `json:"account"`
 	Event     *Event    `json:"event,omitempty"`
-	Receipt   *Receipt  `json:"receipt,omitempty"`
 }
 type Result struct {
 	Watched    map[string][]string `json:"watched,omitzero"`
-	Refresh    bool                `json:"refresh,omitempty"`
 	Checkpoint *Checkpoint         `json:"checkpoint,omitempty"`
 	OK         bool                `json:"ok"`
-	Write      *Write              `json:"write,omitempty"`
 }
 
 var ErrRetired = errors.New("retired connector account")
@@ -417,42 +401,4 @@ func (c Client) Publish(ctx context.Context, event Event) error {
 		return errors.New("connector event not acknowledged")
 	}
 	return err
-}
-
-// Run joins delivery and receipt reporting. Retry only receipts after a
-// transport loss. The one-shot claim is deliberately never re-executed.
-func (c Client) Run(ctx context.Context, execute func(context.Context, Write) Receipt) error {
-	if !c.Account.Valid() || c.Exchange == nil || len(c.Account.Operations) > 0 && execute == nil {
-		return errors.New("invalid connector client")
-	}
-	var receipt *Receipt
-	for ctx.Err() == nil {
-		result, err := c.Exchange(ctx, Call{Account: c.Account, Receipt: receipt})
-		if err == nil && result.OK {
-			receipt = nil
-			if w := result.Write; w != nil {
-				if !slices.Contains(c.Account.Operations, w.Operation) || w.ID == "" {
-					return errors.New("unexpected connector operation")
-				}
-				result := Receipt{Outcome: "failed"}
-				if w.Authorized(c.Account.ID, c.Account.User, time.Now()) && ctx.Err() == nil {
-					work, stop := context.WithDeadline(ctx, w.Deadline)
-					result = execute(work, *w)
-					stop()
-					if result.Outcome != "completed" && result.Outcome != "failed" {
-						result.Outcome = "unknown"
-					}
-				}
-				result.ID = w.ID
-				receipt = &result
-				continue
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(2 * time.Second):
-		}
-	}
-	return nil
 }

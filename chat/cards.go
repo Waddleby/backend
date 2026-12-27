@@ -1,48 +1,39 @@
 package chat
 
 import (
-	"encoding/json/v2"
 	"fmt"
-	"slices"
 	"strings"
 
-	"waddleby.local/waddleby/agenttools"
-	"waddleby.local/waddleby/connector/daily"
+	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
-// keepCard holds back the card a forecast, route, place or connection came
-// with. The model gets its name to show it, so the numbers and places on it
-// stay the provider's.
-func (j *Job) keepCard(account, result string) string {
-	if agenttools.CodingAccount(account) {
-		return j.keepThreads(result)
-	}
-	if kind, _, ok := strings.Cut(account, "_"); !ok || !slices.Contains([]string{"weather", "maps", "sbb"}, kind) {
-		return result
-	}
-	var r daily.Result
-	if json.Unmarshal([]byte(result), &r) != nil || r.Card == nil {
-		return result
-	}
-	r.View = j.holdCard(r.Card)
-	r.Card = nil
-	data, err := json.Marshal(r)
-	if err != nil {
-		return result
-	}
-	return string(data)
-}
+const maxCards = 12
 
-// holdCard returns the name the model can show the card by, or nothing if this
-// turn cannot show one.
-func (j *Job) holdCard(card *agenttools.Panel) string {
-	if !j.interactive || j.scheduled || j.event || j.callback != "" || j.side != "" || len(j.cards) >= 4 {
+// holdViews keeps the widgets of a read and returns the line that names them.
+// The model shows one by its name, so what is on it stays the provider's. No
+// text from a provider is in that line.
+func (j *Job) holdViews(views []turn.View) string {
+	if !j.interactive || j.scheduled || j.event || j.callback != "" || j.side != "" {
 		return ""
 	}
-	if j.cards == nil {
-		j.cards = map[string]*agenttools.Panel{}
+	var names []string
+	for _, v := range views {
+		if len(j.cards) >= maxCards || v.Widget == nil {
+			break
+		}
+		if j.cards == nil {
+			j.cards = map[string]*widget.Widget{}
+		}
+		name := fmt.Sprintf("card-%d", len(j.cards)+1)
+		j.cards[name] = v.Widget
+		if v.Ref != "" {
+			name += " for " + v.Ref
+		}
+		names = append(names, name)
 	}
-	view := fmt.Sprintf("card-%d", len(j.cards)+1)
-	j.cards[view] = card
-	return view
+	if len(names) == 0 {
+		return ""
+	}
+	return "\nView: " + strings.Join(names, ", ")
 }

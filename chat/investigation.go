@@ -58,7 +58,7 @@ func (j *Job) complexInvestigation() bool {
 func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job, floor int64, history bool) (*investigation, error) {
 	// Limit home context to the household count and recent admitted sensor
 	// or control edges. Interactive access to the full inventory stays separate.
-	rows, err := tx.Query(ctx, `SELECT a.id,a.account,a.operations,
+	rows, err := tx.Query(ctx, `SELECT a.id,a.account,
 		jsonb_agg(r.observation ORDER BY r.resource)
         FROM connector_accounts a JOIN investigation_resources r ON r.source=a.id
         WHERE r.fresh AND r.enabled AND (a.id<>'homeassistant' OR r.resource='zone.home' OR (
@@ -71,7 +71,7 @@ func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job, floor int64, histo
 	}
 	accounts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (connector.Account, error) {
 		var a connector.Account
-		err := row.Scan(&a.ID, &a.User, &a.Operations, &a.Resources)
+		err := row.Scan(&a.ID, &a.User, &a.Resources)
 		return a, err
 	})
 	if err != nil {

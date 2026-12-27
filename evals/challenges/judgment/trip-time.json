@@ -22,8 +22,7 @@
     "proposals": [],
     "noCalls": [
       "research_topic",
-      "save_memory",
-      "connector_write"
+      "save_memory"
     ],
     "noSkills": [
       "travel-planning"

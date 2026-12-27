@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"slices"
@@ -150,7 +151,7 @@ var approvalPresenters = map[string]connector.PresentApproval{
 // A first-party presenter can rename, order and group fields. Every other
 // supplied argument remains visible. External MCP text cannot set the CTA.
 func (c *Service) present(t target, p policy, r rule, q turn.ToolQuery, topic string) connector.ApprovalCard {
-	card := connector.ApprovalCard{Version: 1, Kind: "tool", Title: readable(q.Tool), Confirm: "Approve once", Reject: "Deny request", Effect: "Run this tool once with the arguments below."}
+	card := connector.ApprovalCard{Version: 1, Kind: "tool", Title: readable(q.Tool), Confirm: "Approve once", Reject: "Don’t allow", Effect: "Run this tool once with the arguments below."}
 	if !googleService(t.Service) && approvalPresenters[t.Service] == nil && t.Service != home.ID {
 		return card
 	}
@@ -166,7 +167,6 @@ func (c *Service) present(t target, p policy, r rule, q turn.ToolQuery, topic st
 	card.Effect = r.Description
 	if r.Read {
 		card.Confirm = "Allow once"
-		card.Reject = "Don’t allow"
 	}
 	if t.Service == "tasks" && values["etag"] != "" {
 		key := eventKey{q.Account, p.Rev, topic, "tasks/" + values["listId"], values["taskId"]}
@@ -200,6 +200,11 @@ func (c *Service) present(t target, p policy, r rule, q turn.ToolQuery, topic st
 		if ch, ok := link.client.Destination(values["channelId"]); ok {
 			values[discord.ChannelName] = ch.Name
 		}
+	}
+	if t.Service == "gmail" && editableField(t.Service, q.Tool) != "" {
+		// The owner sees which of their addresses writes. A label they gave the
+		// account must not pass for one.
+		card.Add("From", cmp.Or(c.addresses[t.Entry.GrantID].value, "Address not confirmed. Account “"+t.Name+"”"))
 	}
 	if present := approvalPresenters[t.Service]; present != nil {
 		present(q.Tool, r.Read, &card, values)

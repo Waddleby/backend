@@ -1,21 +1,26 @@
 [
-  {"name":"coding thread card","schema":"responses.Panel","valid":true,"value":{"kind":"thread","title":"Speed up booking search","rows":[{"label":"T3 Code","detail":"Has a question for you"}],"thread":{"account":"t3code_0123456789abcdef","environment":"studio","id":"mcp:1","title":"Speed up booking search","project":"north-app","state":"question","model":"claude-opus-5-6","since":"2031-05-03T10:00:00Z","pullRequest":{"number":214,"state":"open","url":"https://github.com/north/north-app/pull/214"}}}},
-  {"name":"thread card without a thread","schema":"responses.Panel","valid":false,"value":{"kind":"thread","title":"Speed up booking search","rows":[{"label":"T3 Code","detail":"Working"}]}},
-  {"name":"coding question","schema":"responses.Presentation","valid":true,"value":{"kind":"coding_question","version":1,"thread":{"account":"t3code_0123456789abcdef","environment":"studio","id":"mcp:1","title":"Speed up booking search","project":"north-app","state":"question","model":"claude-opus-5-6","since":"2031-05-03T10:00:00Z","pullRequest":{"number":214,"state":"open","url":"https://github.com/north/north-app/pull/214"}},"questions":[{"prompt":"Which build should the two test runs use?","options":[{"label":"Atlas","detail":"The current release branch."},{"label":"Birch"}]}]}},
-  {"name":"coding approval","schema":"responses.Presentation","valid":true,"value":{"kind":"coding_question","version":1,"outcome":"resolved"}},
+  {"name":"agenda","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"list","style":"agenda","items":[{"title":"Site visit","detail":"Pier 1","start":"2031-05-03T14:00:00+02:00","end":"2031-05-03T15:30:00+02:00","badge":{"text":"Overlaps","tone":"warning"},"link":{"kind":"web","url":"https://calendar.google.com/a","own":true}},{"title":"Holiday","date":"2031-05-03","endDate":"2031-05-04"}],"omitted":3}],"zone":"Europe/Zurich","source":{"name":"Google Calendar","account":"Studio","checkedAt":"2031-05-03T10:39:00+02:00"},"text":["14:00 to 15:30 Site visit"]}},
+  {"name":"widget with a command","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"command":"delete"}},
+  {"name":"widget without a summary","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","blocks":[]}},
+  {"name":"widget with an insecure link","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"links":[{"kind":"web","label":"Open","url":"http://calendar.example/"}]}},
+  {"name":"coding thread","schema":"responses.Widget","valid":true,"value":{"key":"t3code_0123456789abcdef/mcp:1","symbol":"terminal","title":"Speed up booking search","summary":"Speed up booking search: Working","blocks":[{"type":"text","text":"Added an index."}],"detail":"north-app · Claude Opus 5.6","status":{"text":"Working","tone":"info","since":"2031-05-03T10:00:00Z"},"links":[{"kind":"t3code","label":"Open","environment":"studio","thread":"mcp:1"},{"kind":"web","label":"PR #214 · Open","url":"https://github.com/a/214","own":true}]}},
+  {"name":"thread link without an address","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"links":[{"kind":"t3code","label":"Open"}]}},
+  {"name":"route","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"route","title":"Home to Lake Hotel","summary":"2 events","blocks":[{"type":"map","route":{"mode":"walking","provider":"apple","meters":1640,"seconds":1240,"from":{"name":"Home","latitude":47.05,"longitude":8.3},"to":{"name":"Lake Hotel","latitude":47.056,"longitude":8.318},"path":[[47.05,8.3],[47.056,8.318]]}}],"lead":{"kind":"duration","seconds":1240},"links":[{"kind":"maps","label":"Open in Maps","from":{"name":"Home","latitude":47.05,"longitude":8.3},"to":{"name":"Lake Hotel","latitude":47.056,"longitude":8.318},"mode":"walking"}]}},
+  {"name":"map without places","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"map"}]}},
+  {"name":"place outside the world","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"map","places":[{"name":"Nowhere","latitude":91,"longitude":0}]}]}},
+  {"name":"budget","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"chart","title":"Trip","summary":"2 events","blocks":[{"type":"chart","style":"bars","bars":[{"label":"Lunch","detail":"For six","value":{"kind":"money","amount":"0.1","currency":"CHF"}},{"label":"Ferry","value":{"kind":"money","amount":"0.2","currency":"CHF"}}]}],"lead":{"kind":"money","amount":"0.3","currency":"CHF"}}},
+  {"name":"money with a comma","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"lead":{"kind":"money","amount":"12,50","currency":"CHF"}}},
+  {"name":"value of a newer server","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[],"lead":{"kind":"rating","number":4}}},
+  {"name":"readings with a gap","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"thermometer","title":"Today","summary":"2 events","blocks":[{"type":"chart","style":"line","unit":"°C","digits":1,"points":[{"at":"2031-05-03T08:00:00+02:00","value":20.5,"low":20,"high":21},{"at":"2031-05-03T09:00:00+02:00"},{"at":"2031-05-03T10:00:00+02:00","value":21.4}]}],"zone":"Europe/Zurich"}},
+  {"name":"open and closed","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"door","title":"Today","summary":"2 events","blocks":[{"type":"chart","style":"spans","from":"2031-05-03T06:00:00+02:00","to":"2031-05-03T10:00:00+02:00","rest":"Closed","spans":[{"from":"2031-05-03T07:10:00+02:00","to":"2031-05-03T07:35:00+02:00","label":"Open","tone":"warning"}]}],"zone":"Europe/Zurich"}},
+  {"name":"forecast","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"weather","title":"Weather in Lucerne","summary":"2 events","blocks":[{"type":"forecast","place":"Lucerne","latitude":47.05,"longitude":8.31,"zone":"Europe/Zurich","provider":"apple","now":{"at":"2031-05-03T10:30:00+02:00","celsius":7.6,"sky":"cloudy","rainPercent":20,"windKmh":18},"days":[{"date":"2031-05-03","low":4,"high":12,"sky":"rain","rainPercent":80}]}]}},
+  {"name":"trips","schema":"responses.Widget","valid":true,"value":{"key":"calendar_0123456789abcdef/today","symbol":"train","title":"Lucerne to Bern","summary":"2 events","blocks":[{"type":"trips","from":"Lucerne","to":"Bern","zone":"Europe/Zurich","provider":"transport.opendata.ch","trips":[{"departure":"2031-05-03T14:00:00+02:00","arrival":"2031-05-03T15:00:00+02:00","line":"IC 61","platform":"7","transfers":0,"delayMinutes":4}]}]}},
+  {"name":"trips without a train","schema":"responses.Widget","valid":false,"value":{"key":"calendar_0123456789abcdef/today","symbol":"calendar","title":"Today","summary":"2 events","blocks":[{"type":"trips","from":"A","to":"B","zone":"UTC","provider":"x","trips":[]}]}},
+  {"name":"saved images","schema":"responses.Widget","valid":true,"value":{"key":"pictures:New lamp","symbol":"image","title":"Images from New lamp","summary":"1 image from New lamp","blocks":[{"type":"pictures","items":[{"file":{"id":"f1","topicId":"t1","name":"lamp.jpg","kind":"image","size":20480,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","rev":1,"thumbnailSize":9000},"caption":"Sent 12 March 2030, 08:00"}]}]}},
+  {"name":"pictures without a picture","schema":"responses.Widget","valid":false,"value":{"key":"pictures:New lamp","symbol":"image","title":"Images from New lamp","summary":"1 image from New lamp","blocks":[{"type":"pictures","items":[]}]}},
   {"name":"list coding projects","schema":"requests.CodingEdit","valid":true,"value":{"action":"list","id":"t3code_0123456789abcdef"}},
   {"name":"share coding projects","schema":"requests.CodingEdit","valid":true,"value":{"action":"save","id":"t3code_0123456789abcdef","rev":"","projects":["mcp:p1"]}},
   {"name":"coding projects need a revision","schema":"requests.CodingEdit","valid":false,"value":{"action":"save","id":"t3code_0123456789abcdef","projects":[]}},
-  {"name":"weather card","schema":"responses.Panel","valid":true,"value":{"kind":"weather","title":"Weather in Lucerne","rows":[{"label":"2031-05-03","detail":"4–12 °C, rain 80%"}],"weather":{"place":"Lucerne","latitude":47.05,"longitude":8.31,"zone":"Europe/Zurich","provider":"apple","now":{"at":"2031-05-03T10:30:00+02:00","celsius":7.6,"sky":"cloudy","rainPercent":20,"windKmh":18},"days":[{"date":"2031-05-03","low":4,"high":12,"sky":"rain","rainPercent":80}],"alerts":[{"title":"Strong wind","link":"https://weatherkit.apple.com/alertDetails/example"}]}}},
-  {"name":"journeys card","schema":"responses.Panel","valid":true,"value":{"kind":"journeys","title":"Lucerne to Bern","rows":[{"label":"14:00","detail":"arrives 15:00, IC 61"}],"journeys":{"from":"Lucerne","to":"Bern","zone":"Europe/Zurich","provider":"transport.opendata.ch","trips":[{"departure":"2031-05-03T14:00:00+02:00","arrival":"2031-05-03T15:00:00+02:00","line":"IC 61","platform":"7","transfers":0,"delayMinutes":4}]}}},
-  {"name":"offers with unknown delivery","schema":"responses.Panel","valid":true,"value":{"kind":"results","title":"55-inch television","rows":[{"label":"Shop","detail":"CHF 649"}],"results":{"style":"offers","checked":"2031-05-03T09:00:00Z","picture":{"id":"f1","topicId":"t1","name":"tv.jpg","kind":"image","size":20480,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","rev":1,"thumbnailSize":9000},"items":[{"name":"Shop","link":"https://shop.example/tv","currency":"CHF","price":"649"}]}}},
-  {"name":"result that is not a secure link","schema":"responses.Panel","valid":false,"value":{"kind":"results","title":"55-inch television","rows":[{"label":"Shop","detail":"CHF 649"}],"results":{"style":"offers","checked":"2031-05-03T09:00:00Z","items":[{"name":"Shop","link":"http://shop.example/tv"}]}}},
-  {"name":"pictures card","schema":"responses.Panel","valid":true,"value":{"kind":"pictures","title":"Fiat 500","rows":[{"label":"Fiat 500"}],"pictures":{"items":[{"file":{"id":"f1","topicId":"t1","name":"tv.jpg","kind":"image","size":20480,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","rev":1,"thumbnailSize":9000},"caption":"Fiat 500","link":"https://cars.example/500"}]}}},
-  {"name":"saved images card","schema":"responses.Panel","valid":true,"value":{"kind":"pictures","title":"Images from New lamp","rows":[{"label":"Image 1","detail":"12 March 2030, 08:00"}],"pictures":{"items":[{"file":{"id":"f1","topicId":"t1","name":"lamp.jpg","kind":"image","size":20480,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","rev":1,"thumbnailSize":9000},"caption":"Sent 12 March 2030, 08:00"}]}}},
-  {"name":"pictures card without pictures","schema":"responses.Panel","valid":false,"value":{"kind":"pictures","title":"Fiat 500","rows":[{"label":"Fiat 500"}],"pictures":{"items":[]}}},
-  {"name":"browser card","schema":"responses.Panel","valid":true,"value":{"kind":"browser","title":"Reserve a table","rows":[{"label":"Choosing a time"}],"browser":{"id":"11111111-1111-4111-8111-111111111111","state":"working","step":"Choosing a time","link":"https://lago.example/reserve","updated":"2031-05-03T09:00:00Z"}}},
-  {"name":"weather card without a forecast","schema":"responses.Panel","valid":false,"value":{"kind":"weather","title":"Weather in Lucerne","rows":[{"label":"2031-05-03","detail":"4–12 °C"}]}},
-  {"name":"route card","schema":"responses.Panel","valid":true,"value":{"kind":"route","title":"Route to Lake Hotel","rows":[{"label":"Home to Lake Hotel","detail":"1.6 km"}],"route":{"mode":"walking","provider":"apple","meters":1640,"seconds":1240,"from":{"name":"Home","latitude":47.05,"longitude":8.3},"to":{"name":"Lake Hotel","latitude":47.056,"longitude":8.318},"path":[[47.05,8.3],[47.056,8.318]]}}},
   {"name":"request travel profiles","schema":"requests.TravelRequest","valid":true,"value":{"action":"profiles"}},
   {"name":"watch requires a trip","schema":"requests.TravelRequest","valid":false,"value":{"action":"watch","account":"example","revision":"a"}},
   {"name":"ticket import needs revision","schema":"requests.TravelRequest","valid":false,"value":{"action":"import","account":"example","text":"Example"}},
@@ -26,16 +31,12 @@
   {"name":"do not accept an empty draft","schema":"requests.WorkChange","valid":false,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"workflow","status":"accept"}},
   {"name":"clarify one step","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"workflow","status":"revise","answer":"Use Wednesday, 13 May at 10:00 UTC."}},
   {"name":"no additional payload on resume","schema":"requests.WorkChange","valid":false,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"workflow","status":"resume","answer":"edit"}},
-  {"name":"pin approved source","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"app_option","status":"pin"}},
-  {"name":"isolated dry run","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"preview_program","answer":"```waddleby\\n{}\\nreturn {html:\"OK\"}\\n```"}},
-  {"name":"no preview scheduling","schema":"requests.WorkChange","valid":false,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","commandId":"00330000-0000-4000-8000-000000000003","rev":1,"mode":"codex","action":"preview_program","answer":"source","status":"notify"}},
   {"name":"device availability busy","schema":"requests.PushRegistration","valid":true,"value":{"deviceId":"00330000-0000-4000-8000-000000000002","chatId":"00330000-0000-4000-8000-000000000001","token":"abababababababababababababababababababababababababababababababab","zone":"UTC","availability":"busy"}},
   {"name":"device availability active","schema":"requests.PushRegistration","valid":true,"value":{"deviceId":"00330000-0000-4000-8000-000000000002","chatId":"00330000-0000-4000-8000-000000000001","token":"abababababababababababababababababababababababababababababababab","zone":"UTC","availability":"active"}},
   {"name":"device availability idle","schema":"requests.PushRegistration","valid":true,"value":{"deviceId":"00330000-0000-4000-8000-000000000002","chatId":"00330000-0000-4000-8000-000000000001","token":"abababababababababababababababababababababababababababababababab","zone":"UTC","availability":"idle"}},
   {"name":"device availability private appointment","schema":"requests.PushRegistration","valid":false,"value":{"deviceId":"00330000-0000-4000-8000-000000000002","chatId":"00330000-0000-4000-8000-000000000001","token":"abababababababababababababababababababababababababababababababab","zone":"UTC","availability":"private appointment"}},
   {"name":"focus task reference","schema":"responses.DayPlan","value":{"day":"2027-06-01","zone":"UTC","ends":"2027-06-02T00:00:00Z","items":[],"focus":{"taskId":"00330000-0000-4000-8000-000000000002","title":"Proofs","reason":"Deadline today"}},"valid":true},
   {"name":"obligation has no task reference","schema":"responses.DayPlan","value":{"day":"2027-06-01","zone":"UTC","ends":"2027-06-02T00:00:00Z","items":[],"focus":{"title":"Return call","reason":"Your commitment"}},"valid":true},
-  {"name":"workflow read requires review","schema":"responses.ReviewResponse","value":{"id":"00330000-0000-4000-8000-000000000002","provider":"Google Calendar","label":"Workshop","service":"calendar","state":"pending","workflow":true,"expires":"2027-06-11T11:35:12Z","query":{"action":"call_mcp_tool","tool":"list_events","account":"calendar","arguments":"{}"},"card":{"version":1,"kind":"calendar","title":"Check calendar","effect":"List events","fields":[],"confirm":"Approve once","reject":"Skip"}},"valid":true},
   {"name":"workflow action metadata","schema":"responses.AppCatalog","valid":true,"value":{"settings":true,"items":[{"id":"example.docs","title":"Docs","service":"docs","label":"Studio","symbol":"doc.text","tools":2,"reads":1,"review":1,"poll":false,"actions":["read_document","create_document"],"writes":["create_document"],"revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}},
   {"name":"write metadata cannot contain arguments","schema":"responses.AppCatalog","valid":false,"value":{"settings":true,"items":[{"id":"example.docs","title":"Docs","service":"docs","label":"Studio","symbol":"doc.text","tools":2,"reads":1,"review":1,"poll":false,"actions":["read_document","create_document"],"writes":[{"tool":"create_document","arguments":"{}"}],"revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}},
   {"name":"remember contact preference","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"contact_note","answer":"Mornings work best."}},
@@ -52,13 +53,7 @@
   {"name":"no implicit search of private goal","schema":"requests.WorkChange","valid":false,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"manage_project","status":"research"}},
   {"name":"correct relationship","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"relationship_feedback","status":"correct","answer":"Jo owns the handover."}},
   {"name":"no correction with hide","schema":"requests.WorkChange","valid":false,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"relationship_feedback","status":"hide","answer":"remove"}},
-  {"name":"approved quarter-hour dashboard","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"run_program","status":"quarter_hour","digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
   {"name":"undo suggestion dismissal","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"suggestion_feedback","status":"undo"}},
-  {"name":"review choices","schema":"requests.ReviewAction","valid":true,"value":{"action":"decide","id":"10000000-0000-4000-8000-000000000001","decisions":[{"action":"approve","id":"10000000-0000-4000-8000-000000000001","text":"Thanks!"},{"action":"deny","id":"10000000-0000-4000-8000-000000000002"}]}},
-  {"name":"paired review","schema":"requests.ReviewAction","valid":true,"value":{"id":"10000000-0000-4000-8000-000000000001","action":"approve"}},
-  {"name":"cannot edit a review","schema":"requests.ReviewAction","valid":false,"value":{"id":"10000000-0000-4000-8000-000000000001","action":"approve","arguments":"{}"}},
-  {"name":"review changed","schema":"responses.ReviewResponse","valid":true,"value":{"state":"changed"}},
-  {"name":"approval not executable","schema":"responses.ApprovalCard","valid":false,"value":{"version":1,"kind":"tool","title":"Send","confirm":"Send","reject":"Cancel","fields":[],"effect":"Sends one message","script":"bad"}},
   {"name":"home device list","valid":true,"schema":"requests.HomeEdit","value":{"action":"list","id":"homeassistant_0123456789abcdef"}},
   {"name":"home device choice","valid":true,"schema":"requests.HomeEdit","value":{"action":"save","id":"homeassistant_0123456789abcdef","rev":"","devices":{"light.desk":"control","lock.front":"read"}}},
   {"name":"home choice without a revision","valid":false,"schema":"requests.HomeEdit","value":{"action":"save","id":"homeassistant_0123456789abcdef","devices":{}}},
@@ -81,8 +76,6 @@
   {"name":"partial meeting","valid":false,"schema":"requests.Send","value":{"commandId":"00110000-0000-4000-8000-000000000001","body":"Meeting notes · Planning","file":{"kind":"meeting","size":123456,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Meeting transcript.txt","clipped":true}}},
   {"name":"audio as meeting","valid":false,"schema":"requests.Send","value":{"commandId":"00110000-0000-4000-8000-000000000001","body":"Meeting notes · Planning","file":{"kind":"meeting","size":123456,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Audio.wav"}}},
   {"name":"oversize meeting","valid":false,"schema":"requests.Send","value":{"commandId":"00110000-0000-4000-8000-000000000001","body":"Meeting notes · Planning","file":{"kind":"meeting","size":196609,"digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Meeting transcript.txt"}}},
-  {"name": "approved recurring artifact", "schema": "requests.WorkChange", "value": {"action": "run_program", "commandId": "00330000-0000-4000-8000-000000000001", "chatId": "00330000-0000-4000-8000-000000000002", "target": "00330000-0000-4000-8000-000000000003", "mode": "codex", "rev": 1, "status": "hourly", "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "valid": true},
-  {"name": "missing access fingerprint", "schema": "requests.WorkChange", "value": {"action": "run_program", "commandId": "00330000-0000-4000-8000-000000000001", "chatId": "00330000-0000-4000-8000-000000000002", "target": "00330000-0000-4000-8000-000000000003", "mode": "codex", "rev": 1, "status": "hourly"}, "valid": false},
   {"name":"delegate local planning","valid":true,"schema":"requests.WorkChange","value":{"action":"manage_project","commandId":"00330000-0000-4000-8000-000000000001","chatId":"00330000-0000-4000-8000-000000000002","target":"00330000-0000-4000-8000-000000000003","mode":"codex","rev":3,"status":"start","title":"Plan the workshop"}},
   {"name":"link reports","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"matter_node","status":"link","answer":"00330000-0000-4000-8000-000000000004"}},
   {"name":"separate reports","schema":"requests.WorkChange","valid":true,"value":{"chatId":"00330000-0000-4000-8000-000000000001","target":"00330000-0000-4000-8000-000000000002","rev":1,"commandId":"00330000-0000-4000-8000-000000000003","mode":"codex","action":"matter_node","status":"separate"}},
@@ -124,8 +117,6 @@
   {"name": "skill approval needs instructions", "schema": "requests.SettingsEdit", "valid": false, "value": {"command": {"action": "personal_skill", "status": "enable", "chatId": "22222222-2222-4222-8222-222222222222", "mode": "codex", "commandId": "33333333-3333-4333-8333-333333333333", "target": "44444444-4444-4444-8444-444444444444", "rev": 1}}},
   {"name": "review skill from settings", "schema": "requests.SettingsEdit", "valid": true, "value": {"command": {"action": "personal_skill", "status": "enable", "chatId": "22222222-2222-4222-8222-222222222222", "mode": "codex", "commandId": "33333333-3333-4333-8333-333333333333", "target": "44444444-4444-4444-8444-444444444444", "rev": 1, "answer": "Summarize the meeting."}}},
   {"name": "skill library", "schema": "responses.SkillLibrary", "valid": true, "value": {"personal": [], "topics": {}, "guides": [{"name": "briefs", "description": "Daily brief", "roles": ["pip"], "body": "Prepare a brief.", "local": false}], "localUnavailable": false}},
-  {"name": "single gateway decision", "schema": "requests.GatewayEdit", "valid": true, "value": {"action": "approve", "id": "ticket"}},
-  {"name": "no approval replacement payload", "schema": "requests.GatewayEdit", "valid": false, "value": {"action": "approve", "id": "ticket", "arguments": "{}"}},
   {"name": "no automatic mutation mode", "schema": "requests.GatewayEdit", "valid": false, "value": {"action": "save", "id": "example", "rev": "A", "automation": true, "poll": false, "modes": {"send": "auto"}}},
   {"name": "learning undo", "schema": "requests.SettingsEdit", "valid": true, "value": {"command": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "action": "undo_adaptation", "target": "12345678-1234-4234-8234-111111111111"}}},
   {"name": "meeting time", "schema": "requests.WorkChange", "valid": true, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "action": "set_attention", "rev": 2, "attention": {"mode": "meeting", "minutes": 25}}},
@@ -221,16 +212,6 @@
     "schema": "websocket.ClientFrame",
     "valid": true,
     "value": {"id": "00000023-1111-4111-8111-000000000023", "method": "usage.summary", "params": {"days": 7}}
-  },
-  {
-    "name": "decisions.list",
-    "schema": "websocket.ClientFrame",
-    "valid": true,
-    "value": {
-      "id": "00000024-1111-4111-8111-000000000024",
-      "method": "decisions.list",
-      "params": {"before": "00000004-1111-4111-8111-000000000004"}
-    }
   },
   {
     "name": "lab.review",
@@ -456,228 +437,16 @@
       "at": "2031-05-04T08:00:00Z"
     }
   },
-  {
-    "name": "snooze result",
-    "schema": "websocket.ServerFrame",
-    "valid": true,
-    "value": {
-      "id": "0000002b-1111-4111-8111-00000000002b",
-      "result": {
-        "chatId": "00000001-1111-4111-8111-000000000001",
-        "mode": "codex",
-        "messages": [],
-        "more": false,
-        "workspace": {
-          "version": 53,
-          "snoozes": [{"kind": "decision", "target": "00000005-1111-4111-8111-000000000005", "until": "2031-05-04T08:00:00Z"}],
-          "initiative": "Balanced",
-          "paused": false,
-          "topics": [
-            {
-              "id": "00000002-1111-4111-8111-000000000002",
-              "title": "Rail trip",
-              "status": "",
-              "pinned": false,
-              "archived": false,
-              "rev": 1
-            }
-          ],
-          "tasks": [],
-          "requests": [
-            {
-              "id": "00000005-1111-4111-8111-000000000005",
-              "topicId": "00000002-1111-4111-8111-000000000002",
-              "messageId": "00000004-1111-4111-8111-000000000004",
-              "state": "pending",
-              "targetRev": 0,
-              "presentation": {"kind": "ask_feedback", "version": 1, "mode": "text", "prompt": "Which station?"}, "proposal": {"tool": "ask_feedback", "detail": "Which station?"}
-            }
-          ],
-          "hiddenTips": [],
-          "schedules": [],
-          "scheduleActivity": []
-        },
-        "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}
-      }
-    }
-  },
-  {
-    "name": "unknown response field",
-    "schema": "responses.WorkPage",
-    "valid": true,
-    "value": {
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "messages": [],
-      "more": false,
-      "workspace": {
-        "version": 53,
-        "snoozes": [{"kind": "decision", "target": "00000005-1111-4111-8111-000000000005", "until": "2031-05-04T08:00:00Z"}],
-        "initiative": "Balanced",
-        "paused": false,
-        "topics": [
-          {
-            "id": "00000002-1111-4111-8111-000000000002",
-            "title": "Rail trip",
-            "status": "",
-            "pinned": false,
-            "archived": false,
-            "rev": 1
-          }
-        ],
-        "tasks": [],
-        "requests": [
-          {
-            "id": "00000005-1111-4111-8111-000000000005",
-            "topicId": "00000002-1111-4111-8111-000000000002",
-            "messageId": "00000004-1111-4111-8111-000000000004",
-            "state": "pending",
-            "targetRev": 0,
-            "presentation": {"kind": "ask_feedback", "version": 1, "mode": "text", "prompt": "Which station?"}, "proposal": {"tool": "ask_feedback", "detail": "Which station?"}
-          }
-        ],
-        "hiddenTips": [],
-        "schedules": [],
-        "scheduleActivity": []
-      },
-      "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []},
-      "newField": true
-    }
-  },
-  {
-    "name": "snooze returned",
-    "schema": "responses.WorkPage",
-    "valid": true,
-    "value": {
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "messages": [],
-      "more": false,
-      "workspace": {
-        "version": 54,
-        "snoozes": [],
-        "initiative": "Balanced",
-        "paused": false,
-        "topics": [
-          {
-            "id": "00000002-1111-4111-8111-000000000002",
-            "title": "Rail trip",
-            "status": "",
-            "pinned": false,
-            "archived": false,
-            "rev": 1
-          }
-        ],
-        "tasks": [],
-        "requests": [
-          {
-            "id": "00000005-1111-4111-8111-000000000005",
-            "topicId": "00000002-1111-4111-8111-000000000002",
-            "messageId": "00000004-1111-4111-8111-000000000004",
-            "state": "pending",
-            "targetRev": 0,
-            "presentation": {"kind": "ask_feedback", "version": 1, "mode": "text", "prompt": "Which station?"}, "proposal": {"tool": "ask_feedback", "detail": "Which station?"}
-          }
-        ],
-        "hiddenTips": [],
-        "schedules": [],
-        "scheduleActivity": []
-      },
-      "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}
-    }
-  },
+  {"name": "snooze result", "schema": "websocket.ServerFrame", "valid": true, "value": {"id": "0000002b-1111-4111-8111-00000000002b", "result": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "workspace": {"version": 53, "snoozes": [{"kind": "decision", "target": "00000005-1111-4111-8111-000000000005", "until": "2031-05-04T08:00:00Z"}], "initiative": "Balanced", "paused": false, "topics": [{"id": "00000002-1111-4111-8111-000000000002", "title": "Rail trip", "status": "", "pinned": false, "archived": false, "rev": 1}], "tasks": [], "hiddenTips": [], "schedules": [], "scheduleActivity": []}, "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}}}},
+  {"name": "unknown response field", "schema": "responses.WorkPage", "valid": true, "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "workspace": {"version": 53, "snoozes": [{"kind": "decision", "target": "00000005-1111-4111-8111-000000000005", "until": "2031-05-04T08:00:00Z"}], "initiative": "Balanced", "paused": false, "topics": [{"id": "00000002-1111-4111-8111-000000000002", "title": "Rail trip", "status": "", "pinned": false, "archived": false, "rev": 1}], "tasks": [], "hiddenTips": [], "schedules": [], "scheduleActivity": []}, "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}, "newField": true}},
+  {"name": "snooze returned", "schema": "responses.WorkPage", "valid": true, "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "workspace": {"version": 54, "snoozes": [], "initiative": "Balanced", "paused": false, "topics": [{"id": "00000002-1111-4111-8111-000000000002", "title": "Rail trip", "status": "", "pinned": false, "archived": false, "rev": 1}], "tasks": [], "hiddenTips": [], "schedules": [], "scheduleActivity": []}, "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}}},
   {
     "name": "stale version",
     "schema": "websocket.ServerFrame",
     "valid": true,
     "value": {"id": "0000003e-1111-4111-8111-00000000003e", "error": "work_changed"}
   },
-  {
-    "name": "history after reconnect",
-    "schema": "responses.HistoryPage",
-    "valid": true,
-    "value": {
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "messages": [
-        {
-          "id": "00000004-1111-4111-8111-000000000004",
-          "topicId": "00000002-1111-4111-8111-000000000002",
-          "seq": 50,
-          "rev": 1,
-          "author": "assistant",
-          "body": "Which station?",
-          "createdAt": "2031-05-03T11:00:00Z",
-          "requests": [
-            {
-              "id": "00000005-1111-4111-8111-000000000005",
-              "topicId": "00000002-1111-4111-8111-000000000002",
-              "messageId": "00000004-1111-4111-8111-000000000004",
-              "state": "pending",
-              "targetRev": 0,
-              "presentation": {"kind": "ask_feedback", "version": 1, "mode": "text", "prompt": "Which station?"}, "proposal": {"tool": "ask_feedback", "detail": "Which station?"}
-            }
-          ]
-        }
-      ],
-      "more": false,
-      "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []},
-      "workspace": {
-        "version": 52,
-        "snoozes": [],
-        "initiative": "Balanced",
-        "paused": false,
-        "topics": [
-          {
-            "id": "00000002-1111-4111-8111-000000000002",
-            "title": "Rail trip",
-            "status": "",
-            "pinned": false,
-            "archived": false,
-            "rev": 1
-          }
-        ],
-        "tasks": [],
-        "requests": [
-          {
-            "id": "00000005-1111-4111-8111-000000000005",
-            "topicId": "00000002-1111-4111-8111-000000000002",
-            "messageId": "00000004-1111-4111-8111-000000000004",
-            "state": "pending",
-            "targetRev": 0,
-            "presentation": {"kind": "ask_feedback", "version": 1, "mode": "text", "prompt": "Which station?"}, "proposal": {"tool": "ask_feedback", "detail": "Which station?"}
-          }
-        ],
-        "hiddenTips": [],
-        "schedules": [],
-        "scheduleActivity": []
-      }
-    }
-  },
-  {
-    "name": "unanswered question",
-    "schema": "responses.DecisionsPage",
-    "valid": true,
-    "value": {
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "messages": [],
-      "more": false,
-      "decisions": {
-        "version": 52,
-        "items": [
-          {
-            "id": "00000005-1111-4111-8111-000000000005",
-            "topicId": "00000002-1111-4111-8111-000000000002",
-            "messageId": "00000004-1111-4111-8111-000000000004",
-            "state": "pending",
-            "targetRev": 0,
-            "presentation": {"kind": "ask_feedback", "version": 1, "mode": "text", "prompt": "Which station?"}, "proposal": {"tool": "ask_feedback", "detail": "Which station?"}
-          }
-        ]
-      }
-    }
-  },
+  {"name": "history after reconnect", "schema": "responses.HistoryPage", "valid": true, "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [{"id": "00000004-1111-4111-8111-000000000004", "topicId": "00000002-1111-4111-8111-000000000002", "seq": 50, "rev": 1, "author": "assistant", "body": "Which station?", "createdAt": "2031-05-03T11:00:00Z", "prompts": [{"id": "00000005-1111-4111-8111-000000000005", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "00000004-1111-4111-8111-000000000004", "title": "Which station?", "question": {"mode": "text"}}]}], "more": false, "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}, "workspace": {"version": 52, "snoozes": [], "initiative": "Balanced", "paused": false, "topics": [{"id": "00000002-1111-4111-8111-000000000002", "title": "Rail trip", "status": "", "pinned": false, "archived": false, "rev": 1}], "tasks": [], "hiddenTips": [], "schedules": [], "scheduleActivity": []}}},
   {
     "name": "plan after snooze",
     "schema": "responses.TodayPage",
@@ -702,19 +471,6 @@
       "target": "00000005-1111-4111-8111-000000000005",
       "rev": 53,
       "status": "decision"
-    }
-  },
-  {
-    "name": "owner approved exact write",
-    "schema": "requests.WorkChange",
-    "valid": true,
-    "value": {
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000002f-1111-4111-8111-00000000002f",
-      "action": "confirm_write",
-      "target": "00000018-1111-4111-8111-000000000018",
-      "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
     }
   },
   {"name": "error over HTTP", "schema": "responses.Error", "valid": true, "value": {"error": "command_conflict"}},
@@ -900,57 +656,6 @@
     "value": {"id": "0000003c-1111-4111-8111-00000000003c", "method": "plan.today", "params": {"zone": "UTC"}}
   },
   {
-    "name": "forged confirmation text",
-    "schema": "websocket.ClientFrame",
-    "valid": false,
-    "value": {
-      "id": "0000003c-1111-4111-8111-00000000003c",
-      "method": "work.change",
-      "params": {
-        "chatId": "00000001-1111-4111-8111-000000000001",
-        "mode": "codex",
-        "commandId": "0000003a-1111-4111-8111-00000000003a",
-        "action": "confirm_write",
-        "target": "00000005-1111-4111-8111-000000000005",
-        "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-        "answer": "Replace draft"
-      }
-    }
-  },
-  {
-    "name": "missing digest",
-    "schema": "websocket.ClientFrame",
-    "valid": false,
-    "value": {
-      "id": "0000003c-1111-4111-8111-00000000003c",
-      "method": "work.change",
-      "params": {
-        "chatId": "00000001-1111-4111-8111-000000000001",
-        "mode": "codex",
-        "commandId": "0000003a-1111-4111-8111-00000000003a",
-        "action": "confirm_write",
-        "target": "00000005-1111-4111-8111-000000000005"
-      }
-    }
-  },
-  {
-    "name": "approval carrying digest",
-    "schema": "websocket.ClientFrame",
-    "valid": false,
-    "value": {
-      "id": "0000003c-1111-4111-8111-00000000003c",
-      "method": "work.change",
-      "params": {
-        "chatId": "00000001-1111-4111-8111-000000000001",
-        "mode": "codex",
-        "commandId": "0000003a-1111-4111-8111-00000000003a",
-        "action": "approve",
-        "target": "00000005-1111-4111-8111-000000000005",
-        "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-      }
-    }
-  },
-  {
     "name": "client action unknown",
     "schema": "websocket.ClientFrame",
     "valid": false,
@@ -1048,52 +753,7 @@
       }
     }
   },
-  {
-    "name": "two outcomes",
-    "schema": "websocket.ServerFrame",
-    "valid": false,
-    "value": {
-      "id": "00000004-1111-4111-8111-000000000004",
-      "error": "work_changed",
-      "result": {
-        "chatId": "00000001-1111-4111-8111-000000000001",
-        "mode": "codex",
-        "messages": [],
-        "more": false,
-        "workspace": {
-          "version": 53,
-          "snoozes": [{"kind": "decision", "target": "00000005-1111-4111-8111-000000000005", "until": "2031-05-04T08:00:00Z"}],
-          "initiative": "Balanced",
-          "paused": false,
-          "topics": [
-            {
-              "id": "00000002-1111-4111-8111-000000000002",
-              "title": "Rail trip",
-              "status": "",
-              "pinned": false,
-              "archived": false,
-              "rev": 1
-            }
-          ],
-          "tasks": [],
-          "requests": [
-            {
-              "id": "00000005-1111-4111-8111-000000000005",
-              "topicId": "00000002-1111-4111-8111-000000000002",
-              "messageId": "00000004-1111-4111-8111-000000000004",
-              "state": "pending",
-              "targetRev": 0,
-              "presentation": {"kind": "ask_feedback", "version": 1, "mode": "text", "prompt": "Which station?"}, "proposal": {"tool": "ask_feedback", "detail": "Which station?"}
-            }
-          ],
-          "hiddenTips": [],
-          "schedules": [],
-          "scheduleActivity": []
-        },
-        "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}
-      }
-    }
-  },
+  {"name": "two outcomes", "schema": "websocket.ServerFrame", "valid": false, "value": {"id": "00000004-1111-4111-8111-000000000004", "error": "work_changed", "result": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "workspace": {"version": 53, "snoozes": [{"kind": "decision", "target": "00000005-1111-4111-8111-000000000005", "until": "2031-05-04T08:00:00Z"}], "initiative": "Balanced", "paused": false, "topics": [{"id": "00000002-1111-4111-8111-000000000002", "title": "Rail trip", "status": "", "pinned": false, "archived": false, "rev": 1}], "tasks": [], "hiddenTips": [], "schedules": [], "scheduleActivity": []}, "memory": {"book": "00000001-1111-4111-8111-000000000001", "version": 5, "notes": []}}}},
   {
     "name": "short page claims another record",
     "schema": "responses.RecordsPage",
@@ -1127,427 +787,6 @@
     "schema": "responses.TodayPage",
     "valid": false,
     "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false}
-  },
-  {
-    "name": "pending question",
-    "schema": "responses.Request",
-    "valid": true,
-    "value": {
-      "id": "0000005c-1111-4111-8111-00000000005c",
-      "topicId": "00000002-1111-4111-8111-000000000002",
-      "messageId": "0000005d-1111-4111-8111-00000000005d",
-      "state": "pending",
-      "proposal": {
-        "tool": "ask_feedback",
-        "detail": "Which rooms work?\n1. Garden\n2. Studio\n3. Loft"
-      },
-      "targetRev": 0,
-      "presentation": {
-        "kind": "ask_feedback",
-        "version": 1,
-        "mode": "multiple",
-        "prompt": "Which rooms work?",
-        "options": [
-          {
-            "id": "1",
-            "label": "Garden"
-          },
-          {
-            "id": "2",
-            "label": "Studio"
-          },
-          {
-            "id": "3",
-            "label": "Loft"
-          }
-        ]
-      }
-    }
-  },
-  {
-    "name": "question missing its presentation",
-    "schema": "responses.Request",
-    "valid": false,
-    "value": {
-      "id": "0000005c-1111-4111-8111-00000000005c",
-      "topicId": "00000002-1111-4111-8111-000000000002",
-      "messageId": "0000005d-1111-4111-8111-00000000005d",
-      "state": "pending",
-      "proposal": {
-        "tool": "ask_feedback",
-        "detail": "Which rooms work?\n1. Garden\n2. Studio\n3. Loft"
-      },
-      "targetRev": 0
-    }
-  },
-  {
-    "name": "future presentation stays readable",
-    "schema": "responses.Request",
-    "valid": true,
-    "value": {
-      "id": "0000005c-1111-4111-8111-00000000005c",
-      "topicId": "00000002-1111-4111-8111-000000000002",
-      "messageId": "0000005d-1111-4111-8111-00000000005d",
-      "state": "pending",
-      "proposal": {
-        "tool": "ask_feedback",
-        "detail": "Which rooms work?\n1. Garden\n2. Studio\n3. Loft"
-      },
-      "targetRev": 0,
-      "presentation": {
-        "kind": "range",
-        "version": 2
-      }
-    }
-  },
-  {
-    "name": "multiple answered",
-    "schema": "responses.Request",
-    "valid": true,
-    "value": {
-      "id": "0000005c-1111-4111-8111-00000000005c",
-      "topicId": "00000002-1111-4111-8111-000000000002",
-      "messageId": "0000005d-1111-4111-8111-00000000005d",
-      "state": "answered",
-      "proposal": {
-        "tool": "ask_feedback",
-        "detail": "Which rooms work?\n1. Garden\n2. Studio\n3. Loft"
-      },
-      "targetRev": 0,
-      "answer": "Garden, Loft\nIf available",
-      "presentation": {
-        "kind": "ask_feedback",
-        "version": 1,
-        "mode": "multiple",
-        "prompt": "Which rooms work?",
-        "options": [
-          {
-            "id": "1",
-            "label": "Garden"
-          },
-          {
-            "id": "2",
-            "label": "Studio"
-          },
-          {
-            "id": "3",
-            "label": "Loft"
-          }
-        ],
-        "selected": [
-          "1",
-          "3"
-        ],
-        "comment": "If available"
-      }
-    }
-  },
-  {
-    "name": "unanswered preselection",
-    "schema": "responses.Request",
-    "valid": false,
-    "value": {
-      "id": "0000005c-1111-4111-8111-00000000005c",
-      "topicId": "00000002-1111-4111-8111-000000000002",
-      "messageId": "0000005d-1111-4111-8111-00000000005d",
-      "state": "pending",
-      "proposal": {
-        "tool": "ask_feedback",
-        "detail": "Which rooms work?\n1. Garden\n2. Studio\n3. Loft"
-      },
-      "targetRev": 0,
-      "presentation": {
-        "kind": "ask_feedback",
-        "version": 1,
-        "mode": "multiple",
-        "prompt": "Which rooms work?",
-        "options": [
-          {
-            "id": "1",
-            "label": "Garden"
-          },
-          {
-            "id": "2",
-            "label": "Studio"
-          },
-          {
-            "id": "3",
-            "label": "Loft"
-          }
-        ],
-        "selected": [
-          "2"
-        ]
-      }
-    }
-  },
-  {
-    "name": "single with two answers",
-    "schema": "responses.Request",
-    "valid": false,
-    "value": {
-      "id": "0000005c-1111-4111-8111-00000000005c",
-      "topicId": "00000002-1111-4111-8111-000000000002",
-      "messageId": "0000005d-1111-4111-8111-00000000005d",
-      "state": "answered",
-      "proposal": {
-        "tool": "ask_feedback",
-        "detail": "Which rooms work?\n1. Garden\n2. Studio\n3. Loft"
-      },
-      "targetRev": 0,
-      "presentation": {
-        "kind": "ask_feedback",
-        "version": 1,
-        "mode": "single",
-        "prompt": "Which rooms work?",
-        "options": [
-          {
-            "id": "1",
-            "label": "Garden"
-          },
-          {
-            "id": "2",
-            "label": "Studio"
-          },
-          {
-            "id": "3",
-            "label": "Loft"
-          }
-        ],
-        "selected": [
-          "1",
-          "3"
-        ]
-      }
-    }
-  },
-  {
-    "name": "permission with model options",
-    "schema": "responses.Request",
-    "valid": false,
-    "value": {
-      "id": "0000005c-1111-4111-8111-00000000005c",
-      "topicId": "00000002-1111-4111-8111-000000000002",
-      "messageId": "0000005d-1111-4111-8111-00000000005d",
-      "state": "pending",
-      "proposal": {
-        "tool": "ask_permission"
-      },
-      "targetRev": 0,
-      "presentation": {
-        "kind": "ask_permission",
-        "version": 1,
-        "mode": "multiple",
-        "prompt": "Which rooms work?",
-        "options": [
-          {
-            "id": "1",
-            "label": "Garden"
-          },
-          {
-            "id": "2",
-            "label": "Studio"
-          },
-          {
-            "id": "3",
-            "label": "Loft"
-          }
-        ]
-      }
-    }
-  },
-  {
-    "name": "answer with note",
-    "schema": "requests.WorkChange",
-    "valid": true,
-    "value": {
-      "action": "answer",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c",
-      "selections": [
-        "1",
-        "3"
-      ],
-      "answer": "If available"
-    }
-  },
-  {
-    "name": "choice alone",
-    "schema": "requests.WorkChange",
-    "valid": true,
-    "value": {
-      "action": "answer",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c",
-      "selections": [
-        "2"
-      ]
-    }
-  },
-  {
-    "name": "text alone",
-    "schema": "requests.WorkChange",
-    "valid": true,
-    "value": {
-      "action": "answer",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c",
-      "answer": "Another room"
-    }
-  },
-  {
-    "name": "empty answer",
-    "schema": "requests.WorkChange",
-    "valid": false,
-    "value": {
-      "action": "answer",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c"
-    }
-  },
-  {
-    "name": "repeat ID",
-    "schema": "requests.WorkChange",
-    "valid": false,
-    "value": {
-      "action": "answer",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c",
-      "selections": [
-        "1",
-        "1"
-      ]
-    }
-  },
-  {
-    "name": "arbitrary label",
-    "schema": "requests.WorkChange",
-    "valid": false,
-    "value": {
-      "action": "answer",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c",
-      "selections": [
-        "Garden"
-      ]
-    }
-  },
-  {
-    "name": "approval with selection",
-    "schema": "requests.WorkChange",
-    "valid": false,
-    "value": {
-      "action": "approve",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c",
-      "selections": [
-        "1"
-      ]
-    }
-  },
-  {
-    "name": "selection cannot confirm",
-    "schema": "requests.WorkChange",
-    "valid": false,
-    "value": {
-      "action": "confirm_write",
-      "chatId": "00000001-1111-4111-8111-000000000001",
-      "mode": "codex",
-      "commandId": "0000005e-1111-4111-8111-00000000005e",
-      "target": "0000005c-1111-4111-8111-00000000005c",
-      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "selections": [
-        "1"
-      ]
-    }
-  },
-  {
-    "name": "workspace handshake",
-    "schema": "responses.Capabilities",
-    "valid": true,
-    "value": {
-      "contract": "1.5.0",
-      "features": ["personalContext","attentionRules","areaMemory","routines", "imageThumbnails", "briefPlans", "structuredBriefs"],
-      "presentations": {
-        "ask_feedback": 1,
-        "ask_permission": 1,
-        "connector_write": 1,
-        "booking_draft": 1
-      },
-      "feedbackModes": [
-        "text",
-        "single",
-        "multiple"
-      ],
-      "decisionActions": [
-        "answer",
-        "approve",
-        "decline",
-        "confirm_write"
-      ]
-    }
-  },
-  {
-    "name": "future component",
-    "schema": "responses.Capabilities",
-    "valid": true,
-    "value": {
-      "contract": "1.5.0",
-      "presentations": {
-        "ask_feedback": 1,
-        "ask_permission": 1,
-        "connector_write": 1,
-        "booking_draft": 1,
-        "picker": 2
-      },
-      "feedbackModes": [
-        "text",
-        "single",
-        "multiple"
-      ],
-      "decisionActions": [
-        "answer",
-        "approve",
-        "decline",
-        "confirm_write"
-      ]
-    }
-  },
-  {
-    "name": "invalid component version",
-    "schema": "responses.Capabilities",
-    "valid": false,
-    "value": {
-      "contract": "1.5.0",
-      "presentations": {
-        "ask_feedback": 0
-      },
-      "feedbackModes": [
-        "text",
-        "single",
-        "multiple"
-      ],
-      "decisionActions": [
-        "answer",
-        "approve",
-        "decline",
-        "confirm_write"
-      ]
-    }
   },
   {
     "name": "correct an answer",
@@ -1647,132 +886,49 @@
     },
     "valid": false
   },
-  {
-    "name": "display comparison",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "comparison",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here"
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "display timeline",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "timeline",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here"
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "display map",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "map",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here",
-          "latitude": 47.37,
-          "longitude": 8.54
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "display budget",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "budget",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here",
-          "value": 200
-        }
-      ],
-      "unit": "CHF"
-    },
-    "valid": true
-  },
-  {
-    "name": "display chart",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "chart",
-      "title": "Trip",
-      "rows": [
-        {
-          "label": "Zurich",
-          "detail": "Start here",
-          "value": 200
-        }
-      ]
-    },
-    "valid": true
-  },
-  {
-    "name": "missing coordinates",
-    "schema": "responses.Panel",
-    "value": {
-      "kind": "map",
-      "title": "Places",
-      "rows": [
-        {
-          "label": "London"
-        }
-      ]
-    },
-    "valid": false
-  },
-  {
-    "name": "date picker",
-    "schema": "responses.Presentation",
-    "value": {
-      "kind": "ask_feedback",
-      "version": 1,
-      "mode": "text",
-      "input": "date",
-      "prompt": "When?"
-    },
-    "valid": true
-  },
-  {
-    "name": "checklist",
-    "schema": "responses.Presentation",
-    "value": {
-      "kind": "ask_feedback",
-      "version": 1,
-      "mode": "multiple",
-      "input": "checklist",
-      "prompt": "What do you need?",
-      "options": [
-        {
-          "id": "1",
-          "label": "Coffee"
-        },
-        {
-          "id": "2",
-          "label": "Snacks"
-        }
-      ]
-    },
-    "valid": true
-  }
+  {"name": "pending question", "schema": "responses.Prompt", "valid": true, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?", "question": {"mode": "multiple", "options": [{"id": "1", "label": "Garden"}, {"id": "2", "label": "Studio"}, {"id": "3", "label": "Loft"}]}}},
+  {"name": "multiple answered", "schema": "responses.Prompt", "valid": true, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "done", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?", "question": {"mode": "multiple", "options": [{"id": "1", "label": "Garden"}, {"id": "2", "label": "Studio"}, {"id": "3", "label": "Loft"}], "selected": ["1", "3"], "note": "If available"}, "result": "Garden, Loft\nIf available"}},
+  {"name": "typed answer", "schema": "responses.Prompt", "valid": true, "value": {"id": "00000005-1111-4111-8111-000000000005", "version": 1, "kind": "question", "state": "done", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "00000004-1111-4111-8111-000000000004", "title": "Which station?", "question": {"mode": "text"}, "result": "Bern"}},
+  {"name": "question without its message", "schema": "responses.Prompt", "valid": false, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "title": "Which rooms work?", "question": {"mode": "multiple", "options": [{"id": "1", "label": "Garden"}, {"id": "2", "label": "Studio"}, {"id": "3", "label": "Loft"}]}}},
+  {"name": "question without choices", "schema": "responses.Prompt", "valid": false, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?", "question": {"mode": "multiple"}}},
+  {"name": "question without its mode", "schema": "responses.Prompt", "valid": false, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?"}},
+  {"name": "unanswered preselection", "schema": "responses.Prompt", "valid": false, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?", "question": {"mode": "multiple", "options": [{"id": "1", "label": "Garden"}, {"id": "2", "label": "Studio"}, {"id": "3", "label": "Loft"}], "selected": ["2"]}}},
+  {"name": "single with two answers", "schema": "responses.Prompt", "valid": false, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "done", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?", "question": {"mode": "single", "options": [{"id": "1", "label": "Garden"}, {"id": "2", "label": "Studio"}, {"id": "3", "label": "Loft"}], "selected": ["1", "3"]}}},
+  {"name": "approval in the list", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio"}},
+  {"name": "approval opened", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}, {"label": "Subject", "value": "Garden room on Friday"}], "effect": "This sends the email immediately.", "edit": {"label": "Message", "value": "Is the garden room free on Friday from 14:00?"}, "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{\"to\":\"lake.hotel@example.org\",\"subject\":\"Garden room on Friday\",\"body\":\"Is the garden room free on Friday from 14:00?\"}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
+  {"name": "approval with a hidden character", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "File", "value": "invoice\\u202efdp.exe"}], "effect": "This sends the email immediately.", "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{\"to\":\"lake.hotel@example.org\",\"subject\":\"Garden room on Friday\",\"body\":\"Is the garden room free on Friday from 14:00?\"}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
+  {"name": "approval without the exact request", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}, {"label": "Subject", "value": "Garden room on Friday"}], "effect": "This sends the email immediately.", "edit": {"label": "Message", "value": "Is the garden room free on Friday from 14:00?"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
+  {"name": "approval without a deadline", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio"}},
+  {"name": "approval without its account", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org"}},
+  {"name": "approval that asks a question", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "question": {"mode": "text"}}},
+  {"name": "approval done", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "done", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "result": "Sent at 10:31"}},
+  {"name": "approval done keeps no details", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "done", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}, {"label": "Subject", "value": "Garden room on Friday"}], "effect": "This sends the email immediately.", "edit": {"label": "Message", "value": "Is the garden room free on Friday from 14:00?"}, "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{\"to\":\"lake.hotel@example.org\",\"subject\":\"Garden room on Friday\",\"body\":\"Is the garden room free on Friday from 14:00?\"}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
+  {"name": "approval unknown", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "unknown", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "result": "It may have been sent. Check Gmail before you ask again.", "links": [{"kind": "web", "label": "Open Gmail", "url": "https://mail.google.com/", "own": true}]}},
+  {"name": "coding agent asks", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000002", "version": 1, "kind": "elsewhere", "state": "pending", "topicId": "00000001-1111-4111-8111-000000000001", "messageId": "0000005d-1111-4111-8111-00000000005d", "symbol": "terminal", "title": "Speed up booking search", "line": "north-app", "thread": {"account": "t3code_0123456789abcdef", "environment": "studio", "id": "mcp:1", "title": "Speed up booking search", "project": "north-app", "state": "question", "model": "claude-opus-5-6", "since": "2031-05-03T10:00:00Z"}, "questions": [{"prompt": "Which build should the two test runs use?", "options": [{"label": "Atlas", "detail": "The current release branch."}, {"label": "Birch"}]}]}},
+  {"name": "coding agent needs a permission", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000002", "version": 1, "kind": "elsewhere", "state": "pending", "topicId": "00000001-1111-4111-8111-000000000001", "messageId": "0000005d-1111-4111-8111-00000000005d", "symbol": "terminal", "title": "Speed up booking search", "line": "north-app", "thread": {"account": "t3code_0123456789abcdef", "environment": "studio", "id": "mcp:1", "title": "Speed up booking search", "project": "north-app", "state": "question", "model": "claude-opus-5-6", "since": "2031-05-03T10:00:00Z"}, "questions": []}},
+  {"name": "coding agent was answered", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000002", "version": 1, "kind": "elsewhere", "state": "done", "topicId": "00000001-1111-4111-8111-000000000001", "messageId": "0000005d-1111-4111-8111-00000000005d", "symbol": "terminal", "title": "Speed up booking search", "line": "north-app", "thread": {"account": "t3code_0123456789abcdef", "environment": "studio", "id": "mcp:1", "title": "Speed up booking search", "project": "north-app", "state": "question", "model": "claude-opus-5-6", "since": "2031-05-03T10:00:00Z"}, "questions": [{"prompt": "Which build should the two test runs use?", "options": [{"label": "Atlas", "detail": "The current release branch."}, {"label": "Birch"}]}], "result": "Answered in T3 Code"}},
+  {"name": "future prompt stays readable", "schema": "responses.Prompt", "valid": true, "value": {"id": "0000005c-1111-4111-8111-00000000005c", "version": 2, "kind": "signature", "state": "waiting", "topicId": "00000002-1111-4111-8111-000000000002", "title": "Sign the contract"}},
+  {"name": "prompt without a title", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000002", "version": 1, "kind": "elsewhere", "state": "pending", "topicId": "00000001-1111-4111-8111-000000000001", "messageId": "0000005d-1111-4111-8111-00000000005d", "symbol": "terminal", "line": "north-app", "thread": {"account": "t3code_0123456789abcdef", "environment": "studio", "id": "mcp:1", "title": "Speed up booking search", "project": "north-app", "state": "question", "model": "claude-opus-5-6", "since": "2031-05-03T10:00:00Z"}, "questions": [{"prompt": "Which build should the two test runs use?", "options": [{"label": "Atlas", "detail": "The current release branch."}, {"label": "Birch"}]}]}},
+  {"name": "page with prompts", "schema": "responses.Page", "valid": true, "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "prompts": {"items": [{"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?", "question": {"mode": "multiple", "options": [{"id": "1", "label": "Garden"}, {"id": "2", "label": "Studio"}, {"id": "3", "label": "Loft"}]}}, {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio"}, {"id": "10000000-0000-4000-8000-000000000002", "version": 1, "kind": "elsewhere", "state": "pending", "topicId": "00000001-1111-4111-8111-000000000001", "messageId": "0000005d-1111-4111-8111-00000000005d", "symbol": "terminal", "title": "Speed up booking search", "line": "north-app", "thread": {"account": "t3code_0123456789abcdef", "environment": "studio", "id": "mcp:1", "title": "Speed up booking search", "project": "north-app", "state": "question", "model": "claude-opus-5-6", "since": "2031-05-03T10:00:00Z"}, "questions": [{"prompt": "Which build should the two test runs use?", "options": [{"label": "Atlas", "detail": "The current release branch."}, {"label": "Birch"}]}]}]}}},
+  {"name": "page while the gateway is away", "schema": "responses.Page", "valid": true, "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "prompts": {"items": [{"id": "0000005c-1111-4111-8111-00000000005c", "version": 1, "kind": "question", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "messageId": "0000005d-1111-4111-8111-00000000005d", "title": "Which rooms work?", "question": {"mode": "multiple", "options": [{"id": "1", "label": "Garden"}, {"id": "2", "label": "Studio"}, {"id": "3", "label": "Loft"}]}}], "partial": true}}},
+  {"name": "one prompt", "schema": "responses.PromptPage", "valid": true, "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "prompt": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}, {"label": "Subject", "value": "Garden room on Friday"}], "effect": "This sends the email immediately.", "edit": {"label": "Message", "value": "Is the garden room free on Friday from 14:00?"}, "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{\"to\":\"lake.hotel@example.org\",\"subject\":\"Garden room on Friday\",\"body\":\"Is the garden room free on Friday from 14:00?\"}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}}},
+  {"name": "prompt.get", "schema": "websocket.ClientFrame", "valid": true, "value": {"id": "00000024-1111-4111-8111-000000000024", "method": "prompt.get", "params": {"id": "10000000-0000-4000-8000-000000000001"}}},
+  {"name": "prompt.get result", "schema": "websocket.ServerFrame", "valid": true, "value": {"id": "00000024-1111-4111-8111-000000000024", "result": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "messages": [], "more": false, "prompt": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}, {"label": "Subject", "value": "Garden room on Friday"}], "effect": "This sends the email immediately.", "edit": {"label": "Message", "value": "Is the garden room free on Friday from 14:00?"}, "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{\"to\":\"lake.hotel@example.org\",\"subject\":\"Garden room on Friday\",\"body\":\"Is the garden room free on Friday from 14:00?\"}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}}}},
+  {"name": "deciding on the socket", "schema": "websocket.ClientFrame", "valid": false, "value": {"id": "00000026-1111-4111-8111-0000000000f6", "method": "prompt.decide", "params": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "approve"}]}}},
+  {"name": "answer with note", "schema": "requests.PromptDecide", "valid": true, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "0000005c-1111-4111-8111-00000000005c", "action": "answer", "selections": ["1", "3"], "text": "If available"}]}},
+  {"name": "typed answer to a question", "schema": "requests.PromptDecide", "valid": true, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "0000005c-1111-4111-8111-00000000005c", "action": "answer", "text": "Bern"}]}},
+  {"name": "empty answer", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "0000005c-1111-4111-8111-00000000005c", "action": "answer"}]}},
+  {"name": "repeated choice", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "0000005c-1111-4111-8111-00000000005c", "action": "answer", "selections": ["1", "1"]}]}},
+  {"name": "decide a group", "schema": "requests.PromptDecide", "valid": true, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "approve", "text": "Edited message"}, {"id": "10000000-0000-4000-8000-000000000002", "action": "decline"}]}},
+  {"name": "decline with text", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "decline", "text": "No"}]}},
+  {"name": "approve with choices", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "approve", "selections": ["1"]}]}},
+  {"name": "approve with other arguments", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "approve", "arguments": "{}"}]}},
+  {"name": "dismiss a coding agent", "schema": "requests.PromptDecide", "valid": true, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000002", "action": "dismiss"}]}},
+  {"name": "decision without a command", "schema": "requests.PromptDecide", "valid": false, "value": {"decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "approve"}]}},
+  {"name": "no decisions", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": []}},
+  {"name": "group outcomes", "schema": "responses.PromptOutcomes", "valid": true, "value": {"outcomes": [{"id": "10000000-0000-4000-8000-000000000001", "state": "done", "result": "Sent at 10:31"}, {"id": "10000000-0000-4000-8000-000000000002", "state": "declined", "result": "Not sent"}]}},
+  {"name": "workspace handshake", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.5.0", "features": ["personalContext", "attentionRules", "areaMemory", "routines", "imageThumbnails", "briefPlans", "structuredBriefs"], "prompts": {"question": 1, "approval": 1, "elsewhere": 1}}},
+  {"name": "future prompt kind", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.5.0", "prompts": {"question": 1, "signature": 2}}},
+  {"name": "invalid prompt version", "schema": "responses.Capabilities", "valid": false, "value": {"contract": "1.5.0", "prompts": {"question": 0}}},
+  {"name": "chat cannot approve", "schema": "requests.WorkChange", "valid": false, "value": {"action": "approve", "chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "0000005e-1111-4111-8111-00000000005e", "target": "10000000-0000-4000-8000-000000000001"}}
 ]

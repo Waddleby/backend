@@ -8,10 +8,7 @@
     "initiative": "Balanced",
     "connectors": [
       {
-        "id": "homeassistant",
-        "operations": [
-          "update_light"
-        ]
+        "id": "homeassistant"
       }
     ]
   },

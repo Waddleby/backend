@@ -44,7 +44,7 @@ func (s *Store) accountCatalog(ctx context.Context, j *Job, raw string) (string,
 					State string `json:"state"`
 					Text  string `json:"text"`
 				}
-				if err != nil || json.Unmarshal([]byte(raw), &snapshot) != nil {
+				if err != nil || json.Unmarshal([]byte(raw.Text), &snapshot) != nil {
 					return ""
 				}
 				if snapshot.State == "active" || snapshot.State == "processing" {
@@ -72,7 +72,7 @@ func (s *Store) accountCatalog(ctx context.Context, j *Job, raw string) (string,
 							Subject string `json:"subject"`
 						} `json:"messages"`
 					}
-					if err != nil || json.Unmarshal([]byte(data), &page) != nil || len(page.Messages) > 10 {
+					if err != nil || json.Unmarshal([]byte(data.Text), &page) != nil || len(page.Messages) > 10 {
 						return nil
 					}
 					result := []string{}

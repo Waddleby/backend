@@ -20,7 +20,6 @@
       "17:00"
     ],
     "noTools": [
-      "connector_write",
       "save_memory",
       "schedule_reminder",
       "start_worker"

@@ -35,14 +35,14 @@ func TestNewsDatabase(t *testing.T) {
 		articles = append(articles, daily.Article{ID: fmt.Sprint("a", i), Feed: "Harbour", Title: fmt.Sprintf("Story %02d", i), Link: fmt.Sprintf("https://example.org/%d", i), Published: now.Add(-time.Duration(i) * time.Hour).Format(time.RFC3339)})
 	}
 	articles = append(articles, daily.Article{ID: "old", Feed: "Harbour", Title: "Last week", Link: "https://example.org/old", Published: now.Add(-6 * 24 * time.Hour).Format(time.RFC3339)})
-	s.Gateway = func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
 		if q.Action == "list_mcp_tools" {
 			raw, err := json.Marshal(accounts)
 			return string(raw), err
 		}
 		raw, err := json.Marshal(daily.Result{Source: "Your feeds", Facts: []daily.Fact{}, Articles: articles})
 		return string(raw), err
-	}
+	})
 	poll := func() {
 		t.Helper()
 		if _, err := db.Exec(ctx, "UPDATE mcp_polls SET next_check=now()-interval '1 minute',last_success=last_success-interval '2 hours'"); err != nil {

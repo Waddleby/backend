@@ -31,7 +31,7 @@ func AllowsCallbackTool(action, tool string) bool {
 	case "ask_owner":
 		return tool == "ask_feedback"
 	case "propose_action":
-		return tool == "connector_write" || tool == "ask_permission" || tool == "ask_feedback"
+		return tool == "ask_feedback"
 	default:
 		return false
 	}

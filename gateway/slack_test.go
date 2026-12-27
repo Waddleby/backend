@@ -182,11 +182,10 @@ func TestSlackLink(t *testing.T) {
 	if err != nil || json.Unmarshal([]byte(result), &ticket) != nil || ticket.ID == "" || writes.Load() != 0 {
 		t.Fatal("approval missing")
 	}
-	approve := gatewayEdit{Action: "approve", ID: ticket.ID}
-	if _, err := c.decide(ctx, approve); err != nil || writes.Load() != 1 {
+	if _, err := verdict(t, c, "approve", ticket.ID); err != nil || writes.Load() != 1 {
 		t.Fatal("approved write failed", err)
 	}
-	if _, err := c.decide(ctx, approve); err == nil || writes.Load() != 1 {
+	if _, err := verdict(t, c, "approve", ticket.ID); err == nil || writes.Load() != 1 {
 		t.Fatal("approval reused")
 	}
 

@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -29,15 +30,41 @@ func (c Client) FirstReview(ctx context.Context) (map[string]string, error) {
 func (c Client) Apps(ctx context.Context) (*integration.AppCatalog, error) {
 	return rpc[*integration.AppCatalog](ctx, c.Bus, bus.Control, "apps", nil, 4*time.Second)
 }
-func (c Client) Approvals(ctx context.Context) []integration.ToolApproval {
-	items, err := rpc[[]integration.ToolApproval](ctx, c.Bus, bus.Control, "approvals", nil, 2*time.Second)
-	if err != nil {
-		return nil
+func (c Client) Prompts(ctx context.Context) ([]integration.Prompt, error) {
+	return rpc[[]integration.Prompt](ctx, c.Bus, bus.Control, "prompts", nil, 2*time.Second)
+}
+
+// decided carries a refusal as data. The lane itself only knows conflicts and
+// failures, and a failure must stay the case where something may have run.
+type decided struct {
+	Refused  string                      `json:",omitempty"`
+	Prompt   integration.Prompt          `json:",omitzero"`
+	Outcomes []integration.PromptOutcome `json:",omitempty"`
+}
+
+var refusals = map[string]error{"gone": integration.ErrPromptGone, "changed": integration.ErrPromptChanged, "invalid": integration.ErrPromptInvalid}
+
+func (c Client) Prompt(ctx context.Context, id string) (integration.Prompt, error) {
+	out, err := rpc[decided](ctx, c.Bus, bus.Control, "prompt", id, 5*time.Second)
+	if err == nil {
+		err = refusals[out.Refused]
 	}
-	if items == nil {
-		return []integration.ToolApproval{}
+	return out.Prompt, err
+}
+func (c Client) Decide(ctx context.Context, decisions []integration.PromptDecision) ([]integration.PromptOutcome, error) {
+	out, err := rpc[decided](ctx, c.Bus, bus.Control, "decide", decisions, 46*time.Second)
+	if err == nil {
+		err = refusals[out.Refused]
 	}
-	return items
+	return out.Outcomes, err
+}
+func refuse(out decided, err error) ([]byte, error) {
+	for name, known := range refusals {
+		if errors.Is(err, known) {
+			return json.Marshal(decided{Refused: name})
+		}
+	}
+	return reply(out, err)
 }
 func (c Client) Discard(ctx context.Context, id string) {
 	// The cancellation transaction has already removed the SQL receipt.
@@ -113,8 +140,22 @@ func (s *Service) ControlHandler() bus.Handler {
 		switch op {
 		case "apps":
 			return reply(s.LinkedApps())
-		case "approvals":
-			return json.Marshal(s.ApprovalSummaries())
+		case "prompts":
+			return json.Marshal(s.Prompts())
+		case "prompt":
+			var id string
+			if json.Unmarshal(data, &id) != nil {
+				return nil, errDenied
+			}
+			v, err := s.Prompt(id)
+			return refuse(decided{Prompt: v}, err)
+		case "decide":
+			var in []integration.PromptDecision
+			if json.Unmarshal(data, &in, json.RejectUnknownMembers(true)) != nil {
+				return refuse(decided{}, integration.ErrPromptInvalid)
+			}
+			out, err := s.Decide(ctx, in)
+			return refuse(decided{Outcomes: out}, err)
 		case "discard":
 			var id string
 			if json.Unmarshal(data, &id) != nil || !integration.ValidID(id) {

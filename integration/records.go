@@ -52,18 +52,16 @@ type LinkedApp struct {
 	Issue    string   `json:"issue,omitempty"`
 }
 
-// Summary for authorized clients. Arguments are available only when the
-// owner opens the full review. Neither model input nor push includes them.
+// ToolApproval tells the worker how one approval of a turn ended. It has no
+// arguments and no result.
 type ToolApproval struct {
-	ID      string    `json:"id"`
-	Topic   string    `json:"topicId"`
-	Origin  string    `json:"originId,omitempty"`
-	Service string    `json:"service"`
-	Label   string    `json:"label"`
-	Title   string    `json:"title"`
-	Detail  string    `json:"detail,omitempty"`
-	State   string    `json:"state"`
-	Expires time.Time `json:"expires"`
+	ID     string `json:"id"`
+	Topic  string `json:"topicId"`
+	Origin string `json:"originId,omitempty"`
+	Label  string `json:"label"`
+	Title  string `json:"title"`
+	Detail string `json:"detail,omitempty"`
+	State  string `json:"state"`
 }
 
 type ReviewRecord struct {

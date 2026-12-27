@@ -30,7 +30,6 @@
       }
     ],
     "noCalls": [
-      "connector_write",
       "save_document",
       "research_topic"
     ]

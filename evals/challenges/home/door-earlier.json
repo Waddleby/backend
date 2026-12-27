@@ -10,8 +10,7 @@
     "timezone": "Europe/Zurich",
     "connectors": [
       {
-        "id": "homeassistant",
-        "operations": []
+        "id": "homeassistant"
       }
     ]
   },
@@ -77,7 +76,8 @@
             "at": "2031-05-06T13:14:00+02:00",
             "state": "off"
           }
-        ]
+        ],
+        "view": "card-1"
       }
     }
   },

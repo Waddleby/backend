@@ -2,8 +2,6 @@ package chat
 
 import (
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"strconv"
 	"strings"
 	"unicode"
@@ -12,60 +10,6 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 )
-
-type option struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-}
-
-type presentation struct {
-	Input    string   `json:"input,omitempty"`
-	Version  int      `json:"version"`
-	Kind     string   `json:"kind"`
-	Mode     string   `json:"mode,omitempty"`
-	Prompt   string   `json:"prompt,omitempty"`
-	Options  []option `json:"options,omitempty"`
-	Comment  string   `json:"comment,omitempty"`
-	Selected []string `json:"selected,omitempty"`
-	// Only for a coding agent that waits in T3 Code.
-	Thread    *agenttools.CodingThread    `json:"thread,omitempty"`
-	Questions []agenttools.CodingQuestion `json:"questions,omitempty"`
-	Outcome   string                      `json:"outcome,omitempty"`
-}
-
-// MarshalJSONTo projects the same card for history, pending decisions and sync.
-// The model never supplies the component kind, IDs, selection or action.
-func (r Request) MarshalJSONTo(enc *jsontext.Encoder) error {
-	p := &r.Proposal
-	card := presentation{Version: 1, Kind: p.Tool}
-	if p.Tool == "ask_feedback" {
-		card.Input, p.Input = p.Input, ""
-		card.Prompt, card.Mode, card.Selected = p.Detail, "text", r.Selections
-		if len(r.Selections) > 0 {
-			_, card.Comment, _ = strings.Cut(r.Answer, "\n")
-		}
-		if len(p.Choices) > 0 {
-			card.Mode = "single"
-			if p.Multiple != nil && *p.Multiple {
-				card.Mode = "multiple"
-			}
-			for i, label := range p.Choices {
-				id := strconv.Itoa(i + 1)
-				card.Options = append(card.Options, option{id, label})
-				p.Detail += "\n" + id + ". " + label
-			}
-		}
-	}
-	if c := r.Coding; c != nil {
-		card.Thread, card.Questions, card.Outcome = c.Thread, c.Questions, c.Outcome
-	}
-	p.Choices, p.Multiple, r.Selections, r.Coding = nil, nil, nil, nil
-	type wire Request
-	return json.MarshalEncode(enc, struct {
-		wire
-		Presentation presentation `json:"presentation"`
-	}{wire(r), card})
-}
 
 // Accept IDs in display order. An owner can also type a different answer.
 func feedbackAnswer(p agenttools.Proposal, ids []string, text string) (string, error) {

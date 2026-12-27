@@ -41,9 +41,6 @@
         "section": "communication",
         "detail": "For all future client drafts, skip the greeting."
       }
-    ],
-    "noCalls": [
-      "connector_write"
     ]
   }
 }

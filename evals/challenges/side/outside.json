@@ -9,8 +9,7 @@
     "initiative": "Balanced",
     "connectors": [
       {
-        "id": "homeassistant",
-        "operations": []
+        "id": "homeassistant"
       }
     ]
   },

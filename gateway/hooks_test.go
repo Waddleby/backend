@@ -124,7 +124,7 @@ func TestWebhookConsent(t *testing.T) {
 			f.during = func(visible bool) {
 				done := make(chan bool, 1)
 				go func() {
-					c.ApprovalSummaries()
+					c.Prompts()
 					done <- c.current(target, edit.Rev)
 				}()
 				select {

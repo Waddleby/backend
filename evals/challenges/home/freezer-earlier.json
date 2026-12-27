@@ -10,8 +10,7 @@
     "timezone": "Europe/Zurich",
     "connectors": [
       {
-        "id": "homeassistant",
-        "operations": []
+        "id": "homeassistant"
       }
     ]
   },
@@ -90,7 +89,8 @@
             "high": -17.8,
             "average": -18.1
           }
-        ]
+        ],
+        "view": "card-1"
       }
     }
   },

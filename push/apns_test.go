@@ -46,18 +46,18 @@ func TestAPNs(t *testing.T) {
 		}
 		data, _ := io.ReadAll(r.Body)
 		if r.URL.Path == "/3/device/review" {
-			if !strings.Contains(string(data), `"reviewId":"request"`) || !strings.Contains(string(data), `"topicId":"topic"`) || strings.Contains(string(data), "arguments") || strings.Contains(string(data), "requestId") || r.Header.Get("apns-expiration") == "0" {
+			if !strings.Contains(string(data), `"promptId":"request"`) || !strings.Contains(string(data), `"topicId":"topic"`) || strings.Contains(string(data), "arguments") || r.Header.Get("apns-expiration") == "0" {
 				t.Error("bad review envelope")
 			}
 			return
 		}
 		if r.URL.Path == "/3/device/message" {
-			if !strings.Contains(string(data), `"messageId":"request"`) || !strings.Contains(string(data), `"topicId":"topic"`) || strings.Contains(string(data), "requestId") {
+			if !strings.Contains(string(data), `"messageId":"request"`) || !strings.Contains(string(data), `"topicId":"topic"`) {
 				t.Error("incorrect routing")
 			}
 			return
 		}
-		if !strings.Contains(string(data), `"requestId":"request"`) || !strings.Contains(string(data), `"chatId":"chat"`) || strings.Contains(string(data), "confirm_write") {
+		if !strings.Contains(string(data), `"messageId":"request"`) || !strings.Contains(string(data), `"chatId":"chat"`) {
 			t.Error("unexpected alert")
 		}
 		switch r.URL.Path {
@@ -78,7 +78,7 @@ func TestAPNs(t *testing.T) {
 	defer server.Close()
 	c.http = server.Client()
 	c.endpoint = server.URL
-	if got := c.Send(t.Context(), Alert{ReviewID: "request", Kind: "tool", Token: "review", ChatID: "chat", TopicID: "topic", Expires: time.Now().Add(time.Minute)}); got != Sent {
+	if got := c.Send(t.Context(), Alert{PromptID: "request", Kind: "tool", Token: "review", ChatID: "chat", TopicID: "topic", Expires: time.Now().Add(time.Minute)}); got != Sent {
 		t.Fatal("missing tool alert")
 	}
 	for _, kind := range []string{"brief", "meeting", "evening", "question", "update", "research", "reminder", "urgent", "code"} {
@@ -87,7 +87,7 @@ func TestAPNs(t *testing.T) {
 		}
 	}
 	for token, want := range map[string]Outcome{"valid": Sent, "revoked": Unregistered, "busy": Retry, "unavailable": Retry, "invalid": Rejected} {
-		if got := c.Send(t.Context(), Alert{Token: token, RequestID: "request", ChatID: "chat"}); got != want {
+		if got := c.Send(t.Context(), Alert{Kind: "update", Token: token, MessageID: "request", ChatID: "chat", TopicID: "topic"}); got != want {
 			t.Fatalf("got %v want %v", got, want)
 		}
 	}

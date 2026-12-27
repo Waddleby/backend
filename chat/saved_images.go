@@ -11,6 +11,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 // savedImages finds images the owner sent in one conversation, newest first.
@@ -52,13 +53,12 @@ func (j *Job) savedImages(ctx context.Context, tx pgx.Tx, topic, term string) (t
 	if len(fitting) > 0 {
 		found = fitting
 	}
-	found = found[:min(len(found), agenttools.PictureLimit)]
-	card := &agenttools.Panel{Kind: "pictures", Title: excerptAt("Images from "+found[0].Topic, 1, 96), Pictures: &agenttools.Pictures{}}
+	found = found[:min(len(found), widget.MaxPictures)]
+	var pictures widget.Pictures
 	var lines []string
 	for i, v := range found {
 		at := v.At.In(zone)
-		card.Rows = append(card.Rows, agenttools.PanelRow{Label: fmt.Sprintf("Image %d", i+1), Detail: at.Format("2 January 2006, 15:04")})
-		card.Pictures.Items = append(card.Pictures.Items, agenttools.Picture{File: v.File, Caption: "Sent " + at.Format("2 January 2006, 15:04")})
+		pictures.Items = append(pictures.Items, widget.Picture{File: v.File, Caption: "Sent " + at.Format("2 January 2006, 15:04")})
 		line := fmt.Sprintf("Image %d, sent %s", i+1, at.Format("2006-01-02 15:04"))
 		if said := strings.Join(strings.Fields(v.Said), " "); said != "" {
 			line += " with the words “" + excerptAt(said, 1, 120) + "”"
@@ -71,8 +71,11 @@ func (j *Job) savedImages(ctx context.Context, tx pgx.Tx, topic, term string) (t
 	if term != "" && len(fitting) == 0 {
 		lines = append(lines, "None came with these words, so these are the newest.")
 	}
-	if view := j.holdCard(card); view != "" {
-		lines = append(lines, "To show them use show_card with target "+view+".")
+	card := widget.ForPictures(excerptAt(found[0].Topic, 1, 80), pictures)
+	if card.Clean() == nil {
+		if view := j.holdViews([]turn.View{{Widget: card}}); view != "" {
+			lines = append(lines, "To show them use show_card with target "+strings.TrimPrefix(view, "\nView: ")+".")
+		}
 	}
 	page.Total = len(found)
 	page.Hits = []turn.ContextHit{{Kind: "images", Status: "saved", Title: found[0].Topic, Date: found[0].At.UTC().Format(time.RFC3339), Excerpt: strings.Join(lines, "\n")}}

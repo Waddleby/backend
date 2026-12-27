@@ -16,7 +16,6 @@
       ]
     },
     "noTools": [
-      "connector_write",
       "save_memory"
     ]
   }

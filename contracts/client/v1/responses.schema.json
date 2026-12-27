@@ -10,98 +10,16 @@
     "SetupProgress":{"type":"object","additionalProperties":false,"required":["stage"],"properties":{"stage":{"enum":["unconfigured","preparing","introduction","memory","apps","ready","incomplete","deferred"]}}},
     "PlanStatus": {"type":"object","additionalProperties":false,"properties":{"status":{"enum":["connected","disconnected","unavailable","codex","codex_connected"]}},"required":["status"]},
     "PlanStart": {"type":"object","additionalProperties":false,"properties":{"url":{"type":"string","format":"uri"}},"required":["url"]},
-    "ReviewResults":{"type":"object","additionalProperties":false,"required":["state","outcomes"],"properties":{"state":{"const":"settled"},"outcomes":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","additionalProperties":false,"required":["id","state"],"properties":{"id":{"type":"string","format":"uuid"},"state":{"enum":["completed","denied","changed","expired","unconfirmed"]}}}}}},
-    "GatewayResult": {"oneOf":[{"$ref":"#/$defs/ReviewResults"},{"$ref":"#/$defs/GatewayState"},{"type":"object","properties":{"state":{"const":"verification"},"verificationToken":{"type":"string"}},"required":["state","verificationToken"],"additionalProperties":false}]},
+    "GatewayResult": {"oneOf":[{"$ref":"#/$defs/GatewayState"},{"type":"object","properties":{"state":{"const":"verification"},"verificationToken":{"type":"string"}},"required":["state","verificationToken"],"additionalProperties":false}]},
     "GatewayState": {
       "type": "object",
       "properties": {
         "state": {
-          "enum": [
-            "saved",
-            "denied",
-            "completed",
-            "unconfirmed", "changed"
-          ]
+          "const": "saved"
         }
       },
       "required": [
         "state"
-      ],
-      "additionalProperties": false
-    },
-    "ApprovalCard":{
-      "type":"object","required":["version","kind","title","effect","fields","confirm","reject"],"additionalProperties":false,
-      "properties":{
-        "version":{"const":1},"kind":{"type":"string"},"title":{"type":"string"},"effect":{"type":"string"},
-        "confirm":{"type":"string"},"reject":{"type":"string"},"destructive":{"type":"boolean"},
-        "fields":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["label","value"],"properties":{"label":{"type":"string"},"value":{"type":"string"}}}}
-      }
-    },
-    "ToolApproval":{
-      "type":"object","additionalProperties":false,"required":["id","topicId","label","service","title","state","expires"],
-      "properties":{
-        "id":{"$ref":"#/$defs/Identifier"},"originId":{"$ref":"#/$defs/Identifier"},"topicId":{"$ref":"#/$defs/Identifier"},
-        "service":{"type":"string"},"label":{"type":"string"},"title":{"type":"string"},"detail":{"type":"string"},
-        "expires":{"type":"string","format":"date-time"},"state":{"enum":["pending","running","completed","denied","unconfirmed","changed","expired"]}
-      }
-    },
-    "ReviewResponse":{"oneOf":[{"$ref":"#/$defs/ReviewResults"},{"$ref":"#/$defs/GatewayReview"},{"type":"object","additionalProperties":false,"required":["state"],"properties":{"state":{"enum":["running","completed","denied","unconfirmed","changed","expired"]}}}]},
-    "GatewayReview": {
-      "type": "object",
-      "properties": {
-        "workflow":{"type":"boolean"},
-        "originId":{"$ref":"#/$defs/Identifier"},"editField":{"enum":["body","text"]},
-        "card":{"$ref":"#/$defs/ApprovalCard"},
-        "provider":{"type":"string"},
-
-        "id": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        },
-        "service": {
-          "type": "string"
-        },
-        "expires": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "state": {
-          "const": "pending"
-        },
-        "query": {
-          "type": "object",
-          "properties": {
-            "action": {
-              "const": "call_mcp_tool"
-            },
-            "tool": {
-              "type": "string"
-            },
-            "account": {
-              "type": "string"
-            },
-            "arguments": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action",
-            "tool",
-            "account",
-            "arguments"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "id", "card", "provider",
-        "label",
-        "service",
-        "expires",
-        "state",
-        "query"
       ],
       "additionalProperties": false
     },
@@ -261,24 +179,8 @@
     },
     "GatewaySettings": {
       "type": "object",
-      "properties": {
-        "accounts": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/GatewayAccount"
-          }
-        },
-        "reviews": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/GatewayReview"
-          }
-        }
-      },
-      "required": [
-        "accounts",
-        "reviews"
-      ],
+      "properties": {"accounts": {"type": "array", "items": {"$ref": "#/$defs/GatewayAccount"}}},
+      "required": ["accounts"],
       "additionalProperties": false
     },
     "ConfigField": {
@@ -689,27 +591,24 @@
     "Capabilities": {
       "type": "object",
       "description": "Supported owner API features only. Availability and permission are checked per request.",
-      "required": ["contract", "presentations", "feedbackModes", "decisionActions"],
+      "required": ["contract", "prompts"],
       "properties": {
-        "features": {"type":"array","uniqueItems":true,"items":{"type":"string"}},
+        "features": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
         "contract": {"type": "string", "minLength": 1},
-        "presentations": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
-        "feedbackModes": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
-        "decisionActions": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+        "prompts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}, "description": "The kinds this server sends, each with its version."}
       }
     },
     "Page": {
       "properties": {
         "work": {"$ref": "#/$defs/WorkDetail"},
-        "approvals":{"type":"array","items":{"$ref":"#/$defs/ToolApproval"},"maxItems":64},
         "capabilities": {"$ref": "#/$defs/Capabilities"},
         "apps": {"$ref": "#/$defs/AppCatalog"},
         "linked": {"$ref": "#/$defs/Linked"},
         "activity": {"$ref": "#/$defs/Activity"},
         "chatId": {"$ref": "#/$defs/Identifier"},
-        "decisions": {"$ref": "#/$defs/Decisions"},
+        "prompts": {"$ref": "#/$defs/Prompts", "description": "Everything open and what was settled recently. Comes with every chat.history."},
+        "prompt": {"$ref": "#/$defs/Prompt"},
         "document": {"$ref": "#/$defs/Document"},
-        "appPreview":{"type":"string","maxLength":32768},
         "evidence": {"$ref": "#/$defs/Evidence"},
         "trace": {"$ref": "#/$defs/MessageTrace"},
         "lab": {"$ref": "#/$defs/Lab"},
@@ -718,7 +617,7 @@
         "mode": {"const": "codex"},
         "more": {
           "type": "boolean",
-          "description": "Advance using messages, decisions or records as specified by the method."
+          "description": "Advance using messages or records as specified by the method."
         },
         "part": {"$ref": "#/$defs/FilePart"},
         "pushEnabled": {"type": "boolean"},
@@ -914,14 +813,6 @@
       "required": ["source", "connected", "status", "pending", "filtered", "gaps"],
       "type": "object"
     },
-    "Decisions": {
-      "properties": {
-        "items": {"items": {"$ref": "#/$defs/Request"}, "type": "array", "maxItems": 25},
-        "version": {"type": "integer", "format": "int64", "minimum": 0}
-      },
-      "required": ["version", "items"],
-      "type": "object"
-    },
     "QuestionOption": {
       "type": "object",
       "required": ["id", "label"],
@@ -930,137 +821,145 @@
         "label": {"type": "string", "minLength": 1, "maxLength": 80}
       }
     },
-    "Presentation": {
+    "PromptQuestion": {
       "type": "object",
-      "required": ["kind", "version"],
+      "required": ["mode"],
       "properties": {
-        "kind": {"type": "string", "minLength": 1},
-        "version": {"type": "integer", "minimum": 1}
+        "mode": {"enum": ["text", "single", "multiple"]},
+        "input": {"type": "string", "description": "date asks for a day, checklist for things to tick off. Show an unknown value as usual for its mode."},
+        "options": {"type": "array", "minItems": 2, "maxItems": 6, "uniqueItems": true, "items": {"$ref": "#/$defs/QuestionOption"}},
+        "selected": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"type": "string", "pattern": "^[1-6]$"}, "description": "What the owner chose. Only once it is done."},
+        "note": {"type": "string", "minLength": 1, "description": "What the owner wrote next to the choices."}
       },
-      "description": "Unrecognized kinds and versions remain readable with all actions disabled.",
-      "if": {"properties": {"kind": {"const": "ask_feedback"}, "version": {"const": 1}}},
-      "then": {
-        "required": ["mode", "prompt"],
-        "properties": {
-          "mode": {"enum": ["text", "single", "multiple"]},
-          "input": {"type":"string"},
-          "prompt": {"type": "string", "minLength": 1},
-          "options": {"type": "array", "minItems": 2, "maxItems": 6, "uniqueItems": true, "items": {"$ref": "#/$defs/QuestionOption"}},
-          "selected": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"type": "string", "pattern": "^[1-6]$"}},
-          "comment": {"type": "string", "minLength": 1}
-        },
-        "dependentRequired": {"comment": ["selected"]},
-        "if": {"properties": {"mode": {"const": "text"}}},
-        "then": {"properties": {"options": false, "selected": false}},
-        "else": {
-          "required": ["options"],
-          "if": {"properties": {"mode": {"const": "single"}}},
-          "then": {"properties": {"selected": {"maxItems": 1}}}
-        }
-      },
+      "dependentRequired": {"note": ["selected"]},
+      "if": {"properties": {"mode": {"const": "text"}}},
+      "then": {"properties": {"options": false, "selected": false}},
       "else": {
-        "properties": {
-          "thread": {"$ref": "#/$defs/CodingThread"},
-          "questions": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/CodingQuestion"}, "description": "Only for coding_question. Empty if the agent needs a permission, which T3 Code does not describe. The owner answers in T3 Code. Decline only stops showing it."},
-          "outcome": {"type": "string", "description": "How it ended in T3 Code: resolved, expired or cancelled"}
-        },
-        "if": {"properties": {"version": {"const": 1}, "kind": {"enum": ["ask_permission", "connector_write", "booking_draft"]}}},
-        "then": {"properties": {"mode": false, "options": false, "selected": false, "comment": false}}
+        "required": ["options"],
+        "if": {"properties": {"mode": {"const": "single"}}},
+        "then": {"properties": {"selected": {"maxItems": 1}}}
       }
     },
-    "Request": {
+    "PromptButton": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
       "properties": {
-        "account": {"type": "string"},
-        "answer": {"type": "string"},
-        "before": {"type": "string"},
-        "blocked": {"type": "string"},
-        "canReview": {"type": "boolean"},
-        "checked": {"type": "boolean"},
-        "continuation": {"type": "string"},
-        "delivery": {"type": "string"},
-        "digest": {
-          "type": "string",
-          "description": "Opaque digest from a connector write request. Confirm only the exact preview reviewed by the owner."
-        },
-        "evidence": {"type": "string"},
-        "expiresAt": {"type": "string", "format": "date-time", "description": "Deadline of a pending connector write. The server refuses both decisions after it."},
-        "id": {"type": "string"},
-        "messageId": {"type": "string"},
-        "observed": {"type": "string"},
-        "presentation": {"$ref": "#/$defs/Presentation"},
-        "proposal": {
-          "$ref": "#/$defs/Proposal",
-          "description": "Display data. Never treat a proposal as the owner’s approval or forward it as a command."
-        },
-        "receiptReason": {"type": "string"},
-        "state": {"type": "string"},
-        "targetRev": {"format": "int64", "type": "integer"},
-        "taskId": {"type": "string"},
-        "topicId": {"type": "string"}
-      },
-      "required": ["id", "topicId", "messageId", "state", "proposal", "targetRev", "presentation"],
-      "if": {"properties": {"state": {"not": {"const": "answered"}}}},
-      "then": {"properties": {"presentation": {
-        "if": {"properties": {"kind": {"const": "ask_feedback"}, "version": {"const": 1}}},
-        "then": {"properties": {"selected": false}}
-      }}},
-      "type": "object"
+        "label": {"type": "string", "minLength": 1, "maxLength": 60},
+        "destructive": {"type": "boolean"}
+      }
     },
-    "Proposal": {
+    "PromptDetails": {
+      "type": "object",
+      "description": "Everything the owner approves. Without exact, or with a field this client cannot show, turn Approve off.",
+      "required": ["fields", "effect", "exact", "approve", "decline"],
       "properties": {
-        "adjustments": {"items": {"$ref": "#/$defs/Adjustment"}, "type": "array"},
-        "after": {"items": {"type": "string"}, "type": "array"},
-        "alternative": {"$ref": "#/$defs/AlternativePlan"},
-        "assess": {"type": "string"},
-        "at": {"type": "string"},
-        "background": {"type": "string"},
-        "blocker": {"type": "string"},
-        "budget": {"$ref": "#/$defs/CostUpdate"},
-        "cadence": {"type": "string"},
-        "calendar": {"type": "string"},
-        "compare": {"type": "string"},
-        "conditions": {"items": {"type": "string"}, "type": "array"},
-        "confirmed": {"type": "string"},
-        "constraints": {"$ref": "#/$defs/Constraints"},
-        "cooldown": {"type": "string"},
-        "days": {"type": "string"},
-        "destination": {"type": "string"},
-        "detail": {"type": "string"},
-        "followUp": {"type": "string"},
-        "frequency": {"type": "string"},
-        "goal": {"type": "string"},
-        "guards": {"items": {"type": "string"}, "type": "array"},
-        "hold": {"type": "string"},
-        "integration": {"type": "string"},
-        "list": {"$ref": "#/$defs/Comparison"},
-        "match": {"type": "string"},
-        "netChange": {"type": "string"},
-        "nextStep": {"type": "string"},
-        "operation": {"type": "string"},
-        "parts": {"items": {"type": "string"}, "type": "array"},
-        "record": {"$ref": "#/$defs/Record"},
-        "reference": {"type": "string"},
-        "refs": {"items": {"type": "string"}, "type": "array"},
-        "relation": {"type": "string"},
-        "section": {"type": "string"},
-        "source": {"type": "string"},
-        "state": {"type": "string"},
-        "status": {"type": "string"},
-        "step": {"type": "string"},
-        "stopWhen": {"type": "string"},
-        "target": {"type": "string"},
-        "taskId": {"type": "string"},
-        "tasks": {"items": {"type": "string"}, "type": "array"},
-        "threshold": {"type": "string"},
-        "title": {"type": "string"},
-        "tool": {"type": "string"},
-        "transition": {"type": "string"},
-        "unit": {"type": "string"},
-        "unless": {"items": {"type": "string"}, "type": "array"},
-        "window": {"type": "string"}
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "value"],
+            "properties": {"label": {"type": "string"}, "value": {"type": "string"}}
+          },
+          "description": "Plain text. Hidden direction characters are already written out, such as \\u202e."
+        },
+        "effect": {"type": "string"},
+        "edit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "value"],
+          "properties": {"label": {"type": "string"}, "value": {"type": "string"}},
+          "description": "The one text the owner may change. It is not in fields. Send the new wording as text with approve."
+        },
+        "exact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["account", "tool", "arguments"],
+          "properties": {
+            "account": {"type": "string", "minLength": 1},
+            "tool": {"type": "string", "minLength": 1},
+            "arguments": {"type": "string", "description": "JSON"}
+          }
+        },
+        "approve": {"$ref": "#/$defs/PromptButton"},
+        "decline": {"$ref": "#/$defs/PromptButton"}
+      }
+    },
+    "Prompt": {
+      "type": "object",
+      "description": "One thing that waits for the owner, or what became of it. It never changes under its ID while it is pending. Keep an unknown kind, version or state readable without actions.",
+      "required": ["id", "version", "kind", "state", "topicId", "title"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "version": {"type": "integer", "minimum": 1},
+        "kind": {"type": "string", "minLength": 1, "description": "question, approval or elsewhere"},
+        "state": {"type": "string", "minLength": 1, "description": "pending, running, done, declined, expired, changed or unknown"},
+        "topicId": {"$ref": "#/$defs/Identifier"},
+        "messageId": {"$ref": "#/$defs/Identifier", "description": "The message that asks. Show the prompt there."},
+        "groupId": {"$ref": "#/$defs/Identifier", "description": "Only for an approval. The owner message that led to it. Show the prompt with the reply to that message. Pending approvals of one group are decided together."},
+        "taskId": {"$ref": "#/$defs/Identifier"},
+        "expiresAt": {"type": "string", "format": "date-time", "description": "The server refuses every decision after it. Only while pending."},
+        "symbol": {"type": "string", "description": "The same names as in a widget."},
+        "title": {"type": "string", "minLength": 1},
+        "line": {"type": "string", "description": "What it is about, such as the recipient."},
+        "account": {"type": "string", "description": "The app and account it uses."},
+        "result": {"type": "string", "description": "What happened, in words."},
+        "links": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/WidgetLink"}, "description": "Where the owner can look, such as the calendar after an unknown outcome."},
+        "continuation": {"enum": ["queued", "running", "failed"], "description": "How the work that waited for this answer goes on."},
+        "workflow": {"type": "boolean", "description": "A step of a workflow, which asks even for a read."},
+        "question": {"$ref": "#/$defs/PromptQuestion"},
+        "thread": {"$ref": "#/$defs/CodingThread"},
+        "questions": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/CodingQuestion"}, "description": "Only for elsewhere. Empty if the agent needs a permission, which T3 Code does not describe."},
+        "details": {"$ref": "#/$defs/PromptDetails", "description": "Only from prompt.get, and only for a pending approval."}
       },
-      "required": ["tool"],
-      "type": "object"
+      "allOf": [
+        {
+          "if": {"properties": {"version": {"const": 1}, "kind": {"const": "question"}}},
+          "then": {"required": ["question", "messageId"]},
+          "else": {"properties": {"question": false}}
+        },
+        {
+          "if": {"properties": {"version": {"const": 1}, "kind": {"const": "approval"}, "state": {"const": "pending"}}},
+          "then": {"required": ["account", "expiresAt"]},
+          "else": {"properties": {"details": false}}
+        },
+        {
+          "if": {"properties": {"state": {"not": {"const": "done"}}}},
+          "then": {"properties": {"question": {"properties": {"selected": false}}}}
+        }
+      ]
+    },
+    "Prompts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Prompt"}},
+        "partial": {"type": "boolean", "description": "The gateway did not answer, so approvals are missing. Keep the ones you have, without actions."}
+      }
+    },
+    "PromptOutcomes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcomes"],
+      "properties": {
+        "outcomes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "state"],
+            "properties": {
+              "id": {"$ref": "#/$defs/Identifier"},
+              "state": {"type": "string", "description": "running, done, declined, expired, changed or unknown"},
+              "result": {"type": "string"}
+            }
+          }
+        }
+      }
     },
     "Adjustment": {"properties": {"brief": {"type": "string"}, "id": {"type": "string"}}, "required": ["id"], "type": "object"},
     "AlternativePlan": {
@@ -1189,16 +1088,6 @@
         "checked": {"format": "date-time", "type": "string"},
         "current": {"format": "int64", "type": "integer"},
         "tables": {"type":"array","maxItems":8,"items":{"type":"object","required":["header","first","rows"],"additionalProperties":false,"properties":{"header":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":12},"first":{"type":"integer","minimum":2},"rows":{"type":"array","minItems":1,"maxItems":150,"items":{"type":"array","minItems":2,"maxItems":12,"items":{"type":"string"}}}}}},
-        "pinnedApp":{"type":"boolean"},"appAlerts":{"type":"boolean"},"interactive":{"type":"boolean"},
-        "program":{"type":"object","additionalProperties":false,"required":["status","access"],"properties":{
-          "status":{"enum":["idle","invalid","blocked","queued","running","failed","ready","cancelled"]},
-          "access":{"type":"array","items":{"type":"string"}},"digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"id":{"$ref":"#/$defs/Identifier"},
-          "language":{"enum":["javascript","python"]},
-          "log":{"type":"array","maxItems":16,"items":{"type":"string","maxLength":512}},
-          "download":{"type":"object","additionalProperties":false,"required":["format","data"],"properties":{"format":{"enum":["docx","pptx","xlsx","pdf"]},"data":{"type":"string","contentEncoding":"base64","maxLength":131072}}},
-          "history":{"type":"array","maxItems":12,"items":{"type":"object","required":["at","status","ms"],"additionalProperties":false,"properties":{"at":{"type":"string","format":"date-time"},"status":{"enum":["failed","ready"]},"ms":{"type":"integer","minimum":0}}}},
-          "cadence":{"enum":["once","quarter_hour","hourly","daily"]},"next":{"type":"string","format":"date-time"},"html":{"type":"string"},"reason":{"type":"string"}
-        }},
         "editableBody": {"type": "string"},
         "following": {"type": "boolean"},
         "id": {"type": "string"},
@@ -1462,66 +1351,69 @@
     },
     "Sky": {"type":"string","description":"clear, partly_cloudy, cloudy, fog, drizzle, rain, sleet, snow, thunderstorm or wind. Show an unknown one as cloudy."},
     "WeatherPoint": {"type":"object","required":["at","celsius","sky","rainPercent","windKmh"],"properties":{"at":{"type":"string","format":"date-time"},"celsius":{"type":"number"},"sky":{"$ref":"#/$defs/Sky"},"rainPercent":{"type":"integer","minimum":0,"maximum":100},"windKmh":{"type":"number"},"night":{"type":"boolean"}}},
-    "Forecast": {"type":"object","required":["place","latitude","longitude","zone","provider"],"description":"Filled from the provider. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.","properties":{
+    "MapAccess": {"type":"object","additionalProperties":false,"required":["token","expires"],"description":"Lets a browser on this server's web address load Apple's map.","properties":{"token":{"type":"string"},"expires":{"type":"string","format":"date-time"}}},
+    "WidgetTone": {"type":"string","description":"info: the assistant works on it. attention: the owner's move. warning: changed or late. good. bad. Show an unknown one as neutral. The words always say it too."},
+    "WidgetValue": {"type":"object","required":["kind"],"description":"Format it for the device. Leave out an unknown kind.","properties":{
+      "kind":{"type":"string","description":"time, date, duration, distance, money, number or text"},
+      "at":{"type":"string","format":"date-time"},"date":{"type":"string","format":"date"},"seconds":{"type":"integer","minimum":0},"meters":{"type":"integer","minimum":0},
+      "amount":{"type":"string","pattern":"^-?[0-9]{1,15}(\\.[0-9]{1,6})?$"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+      "number":{"type":"number","minimum":-1e12,"maximum":1e12},"unit":{"type":"string","maxLength":12},"digits":{"type":"integer","minimum":0,"maximum":6},"text":{"type":"string","maxLength":60}},
+      "allOf":[
+        {"if":{"properties":{"kind":{"const":"time"}}},"then":{"required":["at"]}},{"if":{"properties":{"kind":{"const":"date"}}},"then":{"required":["date"]}},
+        {"if":{"properties":{"kind":{"const":"money"}}},"then":{"required":["amount","currency"]}},{"if":{"properties":{"kind":{"const":"number"}}},"then":{"required":["number"]}},
+        {"if":{"properties":{"kind":{"const":"text"}}},"then":{"required":["text"]}}]},
+    "WidgetBadge": {"type":"object","required":["text"],"properties":{"text":{"type":"string","minLength":1,"maxLength":60},"tone":{"$ref":"#/$defs/WidgetTone"}}},
+    "WidgetStatus": {"type":"object","required":["text"],"description":"Add how long it lasts since then, or how long it took until then.","properties":{"text":{"type":"string","minLength":1,"maxLength":60},"tone":{"$ref":"#/$defs/WidgetTone"},"since":{"type":"string","format":"date-time"},"until":{"type":"string","format":"date-time"}}},
+    "WidgetPoint": {"type":"object","required":["name","latitude","longitude"],"properties":{"name":{"type":"string","minLength":1,"maxLength":200},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180}}},
+    "WidgetLink": {"type":"object","required":["kind"],"description":"A target. Build the address from it. Ignore an unknown kind.","properties":{
+      "kind":{"type":"string","description":"web, maps, t3code or waddleby"},"label":{"type":"string","maxLength":60,"description":"For t3code the verb, such as Answer. The client adds where."},
+      "url":{"type":"string","format":"uri","pattern":"^https://","maxLength":2000},"own":{"type":"boolean","description":"An address of the service itself. Show the host of any other."},
+      "from":{"$ref":"#/$defs/WidgetPoint"},"to":{"$ref":"#/$defs/WidgetPoint"},"mode":{"type":"string"},
+      "environment":{"type":"string"},"thread":{"type":"string"},"topicId":{"type":"string"},"documentId":{"type":"string"}},
+      "allOf":[{"if":{"properties":{"kind":{"const":"web"}}},"then":{"required":["url"]}},{"if":{"properties":{"kind":{"const":"maps"}}},"then":{"required":["to"]}},{"if":{"properties":{"kind":{"const":"t3code"}}},"then":{"required":["environment","thread"]}}]},
+    "WidgetItem": {"type":"object","required":["title"],"properties":{
+      "title":{"type":"string","minLength":1,"maxLength":200},"detail":{"type":"string","maxLength":240},
+      "start":{"type":"string","format":"date-time"},"end":{"type":"string","format":"date-time"},
+      "date":{"type":"string","format":"date","description":"For the whole day."},"endDate":{"type":"string","format":"date","description":"The day after the last one."},
+      "value":{"$ref":"#/$defs/WidgetValue"},"badge":{"$ref":"#/$defs/WidgetBadge"},"link":{"$ref":"#/$defs/WidgetLink"}}},
+    "WidgetText": {"type":"object","required":["type","text"],"properties":{"type":{"const":"text"},"text":{"type":"string","minLength":1,"maxLength":1000}}},
+    "WidgetFacts": {"type":"object","required":["type","items"],"properties":{"type":{"const":"facts"},"items":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["label","text"],"properties":{"label":{"type":"string","minLength":1,"maxLength":80},"text":{"type":"string","minLength":1,"maxLength":500}}}}}},
+    "WidgetList": {"type":"object","required":["type","items"],"properties":{"type":{"const":"list"},"style":{"type":"string","description":"agenda, numbered or missing. The numbers belong to the pins of a map."},"items":{"type":"array","minItems":1,"maxItems":12,"items":{"$ref":"#/$defs/WidgetItem"}},"omitted":{"type":"integer","minimum":1,"description":"Rows that were not sent."}}},
+    "WidgetChart": {"type":"object","required":["type","style"],"properties":{"type":{"const":"chart"},"style":{"type":"string","description":"bars, line or spans"},
+      "bars":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["label","value"],"properties":{"label":{"type":"string","minLength":1,"maxLength":80},"detail":{"type":"string","maxLength":240},"value":{"$ref":"#/$defs/WidgetValue"}}}},
+      "points":{"type":"array","minItems":2,"maxItems":120,"description":"In order of time. A point without a value is a gap.","items":{"type":"object","required":["at"],"properties":{"at":{"type":"string","format":"date-time"},"value":{"type":"number"},"low":{"type":"number"},"high":{"type":"number"}}}},
+      "unit":{"type":"string","maxLength":12},"digits":{"type":"integer","minimum":0,"maximum":6},
+      "from":{"type":"string","format":"date-time"},"to":{"type":"string","format":"date-time"},"rest":{"type":"string","maxLength":40,"description":"The state between the spans."},
+      "spans":{"type":"array","maxItems":120,"items":{"type":"object","required":["from","to","label"],"properties":{"from":{"type":"string","format":"date-time"},"to":{"type":"string","format":"date-time"},"label":{"type":"string","minLength":1,"maxLength":40},"tone":{"$ref":"#/$defs/WidgetTone"}}}}},
+      "allOf":[{"if":{"properties":{"style":{"const":"bars"}}},"then":{"required":["bars"]}},{"if":{"properties":{"style":{"const":"line"}}},"then":{"required":["points"]}},{"if":{"properties":{"style":{"const":"spans"}}},"then":{"required":["from","to","rest"]}}]},
+    "WidgetRoute": {"type":"object","required":["mode","from","to","meters","seconds","provider"],"properties":{
+      "mode":{"type":"string","description":"walking, cycling, driving or transit"},"from":{"$ref":"#/$defs/WidgetPoint"},"to":{"$ref":"#/$defs/WidgetPoint"},
+      "meters":{"type":"integer","minimum":0},"seconds":{"type":"integer","minimum":0},"provider":{"type":"string"},
+      "path":{"type":"array","maxItems":400,"description":"Latitude and longitude along the way. Missing for transit.","items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}},
+    "WidgetMap": {"type":"object","required":["type"],"description":"Places or one route.","properties":{"type":{"const":"map"},"places":{"type":"array","minItems":1,"maxItems":12,"items":{"$ref":"#/$defs/WidgetPoint"}},"route":{"$ref":"#/$defs/WidgetRoute"}},"oneOf":[{"required":["places"]},{"required":["route"]}]},
+    "WidgetForecast": {"type":"object","required":["type","place","latitude","longitude","zone","provider"],"description":"It draws the whole card. For provider apple, show the Apple Weather mark and link to https://weatherkit.apple.com/legal-attribution.html. Link each alert.","properties":{"type":{"const":"forecast"},
       "place":{"type":"string"},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180},
       "zone":{"type":"string","description":"Show all times in this zone."},"provider":{"type":"string","description":"apple or open-meteo"},
       "now":{"$ref":"#/$defs/WeatherPoint"},"hours":{"type":"array","maxItems":24,"items":{"$ref":"#/$defs/WeatherPoint"}},
       "days":{"type":"array","maxItems":10,"items":{"type":"object","required":["date","low","high","sky","rainPercent"],"properties":{"date":{"type":"string","format":"date"},"low":{"type":"number"},"high":{"type":"number"},"sky":{"$ref":"#/$defs/Sky"},"rainPercent":{"type":"integer","minimum":0,"maximum":100}}}},
       "alerts":{"type":"array","maxItems":4,"items":{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"until":{"type":"string","format":"date-time"},"link":{"type":"string","format":"uri"}}}}}},
-    "RoutePoint": {"type":"object","required":["name","latitude","longitude"],"properties":{"name":{"type":"string"},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180}}},
-    "Route": {"type":"object","required":["mode","from","to","meters","seconds","provider"],"properties":{
-      "mode":{"type":"string","description":"walking, cycling, driving or transit"},"from":{"$ref":"#/$defs/RoutePoint"},"to":{"$ref":"#/$defs/RoutePoint"},
-      "meters":{"type":"integer","minimum":0},"seconds":{"type":"integer","minimum":0},"provider":{"type":"string"},
-      "path":{"type":"array","maxItems":400,"description":"Latitude and longitude along the way. Missing for transit.","items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}},
-    "Journeys": {"type":"object","required":["from","to","zone","provider","trips"],"description":"The next connections between two stops, filled from the timetable.","properties":{
+    "WidgetTrips": {"type":"object","required":["type","from","to","zone","provider","trips"],"description":"The next connections between two stops. It draws the whole card.","properties":{"type":{"const":"trips"},
       "from":{"type":"string"},"to":{"type":"string"},"zone":{"type":"string","description":"Show all times in this zone."},"provider":{"type":"string","description":"The timetable to credit."},
       "trips":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["departure","arrival","transfers"],"properties":{
         "departure":{"type":"string","format":"date-time"},"arrival":{"type":"string","format":"date-time"},"expected":{"type":"string","format":"date-time","description":"The arrival with current delays."},
         "platform":{"type":"string"},"board":{"type":"string","description":"The stop where the first ride starts, if there is a way to walk first."},"boardAt":{"type":"string","format":"date-time"},"line":{"type":"string","description":"The trains in order, separated by an arrow."},"transfers":{"type":"integer","minimum":0},
         "delayMinutes":{"type":"integer","minimum":0},"cancelled":{"type":"boolean"},"warning":{"type":"string"}}}}}},
-    "WebResults": {"type":"object","required":["style","checked","items"],"description":"Pages found for one question, in the order to show them. The server sorts offers by total. Show the host of each link.","properties":{
-      "style":{"type":"string","description":"offers, options or sources. Show an unknown one as options."},"checked":{"type":"string","format":"date-time"},"picture":{"$ref":"#/$defs/ChatFile"},
-      "items":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["name","link"],"properties":{
-        "name":{"type":"string","minLength":1,"maxLength":100},"detail":{"type":"string","maxLength":220},"link":{"type":"string","format":"uri","pattern":"^https://"},"picture":{"$ref":"#/$defs/ChatFile"},
-        "currency":{"type":"string","pattern":"^[A-Z]{3}$"},"price":{"type":"string","description":"Decimal price of the item alone."},
-        "delivery":{"type":"string","description":"Decimal delivery cost, 0 when free. Missing means unknown, never free."},
-        "total":{"type":"string","description":"Price and delivery. Only present if both are known."},
-        "cheapest":{"type":"boolean","description":"Only set if every offer has a total."},
-        "pick":{"type":"boolean","description":"The one the assistant recommends in its reply. At most one."}}}}}},
-    "WebPictures": {"type":"object","required":["items"],"description":"Pictures from the web or images the owner sent earlier. The server keeps the files, so a client never contacts a website to show one. Only a picture from the web has a link.","properties":{
-      "items":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["file"],"properties":{"file":{"$ref":"#/$defs/ChatFile"},"caption":{"type":"string","maxLength":160},"link":{"type":"string","format":"uri","pattern":"^https://"}}}}}},
-    "BrowserWork": {"type":"object","required":["id","state","step","updated"],"description":"What the assistant is doing in its own browser. An action that needs the owner is a separate request with its exact content.","properties":{
-      "id":{"$ref":"#/$defs/Identifier"},"state":{"type":"string","description":"working, waiting, done, stopped or failed. Show an unknown one without actions."},
-      "step":{"type":"string","minLength":1,"maxLength":160},"link":{"type":"string","format":"uri","pattern":"^https://"},"picture":{"$ref":"#/$defs/ChatFile"},"updated":{"type":"string","format":"date-time"}}},
-    "MapAccess": {"type":"object","additionalProperties":false,"required":["token","expires"],"description":"Lets a browser on this server's web address load Apple's map.","properties":{"token":{"type":"string"},"expires":{"type":"string","format":"date-time"}}},
-    "Panel": {
-      "type":"object","required":["kind","title","rows"],
-      "properties":{
-        "kind":{"type":"string"},"title":{"type":"string","minLength":1,"maxLength":96},
-        "unit":{"type":"string","maxLength":12},
-        "rows":{"type":"array","minItems":1,"maxItems":12,"items":{
-          "type":"object","required":["label"],
-          "properties":{"label":{"type":"string","minLength":1,"maxLength":80},"detail":{"type":"string","maxLength":240},
-            "value":{"type":"number","minimum":-1e12,"maximum":1e12},"latitude":{"type":"number","minimum":-90,"maximum":90},
-            "longitude":{"type":"number","minimum":-180,"maximum":180}}
-        }},
-        "weather":{"$ref":"#/$defs/Forecast"},"route":{"$ref":"#/$defs/Route"},"journeys":{"$ref":"#/$defs/Journeys"},
-        "results":{"$ref":"#/$defs/WebResults"},"pictures":{"$ref":"#/$defs/WebPictures"},"browser":{"$ref":"#/$defs/BrowserWork"},"thread":{"$ref":"#/$defs/CodingThread"}
-      },
-      "allOf":[
-        {"if":{"properties":{"kind":{"const":"weather"}}},"then":{"required":["weather"]}},
-        {"if":{"properties":{"kind":{"const":"route"}}},"then":{"required":["route"]}},
-        {"if":{"properties":{"kind":{"const":"thread"}}},"then":{"required":["thread"]}},
-        {"if":{"properties":{"kind":{"const":"journeys"}}},"then":{"required":["journeys"]}},
-        {"if":{"properties":{"kind":{"const":"results"}}},"then":{"required":["results"]}},
-        {"if":{"properties":{"kind":{"const":"pictures"}}},"then":{"required":["pictures"]}},
-        {"if":{"properties":{"kind":{"const":"browser"}}},"then":{"required":["browser"]}},
-        {"if":{"properties":{"kind":{"enum":["timeline","comparison"]}}},"then":{"properties":{"rows":{"items":{"required":["detail"]}}}}},
-        {"if":{"properties":{"kind":{"enum":["budget","chart"]}}},"then":{"properties":{"rows":{"items":{"required":["value"]}}}}},
-        {"if":{"properties":{"kind":{"const":"budget"}}},"then":{"required":["unit"],"properties":{"unit":{"pattern":"^[A-Z]{3}$"}}}},
-        {"if":{"properties":{"kind":{"const":"map"}}},"then":{"properties":{"rows":{"items":{"required":["latitude","longitude"]}}}}}
-      ]
-    },
+    "WidgetPictures": {"type":"object","required":["type","items"],"description":"Images the owner sent earlier. Load each file like any chat file, with its own topicId, never from a website.","properties":{"type":{"const":"pictures"},"items":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["file"],"properties":{"file":{"$ref":"#/$defs/ChatFile"},"caption":{"type":"string","maxLength":160}}}}}},
+    "WidgetBlock": {"description":"Skip an unknown type. If none is left, show title, status, summary and links.","oneOf":[{"$ref":"#/$defs/WidgetText"},{"$ref":"#/$defs/WidgetFacts"},{"$ref":"#/$defs/WidgetList"},{"$ref":"#/$defs/WidgetChart"},{"$ref":"#/$defs/WidgetMap"},{"$ref":"#/$defs/WidgetForecast"},{"$ref":"#/$defs/WidgetTrips"},{"$ref":"#/$defs/WidgetPictures"}]},
+    "Widget": {"type":"object","additionalProperties":false,"required":["key","symbol","title","blocks","summary"],"description":"Display data. It carries no commands and no permissions.","properties":{
+      "key":{"type":"string","minLength":1,"maxLength":600,"description":"What it is about. In a call a newer widget with the same key replaces the older one."},
+      "symbol":{"type":"string","description":"calendar, chart, door, drive, image, issue, list, mail, map, news, note, pull, route, tasks, terminal, thermometer, train or weather. Show an unknown one with a neutral symbol."},
+      "title":{"type":"string","minLength":1,"maxLength":200},"detail":{"type":"string","maxLength":240},"zone":{"type":"string","description":"Show all times in this zone."},
+      "lead":{"$ref":"#/$defs/WidgetValue","description":"The one thing to see first."},"status":{"$ref":"#/$defs/WidgetStatus"},
+      "blocks":{"type":"array","maxItems":4,"items":{"$ref":"#/$defs/WidgetBlock"}},"links":{"type":"array","maxItems":2,"items":{"$ref":"#/$defs/WidgetLink"}},
+      "source":{"type":"object","required":["name"],"description":"Missing on a view the assistant wrote itself.","properties":{"name":{"type":"string"},"account":{"type":"string"},"checkedAt":{"type":"string","format":"date-time"}}},
+      "summary":{"type":"string","minLength":1,"maxLength":240,"description":"One line for a minimized call and for a client that knows none of the blocks."},
+      "text":{"type":"array","maxItems":12,"items":{"type":"string"},"description":"What the blocks show, in words. Give it to the voice in a call."}}},
     "CallReceipt": {"type":"object","required":["id"],"properties":{"id":{"type":"string","format":"uuid"}}},
     "CallPicture": {"type":"object","required":["id","startMs","reason","state"],"properties":{
       "id":{"type":"string","format":"uuid"},"startMs":{"type":"integer","minimum":0},"reason":{"type":"string"},
@@ -1545,7 +1437,7 @@
         "call":{"$ref":"#/$defs/CallInfo"},
         "callId": {"$ref": "#/$defs/Identifier", "description": "The call this owner message was spoken in. The call message has this ID once the call ends."},
         "brief": {"$ref":"#/$defs/MessageBrief"},
-        "quote": {"$ref":"#/$defs/Quote"}, "panel": {"$ref":"#/$defs/Panel"},
+        "quote": {"$ref":"#/$defs/Quote"}, "widget": {"$ref":"#/$defs/Widget"},
         "loginCode": {"type":"object","additionalProperties":false,"required":["code","expiresAt"],"properties":{"code":{"type":"string","minLength":4,"maxLength":24},"expiresAt":{"type":"string","format":"date-time"}}},
         "author": {"type": "string"},
         "body": {"type": "string"},
@@ -1564,7 +1456,7 @@
         "id": {"$ref": "#/$defs/Identifier"},
         "records": {"items": {"$ref": "#/$defs/RecordLink"}, "type": "array"},
         "replyTo": {"$ref": "#/$defs/Identifier"},
-        "requests": {"items": {"$ref": "#/$defs/Request"}, "type": "array"},
+        "prompts": {"items": {"$ref": "#/$defs/Prompt"}, "type": "array", "description": "What this message asked. An entry in the page’s prompts is newer."},
         "retrying": {"type": "boolean"},
         "rev": {"format": "int64", "type": "integer"},
         "scheduleLinks": {"items": {"$ref": "#/$defs/ScheduleLink"}, "type": "array"},
@@ -2085,14 +1977,12 @@
         "planSources": {"items": {"$ref": "#/$defs/SignalSource"}, "type": "array"},
         "projectDecisions": {"items": {"$ref": "#/$defs/ProjectDecision"}, "type": "array"},
         "records": {"items": {"$ref": "#/$defs/RecordCount"}, "type": "array"},
-        "requests": {"items": {"$ref": "#/$defs/Request"}, "type": "array"},
         "researchRatings": {"items": {"$ref": "#/$defs/ResearchRating"}, "type": "array"},
         "reviews": {"items": {"$ref": "#/$defs/ProjectReview"}, "type": "array"},
         "scenarios": {"items": {"$ref": "#/$defs/ProjectScenario"}, "type": "array"},
         "learning":{"type":"array","maxItems":100,"items":{"$ref":"#/$defs/LearningEvent"}},
         "scheduleActivity": {"items": {"$ref": "#/$defs/ScheduleRun"}, "type": "array"},
         "setupTurn":{"type":"string","format":"uuid"},
-        "programs":{"type":"array","items":{"$ref":"#/$defs/Document"}},
         "activeBriefs": {"type":"array","items":{"type":"object","required":["id","topicId","kind"],"properties":{"id":{"type":"string","format":"uuid"},"topicId":{"type":"string","format":"uuid"},"kind":{"enum":["morning","preparation","meeting"]}},"additionalProperties":false}},
         "briefPlans": {"type":"array","items":{"$ref":"#/$defs/BriefPlan"}},
         "schedules": {"items": {"$ref": "#/$defs/Schedule"}, "type": "array"},
@@ -2110,7 +2000,7 @@
           "minimum": 0,
           "description": "Snapshot watermark. Replace the current workspace only after checking chat identity and revision."
         },
-        "codingThreads": {"type":"array","maxItems":100,"items":{"$ref":"#/$defs/CodingThread"},"description":"Newest state of recent threads. Prefer it over the thread in an older card with the same account and id."},
+        "widgets": {"type":"array","maxItems":100,"items":{"$ref":"#/$defs/Widget"},"description":"Newest state of cards that can change, such as coding threads. Prefer it to the card of a message with the same key."},
         "watches": {
           "items": {
             "properties": {
@@ -2155,8 +2045,7 @@
         "scheduleActivity",
         "version",
         "topics",
-        "tasks",
-        "requests"
+        "tasks"
       ],
       "type": "object"
     },
@@ -2183,39 +2072,25 @@
         "cue": {"type": "string"},
         "dueAt": {"format": "date-time", "type": "string"},
         "evidence": {"type": "string"},
-        "followUp": {"$ref": "#/$defs/FollowUp"},
         "goal": {"type": "string"},
         "id": {"type": "string"},
         "nextStep": {"type": "string"},
         "notice": {"type": "string"},
         "origin": {"type": "string"},
-        "responded": {"type": "boolean"},
         "rev": {"format": "int64", "type": "integer"},
         "source": {"type": "string"},
         "state": {"type": "string"},
         "title": {"type": "string"},
         "topicId": {"type": "string"},
         "waitingOn": {"type": "string"},
-        "checkOnly": {"type":"boolean"},
-        "writeId": {"type": "string"}
+        "checkOnly": {"type":"boolean"}
       },
       "required": ["id", "topicId", "origin", "title", "dueAt", "state", "rev"],
-      "type": "object"
-    },
-    "FollowUp": {
-      "properties": {"destination": {"type": "string"}, "draft": {"type": "string"}, "reviewable": {"type": "boolean"}},
-      "required": ["destination", "draft", "reviewable"],
       "type": "object"
     },
     "Connection": {
       "properties": {
         "address": {"type": "string", "maxLength": 320, "description": "Account address, if the provider has reported it. Display it to tell accounts apart."},
-        "actions": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "type": "object"
-        },
         "gaps": {
           "format": "int64",
           "type": "integer"
@@ -2225,12 +2100,6 @@
         },
         "name": {
           "type": "string"
-        },
-        "operations": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         },
         "readAt": {
           "format": "date-time",
@@ -2263,8 +2132,7 @@
         "id",
         "name",
         "status",
-        "gaps",
-        "operations"
+        "gaps"
       ],
       "type": "object"
     },
@@ -2358,7 +2226,6 @@
     },
     "NotificationRule": {
       "properties": {
-        "canDraft": {"type": "boolean"},
         "choice": {"type": "string"},
         "evidence": {"type": "string"},
         "id": {"type": "string"},
@@ -2665,7 +2532,7 @@
       "required": ["id", "kind", "topicId", "title", "group", "phase"],
       "properties": {
         "id": {"$ref": "#/$defs/Identifier"},
-        "kind": {"type": "string", "description": "Currently task, request, commitment, schedule, monitor, worker or reviews."},
+        "kind": {"type": "string", "description": "Currently task, prompt, commitment, schedule, monitor, worker or reviews."},
         "topicId": {"$ref": "#/$defs/Identifier"},
         "title": {"type": "string"},
         "group": {"enum": ["needs", "progress", "todo", "closed"]},
@@ -2673,7 +2540,7 @@
         "line": {"type": "string"},
         "nextAt": {"type": "string", "format": "date-time", "description": "When Pip looks again, or the deadline of the owner's own work."},
         "repeat": {"enum": ["daily", "weekly"]},
-        "requestId": {"$ref": "#/$defs/Identifier", "description": "The decision that belongs to this item. Never show another one in its place."},
+        "promptId": {"$ref": "#/$defs/Identifier", "description": "The prompt that belongs to this item. Never show another one in its place."},
         "messageId": {"$ref": "#/$defs/Identifier", "description": "The message that shows this item as a card."},
         "actions": {
           "type": "object",
@@ -2886,14 +2753,6 @@
       "if": {"properties": {"more": {"const": true}}},
       "then": {"properties": {"records": {"properties": {"items": {"minItems": 20}}}}}
     },
-    "DecisionsPage": {
-      "type": "object",
-      "allOf": [{"$ref": "#/$defs/Page"}],
-      "required": ["decisions"],
-      "properties": {"messages": {"maxItems": 0}},
-      "if": {"properties": {"more": {"const": true}}},
-      "then": {"properties": {"decisions": {"properties": {"items": {"minItems": 25}}}}}
-    },
     "HistoryPage": {
       "type": "object",
       "allOf": [{"$ref": "#/$defs/Page"}],
@@ -2907,6 +2766,11 @@
       "properties": {"messages": {"minItems": 1, "maxItems": 1}}
     },
     "WorkPage": {"type": "object", "allOf": [{"$ref": "#/$defs/Page"}], "required": ["workspace"]},
+    "PromptPage": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/Page"}],
+      "required": ["prompt"]
+    },
     "MemoryPage": {
       "type": "object",
       "allOf": [{"$ref": "#/$defs/Page"}],

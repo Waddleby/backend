@@ -12,6 +12,10 @@ Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual 
 
 ## Database upgrades
 
+Migration 168 closes what was still open in the old queue for external writes and keeps what happened to it. An open booking draft becomes a question. It also removes the parts of the database that belonged to that queue, so an older API or worker cannot run against it. Upgrade every service, the web app and the Apple apps together. Approvals in linked accounts are not affected.
+
+Migrations 166 and 167 remove personal apps and turn each card under a reply into a [widget](../docs/decisions/19-widgets.md). A saved app stays as a document that shows its source.
+
 Migration 155 cancels approval cards for local changes created before migration 005 and removes a filter from every history read. Automatic answer messages from before migration 007 show up in history again. No released version created either.
 
 Migration 159 records the scorer’s confidence and what an update may do in the middle of a conversation. It changes no existing row. Upgrade the worker, agent and triage service together. If the triage service is older or newer than the worker, events go to the agent unscreened. An older worker rejects assessments from a newer agent that use the new field.

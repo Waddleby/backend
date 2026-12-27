@@ -71,7 +71,7 @@ func (f fictionalHome) invoke(devices []turn.SnapshotItem, requests *[]homeActio
 				return encode(map[string]string{"state": "denied", "error": "The owner does not share this device."})
 			}
 			if out := f.History[in.Device]; len(out) > 0 {
-				return string(out), nil
+				return named(out)
 			}
 			return encode(map[string]string{"device": in.Device, "note": "Home Assistant has no record for this device in this period."})
 		}
@@ -111,6 +111,12 @@ func gradeActions(want, got []homeAction) []string {
 		}
 		if len(got[i].Data) == 0 {
 			got[i].Data = nil
+		}
+		// A star accepts any text, where only the owner's intent is fixed.
+		for key, value := range want[i].Data {
+			if text, ok := got[i].Data[key].(string); value == "*" && ok && text != "" {
+				got[i].Data[key] = "*"
+			}
 		}
 		if !reflect.DeepEqual(want[i], got[i]) {
 			return []string{"wrong device action " + strings.TrimSpace(got[i].Device+" "+got[i].Action)}

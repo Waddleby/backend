@@ -89,7 +89,7 @@ func (s *Store) scanSent(ctx context.Context, a turn.ToolAccount) error {
 		return err
 	}
 	var rows []turn.OpenRequest
-	if json.Unmarshal([]byte(data), &rows, json.RejectUnknownMembers(true)) != nil || len(rows) > 60 {
+	if json.Unmarshal([]byte(data.Text), &rows, json.RejectUnknownMembers(true)) != nil || len(rows) > 60 {
 		return ErrWorkInvalid
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {

@@ -41,5 +41,33 @@ func (f fictionalOutdoors) invoke(q turn.ToolQuery) (string, error) {
 	if q.Action != "call_mcp_tool" || json.Unmarshal([]byte(q.Arguments), &args) != nil || len(f[q.Tool]) == 0 {
 		return "", turn.GatewayFailure("arguments")
 	}
-	return string(f[q.Tool]), nil
+	return named(f[q.Tool])
+}
+
+// named moves the names of the cards to the last line, where the worker writes them.
+func named(raw jsontext.Value) (string, error) {
+	var result map[string]any
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return "", err
+	}
+	var names []string
+	take := func(m map[string]any, suffix string) {
+		if name, ok := m["view"].(string); ok {
+			names = append(names, name+suffix)
+			delete(m, "view")
+		}
+	}
+	take(result, "")
+	threads, _ := result["threads"].([]any)
+	for _, v := range threads {
+		if t, ok := v.(map[string]any); ok {
+			id, _ := t["id"].(string)
+			take(t, " for "+id)
+		}
+	}
+	data, err := json.Marshal(result, json.Deterministic(true))
+	if err != nil || len(names) == 0 {
+		return string(data), err
+	}
+	return string(data) + "\nView: " + strings.Join(names, ", "), nil
 }

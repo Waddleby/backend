@@ -92,7 +92,7 @@ func TestPollDatabase(t *testing.T) {
 	calls, calendarCalls := 0, 0
 	retry := now.Add(30 * time.Minute)
 	data := `{"cursor":{"historyId":"100"}}`
-	s.Gateway = func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 		if !scope.Scheduled {
 			return "", errors.New("interactive poll")
 		}
@@ -137,7 +137,7 @@ func TestPollDatabase(t *testing.T) {
 			}
 		}
 		return data, nil
-	}
+	})
 	poll := func(fail bool, count int) {
 		t.Helper()
 		if err := s.pollOnce(ctx); (err != nil) != fail {
@@ -300,7 +300,7 @@ func checkRecapPoll(t *testing.T, s *Store, now *time.Time) {
 	drive := "google_4545454545454545.drive"
 	account := turn.ToolAccount{ID: id, Name: "Studio", Revision: "calendar-rule", Service: "calendar", Read: []string{"list_events"}, Principal: "synthetic", Poll: true, Notes: drive, NotesRev: "drive-rule"}
 	canceled := false
-	s.Gateway = func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 		if !scope.Scheduled {
 			return "", ErrWorkInvalid
 		}
@@ -316,7 +316,7 @@ func checkRecapPoll(t *testing.T, s *Store, now *time.Time) {
 			status = "cancelled"
 		}
 		return `{"events":[{"id":"meet","recurringEventId":"weekly","attendees":[{}],"organizer":{"self":true},"summary":"Alpine launch","start":{"dateTime":"` + start.Format(time.RFC3339) + `"},"end":{"dateTime":"` + end.Format(time.RFC3339) + `"}},{"id":"canceled","status":"` + status + `","attendees":[{}],"summary":"Canceled","start":{"dateTime":"` + start.Format(time.RFC3339) + `"},"end":{"dateTime":"` + end.Format(time.RFC3339) + `"}}]}`, nil
-	}
+	})
 	if _, err := s.db.Exec(ctx, "UPDATE chat_automation SET initiative='Balanced',paused=false"); err != nil {
 		t.Fatal(err)
 	}
@@ -596,13 +596,13 @@ func checkGoogleEvents(t *testing.T, base *Store, now time.Time) {
 
 func TestWelcomeInboxBoundToReview(t *testing.T) {
 	calls := 0
-	s := Store{Gateway: func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	s := Store{Gateway: textGateway(func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 		calls++
 		if !scope.Scheduled || scope.Topic != "main" || scope.Routes[q.Account] != "grant-a" || q.Action != turn.WelcomeInbox || q.Tool != "search_threads" || q.Arguments != "" {
 			t.Fatal("wrong welcome scope")
 		}
 		return `{"messages":[{"from":"sender@example.org","subject":"Meeting brief","body":"hidden body"}]}`, nil
-	}}
+	})}
 	j := Job{topic: "main", check: &assistantCheck{Slot: "welcome", Routes: map[string]string{"work": "grant-a"}}}
 	for range 2 {
 		output, err := s.accountCatalog(t.Context(), &j, `[{"account":"work","service":"gmail","principal":"hidden principal","poll":true,"read":["search_threads","get_message"]},{"account":"personal","service":"gmail","principal":"hidden other","poll":true,"read":["search_threads"]}]`)
@@ -621,7 +621,7 @@ func TestMeetOccurrenceRead(t *testing.T) {
 	for _, state := range []string{"processing", "ready"} {
 		reads := 0
 		var s Store
-		s.Gateway = func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+		s.Gateway = textGateway(func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 			if q.Action == "list_mcp_tools" {
 				return catalog, nil
 			}
@@ -631,7 +631,7 @@ func TestMeetOccurrenceRead(t *testing.T) {
 			}
 			reads++
 			return `{"state":"` + state + `","text":"[00:03] Lee · Review the mockup."}`, nil
-		}
+		})
 		j := &Job{topic: "main", scheduled: true, check: &assistantCheck{Calendar: "cal", Routes: map[string]string{"cal": "cal-rev", "account.meet": "chosen"}, Meet: &meetOccurrence{Account: "account.meet", Code: "abc-defg-hij", At: time.Date(2026, 12, 1, 11, 30, 0, 0, time.UTC)}}}
 		if err := s.checkJobAccess(ctx, j); err != nil {
 			t.Fatal(err)
@@ -720,7 +720,7 @@ func TestLocalDataDatabase(t *testing.T) {
 	}
 	signal := "initial"
 	origin := now
-	s.Gateway = func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 		if q.Action == "list_mcp_tools" {
 			raw, _ := json.Marshal(accounts)
 			return string(raw), nil
@@ -729,7 +729,7 @@ func TestLocalDataDatabase(t *testing.T) {
 			return "", ErrWorkInvalid
 		}
 		return `{"source":"fixture","facts":[{"key":"dayoff:` + origin.Format(time.DateOnly) + `:holiday","text":"Updated local data","signal":"` + signal + `"}]}`, nil
-	}
+	})
 	poll := func(count int) {
 		t.Helper()
 		if err := s.pollOnce(ctx); err != nil {

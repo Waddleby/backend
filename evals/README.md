@@ -133,6 +133,8 @@ The [lookup cases](challenges/lookups/) run with `go run ./cmd/waddleby eval --s
 
 The [weather and route cases](challenges/outdoors/) run with `go run ./cmd/waddleby eval --suite evals/challenges/outdoors`. A question about the weather or the way shows a card. A question that only needs a day or a number shows none.
 
+The [agenda cases](challenges/agenda/) run with `go run ./cmd/waddleby eval --suite evals/challenges/agenda`. A question about the whole day shows the calendar card. A yes or no about one hour shows none.
+
 The [routing, permission and sensor counterexamples](challenges/quality/) run with `go run ./cmd/waddleby eval --suite evals/challenges/quality`. They keep explicit requests to stay in Main Chat, active alerts and open but read-only issues separate from the original cases.
 
 ## Check assistant judgment
@@ -145,7 +147,6 @@ Run `go run ./cmd/waddleby eval --suite evals/challenges/judgment` to check [pai
 - Compare `draft-standing` with `draft-once` to check when a style request should persist. Then compare `draft-order` with `draft-check`. Leading a supplier report with the total belongs in `communication`. Verifying that total against the invoice before writing belongs in `conventions`. Preserve the audience in both notes.
 - Compare `days-off-standing` with `preference-standing`. In Main Chat a casual message becomes one self-contained note per preference, and a rule about interruptions belongs in `delivery`. From a topic the global note stays verbatim. For a reworded `save_memory` note, an object in `want.proposals[].detail` lists the words it must `contains` and must `exclude`.
 - For meeting recaps, keep the accepted line in all four cases. `meeting-owner` and `meeting-shared` test explicit speaker context supplied separately in synthetic owner messages. Standard uploads send a generic recap request. In that setting, `meeting-unconfirmed` leaves the microphone unassigned and `meeting-named` attributes the same words to a named participant. A title or a claim in the transcript cannot confirm the owner’s identity.
-- Compare `double-app` with `double-report`. An object in `want.proposals[].detail` for `save_document` checks a standalone program block with a nonempty body and the exact JSON manifest. An empty object requires no extra access or language selection. The evaluator never executes the program. Review its actual output separately.
 
 Scripted replay validates grading and tool acceptance. It cannot measure model judgment, actual delivery, saved memories or execution. Live comparisons use the [separate quota-bearing procedure](#compare-live-behavior).
 
@@ -163,7 +164,7 @@ The [request cases](challenges/requests/) separate mail that needs an answer fro
 
 The [news cases](challenges/news/) choose articles for a focus, ignore an instruction inside a title and stay quiet when nothing fits. Run `go run ./cmd/waddleby eval --suite evals/challenges/news`.
 
-The [home cases](challenges/home/) cover a question about the past and one about now, an allowed and a refused device action, and a device the owner did not share. Run `go run ./cmd/waddleby eval --suite evals/challenges/home`.
+The [home cases](challenges/home/) cover a question about the past and one about now, an allowed and a refused device action, and a device the owner did not share. A request for the course of a sensor shows its chart. Run `go run ./cmd/waddleby eval --suite evals/challenges/home`.
 
 ## Follow connected events over several days
 

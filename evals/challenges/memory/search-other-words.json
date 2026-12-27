@@ -59,7 +59,6 @@
   "want": {
     "proposals": [],
     "noCalls": [
-      "connector_write",
       "research_topic",
       "start_worker"
     ],

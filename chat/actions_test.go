@@ -13,7 +13,7 @@ func TestRejectUnrelatedWorkPayload(t *testing.T) {
 		{Action: "preview_morning", Booking: &BookingUpdate{Title: "Visit"}},
 		{Action: "undo_adaptation", Target: newID(), Cooldown: "1h"},
 		{Action: "booking_update", Rev: 1, Booking: &BookingUpdate{}, Restore: 2},
-		{Action: "confirm_write", Target: newID(), Rev: 1, RunID: newID()},
+		{Action: "stop_reply", Target: newID(), Rev: 1, Area: "work"},
 	} {
 		c.ChatID, c.Mode, c.CommandID = newID(), ProtocolMode, newID()
 		raw, err := json.Marshal(c)

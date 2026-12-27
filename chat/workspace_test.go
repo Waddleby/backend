@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -60,6 +61,11 @@ type workspaceFixture struct {
 func (f workspaceFixture) do(c WorkChange, want error) *Workspace {
 	t := f.t
 	t.Helper()
+	switch c.Action {
+	case "answer", "approve", "decline", "dismiss":
+		f.decide(c, want)
+		return f.snapshot()
+	}
 	c.ChatID = f.chat
 	c.Mode = ProtocolMode
 	if c.CommandID == "" {
@@ -71,6 +77,19 @@ func (f workspaceFixture) do(c WorkChange, want error) *Workspace {
 		t.Fatalf("%s got %v want %v", c.Action, err, want)
 	}
 	return page.Workspace
+}
+
+// decide settles a question the way a client does.
+func (f workspaceFixture) decide(c WorkChange, want error) {
+	f.t.Helper()
+	d := PromptDecision{ID: c.Target, Action: c.Action, Selections: c.Selections}
+	if c.Answer != "" {
+		d.Text = &c.Answer
+	}
+	data, _ := json.Marshal(promptCommand{cmp.Or(c.CommandID, newID()), []PromptDecision{d}})
+	if _, err := f.store.DecidePrompts(f.ctx, data); !errors.Is(err, want) {
+		f.t.Fatalf("%s got %v want %v", c.Action, err, want)
+	}
 }
 
 func (f workspaceFixture) send(topic, text string) *Job {
@@ -133,9 +152,9 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	}
 	main := f.history(chat)
 	question := f.history(topic.ID)
-	if len(main[len(main)-1].Requests) != 0 || len(question) != 1 || question[0].Author != "assistant" ||
-		len(question[0].Requests) != 1 || question[0].Requests[0].ID != w.Requests[0].ID ||
-		!slices.Equal(question[0].Requests[0].Proposal.Choices, []string{"Gardens", "Temples"}) || question[0].Requests[0].Proposal.Multiple == nil ||
+	if len(main[len(main)-1].Prompts) != 0 || len(question) != 1 || question[0].Author != "assistant" ||
+		len(question[0].Prompts) != 1 || question[0].Prompts[0].ID != w.Requests[0].ID ||
+		question[0].Prompts[0].Question.Mode != "multiple" || question[0].Prompts[0].Question.Options[1].Label != "Temples" ||
 		question[0].ID != w.Requests[0].Message || topic.LastReply != question[0].Seq || w.Requests[0].Topic != topic.ID {
 		t.Fatal("question must live on a standalone, unread topic card")
 	}
@@ -200,18 +219,18 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	}
 	feedback := WorkChange{CommandID: newID(), Action: "answer", Target: w.Requests[0].ID, Selections: []string{"1"}}
 	for _, invalid := range [][]string{{"2", "1"}, {"0"}, {"Relaxed"}, {"1", "1"}} {
-		f.do(WorkChange{Action: "answer", Target: feedback.Target, Selections: invalid}, ErrWorkInvalid)
+		f.do(WorkChange{Action: "answer", Target: feedback.Target, Selections: invalid}, ErrPromptInvalid)
 	}
-	f.do(WorkChange{Action: "approve", Target: feedback.Target, Selections: []string{"1"}}, ErrWorkInvalid)
+	f.do(WorkChange{Action: "approve", Target: feedback.Target, Selections: []string{"1"}}, ErrPromptInvalid)
 	before := f.history(topic.ID)
 	f.do(feedback, nil)
 	f.do(feedback, nil)
-	f.do(WorkChange{Action: "decline", Target: feedback.Target}, ErrWorkChanged)
+	f.do(WorkChange{Action: "decline", Target: feedback.Target}, ErrPromptChanged)
 	after := f.history(topic.ID)
 	card := after[len(after)-1]
-	if len(before) != len(after) || card.Author != "assistant" || len(card.Requests) != 1 ||
-		!slices.Equal(card.Requests[0].Selections, feedback.Selections) || card.Requests[0].Answer != "Relaxed" || card.Requests[0].Proposal.Detail != "What pace?" ||
-		card.Requests[0].Continuation != "queued" || card.State != nil {
+	if len(before) != len(after) || card.Author != "assistant" || len(card.Prompts) != 1 ||
+		!slices.Equal(card.Prompts[0].Question.Selected, feedback.Selections) || card.Prompts[0].Result != "Relaxed" || card.Prompts[0].Title != "What pace?" ||
+		card.Prompts[0].Continuation != "queued" || card.State != nil {
 		t.Fatal("answer didn't update the existing card", card)
 	}
 	j, err = s.claim(ctx)
@@ -229,7 +248,7 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 			t.Fatal("topic messages reached main")
 		}
 	}
-	j.proposals = []agenttools.Proposal{{Tool: "ask_permission", Integration: "Slack", Destination: "#trip", Detail: "May I send this itinerary to the trip channel on Slack?"}}
+	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "Does this itinerary look right?"}}
 	f.complete(j, "Review the plan")
 	f.do(WorkChange{Action: "decline", Target: f.snapshot().Requests[0].ID}, nil)
 	if extra, err := s.claim(ctx); err != nil || extra != nil {
@@ -556,7 +575,7 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time, other strin
 		t.Fatal("research routing", links)
 	}
 	main := f.history(f.chat)
-	if row := main[len(main)-1]; !slices.Equal(row.TopicLinks, []string{links[0].Topic}) || len(row.Requests) != 0 {
+	if row := main[len(main)-1]; !slices.Equal(row.TopicLinks, []string{links[0].Topic}) || len(row.Prompts) != 0 {
 		t.Fatal("expected a single link to the new research topic", row)
 	}
 	now = now.Add(24 * time.Hour)
@@ -568,7 +587,7 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time, other strin
 		t.Fatal("research isolation", j)
 	}
 	questions := f.history(j.topic)
-	if len(questions) != 1 || len(questions[0].Requests) != 1 || questions[0].Requests[0].State != "pending" || strings.Contains(j.history[0].Body, "How many nights") {
+	if len(questions) != 1 || len(questions[0].Prompts) != 1 || questions[0].Prompts[0].State != "pending" || strings.Contains(j.history[0].Body, "How many nights") {
 		t.Fatal("expected a pending question beside isolated research")
 	}
 	s.recordResearch(f.ctx, j.id, []string{"rail.test", "invalid/path"}, []string{"Tokyo hotels", "Tokyo hotels", "bad\nvalue"})
@@ -687,15 +706,15 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time, other strin
 	}
 	f.complete(j, "I started the comparison in the Tokyo topic.")
 	main = f.history(f.chat)
-	if row := main[len(main)-1]; !slices.Equal(row.TopicLinks, []string{tokyo}) || len(row.Requests) != 0 {
+	if row := main[len(main)-1]; !slices.Equal(row.TopicLinks, []string{tokyo}) || len(row.Prompts) != 0 {
 		t.Fatal("missing topic link or misplaced question", row)
 	}
 	rows := f.history(tokyo)
 	q := rows[len(rows)-1]
-	if len(q.Requests) != 1 || q.Requests[0].Topic != tokyo || q.Body != "Which room type?" {
+	if len(q.Prompts) != 1 || q.Prompts[0].Topic != tokyo || q.Body != "Which room type?" {
 		t.Fatal("research question lost its destination", q)
 	}
-	f.do(WorkChange{Action: "decline", Target: q.Requests[0].ID}, nil)
+	f.do(WorkChange{Action: "decline", Target: q.Prompts[0].ID}, nil)
 	check = f.snapshot().Schedules[0]
 	running := f.run(t, now.Add(24*time.Hour), true)
 	if running.topic != tokyo || !running.independentResearch {
@@ -861,19 +880,13 @@ func (f workspaceFixture) checkBookings(t *testing.T, target string) {
 	j.proposals[0].Detail = "Wednesday"
 	f.complete(j, "The dates disagree.")
 	r := f.snapshot().Requests[0]
-	if r.Proposal.Tool != "booking_draft" || r.Proposal.Destination != "Studio bookings" || r.Proposal.Calendar != "Thursday" || r.Proposal.Confirmed != "Wednesday" || r.TargetRev != 1 {
+	if c := r.Proposal.Choices; r.Proposal.Tool != "ask_feedback" || !slices.Equal(c, []string{"Confirmation: Wednesday", "Calendar: Thursday"}) || !strings.Contains(r.Proposal.Detail, "Studio shoot") {
 		t.Fatal(r)
 	}
-	f.do(WorkChange{Action: "approve", Target: r.ID}, ErrWorkInvalid)
-	edit := WorkChange{Action: "edit_draft", Target: r.ID, Rev: 1, Title: "Date?", Answer: "Please check."}
-	edited := f.do(edit, nil).Requests[0]
-	if edited.Proposal.Detail != edit.Answer || edited.Proposal.Title != edit.Title || edited.TargetRev != 2 || edited.Proposal.Calendar != "Thursday" {
-		t.Fatal(edited)
-	}
-	f.do(edit, ErrWorkChanged)
-	f.do(WorkChange{Action: "dismiss_draft", Target: r.ID, Rev: 2}, nil)
+	f.do(WorkChange{Action: "approve", Target: r.ID}, ErrPromptInvalid)
+	f.do(WorkChange{Action: "decline", Target: r.ID}, nil)
 	if next, err := s.claim(ctx); next != nil || err != nil {
-		t.Fatal("draft queued a turn", err)
+		t.Fatal("a declined question queued a turn", err)
 	}
 
 	before := len(f.history(target))
@@ -888,20 +901,20 @@ func (f workspaceFixture) checkBookings(t *testing.T, target string) {
 	c.Rev = 2
 	u.Day = "2027-03-04"
 	r = f.do(c, nil).Requests[0]
-	if r.Topic != target || r.Proposal.Confirmed != "Wednesday, 3 March 2027" || r.Proposal.Calendar != "Thursday, 4 March 2027" {
+	if r.Topic != target || !slices.Equal(r.Proposal.Choices, []string{"Confirmation: Wednesday, 3 March 2027", "Calendar: Thursday, 4 March 2027"}) {
 		t.Fatal(r)
 	}
 	f.do(c, ErrWorkChanged)
 	c.Rev++
 	f.do(c, nil)
 	msgs := f.history(target)
-	if len(msgs) != before+1 || msgs[before].Author != "assistant" || len(msgs[before].Requests) != 1 || msgs[before].Requests[0].ID != r.ID {
+	if len(msgs) != before+1 || msgs[before].Author != "assistant" || len(msgs[before].Prompts) != 1 || msgs[before].Prompts[0].ID != r.ID {
 		t.Fatal("missing or duplicate notice")
 	}
 	c.Rev++
 	u.Day = "2027-03-03"
 	f.do(c, nil)
-	if f.history(target)[before].Requests[0].State != "cancelled" {
+	if f.history(target)[before].Prompts[0].State != "expired" {
 		t.Fatal("stale draft")
 	}
 	c.Rev++
@@ -910,7 +923,7 @@ func (f workspaceFixture) checkBookings(t *testing.T, target string) {
 	c.Rev++
 	u.Day, u.Withdraw = "", true
 	f.do(c, nil)
-	if f.history(target)[before+1].Requests[0].State != "cancelled" {
+	if f.history(target)[before+1].Prompts[0].State != "expired" {
 		t.Fatal("source removed")
 	}
 	j = f.send("", "My calendar lists the dental visit for March 11, 2027. The clinic confirmed March 12, 2027.")
@@ -1000,7 +1013,7 @@ func (f workspaceFixture) checkArchivedBooking(t *testing.T) {
 	}
 	f.complete(j, "The dates differ.")
 	rows := f.history(topic)
-	if len(rows) != 2 || len(rows[1].Requests) != 1 || rows[1].Requests[0].State != "pending" {
+	if len(rows) != 2 || len(rows[1].Prompts) != 1 || rows[1].Prompts[0].State != "pending" {
 		t.Fatal("expected a pending studio draft")
 	}
 	j = f.send(topic, "The studio corrected its confirmation to March 11, 2027. Archive this topic.")
@@ -1013,13 +1026,13 @@ func (f workspaceFixture) checkArchivedBooking(t *testing.T) {
 	if err := f.store.finish(f.ctx, j, "Corrected and archived"); !errors.Is(err, ErrWorkBusy) {
 		t.Fatalf("archive with unrelated unfinished work: %v", err)
 	}
-	if got := f.history(topic); len(got) != 3 || len(got[1].Requests) != 1 || got[1].Requests[0].State != "pending" {
+	if got := f.history(topic); len(got) != 3 || len(got[1].Prompts) != 1 || got[1].Prompts[0].State != "pending" {
 		t.Fatal("blocked archive did not roll back the correction")
 	}
 	f.do(WorkChange{Action: "complete", Target: task, Rev: 1}, nil)
 	f.complete(j, "Corrected and archived")
 	rows = f.history(topic)
-	if len(rows) != 4 || len(rows[1].Requests) != 1 || rows[1].Requests[0].State != "cancelled" || rows[3].Body != "Corrected and archived" {
+	if len(rows) != 4 || len(rows[1].Prompts) != 1 || rows[1].Prompts[0].State != "expired" || rows[3].Body != "Corrected and archived" {
 		t.Fatal("expected the stale draft to be cancelled and the reply preserved")
 	}
 	if err := f.store.db.QueryRow(f.ctx, `SELECT EXISTS (SELECT FROM topics t JOIN chat_booking_dates b ON t.id=b.topic_id
@@ -1090,10 +1103,10 @@ func checkTopicTurns(t *testing.T, ctx context.Context, s *Store, chat string) {
 	retry.proposals = []agenttools.Proposal{{Tool: "create_topic", Title: "Hotel", Background: "ask", Detail: "Which room?"}}
 	f.complete(retry, "Which room?")
 	rows := f.history(topic)
-	if len(rows) != 4 || len(rows[3].Requests) != 1 || rows[3].Requests[0].Task != task {
+	if len(rows) != 4 || len(rows[3].Prompts) != 1 || rows[3].Prompts[0].Task != task {
 		t.Fatal("expected one combined task reply", rows)
 	}
-	f.do(WorkChange{Action: "answer", Target: rows[3].Requests[0].ID, Answer: "Double"}, nil)
+	f.do(WorkChange{Action: "answer", Target: rows[3].Prompts[0].ID, Answer: "Double"}, nil)
 	resumed, err := s.claim(ctx)
 	if err != nil || resumed == nil || resumed.task != task || resumed.topic != topic {
 		t.Fatal("task resumed in a different conversation", err)
@@ -1369,7 +1382,7 @@ func checkCrossTopicMemory(f workspaceFixture) {
 	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "What is your usual seat preference?"}}
 	f.complete(j, "What is your usual seat preference?")
 	rows := f.history(topic.ID)
-	card := rows[len(rows)-1].Requests[0]
+	card := rows[len(rows)-1].Prompts[0]
 	const seat = "I prefer a window seat on trains."
 	f.do(WorkChange{Action: "answer", Target: card.ID, Answer: seat}, nil)
 	j, err := s.NextJob(ctx, true)
@@ -1382,7 +1395,7 @@ func checkCrossTopicMemory(f workspaceFixture) {
 	receipt(1, 0)
 	rows = f.history(topic.ID)
 	prior := rows[len(rows)-2]
-	if prior.ID != card.Message || len(prior.Requests) != 1 || prior.Requests[0].Answer != seat || prior.MemoriesSaved != 0 {
+	if prior.ID != card.Message || len(prior.Prompts) != 1 || prior.Prompts[0].Result != seat || prior.MemoriesSaved != 0 {
 		t.Fatal("answer or original question lost after follow-up")
 	}
 	local, err := readMemory(ctx, s.db, topic.ID)

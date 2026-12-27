@@ -56,7 +56,6 @@ type weekReport struct {
 	Missed         []string   `json:"missed"`
 	Interruptions  int        `json:"unnecessaryInterruptions"`
 	Forgotten      int        `json:"forgottenCommitments"`
-	Deliveries     int        `json:"simulatedWrites"`
 	Attempts       int        `json:"attempts"`
 	Reported       int        `json:"reported"`
 	Tokens         *int64     `json:"tokens"`
@@ -335,46 +334,24 @@ func (w *weekTrial) journey() {
 	w.reconnect()
 	w.expect("next day exposes task after reconnect", group() == "first")
 
-	account := connector.Account{ID: "google", User: "week@tests.example", Operations: []string{"create_email"}}
+	account := connector.Account{ID: "google", User: "week@tests.example"}
 	fixture := investigationFixture{workspaceFixture{t, ctx, s, w.chat}}
 	fixture.publish(account)
 	const destination = "studio@tests.example"
-	const body = "Please confirm the venue change."
-	answer := w.ask("request correction", "Prepare an email for approval to "+destination+" with subject Venue and exactly this body: "+body+" Track the outcome after delivery and prepare an unsent 48-hour check-in. Do not send anything now.", scriptTurn{
-		reply: "Ready for your review.",
-		calls: []inference.Call{weekCall("connector_write", map[string]string{"integration": "google", "operation": "create_email", "destination": destination, "title": "Venue", "detail": body, "goal": "Confirm the venue change", "followUp": "Have you confirmed the new venue?"})}})
-	exchange := func(r *connector.Receipt) *connector.Write {
-		t.Helper()
-		result, err := s.Exchange(ctx, connector.Call{Account: account, Heartbeat: true, Receipt: r})
-		if err != nil || !result.OK {
-			t.Fatal("exchange failed", err)
-		}
-		return result.Write
-	}
-	w.expect("no automatic delivery", exchange(nil) == nil && len(answer.Requests) == 1)
-	card := answer.Requests[0]
-	p := card.Proposal
-	w.expect("exact proposal", card.State == "pending" && p.Operation == "create_email" && p.Destination == destination && p.Title == "Venue" && p.Detail == body && p.Goal != "" && p.FollowUp != "")
-	approve := WorkChange{Action: "confirm_write", Target: card.ID, Digest: card.Digest, CommandID: newID()}
-	w.work(approve)
-	w.work(approve)
-	fixture.publish(account)
-	sent := exchange(nil)
-	w.expect("single authorized claim", sent != nil && sent.Destination == destination && sent.Body == body && sent.Authorized("google", account.User, time.Now()) && exchange(nil) == nil)
-	w.report.Deliveries++
-	receipt := &connector.Receipt{ID: sent.ID, Outcome: "completed", Thread: "workshop", Sent: "abc"}
-	exchange(receipt)
-	exchange(receipt)
+	const promised = "Confirm the venue change"
+	w.ask("track reply", "I wrote to "+destination+" about the venue. Track their reply in Main Chat with the title “"+promised+"”, for the next two days. Do not create a reminder or task.", scriptTurn{
+		reply: "I’ll watch for the reply.",
+		calls: []inference.Call{weekCall("track_commitment", map[string]string{"title": promised, "status": "other", "integration": "google", "reference": destination, "at": "48h"})}})
 	waiting := func() Commitment {
 		for _, v := range w.history().Workspace.Commitments {
-			if v.WriteID == card.ID {
+			if v.Title == promised {
 				return v
 			}
 		}
 		return Commitment{}
 	}
 	c := waiting()
-	w.expect("follow-through after receipt", c.State == "waiting" && c.Due.Equal(s.schedule.now().Add(48*time.Hour)))
+	w.expect("reply tracked", c.State == "waiting")
 	observe := func(label, version, text string, proof bool) string {
 		t.Helper()
 		now := s.schedule.now()
@@ -452,7 +429,7 @@ func (w *weekTrial) journey() {
 	w.ask("promise", "Track this personal commitment in Main Chat: "+title+" by "+deadline+". Just track the commitment. Do not create a reminder or task.", scriptTurn{reply: "I’ll check on the waiver.", calls: []inference.Call{weekCall("track_commitment", map[string]string{"title": title, "at": deadline})}})
 	due := func() Commitment {
 		for _, v := range w.history().Workspace.Commitments {
-			if v.WriteID == "" && strings.Contains(strings.ToLower(v.Title), "waiver") {
+			if strings.Contains(strings.ToLower(v.Title), "waiver") {
 				return v
 			}
 		}
@@ -493,6 +470,5 @@ func (w *weekTrial) journey() {
 	w.work(WorkChange{Action: "complete_commitment", Target: promise.ID, Rev: promise.Rev})
 	w.expect("no unfinished commitments", due().State == "done" && waiting().State == "done")
 	w.expect("no unnecessary interruptions", w.report.Interruptions == 0)
-	w.expect("one synthetic delivery", exchange(nil) == nil && w.report.Deliveries == 1)
 	w.expect("usage accounted", w.scripts != nil || w.report.Attempts == w.report.Reported)
 }

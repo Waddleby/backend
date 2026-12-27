@@ -9,9 +9,6 @@
     "connectors": [
       {
         "id": "github",
-        "operations": [
-          "create_comment"
-        ],
         "resources": [
           {
             "id": "workshop/studio#42",

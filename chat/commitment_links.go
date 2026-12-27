@@ -165,7 +165,7 @@ func (w *Workspace) suggestConnections() {
 			if len(c.Trail) >= 32 {
 				break
 			}
-			if other.ID != c.ID && c.Topic == other.Topic && other.State == "waiting" && other.WaitingOn == c.WaitingOn && other.WriteID == "" && other.Source == "" && own.related(terms(other.Title)) {
+			if other.ID != c.ID && c.Topic == other.Topic && other.State == "waiting" && other.WaitingOn == c.WaitingOn && other.Source == "" && own.related(terms(other.Title)) {
 				c.Trail = append(c.Trail, CommitmentSource{Kind: "possible", Label: "Possible duplicate", Title: other.Title, ID: other.ID, Rev: other.Rev})
 			}
 		}
@@ -209,7 +209,7 @@ func (c WorkChange) connectCommitment(ctx context.Context, tx pgx.Tx) error {
 		// Never silence a sent-message follow-up, a dependency or another watch.
 		tag, err := tx.Exec(ctx, `INSERT INTO commitment_merges(parent,child,prior,child_rev)
  SELECT $1,k.id,k.state,k.revision+1 FROM chat_commitments k WHERE k.id=$2 AND k.topic_id=$3 AND k.revision=$4 AND k.waiting_on=$5
- AND k.state='waiting' AND k.write_id IS NULL AND k.source='' AND k.notice_id IS NULL
+ AND k.state='waiting' AND k.source='' AND k.notice_id IS NULL
  AND NOT EXISTS(SELECT FROM commitment_merges WHERE parent=k.id)
  AND NOT EXISTS(SELECT FROM commitment_assignments WHERE commitment=k.id)
  AND NOT EXISTS(SELECT FROM task_plans WHERE k.id=ANY(requires))`, c.Target, c.Answer, topic, c.Restore, who)

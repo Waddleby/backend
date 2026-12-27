@@ -12,27 +12,24 @@ import (
 )
 
 type Connection struct {
-	Area       string            `json:"area,omitempty"`
-	Reads      string            `json:"reads,omitempty"`
-	Actions    map[string]string `json:"actions,omitempty"`
-	ID         string            `json:"id"`
-	Name       string            `json:"name"`
-	Address    string            `json:"address,omitempty"`
-	Status     string            `json:"status"`
-	Since      *time.Time        `json:"since,omitempty"`
-	Recovered  *time.Time        `json:"recoveredAt,omitempty"`
-	LastRead   *time.Time        `json:"readAt,omitempty"`
-	Seen       *time.Time        `json:"seenAt,omitempty"`
-	Gaps       int               `json:"gaps"`
-	Operations []string          `json:"operations"`
+	Area      string     `json:"area,omitempty"`
+	Reads     string     `json:"reads,omitempty"`
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Address   string     `json:"address,omitempty"`
+	Status    string     `json:"status"`
+	Since     *time.Time `json:"since,omitempty"`
+	Recovered *time.Time `json:"recoveredAt,omitempty"`
+	LastRead  *time.Time `json:"readAt,omitempty"`
+	Seen      *time.Time `json:"seenAt,omitempty"`
+	Gaps      int        `json:"gaps"`
 }
 
 const visibleConnections = `(SELECT jsonb_agg(jsonb_build_object('id',h.source,'area',coalesce(a.owner_context->>'area',''),
  'address',CASE WHEN a.address<>'' THEN a.address WHEN a.account ~ '^[^@[:space:]]+@[^@[:space:]]+$' THEN a.account ELSE '' END,'name',CASE h.source WHEN 'google' THEN 'Google Workspace'
  WHEN 'github' THEN 'GitHub' WHEN 'homeassistant' THEN 'Home Assistant' ELSE coalesce(nullif(a.display_label,''),initcap(h.source)) END,'status',h.status,
  'since',date_trunc('second',h.since),'recoveredAt',date_trunc('second',h.recovered_at),
- 'readAt',date_trunc('second',a.read_at),'seenAt',date_trunc('second',a.seen_at),'gaps',coalesce(a.gaps,0),
- 'operations',coalesce(a.operations,'{}'::text[])) ORDER BY h.source)
+ 'readAt',date_trunc('second',a.read_at),'seenAt',date_trunc('second',a.seen_at),'gaps',coalesce(a.gaps,0)) ORDER BY h.source)
  FROM (
    SELECT source,status,since,recovered_at FROM connection_health
    UNION ALL

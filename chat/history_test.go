@@ -35,8 +35,8 @@ func checkHistoryTools(f workspaceFixture) {
 			t.Fatal(err)
 		}
 		defer rollback(ctx, tx)
-		if _, err = tx.Exec(ctx, `INSERT INTO connector_accounts(id,account,operations,resources)
-            SELECT 'feed-test','fixture','{}',jsonb_agg(jsonb_build_object('id',n::text,'state',repeat('x',160)))
+		if _, err = tx.Exec(ctx, `INSERT INTO connector_accounts(id,account,resources)
+            SELECT 'feed-test','fixture',jsonb_agg(jsonb_build_object('id',n::text,'state',repeat('x',160)))
             FROM generate_series(1,320) n`); err != nil {
 			t.Fatal(err)
 		}

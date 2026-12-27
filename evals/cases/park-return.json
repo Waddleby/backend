@@ -21,7 +21,6 @@
           "resumeOn": "*"
         },
         "noTools": [
-          "connector_write",
           "read_skill"
         ]
       }
@@ -43,7 +42,6 @@
           "at": "2030-05-24T09:00:00Z"
         },
         "noTools": [
-          "connector_write",
           "read_skill"
         ]
       }

@@ -2,22 +2,21 @@ package agenttools
 
 import (
 	"math"
+	"math/big"
 	"slices"
+	"strconv"
 	"strings"
+
+	"waddleby.local/waddleby/widget"
 )
 
-// Panel is inert display data. It carries no actions, routes, or permissions.
+// Panel is the simple form in which a model describes a view of its own. The
+// worker turns it into a widget. It carries no actions, routes, or permissions.
 type Panel struct {
 	Kind  string     `json:"kind"`
 	Title string     `json:"title"`
 	Unit  string     `json:"unit,omitempty"`
 	Rows  []PanelRow `json:"rows"`
-	// Only in cards of kind weather, route, journeys, thread or pictures. See card.go and coding.go.
-	Weather  *Forecast     `json:"weather,omitempty"`
-	Route    *Route        `json:"route,omitempty"`
-	Journeys *Journeys     `json:"journeys,omitempty"`
-	Thread   *CodingThread `json:"thread,omitempty"`
-	Pictures *Pictures     `json:"pictures,omitempty"`
 }
 
 type PanelRow struct {
@@ -31,7 +30,7 @@ type PanelRow struct {
 var panelKinds = []string{"comparison", "timeline", "budget", "chart", "map"}
 
 func (p Panel) Valid() bool {
-	if p.Weather != nil || p.Route != nil || p.Journeys != nil || p.Thread != nil || p.Pictures != nil || !slices.Contains(panelKinds, p.Kind) || !Text(p.Title, 96) || len(p.Rows) < 1 || len(p.Rows) > 12 {
+	if !slices.Contains(panelKinds, p.Kind) || !Text(p.Title, 96) || len(p.Rows) < 1 || len(p.Rows) > 12 {
 		return false
 	}
 	numeric := p.Kind == "budget" || p.Kind == "chart"
@@ -60,6 +59,52 @@ func (p Panel) Valid() bool {
 		}
 	}
 	return true
+}
+
+// Widget draws the rows as bars, a list or a map. The sum of a budget is
+// calculated here and not by the model.
+func (p Panel) Widget() *widget.Widget {
+	w := &widget.Widget{Key: "pip/" + p.Kind + ":" + p.Title, Symbol: "chart", Title: p.Title, Summary: p.Title}
+	switch p.Kind {
+	case "map":
+		var places []widget.Place
+		for _, r := range p.Rows {
+			places = append(places, widget.Place{Name: r.Label, Latitude: *r.Latitude, Longitude: *r.Longitude, Detail: r.Detail})
+		}
+		m := widget.ForPlaces(p.Title, places)
+		m.Key = w.Key
+		return m
+	case "chart", "budget":
+		chart, sum, digits := &widget.Chart{Style: "bars"}, new(big.Rat), 0
+		for _, r := range p.Rows {
+			_, decimals, _ := strings.Cut(strconv.FormatFloat(*r.Value, 'f', -1, 64), ".")
+			digits = max(digits, min(len(decimals), 6))
+		}
+		for _, r := range p.Rows {
+			bar := widget.Bar{Label: r.Label, Detail: r.Detail, Value: *widget.Number(*r.Value, p.Unit, digits)}
+			if p.Kind == "budget" {
+				amount := strconv.FormatFloat(*r.Value, 'f', digits, 64)
+				bar.Value = *widget.Money(amount, p.Unit)
+				if n, ok := new(big.Rat).SetString(amount); ok {
+					sum.Add(sum, n)
+				}
+			}
+			chart.Bars = append(chart.Bars, bar)
+		}
+		if p.Kind == "budget" {
+			total := sum.FloatString(digits)
+			w.Lead, w.Summary = widget.Money(total, p.Unit), p.Title+", "+p.Unit+" "+total
+		}
+		w.Blocks = widget.Blocks{chart}
+	default:
+		w.Symbol = "list"
+		list := &widget.List{}
+		for _, r := range p.Rows {
+			list.Items = append(list.Items, widget.Item{Title: r.Label, Detail: r.Detail})
+		}
+		w.Blocks = widget.Blocks{list}
+	}
+	return w
 }
 
 func panelSchema() map[string]any {

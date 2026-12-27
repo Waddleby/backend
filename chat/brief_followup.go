@@ -26,7 +26,6 @@ func followUpItems(ctx context.Context, tx pgx.Tx, topic, area string, now time.
  AND NOT EXISTS(SELECT FROM day_order o WHERE o.task_id=k.id AND o.task_rev=k.rev AND o.day=$3::text::date AND o.preference='later')
  UNION ALL SELECT r.id,r.topic_id,'decision',r.created_at,`+decisionLabel+`,'Still waiting'
  FROM chat_requests r WHERE r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id) AND r.created_at<=$1::timestamptz-interval '2 days'
- AND NOT EXISTS(SELECT FROM approval_status WHERE request_id=r.id AND reason<>'')
  AND NOT EXISTS(SELECT FROM booking_status WHERE request_id=r.id AND reason<>'')
  AND NOT EXISTS(SELECT FROM brief_items WHERE source_id=r.id)
  UNION ALL SELECT c.id,c.topic_id,'obligation',c.due_at,c.title,'Check whether this was completed'

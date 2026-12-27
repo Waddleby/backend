@@ -27,7 +27,7 @@ func checkCalendarOccupancy(t *testing.T, f workspaceFixture, route string) {
 			exec("UPDATE attention_settings SET starts='09:00',ends='11:00'")
 			if source == "google" {
 				exec("DELETE FROM mcp_polls")
-				exec("INSERT INTO connector_accounts(id,account,operations,read_at) VALUES('google','test','{}',now())")
+				exec("INSERT INTO connector_accounts(id,account,read_at) VALUES('google','test',now())")
 			}
 			set := func(busy string) {
 				exec(`UPDATE connector_accounts SET resources=jsonb_build_array(jsonb_build_object('id','calendar:masked','version','v1','state','2031-05-07T09:00:00Z – 2031-05-07T09:30:00Z '||$2::text||' · Medical appointment')) WHERE id=$1`, source, busy)

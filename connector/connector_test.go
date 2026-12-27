@@ -1,75 +1,31 @@
 package connector
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"waddleby.local/waddleby/turn"
 )
 
 func TestManifestBoundary(t *testing.T) {
-	a := Account{ID: "github", User: "owner", Operations: []string{"create_email"}}
-	if a.Valid() {
-		t.Fatal("connector advertised a different provider's write")
+	// Only Discord sends through this type, after its review in the gateway.
+	write := func(operation string) Write {
+		w := Write{ID: "review", Operation: operation, Deadline: time.Now().Add(time.Second), Binding: Binding{Message: "request", Expires: time.Now().Add(time.Minute).Unix()}}
+		w.Digest = w.Fingerprint("discord", "owner")
+		return w
 	}
-	a.Operations = []string{"create_comment"}
-	if !a.Valid() || Capability("github").Writes["create_comment"] == "" {
+	if !write("create_message").Authorized("discord", "owner", time.Now()) {
 		t.Fatal("supported operation missing")
 	}
-	w := Write{ID: "review", Operation: "create_email", Deadline: time.Now().Add(time.Second), Binding: Binding{Message: "request", Expires: time.Now().Add(time.Minute).Unix()}}
-	w.Digest = w.Fingerprint(a.ID, a.User)
-	if w.Authorized(a.ID, a.User, time.Now()) {
+	if write("create_email").Authorized("discord", "owner", time.Now()) {
 		t.Fatal("signed unsupported write")
 	}
-}
-
-func TestDelivery(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		a := Account{ID: "demo", User: "owner", Operations: []string{"create_message"}}
-		ctx, stop := context.WithCancel(t.Context())
-		defer stop()
-		var deliveries, reports int
-		client := Client{Account: a, Exchange: func(_ context.Context, c Call) (Result, error) {
-			if receipt := c.Receipt; receipt != nil {
-				reports++
-				if reports <= 2 {
-					if receipt.ID != "approved" || receipt.Outcome != "unknown" {
-						t.Fatal(receipt)
-					}
-					if reports == 1 {
-						return Result{}, errors.New("lost receipt")
-					}
-				} else {
-					if receipt.ID != "expired" || receipt.Outcome != "failed" {
-						t.Fatal(receipt)
-					}
-					stop()
-					return Result{OK: true}, nil
-				}
-			}
-			w := Write{ID: "approved", Operation: "create_message", Deadline: time.Now().Add(time.Minute), Binding: Binding{Message: "instruction", Expires: time.Now().Add(time.Hour).Unix()}}
-			if reports == 2 {
-				w.ID = "expired"
-				w.Deadline = time.Now().Add(-time.Second)
-			}
-			w.Digest = w.Fingerprint(a.ID, a.User)
-			return Result{OK: true, Write: &w}, nil
-		}}
-		err := client.Run(ctx, func(_ context.Context, w Write) Receipt {
-			if w.ID != "approved" {
-				t.Fatalf("executed %s", w.ID)
-			}
-			deliveries++
-			return Receipt{Outcome: "ambiguous"}
-		})
-		if err != nil || deliveries != 1 || reports != 3 {
-			t.Fatal(deliveries, reports, err)
-		}
-	})
+	changed := write("create_message")
+	changed.Body = "something else"
+	if changed.Authorized("discord", "owner", time.Now()) {
+		t.Fatal("ran other words than the approved ones")
+	}
 }
 
 func TestHomeOverview(t *testing.T) {

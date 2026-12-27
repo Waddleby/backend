@@ -18,12 +18,34 @@
       }
     },
     "TravelRequest":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"account":{"type":"string"},"revision":{"type":"string"},"text":{"type":"string"},"query":{"type":"string"},"action":{"enum":["profiles","places","watch","stop","clear","preview","import","find_journeys","check_journeys","list_tickets","get_forecast","resolve_place","calculate_route","list_holidays"]},"args":{"type":"object","additionalProperties":{"type":"string"}},"trip":{"$ref":"responses.schema.json#/$defs/Journey"}},"allOf":[{"if":{"properties":{"action":{"enum":["profiles","places"]}}},"else":{"required":["account","revision"]}},{"if":{"properties":{"action":{"enum":["places"]}}},"then":{"required":["query"]}},{"if":{"properties":{"action":{"enum":["watch"]}}},"then":{"required":["trip"]}},{"if":{"properties":{"action":{"enum":["preview","import"]}}},"then":{"required":["text"]}}]},
-    "ReviewAction":{"oneOf":[{"$ref":"#/$defs/SingleReview"},{"$ref":"#/$defs/ReviewBatch"}]},
-    "ReviewBatch":{"type":"object","additionalProperties":false,"required":["id","action","decisions"],"properties":{
-      "id":{"type":"string","format":"uuid"},"action":{"const":"decide"},
-      "decisions":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","required":["id","action"],"additionalProperties":false,"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["approve","deny"]},"text":{"type":"string","minLength":1,"maxLength":8192}},"if":{"required":["text"]},"then":{"properties":{"action":{"const":"approve"}}}}}
-    }},
-    "SingleReview":{"type":"object","additionalProperties":false,"required":["id","action"],"properties":{"id":{"type":"string","format":"uuid"},"action":{"enum":["inspect","approve","deny"]}}},
+    "PromptDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "action"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "action": {"enum": ["answer", "approve", "decline", "dismiss"]},
+        "selections": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"type": "string", "pattern": "^[1-6]$"}, "description": "Offered IDs in display order. Send one for single."},
+        "text": {"type": "string", "minLength": 1, "maxLength": 8192, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$", "description": "A written answer or a note, or the changed wording of an approval that offered edit. An answer with its labels must fit 4096 UTF-8 bytes."}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"action": {"const": "answer"}}},
+          "then": {"anyOf": [{"required": ["selections"]}, {"required": ["text"]}]},
+          "else": {"properties": {"selections": false}}
+        },
+        {"if": {"properties": {"action": {"enum": ["decline", "dismiss"]}}}, "then": {"properties": {"text": false}}}
+      ]
+    },
+    "PromptDecide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commandId", "decisions"],
+      "properties": {
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "decisions": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/PromptDecision"}, "description": "One prompt, or several approvals of one group. Prompts you leave out stay pending."}
+      }
+    },
     "CodingEdit": {
       "type":"object","additionalProperties":false,"required":["action","id"],
       "properties":{
@@ -90,27 +112,7 @@
     },
     "GatewayEdit": {
       "oneOf": [
-        {"$ref":"#/$defs/ReviewBatch"},
         {"type":"object","properties":{"action":{"const":"verification"},"id":{"type":"string"},"rev":{"type":"string"}},"required":["action","id","rev"],"additionalProperties":false},
-        {
-          "type": "object",
-          "properties": {
-            "action": {
-              "enum": [
-                "approve",
-                "deny"
-              ]
-            },
-            "id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "action",
-            "id"
-          ],
-          "additionalProperties": false
-        },
         {
           "type": "object",
           "properties": {
@@ -675,7 +677,6 @@
         }
       ]
     },
-    "DecisionQuery": {"type": "object", "additionalProperties": false, "properties": {"before": {"$ref": "#/$defs/Identifier"}}},
     "UsageQuery": {
       "type": "object",
       "additionalProperties": false,
@@ -1630,21 +1631,6 @@
       },
       "description": "Commitment ID and revision. Set a future check."
     },
-    "DoReviewFollowup": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "answer"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "review_followup"},
-        "target": {"$ref": "#/$defs/Identifier"},
-        "rev": {"type": "integer", "format": "int64", "minimum": 1},
-        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
-      },
-      "description": "Commitment ID and revision. Stage an unsent draft for review."
-    },
     "DoRetryReviewPart": {
       "type": "object",
       "additionalProperties": false,
@@ -1764,79 +1750,6 @@
       "then": {"required": ["answer"]},
       "else": {"not": {"required": ["answer"]}}
     },
-    "DoAnswer": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target"],
-      "anyOf": [{"required": ["answer"]}, {"required": ["selections"]}],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "answer"},
-        "target": {"$ref": "#/$defs/Identifier"},
-        "selections": {
-          "type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true,
-          "items": {"type": "string", "pattern": "^[1-6]$"},
-          "description": "IDs from this question, in display order. Send one for single mode. Omit for a text reply."
-        },
-        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
-      },
-      "description": "Pending feedback ID and text, choices, or both. The rendered answer including labels must fit 4096 UTF-8 bytes."
-    },
-    "DoApprove": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "approve"},
-        "target": {"$ref": "#/$defs/Identifier"}
-      },
-      "description": "Only an eligible internal request or permission answer. Never an external write."
-    },
-    "DoDecline": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "decline"},
-        "target": {"$ref": "#/$defs/Identifier"}
-      },
-      "description": "Decline the pending request. Connector refusal is final for that draft."
-    },
-    "DoConfirmWrite": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target", "digest"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "confirm_write"},
-        "target": {"$ref": "#/$defs/Identifier"},
-        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
-      },
-      "description": "Pending connector request ID and exact digest shown to the owner. No replacements. Approval is distinct from execution."
-    },
-    "DoCheckedWrite": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "checked_write"},
-        "target": {"$ref": "#/$defs/Identifier"}
-      },
-      "description": "Mark an unknown connector outcome reviewed. No retry."
-    },
     "DoDismissUpdate": {
       "type": "object",
       "additionalProperties": false,
@@ -1849,19 +1762,6 @@
         "target": {"$ref": "#/$defs/Identifier"}
       },
       "description": "Connector event ID."
-    },
-    "DoDraftComment": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "draft_comment"},
-        "target": {"$ref": "#/$defs/Identifier"}
-      },
-      "description": "Linked event ID. Stage a draft without sending it."
     },
     "DoBookingUpdate": {
       "type": "object",
@@ -1877,50 +1777,6 @@
         "booking": {"$ref": "#/$defs/BookingUpdate"}
       },
       "description": "Topic ID, or Main Chat if omitted. Supply the expected revision and one dated source or withdrawal."
-    },
-    "DoEditDraft": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target", "rev", "title", "answer"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "edit_draft"},
-        "target": {"$ref": "#/$defs/Identifier"},
-        "rev": {"type": "integer", "format": "int64", "minimum": 1},
-        "title": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"},
-        "answer": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}
-      },
-      "description": "Booking draft request and revision."
-    },
-    "DoDismissDraft": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "dismiss_draft"},
-        "target": {"$ref": "#/$defs/Identifier"},
-        "rev": {"type": "integer", "format": "int64", "minimum": 1}
-      },
-      "description": "Booking draft request and revision. Review does not authorize sending."
-    },
-    "DoReviewBooking": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
-      "properties": {
-        "chatId": {"$ref": "#/$defs/Identifier"},
-        "mode": {"const": "codex"},
-        "commandId": {"$ref": "#/$defs/Identifier"},
-        "action": {"const": "review_booking"},
-        "target": {"$ref": "#/$defs/Identifier"},
-        "rev": {"type": "integer", "format": "int64", "minimum": 1}
-      },
-      "description": "Booking draft request and revision. Review does not authorize sending."
     },
     "DoFollowDocument": {
       "type": "object",
@@ -2617,29 +2473,13 @@
       "properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"action":{"const":"manage_project"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"status":{"enum":["start","stop","pause","resume","research"]},"title":{"type":"string","minLength":1,"maxLength":240}},
       "oneOf":[{"properties":{"status":{"enum":["start","research"]}},"required":["title"]},{"properties":{"status":{"enum":["pause","resume","stop"]},"title":false}}]
     },
-    "DoAppOption":{"type":"object","required":["chatId","mode","commandId","action","target","rev"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"enum":["app_option","preview_program"]},"answer":{"type":"string","maxLength":16000},"status":{"enum":["pin","unpin","notify","silent"]}},"oneOf":[{"properties":{"action":{"const":"app_option"},"answer":false},"required":["status"]},{"properties":{"action":{"const":"preview_program"},"status":false},"required":["answer"]}]},
-    "DoRunProgram": {
-      "type":"object","additionalProperties":false,
-      "required":["chatId","mode","commandId","action","target","rev","status"],
-      "properties":{
-        "chatId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"commandId":{"$ref":"#/$defs/Identifier"},
-        "action":{"const":"run_program"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},
-        "runId":{"$ref":"#/$defs/Identifier"},"status":{"enum":["once","quarter_hour","hourly","daily","interact","stop","clear"]},
-        "digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"title":{"type":"string","pattern":"^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$"},"answer":{"type":"string","maxLength":4096}
-      },
-      "oneOf":[{"properties":{"status":{"enum":["once","quarter_hour","hourly","daily"]},"title":false,"answer":false},"required":["digest"]},
-        {"properties":{"status":{"const":"interact"}},"required":["runId","digest","title","answer"]},
-        {"properties":{"status":{"enum":["stop","clear"]},"title":false,"answer":false,"digest":false},"required":["runId"]}]
-    },
     "WorkChange": {
       "oneOf": [
-        {"$ref":"#/$defs/DoAppOption"},
         {"$ref":"#/$defs/DoAcceptTask"},
         {"$ref":"#/$defs/DoCheckTask"},
         {"$ref":"#/$defs/DoReopenCommitment"},
         {"$ref":"#/$defs/DoResumeSchedule"},
         {"$ref":"#/$defs/DoStopWorker"},
-        {"$ref":"#/$defs/DoRunProgram"},
         {"$ref":"#/$defs/DoManageProject"},
         {"$ref":"#/$defs/DoWorkflow"},
         {"$ref":"#/$defs/DoTaskDuration"},
@@ -2764,9 +2604,6 @@
           "$ref": "#/$defs/DoRescheduleCommitment"
         },
         {
-          "$ref": "#/$defs/DoReviewFollowup"
-        },
-        {
           "$ref": "#/$defs/DoRetryReviewPart"
         },
         {
@@ -2791,37 +2628,10 @@
           "$ref": "#/$defs/DoPersonalSkill"
         },
         {
-          "$ref": "#/$defs/DoAnswer"
-        },
-        {
-          "$ref": "#/$defs/DoApprove"
-        },
-        {
-          "$ref": "#/$defs/DoDecline"
-        },
-        {
-          "$ref": "#/$defs/DoConfirmWrite"
-        },
-        {
-          "$ref": "#/$defs/DoCheckedWrite"
-        },
-        {
           "$ref": "#/$defs/DoDismissUpdate"
         },
         {
-          "$ref": "#/$defs/DoDraftComment"
-        },
-        {
           "$ref": "#/$defs/DoBookingUpdate"
-        },
-        {
-          "$ref": "#/$defs/DoEditDraft"
-        },
-        {
-          "$ref": "#/$defs/DoDismissDraft"
-        },
-        {
-          "$ref": "#/$defs/DoReviewBooking"
         },
         {
           "$ref": "#/$defs/DoFollowDocument"

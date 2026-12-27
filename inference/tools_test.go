@@ -341,7 +341,6 @@ func TestLinkedQuestionRouting(t *testing.T) {
 	link := call("link_topic", `{"target":"`+id+`"}`)
 	for _, question := range []string{
 		call("ask_feedback", `{"detail":"Which route?"}`),
-		call("ask_permission", `{"integration":"Slack","destination":"#travel","detail":"Post the itinerary?"}`),
 	} {
 		for _, task := range []string{"", "plan"} {
 			var out strings.Builder
@@ -359,16 +358,17 @@ func TestLinkedQuestionRouting(t *testing.T) {
 	}
 }
 
-// A device action exists only behind the gateway. A stale or forged snapshot
-// that calls a device writable must not reopen a second path.
-func TestDeviceActionsNeedTheGateway(t *testing.T) {
+// A change exists only behind the gateway. A stale or forged snapshot that
+// calls a device writable must not open a second path.
+func TestChangesNeedTheGateway(t *testing.T) {
 	const workspace = `{"currentTopic":"Main Chat","connectors":[{"id":"homeassistant","operations":["update_light"],"resources":[{"id":"light.desk","state":"off","writable":true}]}]}`
-	const call = `{"id":"write","params":{"callId":"write","tool":"connector_write","arguments":{"integration":"homeassistant","operation":"update_light","destination":"light.desk","detail":"on"}}}` + "\n"
-	input := call
-	var out strings.Builder
-	s := session{scope: scopeFor([]turn.Line{{Author: "workspace", Body: workspace}}), out: &out, tools: true}
-	if err := s.play("Turn on my desk light", input); err != nil || len(s.proposals) != 0 || strings.Count(out.String(), `"success":false`) != 1 {
-		t.Fatal(s.proposals, err)
+	for _, tool := range []string{"connector_write", "ask_permission"} {
+		call := `{"id":"write","params":{"callId":"write","tool":"` + tool + `","arguments":{"integration":"homeassistant","operation":"update_light","destination":"light.desk","detail":"on"}}}` + "\n"
+		var out strings.Builder
+		s := session{scope: scopeFor([]turn.Line{{Author: "workspace", Body: workspace}}), out: &out, tools: true}
+		if err := s.play("Turn on my desk light", call); err == nil || len(s.proposals) != 0 || strings.Contains(out.String(), `"success":true`) {
+			t.Fatal(tool, s.proposals, err)
+		}
 	}
 }
 

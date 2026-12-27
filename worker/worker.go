@@ -66,7 +66,6 @@ func (a *admission) next(ctx context.Context, q queue, background, incidents int
 func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner, preview func(string, string), connected func() bool) error {
 	var group sync.WaitGroup
 	group.Go(func() { s.Reminders(ctx) })
-	group.Go(func() { s.RunPrograms(ctx) })
 	defer group.Wait()
 	type result struct {
 		interactive, incident bool

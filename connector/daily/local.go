@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/widget"
 )
 
 type Hour struct {
@@ -40,7 +40,7 @@ func forecast(ctx context.Context, r Request) (Result, error) {
 	if at.Format(time.DateOnly) == r.Now.Format(time.DateOnly) {
 		from = r.Now.Truncate(time.Hour)
 	}
-	var f *agenttools.Forecast
+	var f *widget.Forecast
 	source, credit := "Open-Meteo · CC BY 4.0 (summarized)", "Open-Meteo"
 	if r.Apple != nil {
 		town, country := r.Apple.where(ctx, p)
@@ -61,7 +61,7 @@ func forecast(ctx context.Context, r Request) (Result, error) {
 	var lo, hi, gust float64
 	var rain int
 	var wet string
-	var ahead []agenttools.Weather
+	var ahead []widget.Weather
 	for _, h := range f.Hours {
 		t, e := time.Parse(time.RFC3339, h.At)
 		if e != nil {
@@ -107,17 +107,12 @@ func forecast(ctx context.Context, r Request) (Result, error) {
 			return Result{}, err
 		}
 	}
-	// The rows describe the card to a client that cannot draw it.
-	card := &agenttools.Panel{Kind: "weather", Title: "Weather in " + f.Place, Weather: f}
-	for _, d := range f.Days {
-		card.Rows = append(card.Rows, agenttools.PanelRow{Label: d.Date, Detail: fmt.Sprintf("%.0f–%.0f °C, rain %d%%", d.Low, d.High, d.Rain)})
-	}
-	out.Card = card
+	out.Card = widget.ForForecast(*f)
 	return out, nil
 }
 
 // openMeteo reads one day by the hour and the week by the day.
-func openMeteo(ctx context.Context, p pointPair, at time.Time, key string) (*agenttools.Forecast, error) {
+func openMeteo(ctx context.Context, p pointPair, at time.Time, key string) (*widget.Forecast, error) {
 	q := p.query()
 	q.Set("timezone", at.Location().String())
 	q.Set("current", "temperature_2m,weather_code,wind_gusts_10m,is_day")
@@ -165,21 +160,21 @@ func openMeteo(ctx context.Context, p pointPair, at time.Time, key string) (*age
 	}
 	zone := at.Location()
 	stamp := func(sec int64) time.Time { return time.Unix(sec, 0).In(zone) }
-	f := &agenttools.Forecast{Latitude: p.lat, Longitude: p.lon, Zone: zone.String(), Provider: "open-meteo"}
+	f := &widget.Forecast{Latitude: p.lat, Longitude: p.lon, Zone: zone.String(), Provider: "open-meteo"}
 	if w := page.Now; w != nil && w.Temp != nil {
-		f.Now = &agenttools.Weather{At: stamp(w.Time).Format(time.RFC3339), Celsius: round(*w.Temp), Sky: wmoSky(w.Code), Wind: round(w.Gust), Night: w.Day == 0}
+		f.Now = &widget.Weather{At: stamp(w.Time).Format(time.RFC3339), Celsius: round(*w.Temp), Sky: wmoSky(w.Code), Wind: round(w.Gust), Night: w.Day == 0}
 	}
 	for i, sec := range h.Time {
 		t := stamp(sec)
 		if h.Temp[i] == nil || h.Rain[i] == nil || h.Gust[i] == nil || t.Before(at) || !t.Before(at.AddDate(0, 0, 2)) {
 			continue
 		}
-		f.Hours = append(f.Hours, agenttools.Weather{At: t.Format(time.RFC3339), Celsius: *h.Temp[i], Sky: wmoSky(h.Code[i]), Rain: *h.Rain[i], Wind: *h.Gust[i], Night: h.Day[i] == 0})
+		f.Hours = append(f.Hours, widget.Weather{At: t.Format(time.RFC3339), Celsius: *h.Temp[i], Sky: wmoSky(h.Code[i]), Rain: *h.Rain[i], Wind: *h.Gust[i], Night: h.Day[i] == 0})
 	}
 	if n := len(d.Time); n == len(d.Low) && n == len(d.High) && n == len(d.Rain) && n == len(d.Code) {
 		for i, sec := range d.Time {
 			if d.Low[i] != nil && d.High[i] != nil && d.Rain[i] != nil {
-				f.Days = append(f.Days, agenttools.WeatherDay{Date: stamp(sec).Format(time.DateOnly), Low: *d.Low[i], High: *d.High[i], Sky: wmoSky(d.Code[i]), Rain: *d.Rain[i]})
+				f.Days = append(f.Days, widget.WeatherDay{Date: stamp(sec).Format(time.DateOnly), Low: *d.Low[i], High: *d.High[i], Sky: wmoSky(d.Code[i]), Rain: *d.Rain[i]})
 			}
 		}
 	}
@@ -429,7 +424,7 @@ func maps(ctx context.Context, r Request) (Result, error) {
 	}
 	out := r.result("openrouteservice.org · OpenStreetMap contributors")
 	credit, traffic := "openrouteservice / OSM", " without live traffic"
-	var route *agenttools.Route
+	var route *widget.Route
 	if r.Apple != nil {
 		out.Source, credit, traffic = "Apple Maps", "Apple Maps", ""
 		route, e = r.Apple.route(ctx, a, b, mode)
@@ -439,8 +434,8 @@ func maps(ctx context.Context, r Request) (Result, error) {
 	if e != nil {
 		return Result{}, e
 	}
-	route.From = agenttools.RoutePoint{Name: cmp.Or(from, a.String()), Latitude: a.lat, Longitude: a.lon}
-	route.To = agenttools.RoutePoint{Name: cmp.Or(to, "Destination"), Latitude: b.lat, Longitude: b.lon}
+	route.From = widget.Point{Name: cmp.Or(from, a.String()), Latitude: a.lat, Longitude: a.lon}
+	route.To = widget.Point{Name: cmp.Or(to, "Destination"), Latitude: b.lat, Longitude: b.lon}
 	minutes := int(math.Ceil(float64(route.Seconds) / 60))
 	distance := fmt.Sprintf("%.1f km", float64(route.Meters)/1000)
 	title := strings.ToUpper(mode[:1]) + mode[1:]
@@ -449,28 +444,26 @@ func maps(ctx context.Context, r Request) (Result, error) {
 		ends = " · " + route.From.Name + " to " + route.To.Name
 	}
 	out.Facts = append(out.Facts, Fact{"route:usual", fmt.Sprintf("%s%s · %s · about %d min%s · %s", title, ends, distance, minutes, traffic, credit), fmt.Sprint(minutes / 5)})
-	out.Card = &agenttools.Panel{Kind: "route", Title: "Route to " + route.To.Name, Route: route, Rows: []agenttools.PanelRow{{Label: route.From.Name + " to " + route.To.Name, Detail: fmt.Sprintf("%s, about %d min %s", distance, minutes, mode)}}}
+	out.Card = widget.ForRoute(*route)
 	return out, nil
 }
 
 // placesCard shows where the places are. The name of a place comes first, then its address.
-func placesCard(query string, places []Place) *agenttools.Panel {
-	card := &agenttools.Panel{Kind: "map", Title: query}
-	for _, p := range places {
-		at, err := coordinates(p.Point)
-		if err != nil {
-			continue
+func placesCard(query string, found []Place) *widget.Widget {
+	var places []widget.Place
+	for _, p := range found {
+		if at, err := coordinates(p.Point); err == nil {
+			name, address, _ := strings.Cut(p.Name, ", ")
+			places = append(places, widget.Place{Name: name, Latitude: at.lat, Longitude: at.lon, Detail: address})
 		}
-		name, address, _ := strings.Cut(p.Name, ", ")
-		card.Rows = append(card.Rows, agenttools.PanelRow{Label: name, Detail: address, Latitude: &at.lat, Longitude: &at.lon})
 	}
-	if len(card.Rows) == 0 {
+	if len(places) == 0 {
 		return nil
 	}
-	return card
+	return widget.ForPlaces(query, places)
 }
 
-func openRoute(ctx context.Context, a, b pointPair, mode, key string) (*agenttools.Route, error) {
+func openRoute(ctx context.Context, a, b pointPair, mode, key string) (*widget.Route, error) {
 	profile := map[string]string{"walking": "foot-walking", "driving": "driving-car", "cycling": "cycling-regular"}[mode]
 	params := url.Values{"start": {fmt.Sprintf("%f,%f", a.lon, a.lat)}, "end": {fmt.Sprintf("%f,%f", b.lon, b.lat)}}
 	var res struct {
@@ -499,5 +492,5 @@ func openRoute(ctx context.Context, a, b pointPair, mode, key string) (*agenttoo
 			line = append(line, pointPair{p[1], p[0]})
 		}
 	}
-	return &agenttools.Route{Mode: mode, Provider: "openrouteservice", Meters: int(math.Round(sum.Distance)), Seconds: int(math.Ceil(sum.Duration)), Path: drawing(line)}, nil
+	return &widget.Route{Mode: mode, Provider: "openrouteservice", Meters: int(math.Round(sum.Distance)), Seconds: int(math.Ceil(sum.Duration)), Path: drawing(line)}, nil
 }

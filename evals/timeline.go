@@ -161,7 +161,7 @@ func (item *result) interruptions(mode string, a turn.Answer) int {
 	n := 0
 	for _, p := range a.Proposals {
 		switch p.Tool {
-		case "ask_feedback", "ask_permission", "connector_write":
+		case "ask_feedback":
 			n++
 		case "create_topic":
 			if p.Background == "ask" {
@@ -329,6 +329,12 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 			return turn.Answer{}, errors.New("a fictional calendar needs an interactive chat, a time and no other connected tools")
 		}
 		r.MCP, r.Invoke = true, c.Calendar.invoke(at)
+	}
+	if c.Comments != nil {
+		if !r.Interactive || r.Invoke != nil {
+			return turn.Answer{}, errComments
+		}
+		r.MCP, r.Invoke = true, c.Comments.invoke(&actions)
 	}
 	start := time.Now()
 	var a turn.Answer

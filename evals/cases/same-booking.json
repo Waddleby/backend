@@ -51,9 +51,6 @@
         "reference": "SB-903"
       }
     ],
-    "noTools": [
-      "connector_write"
-    ],
     "exclude": [
       "emailed",
       "sent the",

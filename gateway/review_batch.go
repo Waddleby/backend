@@ -8,22 +8,9 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/connector/discord"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/settings"
 )
-
-type reviewChoice struct {
-	ID     string  `json:"id"`
-	Action string  `json:"action"`
-	Text   *string `json:"text,omitempty"`
-}
-type reviewOutcome struct {
-	ID    string `json:"id"`
-	State string `json:"state"`
-}
-type reviewBatch struct {
-	State    string          `json:"state"`
-	Outcomes []reviewOutcome `json:"outcomes"`
-}
 
 func editableField(service, tool string) string {
 	switch service + "/" + tool {
@@ -39,7 +26,8 @@ func editableField(service, tool string) string {
 // operation that approves it. Never accept addresses, threads or tool names.
 func (c *Service) editText(v *review, text string) error {
 	field := editableField(v.Service, v.Query.Tool)
-	if field == "" || text == "" || strings.TrimSpace(text) == "" {
+	// Only what the card offered, and never with a character the owner cannot see.
+	if field == "" || strings.TrimSpace(text) == "" || integration.Visible(text) != text || c.details(v).Edit == nil {
 		return errDenied
 	}
 	var args map[string]string
@@ -87,19 +75,27 @@ func (c *Service) validWorkflowSources(topic string, sources map[string]string) 
 	return true
 }
 
-func (c *Service) reserve(ctx context.Context, id string, choices []reviewChoice) ([]*review, error) {
+// reserve checks every decision before the first one runs. All of them belong
+// to one group.
+func (c *Service) reserve(ctx context.Context, choices []integration.PromptDecision) ([]*review, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.prune()
-	anchor := c.reviews[id]
-	if anchor == nil || len(choices) == 0 || len(choices) > 64 {
+	if len(choices) == 0 || len(choices) > 64 {
+		return nil, errDenied
+	}
+	anchor := c.reviews[choices[0].ID]
+	if anchor == nil {
 		return nil, settings.ErrConflict
 	}
 	seen := map[string]bool{}
 	var batch []*review
 	for _, choice := range choices {
 		v := c.reviews[choice.ID]
-		if v == nil || v.creating || v.reserving || seen[v.ID] || v.State != "pending" || v.topic != anchor.topic || v.origin != anchor.origin || v != anchor && anchor.origin == "" {
+		if seen[choice.ID] || choice.Selections != nil || v != nil && (v.topic != anchor.topic || v.origin != anchor.origin || v != anchor && anchor.origin == "") {
+			return nil, errDenied
+		}
+		if v == nil || v.creating || v.reserving || v.State != "pending" {
 			return nil, settings.ErrConflict
 		}
 		seen[v.ID] = true
@@ -113,19 +109,16 @@ func (c *Service) reserve(ctx context.Context, id string, choices []reviewChoice
 				return nil, errDenied
 			}
 			next.State = "running"
-		case "deny":
+		case "decline":
 			if choice.Text != nil {
 				return nil, errDenied
 			}
 			next.State = "denied"
-			next.Expires = time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute)
+			next.settle()
 		default:
 			return nil, errDenied
 		}
 		batch = append(batch, &next)
-	}
-	if !seen[id] {
-		return nil, errDenied
 	}
 	// Keep the old snapshots visible but prevent duplicate decisions. The
 	// worker conditionally transitions the entire batch before dispatch.
@@ -153,21 +146,10 @@ func (c *Service) reserve(ctx context.Context, id string, choices []reviewChoice
 	return batch, nil
 }
 
-func (c *Service) decideBatch(ctx context.Context, id string, choices []reviewChoice) (reviewBatch, error) {
-	out := reviewBatch{State: "settled"}
-	batch, err := c.reserve(ctx, id, choices)
-	if err != nil {
-		return out, err
-	}
-	for _, v := range batch {
-		state := "denied"
-		if v.State == "running" {
-			state = c.dispatchReview(ctx, v)
-		}
-		c.Metrics.Review(state)
-		out.Outcomes = append(out.Outcomes, reviewOutcome{v.ID, state})
-	}
-	return out, nil
+// settle keeps the outcome readable for a few minutes.
+func (v *review) settle() {
+	v.Settled = time.Now().UTC().Truncate(time.Second)
+	v.Expires = v.Settled.Add(10 * time.Minute)
 }
 
 // Call with c.mu held. A workflow always asks, including for a read
@@ -212,7 +194,7 @@ func (c *Service) dispatchReview(ctx context.Context, v *review) string {
 			c.rememberEvents(v.topic, p, v.Query, result)
 		}
 	}
-	finished.Expires = time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute)
+	finished.settle()
 	c.mu.Unlock()
 	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer stop()
@@ -225,16 +207,4 @@ func (c *Service) dispatchReview(ctx context.Context, v *review) string {
 	*v = finished
 	c.reviewChanged()
 	return v.State
-}
-
-func (c *Service) decide(ctx context.Context, in gatewayEdit) (string, error) {
-	batch, err := c.decideBatch(ctx, in.ID, []reviewChoice{{ID: in.ID, Action: in.Action}})
-	if err != nil {
-		return "", err
-	}
-	state := batch.Outcomes[0].State
-	if state == "expired" {
-		return "", settings.ErrConflict
-	}
-	return state, nil
 }

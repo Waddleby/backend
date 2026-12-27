@@ -17,6 +17,7 @@ import (
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/telemetry"
 	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 // A call runs beside its chat. It knows the chat, the chat gets the recap, and
@@ -212,7 +213,7 @@ func TestCallContextDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.complete(j, "Nice lobby.")
-	show := func(j *Job, source, term string) *agenttools.Panel {
+	show := func(j *Job, source, term string) *widget.Widget {
 		t.Helper()
 		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			page, err := r.Lookup(turn.SnapshotQuery{Source: source, Query: term})
@@ -225,13 +226,16 @@ func TestCallContextDatabase(t *testing.T) {
 			return turn.Answer{Final: "On your screen.", Proposals: []agenttools.Proposal{{Tool: "show_card", Target: "card-1"}}}, nil
 		}, nil)
 		rows := f.history(j.topic)
-		return rows[len(rows)-1].Panel
+		return rows[len(rows)-1].Widget
 	}
-	for _, card := range []*agenttools.Panel{
+	for _, card := range []*widget.Widget{
 		show(say("", call, "Show me the pictures of the hotel"), "context/project/"+turn.ImagesSection, "Bern trip"),
 		show(f.send(bern, "Show me the lobby again"), "context/images", "lobby"),
 	} {
-		if card == nil || card.Kind != "pictures" || card.Pictures == nil || len(card.Pictures.Items) != 1 || !strings.Contains(string(card.Pictures.Items[0].File), picture) || card.Pictures.Items[0].Link != "" {
+		if card == nil || len(card.Blocks) != 1 {
+			t.Fatalf("card %+v", card)
+		}
+		if shown, ok := card.Blocks[0].(*widget.Pictures); !ok || len(shown.Items) != 1 || !strings.Contains(string(shown.Items[0].File), picture) || !strings.HasPrefix(shown.Items[0].Caption, "Sent ") {
 			t.Fatalf("card %+v", card)
 		}
 	}

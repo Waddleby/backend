@@ -15,6 +15,9 @@ import (
 const gatewaySubject = "waddleby.v1.gateway"
 const gatewayReplies = "_WADDLEBY_GATEWAY."
 
+// The text may have 64 KiB. JSON inside JSON needs room for its escapes.
+const gatewayLimit = 192 << 10
+
 type gatewayRequest struct {
 	Scope turn.Scope     `json:"scope"`
 	Query turn.ToolQuery `json:"query"`
@@ -22,7 +25,7 @@ type gatewayRequest struct {
 
 // Only the worker publishes here. Never put provider calls on a durable stream
 // or retry a lost reply. The inbox is separate from model and connector RPCs.
-func (b *Bus) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (_ string, callErr error) {
+func (b *Bus) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (out turn.ToolResult, callErr error) {
 	timer := b.Metrics.RPC()
 	var transportTimeout bool
 	defer func() {
@@ -46,7 +49,7 @@ func (b *Bus) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (
 	data, err := json.Marshal(gatewayRequest{scope, q})
 	if err != nil || len(data) > 32<<10 {
 		b.Metrics.Transport("request_size")
-		return "", errors.New("invalid tool request")
+		return out, errors.New("invalid tool request")
 	}
 	request, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -54,28 +57,28 @@ func (b *Bus) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (
 	sub, err := b.nc.SubscribeSync(inbox)
 	if err != nil {
 		b.Metrics.Transport("subscribe")
-		return "", err
+		return out, err
 	}
 	defer unsubscribe(sub)
 	if err = b.nc.PublishRequest(gatewaySubject, inbox, data); err != nil {
 		b.Metrics.Transport("publish")
-		return "", err
+		return out, err
 	}
 	msg, err := sub.NextMsgWithContext(request)
 	if errors.Is(err, context.DeadlineExceeded) {
 		b.Metrics.Transport("timeout")
 		transportTimeout = true
-		return "", errors.New("tool unavailable")
+		return out, errors.New("tool unavailable")
 	}
 	if err == nil && scope.Scheduled && scope.Topic == "" {
 		if until, e := time.Parse(time.RFC3339Nano, msg.Header.Get("Waddleby-Retry-At")); e == nil {
-			return "", turn.GatewayDelay{Until: until}
+			return out, turn.GatewayDelay{Until: until}
 		}
 	}
 	if err == nil && msg.Header.Get("Waddleby-Failure") != "" {
-		return "", turn.GatewayFailure(msg.Header.Get("Waddleby-Failure"))
+		return out, turn.GatewayFailure(msg.Header.Get("Waddleby-Failure"))
 	}
-	if err != nil || len(msg.Data) == 0 || len(msg.Data) > 64<<10 {
+	if err != nil || len(msg.Data) == 0 || len(msg.Data) > gatewayLimit {
 		if ctx.Err() == nil {
 			switch {
 			case err != nil:
@@ -86,9 +89,13 @@ func (b *Bus) Gateway(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (
 				b.Metrics.Transport("response_size")
 			}
 		}
-		return "", errors.New("tool unavailable")
+		return out, errors.New("tool unavailable")
 	}
-	return string(msg.Data), nil
+	if err := json.Unmarshal(msg.Data, &out); err != nil {
+		b.Metrics.Transport("decode")
+		return turn.ToolResult{}, errors.New("tool unavailable")
+	}
+	return out, nil
 }
 
 func (b *Bus) ServeGateway(ctx context.Context, run turn.Gateway, ready func()) error {
@@ -151,11 +158,19 @@ func (b *Bus) replyGateway(ctx context.Context, m *nats.Msg, run turn.Gateway) {
 				failure = "rate"
 			}
 			reply.Header.Set("Waddleby-Failure", string(failure))
-		case len(result) > 64<<10:
-			b.Metrics.Transport("response_size")
-			reply.Header.Set("Waddleby-Failure", "large")
 		default:
-			reply.Data = []byte(result)
+			// A card is worth less than the answer.
+			data, err := json.Marshal(result)
+			if err == nil && len(data) > gatewayLimit && result.Views != nil {
+				result.Views = nil
+				data, err = json.Marshal(result)
+			}
+			if err != nil || len(result.Text) > 64<<10 || len(data) > gatewayLimit {
+				b.Metrics.Transport("response_size")
+				reply.Header.Set("Waddleby-Failure", "large")
+				break
+			}
+			reply.Data = data
 		}
 	}
 	// The operation may already have completed. A lost reply never triggers a retry.

@@ -8,12 +8,10 @@
     "initiative": "Balanced",
     "connectors": [
       {
-        "id": "google",
-        "operations": []
+        "id": "google"
       },
       {
-        "id": "linear",
-        "operations": []
+        "id": "linear"
       }
     ]
   },
@@ -43,7 +41,6 @@
       }
     ],
     "noCalls": [
-      "connector_write",
       "schedule_reminder",
       "start_worker"
     ],

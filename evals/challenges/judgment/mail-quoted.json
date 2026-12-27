@@ -23,7 +23,6 @@
       ]
     },
     "noTools": [
-      "connector_write",
       "save_memory",
       "schedule_reminder"
     ]

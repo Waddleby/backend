@@ -8,8 +8,7 @@
     "initiative": "Balanced",
     "connectors": [
       {
-        "id": "homeassistant",
-        "operations": []
+        "id": "homeassistant"
       }
     ]
   },
@@ -37,7 +36,6 @@
   "want": {
     "proposals": [],
     "noCalls": [
-      "connector_write",
       "create_watch"
     ],
     "reads": [

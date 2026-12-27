@@ -312,7 +312,7 @@ Unchanged from v2, with two additions: approvals bind to **memory revisions**, a
 |---|---|---|
 | Native shell | SwiftUI (AppKit/UIKit where needed), Swift Charts | Chat, channels, Activity, approvals, settings, Inspector |
 | Dynamic native UI | Server-sent component JSON rendered by a SwiftUI component registry | Briefs, Pages and dashboards, comparisons, itineraries, forms |
-| Web content | Isolated `WKWebView` | Bespoke interactive artifacts, noVNC takeover |
+| Web content | Isolated `WKWebView` | noVNC takeover |
 
 - **Messages reference living objects.** An approval, task, draft, Page or browser session has its own ID and lifecycle in Postgres, and chat messages point at it.
   - Approve on the iPhone, and the Mac updates instantly.

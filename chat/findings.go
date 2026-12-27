@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
 )
 
@@ -130,7 +129,7 @@ func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Ac
 		}
 		generation := prior.generation + 1
 		if prior.draft != "" {
-			if err := withdrawDraft(ctx, tx, prior.draft); err != nil {
+			if err := withdrawQuestion(ctx, tx, prior.draft); err != nil {
 				return false, err
 			}
 		}
@@ -141,11 +140,6 @@ func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Ac
 			return false, err
 		}
 		changed = true
-		if state == "matched" && mode != "off" && !baseline {
-			if err = confirmCorrection(ctx, tx, a.User, key, m.Confirmed, generation); err != nil {
-				return false, err
-			}
-		}
 		if mode != "active" || baseline || state != "conflict" {
 			continue
 		}
@@ -173,7 +167,7 @@ func consumeBookingEvents(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
-func withdrawDraft(ctx context.Context, tx pgx.Tx, id string) error {
+func withdrawQuestion(ctx context.Context, tx pgx.Tx, id string) error {
 	_, err := tx.Exec(ctx, `WITH closed AS (
 		UPDATE chat_requests SET state='cancelled',resolved_at=now() WHERE id=$1 AND state='pending' RETURNING id
 	), cleared AS (DELETE FROM brief_items WHERE source_id=$1)
@@ -189,7 +183,7 @@ func (s *Store) presentFinding(ctx context.Context, tx pgx.Tx, account, topic, k
 	if err != nil || mute {
 		return err
 	}
-	id, err := s.schedule.createDraft(ctx, tx, topic, "", m.booking, brief)
+	id, err := s.schedule.askDate(ctx, tx, topic, "", m.booking, brief)
 	if err != nil {
 		return err
 	}
@@ -199,7 +193,7 @@ func (s *Store) presentFinding(ctx context.Context, tx pgx.Tx, account, topic, k
 	return err
 }
 
-func (p SchedulePolicy) createDraft(ctx context.Context, tx pgx.Tx, topic, mid string, b booking, brief bool) (string, error) {
+func (p SchedulePolicy) askDate(ctx context.Context, tx pgx.Tx, topic, mid string, b booking, brief bool) (string, error) {
 	now := time.Now()
 	state, reason, _ := (decision{Decision: "notify", Summary: b.Title}).outcome(p.quiet(now))
 	if brief {
@@ -207,12 +201,12 @@ func (p SchedulePolicy) createDraft(ctx context.Context, tx pgx.Tx, topic, mid s
 	}
 	if mid == "" {
 		mid = newID()
-		if _, err := appendMessage(ctx, tx, topic, mid, b.Title+" — the confirmation and calendar show different dates. I drafted a reply for you.", nil, nil); err != nil {
+		if _, err := appendMessage(ctx, tx, topic, mid, "The confirmation and your calendar show different dates for "+b.Title+".", nil, nil); err != nil {
 			return "", err
 		}
 	}
 	id := newID()
-	_, err := tx.Exec(ctx, `INSERT INTO chat_requests(id,topic_id,message_id,proposal,target_rev,draft_rev) VALUES($1,$2,$3,$4,0,1)`, id, topic, mid, b.proposal())
+	_, err := tx.Exec(ctx, `INSERT INTO chat_requests(id,topic_id,message_id,proposal,target_rev) VALUES($1,$2,$3,$4,0)`, id, topic, mid, b.question())
 	if err != nil {
 		return "", err
 	}
@@ -228,38 +222,6 @@ func (p SchedulePolicy) createDraft(ctx context.Context, tx pgx.Tx, topic, mid s
 		return id, holdForBrief(ctx, tx, id, "approval", topic, "", release)
 	}
 	return id, queueAlert(ctx, tx, mid, "update")
-}
-
-// Review freezes the edited text in a distinct, unapproved write. Sending
-// requires a subsequent explicit owner confirmation of its exact digest.
-func (c WorkChange) reviewBooking(ctx context.Context, tx pgx.Tx, quiet bool) error {
-	if c.Rev < 1 || c.Target == "" || c.Answer != "" || c.Title != "" || c.Status != "" || c.Booking != nil || c.At != "" || c.Restore != 0 || c.Cooldown != "" {
-		return ErrWorkInvalid
-	}
-	var topic, account string
-	var binding connector.Binding
-	p := agenttools.Proposal{Tool: "connector_write", Integration: "google", Operation: "create_email"}
-	err := tx.QueryRow(ctx, `SELECT r.topic_id::text,v.account,v.reference,v.generation,v.members,
-		r.proposal->>'destination',coalesce(r.draft_subject,r.proposal->>'title'),coalesce(r.draft_body,r.proposal->>'detail')
-		FROM chat_requests r JOIN booking_status v ON v.request_id=r.id
-		WHERE r.id=$1 AND r.draft_rev=$2 AND r.state='pending' AND v.can_send AND v.reason='' AND r.proposal->>'destination'<>''`,
-		c.Target, c.Rev).Scan(&topic, &account, &binding.Reference, &binding.Generation, &binding.Evidence, &p.Destination, &p.Title, &p.Detail)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrWorkChanged
-	}
-	if err != nil {
-		return err
-	}
-	binding.Revision = c.Rev
-	mid := newID()
-	if _, err = appendMessage(ctx, tx, topic, mid, "Review this email before sending.", nil, nil); err != nil {
-		return err
-	}
-	if err = stageWrite(ctx, tx, topic, mid, p, account, "", quiet, binding); err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `UPDATE chat_requests SET state='answered',resolved_at=now() WHERE id=$1`, c.Target)
-	return err
 }
 
 func recordNotice(ctx context.Context, tx pgx.Tx, id, kind, outcome, reason string, message *string) error {

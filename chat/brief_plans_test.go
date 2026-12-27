@@ -209,8 +209,8 @@ func TestDailyBriefDatabase(t *testing.T) {
 	if _, err = db.Exec(ctx, `UPDATE chat_automation SET paused=false,initiative='Balanced'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec(ctx, `INSERT INTO connector_accounts(id,account,operations,read_at,resources)
-	VALUES('google','fixture','{}',now(),'[
+	if _, err = db.Exec(ctx, `INSERT INTO connector_accounts(id,account,read_at,resources)
+	VALUES('google','fixture',now(),'[
 	{"id":"calendar:away","version":"1","state":"2030-05-08 – 2030-05-15 busy · Vacation"},
 	{"id":"calendar:trip","version":"1","state":"2030-05-09T09:00:00Z – 2030-05-09T10:30:00Z busy · Train"},
 	{"id":"calendar:invite","version":"1","state":"2030-05-09T10:00:00Z – 2030-05-09T11:00:00Z busy · Family call","meeting":{"guests":1}}
@@ -372,8 +372,8 @@ func TestBriefWithdrawalDatabase(t *testing.T) {
 	}
 	for _, stage := range []string{"queued", "claimed", "unchanged"} {
 		day := now.Format(time.DateOnly)
-		if _, err := db.Exec(ctx, `INSERT INTO connector_accounts(id,account,operations,read_at,resources)
- VALUES('google','fixture','{}',now(),jsonb_build_array(jsonb_build_object('id','calendar:review','version','1','state',$1::text)))
+		if _, err := db.Exec(ctx, `INSERT INTO connector_accounts(id,account,read_at,resources)
+ VALUES('google','fixture',now(),jsonb_build_array(jsonb_build_object('id','calendar:review','version','1','state',$1::text)))
  ON CONFLICT(id) DO UPDATE SET resources=excluded.resources, read_at=now(), seen_at=now()`, day+"T11:00:00Z – "+day+"T12:00:00Z busy · Private calendar item"); err != nil {
 			t.Fatal(err)
 		}
@@ -430,7 +430,7 @@ func TestBriefSelectionDatabase(t *testing.T) {
 		}
 	}
 	exec("UPDATE chat_automation SET paused=false,initiative='Balanced'")
-	exec("INSERT INTO connector_accounts(id,account,operations,display_label,address) VALUES('google_0123456789abcdef','mcp:mail','{}','Home','mia@example.org'),('slack_0123456789abcdef','mcp:work','{}','Office','')")
+	exec("INSERT INTO connector_accounts(id,account,display_label,address) VALUES('google_0123456789abcdef','mcp:mail','Home','mia@example.org'),('slack_0123456789abcdef','mcp:work','Office','')")
 	const slack = "https://studio.slack.com/archives/C7/p1234567890123456"
 	ids := map[string]string{}
 	for i, v := range []struct {

@@ -194,13 +194,13 @@ func checkAutonomous(t *testing.T, f workspaceFixture) {
 	j = f.send("", "My calendar has trip-393 on 2027-03-05")
 	j.proposals = []agenttools.Proposal{{Tool: "record_booking", Source: "calendar", Title: "Flight", Reference: u.Key, Detail: "2027-03-05"}}
 	f.complete(j, "Different dates")
-	if f.snapshot().Requests[0].Proposal.Tool != "booking_draft" {
-		t.Fatal("no correlated draft")
+	if r := f.snapshot().Requests[0]; len(r.Proposal.Choices) != 2 || !strings.Contains(r.Proposal.Detail, "Flight") {
+		t.Fatal("no question about both dates", r)
 	}
 	u.Day = "2027-03-05"
 	f.do(WorkChange{Action: "booking_update", Rev: 2, Booking: &u}, nil)
 	if f.snapshot().Requests[0].State != "cancelled" {
-		t.Fatal("outdated draft")
+		t.Fatal("outdated question")
 	}
 }
 

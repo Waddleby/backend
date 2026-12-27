@@ -9,6 +9,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/integration"
 )
 
 const codingRoute = "t3code_0123456789abcdef"
@@ -17,15 +18,7 @@ func codingFixture(id, title, state string) agenttools.CodingThread {
 	return agenttools.CodingThread{Account: codingRoute, Environment: "studio", ID: id, Title: title, Project: "north-app", State: state, Model: "claude-opus-5-6"}
 }
 
-func TestCodingCards(t *testing.T) {
-	const result = `{"threads":[{"account":"t3code_0123456789abcdef","environment":"studio","id":"mcp:1","title":"Speed up search","project":"north-app","state":"working"}]}`
-	for _, background := range []bool{false, true} {
-		j := Job{interactive: true, scheduled: background}
-		out := j.keepCard(codingRoute, result)
-		if strings.Contains(out, "studio") || strings.Contains(out, `"view":"card-1"`) == background || (len(j.cards) == 1) == background {
-			t.Errorf("background %t: %s %v", background, out, j.cards)
-		}
-	}
+func TestCodingLink(t *testing.T) {
 	if link := codingLink(codingFixture("mcp:1", "a", "idle")); link != "https://app.t3.codes/threads/studio/mcp%3A1" || (connector.Origin{Link: link}).Clean().Link != link {
 		t.Error(link)
 	}
@@ -53,15 +46,15 @@ func TestCodingDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	requests := func() (out []Request, bodies []string) {
+	requests := func() (out []Prompt, bodies []string) {
 		t.Helper()
 		p, err := s.History(ctx, Window{Limit: 200, Cursor: 1 << 62})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, m := range p.Messages {
-			for _, r := range m.Requests {
-				if r.Proposal.Tool == agenttools.CodingRequest {
+			for _, r := range m.Prompts {
+				if r.Kind == integration.PromptElsewhere {
 					out, bodies = append(out, r), append(bodies, m.Body)
 				}
 			}
@@ -77,27 +70,26 @@ func TestCodingDatabase(t *testing.T) {
 	send(report)
 	send(report)
 	open, bodies := requests()
-	if len(open) != 1 || open[0].State != "pending" || open[0].Coding == nil || open[0].Coding.Thread == nil || len(open[0].Coding.Questions) != 1 || open[0].Coding.Questions[0].Options[0].Detail != "Ready now" {
+	if len(open) != 1 || open[0].State != "pending" || open[0].Thread == nil || len(open[0].Questions) != 1 || open[0].Questions[0].Options[0].Detail != "Ready now" {
 		t.Fatalf("one open question: %+v", open)
 	}
 	if strings.Contains(bodies[0], "Ignore") || !strings.Contains(bodies[0], "Speed up search") {
 		t.Fatal("the agent's words reached the conversation text:", bodies[0])
 	}
-	for _, action := range []string{"answer", "approve"} {
-		answer := ""
-		if action == "answer" {
-			answer = `,"answer":"Atlas"`
-		}
-		change := fmt.Sprintf(`{"chatId":%q,"commandId":%q,"mode":%q,"action":%q,"target":%q%s}`, open[0].Topic, newID(), ProtocolMode, action, open[0].ID, answer)
-		if _, err := s.ChangeWork(ctx, []byte(change)); err == nil {
+	decide := func(id, action string) error {
+		_, err := s.DecidePrompts(ctx, fmt.Appendf(nil, `{"commandId":%q,"decisions":[{"id":%q,"action":%q}]}`, newID(), id, action))
+		return err
+	}
+	for _, action := range []string{"answer", "approve", "decline"} {
+		if decide(open[0].ID, action) == nil {
 			t.Fatal("accepted", action)
 		}
 	}
 
 	// Losing the connection is not an answer.
 	send(connector.CodingReport{Account: account, Shared: report.Shared, Unreachable: true})
-	if open, _ = requests(); len(open) != 1 || open[0].State != "pending" || open[0].Coding.Thread.State != "unreachable" {
-		t.Fatalf("while unreachable: %+v", open[0].Coding.Thread)
+	if open, _ = requests(); len(open) != 1 || open[0].State != "pending" || open[0].Thread.State != "unreachable" {
+		t.Fatalf("while unreachable: %+v", open[0].Thread)
 	}
 
 	// Answered in T3 Code. The question stays where it was asked.
@@ -107,7 +99,7 @@ func TestCodingDatabase(t *testing.T) {
 	finished := connector.CodingReport{Account: account, Shared: report.Shared, Threads: []agenttools.CodingThread{done}, Closed: map[string]string{"q_1": "resolved"}, Ended: []connector.Observation{ended}}
 	send(finished)
 	send(finished)
-	if open, _ = requests(); len(open) != 1 || open[0].State != "answered" || open[0].Coding.Outcome != "resolved" || open[0].Coding.Thread.State != "finished" {
+	if open, _ = requests(); len(open) != 1 || open[0].State != "done" || open[0].Result != "Answered in T3 Code" || open[0].Thread.State != "finished" {
 		t.Fatalf("after the answer: %+v", open)
 	}
 	var events, messages int
@@ -125,11 +117,11 @@ func TestCodingDatabase(t *testing.T) {
 	send(waiting)
 	now = now.Add(3 * time.Minute)
 	send(waiting)
-	if open, bodies = requests(); len(open) != 2 || len(open[1].Coding.Questions) != 0 || !strings.Contains(bodies[1], "permission") {
+	if open, bodies = requests(); len(open) != 2 || len(open[1].Questions) != 0 || !strings.Contains(bodies[1], "permission") {
 		t.Fatalf("approval: %+v %v", open, bodies)
 	}
 	send(connector.CodingReport{Account: account, Shared: report.Shared, Threads: []agenttools.CodingThread{done}})
-	if open, _ = requests(); open[1].State != "cancelled" {
+	if open, _ = requests(); open[1].State != "expired" {
 		t.Fatal(open[1].State)
 	}
 
@@ -142,7 +134,7 @@ func TestCodingDatabase(t *testing.T) {
 	if open, _ = requests(); len(open) != 3 || open[2].State != "pending" {
 		t.Fatalf("second approval: %+v", open)
 	}
-	if _, err := s.ChangeWork(ctx, fmt.Appendf(nil, `{"chatId":%q,"commandId":%q,"mode":%q,"action":"decline","target":%q}`, open[2].Topic, newID(), ProtocolMode, open[2].ID)); err != nil {
+	if err := decide(open[2].ID, "dismiss"); err != nil {
 		t.Fatal("dismiss", err)
 	}
 	now = now.Add(3 * time.Minute)
@@ -191,7 +183,7 @@ func TestCodingDatabase(t *testing.T) {
 	if err := s.WithdrawReports(ctx, codingRoute); err != nil {
 		t.Fatal(err)
 	}
-	if open, _ = requests(); open[len(open)-1].State != "cancelled" || open[len(open)-1].Coding.Thread != nil {
+	if open, _ = requests(); open[len(open)-1].State != "expired" || open[len(open)-1].Thread != nil {
 		t.Fatalf("after disconnecting: %+v", open[len(open)-1])
 	}
 }

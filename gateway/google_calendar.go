@@ -197,6 +197,7 @@ func calendarApproval(tool string, read bool, card *connector.ApprovalCard, valu
 	case "delete_event":
 		card.Title = "Delete event"
 		card.Confirm = card.Title
+		card.Reject = "Keep event"
 		card.Destructive = true
 		card.Effect = "Google Calendar will remove this event and notify attendees."
 	case "create_event", "update_event":

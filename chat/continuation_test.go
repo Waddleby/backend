@@ -38,7 +38,7 @@ func TestReturnDatabase(t *testing.T) {
 	if err != nil || next == nil || next.resume != j.id {
 		t.Fatal("wrong continuation", err)
 	}
-	s.Gateway = func(context.Context, turn.Scope, turn.ToolQuery) (string, error) { return "", nil }
+	s.Gateway = textGateway(func(context.Context, turn.Scope, turn.ToolQuery) (string, error) { return "", nil })
 	called := false
 	s.Process(ctx, next, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		called = true
@@ -124,12 +124,12 @@ func checkAssignments(t *testing.T, s *Store, f workspaceFixture) {
 	ctx := t.Context()
 	a := turn.ToolAccount{ID: "google_aaaaaaaaaaaaaaaa.tasks", Service: "tasks", Principal: "fixture", Name: "Office", Revision: "one", Read: []string{"list_tasks"}, Poll: true}
 	data := `{"items":[{"id":"a","status":"needsAction","title":"Pay invoice","due":"2027-02-03T00:00:00Z"},{"id":"a","status":"needsAction","title":"Pay invoice","due":"2027-02-03T00:00:00Z"}]}`
-	s.Gateway = func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 		if q.Tool != "list_tasks" || scope.PollRevision != "one" || !scope.Scheduled {
 			t.Fatal("poll exceeded grant")
 		}
 		return data, nil
-	}
+	})
 	now := time.Now().UTC()
 	s.schedule.clock = func() time.Time { return now }
 	for i := range 2 {
@@ -189,9 +189,9 @@ func checkSharedReference(t *testing.T, f workspaceFixture) {
 	j.proposals = []agenttools.Proposal{{Tool: "track_commitment", Title: "Prepare onboarding slides", Status: "owner"}}
 	f.complete(j, "I’ll check on that.")
 	ticket := turn.ToolAccount{ID: "linear_aaaabbbbccccdddd", Principal: "studio", Name: "Studio", Service: "linear", Poll: true, Revision: "current", Read: []string{"list_issues"}}
-	s.Gateway = func(context.Context, turn.Scope, turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(context.Context, turn.Scope, turn.ToolQuery) (string, error) {
 		return `{"issues":[{"id":"i","identifier":"WEB-45","url":"https://linear.app/studio/issue/WEB-45","title":"Deck"},{"id":"j","identifier":"WEB-45","url":"https://linear.app/another/issue/WEB-45","title":"Other tenant"}]}`, nil
-	}
+	})
 	if err := s.checkRoute(ctx, pollPlan{source: ticket}); err != nil {
 		t.Fatal(err)
 	}
@@ -243,13 +243,13 @@ func checkWorkflow(t *testing.T, f workspaceFixture) {
 	stage := func(j *Job) ReviewRecord {
 		rec := ReviewRecord{ID: newID(), Origin: j.id, State: "pending", Expires: time.Now().Add(time.Hour), Payload: []byte("fixture")}
 		called := false
-		s.Gateway = func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+		s.Gateway = textGateway(func(_ context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
 			if scope.Origin != j.id || scope.StepRevision != j.workflow.Step.Revision || scope.Resume != "" {
 				t.Fatal("wrong pin", scope)
 			}
 			called = true
 			return "pending", s.RecordReviews(ctx, "", []ReviewRecord{rec})
-		}
+		})
 		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if !r.Resume || !r.MCP || r.Tools || len(r.History) != 1 {
 				t.Fatal("workflow model scope")

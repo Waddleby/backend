@@ -17,14 +17,17 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/content"
+	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/migrations"
 	"waddleby.local/waddleby/turn"
+	"waddleby.local/waddleby/widget"
 )
 
 type Store struct {
-	Metrics        *telemetry.Metrics
-	DiscardReview  func(context.Context, string)
-	Approvals      func(context.Context) []ToolApproval
+	Metrics       *telemetry.Metrics
+	DiscardReview func(context.Context, string)
+	// Approvals is missing on a server without linked accounts.
+	Approvals      Approvals
 	LinkedApps     func(context.Context) (*AppCatalog, error)
 	Gateway        turn.Gateway
 	nextCollection atomic.Int64
@@ -64,7 +67,7 @@ type Message struct {
 	MemoriesSaved     int                      `json:"memoriesSaved,omitzero"`
 	MemoriesSuggested int                      `json:"memoriesSuggested,omitzero"`
 	Brief             *MessageBrief            `json:"brief,omitempty"`
-	Panel             *agenttools.Panel        `json:"panel,omitempty"`
+	Widget            *widget.Widget           `json:"widget,omitempty"`
 	LoginCode         *LoginCode               `json:"loginCode,omitempty"`
 	Quote             *Quote                   `json:"quote,omitempty"`
 	SteeredInto       string                   `json:"steeredInto,omitempty"`
@@ -80,7 +83,7 @@ type Message struct {
 	Documents         []Document               `json:"documents,omitempty"`
 	BriefLinks        []BriefLink              `json:"briefLinks,omitempty"`
 	FromMainChat      bool                     `json:"fromMainChat,omitzero"`
-	Requests          []Request                `json:"requests,omitempty"`
+	Prompts           []Prompt                 `json:"prompts,omitempty"`
 	ScheduleLinks     []ScheduleLink           `json:"scheduleLinks,omitempty"`
 	TopicLinks        []string                 `json:"topicLinks,omitempty"`
 	TopicID           string                   `json:"topicId,omitempty"`
@@ -120,16 +123,15 @@ type ReplyChange struct {
 // ClientCapabilities describes wire support. It never grants permission or
 // implies that a provider is connected. Each request still carries its kind.
 type ClientCapabilities struct {
-	Features        []string       `json:"features,omitempty"`
-	Contract        string         `json:"contract"`
-	Presentations   map[string]int `json:"presentations"`
-	FeedbackModes   []string       `json:"feedbackModes"`
-	DecisionActions []string       `json:"decisionActions"`
+	Features []string `json:"features,omitempty"`
+	Contract string   `json:"contract"`
+	// Prompts are the kinds this server sends, each with its version.
+	Prompts map[string]int `json:"prompts"`
 }
 
 type Page struct {
-	AppPreview   string              `json:"appPreview,omitempty"`
-	Approvals    []ToolApproval      `json:"approvals,omitzero"`
+	Prompts      *Prompts            `json:"prompts,omitempty"`
+	Prompt       *Prompt             `json:"prompt,omitempty"`
 	Apps         *AppCatalog         `json:"apps,omitempty"`
 	Linked       *Linked             `json:"linked,omitempty"`
 	Trace        *MessageTrace       `json:"trace,omitempty"`
@@ -143,7 +145,6 @@ type Page struct {
 	Lab          *Lab                `json:"lab,omitempty"`
 	Usage        *Usage              `json:"usage,omitempty"`
 	Part         *FilePart           `json:"part,omitempty"`
-	Decisions    *Decisions          `json:"decisions,omitempty"`
 	Document     *Document           `json:"document,omitempty"`
 	PushEnabled  bool                `json:"pushEnabled,omitempty"`
 	Activity     *Activity           `json:"activity,omitempty"`
@@ -226,7 +227,7 @@ const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,'
         JOIN chat_entries se ON se.message_id=src.id
         WHERE l.destination_id=m.id AND l.topic_id=m.topic_id AND orig.is_chat AND src.erased_at IS NULL
         ORDER BY se.seq LIMIT 1),
-       ` + hasSources + `,` + quoteInfo + `, ` + codingCard + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
+       ` + hasSources + `,` + quoteInfo + `, ` + storedWidget + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
        (SELECT jsonb_build_object('code',code,'expiresAt',date_trunc('second',expires_at)) FROM login_codes WHERE message_id=m.id AND expires_at>now())
        FROM chat_entries e JOIN messages m ON m.id=e.message_id
        JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
@@ -236,8 +237,12 @@ const readMessages = messageBase + " AND m.topic_id=$1"
 
 func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
-	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &m.Requests, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &m.Panel, &m.Brief, &m.LoginCode)
+	var card *messageWidget
+	var asked []Request
+	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
+	m.Widget = card.current()
+	m.Prompts = asPrompts(asked)
 	return m, err
 }
 
@@ -314,9 +319,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 	}
 	p.Capabilities = &ClientCapabilities{
 		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
-		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1, agenttools.CodingRequest: 1},
-		FeedbackModes:   []string{"text", "single", "multiple"},
-		DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
+		Prompts: integration.PromptKinds(),
 	}
 	p.Workspace, err = readWorkspace(ctx, tx)
 	if err != nil {

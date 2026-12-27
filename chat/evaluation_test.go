@@ -14,7 +14,7 @@ func TestDecisionLabEvaluation(t *testing.T) {
 		}
 		seen[c.ID] = true
 	}
-	if e.Version != 1 || len(e.Cases) != 18 || e.Passed != len(e.Cases) || !reflect.DeepEqual(e, evaluatePolicies()) {
+	if e.Version != 1 || len(e.Cases) != 15 || e.Passed != len(e.Cases) || !reflect.DeepEqual(e, evaluatePolicies()) {
 		t.Fatal("policy replay must be complete and deterministic", len(e.Cases), e.Passed)
 	}
 }

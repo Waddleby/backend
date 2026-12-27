@@ -49,7 +49,7 @@
         {"$ref": "#/$defs/WorkChangeRequest"},
         {"$ref": "#/$defs/MemoryChangeRequest"},
         {"$ref": "#/$defs/PlanTodayRequest"},
-        {"$ref": "#/$defs/DecisionsListRequest"},
+        {"$ref": "#/$defs/PromptGetRequest"},
         {"$ref": "#/$defs/RecordsListRequest"},
         {"$ref": "#/$defs/DocumentGetRequest"},
         {"$ref": "#/$defs/InvestigationGetRequest"},
@@ -115,14 +115,14 @@
         "params": {"$ref": "requests.schema.json#/$defs/Empty"}
       }
     },
-    "DecisionsListRequest": {
+    "PromptGetRequest": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "method", "params"],
       "properties": {
         "id": {"$ref": "requests.schema.json#/$defs/Identifier"},
-        "method": {"const": "decisions.list"},
-        "params": {"$ref": "requests.schema.json#/$defs/DecisionQuery"}
+        "method": {"const": "prompt.get"},
+        "params": {"$ref": "requests.schema.json#/$defs/ById"}
       }
     },
     "RecordsListRequest": {

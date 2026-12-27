@@ -198,15 +198,11 @@ func (s *Store) adapt(ctx context.Context, now time.Time) error {
 }
 
 // High-volume incoming mail by itself says nothing about who matters.
-// Count distinct days of positive owner feedback or approved, completed mail.
+// Count distinct days of positive owner feedback.
 func learnPeople(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
 	tag, err := tx.Exec(ctx, `WITH signals AS (
  SELECT connector,account,lower(substr(subject,6)) person,rated_at stamp FROM delivery_feedback
  WHERE rating='helpful' AND subject LIKE 'from:%' AND rated_at>=$1
- UNION ALL
- SELECT w.connector,w.account,lower(r.proposal->>'destination'),w.changed_at
- FROM connector_writes w JOIN chat_requests r ON r.id=w.request_id
- WHERE w.state='completed' AND r.proposal->>'operation'='create_email' AND w.changed_at>=$1
  ), recurring AS (
  SELECT s.connector,s.account,s.person,count(DISTINCT s.stamp::date) n FROM signals s
  JOIN connector_accounts a ON a.id=s.connector AND a.account=s.account
@@ -216,7 +212,7 @@ func learnPeople(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
  GROUP BY s.connector,s.account,s.person HAVING count(DISTINCT s.stamp::date)>=3
  )
  INSERT INTO adaptations(kind,connector,principal,subject,explanation)
- SELECT 'priority',connector,account,person,'I’m giving '||person||' closer review because you approved replies or marked their updates helpful on '||n||' different days.' FROM recurring
+ SELECT 'priority',connector,account,person,'I’m giving '||person||' closer review because you marked their updates helpful on '||n||' different days.' FROM recurring
  ON CONFLICT(kind,connector,principal,subject) DO NOTHING`, now.AddDate(0, 0, -30))
 	return tag.RowsAffected(), err
 }

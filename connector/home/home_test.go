@@ -99,7 +99,7 @@ func TestLiveChangesStayInsideTheSelection(t *testing.T) {
 	defer cancel()
 	var snapshot, alarm atomic.Bool
 	err := c.Run(ctx, func(_ context.Context, call connector.Call) (connector.Result, error) {
-		if !call.Account.Valid() || len(call.Account.Operations) != 0 || call.Account.ID != ID {
+		if !call.Account.Valid() || call.Account.ID != ID {
 			t.Error("invalid account", call.Account)
 		}
 		if e := call.Event; e != nil {

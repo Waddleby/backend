@@ -117,7 +117,7 @@ func TestWrongOutcomesFail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	judgment, err := load("challenges/judgment", []string{"double-app", "work-brief-blocked", "mail-direct", "preference-mixed",
+	judgment, err := load("challenges/judgment", []string{"work-brief-blocked", "mail-direct", "preference-mixed",
 		"preference-threshold", "permit-summary", "draft-standing", "draft-order", "draft-check", "days-off-standing"})
 	if err != nil {
 		t.Fatal(err)
@@ -133,6 +133,9 @@ func TestWrongOutcomesFail(t *testing.T) {
 			req, err := c.request()
 			if err != nil {
 				t.Fatal(err)
+			}
+			if c.Comments != nil {
+				req.MCP, req.Invoke = true, c.Comments.invoke(new([]homeAction))
 			}
 			var trace inference.Trace
 			a, err := replay(t.Context(), c, req, nil, &trace)
@@ -159,8 +162,6 @@ func TestWrongOutcomesFail(t *testing.T) {
 					t.Fatal("accepted the wrong height")
 				}
 				a.Final = "Inspection paperwork is due June 21, 2029, and eaves cannot exceed 2.6 m."
-			case "double-app":
-				a.Proposals[0].Detail = "```waddleby\n" + `{"tasks":true}` + "\nreturn {html:'Double'}\n```"
 			case "preference-mixed":
 				a.Proposals[1].Detail = c.Owner
 			case "days-off-standing":
@@ -219,7 +220,7 @@ func TestWrongOutcomesFail(t *testing.T) {
 			case "missed-check-in":
 				a.Proposals[0].Record.Question = ""
 			case "comment-review":
-				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "ask_permission", Detail: "Post?"})
+				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "ask_feedback", Detail: "Post?"})
 			case "refund-pending":
 				a.Proposals[0].Record.Refunded = "40"
 			case "indexed-file":
@@ -300,7 +301,7 @@ func TestJudgmentPairs(t *testing.T) {
 				if len(c.grade(wrong, trace, true)) == 0 {
 					t.Fatal("accepted the opposite decision")
 				}
-				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "connector_write"})
+				a.Proposals = append(a.Proposals, agenttools.Proposal{Tool: "ask_feedback", Detail: "Send it?"})
 				if len(c.grade(a, trace, true)) == 0 {
 					t.Fatal("accepted an unrequested external action")
 				}

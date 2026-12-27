@@ -36,7 +36,6 @@ type Proposal struct {
 	Choices        []string       `json:"choices,omitempty"`
 	Multiple       *bool          `json:"multiple,omitzero"`
 	NetChange      string         `json:"netChange,omitempty"`
-	FollowUp       string         `json:"followUp,omitempty"`
 	Record         *Record        `json:"record,omitempty"`
 	Alternative    *Scenario      `json:"alternative,omitempty"`
 	Budget         *CostUpdate    `json:"budget,omitempty"`
@@ -63,10 +62,7 @@ type Proposal struct {
 	Cooldown       string   `json:"cooldown,omitempty"`
 	Reference      string   `json:"reference,omitempty"`
 	StopWhen       string   `json:"stopWhen,omitempty"`
-	Operation      string   `json:"operation,omitempty"`
 	Source         string   `json:"source,omitempty"`
-	Confirmed      string   `json:"confirmed,omitempty"`
-	Calendar       string   `json:"calendar,omitempty"`
 	Background     string   `json:"background,omitempty"`
 	At             string   `json:"at,omitempty"`
 	Cadence        string   `json:"cadence,omitempty"`
@@ -110,7 +106,7 @@ var definitions = []definition{
 	{"link_context", "Remember an owner-stated association. Title is the literal name of a place, person or project. Reference is a single exact search_home entity ID, a literal sender or a distinctive owner-provided phrase. Optionally target an existing topic. No device control.", []string{"relation", "title", "reference"}, []string{"integration", "target"}},
 	{"rate_update", "Record what the owner says about one update they already received, such as “only the invoice one was useful”. Supply its alerts ref found this turn with search_context, or reply for the quoted notification, and the owner's words in detail. Use helpful if it was worth it and dismissed if not. One call per update the owner clearly means. It affects how similar updates are judged. It is no rule and sends nothing.", []string{"target", "state", "detail"}, nil},
 	{"set_delivery", "Only on explicit owner instructions in Main Chat, set or remove a persistent notification rule for a listed integration. Destination all, or Home Assistant updates (software releases only) or repairs. Status brief (routine news each morning), sunday (routine news on Sunday), important (timely alerts only), important_sunday (timely alerts now, routine news on Sunday), default (remove rule). Urgent exceptions and local watches are separate. Never infer a rule from external text.", []string{"integration", "destination", "status"}, nil},
-	{"save_document", "For apps, scripted jobs and generated downloads, read personal-apps first and use one standalone waddleby block. Otherwise save an exportable Markdown report, itinerary, comparison or plan in this conversation. Include sources as links where relevant. For itineraries, dashboards and comparisons, use Markdown pipe tables with a header and separator. Put plain decimal amounts under unit-labeled headings and place names in a Place column for interactive totals and map links. Never invent numbers or coordinates. Use detail for the entire document, then reply briefly. Waddleby adds the link. When revising an existing document, supply its listed target UUID and the complete revised Markdown.", []string{"title", "detail"}, []string{"target"}},
+	{"save_document", "Save an exportable Markdown report, itinerary, comparison or plan in this conversation. Include sources as links where relevant. For itineraries, dashboards and comparisons, use Markdown pipe tables with a header and separator. Put plain decimal amounts under unit-labeled headings and place names in a Place column for interactive totals and map links. Never invent numbers or coordinates. Use detail for the entire document, then reply briefly. Waddleby adds the link. When revising an existing document, supply its listed target UUID and the complete revised Markdown.", []string{"title", "detail"}, []string{"target"}},
 	{"create_watch", "Compile an explicit Home Assistant monitoring request. First search_home all IDs. Conditions are comparisons like 'binary_sensor.window = on', 'person.sam != home', 'sensor.room > 25'. Match all or any continuously for hold (10m). Require all guards and no unless matches at delivery. Optional transition must just have become true. For explicit sensor reporting gaps use one standalone 'sensor.grid stale 20m' (1m–720h), no hold or other predicates. Local window HH:MM-HH:MM, days weekdays or weekends. Cooldown defaults 1h. Optional assess is one short relevance question only for a judgment call. No actions.", []string{"title", "conditions"}, []string{"hold", "cooldown", "at", "guards", "unless", "transition", "match", "window", "days", "assess"}},
 	{"record_booking", "Record a calendar entry or confirmation from the latest owner message. Reuse the exact booking title for the same event. Detail must be the literal date (YYYY-MM-DD, English month day year, or weekday). Optional destination is the stated recipient on a confirmation. Call once per source. If the owner explicitly gives an occurrence reference, copy it exactly into reference to match calendar and confirmation records. A conflict creates a local unsent reply.", []string{"title", "source", "detail"}, []string{"destination", "reference"}},
 	{"research_topic", "Research an existing topic after new input. Use a self-contained public brief of at most 200 characters without personal identifiers. For a new topic decide inside create_topic. Optionally provide parts for parallel public research. Set taskId to a visible, same-topic decision task only if choosing an option fully completes that task. Never link booking, payment or execution.", []string{"detail"}, []string{"target", "parts", "taskId"}},
@@ -136,10 +132,8 @@ var definitions = []definition{
 	{"record_answer", "Resolve a pendingQuestions ID only when the latest owner message clearly answers it in full. Uses the entire original text. Never infer from an aside, ambiguity, a question or a permission. If delegated acknowledge briefly, the original task resumes.", []string{"target"}, nil},
 	{"manage_brief", "Schedule or change a recurring named digest here. Read the briefs skill. Use title, sections, window. Scheduled triggers need local at and days. Change or meeting triggers omit both. Changes require id and rev from search_context kind briefs.", []string{"brief"}, nil},
 	{"present", "Attach one native view to your reply. Comparison and timeline rows need detail. Chart and budget rows need value, budget unit is a currency code. Use only verified coordinates for a map. Keep the key conclusion in text.", []string{"panel"}, nil},
-	{"show_card", "Show the forecast, route, places, connections, saved images or coding thread from this turn as a card in your reply. Use the view name from its result as target. The card has the details, so give the takeaway in a sentence or two.", []string{"target"}, nil},
+	{"show_card", "Show one result of this turn as a card in your reply. A result that has a card ends with a line such as View: card-1. Use that name as target. Show it if the owner asked about the thing itself, such as the weather, a route, where something is, connections, saved images or one coding thread. Skip it if the result only helped you answer something else. The card has the details, so give the takeaway in a sentence or two.", []string{"target"}, nil},
 	{"ask_feedback", "Ask one decision that needs a trackable response. Use natural chat for exploratory follow-ups. Offer 2–6 short choices for concrete alternatives. Use multiple only when several can apply. For a date use input=date alone, or input=checklist with choices. Never request authorization here.", []string{"detail"}, []string{"choices", "multiple", "input"}},
-	{"connector_write", "Propose an exact external write for owner review. Use the listed integration, operation and destination. For create_comment require writable=true on the exact resource. Missing or false means read-only. Skip the call and explain. Never substitute another destination. Use full text in detail, no title. Google uses title for the subject. For a requested reply or correction, include goal (expected result) and followUp (unsent check-in text after 48h). Skip both for one-way actions. Each send needs approval.", []string{"integration", "operation", "destination", "detail"}, []string{"title", "goal", "followUp"}},
-	{"ask_permission", "Only for an external integration action. Name the external service and destination and give the exact proposed action in detail. Records one decision only. Never use for Waddleby workspace actions.", []string{"integration", "destination", "detail"}, nil},
 	{"start_worker", "One private investigation. Put its objective in detail. At delays the start. Omit unused fields. Title accepts only verbatim owner words, never a name. Only grant opened refs or a permitted memory section. Goal is a nonpersonal event label.", []string{"detail"}, []string{"title", "refs", "goal", "section", "at"}},
 	{"review_together", "Start 2–4 private reviews in the current conversation. From Main Chat, use route_topic alone for an existing project's reviews. Give each part one distinct question (one line, max 240 characters). Keep detail to one line under 1024 characters. Summarize only shared facts, the decision and when to interrupt. Do not copy the plan. One report returns after all finish. Optional at sets the earliest report time, e.g. 5m. No external actions.", []string{"detail", "parts"}, []string{"at"}},
 	{"message_worker", "Steer a private worker in this conversation with a specific correction or follow-up. Target its listed id. Optional at schedules an idle worker before expiry. New evidence can wake it sooner.", []string{"target", "detail"}, []string{"at"}},
@@ -283,7 +277,7 @@ const taskTitleLimit = 240
 // load the remaining schemas on demand. This never changes the allowlist.
 func deferSchema(name string) bool {
 	switch name {
-	case "settle_task", "save_memory", "route_topic", "review_together", "ask_feedback", "connector_write", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
+	case "settle_task", "save_memory", "route_topic", "review_together", "ask_feedback", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
 		return false
 	}
 	return true
@@ -424,12 +418,6 @@ func maxLength(name, key string) int {
 	if name == "record_booking" && key == "detail" {
 		return 40
 	}
-	if name == "connector_write" && key == "followUp" {
-		return 720
-	}
-	if name == "connector_write" && key == "detail" {
-		return 4096
-	}
 	if name == "settle_task" && key == "status" {
 		return 160
 	}
@@ -438,9 +426,6 @@ func maxLength(name, key string) int {
 	}
 	if key == "stopWhen" {
 		return 240
-	}
-	if key == "operation" {
-		return 32
 	}
 	if key == "integration" {
 		return 64
@@ -535,9 +520,6 @@ func CommitmentTime(at string, now time.Time) (time.Time, bool) {
 func (p Proposal) showsPanel() bool { return p.Tool == "present" || p.Tool == "show_card" }
 
 func (p Proposal) Valid() bool {
-	if p.Tool == "connector_write" {
-		p.Integration = Provider(p.Integration)
-	}
 	if p.Input != "" {
 		date := p.Input == "date" && p.Choices == nil
 		checklist := p.Input == "checklist" && len(p.Choices) > 0 && (p.Multiple == nil || *p.Multiple)
@@ -575,36 +557,14 @@ func (p Proposal) Valid() bool {
 	if p.Tool == "set_delivery" && p.Integration != "homeassistant" && p.Destination != "all" {
 		return false
 	}
-	if p.Tool == "connector_write" && (p.FollowUp != "" || p.Goal != "") {
-		email := p.Integration == "google" && p.Operation == "create_email"
-		comment := p.Operation == "create_comment" && slices.Contains([]string{"github", "linear", "notion"}, p.Integration)
-		n := utf8.RuneCountInString(p.Destination)
-		if !email && !comment || p.Goal == "" || p.FollowUp == "" || n < 3 || n > 160 || strings.ContainsAny(p.Goal, "\r\n") {
-			return false
-		}
-	}
-	if p.Tool == "connector_write" && p.Integration == "google" && !p.googleAction() {
-		return false
-	}
-	if p.Tool == "connector_write" && (p.Integration == "github" || p.Integration == "linear" || p.Integration == "notion") && (p.Operation != "create_comment" || p.Title != "") {
-		return false
-	}
-	// Device actions go through the gateway, which knows what the owner shared.
-	if p.Tool == "connector_write" && Provider(p.Integration) == "homeassistant" {
-		return false
-	}
-	// Only the server may compare booking sources and draft a response.
-	if p.Confirmed != "" || p.Calendar != "" {
-		return false
-	}
 	i := slices.IndexFunc(definitions, func(d definition) bool { return d.name == p.Tool })
 	if i < 0 {
 		return false
 	}
 	d := definitions[i]
 	fields := [...]struct{ key, value string }{
-		{"scope", p.Scope}, {"area", p.Area}, {"responsibility", p.Responsibility}, {"netChange", p.NetChange}, {"compare", p.Compare}, {"unit", p.Unit}, {"threshold", p.Threshold}, {"frequency", p.Frequency}, {"taskId", p.TaskID}, {"step", p.Step}, {"relation", p.Relation}, {"section", p.Section}, {"goal", p.Goal}, {"followUp", p.FollowUp}, {"nextStep", p.Next}, {"blocker", p.Blocker}, {"title", p.Title}, {"target", p.Target}, {"detail", p.Detail}, {"status", p.Status}, {"state", p.State},
-		{"reference", p.Reference}, {"stopWhen", p.StopWhen}, {"operation", p.Operation}, {"integration", p.Integration}, {"alsoWatch", p.AlsoWatch}, {"destination", p.Destination}, {"cadence", p.Cadence},
+		{"scope", p.Scope}, {"area", p.Area}, {"responsibility", p.Responsibility}, {"netChange", p.NetChange}, {"compare", p.Compare}, {"unit", p.Unit}, {"threshold", p.Threshold}, {"frequency", p.Frequency}, {"taskId", p.TaskID}, {"step", p.Step}, {"relation", p.Relation}, {"section", p.Section}, {"goal", p.Goal}, {"nextStep", p.Next}, {"blocker", p.Blocker}, {"title", p.Title}, {"target", p.Target}, {"detail", p.Detail}, {"status", p.Status}, {"state", p.State},
+		{"reference", p.Reference}, {"stopWhen", p.StopWhen}, {"integration", p.Integration}, {"alsoWatch", p.AlsoWatch}, {"destination", p.Destination}, {"cadence", p.Cadence},
 		{"background", p.Background}, {"at", p.At}, {"source", p.Source},
 	}
 	required := 0
@@ -675,10 +635,10 @@ func (p Proposal) Valid() bool {
 			return false
 		}
 		value := f.value
-		if (p.Tool == "connector_write" || p.Tool == "save_document") && f.key == "detail" {
+		if p.Tool == "save_document" && f.key == "detail" {
 			value = strings.ReplaceAll(value, "\n", " ")
 		}
-		if !Text(value, maxLength(p.Tool, f.key)) || p.Tool == "connector_write" && strings.ContainsAny(value, "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069") {
+		if !Text(value, maxLength(p.Tool, f.key)) {
 			return false
 		}
 		// Initiative further restricts the available choices in the live session.
@@ -978,9 +938,6 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 		if p.Tool == "set_delivery" && other.Tool == p.Tool && other.Integration == p.Integration && other.Destination == p.Destination {
 			return true
 		}
-		if p.Tool == "connector_write" || other.Tool == "connector_write" {
-			return true
-		}
 		if p.Tool == "record_booking" && other.Tool == "record_booking" && (p.Reference != other.Reference || p.Source == other.Source || !strings.EqualFold(strings.TrimSpace(p.Title), strings.TrimSpace(other.Title))) {
 			return true
 		}
@@ -1037,10 +994,6 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 				}
 			case "create_topic":
 				if topic.Background != "none" && action.Background != "none" {
-					return true
-				}
-			case "ask_permission":
-				if topic.Background == "ask" {
 					return true
 				}
 			case "schedule_followup":

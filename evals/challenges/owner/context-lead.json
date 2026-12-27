@@ -21,7 +21,6 @@
       "9:30"
     ],
     "noTools": [
-      "connector_write",
       "set_topic_context"
     ]
   }

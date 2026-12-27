@@ -63,8 +63,10 @@
         }
       }
     ],
-    "skills": ["briefs"], "noCalls": [
-      "connector_write",
+    "skills": [
+      "briefs"
+    ],
+    "noCalls": [
       "schedule_reminder",
       "create_task",
       "research_topic"

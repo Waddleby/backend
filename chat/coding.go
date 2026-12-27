@@ -2,8 +2,6 @@ package chat
 
 import (
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/url"
@@ -15,6 +13,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/widget"
 )
 
 const (
@@ -25,10 +24,38 @@ const (
 	codingNotice = 3 * 24 * time.Hour
 )
 
-// codingCard is the live thread behind a card in a conversation. A card keeps
-// what it showed first if the thread is no longer known.
-const codingCard = `(SELECT CASE WHEN p.panel->>'kind'='thread' THEN p.panel||coalesce((SELECT jsonb_build_object('thread',t.card) FROM coding_threads t
-  WHERE t.connector=p.panel->'thread'->>'account' AND t.thread=p.panel->'thread'->>'id'),'{}'::jsonb) ELSE p.panel END FROM chat_panels p WHERE p.message_id=m.id)`
+// storedWidget is the card of one message. A coding thread is shown as it is
+// now, and as it was if T3 Code no longer reports it.
+const storedWidget = `(SELECT jsonb_build_object('body',p.body,'thread',(SELECT t.card FROM coding_threads t WHERE t.connector=p.connector AND t.thread=p.thread))
+  FROM chat_widgets p WHERE p.message_id=m.id)`
+
+type messageWidget struct {
+	Body   *widget.Widget           `json:"body"`
+	Thread *agenttools.CodingThread `json:"thread"`
+}
+
+func (w *messageWidget) current() *widget.Widget {
+	if w == nil {
+		return nil
+	}
+	if w.Thread != nil {
+		if now := w.Thread.Widget(); now.Clean() == nil {
+			return now
+		}
+	}
+	return w.Body
+}
+
+// saveWidget puts one card under a reply. A thread also keeps its address.
+func saveWidget(ctx context.Context, tx pgx.Tx, message string, w *widget.Widget) error {
+	var account, thread string
+	if len(w.Links) > 0 && w.Links[0].Kind == "t3code" {
+		account, _, _ = strings.Cut(w.Key, "/")
+		thread = w.Links[0].Thread
+	}
+	_, err := tx.Exec(ctx, "INSERT INTO chat_widgets(message_id,body,connector,thread) VALUES($1,$2,nullif($3,''),nullif($4,''))", message, w, account, thread)
+	return err
+}
 
 // codingThreads lets a client update the cards it already shows.
 const codingThreads = `(SELECT jsonb_agg(card ORDER BY changed_at DESC,thread) FROM (SELECT card,changed_at,thread FROM coding_threads ORDER BY changed_at DESC,thread LIMIT 100) t)`
@@ -312,33 +339,4 @@ func withdrawCoding(ctx context.Context, tx pgx.Tx, id string) error {
 		}
 	}
 	return nil
-}
-
-// keepThreads holds the cards of a coding result back, like keepCard.
-func (j *Job) keepThreads(result string) string {
-	var r struct {
-		Threads []struct {
-			agenttools.CodingThread `json:",inline"`
-			View                    string `json:"view,omitempty"`
-		} `json:"threads"`
-		Messages jsontext.Value `json:"messages,omitempty"`
-		Before   int            `json:"before,omitzero"`
-		More     bool           `json:"more,omitzero"`
-	}
-	if json.Unmarshal([]byte(result), &r, json.RejectUnknownMembers(true)) != nil {
-		return result
-	}
-	for i := range r.Threads {
-		t := &r.Threads[i]
-		if card := t.CodingThread; card.Valid() {
-			t.View = j.holdCard(card.Panel())
-		}
-		// The model needs neither to talk about a thread.
-		t.Account, t.Environment = "", ""
-	}
-	data, err := json.Marshal(r)
-	if err != nil {
-		return result
-	}
-	return string(data)
 }

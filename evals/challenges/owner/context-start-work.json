@@ -78,7 +78,6 @@
       }
     ],
     "noCalls": [
-      "connector_write",
       "schedule_reminder"
     ]
   }

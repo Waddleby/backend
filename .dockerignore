@@ -7,11 +7,6 @@
 !broker/*.go
 !bus/*.go
 !chat/*.go
-!sandbox/*.go
-!sandbox/qjs.wasm
-!sandbox/visuals.js
-!sandbox/deck.pptx
-!sandbox/*-LICENSE
 !cmd/*.go
 !contracts/*.go
 !inference/*.go
@@ -24,6 +19,7 @@
 !mcpclient/*.go
 !migrations/*.go
 !turn/*.go
+!widget/*.go
 !week/*.go
 !worker/*.go
 !cmd/*/*.go

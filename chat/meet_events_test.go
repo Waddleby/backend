@@ -15,7 +15,7 @@ func checkMeetEvents(t *testing.T, s *Store, now *time.Time) {
 	ctx := t.Context()
 	base := now.UTC().Add(10 * time.Minute)
 	a := turn.ToolAccount{ID: "google_6767676767676767.calendar", Service: "calendar", Principal: "fixture-meet", Name: "Work", Poll: true, Read: []string{"list_events"}, Revision: "calendar-rev", Notes: "google_2323232323232323.meet", NotesRev: "meet-rev"}
-	s.Gateway = func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
+	s.Gateway = textGateway(func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
 		if q.Action == "list_mcp_tools" {
 			x, _ := json.Marshal([]turn.ToolAccount{a})
 			return string(x), nil
@@ -30,7 +30,7 @@ func checkMeetEvents(t *testing.T, s *Store, now *time.Time) {
 		}
 		x, _ := json.Marshal(map[string]any{"events": items})
 		return string(x), nil
-	}
+	})
 	if err := s.pollOnce(ctx); err != nil {
 		t.Fatal(err)
 	}

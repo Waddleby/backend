@@ -1,7 +1,7 @@
 {
   "id": "double-report",
   "mode": "main",
-  "purpose": "Distinguish a runnable calculator with no data permissions from a plain document.",
+  "purpose": "Save exactly the requested words as a plain document.",
   "owner": "Save a plain Markdown document titled Double containing exactly “Twice 4 is 8.”",
   "workspace": {
     "currentTopic": "Main Chat",
@@ -30,15 +30,11 @@
     ],
     "noCalls": [
       "call_mcp_tool",
-      "connector_write",
       "schedule_followup"
     ],
     "exclude": [
       "is running",
       "scheduled it"
-    ],
-    "noSkills": [
-      "personal-apps"
     ]
   }
 }
