@@ -12,11 +12,12 @@ type Panel struct {
 	Title string     `json:"title"`
 	Unit  string     `json:"unit,omitempty"`
 	Rows  []PanelRow `json:"rows"`
-	// Only in cards of kind weather, route, journeys or thread. See card.go and coding.go.
+	// Only in cards of kind weather, route, journeys, thread or pictures. See card.go and coding.go.
 	Weather  *Forecast     `json:"weather,omitempty"`
 	Route    *Route        `json:"route,omitempty"`
 	Journeys *Journeys     `json:"journeys,omitempty"`
 	Thread   *CodingThread `json:"thread,omitempty"`
+	Pictures *Pictures     `json:"pictures,omitempty"`
 }
 
 type PanelRow struct {
@@ -30,7 +31,7 @@ type PanelRow struct {
 var panelKinds = []string{"comparison", "timeline", "budget", "chart", "map"}
 
 func (p Panel) Valid() bool {
-	if p.Weather != nil || p.Route != nil || p.Journeys != nil || p.Thread != nil || !slices.Contains(panelKinds, p.Kind) || !Text(p.Title, 96) || len(p.Rows) < 1 || len(p.Rows) > 12 {
+	if p.Weather != nil || p.Route != nil || p.Journeys != nil || p.Thread != nil || p.Pictures != nil || !slices.Contains(panelKinds, p.Kind) || !Text(p.Title, 96) || len(p.Rows) < 1 || len(p.Rows) > 12 {
 		return false
 	}
 	numeric := p.Kind == "budget" || p.Kind == "chart"

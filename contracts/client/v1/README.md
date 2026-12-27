@@ -209,7 +209,7 @@ A message can include `loginCode` with a `code` and `expiresAt`. Show it with a 
 
 ### Native data views
 
-Render the message body even if a panel is unsupported. Optional `panel` data is informational. It contains a title, kind, optional unit and one to twelve ordered rows. Use the paired schema for value and coordinate limits. The kinds `weather`, `route` and `journeys` carry a provider's answer beside the rows, and `map` lists places. The kinds `results`, `pictures` and `browser` are defined for clients to draw. No server fills them yet. No row can carry a command or a confirmation. Local expansion, chart selection and map display are transient. The original message and panel sync together.
+Render the message body even if a panel is unsupported. Optional `panel` data is informational. It contains a title, kind, optional unit and one to twelve ordered rows. Use the paired schema for value and coordinate limits. The kinds `weather`, `route` and `journeys` carry a provider's answer beside the rows, and `map` lists places. `pictures` shows images the owner sent earlier. They have no `link`, and tapping one enlarges it. Load each `file` like any chat file, with its own `topicId`. A picture from the web has the `link` of its page. The kinds `results` and `browser` are defined for clients to draw. No server fills them yet. During a call show the newest card there, and tell the voice what it says as silent context. No row can carry a command or a confirmation. Local expansion, chart selection and map display are transient. The original message and panel sync together.
 
 | Feature | Native behavior |
 | --- | --- |

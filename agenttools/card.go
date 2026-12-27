@@ -1,6 +1,9 @@
 package agenttools
 
-import "regexp"
+import (
+	"encoding/json/jsontext"
+	"regexp"
+)
 
 // The worker names the cards of one turn.
 var cardName = regexp.MustCompile(`^card-[1-9]$`)
@@ -98,4 +101,19 @@ type Journey struct {
 	Delay     int    `json:"delayMinutes,omitzero"`
 	Cancelled bool   `json:"cancelled,omitzero"`
 	Warning   string `json:"warning,omitempty"`
+}
+
+// PictureLimit is what one card holds.
+const PictureLimit = 6
+
+// Pictures are files the server already keeps. An image the owner sent has no
+// link. One from the web names its page.
+type Pictures struct {
+	Items []Picture `json:"items"`
+}
+
+type Picture struct {
+	File    jsontext.Value `json:"file"`
+	Caption string         `json:"caption,omitempty"`
+	Link    string         `json:"link,omitempty"`
 }

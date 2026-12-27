@@ -1,8 +1,14 @@
 package chat
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json/v2"
 	"errors"
+	"fmt"
+	"image"
+	"image/jpeg"
 	"io"
 	"strings"
 	"testing"
@@ -185,6 +191,51 @@ func TestCallContextDatabase(t *testing.T) {
 	if page, err = read(f.send("", "What did you find out about the hotel?"), "Bern trip", "progress"); err != nil || len(page.Hits) != 0 {
 		t.Fatalf("a typed question opened a project it did not name %+v %v", page, err)
 	}
+
+	// Images the owner sent before come to the screen. The model learns when
+	// and with which words, and names the card.
+	var photo bytes.Buffer
+	if err := jpeg.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 80, 60)), nil); err != nil {
+		t.Fatal(err)
+	}
+	picture := newID()
+	for _, preview := range []bool{false, true} {
+		data, _ := json.Marshal(FilePart{ID: picture, ChatID: main, Topic: bern, Data: photo.Bytes(), Preview: preview})
+		if _, err := s.FilePart(ctx, data, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Send(ctx, Command{CommandID: picture, TopicID: bern, Body: "This is the lobby", File: &FileSpec{Name: "lobby.jpg", Kind: "image", Size: photo.Len(), Digest: fmt.Sprintf("%x", sha256.Sum256(photo.Bytes()))}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if j, err = s.claim(ctx); err != nil || j == nil {
+		t.Fatal(err)
+	}
+	f.complete(j, "Nice lobby.")
+	show := func(j *Job, source, term string) *agenttools.Panel {
+		t.Helper()
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			page, err := r.Lookup(turn.SnapshotQuery{Source: source, Query: term})
+			if err != nil {
+				return turn.Answer{}, err
+			}
+			if len(page.Hits) != 1 || !strings.Contains(page.Hits[0].Excerpt, "“This is the lobby”") || !strings.Contains(page.Hits[0].Excerpt, "card-1") || strings.Contains(page.Hits[0].Excerpt, picture) {
+				t.Errorf("images %+v", page)
+			}
+			return turn.Answer{Final: "On your screen.", Proposals: []agenttools.Proposal{{Tool: "show_card", Target: "card-1"}}}, nil
+		}, nil)
+		rows := f.history(j.topic)
+		return rows[len(rows)-1].Panel
+	}
+	for _, card := range []*agenttools.Panel{
+		show(say("", call, "Show me the pictures of the hotel"), "context/project/"+turn.ImagesSection, "Bern trip"),
+		show(f.send(bern, "Show me the lobby again"), "context/images", "lobby"),
+	} {
+		if card == nil || card.Kind != "pictures" || card.Pictures == nil || len(card.Pictures.Items) != 1 || !strings.Contains(string(card.Pictures.Items[0].File), picture) || card.Pictures.Items[0].Link != "" {
+			t.Fatalf("card %+v", card)
+		}
+	}
+	news("On your screen.")
 
 	// What is typed meanwhile does not see the call. Its recap follows.
 	j = f.send("", "What did I plan?")

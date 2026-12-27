@@ -26,7 +26,7 @@ func ContextSource(kind string, main bool) bool {
 	switch kind {
 	case "topics", "people":
 		return main
-	case "briefs", "calls", "pictures", "conversation", "outcomes", "decisions", "documents", "research", "records", "alerts", "recommendations", "changes", "timeline", "open":
+	case "briefs", "calls", "pictures", "images", "conversation", "outcomes", "decisions", "documents", "research", "records", "alerts", "recommendations", "changes", "timeline", "open":
 		return true
 	}
 	return false
@@ -35,14 +35,18 @@ func ContextSource(kind string, main bool) bool {
 // ProjectSections are compact, read-only answers for a named project.
 var ProjectSections = []string{"budget", "dates", "progress", "selections", "history", "impact"}
 
-// ResearchSection holds the latest public reports of a project. Only a call
-// reads them this way. A chat hands the question to the project instead.
-const ResearchSection = "research"
+// ResearchSection holds the latest public reports of a project, ImagesSection
+// what the owner sent there. Only a call reads them this way. A chat hands the
+// question to the project instead.
+const (
+	ResearchSection = "research"
+	ImagesSection   = "images"
+)
 
 // SectionsFor lists what a conversation can ask about another project.
 func SectionsFor(call bool) []string {
 	if call {
-		return append(slices.Clone(ProjectSections), ResearchSection)
+		return append(slices.Clone(ProjectSections), ResearchSection, ImagesSection)
 	}
 	return ProjectSections
 }
