@@ -204,7 +204,10 @@ func (c *Service) executeDiscord(ctx context.Context, t target, p policy, q turn
 			return "", errDenied
 		}
 		list, more := client.Find(args.Query)
-		return encode(map[string]any{"channels": append([]discord.Match{}, list...), "more": more})
+		return encode(struct {
+			Channels []discord.Match `json:"channels"`
+			More     bool            `json:"more"`
+		}{append([]discord.Match{}, list...), more})
 	}
 	if v == nil || q != v.Query || q.Tool != discord.SendTool {
 		return "", errDenied
