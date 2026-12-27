@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -380,6 +381,52 @@ func checkCallHistory(f workspaceFixture) {
 			return turn.Answer{Final: "Checked"}, nil
 		}, nil)
 	}
+	checkBeforeCall(f, topic)
+}
+
+// The next call knows what was just discussed, in its own conversation only.
+func checkBeforeCall(f workspaceFixture, topic string) {
+	s, t, ctx := f.store, f.t, f.ctx
+	spoken := Command{CommandID: newID(), TopicID: topic, Body: "Find the Kestrel invoice", VoiceRequest: true, CallID: newID()}
+	for range 2 {
+		page, err := s.Send(ctx, spoken, "")
+		if err != nil || len(page.Messages) != 1 || page.Messages[0].CallID != spoken.CallID {
+			t.Fatal("lost the call of a spoken request", err)
+		}
+	}
+	moved := spoken
+	moved.CallID = newID()
+	if _, err := s.Send(ctx, moved, ""); !errors.Is(err, ErrConflict) {
+		t.Fatal("moved a request to another call", err)
+	}
+	typed := Command{CommandID: newID(), TopicID: topic, Body: "Typed", CallID: newID()}
+	if _, err := s.Send(ctx, typed, ""); !errors.Is(err, ErrWorkInvalid) {
+		t.Fatal("typed message joined a call", err)
+	}
+	profile, err := s.CheckCall(ctx, f.chat, topic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The private question and its answer stay out. One "Checked" is from the ordinary question.
+	if strings.Contains(profile.Recent, "/private") || strings.Count(profile.Recent, "Checked") != 1 ||
+		!strings.Contains(profile.Recent, `"from":"earlier call"`) || !strings.Contains(profile.Recent, "Kestrel finances") ||
+		!strings.Contains(profile.Recent, `"text":"Find the Kestrel invoice","stillWorking":true`) {
+		t.Fatal("wrong context for the call", profile.Recent)
+	}
+	if other, err := s.CheckCall(ctx, f.chat, ""); err != nil || strings.Contains(other.Recent, "Kestrel") {
+		t.Fatal("context crossed conversations", err, other.Recent)
+	}
+	clock := s.schedule.clock
+	s.schedule.clock = func() time.Time { return time.Now().Add(recentBeforeCall + time.Minute) }
+	if profile, err = s.CheckCall(ctx, f.chat, topic); err != nil || profile.Recent != "" {
+		t.Fatal("opened with an old subject", err, profile.Recent)
+	}
+	s.schedule.clock = clock
+	job, err := s.NextJob(ctx, false)
+	if err != nil || job == nil || job.id != spoken.CommandID {
+		t.Fatal("spoken request did not run", err)
+	}
+	f.complete(job, "Found it.")
 }
 
 func TestHistoryTextBoundaries(t *testing.T) {

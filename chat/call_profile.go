@@ -1,11 +1,85 @@
 package chat
 
-import "strings"
+import (
+	"context"
+	"encoding/json/v2"
+	"strings"
+	"time"
 
-// Only recognized structured traits cross into the call or voice description.
-// Raw USER.md, examples and free-form writing instructions stay out.
+	"github.com/jackc/pgx/v5"
+	"waddleby.local/waddleby/agenttools"
+)
+
+// Only recognized structured traits, the caller's chosen name and the last
+// messages of the same chat cross into the call. Voice descriptions get traits
+// alone. Raw USER.md, examples and free-form writing instructions stay out.
 type CallProfile struct {
 	Name, Personality string
+	// What the owner asked to be called. Empty when they never said.
+	Caller string
+	// The owner's local time. Zero when unknown.
+	Now time.Time
+	// JSON lines, oldest first. Empty when the chat was quiet for a while.
+	Recent string
+}
+
+// Old enough to cover a break, recent enough to still be what the owner has in mind.
+const recentBeforeCall = 2 * time.Hour
+
+type callLine struct {
+	From       string `json:"from"`
+	MinutesAgo int    `json:"minutesAgo"`
+	Text       string `json:"text"`
+	Working    bool   `json:"stillWorking,omitzero"`
+}
+
+// beforeCall returns what was just being talked about. Private messages and
+// their answers, forgotten context and held notices never reach the voice provider.
+func (s *Store) beforeCall(ctx context.Context, main, topic string) (string, error) {
+	if topic == "" {
+		topic = main
+	}
+	rows, err := s.db.Query(ctx, `SELECT CASE WHEN c.message_id IS NOT NULL THEN 'earlier call' WHEN m.author='owner' THEN 'caller' ELSE 'you' END,
+ greatest(0,extract(epoch FROM $2::timestamptz-m.created_at)/60)::int,coalesce(c.summary,m.body),m.author='owner' AND coalesce(e.state IN ('queued','running'),false)
+ FROM chat_entries e JOIN messages m ON m.id=e.message_id LEFT JOIN voice_calls c ON c.message_id=m.id
+ WHERE m.topic_id=$1 AND m.author IN ('owner','assistant') AND m.erased_at IS NULL AND NOT e.memory_command
+ AND (c.message_id IS NOT NULL OR m.modality='text' AND m.call_id IS NULL AND NOT e.private_input)
+ AND NOT EXISTS(SELECT FROM chat_entries p WHERE p.message_id=m.reply_to AND (p.private_input OR p.memory_command))
+ AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id)
+ AND NOT EXISTS(SELECT FROM memory_withdrawn w WHERE w.source=m.id OR w.source=m.reply_to)
+ AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
+ AND m.created_at>$2::timestamptz-make_interval(secs=>$3) AND trim(m.body)<>''
+ ORDER BY e.seq DESC LIMIT 8`, topic, s.schedule.now(), recentBeforeCall.Seconds())
+	if err != nil {
+		return "", err
+	}
+	lines, err := pgx.CollectRows(rows, pgx.RowToStructByPos[callLine])
+	if err != nil {
+		return "", err
+	}
+	var recent strings.Builder
+	for i := len(lines) - 1; i >= 0; i-- {
+		lines[i].Text = excerptAt(strings.Join(strings.Fields(lines[i].Text), " "), 1, 400)
+		b, err := json.Marshal(lines[i])
+		if err != nil {
+			return "", err
+		}
+		recent.Write(b)
+		recent.WriteByte('\n')
+	}
+	return recent.String(), nil
+}
+
+// Setup saves the name in this exact form. Other notes about the owner stay out.
+func (c *CallProfile) applyCaller(n Note) {
+	if n.Origin != "owner" || n.Category != "about" || n.Disputed || n.Area != "" || n.Expires != nil {
+		return
+	}
+	name, ok := strings.CutPrefix(n.Body, "Call me ")
+	name, dot := strings.CutSuffix(name, ".")
+	if ok && dot && agenttools.Text(name, 48) {
+		c.Caller = name
+	}
 }
 
 func VocalTraits(traits map[string]string) string {
