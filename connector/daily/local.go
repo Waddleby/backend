@@ -409,6 +409,7 @@ func maps(ctx context.Context, r Request) (Result, error) {
 		}
 		places, e := r.search(ctx, r.Args["query"])
 		out.Places = places
+		out.Card = placesCard(r.Args["query"], places)
 		return out, e
 	}
 	mode := strings.ToLower(cmp.Or(r.Args["mode"], r.get("mode"), "Walking"))
@@ -450,6 +451,23 @@ func maps(ctx context.Context, r Request) (Result, error) {
 	out.Facts = append(out.Facts, Fact{"route:usual", fmt.Sprintf("%s%s · %s · about %d min%s · %s", title, ends, distance, minutes, traffic, credit), fmt.Sprint(minutes / 5)})
 	out.Card = &agenttools.Panel{Kind: "route", Title: "Route to " + route.To.Name, Route: route, Rows: []agenttools.PanelRow{{Label: route.From.Name + " to " + route.To.Name, Detail: fmt.Sprintf("%s, about %d min %s", distance, minutes, mode)}}}
 	return out, nil
+}
+
+// placesCard shows where the places are. The name of a place comes first, then its address.
+func placesCard(query string, places []Place) *agenttools.Panel {
+	card := &agenttools.Panel{Kind: "map", Title: query}
+	for _, p := range places {
+		at, err := coordinates(p.Point)
+		if err != nil {
+			continue
+		}
+		name, address, _ := strings.Cut(p.Name, ", ")
+		card.Rows = append(card.Rows, agenttools.PanelRow{Label: name, Detail: address, Latitude: &at.lat, Longitude: &at.lon})
+	}
+	if len(card.Rows) == 0 {
+		return nil
+	}
+	return card
 }
 
 func openRoute(ctx context.Context, a, b pointPair, mode, key string) (*agenttools.Route, error) {

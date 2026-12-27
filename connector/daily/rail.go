@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+
+	"waddleby.local/waddleby/agenttools"
 )
 
 var swiss, _ = time.LoadLocation("Europe/Zurich")
@@ -159,6 +161,7 @@ func rail(ctx context.Context, r Request) (Result, error) {
 		}
 		out.Source = "opentransportdata.swiss · OJP 2.0"
 		out.Trips = trips
+		out.Card = journeysCard("opentransportdata.swiss", trips)
 		if watch {
 			out.monitor(r, at)
 		}
@@ -184,10 +187,48 @@ func rail(ctx context.Context, r Request) (Result, error) {
 		}
 		out.Trips = append(out.Trips, t)
 	}
+	out.Card = journeysCard("transport.opendata.ch", out.Trips)
 	if watch {
 		out.monitor(r, at)
 	}
 	return out, nil
+}
+
+// journeysCard lists the connections by departure. The rows describe them to a
+// client that cannot draw the card.
+func journeysCard(provider string, trips []Trip) *agenttools.Panel {
+	if len(trips) == 0 {
+		return nil
+	}
+	from, to := trips[0].Origin, trips[0].Destination
+	list := &agenttools.Journeys{From: from, To: to, Zone: swiss.String(), Provider: provider}
+	card := &agenttools.Panel{Kind: "journeys", Title: from + " to " + to, Journeys: list}
+	for _, t := range trips {
+		departure, e := time.Parse(time.RFC3339, t.Departure)
+		arrival, f := time.Parse(time.RFC3339, t.Arrival)
+		if e != nil || f != nil {
+			continue
+		}
+		j := agenttools.Journey{Departure: t.Departure, Arrival: t.Arrival, Expected: t.Expected, Platform: t.Platform, Board: t.Board, BoardAt: t.BoardAt, Line: t.Train, Transfers: t.Transfers, Cancelled: t.Cancelled, Warning: t.Warning}
+		if t.Delay != nil {
+			j.Delay = *t.Delay
+		}
+		list.Trips = append(list.Trips, j)
+		detail := "arrives " + arrival.In(swiss).Format("15:04")
+		if t.Train != "" {
+			detail += ", " + t.Train
+		}
+		if t.Cancelled {
+			detail += ", cancelled"
+		} else if j.Delay > 0 {
+			detail += fmt.Sprintf(", %d min late", j.Delay)
+		}
+		card.Rows = append(card.Rows, agenttools.PanelRow{Label: departure.In(swiss).Format("15:04"), Detail: detail})
+	}
+	if len(card.Rows) == 0 {
+		return nil
+	}
+	return card
 }
 
 func (out *Result) monitor(r Request, dep time.Time) {

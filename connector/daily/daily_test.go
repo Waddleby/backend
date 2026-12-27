@@ -92,6 +92,9 @@ func TestRail(t *testing.T) {
 	if err != nil || len(res.Trips) != 1 || res.Trips[0].Platform != "8" || res.Trips[0].Expected == "" {
 		t.Fatal(err, res)
 	}
+	if c := res.Card; c.Title != "Bern to Thun" || c.Rows[0].Label != "11:00" || c.Journeys.Trips[0].Line != "IC 6" || c.Journeys.Trips[0].Platform != "8" {
+		t.Fatal("wrong card", c, c.Journeys)
+	}
 	r.Watch = &res.Trips[0]
 	if !ValidWatch(r.Watch, now) {
 		t.Fatal("watch rejected")
@@ -120,6 +123,10 @@ func TestJourneyFromHome(t *testing.T) {
 	res, err := rail(t.Context(), Request{Now: time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC), Tool: "find_journeys", Values: values, Args: map[string]string{"origin": "home", "destination": "Sechseläutenplatz 1, Zürich", "arriveBy": "2027-01-02T14:00:00+01:00"}})
 	if err != nil || len(res.Trips) != 1 || res.Trips[0].Board != "Bern" || res.Trips[0].BoardAt != clock(1798884660) || res.Trips[0].Platform != "4" {
 		t.Fatal(err, res.Trips)
+	}
+	// The platform belongs to the first stop, not to the front door.
+	if j := res.Card.Journeys.Trips[0]; j.Board != "Bern" || j.BoardAt != clock(1798884660) {
+		t.Fatal("card hides the way to the stop", j)
 	}
 }
 
