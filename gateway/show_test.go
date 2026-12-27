@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/oauth2"
+	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -34,6 +36,51 @@ func TestShow(t *testing.T) {
 			if !strings.HasPrefix(v.Widget.Key, id+"/") || e.service == "maps" && (v.Widget.Links[0].Own || v.Widget.Source.Name != "Apple Maps") || e.service == "t3code" && (v.Ref != "mcp:1" || !v.Widget.Links[1].Own) {
 				t.Errorf("%s: %+v", e.name, v.Widget)
 			}
+		}
+	}
+}
+
+// A read that needed approval shows its card once the result arrives, and only
+// in the chat that asked for it.
+func TestShowReviewed(t *testing.T) {
+	c, mux := testServer(t)
+	const event = `{"id":"9","summary":"Dentist","start":{"dateTime":"2031-05-05T16:00:00+02:00"},"end":{"dateTime":"2031-05-05T16:30:00+02:00"}}`
+	const route = `{"source":"Apple Maps","checked":"","facts":[],"card":{"key":"k","symbol":"map","title":"Bern","summary":"Bern","blocks":[{"type":"text","text":"Here"}]}}`
+	c.Google = &oauth2.Config{ClientID: "client"}
+	if err := c.PrepareGoogle(); err != nil {
+		t.Fatal(err)
+	}
+	entry := settings.Entry{ID: "google_0123456789abcdef", Name: "Work", GrantID: "work", Token: `{"client_id":"client","refresh_token":"fixture","scopes":["https://www.googleapis.com/auth/calendar.events.readonly"]}`}
+	if err := settings.Save(c.accountDir("calendar"), "config", settings.File{Entries: []settings.Entry{entry}}); err != nil {
+		t.Fatal(err)
+	}
+	send(t, mux, "fixture-session", &change{Service: "maps", Entry: settings.Values{"name": "Station", "point": "46.95,7.44", "mode": "Walking"}}, 204)
+	file, err := settings.Read[settings.File](c.accountDir("maps"), "config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.reviews = map[string]*review{}
+	for service, e := range map[string]struct{ id, tool, result string }{"calendar": {entry.ID + ".calendar", "get_event", event}, "maps": {file.Entries[0].ID, "calculate_route", route}} {
+		id := e.id
+		v := &review{ID: service, State: "completed", topic: "topic", result: e.result, Query: turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: e.tool}}
+		c.reviews[service] = v
+		q := turn.ToolQuery{Action: "mcp_result", Tool: service}
+		text, err := encode(map[string]string{"state": v.State, "result": v.result})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := c.show(t.Context(), turn.Scope{Topic: "topic"}, q, text)
+		if len(out.Views) != 1 || !strings.HasPrefix(out.Views[0].Widget.Key, id+"/") || !strings.Contains(out.Text, `"completed"`) || service == "calendar" && out.Text != text || service == "maps" && strings.Contains(out.Text, "Here") {
+			t.Errorf("%s: %+v", service, out)
+		}
+		for _, scope := range []turn.Scope{{Topic: "other"}, {Topic: "topic", Scheduled: true}} {
+			if out := c.show(t.Context(), scope, q, text); len(out.Views) != 0 {
+				t.Errorf("%s: card for %+v", service, scope)
+			}
+		}
+		v.State = "pending"
+		if out := c.show(t.Context(), turn.Scope{Topic: "topic"}, q, text); len(out.Views) != 0 {
+			t.Errorf("%s: card before approval", service)
 		}
 	}
 }

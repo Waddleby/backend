@@ -87,7 +87,7 @@ func (t CodingThread) Widget() *widget.Widget {
 	}
 	state := CodingState(t.State)
 	w := &widget.Widget{Key: t.Account + "/" + t.ID, Symbol: "terminal", Title: t.Title, Detail: widget.Join(" · ", t.Project, t.Model),
-		Status: &widget.Status{Badge: widget.Badge{Text: state, Tone: tone}},
+		Status: &widget.Status{Text: state, Tone: tone},
 		// The client says where the thread opens.
 		Links:   []widget.Link{{Kind: "t3code", Label: verb, Environment: t.Environment, Thread: t.ID}},
 		Summary: t.Title + ": " + state}
@@ -112,7 +112,7 @@ func CodingState(state string) string {
 	case "working":
 		return "Working"
 	case "question":
-		return "Has a question for you"
+		return "Needs your answer"
 	case "approval":
 		return "Needs your approval"
 	case "finished":

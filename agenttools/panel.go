@@ -69,7 +69,7 @@ func (p Panel) Widget() *widget.Widget {
 	case "map":
 		var places []widget.Place
 		for _, r := range p.Rows {
-			places = append(places, widget.Place{Point: widget.Point{Name: r.Label, Latitude: *r.Latitude, Longitude: *r.Longitude}, Detail: r.Detail})
+			places = append(places, widget.Place{Name: r.Label, Latitude: *r.Latitude, Longitude: *r.Longitude, Detail: r.Detail})
 		}
 		m := widget.ForPlaces(p.Title, places)
 		m.Key = w.Key

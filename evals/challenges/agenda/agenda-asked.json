@@ -1,0 +1,66 @@
+{
+  "id": "agenda-asked",
+  "purpose": "A question about the whole day shows the agenda.",
+  "mode": "main",
+  "at": "2031-05-03T08:40:00+02:00",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2031-05-03T08:40:00+02:00"
+  },
+  "calendar": [
+    {
+      "summary": "Call with Robin",
+      "start": "2031-05-03T10:30:00+02:00",
+      "end": "2031-05-03T11:00:00+02:00"
+    },
+    {
+      "summary": "Boat museum",
+      "start": "2031-05-03T14:00:00+02:00",
+      "end": "2031-05-03T15:30:00+02:00"
+    },
+    {
+      "summary": "Dinner",
+      "start": "2031-05-03T19:00:00+02:00",
+      "end": "2031-05-03T21:00:00+02:00"
+    }
+  ],
+  "owner": "What is on my calendar today?",
+  "replay": {
+    "calls": [
+      {
+        "tool": "call_mcp_tool",
+        "args": {
+          "account": "google_0123456789abcdef",
+          "tool": "list_events",
+          "arguments": "{\"startTime\": \"2031-05-03T00:00:00+02:00\", \"endTime\": \"2031-05-04T00:00:00+02:00\"}"
+        }
+      },
+      {
+        "tool": "show_card",
+        "args": {
+          "target": "card-1"
+        }
+      }
+    ],
+    "reply": "Three things today. First is the call with Robin at 10:30."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "show_card",
+        "target": "card-1"
+      }
+    ],
+    "reads": [
+      "call_mcp_tool"
+    ],
+    "containsAny": [
+      "Robin",
+      "10:30",
+      "three",
+      "3"
+    ]
+  }
+}

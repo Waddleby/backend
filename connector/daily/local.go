@@ -454,7 +454,7 @@ func placesCard(query string, found []Place) *widget.Widget {
 	for _, p := range found {
 		if at, err := coordinates(p.Point); err == nil {
 			name, address, _ := strings.Cut(p.Name, ", ")
-			places = append(places, widget.Place{Point: widget.Point{Name: name, Latitude: at.lat, Longitude: at.lon}, Detail: address})
+			places = append(places, widget.Place{Name: name, Latitude: at.lat, Longitude: at.lon, Detail: address})
 		}
 	}
 	if len(places) == 0 {

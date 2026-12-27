@@ -49,6 +49,7 @@ func (v *Value) clean() error {
 	ok := false
 	switch v.Kind {
 	case "time":
+		seconds(v.At)
 		ok = v.At != nil && !v.At.IsZero()
 	case "date":
 		ok = civil(v.Date)

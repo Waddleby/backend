@@ -139,6 +139,12 @@ func (w *Widget) Clean() error {
 	}
 	// One bad link must not hide the rest.
 	w.Links = slices.DeleteFunc(w.Links, func(l Link) bool { return l.clean() != nil || line(l.Label, 60) == "" })
+	if w.Status != nil {
+		seconds(w.Status.Since, w.Status.Until)
+	}
+	if w.Source != nil {
+		seconds(w.Source.Checked)
+	}
 	w.Text = nil
 	if w.Lead != nil {
 		w.Text = append(w.Text, w.Lead.words(zone))
@@ -154,6 +160,15 @@ func (w *Widget) Clean() error {
 	}
 	w.Text = w.Text[:min(len(w.Text), 12)]
 	return nil
+}
+
+// seconds drops fractions. Not every client can read them.
+func seconds(times ...*time.Time) {
+	for _, t := range times {
+		if t != nil {
+			*t = t.Truncate(time.Second)
+		}
+	}
 }
 
 // Join separates the parts that are there.

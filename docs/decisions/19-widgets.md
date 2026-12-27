@@ -1,6 +1,6 @@
 # 19 · One interface for widgets and prompts
 
-**Decided on 27 December 2026. Steps 1 and 2 are implemented, the rest is planned.** A connector should be able to show its answer as a card by writing one Go function. Today a new card needs changes in about 18 places across three repositories. Personal apps go away.
+**Decided on 27 December 2026. Steps 1 and 2 are implemented, and step 3 for Google Calendar, Google Tasks, Home Assistant and feeds. The rest is planned.** A connector should be able to show its answer as a card by writing one Go function. Today a new card needs changes in about 18 places across three repositories. Personal apps go away.
 
 ## What we have
 

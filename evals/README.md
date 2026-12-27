@@ -133,6 +133,8 @@ The [lookup cases](challenges/lookups/) run with `go run ./cmd/waddleby eval --s
 
 The [weather and route cases](challenges/outdoors/) run with `go run ./cmd/waddleby eval --suite evals/challenges/outdoors`. A question about the weather or the way shows a card. A question that only needs a day or a number shows none.
 
+The [agenda cases](challenges/agenda/) run with `go run ./cmd/waddleby eval --suite evals/challenges/agenda`. A question about the whole day shows the calendar card. A yes or no about one hour shows none.
+
 The [routing, permission and sensor counterexamples](challenges/quality/) run with `go run ./cmd/waddleby eval --suite evals/challenges/quality`. They keep explicit requests to stay in Main Chat, active alerts and open but read-only issues separate from the original cases.
 
 ## Check assistant judgment
@@ -162,7 +164,7 @@ The [request cases](challenges/requests/) separate mail that needs an answer fro
 
 The [news cases](challenges/news/) choose articles for a focus, ignore an instruction inside a title and stay quiet when nothing fits. Run `go run ./cmd/waddleby eval --suite evals/challenges/news`.
 
-The [home cases](challenges/home/) cover a question about the past and one about now, an allowed and a refused device action, and a device the owner did not share. Run `go run ./cmd/waddleby eval --suite evals/challenges/home`.
+The [home cases](challenges/home/) cover a question about the past and one about now, an allowed and a refused device action, and a device the owner did not share. A request for the course of a sensor shows its chart. Run `go run ./cmd/waddleby eval --suite evals/challenges/home`.
 
 ## Follow connected events over several days
 

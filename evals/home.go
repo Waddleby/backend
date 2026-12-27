@@ -71,7 +71,7 @@ func (f fictionalHome) invoke(devices []turn.SnapshotItem, requests *[]homeActio
 				return encode(map[string]string{"state": "denied", "error": "The owner does not share this device."})
 			}
 			if out := f.History[in.Device]; len(out) > 0 {
-				return string(out), nil
+				return named(out)
 			}
 			return encode(map[string]string{"device": in.Device, "note": "Home Assistant has no record for this device in this period."})
 		}

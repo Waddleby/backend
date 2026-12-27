@@ -236,3 +236,18 @@ func TestParseFeed(t *testing.T) {
 		t.Fatal("accepted a web page")
 	}
 }
+
+func TestArticlesCard(t *testing.T) {
+	r := Request{Now: time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC), Args: map[string]string{"query": "ferry"}}
+	if articlesCard(r, nil) != nil {
+		t.Error("card without articles")
+	}
+	w := articlesCard(r, []Article{{Title: "Boats resume", Feed: "Harbour", Link: "https://example.org/ferry", Published: "2027-01-02T08:00:00Z"}, {Title: "Undated", Feed: "Lake", Link: "https://example.org/lake"}})
+	if err := w.Clean(); err != nil {
+		t.Fatal(err)
+	}
+	items := w.Blocks[0].(*widget.List).Items
+	if w.Summary != "2 articles about ferry" || len(items) != 2 || items[0].Value == nil || items[1].Value != nil || items[0].Link == nil || items[0].Link.URL != "https://example.org/ferry" {
+		t.Fatalf("%+v %+v", w, items)
+	}
+}

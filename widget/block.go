@@ -159,6 +159,7 @@ func (l *List) clean() error {
 		if l.Style == "agenda" && v.Start == nil && !civil(v.Date) || v.EndDate != "" && !civil(v.EndDate) {
 			return errors.New("row without a time")
 		}
+		seconds(v.Start, v.End)
 		if v.Value != nil {
 			if err := v.Value.clean(); err != nil {
 				return err
@@ -254,7 +255,9 @@ func (c *Chart) clean() error {
 			return invalid
 		}
 		some := false
-		for i, p := range c.Points {
+		for i := range c.Points {
+			p := &c.Points[i]
+			seconds(&p.At)
 			if p.At.IsZero() || i > 0 && p.At.Before(c.Points[i-1].At) {
 				return invalid
 			}
@@ -269,11 +272,13 @@ func (c *Chart) clean() error {
 			return invalid
 		}
 	case "spans":
+		seconds(c.From, c.To)
 		if c.From == nil || c.To == nil || !c.From.Before(*c.To) || c.Rest == "" || len(c.Spans) > 120 {
 			return invalid
 		}
 		for i := range c.Spans {
 			s := &c.Spans[i]
+			seconds(&s.From, &s.To)
 			if s.Label = line(s.Label, 40); s.Label == "" || s.From.Before(*c.From) || s.To.After(*c.To) || s.To.Before(s.From) {
 				return invalid
 			}

@@ -126,6 +126,10 @@ func (f fictionalCalendar) invoke(now time.Time) func(turn.ToolQuery) (string, e
 			page["nextPageToken"] = strconv.Itoa(offset + size)
 		}
 		page["items"] = items[offset:min(offset+size, len(items))]
-		return encode(page)
+		text, err := encode(page)
+		if err == nil && offset < len(items) {
+			text += "\nView: card-1"
+		}
+		return text, err
 	}
 }

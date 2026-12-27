@@ -51,13 +51,14 @@ func TestRoundTrip(t *testing.T) {
 func TestClean(t *testing.T) {
 	w := sample()
 	w.Title = "Pay\u202e \x00now\nplease"
+	w.Status.Since = at(1500 * time.Millisecond)
 	w.Links = []Link{Web("Open", "https://user@evil.example/"), Web("Open", "http://a.example"), Web("Open", "https://a.example/ok"), {Kind: "command", Label: "Run"}}[:2]
 	w.Blocks = Blocks{&List{Items: slicesRepeat(Item{Title: "Row", Link: &Link{Kind: "web", URL: "javascript:alert(1)"}}, 15)}}
 	if err := w.Clean(); err != nil {
 		t.Fatal(err)
 	}
 	list := w.Blocks[0].(*List)
-	if w.Title != "Pay now please" || len(w.Links) != 0 || len(list.Items) != 12 || list.Omitted != 3 || list.Items[0].Link != nil {
+	if w.Status.Since.Nanosecond() != 0 || w.Title != "Pay now please" || len(w.Links) != 0 || len(list.Items) != 12 || list.Omitted != 3 || list.Items[0].Link != nil {
 		t.Fatalf("%q %v %d %d", w.Title, w.Links, len(list.Items), list.Omitted)
 	}
 	for name, change := range map[string]func(*Widget){

@@ -24,10 +24,6 @@ type read struct {
 	Now          time.Time // in the owner's zone
 }
 
-// readWidgets has one function for each service that can show its answer. It
-// copies named fields and returns nil for anything it does not recognize.
-var readWidgets = map[string]func(read) *widget.Widget{}
-
 // ownHosts are the addresses of a service itself. A client names the host of
 // every other link.
 var ownHosts = map[string][]string{
@@ -38,16 +34,33 @@ var ownHosts = map[string][]string{
 // show separates what the owner can see from what the model reads. Only an
 // interactive reply can show a card.
 func (c *Service) show(ctx context.Context, scope turn.Scope, q turn.ToolQuery, text string) turn.ToolResult {
-	if q.Action != "call_mcp_tool" || ctx.Err() != nil {
-		return turn.ToolResult{Text: text}
+	out, result := turn.ToolResult{Text: text}, text
+	if ctx.Err() != nil {
+		return out
 	}
 	c.mu.Lock()
+	// A read that needed approval arrives later, under the ID of its review.
+	if v := c.reviews[q.Tool]; q.Action == "mcp_result" && v != nil && v.State == "completed" && v.topic == scope.Topic {
+		q, result = v.Query, v.result
+	}
 	t, _, err := c.lookup(q.Account)
 	c.mu.Unlock()
-	if err != nil {
-		return turn.ToolResult{Text: text}
+	if err != nil || q.Action != "call_mcp_tool" {
+		return out
 	}
-	return c.views(t, scope, q, text)
+	shown := c.views(t, scope, q, result)
+	if result == text {
+		return shown
+	}
+	out.Views = shown.Views
+	var reply map[string]string
+	if json.Unmarshal([]byte(text), &reply) == nil && reply["result"] == result && shown.Text != result {
+		reply["result"] = shown.Text
+		if short, err := encode(reply); err == nil {
+			out.Text = short
+		}
+	}
+	return out
 }
 
 func (c *Service) views(t target, scope turn.Scope, q turn.ToolQuery, text string) turn.ToolResult {
