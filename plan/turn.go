@@ -61,8 +61,13 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 	input := append([]any{obj{"type": "message", "role": "developer", "content": []obj{{"type": "input_text", "text": text}}}}, messages(s.Text)...)
 	if r.File != nil {
 		var parts []obj
-		for _, f := range r.File.All() {
-			meta, err := json.Marshal(obj{"attachment": f.Name, "extract": f.Extract(), "clipped": f.Clipped})
+		for i, f := range r.File.All() {
+			about := obj{"attachment": f.Name, "extract": f.Extract(), "clipped": f.Clipped}
+			if len(f.JPEG) > 0 {
+				// The owner's text can point at an image with this marker.
+				about["marker"] = fmt.Sprintf("[Image %d]", i+1)
+			}
+			meta, err := json.Marshal(about)
 			if err != nil {
 				return nil, nil, err
 			}

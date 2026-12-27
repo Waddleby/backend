@@ -101,6 +101,8 @@ With `imageThumbnails`, an image can advertise thumbnailSize. Request `file.get`
 
 With `multipleImages`, one `chat.send` can carry up to six images. Send the first as `file`, staged under the command ID as before. Send the others in `moreImages`, each with a fresh UUID as `id`, and stage its parts under that ID and the same topic. Every file in such a message must be an image. A retry repeats the same IDs in the same order. The committed message returns the first image in `file` and the rest in `moreImages`. Each has its own ID for `file.get` and for linking to a task. A server without this feature rejects the field, so offer one file there.
 
+A message can point at its images. Write `[Image 1]` in `body` where the first image belongs, `[Image 2]` for the first one in `moreImages`, and so on. A client can show such a marker as a small preview if the message has an image with that number. Otherwise it is ordinary text. A message needs no markers, and an image without one still counts.
+
 ## Files to review
 
 | File | Use |
