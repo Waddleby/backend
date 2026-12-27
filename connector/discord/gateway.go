@@ -123,6 +123,7 @@ func (c *Client) run(parent context.Context, s *discordgo.Session) error {
 					push(update{gap: "reconnect"})
 				}
 				previous = ev.Sequence
+				c.places.reset(ready)
 				guilds := c.guilds
 				if c.disabled {
 					guilds = nil
@@ -156,6 +157,7 @@ func (c *Client) run(parent context.Context, s *discordgo.Session) error {
 				push(update{ready: true})
 				return
 			}
+			c.places.update(ev.Struct)
 			if c.follow && c.notifications != nil {
 				c.notifications.update(ev.Struct)
 				if g, ok := ev.Struct.(*discordgo.GuildCreate); ok && !c.limit && g.Guild != nil && ValidSnowflake(g.ID) {

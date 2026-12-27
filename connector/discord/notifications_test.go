@@ -9,12 +9,19 @@ import (
 
 func TestDiscordPreferences(t *testing.T) {
 	p, channels, err := PreferencesFor(map[string]any{"acknowledge": true})
-	if err != nil || !p.Events || len(channels) != 0 || len(p.Tools()) != 0 {
-		t.Fatal("when omitted, filters must follow Discord without granting tools")
+	if err != nil || !p.Events || len(channels) != 0 || !p.Anywhere() || len(p.Tools()) != 1 || p.Tools()[0].Read {
+		t.Fatal("when omitted, filters must follow Discord and allow proposals only")
 	}
 	p, channels, err = PreferencesFor(map[string]any{"acknowledge": true, "events": false, "sendTo": []string{"25/77"}})
 	if err != nil || p.Events || len(channels) != 1 || !channels[0].AllowSend || len(p.Channels) != 0 {
 		t.Fatal("send list changed monitoring")
+	}
+	if p.Anywhere() {
+		t.Fatal("a send list must narrow proposals")
+	}
+	p, channels, err = PreferencesFor(map[string]any{"acknowledge": true, "propose": false, "channels": []string{"25/77"}, "sendTo": []string{"25/77"}})
+	if err != nil || p.Anywhere() || len(p.Tools()) != 0 || len(channels) != 1 || channels[0].AllowSend {
+		t.Fatal("proposals were not turned off")
 	}
 	if _, _, err := PreferencesFor(map[string]any{"acknowledge": true, "channels": []string{"25/77"}, "sendTo": []string{"20/77"}}); err == nil {
 		t.Fatal("wrong server accepted")

@@ -475,7 +475,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 	}
 	if t.Service == "discord" && q.Tool == discord.SendTool {
-		if _, err := discord.Draft(c.discordLinks[t.ID].client.Account(), q.Arguments); err != nil {
+		if _, err := discord.Draft(c.discordLinks[t.ID].client, q.Arguments); err != nil {
 			c.mu.Unlock()
 			return "", errDenied
 		}

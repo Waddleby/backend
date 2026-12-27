@@ -45,6 +45,9 @@ type Config struct {
 	FollowNotifications bool
 	LimitMonitoring     bool
 	DisableMonitoring   bool
+	// SendAnywhere accepts a proposal for every conversation the session can
+	// open. Each send still needs the owner's one-use decision.
+	SendAnywhere bool
 }
 
 // ConsumeApproval is provided only by the trusted owner approval service.
@@ -60,6 +63,8 @@ type Client struct {
 	guilds          []string
 	follow          bool
 	limit, disabled bool
+	anywhere        bool
+	places          places
 	notifications   *notifications
 	exchange        connector.Exchange
 	consume         ConsumeApproval
@@ -86,33 +91,59 @@ func New(cfg Config, exchange connector.Exchange, consume ConsumeApproval) (*Cli
 	if !cfg.AcknowledgeRisk {
 		return nil, ErrConsent
 	}
-	if exchange == nil || !ValidSnowflake(cfg.UserID) || len(cfg.Channels) > 100 {
+	if exchange == nil || !ValidSnowflake(cfg.UserID) || len(cfg.Channels) > 100 || cfg.SendAnywhere && consume == nil {
 		return nil, ErrConfig
 	}
-	c := &Client{limit: cfg.LimitMonitoring, disabled: cfg.DisableMonitoring, follow: cfg.FollowNotifications || len(cfg.Channels) == 0, user: cfg.UserID, channels: make(map[string]Channel), exchange: exchange, consume: consume, used: make(map[string]time.Time)}
+	c := &Client{limit: cfg.LimitMonitoring, disabled: cfg.DisableMonitoring, anywhere: cfg.SendAnywhere, follow: cfg.FollowNotifications || len(cfg.Channels) == 0, user: cfg.UserID, channels: make(map[string]Channel), exchange: exchange, consume: consume, used: make(map[string]time.Time)}
 	c.account = connector.Account{ID: "discord_" + digest(cfg.UserID)[:16], User: "discord:" + cfg.UserID, Label: cfg.Label}
 	for _, ch := range cfg.Channels {
 		if !ValidSnowflake(ch.ID) || ch.GuildID != "" && !ValidSnowflake(ch.GuildID) || c.channels[ch.ID].ID != "" || ch.AllowSend && consume == nil {
 			return nil, ErrConfig
 		}
 		c.channels[ch.ID] = ch
-		state := "Discord DM " + ch.ID
-		if ch.GuildID != "" {
-			state = "Discord server " + ch.GuildID + " channel " + ch.ID
-			if !slices.Contains(c.guilds, ch.GuildID) {
-				c.guilds = append(c.guilds, ch.GuildID)
-			}
+		if ch.GuildID != "" && !slices.Contains(c.guilds, ch.GuildID) {
+			c.guilds = append(c.guilds, ch.GuildID)
 		}
-		r := connector.Resource{ID: "discord:" + ch.ID, State: state, Version: digest(cfg.UserID, ch.GuildID, ch.ID, strconv.FormatBool(ch.AllowSend)), Writable: ch.AllowSend}
 		if ch.AllowSend {
 			c.account.Operations = []string{send}
 		}
-		c.account.Resources = append(c.account.Resources, r)
+		c.account.Resources = append(c.account.Resources, c.resource(ch))
+	}
+	if c.anywhere {
+		c.account.Operations = []string{send}
 	}
 	if !c.account.Valid() {
 		return nil, ErrConfig
 	}
 	return c, nil
+}
+
+func (c *Client) resource(ch Channel) connector.Resource {
+	state := "Discord DM " + ch.ID
+	if ch.GuildID != "" {
+		state = "Discord server " + ch.GuildID + " channel " + ch.ID
+	}
+	return connector.Resource{ID: "discord:" + ch.ID, State: state, Version: digest(c.user, ch.GuildID, ch.ID, strconv.FormatBool(ch.AllowSend)), Writable: ch.AllowSend}
+}
+
+// Destination resolves a channel the owner's settings allow for proposals.
+// Without a list, the session itself has to know the channel, so a made-up ID
+// never reaches a review. The name is for the owner to read.
+func (c *Client) Destination(id string) (connector.Resource, bool) {
+	guild, name, known := c.places.find(id)
+	ch := c.channels[id]
+	if c.anywhere {
+		if !known {
+			return connector.Resource{}, false
+		}
+		ch = Channel{ID: id, GuildID: guild, AllowSend: true}
+	}
+	if !ch.AllowSend {
+		return connector.Resource{}, false
+	}
+	r := c.resource(ch)
+	r.Name = name
+	return r, true
 }
 
 // Account returns the channel inventory for rendering a review. No credential
@@ -128,11 +159,9 @@ func (c *Client) Account() connector.Account {
 // The host must persist the receipt. Never retry an uncertain result.
 func (c *Client) SendApproved(ctx context.Context, w connector.Write) connector.Receipt {
 	result := connector.Receipt{ID: w.ID, Outcome: "failed"}
-	ch := c.channels[strings.TrimPrefix(w.Destination, "discord:")]
-	if !ch.AllowSend || w.Operation != send || w.Title != "" || !validBody(w.Body) {
-		return result
-	}
-	if !slices.ContainsFunc(c.account.Resources, func(r connector.Resource) bool { return r.ID == w.Destination && r.Writable && r.Version == w.Version }) {
+	channel := strings.TrimPrefix(w.Destination, "discord:")
+	r, ok := c.Destination(channel)
+	if !ok || r.ID != w.Destination || r.Version != w.Version || w.Operation != send || w.Title != "" || !validBody(w.Body) {
 		return result
 	}
 	now := time.Now()
@@ -168,10 +197,10 @@ func (c *Client) SendApproved(ctx context.Context, w connector.Write) connector.
 	}
 	c.nextSend = now.Add(30 * time.Second)
 	c.mu.Unlock()
-	message, err := s.ChannelMessageSendComplex(ch.ID, &discordgo.MessageSend{
+	message, err := s.ChannelMessageSendComplex(channel, &discordgo.MessageSend{
 		Content: w.Body, AllowedMentions: &discordgo.MessageAllowedMentions{Parse: []discordgo.AllowedMentionType{}},
 	}, discordgo.WithContext(ctx))
-	if err == nil && message != nil && ValidSnowflake(message.ID) && message.ChannelID == ch.ID && message.Author != nil && message.Author.ID == c.user {
+	if err == nil && message != nil && ValidSnowflake(message.ID) && message.ChannelID == channel && message.Author != nil && message.Author.ID == c.user {
 		result.Outcome = "completed"
 	} else if !refused(err) {
 		result.Outcome = "unknown"

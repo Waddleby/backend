@@ -25,6 +25,7 @@ type discordLink struct {
 	client interface {
 		Account() connector.Account
 		Connected() bool
+		Destination(string) (connector.Resource, bool)
 		SendApproved(context.Context, connector.Write) connector.Receipt
 	}
 	cancel context.CancelFunc
@@ -124,14 +125,14 @@ func (c *Service) bindDiscord(ctx context.Context, id, rev, owner string) (*disc
 			return false
 		}
 		a := link.client.Account()
-		w, err := discordWrite(a, v)
+		w, err := discordWrite(link, v)
 		if err != nil || a.ID != route || a.User != principal || w.Digest != digest {
 			return false
 		}
 		v.State = "submitting"
 		return true
 	}
-	client, err := discord.New(discord.Config{UserID: owner, Label: e.Name, Channels: channels, FollowNotifications: true, LimitMonitoring: len(prefs.Channels) > 0, DisableMonitoring: !prefs.Events, AcknowledgeRisk: prefs.Acknowledge}, exchange, consume)
+	client, err := discord.New(discord.Config{UserID: owner, Label: e.Name, Channels: channels, FollowNotifications: true, LimitMonitoring: len(prefs.Channels) > 0, DisableMonitoring: !prefs.Events, SendAnywhere: prefs.Anywhere(), AcknowledgeRisk: prefs.Acknowledge}, exchange, consume)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -149,8 +150,9 @@ func (c *Service) bindDiscord(ctx context.Context, id, rev, owner string) (*disc
 	return link, client, nil
 }
 
-func discordWrite(a connector.Account, v *review) (connector.Write, error) {
-	w, err := discord.Draft(a, v.Query.Arguments)
+func discordWrite(link *discordLink, v *review) (connector.Write, error) {
+	a := link.client.Account()
+	w, err := discord.Draft(link.client, v.Query.Arguments)
 	if err != nil {
 		return w, err
 	}
@@ -184,18 +186,17 @@ func (c *Service) executeDiscord(ctx context.Context, t target, p policy, q turn
 	}
 	client := link.client
 	c.mu.Unlock()
-	a := client.Account()
 	if q.Tool == discord.ListTool && v == nil {
 		var args struct{}
 		if json.Unmarshal([]byte(q.Arguments), &args) != nil || !link.prefs.Publish {
 			return "", errDenied
 		}
-		return encode(a.Resources)
+		return encode(client.Account().Resources)
 	}
 	if v == nil || q != v.Query || q.Tool != discord.SendTool {
 		return "", errDenied
 	}
-	w, err := discordWrite(a, v)
+	w, err := discordWrite(link, v)
 	if err != nil {
 		return "", err
 	}
