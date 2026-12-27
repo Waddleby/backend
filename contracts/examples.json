@@ -36,7 +36,7 @@
     "ASSISTANT_PUBLIC_URL": "https://assistant.example.invalid",
     "TZ": "Europe/Zurich",
     "ASSISTANT_RUNTIME": "fixture",
-    "ASSISTANT_CODEX_AUTH": "chatgpt",
+    "ASSISTANT_PROVIDER_AUTH": "chatgpt",
     "ASSISTANT_PERSONAL": "true",
     "ASSISTANT_MODEL": "",
     "ASSISTANT_PUSH_MODE": "none",

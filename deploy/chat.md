@@ -1,6 +1,6 @@
 # Main Chat on one private Linux host
 
-The API, PostgreSQL, NATS, the worker and the [Codex app-server](https://developers.openai.com/codex/app-server/) run as one deployment. New messages are durably queued. The agent starts a fresh inference session for each turn.
+The API, PostgreSQL, NATS, the worker and the agent run as one deployment. New messages are durably queued. The agent starts a fresh inference session for each turn.
 
 ## Start the assistant
 
@@ -83,7 +83,7 @@ The server subscribes before serving the first request. It sends plain text `rea
 
 ### Topics, tasks and agent tools
 
-Follow the [upgrade procedure for 081](README.md#upgrading-to-081) to upgrade chat, worker and agent together. Codex needs refreshed NATS permissions for the new inference protocol. The migration preserves existing records. Pending standalone questions on Main Chat replies linking one active topic move there, keeping their request IDs.
+Follow the [upgrade procedure for 081](README.md#upgrading-to-081) to upgrade chat, worker and agent together. The agent needs refreshed NATS permissions for the new inference protocol. The migration preserves existing records. Pending standalone questions on Main Chat replies linking one active topic move there, keeping their request IDs.
 
 - A `chat.history` page carries a shared sequence across visible conversations. Main Chat rows omit `topicId`. To page one conversation, also pass `scope` with its UUID, including the root `chatId` for Main Chat.
 - Send `chat.send` with the root `chatId` and an optional `topicId`. The server rejects sends into archived topics. Keep the same conversation on a retry.
@@ -113,7 +113,7 @@ The worker applies a fixed set of local actions with the completed reply in one 
 
 `settle_task` ends a task turn. It says whether the task is done, waits for a time, continues or is blocked, in one sentence for the task list. The server checks the claim before it accepts it. A turn that ends without it leaves an unconfirmed result, never a completed task. [Ongoing work](../docs/decisions/18-always-on-tasks.md) describes the states, the limit of six further turns and the one list in `workspace.work`.
 
-If Codex submits an invalid topic or task update, the agent rejects that call before it enters the batch. Codex can correct the update with a fresh call ID or skip it and finish the reply. Targets must match a topic or open task of the right kind in the current turn's workspace. Topic titles and status lines allow 100 characters each, task fields 240. This recovery never replays the owner's answer or starts a second turn. Duplicate call IDs, unexpected tools and mismatched turns still stop the exchange.
+If the model submits an invalid topic or task update, the agent rejects that call before it enters the batch. It can correct the update with a fresh call ID or skip it and finish the reply. Targets must match a topic or open task of the right kind in the current turn's workspace. Topic titles and status lines allow 100 characters each, task fields 240. This recovery never replays the owner's answer or starts a second turn. Duplicate call IDs, unexpected tools and mismatched turns still stop the exchange.
 
 For `create_topic`, `forward_topic` and `link_topic`, the assistant message includes a `topicLinks` array of server-validated topic UUIDs. Resolve the titles from the current workspace and open each topic by ID. The links remain usable after a rename, archive or restart. Links never come from parsing generated URLs.
 
@@ -123,13 +123,13 @@ When Main Chat starts an existing topic task, the assistant message links back t
 
 Use the request ID to update the original card in place. A submitted answer is available as `answer` alongside the original proposal. A decision never adds an owner message. Answers and approvals resume from the question's `messageId` in submission order. Declining a standalone question ends it quietly. A waiting task resumes even on decline so it can account for the decision.
 
-A general permission decision is advisory. The [connector protocol](connectors.md) binds a separate confirmation to one exact create, update or delete operation. To check dispatch with the agent idle, run `docker compose run --rm --no-deps worker verify-tools`. This spends one synthetic Codex turn and discards the request.
+A general permission decision is advisory. The [connector protocol](connectors.md) binds a separate confirmation to one exact create, update or delete operation. To check dispatch with the agent idle, run `docker compose run --rm --no-deps worker verify-tools`. This spends one synthetic turn and discards the request.
 
 Main Chat may include up to 16 active topic summaries and 16 open tasks in model input, within a 16 KiB metadata budget. Topic turns receive their own history and scoped metadata. They can request global or current topic memory when it matters. Legacy metadata marked private stays out of automatic context. Running a task explicitly sends its title. Work requests and decisions remain in PostgreSQL and backups. All devices using the owner token share the same permissions.
 
 ### Booking checks
 
-In a direct Codex conversation, `record_booking` can capture a quoted date from the current owner message for each of two sources. Matching uses the same conversation and event title, ignoring case. Use specific event names. Extraction and matching depend on the model. Full dates accept ISO and English month names with a year. A weekday can be compared with another weekday for an unambiguous occurrence. Waddleby skips comparisons between a weekday and a full date. It stops reusing weekday context after seven days of inactivity. Up to six recent chat booking titles and dates from this conversation can return to Codex as context. Booking data and drafts persist in Postgres separately from saved preferences.
+In a direct conversation, `record_booking` can capture a quoted date from the current owner message for each of two sources. Matching uses the same conversation and event title, ignoring case. Use specific event names. Extraction and matching depend on the model. Full dates accept ISO and English month names with a year. A weekday can be compared with another weekday for an unambiguous occurrence. Waddleby skips comparisons between a weekday and a full date. It stops reusing weekday context after seven days of inactivity. Up to six recent chat booking titles and dates from this conversation can return to Codex as context. Booking data and drafts persist in Postgres separately from saved preferences.
 
 A chat correction can match a connector booking in the same conversation. Use the exact occurrence key as the reference and a full date from the owner’s message. For example, “My calendar has trip-393 on 2027-03-05” can be compared with a confirmation keyed trip-393. A matching correction retires an outdated draft. This path does not fetch calendars or email.
 
@@ -149,7 +149,7 @@ A `booking_draft` request holds the two dates and a local clarification email. U
 
 ### Conversation updates
 
-On an interactive Main Chat turn, Codex can use `forward_topic` with one listed destination UUID and a single-line summary of up to 240 characters. The source reply carries a topic link. The receiving topic gets a standalone assistant message marked `fromMainChat: true`. It counts as unread but never triggers another turn. An identical latest note (ignoring case and outer whitespace) reuses the link without another entry. This check does not detect paraphrases.
+On an interactive Main Chat turn, Pip can use `forward_topic` with one listed destination UUID and a single-line summary of up to 240 characters. The source reply carries a topic link. The receiving topic gets a standalone assistant message marked `fromMainChat: true`. It counts as unread but never triggers another turn. An identical latest note (ignoring case and outer whitespace) reuses the link without another entry. This check does not detect paraphrases.
 
 The model chooses relevance and wording. It is instructed to skip ambiguous, sensitive and unrelated material. Avoid putting secrets in chat. Quiet permits internal notes but disables research. A search uses a separate public brief, and an owner correction can revise the pending brief in place. The note, reply, links and any job changes commit together. A changed or archived destination invalidates the write.
 
@@ -203,7 +203,7 @@ A lead decides how much work the question needs. A fact goes to one researcher w
 
 **Cost.** A team uses several times the tokens of one researcher. Choose a single researcher with the action `research_team` and `status` `off`, using the attention revision in `rev`. The current choice is `attention.researchTeam` in the workspace. It is on by default. Research that belongs to a task plan or a saved alternative always has one researcher.
 
-**Capacity.** Research has its own places, so it never keeps a message or an update waiting. Set `WADDLEBY_RESEARCH_PARALLEL` to the same value on the worker and the agent. The default is 3, on top of `WADDLEBY_INFERENCE_MAX_CONCURRENT`. With the Codex provider each place can hold one more Codex process, so watch the agent's memory before you raise it.
+**Capacity.** Research has its own places, so it never keeps a message or an update waiting. Set `WADDLEBY_RESEARCH_PARALLEL` to the same value on the worker and the agent. The default is 3, on top of `WADDLEBY_INFERENCE_MAX_CONCURRENT`.
 
 `workspace.initiative` and `workspace.paused` persist across restarts and sync to all devices. Use `work.change` with action `initiative` and one of these `title` values.
 
@@ -380,7 +380,7 @@ Run `docker compose run --rm --no-deps worker verify-agent` to check one synthet
 
 The foreground workspace synchronizes chat, tasks, requests, topics and memory over the socket across tabs. The client reconnects after 40 seconds without a frame. If the connection fails or a request times out, it falls back to HTTP for sends, history, workspace changes, memory edits, file transfers and usage reports and periodically retries the socket with backoff. A send whose acknowledgement was lost can safely retry on either transport using its original command ID. On Mac, open **Settings → Server** and hover over the Main Chat status to see the active transport. The worker also wakes on new sends. This assumes one chat service per installation. Subscribers and the worker share an in-process change signal.
 
-**Sending** is local. **Delivered** confirms a committed Codex request. Still dots indicate a queued request and pulsing dots indicate work in progress. **Read** confirms completion, with the time taken from the saved assistant reply. This is a proxy for when the assistant processed the message. The app keeps the latest read and delivery markers, while failure labels stay attached to their messages.
+**Sending** is local. **Delivered** confirms a committed request. Still dots indicate a queued request and pulsing dots indicate work in progress. **Read** confirms completion, with the time taken from the saved assistant reply. This is a proxy for when the assistant processed the message. The app keeps the latest read and delivery markers, while failure labels stay attached to their messages.
 
 ## Verification and scope
 

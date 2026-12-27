@@ -1,6 +1,6 @@
 # Install a versioned release
 
-Download [Waddleby v0.1.0-beta.11](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.11) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. The agent includes the Codex CLI. No Git checkout or Go compiler is required. For a custom build, follow the [source installation](web.md#first-install).
+Download [Waddleby v0.1.0-beta.11](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.11) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. No Git checkout or Go compiler is required. For a custom build, follow the [source installation](web.md#first-install).
 
 ## Docker tags
 
@@ -34,7 +34,7 @@ For a fresh installation on a single host, run the installer in the extracted di
 python3 deploy/install.py
 ```
 
-The installer pulls the pinned images without a local build and prompts for Codex device sign-in. Use `python3 deploy/install.py --status` to check readiness afterward. Existing database volumes require the upgrade path below.
+The installer pulls the pinned images without a local build. Use `python3 deploy/install.py --status` to check readiness afterward. Existing database volumes require the upgrade path below.
 
 Open http://127.0.0.1:8080 on the server, or your configured HTTPS address. Retrieve the temporary password privately with `docker compose logs chat`. Check that `/readyz` returns HTTP 204. Keep the original credentials, project name and overlays for upgrades.
 

@@ -40,7 +40,7 @@ cd backend
 python3 deploy/install.py
 ```
 
-The installer checks the Compose settings, prepares local credentials and builds or pulls the services. Follow the Codex sign-in prompt with a compatible ChatGPT account. It stops if a database volume already exists. For an offline enrollment rehearsal use `--skip-login` and finish provider sign-in before using AI. See [diagnostics and recovery](deploy/readiness.md).
+The installer checks the Compose settings, prepares local credentials and builds or pulls the services. It stops if a database volume already exists. Connect your ChatGPT plan in the browser after the first sign-in. See [plan setup](deploy/plan.md) and [diagnostics and recovery](deploy/readiness.md).
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080). Read `docker compose logs chat` privately. Use the temporary password and replace it within 30 minutes. You can start without connecting any apps.
 
@@ -70,7 +70,7 @@ docker compose -f compose.yaml -f deploy/compose/replay.yaml run --rm broker act
 
 The broker runs once and exits. Run `docker compose -f compose.yaml -f deploy/compose/replay.yaml run --rm broker replay` again to read the same committed week. Use `docker compose down` to stop the database and retain its volume. Keep the matching owner-only `private/` directory. See [database operations](deploy/README.md).
 
-The simulated week starts on 7 December 2026 UTC. Each morning produces a brief. On Wednesday the sync is incomplete, so the brief warns that the status is unverified. The afternoon poll records the recovery quietly. Six other afternoon polls stay silent. Only three material changes reach the offline Codex protocol peer. The supplier fixture runs independently of Main Chat and never calls a live model.
+The simulated week starts on 7 December 2026 UTC. Each morning produces a brief. On Wednesday the sync is incomplete, so the brief warns that the status is unverified. The afternoon poll records the recovery quietly. Six other afternoon polls stay silent. Only three material changes are assessed. The supplier fixture runs independently of Main Chat and never calls a live model.
 
 ## Backend layout
 
@@ -90,14 +90,14 @@ The `waddleby` binary routes commands through Cobra. Each role decodes its own V
 | `content` | [Owner files](deploy/content.md), integrity checks and cleanup |
 | `worker` | Admission across independent conversations and capacity reserved for owner input |
 | `turn` and `bus` | Shared turn messages and their NATS transport |
-| `inference`, `agenttools` and `mcpclient` | Interactive Codex protocol, tool validation and permitted MCP reads |
+| `inference`, `agenttools` and `mcpclient` | Prompts, tool validation and permitted MCP reads |
 | `evals` | Synthetic cases, replay, live comparison and grading without an executor |
 | `triage` | [Routine batching and optional Decisions scoring](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
 | `console` and `push` | Sign-in, device pairing, serving the [web client](https://github.com/Waddleby/app-web) and Apple notifications |
 | `gateway` and `connector` | Account permissions, approval checks, provider sessions, tools and events |
 | `telemetry` | Bounded operational metrics and structured logs |
 | `migrations` | Embedded schema, manifest verification and database provisioning |
-| `week`, `broker` and `codex` | Isolated supplier replay and fixture protocol |
+| `week` and `broker` | Isolated supplier replay |
 
 Core NATS carries immediate change notifications, previews, requests and corrections. A one-second recovery scan picks up queued SQL work after a missed notification. JetStream acknowledges agent results. The [upgrade guide](deploy/README.md) covers the change from schema 013.
 
@@ -112,7 +112,7 @@ Read [how to add a procedure](deploy/agents.md#skills) and [how to compare model
 Go 1.27.5 builds the service binaries. Keep the two supplier fixture binaries together. The assistant starts the sibling fixture peer with an empty environment.
 
 ```sh
-go build -o .cache/bin/ ./cmd/waddleby ./cmd/assistant ./cmd/fixture-peer
+go build -o .cache/bin/ ./cmd/waddleby ./cmd/assistant
 .cache/bin/assistant demo
 go test -race ./...
 go vet ./...
@@ -125,11 +125,11 @@ sh deploy/eval.sh week
 
 To compare streaming costs, run `go test ./api -run '^$' -bench . -benchmem -count=8`. The optional `--pprof-addr 127.0.0.1:6060` flag starts a separate loopback profiling listener within the service's network namespace. It defaults to off.
 
-Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares all three binaries from two builds with identical stamps and a shared Go build cache. See [CI and releases](docs/ci.md) for required checks and the release process.
+Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares both binaries from two builds with identical stamps and a shared Go build cache. See [CI and releases](docs/ci.md) for required checks and the release process.
 
 The replay test races two brokers and checks the result after restarting PostgreSQL against [the reference trace](contracts/supplier-week.json). The recovery test restores a dump into a second cluster, switches databases, reapplies grants and checks real logins. Both use disposable projects and remove their own volumes. After an intentional trace change, inspect the CLI diff before regenerating the sample with `.cache/bin/assistant demo > contracts/supplier-week.json`.
 
-The optional [contract checks](contracts/README.md) use Node 26, pnpm 12.29.0 and Codex CLI 0.177.1. Run `pnpm install --frozen-lockfile` and `pnpm test:contracts`. Node and TypeScript are development tools only.
+The optional [contract checks](contracts/README.md) use Node 26 and pnpm 12.29.0. Run `pnpm install --frozen-lockfile` and `pnpm test:contracts`. Node and TypeScript are development tools only.
 
 [Architecture and decisions](docs/architecture.md) · [Trust boundaries](docs/threat-model.md) · [Repository layout](docs/decisions/02-repository.md)
 

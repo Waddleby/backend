@@ -1,6 +1,6 @@
 # How a wake reaches Pip
 
-Waddleby runs six logical roles on the existing worker and agent processes. No extra containers or model accounts are required. The worker owns database transactions. The agent runs a fresh, ephemeral Codex session for each attempt. Pip is the only identity the owner talks to.
+Waddleby runs six logical roles on the existing worker and agent processes. No extra containers or model accounts are required. The worker owns database transactions. The agent starts a fresh model session for each attempt. Pip is the only identity the owner talks to.
 
 ## Role selection
 
@@ -13,15 +13,13 @@ Waddleby runs six logical roles on the existing worker and agent processes. No e
 | Owl | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
 | Lark | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences |
 
-The agent reads the account’s `model/list` before `thread/start`. It requests supported effort and service tiers only. Direct Pip and Robin turns prefer `priority` when available. Background work uses standard service. If Wren flags contradictory evidence, Go isolates that investigation from routine events. Kite can request High when at least two additional observations are available in scope. A missing preferred model falls back to the advertised default. If the catalog names no default, the provider chooses. An explicit operator model ID is honored even for a private alias. An incompatible override can fail a turn. There is no speculative retry at another price.
+The agent sends the configured model and reasoning level as they are. A model or level the account lacks fails the turn. `waddleby plan check` confirms the plan includes the recommended model. If Wren flags contradictory evidence, Go isolates that investigation from routine events. Kite can request High when at least two additional observations are available in scope. There is no speculative retry at another price.
 
 To choose a model for a role, see [Configuration](#configuration). Rebuild the worker, agent, API and enabled connectors together during the [081 upgrade](README.md#upgrading-to-081). The selector is in [inference/roles.go](../inference/roles.go). A role name grants no permissions.
 
 ## Turn startup
 
-Each turn gets a new Codex process and an ephemeral thread. While a turn is running, the agent can prepare one unused process for the next request of the same kind. Plain and tool-enabled requests have separate slots. Web research always starts cold. Allow room for up to two idle processes in addition to active requests.
-
-Preparation checks the runtime, configuration and sign-in without sending history or starting inference. A spare expires after 30 seconds. It is never reused after a request, and idle time alone never starts another one. A burst can still use ordinary cold starts. Restart the agent after changing the signed-in account.
+Turns share no conversation state with the provider. Each one sends its complete input. Its own tool calls continue over the same connection. The agent keeps up to eight idle connections for 50 seconds and reuses one only for the same role. A turn after a longer pause opens a new connection and still finds its [prompt cache](plan.md#prompt-cache).
 
 ## Related reads
 
@@ -47,9 +45,9 @@ Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KIT
 | --- | --- |
 | MODEL | An account model ID, `default` for the provider default, or `auto` for the recommended model |
 | EFFORT | `auto`, `default`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
-| SPEED | `auto`, `standard`, `priority` or `ultrafast` |
+| SPEED | `auto`, `standard`, `priority` or `ultrafast`. The plan currently answers at its default tier regardless. |
 
-Unset complex model and speed inherit Kite’s settings. Unsupported Ultrafast falls back to Priority when available, then standard. Unsupported reasoning uses Low when available or leaves the choice to the provider. The agent avoids increasing an unsupported Minimal or None preference to Low. Use Activity to see what was requested after capability checks. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
+Unset complex model and speed inherit Kite’s settings. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
 
 The optional screening service has its [own configuration](connectors.md#optional-decisions-service). Local rules remain the default.
 
@@ -57,7 +55,7 @@ The optional screening service has its [own configuration](connectors.md#optiona
 
 Direct conversations use [Pip’s base prompt](../inference/prompts/chat-base.md) with no host workspace. Investigations, private jobs and project reviews have a [read-only base](../inference/prompts/analysis-base.md) and keep their own task and output contracts. Routing, public research, callbacks and other scheduled work stay separate. Trusted instructions never include owner content.
 
-The provider receives the tools allowed for each turn. Common actions and the approval boundary are described up front. The provider can load the other definitions when needed. The same server checks still apply to every call, including authorization, current evidence and exact approval of external changes. A smaller model context need not reduce the size of the initial request to the local Codex process.
+The provider receives the tools allowed for each turn. Common actions and the approval boundary are described up front. The provider can load the other definitions when needed. The same server checks still apply to every call, including authorization, current evidence and exact approval of external changes.
 
 Write each procedure for one outcome. Say when it applies and when to skip it. Describe the input, the steps that need judgment and the expected result. Keep examples short. Let the tool schema define accepted fields. Test the intended request alongside a similar request that should skip the guide. See [OpenAI's skill guidance](https://learn.chatgpt.com/docs/build-skills#best-practices) and [evaluation examples](https://developers.openai.com/blog/eval-skills/).
 

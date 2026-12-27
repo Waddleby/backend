@@ -60,9 +60,7 @@ jobs:
           node-version: 26.15.0
           package-manager-cache: false
           cache: ${{ steps.scope.outputs.full == 'true' && 'npm' || '' }}
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            contracts/codex.lock.json
+          cache-dependency-path: pnpm-lock.yaml
       - name: Go dependencies and lint
         if: steps.scope.outputs.backend == 'true'
         run: |
@@ -81,7 +79,7 @@ jobs:
       - name: Race tests and client contracts
         if: steps.scope.outputs.full == 'true'
         run: |
-          npm install --global --ignore-scripts --no-audit --no-fund "$(node -p "require('./package.json').packageManager")" "@openai/codex@$(node -p "require('./contracts/codex.lock.json').version")"
+          npm install --global --ignore-scripts --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"
           pnpm install --frozen-lockfile --ignore-scripts
           node contracts/client/v1/check.mjs
           node contracts/check.mjs --race-all

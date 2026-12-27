@@ -102,7 +102,7 @@ case "$1 $2 ${3:-}" in
         echo "$5 $6" >> promoted ;;
     'buildx imagetools inspect')
         if [[ $6 == *SBOM* ]]; then
-            echo '{"spdxVersion":"SPDX-2.3","packages":[{"name":"@openai/codex","versionInfo":"1.0.0-linux-x64"}]}'
+            echo '{"spdxVersion":"SPDX-2.3","packages":[{"name":"waddleby","versionInfo":"1.0.0"}]}'
             exit
         fi
         [[ $4 == ghcr.io/waddleby/backend:* ]] && digest=$CHAT_DIGEST || digest=$AGENT_DIGEST
@@ -141,8 +141,6 @@ if [[ $1 == pull ]]; then cp release/waddleby-2.0.0.tgz "$RUNNER_TEMP/"; fi
 echo "Digest: sha256:$(printf '%064d' 3)"
 EOF
 chmod +x python helm
-mkdir contracts
-echo '{"version":"1.0.0"}' > contracts/codex.lock.json
 release() {
     rm -rf release helm-calls
     VERSION=v2.0.0 GITHUB_REF=refs/tags/v2.0.0 GITHUB_EVENT_NAME=workflow_dispatch bash "$ci/publish.sh" > /dev/null 2>&1

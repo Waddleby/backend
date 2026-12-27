@@ -16,7 +16,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/spf13/cobra"
 	"waddleby.local/waddleby/broker"
-	"waddleby.local/waddleby/codex"
 	"waddleby.local/waddleby/week"
 )
 
@@ -34,13 +33,10 @@ func run() int {
 	return 0
 }
 
+// The fixture replays its own summaries. It never calls a model.
 func generate(ctx context.Context) ([]week.Decision, error) {
-	return week.Replay(ctx, func(ctx context.Context, s string) (week.Assessment, error) {
-		a, err := codex.Assess(ctx, s)
-		if err != nil {
-			return week.Assessment{}, err
-		}
-		return week.Assessment{Summary: a.Summary, Complete: a.Change != "uncertain" && a.Coverage == "complete"}, nil
+	return week.Replay(ctx, func(_ context.Context, s string) (week.Assessment, error) {
+		return week.Assessment{Summary: s, Complete: true}, nil
 	})
 }
 

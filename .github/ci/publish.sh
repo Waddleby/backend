@@ -36,9 +36,6 @@ for image in "backend@$chat" "agent@$agent"; do
       jq -e 'select(.spdxVersion and (.packages | length > 0))' > "release/${image%@*}-linux-$arch.spdx.json"
   done
 done
-jq -es --arg version "$(jq -er '.version' contracts/codex.lock.json)" '
-  all(.[]; any(.packages[]; .name == "@openai/codex" and (.versionInfo | startswith($version + "-linux-"))))
-' release/agent-linux-*.spdx.json >/dev/null
 (cd release && sha256sum ./*.spdx.json >> SHA256SUMS && sha256sum --check SHA256SUMS)
 
 push_chart() { helm push "release/waddleby-${VERSION#v}.tgz" oci://ghcr.io/waddleby/charts 2>&1 | tee "$RUNNER_TEMP/chart.log"; }

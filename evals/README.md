@@ -1,6 +1,6 @@
 # Evaluate a Waddleby change
 
-For signed-in synthetic runs, choose `--provider plan` with an authorized host registration. [Setup and week checks](../deploy/plan.md).
+Live synthetic runs need `--plan-dir` with an authorized host registration. [Setup and week checks](../deploy/plan.md).
 
 
 Start with the decision the owner cares about. A room held for a dawn arrival and a room forfeited after check-in can have identical dates. One needs a question and one does not. The [held room](cases/room-held.json) and [missed check-in](cases/missed-check-in.json) cases exercise that distinction.
@@ -42,7 +42,7 @@ sh deploy/eval.sh --live --case room-held,missed-check-in,venue \
   --baseline /opt/waddleby/evals/before.json --json > evals/after.json
 ```
 
-The shell wrapper runs a one-off container with the configured model settings, the Codex home and read-only mounts for skills and evals. It drops the bus, service credentials and dependencies. Never use the eval overlay to start the stack. The runner does no database work, requests no web search, discovers no MCP tools, uses only fixture lookups and discards proposals. Live synthetic inputs and loaded guides go to the configured model. No test provisions a real connection or applies an action.
+The shell wrapper runs a one-off container with the configured model settings, the plan registration and read-only mounts for skills and evals. It drops the bus, service credentials and dependencies. Never use the eval overlay to start the stack. The runner does no database work, requests no web search, discovers no MCP tools, uses only fixture lookups and discards proposals. Live synthetic inputs and loaded guides go to the configured model. No test provisions a real connection or applies an action.
 
 The runner verifies the selected offline controls and baseline before calling the provider. Keep case IDs, inputs and expectations fixed while comparing. Use `--repeat 3` on **both** commands for three independent trials per case when the extra quota is justified. Results are paired by case ID, definition hash and trial. A changed case, missing baseline trial or mixed live/replay comparison stops the run. A failed grade, a model timeout or missing live token counts fail the run. A timed-out case stays in the report and the runner continues with the next case. A transport, setup or cancellation error stops the run after writing the results so far. Check that the report contains every expected trial. Never count missing or partial usage as a saving.
 
@@ -53,7 +53,7 @@ Check individual failures before totals. The report includes the prompt fingerpr
 Compare runs with the same cases, model settings and order. Keep cold starts and errors in the results. Report median and p95 elapsed time, time to first streamed text, tokens and grades alongside the counts.
 
 - `turns` counts inference sessions, including individual steps within a timeline. A single owner request can trigger additional background work outside that session.
-- `modelRounds` counts advances in Codex’s cumulative token total within the matching thread and turn. `turnsWithRounds` gives the coverage. This estimates completed model exchanges. It excludes retries without usage and can undercount if updates are coalesced. Older baselines have no round measurement.
+- `modelRounds` counts the model requests of a turn. `turnsWithRounds` gives the coverage. Older baselines have no round measurement.
 - `toolCalls` counts observed tool requests, including rejected calls. Parallel calls can share one model round.
 - `preparedTurns` counts sessions that used a fresh process with startup checks already finished. `setupMs` is the remaining startup time on the turn’s critical path. No completed turn is reused.
 
@@ -220,7 +220,7 @@ sh deploy/eval.sh week > /tmp/week.json
 sh deploy/eval.sh week --live > /tmp/week-live.json
 ```
 
-The first command runs scripted calls through the tool validators. The second consumes quota on the configured model. It needs an existing Codex sign-in volume, uses the bundled skills and disables external MCP servers. Neither command uses the installation’s chats, connector accounts or push devices. The disposable test binary drives the API over WebSocket and sends its turns through the real bus. Only the fake connector can claim the synthetic approval. No provider write is executed.
+The first command runs scripted calls through the tool validators. The second consumes quota on the configured model. It needs `WADDLEBY_PLAN_DIR`, uses the bundled skills and disables external MCP servers. Neither command uses the installation’s chats, connector accounts or push devices. The disposable test binary drives the API over WebSocket and sends its turns through the real bus. Only the fake connector can claim the synthetic approval. No provider write is executed.
 
 The [project week](../chat/agentweek_test.go) spans seven simulated days. The owner checks a budget, reorders a task and reconnects on a new day. A request to a studio needs approval. Replay the receipt, distinguish an acknowledgment from a confirmation, check an overlap and deliver an overnight promise once. The runner advances the planning clock. Leases, connection health, model latency and approval expiry stay on real clocks. A reconnect resets the database pool and WebSocket. The separate integration suite exercises container restarts.
 

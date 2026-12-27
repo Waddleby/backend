@@ -16,7 +16,7 @@ func TestDependencyBoundary(t *testing.T) {
 	for _, arch := range []string{"amd64", "arm64"} {
 		t.Run(arch, func(t *testing.T) {
 			const module = "waddleby.local/waddleby/"
-			cmd := exec.CommandContext(t.Context(), "go", "list", "-mod=readonly", "-deps", "-f", "{{.Standard}} {{.ImportPath}} {{join .Deps \" \"}}", "./cmd/waddleby", "./cmd/assistant", "./cmd/fixture-peer")
+			cmd := exec.CommandContext(t.Context(), "go", "list", "-mod=readonly", "-deps", "-f", "{{.Standard}} {{.ImportPath}} {{join .Deps \" \"}}", "./cmd/waddleby", "./cmd/assistant")
 			cmd.Dir = ".."
 			cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0")
 			out, err := cmd.Output()
@@ -36,7 +36,7 @@ func TestDependencyBoundary(t *testing.T) {
 					graph[name] = fields[2:]
 				}
 			}
-			isolated := []string{"integration", "evals", "codex", "cmd/fixture-peer", "inference", "turn", "agenttools", "contracts"}
+			isolated := []string{"integration", "evals", "inference", "turn", "agenttools", "contracts"}
 			for _, name := range isolated {
 				deps, ok := graph[name]
 				if !ok {

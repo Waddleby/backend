@@ -1,19 +1,16 @@
-// Package inference runs one sandboxed Codex app-server turn in the agent container.
+// Package inference builds the prompt, tools and checks of one agent turn.
 package inference
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"waddleby.local/waddleby/agenttools"
-	"waddleby.local/waddleby/contracts"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -43,24 +40,7 @@ func transcript(history []turn.Line, limit int) (string, error) {
 	return string(b), err
 }
 
-// Read-only sandboxing alone allows file reads. Disable built-ins at startup
-// and verify the effective configuration before sending any conversation.
-var disabled = []string{
-	"shell_tool", "shell_snapshot", "unified_exec", "view_image", "code_mode",
-	"computer_use", "browser_use", "image_generation", "multi_agent", "multi_agent_v2",
-	"apps", "plugins", "remote_plugin", "hooks", "memories", "goals", "tool_suggest",
-	"sleep_tool", "skill_mcp_dependency_install",
-}
-
-func webMode(research bool) string {
-	if research {
-		return "live"
-	}
-	return "disabled"
-}
-
 type Options struct {
-	Standby  *Standby
 	Trace    *Trace
 	Skills   Skills
 	Profiles Profiles
@@ -166,70 +146,10 @@ func newSession(r turn.Request, ext Options) *session {
 	return &s
 }
 
-// Run isolates each turn in a fresh process. Only a clean exit commits
-// the answer, tool proposals and acknowledged steering inputs to the caller.
-func Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext Options) (turn.Answer, error) {
-	started := time.Now()
-	text, err := validatedTranscript(r, updates)
-	if err != nil {
-		return turn.Answer{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return turn.Answer{}, err
-	}
-	ctx, cancel := r.Bound(ctx, 2*time.Minute)
-	defer cancel()
-	s := newSession(r, ext)
-	s.started, s.report, s.visit, s.search = started, r.Report, r.Visit, r.Search
-	s.progress(turn.Starting)
-	s.updates, s.emit = updates, emit
-	slot := ext.Standby.slot(s)
-	peer := slot.take()
-	s.metrics.Prepared = peer != nil
-	if peer == nil {
-		peer, err = launch(s.dynamicTools(), s.research)
-		if err != nil {
-			return turn.Answer{}, err
-		}
-	}
-	stop := context.AfterFunc(ctx, peer.abort)
-	defer stop()
-	s.out, s.frames, s.readErr = peer.stdin, peer.wire.frames, peer.wire.readErr
-	if !s.metrics.Prepared {
-		err = s.initialize()
-	}
-	var answer string
-	if err == nil && ctx.Err() == nil {
-		slot.prepare()
-		answer, err = s.runTurn(text)
-	}
-	if err != nil {
-		s.metrics.StoppedAt = s.phase
-		peer.abort()
-	} else {
-		s.progress(turn.Finishing)
-	}
-	waitErr := peer.close()
-	if ctx.Err() != nil {
-		return turn.Answer{Metrics: s.metrics, Steps: s.steps}, ctx.Err()
-	}
-	if err != nil {
-		return turn.Answer{Metrics: s.metrics, Steps: s.steps}, err
-	}
-	if waitErr != nil {
-		return turn.Answer{Metrics: s.metrics, Steps: s.steps}, errors.New("codex did not exit cleanly")
-	}
-	return turn.Answer{Queries: s.queries, Steps: s.steps, Sites: s.sites, Metrics: s.metrics, Final: answer, Proposals: s.proposals, Accepted: s.accepted}, nil
-}
-
 func (s *session) threadParams(text string) (object, error) {
 	fileProcedure := s.file != nil && s.tools && s.interactive && s.scope.Task == ""
 	params := object{
-		"ephemeral": true, "cwd": "/tmp", "sandbox": "read-only", "approvalPolicy": "untrusted",
-		"approvalsReviewer": "user", "developerInstructions": instructions,
-	}
-	if s.model != "" {
-		params["model"] = s.model
+		"developerInstructions": instructions,
 	}
 	// Replace the provider's coding default without mixing a private
 	// analysis with Pip's chat persona. Evidence stays in the turn input.
@@ -238,9 +158,6 @@ func (s *session) threadParams(text string) (object, error) {
 		params["baseInstructions"] = analysisBase
 	case s.interactive && (s.role == turn.Pip || s.role == turn.Robin) && s.scope.callback == "":
 		params["baseInstructions"] = chatBase
-		if s.dynamicTools() {
-			params["environments"] = []object{}
-		}
 	}
 	if s.tools {
 		var specs []agenttools.Spec
@@ -376,155 +293,6 @@ func (s *session) threadParams(text string) (object, error) {
 		}
 	}
 	return params, nil
-}
-
-func (s *session) initialize() error {
-	var init struct {
-		UserAgent string `json:"userAgent"`
-	}
-	if err := s.request(1, "initialize", object{
-		"clientInfo":   object{"name": "waddleby", "title": "Waddleby", "version": contracts.Version},
-		"capabilities": object{"experimentalApi": s.dynamicTools(), "requestAttestation": false},
-	}, &init); err != nil {
-		return err
-	}
-	if !strings.HasPrefix(init.UserAgent, "waddleby/"+contracts.CodexVersion()+" ") {
-		return errors.New("unexpected codex version")
-	}
-	if err := s.send(object{"method": "initialized"}); err != nil {
-		return err
-	}
-	if err := s.checkConfig(); err != nil {
-		return err
-	}
-	var auth struct {
-		Account struct {
-			Type string `json:"type"`
-		} `json:"account"`
-	}
-	if err := s.request(3, "account/read", object{"refreshToken": false}, &auth); err != nil {
-		return err
-	}
-	if auth.Account.Type != "chatgpt" {
-		return errors.New("chatgpt sign-in required")
-	}
-	return nil
-}
-
-func (s *session) runTurn(text string) (string, error) {
-	profile, err := s.selectProfile()
-	if err != nil {
-		return "", err
-	}
-	var state struct {
-		Model  string `json:"model"`
-		Thread struct {
-			ID        string `json:"id"`
-			Ephemeral bool   `json:"ephemeral"`
-		} `json:"thread"`
-		CWD      string   `json:"cwd"`
-		Provider string   `json:"modelProvider"`
-		Approval string   `json:"approvalPolicy"`
-		Reviewer string   `json:"approvalsReviewer"`
-		Sandbox  object   `json:"sandbox"`
-		Sources  []string `json:"instructionSources"`
-	}
-	params, err := s.threadParams(text)
-	if err != nil {
-		return "", err
-	}
-	if err := s.request(4, "thread/start", params, &state); err != nil {
-		return "", err
-	}
-	if state.Thread.ID == "" || !state.Thread.Ephemeral || state.CWD != "/tmp" || state.Provider != "openai" ||
-		state.Approval != "untrusted" || state.Reviewer != "user" || len(state.Sources) != 0 ||
-		state.Sandbox["type"] != "readOnly" || state.Sandbox["networkAccess"] != false {
-		return "", errors.New("unsafe codex thread settings")
-	}
-	s.threadID = state.Thread.ID
-	s.metrics.Model = state.Model
-	var start struct {
-		Turn turnInfo `json:"turn"`
-	}
-	tier := profile.tier
-	turnParams := object{
-		"serviceTierForTurn": tier,
-		"threadId":           s.threadID, "sandboxPolicy": object{"type": "readOnly", "networkAccess": false},
-		"input": []object{{"type": "text", "text": text, "text_elements": []object{}}},
-	}
-	if f := s.file; f != nil {
-		input := turnParams["input"].([]object)
-		meta, err := json.Marshal(object{"attachment": f.Name, "extract": f.Extract(), "clipped": f.Clipped})
-		if err != nil {
-			return "", err
-		}
-		input = append(input, object{"type": "text", "text": string(meta), "text_elements": []object{}})
-		if len(f.JPEG) > 0 {
-			input = append(input, object{"type": "image", "url": jpegURL(f.JPEG)})
-		}
-		turnParams["input"] = input
-	}
-	if profile.effort != "" {
-		turnParams["effort"] = profile.effort
-	}
-	if !s.started.IsZero() {
-		s.metrics.SetupMS = time.Since(s.started).Milliseconds()
-		s.pendingSince = time.Now()
-		s.progress(turn.Waiting)
-	}
-	if err := s.request(5, "turn/start", turnParams, &start); err != nil {
-		return "", err
-	}
-	if start.Turn.Status != "inProgress" || start.Turn.Error != nil || !s.matchTurn(start.Turn.ID) {
-		return "", errors.New("invalid codex turn")
-	}
-	s.confirmed = true
-	if !s.done {
-		if err := s.receive(0, nil); err != nil {
-			return "", err
-		}
-	}
-	if len(s.answer) > 32<<10 || !validText(s.answer) {
-		return "", errors.New("invalid codex answer")
-	}
-	if s.research && strings.TrimSpace(s.answer) != "NO_UPDATE" {
-		if !s.searched || s.team == "" && !hasSource(s.answer) {
-			return "", errors.New("research requires a completed search and source")
-		}
-	}
-	return s.answer, nil
-}
-
-func (s *session) checkConfig() error {
-	var result struct {
-		Config struct {
-			Features  object   `json:"features"`
-			Web       string   `json:"web_search"`
-			Login     string   `json:"forced_login_method"`
-			Analytics object   `json:"analytics"`
-			MCP       object   `json:"mcp_servers"`
-			Plugins   object   `json:"plugins"`
-			Notify    []string `json:"notify"`
-			Providers object   `json:"model_providers"`
-			BaseURL   string   `json:"openai_base_url"`
-			ChatURL   string   `json:"chatgpt_base_url"`
-		} `json:"config"`
-	}
-	if err := s.request(2, "config/read", object{"cwd": "/tmp", "includeLayers": false}, &result); err != nil {
-		return err
-	}
-	c := result.Config
-	if c.Features["code_mode_host"] != (s.dynamicTools() || s.research) || c.Web != webMode(s.research) || c.Login != "chatgpt" || c.Analytics["enabled"] != false ||
-		c.Features["skip_host_skill_discovery"] != true || len(c.MCP)+len(c.Plugins)+len(c.Notify)+len(c.Providers) != 0 ||
-		c.BaseURL != "" || c.ChatURL != "https://chatgpt.com/backend-api/" {
-		return errors.New("unsafe codex configuration")
-	}
-	for _, feature := range disabled {
-		if c.Features[feature] != false {
-			return errors.New("codex tool configuration not verified")
-		}
-	}
-	return nil
 }
 
 func hasSource(body string) bool {

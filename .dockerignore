@@ -13,7 +13,6 @@
 !sandbox/deck.pptx
 !sandbox/*-LICENSE
 !cmd/*.go
-!codex/*.go
 !contracts/*.go
 !inference/*.go
 !plan/*.go
@@ -30,7 +29,6 @@
 !cmd/*/*.go
 !contracts/assessment.schema.json
 !contracts/tools.json
-!contracts/codex.lock.json
 !migrations/*.sql
 !migrations/SHA256SUMS
 

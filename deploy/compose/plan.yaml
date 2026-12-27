@@ -1,12 +1,11 @@
-# One local installation. Mount only the dedicated owner registration directory.
+# Keep the registration in a private host directory instead of a named volume.
+# Mount only the dedicated owner registration directory.
 services:
   worker:
     environment:
       WADDLEBY_ADAPTIVE_ROUTING: "true"
   agent:
     environment:
-      WADDLEBY_PROVIDER: plan
-      WADDLEBY_PLAN_DIR: /var/lib/waddleby/plan
       WADDLEBY_PLAN_BACKGROUND: ${WADDLEBY_PLAN_BACKGROUND:-false}
     volumes:
       - type: bind

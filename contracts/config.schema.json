@@ -9,8 +9,7 @@
     "TZ",
     "ASSISTANT_LOG_LEVEL",
     "ASSISTANT_RUNTIME",
-    "ASSISTANT_CODEX_VERSION",
-    "ASSISTANT_CODEX_AUTH",
+    "ASSISTANT_PROVIDER_AUTH",
     "ASSISTANT_PERSONAL",
     "ASSISTANT_MODEL",
     "ASSISTANT_PUSH_MODE",
@@ -55,10 +54,7 @@
         "live"
       ]
     },
-    "ASSISTANT_CODEX_VERSION": {
-      "const": "0.177.1"
-    },
-    "ASSISTANT_CODEX_AUTH": {
+    "ASSISTANT_PROVIDER_AUTH": {
       "type": "string",
       "enum": [
         "chatgpt",
@@ -363,7 +359,7 @@
     {
       "if": {
         "properties": {
-          "ASSISTANT_CODEX_AUTH": {
+          "ASSISTANT_PROVIDER_AUTH": {
             "const": "chatgpt"
           }
         }

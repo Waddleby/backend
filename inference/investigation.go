@@ -7,10 +7,6 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-func (s *session) dynamicTools() bool {
-	return s.invoke != nil || s.tools || s.recall != nil || s.stage == turn.Investigate && s.evidence != nil
-}
-
 func evidenceTools() []object {
 	return []object{{
 		"type": "namespace", "name": "waddleby", "description": "Read current evidence for this assessment.",

@@ -2,7 +2,9 @@ package evals
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +13,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/turn"
 )
 
 func TestReplay(t *testing.T) {
@@ -236,13 +239,14 @@ func TestWrongOutcomesFail(t *testing.T) {
 }
 
 func TestInterruptedReport(t *testing.T) {
-	// An unconfigured agent must leave a usable report without running
-	// anything on this host, or trying the next case on the same setup.
-	t.Setenv("CODEX_HOME", "")
-	t.Setenv("PATH", t.TempDir())
+	// A signed-out agent must leave a usable report without trying the next
+	// case on the same setup.
+	signedOut := func(context.Context, turn.Request, <-chan turn.Update, func(string) error, inference.Options) (turn.Answer, error) {
+		return turn.Answer{}, errors.New("sign in again")
+	}
 	var out bytes.Buffer
 	if err := Run(t.Context(), Config{
-		Live: true, JSON: true, Repeat: 2, IDs: []string{"venue"},
+		Provider: signedOut, Live: true, JSON: true, Repeat: 2, IDs: []string{"venue"},
 	}, &out); err == nil {
 		t.Fatal("missing agent setup passed")
 	}

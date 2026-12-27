@@ -2,7 +2,6 @@ package inference
 
 import (
 	"bytes"
-	"io"
 	"strings"
 	"testing"
 
@@ -10,7 +9,7 @@ import (
 )
 
 func TestAttachmentToolBoundary(t *testing.T) {
-	const call = `{"id":"r1","method":"item/tool/call","params":{"threadId":"t","turnId":"v","namespace":"waddleby","callId":"id","tool":"capture_record","arguments":{"record":{"kind":"Bicycle rental","title":"Riverside","state":"confirmed","quotes":["Riverside bike hire"]}}}}` + "\n"
+	const call = `{"id":"r1","params":{"callId":"id","tool":"capture_record","arguments":{"record":{"kind":"Bicycle rental","title":"Riverside","state":"confirmed","quotes":["Riverside bike hire"]}}}}` + "\n"
 	for _, x := range []struct {
 		name, text string
 		count      int
@@ -21,11 +20,11 @@ func TestAttachmentToolBoundary(t *testing.T) {
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			var output bytes.Buffer
-			data := strings.Replace(prelude, `"code_mode_host":false`, `"code_mode_host":true`, 1) + start + call + answer + end
+			data := call
 			data = strings.Replace(data, `{"id":4`, `{"id":100,"result":{"data":[]}}
 {"id":4`, 1)
-			s := session{scope: toolScope{Current: "Main Chat", owner: "Riverside bike hire", Initiative: "Proactive"}, role: turn.Pip, file: &turn.Attachment{Text: x.text}, tools: true, interactive: true, in: io.NopCloser(strings.NewReader(data)), out: &output}
-			if _, err := s.play("Read my document."); err != nil || len(s.proposals) != x.count {
+			s := session{scope: toolScope{Current: "Main Chat", owner: "Riverside bike hire", Initiative: "Proactive"}, role: turn.Pip, file: &turn.Attachment{Text: x.text}, tools: true, interactive: true, out: &output}
+			if err := s.play("Read my document.", data); err != nil || len(s.proposals) != x.count {
 				t.Fatal(err, len(s.proposals))
 			}
 			wire := output.String()

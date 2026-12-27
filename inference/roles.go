@@ -7,54 +7,6 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-type catalogEntry struct {
-	Name    string `json:"model"`
-	Default bool   `json:"isDefault"`
-	Efforts []struct {
-		Value string `json:"reasoningEffort"`
-	} `json:"supportedReasoningEfforts"`
-	Tiers []struct {
-		ID string `json:"id"`
-	} `json:"serviceTiers"`
-}
-type profile struct{ model, effort, tier string }
-
-// Query the account that will actually run this turn. An absent optional
-// profile falls back to the account default. Never try a second paid turn.
-func (s *session) selectProfile() (profile, error) {
-	if s.role == "" {
-		// Compatibility with the synthetic probes and in-flight clients.
-		p := profile{tier: "default"}
-		if s.interactive {
-			p.tier = "priority"
-		}
-		if s.stage == turn.Route {
-			p.effort = "low"
-		}
-		return p, nil
-	}
-	var models []catalogEntry
-	var cursor *string
-	for i := range 8 {
-		var page struct {
-			Data []catalogEntry `json:"data"`
-			Next *string        `json:"nextCursor"`
-		}
-		if err := s.request(100+i, "model/list", object{"limit": 100, "cursor": cursor}, &page); err != nil {
-			return profile{}, err
-		}
-		models = append(models, page.Data...)
-		cursor = page.Next
-		if cursor == nil || *cursor == "" {
-			break
-		}
-	}
-	p := s.profiles.choose(s.role, s.difficult, s.interactive, models)
-	s.model = p.model
-	s.metrics.Role, s.metrics.Tier, s.metrics.Effort = s.role, p.tier, p.effort
-	return p, nil
-}
-
 func (s *session) configureRole(params object) {
 	instructions := params["developerInstructions"].(string)
 	switch s.role {

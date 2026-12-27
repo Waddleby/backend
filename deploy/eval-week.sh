@@ -47,43 +47,23 @@ services:
       WADDLEBY_TEST_WEEK: "${WEEK_MODE}"
 YAML
 if [ "$mode" = live ]; then
-    if [ "${WADDLEBY_PROVIDER:-codex}" = plan ]; then
-        : "${WADDLEBY_PLAN_DIR:?Set the authorized local plan directory}"
-        export WADDLEBY_PROVIDER
-        cat >> "$tmp/week.yaml" <<'YAML'
+    : "${WADDLEBY_PLAN_DIR:?Set the authorized local plan directory}"
+    cat >> "$tmp/week.yaml" <<'YAML'
   agent:
     environment:
       WADDLEBY_MCP_SERVERS: !reset null
-      WADDLEBY_PROVIDER: plan
-      WADDLEBY_PLAN_DIR: /var/lib/waddleby/plan
       WADDLEBY_PLAN_BACKGROUND: "true"
     volumes: !override
       - "${WADDLEBY_PLAN_DIR}:/var/lib/waddleby/plan"
       - "${WEEK_ROOT}/skills:/opt/waddleby/skills:ro"
 YAML
-    else
-    # Use the same named sign-in volume as the ordinary isolated eval.
-    WEEK_HOME=$(docker compose -f compose.yaml config --format json | python3 -c 'import json,sys;print(json.load(sys.stdin)["volumes"]["codex_home"]["name"])')
-    export WEEK_HOME
-    docker volume inspect "$WEEK_HOME" >/dev/null
-    cat >> "$tmp/week.yaml" <<'YAML'
-  agent:
-    environment:
-      WADDLEBY_MCP_SERVERS: !reset null
-    volumes: !override
-      - codex_home:/home/waddleby/.codex
-      - "${WEEK_ROOT}/skills:/opt/waddleby/skills:ro"
-volumes:
-  codex_home: !override {external: true, name: "${WEEK_HOME}"}
-YAML
-    fi
 fi
 # The runner can reach only the internal DB and bus networks.
 compose config --format json | python3 -c '
 import json,os,sys
 c=json.load(sys.stdin)
 if set(c["services"]["journey"]["networks"])!={"db","bus"} or not all(c["networks"][k]["internal"] for k in ("db","bus")):sys.exit("unsafe evaluation network")
-if os.environ["WEEK_MODE"]=="live" and ((os.environ.get("WADDLEBY_PROVIDER")!="plan" and not c["volumes"]["codex_home"].get("external")) or c["services"]["agent"]["environment"].get("WADDLEBY_MCP_SERVERS")):sys.exit("unsafe provider configuration")
+if os.environ["WEEK_MODE"]=="live" and c["services"]["agent"]["environment"].get("WADDLEBY_MCP_SERVERS"):sys.exit("unsafe provider configuration")
 '
 compose build journey migrate >&2
 compose up -d --wait --wait-timeout 90 postgres nats >&2

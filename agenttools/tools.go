@@ -1,4 +1,4 @@
-// Package agenttools defines the only proposals the Codex peer can return.
+// Package agenttools defines the only proposals the model can return.
 // It has no database, network, execution, or approval capability.
 package agenttools
 

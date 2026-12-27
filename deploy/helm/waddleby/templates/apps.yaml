@@ -72,7 +72,7 @@ spec:
           args:
             - |
               umask 077
-              for dir in {{ if $api }}access{{ else if $gateway }}mcp github notion linear google slack discord homeassistant t3code{{ else }}.codex plan{{ end }}; do
+              for dir in {{ if $api }}access{{ else if $gateway }}mcp github notion linear google slack discord homeassistant t3code{{ else }}plan{{ end }}; do
                 mkdir -p "/state/$dir"
                 chmod 0700 "/state/$dir"
               done
@@ -126,13 +126,12 @@ spec:
             {{- end }}
             {{- end }}
             {{- if $agent }}
-            - {name: WADDLEBY_PROVIDER, value: {{ $v.provider | quote }}}
             - {name: WADDLEBY_PLAN_DIR, value: /home/waddleby/plan}
             - {name: WADDLEBY_PLAN_BACKGROUND, value: {{ $v.planBackground | quote }}}
             {{- else if eq $role "worker" }}
             - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $v.usage.triageMonthlyTokens | int64 | quote }}}
             - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
-            - {name: WADDLEBY_ADAPTIVE_ROUTING, value: {{ eq $v.provider "plan" | quote }}}
+            - {name: WADDLEBY_ADAPTIVE_ROUTING, value: "true"}
             {{- else if eq $role "triage" }}
             - name: WADDLEBY_DECISIONS_API_KEY
               valueFrom:

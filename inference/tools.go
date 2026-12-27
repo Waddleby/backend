@@ -467,19 +467,14 @@ func (s *session) comparisonBasis(target string) ([]agenttools.Cost, int) {
 	return items, people
 }
 
-func (s *session) propose(f frame, steering bool) (resultErr error) {
+func (s *session) propose(f frame) (resultErr error) {
 	var params struct {
-		Thread    string         `json:"threadId"`
-		Turn      string         `json:"turnId"`
-		ID        string         `json:"callId"`
-		Namespace *string        `json:"namespace"`
-		Tool      string         `json:"tool"`
-		Args      jsontext.Value `json:"arguments"`
-		Format    string         `json:"supportedResultFormat"`
+		ID     string         `json:"callId"`
+		Tool   string         `json:"tool"`
+		Args   jsontext.Value `json:"arguments"`
+		Format string         `json:"supportedResultFormat"`
 	}
-	if !s.confirmed || s.done || s.answerID != "" || s.answer != "" || f.Result != nil || f.Error != nil ||
-		json.Unmarshal(f.Params, &params) != nil || params.Thread != s.threadID || params.Turn != s.turnID ||
-		params.Namespace == nil || *params.Namespace != "waddleby" || params.ID == "" || len(params.ID) > 256 || s.calls[params.ID] || len(s.calls) >= 24 {
+	if json.Unmarshal(f.Params, &params) != nil || params.ID == "" || len(params.ID) > 256 || s.calls[params.ID] || len(s.calls) >= 24 {
 		return s.decline(f)
 	}
 	if s.calls == nil {
@@ -505,9 +500,6 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 		s.step("tool", name, started, failed, input, output)
 	}()
 	s.progress(turn.Reading)
-	if !s.pendingSince.IsZero() && s.metrics.FirstEventMS == 0 {
-		s.metrics.FirstEventMS = max(int64(1), time.Since(s.pendingSince).Milliseconds())
-	}
 	if s.trace != nil {
 		s.trace.Calls = append(s.trace.Calls, params.Tool)
 		if !s.started.IsZero() {
@@ -518,11 +510,6 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 	// excess calls without throwing away the observations already gathered.
 	if len(s.calls) > 12 {
 		return s.toolResult(f, false, "Tool limit reached. Stop calling tools and answer from the available results. Explain any gaps.")
-	}
-	// Don't execute an action based on stale input or block the peer while
-	// waiting for it to acknowledge our update.
-	if steering {
-		return s.toolResult(f, false, "An update is pending. Reconsider the action after the latest input.")
 	}
 	if params.Tool == "memory_search" || params.Tool == "memory_read" {
 		return s.recallMemory(f, params.Tool, params.Args)
@@ -701,7 +688,7 @@ func (s *session) propose(f frame, steering bool) (resultErr error) {
 			return s.toolResult(f, false, "Check the briefs skill, local time and sections. Calendar is available only in Main Chat.")
 		}
 	case "record_answer":
-		if err != nil || steering || !slices.Contains(s.scope.PendingQuestions, workTarget{ID: p.Target}) {
+		if err != nil || !slices.Contains(s.scope.PendingQuestions, workTarget{ID: p.Target}) {
 			return s.toolResult(f, false, "Use one current, unambiguous answer only.")
 		}
 	case "manage_monitor":

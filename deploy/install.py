@@ -114,6 +114,7 @@ def status(services):
         address = capture(*COMPOSE, "port", "chat", "8080", hint="Check the HTTP port mapping.")
         print(f"Open http://{address}/ on the Docker host.")
     print("For first sign-in, read docker compose logs chat privately. The temporary password lasts 30 minutes.")
+    print("Then connect your ChatGPT plan in the browser. See deploy/plan.md for a remote host.")
 
 
 def main():
@@ -121,7 +122,6 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="validate the prepared configuration only")
     mode.add_argument("--status", action="store_true", help="validate configuration and check the running stack")
-    mode.add_argument("--skip-login", action="store_true", help="defer Codex login to the host operator")
     args = parser.parse_args()
     os.chdir(ROOT)
     version = capture(*COMPOSE, "version", "--short", hint="Install Docker Compose v2.24.4 or newer.")
@@ -149,12 +149,6 @@ def main():
         raise SystemExit("Existing project volumes. Check COMPOSE_PROJECT_NAME and use the recovery procedure.")
     subprocess.run([sys.executable, "deploy/prepare.py"], check=True)
     subprocess.run([*COMPOSE, "build" if source else "pull"], check=True)
-    agent = config["services"]["agent"]["environment"]
-    if not args.skip_login and agent.get("WADDLEBY_PROVIDER", "codex") == "codex":
-        subprocess.run([*COMPOSE, "up", "-d", "--no-build", "--wait", "nats", "agent"], check=True)
-        logged_in = subprocess.run([*COMPOSE, "exec", "-T", "agent", "codex", "login", "status"], capture_output=True)
-        if logged_in.returncode:
-            subprocess.run([*COMPOSE, "exec", "agent", "codex", "login", "--device-auth"], check=True)
     subprocess.run([*COMPOSE, "up", "-d", "--no-build", "--wait", "--wait-timeout", "180"], check=True)
     status(config["services"])
 
