@@ -17,7 +17,7 @@ func projectSignals(ctx context.Context, tx pgx.Tx, local time.Time, area string
 	var w Workspace
 	err := tx.QueryRow(ctx, `SELECT `+dateRows+`, (SELECT jsonb_agg(jsonb_build_object(
  'id',t.id,'title',t.name,'budget',t.cost_plan,'limits',t.project_limits) ORDER BY t.id)
- FROM topics t WHERE t.in_workspace AND t.codex_visible AND NOT t.is_chat AND t.state='active' AND ($1='' OR t.context_state='confirmed' AND t.context_area=$1) AND attention_allowed(topic_area(t.id),$2::text::timestamp,false)),
+ FROM topics t WHERE t.in_workspace AND NOT t.is_chat AND t.state='active' AND ($1='' OR t.context_state='confirmed' AND t.context_area=$1) AND attention_allowed(topic_area(t.id),$2::text::timestamp,false)),
  `+visibleScenarios+`,`+workspaceCommitments, area, wall(local)).Scan(&w.dates, &w.Topics, &w.Scenarios, &w.Commitments)
 	if err != nil {
 		return nil, err

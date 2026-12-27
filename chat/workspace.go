@@ -228,7 +228,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	var w Workspace
 	err := tx.QueryRow(ctx, `WITH visible AS (
         SELECT id,name,status_line,goal,managed_paused,managed_goal,next_step,blocker,pinned,work_rev,last_activity_at,cost_plan,context_state,context_area,context_role FROM topics
-        WHERE in_workspace AND codex_visible AND state='active' AND ($1 OR id=$2)
+        WHERE in_workspace AND state='active' AND ($1 OR id=$2)
         ORDER BY last_activity_at DESC,id LIMIT 16
     ), matches AS MATERIALIZED (
         SELECT DISTINCT topic_id,title FROM (
@@ -248,7 +248,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
         'context',`+promptContext+`,'pinned',pinned,'rev',work_rev,'budget',CASE WHEN id=$2 THEN cost_plan ELSE jsonb_build_object('rev',cost_plan->'rev') END) ORDER BY last_activity_at DESC,id) FROM visible),'[]'),
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'topicId',topic_id,'title',title,
         'status',status,'state',state,'rev',rev,'main',$1 AND t.topic_id=$2,'plan',`+planHint+`) ORDER BY coalesce(plan_at,updated_at) DESC,plan_position,id)
-        FROM (SELECT * FROM chat_tasks WHERE codex_visible AND state='open'
+        FROM (SELECT * FROM chat_tasks WHERE state='open'
         AND (topic_id=$2 OR topic_id IN (SELECT id FROM visible)) ORDER BY coalesce(plan_at,updated_at) DESC,plan_position,id LIMIT 16) t),'[]')`,
 		j.main, j.topic, matchText, j.seq).Scan(&w.Topics, &w.Tasks)
 	if err != nil {
@@ -359,7 +359,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		if err := tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('endedAt',ended,'summary',summary) ORDER BY ended DESC) FROM (
  SELECT m.created_at ended,c.summary FROM voice_calls c JOIN messages m ON m.id=c.message_id
  JOIN chat_entries e ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
- WHERE m.topic_id=$1 AND m.erased_at IS NULL AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ WHERE m.topic_id=$1 AND m.erased_at IS NULL AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND e.seq<$2 AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
  ORDER BY e.seq DESC LIMIT 3) recent`, j.topic, j.seq).Scan(&view.RecentCalls); err != nil {
 			return "", err
@@ -485,7 +485,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		return "", err
 	}
 	if j.interactive && j.task == "" && j.callback == "" && !currentOnly(j.owner) && j.file == nil && j.setupRole == "" {
-		if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT w.topic::text FROM workflows w JOIN topics t ON t.id=w.topic WHERE w.state='active' AND t.in_workspace AND t.codex_visible AND t.state='active' AND ($1 OR w.topic=$2) ORDER BY w.topic)`, j.main, j.topic).Scan(&view.ActiveWorkflows); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT w.topic::text FROM workflows w JOIN topics t ON t.id=w.topic WHERE w.state='active' AND t.in_workspace AND t.state='active' AND ($1 OR w.topic=$2) ORDER BY w.topic)`, j.main, j.topic).Scan(&view.ActiveWorkflows); err != nil {
 			return "", err
 		}
 		if !j.main {

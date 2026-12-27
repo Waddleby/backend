@@ -182,7 +182,7 @@ func checkRoutines(f workspaceFixture) {
 	}
 	snapshot("1")
 	before := len(f.history(f.chat))
-	s.Process(ctx, run, "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, run, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if r.Tools || r.Interactive || !r.Connector {
 			t.Fatal("routine action tools")
 		}

@@ -475,7 +475,7 @@ const agendaTasks = `SELECT task.id,task.topic_id,
  LEFT JOIN plan_readiness p ON p.task_id=task.id
  CROSS JOIN period
  CROSS JOIN LATERAL (SELECT p.deadline>=period.starts AND p.deadline<period.ends AND task.state='open' AS due) d
- WHERE task.state IN ('open','failed') AND task.codex_visible AND (topic.is_chat OR topic.codex_visible)
+ WHERE task.state IN ('open','failed') AND (topic.is_chat OR topic.in_workspace)
  AND (p.task_id IS NULL OR due OR p.deadline<=period.starts OR (p.ready AND p.mode='manual')
  OR p.schedule_id IS NOT NULL AND NOT EXISTS(
    SELECT FROM chat_schedules s WHERE s.id=p.schedule_id AND (s.due_at IS NOT NULL
@@ -494,7 +494,7 @@ func agendaFor(ctx context.Context, tx pgx.Tx, now, observed time.Time, topic, a
  AND NOT EXISTS(SELECT FROM brief_items WHERE source_id=r.id)
  UNION ALL `+ownerDeadlines+`
  UNION ALL `+agendaTasks+`
- UNION ALL SELECT id,topic_id,'progress',updated_at,title FROM chat_tasks WHERE state='done' AND codex_visible AND updated_at>=$3
+ UNION ALL SELECT id,topic_id,'progress',updated_at,title FROM chat_tasks WHERE state='done' AND updated_at>=$3
  UNION ALL SELECT id,topic_id,'upcoming',due_at,detail FROM chat_schedules WHERE due_at>$1 AND due_at<$2 AND NOT cancelled AND kind NOT IN ('research','monitor') AND NOT document_update AND NOT project_review
  ), ranked AS (
  SELECT c.id,c.topic_id,c.kind,c.stamp,CASE WHEN o.preference='first' THEN 'First · '||k.title ELSE c.label END AS label,t.is_chat,t.name,
@@ -511,7 +511,7 @@ func agendaFor(ctx context.Context, tx pgx.Tx, now, observed time.Time, topic, a
    AND sn.kind=CASE c.kind WHEN 'obligation' THEN 'commitment' WHEN 'deadline' THEN 'task' ELSE c.kind END)
  AND ($6 OR c.kind<>'progress' OR NOT EXISTS(SELECT FROM brief_sources b JOIN messages m ON m.id=b.message_id
   WHERE b.source_id=c.id AND b.kind='progress' AND m.created_at>=c.stamp AND NOT EXISTS(SELECT FROM chat_briefs cb WHERE cb.message_id=b.message_id AND cb.period='custom')))
- AND t.state='active' AND (t.is_chat OR (t.in_workspace AND t.codex_visible))
+ AND t.state='active' AND (t.is_chat OR t.in_workspace)
  )
  SELECT id::text,topic_id::text,kind,stamp,CASE WHEN is_chat THEN label ELSE name||' · '||label END,prepare_rev,prepare_title
  FROM ranked WHERE pos<=CASE kind WHEN 'decision' THEN 5 WHEN 'upcoming' THEN 5 ELSE 3 END ORDER BY CASE WHEN kind IN ('upcoming','deadline','obligation') THEN stamp END,kind,pos`, now, tomorrow, observed.AddDate(0, 0, -1), now.Format(time.DateOnly), topic, named, observed, area, wall(observed))

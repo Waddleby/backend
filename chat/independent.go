@@ -31,7 +31,7 @@ const investigationProgress = `(SELECT jsonb_agg(jsonb_build_object(
  'state',CASE WHEN p.state='ready' THEN 'collecting' ELSE e.state END,
  'rev',p.revision,'running',parts.running,'summary',(SELECT jsonb_build_object('id',m.id,'seq',se.seq) FROM messages m JOIN chat_entries se ON se.message_id=m.id WHERE m.reply_to=coalesce(e.steered_into,e.message_id) AND m.erased_at IS NULL AND m.author='assistant' AND m.topic_id=p.topic_id LIMIT 1),
  'total',parts.total,'finished',parts.finished,'missing',parts.missing))
- FROM agent_jobs p JOIN topics t ON t.id=p.topic_id AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ FROM agent_jobs p JOIN topics t ON t.id=p.topic_id AND t.state='active' AND (t.is_chat OR t.in_workspace)
  JOIN messages src ON src.id=p.origin_id AND src.erased_at IS NULL
  LEFT JOIN agent_callbacks a ON a.job_id=p.id AND a.revision=p.revision
  LEFT JOIN chat_entries e ON e.message_id=a.message_id
@@ -103,7 +103,7 @@ func (s *Store) ReviewParts(ctx context.Context, message string) (Page, error) {
  ORDER BY c.review_part)
  FROM agent_jobs p JOIN agent_jobs c ON c.parent_id=p.id JOIN topics t ON t.id=p.topic_id JOIN messages src ON src.id=p.origin_id
  WHERE p.review_part=0 AND p.origin_id=$1 AND src.erased_at IS NULL AND c.review_part>0 AND c.topic_id=p.topic_id
- AND p.state IN ('ready','done') AND p.expires_at>now() AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)`, message).Scan(&page.ChatID, &page.ReviewParts)
+ AND p.state IN ('ready','done') AND p.expires_at>now() AND t.state='active' AND (t.is_chat OR t.in_workspace)`, message).Scan(&page.ChatID, &page.ReviewParts)
 	if err == nil && len(page.ReviewParts) == 0 {
 		return Page{}, ErrWorkChanged
 	}
@@ -117,7 +117,7 @@ func (c WorkChange) changeReviewPart(ctx context.Context, tx pgx.Tx) error {
 	var parent string
 	err := tx.QueryRow(ctx, `SELECT p.id::text FROM agent_jobs c JOIN agent_jobs p ON c.parent_id=p.id JOIN topics t ON t.id=p.topic_id
  WHERE c.id=$1 AND c.revision=$2 AND c.review_part>0 AND p.review_part=0 AND p.state='ready' AND p.expires_at>now()
- AND c.state NOT IN ('failed','cancelled') AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)`, c.Target, c.Rev).Scan(&parent)
+ AND c.state NOT IN ('failed','cancelled') AND t.state='active' AND (t.is_chat OR t.in_workspace)`, c.Target, c.Rev).Scan(&parent)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
@@ -162,7 +162,7 @@ func (c WorkChange) controlReviews(ctx context.Context, tx pgx.Tx) error {
     JOIN topics t ON t.id=p.topic_id JOIN messages src ON src.id=p.origin_id
     WHERE c.id=$1 AND c.revision=$2 AND c.review_part>0 AND p.review_part=0 AND c.state='failed'
       AND c.expires_at>now() AND p.expires_at>now() AND src.erased_at IS NULL AND c.objective<>''
-      AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+      AND t.state='active' AND (t.is_chat OR t.in_workspace)
       AND (p.state='ready' OR p.state='done' AND EXISTS(SELECT FROM agent_callbacks a JOIN chat_entries e ON e.message_id=a.message_id
           WHERE a.job_id=p.id AND a.revision=p.revision AND e.state IN ('failed','completed')))
   ), retried AS (
@@ -180,7 +180,7 @@ func (c WorkChange) controlReviews(ctx context.Context, tx pgx.Tx) error {
 	var id string
 	err := tx.QueryRow(ctx, `SELECT p.id::text FROM agent_jobs p JOIN topics t ON t.id=p.topic_id JOIN messages src ON src.id=p.origin_id
  WHERE p.origin_id=$1 AND p.revision=$2 AND p.review_part=0 AND p.state='ready' AND p.expires_at>now()
- AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible) AND src.erased_at IS NULL`, c.Target, c.Rev).Scan(&id)
+ AND t.state='active' AND (t.is_chat OR t.in_workspace) AND src.erased_at IS NULL`, c.Target, c.Rev).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}

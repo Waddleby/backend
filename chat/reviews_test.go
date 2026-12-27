@@ -103,7 +103,7 @@ func checkReviews(f workspaceFixture) {
 	if run.reviewID != before.Schedule || run.topic != v.ID {
 		t.Fatal("wrong review job", run.reviewID, run.topic)
 	}
-	s.Process(ctx, run, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, run, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if !r.Review || r.Interactive || r.Tools || r.Lookup != nil || r.Recall != nil || r.Research || len(r.History) != 1 || strings.Contains(r.History[0].Body, "DO_NOT_FORWARD") || !strings.Contains(r.History[0].Body, "CHF 270") {
 			t.Fatal("wrong scope")
 		}
@@ -293,7 +293,7 @@ func checkDependencyReview(f workspaceFixture) {
 		if run.reviewID == "" || run.topic != a {
 			t.Fatal("wrong lease", run.topic)
 		}
-		s.Process(ctx, run, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, run, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			var input struct {
 				Items []ReviewItem `json:"items"`
 			}

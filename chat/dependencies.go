@@ -259,11 +259,11 @@ func projectImpact(ctx context.Context, tx pgx.Tx, id string, shift int) (string
 	rows, err := tx.Query(ctx, `WITH downstream AS (
  SELECT t.topic_id,count(DISTINCT t.id) AS waiting FROM task_plans p JOIN chat_tasks t ON p.task_id=t.id
  JOIN plan_items i ON i.id=ANY(p.requires) AND i.topic_id=$1 AND i.state<>'done'
- WHERE t.codex_visible AND t.state='open' GROUP BY t.topic_id
+ WHERE t.state='open' GROUP BY t.topic_id
  )
  SELECT t.name,coalesce(t.project_limits->>'start',''),coalesce(t.project_limits->>'end',''),coalesce(d.waiting,0)
  FROM topics t LEFT JOIN downstream d ON t.id=d.topic_id
- WHERE t.id<>$1 AND t.state='active' AND t.in_workspace AND t.codex_visible AND NOT t.is_chat
+ WHERE t.id<>$1 AND t.state='active' AND t.in_workspace AND NOT t.is_chat
  AND (d.waiting>0 OR (t.project_limits->>'end'>=$2 AND t.project_limits->>'start'<=$3))
  ORDER BY d.waiting DESC NULLS LAST,t.project_limits->>'start',t.id LIMIT 9`, id, l.Start, end.AddDate(0, 0, max(0, shift)+7).Format(time.DateOnly))
 	if err != nil {

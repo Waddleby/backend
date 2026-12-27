@@ -15,7 +15,7 @@ Waddleby runs six logical roles on the existing worker and agent processes. No e
 
 The agent reads the account’s `model/list` before `thread/start`. It requests supported effort and service tiers only. Direct Pip and Robin turns prefer `priority` when available. Background work uses standard service. If Wren flags contradictory evidence, Go isolates that investigation from routine events. Kite can request High when at least two additional observations are available in scope. A missing preferred model falls back to the advertised default. If the catalog names no default, the provider chooses. An explicit operator model ID is honored even for a private alias. An incompatible override can fail a turn. There is no speculative retry at another price.
 
-Set `WADDLEBY_FAST_MODEL` for Pip, Robin, Wren and Owl. Set `WADDLEBY_DEEP_MODEL` for Kite and Lark. Both are optional. Rebuild the worker, agent, API and enabled connectors together during the [081 upgrade](README.md#upgrading-to-081). The selector is in [inference/roles.go](../inference/roles.go). A role name grants no permissions.
+To choose a model for a role, see [Configuration](#configuration). Rebuild the worker, agent, API and enabled connectors together during the [081 upgrade](README.md#upgrading-to-081). The selector is in [inference/roles.go](../inference/roles.go). A role name grants no permissions.
 
 ## Turn startup
 
@@ -45,7 +45,7 @@ Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KIT
 
 | Setting | Values |
 | --- | --- |
-| MODEL | An account model ID, `default` for the provider default, or `auto` for the existing group override or recommended model |
+| MODEL | An account model ID, `default` for the provider default, or `auto` for the recommended model |
 | EFFORT | `auto`, `default`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
 | SPEED | `auto`, `standard`, `priority` or `ultrafast` |
 

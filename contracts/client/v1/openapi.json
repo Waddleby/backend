@@ -438,7 +438,7 @@
       "get": {
         "operationId": "chatHistory",
         "summary": "Read messages in sequence order. Omit scope for Main Chat.",
-        "description": "Omit cursors for the latest page. Supply at most one of before and after. Use scope only with workspace=1.",
+        "description": "Omit cursors for the latest page. Supply at most one of before and after. The workspace parameter has no effect.",
         "x-websocket-method": "chat.history",
         "parameters": [
           {
@@ -983,8 +983,7 @@
       "get": {
         "operationId": "chatSocket",
         "summary": "Upgrade to a multiplexed command and event channel.",
-        "description": "Text frames. Opt in to replaceable previews with the stream header. See websocket.schema.json.",
-        "parameters": [{"name": "X-Waddleby-Stream", "in": "header", "required": false, "schema": {"const": "1"}}],
+        "description": "Text frames, including replaceable previews. See websocket.schema.json.",
         "responses": {
           "101": {"description": "WebSocket upgrade. Use the documented text frame protocol."},
           "400": {"$ref": "#/components/responses/Error"},

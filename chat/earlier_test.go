@@ -139,7 +139,7 @@ func TestEarlierDatabase(t *testing.T) {
 	if err := db.QueryRow(ctx, "SELECT count(*) FROM conversation_summaries WHERE topic_id=$1", topic).Scan(&left); err != nil || left != 0 {
 		t.Fatal("summary survived a forgotten note", left, err)
 	}
-	s.Process(ctx, f.send(topic, "And now?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send(topic, "And now?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if strings.Contains(fmt.Sprint(r.History), "The train is the plan") {
 			t.Error("forgotten summary in a prompt")
 		}

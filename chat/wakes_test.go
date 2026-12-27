@@ -101,7 +101,7 @@ func checkWakeBatch(t *testing.T, f workspaceFixture, client connector.Client) {
 	if len(j.events) != 5 {
 		t.Fatalf("batch has %d", len(j.events))
 	}
-	s.Process(ctx, j, "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		var results []decision
 		for _, item := range j.events {
 			if !strings.Contains(r.History[len(r.History)-1].Body, item.ID) {

@@ -43,7 +43,7 @@ func (s *Store) ClearReviews(ctx context.Context) error {
  JOIN chat_entries e ON e.message_id=wt.origin JOIN messages m ON m.id=wt.origin AND m.topic_id=w.topic
  JOIN topics t ON t.id=w.topic LEFT JOIN gateway_receipts r ON r.id=wt.review
  WHERE w.state='active' AND NOT w.held AND wt.review IS NOT NULL AND wt.outcome IS NULL
- AND t.state='active' AND t.in_workspace AND t.codex_visible AND NOT e.private_input AND m.erased_at IS NULL
+ AND t.state='active' AND t.in_workspace AND NOT e.private_input AND m.erased_at IS NULL
  AND e.state IN ('completed','failed') AND (r.id IS NULL OR r.expires<=now())
  FOR UPDATE OF w,wt`)
 		if err != nil {

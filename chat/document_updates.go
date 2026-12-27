@@ -124,7 +124,7 @@ func (c WorkChange) trackDocument(ctx context.Context, tx pgx.Tx) error {
 	var following, report, fits bool
 	err := tx.QueryRow(ctx, `SELECT d.topic_id::text,d.message_id::text,d.following,EXISTS(SELECT FROM research_editions WHERE document_id=d.id),d.json_bytes<=20480
  FROM chat_documents d JOIN topics t ON t.id=d.topic_id
- WHERE t.in_workspace AND t.state='active' AND t.codex_visible AND d.id=$1 AND d.rev=$2`, c.Target, c.Rev).Scan(&topic, &message, &following, &report, &fits)
+ WHERE t.in_workspace AND t.state='active' AND d.id=$1 AND d.rev=$2`, c.Target, c.Rev).Scan(&topic, &message, &following, &report, &fits)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
@@ -167,7 +167,7 @@ func (s *Store) advanceDocuments(ctx context.Context, now time.Time) error {
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		var topic string
 		err := tx.QueryRow(ctx, `SELECT d.topic_id::text FROM document_updates q JOIN chat_documents d ON d.id=q.document_id AND q.revision=d.rev
-      JOIN topics t ON t.id=d.topic_id AND t.in_workspace AND t.state='active' AND t.codex_visible
+      JOIN topics t ON t.id=d.topic_id AND t.in_workspace AND t.state='active'
       WHERE q.schedule_id IS NULL AND d.following AND q.queued_at<$1
       AND (SELECT NOT paused AND initiative<>'Quiet' FROM chat_automation)
       AND NOT EXISTS(SELECT FROM chat_entries WHERE conversation=d.topic_id AND state IN ('queued','running'))

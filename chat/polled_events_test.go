@@ -96,7 +96,7 @@ func TestPolledEventsDatabase(t *testing.T) {
 	}
 	decide := func(j *Job, d decision) {
 		t.Helper()
-		s.Process(ctx, j, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, j.id, d), nil
 		}, nil)
 	}
@@ -159,7 +159,7 @@ func TestPolledEventsDatabase(t *testing.T) {
 		}
 		shown := func() []Message {
 			t.Helper()
-			page, err := s.History(ctx, Window{Workspace: true, Limit: 50, Cursor: 1 << 60})
+			page, err := s.History(ctx, Window{Limit: 50, Cursor: 1 << 60})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -301,7 +301,7 @@ func TestPolledEventsDatabase(t *testing.T) {
 		if body := j.history[len(j.history)-1].Body; !strings.Contains(body, rail) || !strings.Contains(body, google) {
 			t.Fatal("connected sources are not offered", body)
 		}
-		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			page, err := r.Lookup(turn.SnapshotQuery{Source: rail, Query: "Zurich"})
 			if err != nil || len(page.Entities) != 1 || page.Entities[0].Citation == "" {
 				t.Fatal("journey lookup", page, err)
@@ -467,7 +467,7 @@ func TestPolledMeetingsDatabase(t *testing.T) {
 	}
 	joins := func() int {
 		t.Helper()
-		p, err := s.History(ctx, Window{Forward: true, Limit: 10, Workspace: true})
+		p, err := s.History(ctx, Window{Forward: true, Limit: 10})
 		if err != nil || p.Workspace == nil {
 			t.Fatal(err)
 		}

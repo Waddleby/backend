@@ -40,7 +40,7 @@ type ProgramView struct {
 const programRows = `(SELECT jsonb_agg(jsonb_build_object('id',d.id,'topicId',d.topic_id,'title',d.title,'rev',d.rev,
  'program',jsonb_strip_nulls(jsonb_build_object('access','[]'::jsonb,'status',p.status,'cadence',p.cadence,'next',date_trunc('second',p.due_at))))
  ORDER BY p.updated_at DESC) FROM program_runs p JOIN chat_documents d ON d.id=p.document_id AND d.rev=p.edition
- JOIN topics t ON t.id=d.topic_id WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ JOIN topics t ON t.id=d.topic_id WHERE t.state='active' AND (t.is_chat OR t.in_workspace)
  AND (p.due_at IS NOT NULL OR p.status='failed'))`
 
 type programJob struct {
@@ -165,7 +165,7 @@ func (c WorkChange) queueProgram(ctx context.Context, tx pgx.Tx) error {
 	var allowed bool
 	err := tx.QueryRow(ctx, `SELECT d.content_key,d.title,coalesce(p.id::text,''),coalesce(p.grant_hash,''),coalesce(p.result_key,''),coalesce(p.status,''),coalesce(p.cadence,''),NOT a.paused AND a.initiative<>'Quiet'
  FROM chat_documents d JOIN topics t ON t.id=d.topic_id CROSS JOIN chat_automation a LEFT JOIN program_runs p ON p.document_id=d.id
- WHERE d.id=$1 AND d.rev=$2 AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)`, c.Target, c.Rev).Scan(&key, &title, &id, &grant, &result, &state, &cadence, &allowed)
+ WHERE d.id=$1 AND d.rev=$2 AND t.state='active' AND (t.is_chat OR t.in_workspace)`, c.Target, c.Rev).Scan(&key, &title, &id, &grant, &result, &state, &cadence, &allowed)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && id != c.RunID {
 		return ErrWorkChanged
 	}
@@ -257,7 +257,7 @@ func (s *Store) RunPrograms(ctx context.Context) {
 
 const dueProgram = ` FROM program_runs p JOIN chat_documents d ON d.id=p.document_id AND d.rev=p.edition
  JOIN topics t ON t.id=d.topic_id CROSS JOIN chat_automation a
- WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ WHERE t.state='active' AND (t.is_chat OR t.in_workspace)
  AND NOT a.paused AND a.initiative<>'Quiet' AND p.due_at<=now() AND
  (p.status IN ('queued','ready') OR p.status='running' AND p.started_at<now()-interval '90 seconds')`
 
@@ -338,7 +338,7 @@ func (s *Store) runProgram(ctx context.Context) error {
 
 func (s *Store) programActive(ctx context.Context, j *programJob) bool {
 	var ok bool
-	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM program_runs p JOIN chat_documents d ON d.id=p.document_id AND d.rev=p.edition JOIN topics t ON t.id=d.topic_id CROSS JOIN chat_automation a WHERE p.id=$1 AND p.lease=$2 AND NOT a.paused AND a.initiative<>'Quiet' AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible))`, j.id, j.lease).Scan(&ok)
+	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM program_runs p JOIN chat_documents d ON d.id=p.document_id AND d.rev=p.edition JOIN topics t ON t.id=d.topic_id CROSS JOIN chat_automation a WHERE p.id=$1 AND p.lease=$2 AND NOT a.paused AND a.initiative<>'Quiet' AND t.state='active' AND (t.is_chat OR t.in_workspace))`, j.id, j.lease).Scan(&ok)
 	return err == nil && ok
 }
 
@@ -394,7 +394,7 @@ func (s *Store) executeProgram(ctx context.Context, j *programJob) ([]byte, stri
 		}
 	}
 	if p.Tasks {
-		if err = s.db.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('title',title,'state',state) ORDER BY updated_at DESC),'[]') FROM (SELECT title,state,updated_at FROM chat_tasks WHERE topic_id=$1 AND codex_visible AND state<>'cancelled' ORDER BY updated_at DESC LIMIT 60) recent`, j.topic).Scan(&env.Tasks); err != nil {
+		if err = s.db.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('title',title,'state',state) ORDER BY updated_at DESC),'[]') FROM (SELECT title,state,updated_at FROM chat_tasks WHERE topic_id=$1 AND state<>'cancelled' ORDER BY updated_at DESC LIMIT 60) recent`, j.topic).Scan(&env.Tasks); err != nil {
 			return nil, "Task list unavailable."
 		}
 	}
@@ -466,7 +466,7 @@ func (s *Store) publishProgram(ctx context.Context, j *programJob, output []byte
  history=jsonb_build_array(jsonb_build_object('at',date_trunc('second',now()),'status',CASE WHEN $3='' THEN 'ready' ELSE 'failed' END,'ms',greatest(0,(extract(epoch FROM clock_timestamp()-p.started_at)*1000)::bigint))) || (p.history - 11),
  due_at=CASE WHEN $3='' OR $5 OR $6 AND failures<2 THEN CASE cadence WHEN 'quarter_hour' THEN now()+interval '15 minutes' WHEN 'hourly' THEN now()+interval '1 hour' WHEN 'daily' THEN now()+interval '1 day' END END
  FROM chat_documents d JOIN topics t ON t.id=d.topic_id CROSS JOIN chat_automation a
- WHERE p.id=$1 AND p.lease=$2 AND p.document_id=d.id AND p.edition=d.rev AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible) AND NOT a.paused AND a.initiative<>'Quiet' RETURNING p.status='failed' AND p.cadence<>'once',p.alert_sent`, j.id, j.lease, reason, key, j.action != "", j.transient, j.alert).Scan(&stopped, &delivered)
+ WHERE p.id=$1 AND p.lease=$2 AND p.document_id=d.id AND p.edition=d.rev AND t.state='active' AND (t.is_chat OR t.in_workspace) AND NOT a.paused AND a.initiative<>'Quiet' RETURNING p.status='failed' AND p.cadence<>'once',p.alert_sent`, j.id, j.lease, reason, key, j.action != "", j.transient, j.alert).Scan(&stopped, &delivered)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}

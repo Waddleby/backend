@@ -26,7 +26,7 @@ func bindDecision(ctx context.Context, tx pgx.Tx, topic, subject, task string, r
 		return ErrWorkInvalid
 	}
 	tag, err := tx.Exec(ctx, `UPDATE chat_tasks SET decision_id=$1,decision_rev=rev
-    WHERE id=$2 AND topic_id=$3 AND state='open' AND rev=$4 AND codex_visible`, subject, task, topic, rev)
+    WHERE id=$2 AND topic_id=$3 AND state='open' AND rev=$4`, subject, task, topic, rev)
 	if err == nil && tag.RowsAffected() != 1 {
 		return ErrWorkChanged
 	}
@@ -47,7 +47,7 @@ func (h *choiceHistory) adjustWork(ctx context.Context, tx pgx.Tx, topic string,
 	}
 	rows, err := tx.Query(ctx, `SELECT t.id::text,t.rev,t.status,t.title,coalesce(p.review,false),coalesce(p.mode,''),coalesce(p.detail,''),coalesce(r.ready,true),coalesce(t.decision_id=nullif($2,'')::uuid AND t.rev=t.decision_rev,false)
  FROM chat_tasks t LEFT JOIN task_plans p ON t.id=p.task_id LEFT JOIN plan_readiness r ON t.id=r.task_id
- WHERE t.topic_id=$1 AND t.codex_visible AND t.state='open'`, topic, subject)
+ WHERE t.topic_id=$1 AND t.state='open'`, topic, subject)
 	if err != nil {
 		return err
 	}

@@ -113,7 +113,7 @@ func (s *Store) SaveCall(ctx context.Context, c CallRecord) error {
 		}
 		if len(c.Turns) > 0 {
 			_, err = tx.Exec(ctx, `INSERT INTO agent_jobs(job_key,topic_id,kind,version,objective,origin_id)
-   SELECT $1,id,'reflection','call-summary','Summarize this completed voice call.',$2 FROM topics WHERE id=$3 AND state='active' AND (is_chat OR codex_visible)`, "call:"+c.ID, c.ID, topic)
+   SELECT $1,id,'reflection','call-summary','Summarize this completed voice call.',$2 FROM topics WHERE id=$3 AND state='active' AND (is_chat OR in_workspace)`, "call:"+c.ID, c.ID, topic)
 		}
 		return true, err
 	})

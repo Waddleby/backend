@@ -99,7 +99,7 @@ func cancelChecks(ctx context.Context, tx pgx.Tx, topic, id string) error {
 }
 
 const pendingPrices = ` FROM project_scenarios a JOIN topics t ON t.id=a.topic_id
- WHERE t.state='active' AND t.codex_visible AND t.in_workspace AND a.plan ? 'missing'
+ WHERE t.state='active' AND t.in_workspace AND a.plan ? 'missing'
  AND a.budget_rev=(t.cost_plan->>'rev')::bigint AND a.limits_rev=t.limits_rev
  AND NOT EXISTS(SELECT FROM scenario_checks q WHERE q.scenario_id=a.id AND q.scenario_rev=a.rev)
  AND NOT EXISTS(SELECT FROM chat_schedules s WHERE s.topic_id=t.id AND s.kind='research'

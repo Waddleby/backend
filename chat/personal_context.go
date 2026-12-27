@@ -46,7 +46,7 @@ func setTopicContext(ctx context.Context, tx pgx.Tx, id string, rev int64, area,
 		}
 	}
 	tag, err := tx.Exec(ctx, `UPDATE topics SET context_state=$3,context_area=$4,context_role=$5,work_rev=work_rev+1
- WHERE id=$1 AND work_rev=$2 AND state='active' AND NOT is_chat AND in_workspace AND codex_visible
+ WHERE id=$1 AND work_rev=$2 AND state='active' AND NOT is_chat AND in_workspace
  AND ($3<>'suggested' OR context_state='')`, id, rev, state, area, role)
 	if err == nil && tag.RowsAffected() != 1 {
 		return ErrWorkChanged

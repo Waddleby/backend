@@ -62,7 +62,7 @@ func checkPriceQuestions(f workspaceFixture) {
 	if run.priceCheck == nil || !run.research {
 		t.Fatal("not targeted")
 	}
-	s.Process(ctx, run, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, run, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if !r.Monitor || !r.Research || r.Tools || r.Interactive || len(r.History) != 1 {
 			t.Fatal("read-only price scope")
 		}

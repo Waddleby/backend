@@ -71,7 +71,7 @@ func checkHistoryTools(f workspaceFixture) {
 	var ref string
 	ask := func(topic string, fn func(turn.Request)) {
 		j := f.send(topic, "Why did we change?")
-		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if !r.Context || r.Lookup == nil {
 				t.Fatal("owner did not receive scoped search")
 			}
@@ -168,7 +168,7 @@ func checkHistoryTools(f workspaceFixture) {
 			t.Fatal("reference crossed attempts", err)
 		}
 	})
-	s.Process(ctx, f.send("", "What changed for Lantern festival?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", "What changed for Lantern festival?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		hits := search(r, "project/history", "Lantern festival")
 		if len(hits) != 1 || !strings.Contains(hits[0].Excerpt, "Journey (current)") || strings.Contains(hits[0].Excerpt, "Kobe") {
 			t.Fatal("expected edition labels only", hits)
@@ -198,7 +198,7 @@ func checkHistoryTools(f workspaceFixture) {
 			t.Fatal("withdrawn context exposed")
 		}
 	})
-	s.Process(ctx, f.send(trip, "/private What did I say?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send(trip, "/private What did I say?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if r.Context || r.Lookup != nil || r.Tools {
 			t.Error("private request received tools")
 		}
@@ -217,7 +217,7 @@ func checkConsultation(f workspaceFixture) {
 	f.do(WorkChange{Action: "save_cost", Target: trip, Rev: 2, Expense: &CostEdit{Cost: &agenttools.Cost{Title: "Private hotel", Amount: "4680", Stage: "estimated", Quantity: 1, Currency: "CHF", Scope: "person"}}}, nil)
 	ask := func(stale bool) {
 		j := f.send("", "How much for Japan trip? The expo is separate.")
-		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			search := func(name string) (turn.SnapshotPage, error) {
 				return r.Lookup(turn.SnapshotQuery{Source: "context/project/budget", Query: name})
 			}
@@ -266,7 +266,7 @@ func checkConsultation(f workspaceFixture) {
 	third := newID()
 	f.do(WorkChange{CommandID: third, Action: "create_topic", Title: "Studio install"}, nil)
 	f.do(WorkChange{Action: "set_constraints", Target: third, Rev: f.project(third).Rev, Limits: &ProjectLimits{Start: "2031-05-04", End: "2031-05-05"}}, nil)
-	s.Process(ctx, f.send("", "Compare dates for Japan trip, Japan expo and Studio install"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", "Compare dates for Japan trip, Japan expo and Studio install"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		page, e := r.Lookup(turn.SnapshotQuery{Source: "context/project/dates", Query: "Japan trip", CompareWith: "Japan expo"})
 		if e != nil || len(page.Hits) != 2 || page.Hits[1].Title != "Japan expo" {
 			t.Fatal("comparison", page, e)
@@ -286,7 +286,7 @@ func checkConsultation(f workspaceFixture) {
 	if e != nil || len(last.TopicLinks) != 3 || len(sources.Evidence.Items) != 3 {
 		t.Fatal("comparison receipts", e)
 	}
-	s.Process(ctx, f.send("", "Extend Japan trip by 19 days? Don't change it."), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", "Extend Japan trip by 19 days? Don't change it."), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		page, err := r.Lookup(turn.SnapshotQuery{Source: "context/project/impact", Query: "Japan trip", ShiftEndDays: 19})
 		if err != nil || len(page.Hits) != 1 || !strings.Contains(page.Hits[0].Excerpt, "16 full days between → overlap 2031-05-04 – 2031-05-05") || strings.Contains(page.Hits[0].Excerpt, "secret") {
 			t.Fatal("missing simulated overlap", page, err)
@@ -301,7 +301,7 @@ func checkConsultation(f workspaceFixture) {
 	if evidence, err := s.Sources(ctx, sim[len(sim)-1].ID); err != nil || evidence.Evidence.Unavailable != 1 {
 		t.Fatal("stale simulation was still current", err)
 	}
-	s.Process(ctx, f.send(second, "Check Japan trip"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send(second, "Check Japan trip"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		_, err := r.Lookup(turn.SnapshotQuery{Source: "context/project/dates", Query: "Japan trip"})
 		if !errors.Is(err, ErrWorkInvalid) {
 			t.Error("sibling topic access", err)
@@ -341,7 +341,7 @@ func checkCallHistory(f workspaceFixture) {
 		return turn.Answer{Final: `{"summary":"Discussed Kestrel finances."}`}
 	})
 	fixture.assertJob(job.id, "done")
-	page, err := s.History(ctx, Window{Cursor: rows[0].Seq, Limit: 20, Forward: true, Workspace: true})
+	page, err := s.History(ctx, Window{Cursor: rows[0].Seq, Limit: 20, Forward: true})
 	if err != nil || len(page.ReplyChanges) != 1 || page.ReplyChanges[0].Call == nil || !page.ReplyChanges[0].Call.Summarized {
 		t.Fatal("missing recap delta", err)
 	}
@@ -362,7 +362,7 @@ func checkCallHistory(f workspaceFixture) {
 		if has != tc.visible {
 			t.Fatal("wrong recap scope", tc.prompt)
 		}
-		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if r.Context {
 				page, err := r.Lookup(turn.SnapshotQuery{Source: "context/calls", Query: "folder"})
 				if err != nil || (len(page.Hits) == 1) != tc.visible {

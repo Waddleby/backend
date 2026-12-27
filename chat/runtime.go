@@ -15,9 +15,6 @@ import (
 // A live delegation reserves background capacity, but remains an owner
 // request for context, steering, privacy and approval enforcement.
 func (j *Job) Interactive() bool { return j.interactive && !j.voiceRequest }
-func (j *Job) UseFastModel() bool {
-	return !j.voiceRequest && j.role().FastModel()
-}
 
 var errNewInput = errors.New("input arrived during completion")
 
@@ -288,7 +285,7 @@ func (s *Store) snapshots(ctx context.Context, j *Job, r *turn.Request) turnCapa
 
 // Process joins the monitor before committing. Only a known refusal or a
 // confirmed result superseded by new input can safely be run again.
-func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runner, publishPreview func(string, string)) {
+func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPreview func(string, string)) {
 	if j.workflow != nil && !j.workflow.Active {
 		s.recordSettlement("failed", s.finish(ctx, j, ""))
 		return
@@ -301,20 +298,20 @@ func (s *Store) Process(ctx context.Context, j *Job, model string, run turn.Runn
 		go s.keepLease(renew, j)
 	}
 	if j.private != nil {
-		s.processPrivate(ctx, j, model, run)
+		s.processPrivate(ctx, j, run)
 		return
 	}
 	if j.side != "" {
-		s.processSide(ctx, j, model, run, publishPreview)
+		s.processSide(ctx, j, run, publishPreview)
 		return
 	}
 	if j.event {
-		s.processEvent(ctx, j, model, run)
+		s.processEvent(ctx, j, run)
 		return
 	}
 	cursor, overflow := s.prepare(ctx, j)
 	r := turn.Request{
-		Model: model, History: j.history, Research: j.research,
+		History: j.history, Research: j.research,
 		Monitor: j.monitor != nil || j.priceCheck != nil, Interactive: j.interactive,
 	}
 	// Preparation may have applied a correction restricting this turn.

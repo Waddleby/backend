@@ -38,7 +38,7 @@ func TestMattersDatabase(t *testing.T) {
 	f := investigationFixture{workspaceFixture{t, ctx, s, main}}
 	run := func(phase, summary string) {
 		j := f.take(turn.Route)
-		s.Process(ctx, j, "fast", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			return answerFor(t, j.id, decision{Decision: "background", Phase: phase, Summary: summary}), nil
 		}, nil)
 	}

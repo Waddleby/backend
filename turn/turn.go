@@ -195,7 +195,6 @@ type Request struct {
 	Interactive bool           `json:"interactive"`
 	Research    bool           `json:"research"`
 	Tools       bool           `json:"tools"`
-	Model       string         `json:"model"`
 }
 
 type Update struct {

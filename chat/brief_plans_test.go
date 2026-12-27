@@ -400,7 +400,7 @@ func TestBriefWithdrawalDatabase(t *testing.T) {
 		}
 		called := false
 		if j != nil {
-			s.Process(ctx, j, "fake", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 				called = true
 				if !strings.Contains(r.History[0].Body, "Private calendar item") {
 					t.Fatal("fresh input missing")
@@ -457,7 +457,7 @@ func TestBriefSelectionDatabase(t *testing.T) {
 	if err != nil || j == nil {
 		t.Fatal("no planner", err)
 	}
-	s.Process(ctx, j, "fake", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		var in struct {
 			Evidence []briefSource `json:"evidence"`
 		}

@@ -138,7 +138,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 			rows, err := tx.Query(read, `WITH authorized AS MATERIALIZED (
                 SELECT m.*,CASE WHEN t.is_chat THEN 'global' ELSE 'topic' END AS scope
                 FROM memory_records m JOIN topics t ON t.id=m.book
-                WHERE (t.is_chat OR t.id=$1 AND t.in_workspace AND t.codex_visible)
+                WHERE (t.is_chat OR t.id=$1 AND t.in_workspace)
                   AND (t.state='active' OR $2) AND m.after_seq<$3
                   AND (m.lesson<>'episode' OR $12 AND t.is_chat) AND NOT m.disputed
  AND (m.area='' OR m.area=topic_area($1) OR m.area=$11 OR ($12 AND $7<>'' AND EXISTS(SELECT FROM memory_reads mr WHERE mr.attempt=$13 AND mr.ref=m.ref)))

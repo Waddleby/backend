@@ -336,7 +336,7 @@ func TestResearchTeamDatabase(t *testing.T) {
 			return turn.Answer{Final: "Fact.\nhttps://example.org/" + name}, nil
 		}
 	}
-	s.Process(live, job, "", script(true), nil)
+	s.Process(live, job, script(true), nil)
 	var outcome string
 	if err := db.QueryRow(ctx, "SELECT outcome FROM chat_schedule_runs WHERE turn_id=$1", job.id).Scan(&outcome); err != nil || outcome != "failed" {
 		t.Fatal("interrupted run", outcome, err)
@@ -346,7 +346,7 @@ func TestResearchTeamDatabase(t *testing.T) {
 		t.Fatal("lost the saved report", again.saved)
 	}
 	before := len(f.history(topic))
-	s.Process(ctx, again, "", script(false), nil)
+	s.Process(ctx, again, script(false), nil)
 	rows := f.history(topic)
 	if len(rows) != before+1 || !strings.Contains(rows[len(rows)-1].Body, "Take the night train.") || searched["train"] != 1 || searched["ferry"] != 2 {
 		t.Fatal("wrong result after a restart", searched, rows[len(rows)-1].Body)

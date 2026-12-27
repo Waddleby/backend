@@ -82,7 +82,7 @@ func (s *Store) eveningAgenda(ctx context.Context, tx pgx.Tx, local time.Time) (
  UNION ALL SELECT id,topic_id,'overnight',due_at,'Research queued' FROM chat_schedules
  WHERE NOT cancelled AND NOT superseded AND kind='research' AND due_at>$4 AND due_at<$5
  AND (expires_at IS NULL OR expires_at>due_at)
- UNION ALL SELECT id,topic_id,'progress',updated_at,title FROM chat_tasks WHERE state='done' AND codex_visible AND updated_at>=$1 AND updated_at<$2
+ UNION ALL SELECT id,topic_id,'progress',updated_at,title FROM chat_tasks WHERE state='done' AND updated_at>=$1 AND updated_at<$2
  UNION ALL SELECT r.id,r.topic_id,'decision',r.created_at,`+decisionLabel+` FROM chat_requests r
  WHERE r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id)
  AND NOT EXISTS(SELECT FROM approval_status WHERE request_id=r.id AND reason<>'')
@@ -94,7 +94,7 @@ func (s *Store) eveningAgenda(ctx context.Context, tx pgx.Tx, local time.Time) (
  FROM entries e JOIN topics t ON t.id=e.topic_id WHERE attention_allowed(topic_area(t.id),$6::text::timestamp,false) AND t.state='active'
  AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=e.id AND sn.resume_at>$4)
  AND (e.kind NOT IN ('task','decision') OR NOT EXISTS(SELECT FROM brief_sources b JOIN messages m ON m.id=b.message_id
- WHERE NOT EXISTS(SELECT FROM chat_briefs cb WHERE cb.message_id=b.message_id AND cb.period='custom') AND b.source_id=e.id AND m.created_at>=e.stamp AND m.created_at>=$1)) AND (t.is_chat OR (t.in_workspace AND t.codex_visible)))
+ WHERE NOT EXISTS(SELECT FROM chat_briefs cb WHERE cb.message_id=b.message_id AND cb.period='custom') AND b.source_id=e.id AND m.created_at>=e.stamp AND m.created_at>=$1)) AND (t.is_chat OR t.in_workspace))
  SELECT id::text,topic_id::text,kind,stamp,CASE WHEN is_chat THEN label ELSE name||' · '||label END FROM ranked
  WHERE pos<=CASE WHEN kind='task' THEN 1 ELSE 3 END ORDER BY kind,pos`, start, start.AddDate(0, 0, 1), start.AddDate(0, 0, 2), local, s.schedule.nextMorning(local), wall(local))
 	if err != nil {

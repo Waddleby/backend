@@ -104,7 +104,7 @@ Keep the files together. All references are relative. OpenAPI operation IDs are 
 
 1. Choose the owner’s server origin. Use HTTPS and WSS in normal operation. Allow plain HTTP only for explicitly configured local development. Never forward credentials across redirects or server changes.
 2. Send a single `X-Waddleby-Contract: v1` header. Use a single `Authorization: Bearer <owner token>` header on HTTP and the upgrade. Store the token in the platform credential store. Keep it out of URLs, diagnostics, analytics and notifications. Current v1 uses a shared owner token. A push device ID is a delivery address and gives no access rights.
-3. Open `/v1/chat/socket`. Once `ready` arrives, request history with `workspace=1`. A client without sockets can start with the same HTTP request and refresh while active. No platform needs push, voice, or a persistent connection for core messaging.
+3. Open `/v1/chat/socket`. Once `ready` arrives, request history. A client without sockets can start with the same HTTP request and refresh while active. No platform needs push, voice, or a persistent connection for core messaging.
 4. Bind local data to origin and returned `chatId`. Maintain independent drafts and message cursors per conversation. Main Chat uses the server’s chat ID. For Main Chat sends omit `topicId`. A topic send requires the actual topic ID. Keep `mode` equal to the current handshake value `codex`. It does not select a provider or API version.
 5. If server identity changes, quarantine old pending work and offer draft recovery. Never replay into the new workspace. A new origin with the same ID also needs explicit owner confirmation before moving local state.
 
@@ -131,7 +131,7 @@ The input schemas define the canonical subset new clients should emit. Server ch
 
 | Client state or event | Required behavior |
 | --- | --- |
-| Opening | Wait for the literal text frame `ready` before the initial socket catch-up. Set `X-Waddleby-Stream: 1` at upgrade to opt into previews. |
+| Opening | Wait for the literal text frame `ready` before the initial socket catch-up. |
 | Sending | Write a text frame with `id`, `method` and `params`. Allocate a fresh ID per attempt. Keep the pending method with its ID for result validation. |
 | Response | Exactly one of `result` or `error` is present. Correlate by ID, never arrival order. Ignore late replies to cancelled local waiters. A lost waiter does not cancel committed work. |
 | `changed` | Mark the local view dirty. Coalesce refreshes and repeat if an invalidation arrived while the read was in flight. The frame carries no durable data. |
@@ -144,7 +144,7 @@ The three control words are raw text, without JSON quotes. Parse other frames as
 
 ### Cursors and merging
 
-- **Chat history** returns ordered messages. The default page size is 50 and the maximum is 100. Send at most one of `before` and `after`. Older pages advance from the first message sequence, catch-up pages from the last. A scoped topic window requires `workspace=1`. Apply `replyChanges` to older messages by ID and revision. Sequence gaps are expected.
+- **Chat history** returns ordered messages. The default page size is 50 and the maximum is 100. Send at most one of `before` and `after`. Older pages advance from the first message sequence, catch-up pages from the last. Pass `scope` for one topic. `workspace=1` is accepted and has no effect. Apply `replyChanges` to older messages by ID and revision. Sequence gaps are expected.
 - **Research results** in `workspace.scheduleActivity` can include `findings` while a valid report awaits delivery or `documentId` when the matching current edition is published. Scope by topic and schedule occurrence. Drop the preview when absent from the next snapshot. Viewing findings does not acknowledge a notification.
 - **Research** exposes up to 24 search terms in `searchQueries`, up to 20 report citations in `sourceLinks` and up to 32 separately confirmed hosts in `visitedSites`. Keep each set with its schedule occurrence. A citation does not imply a page visit.
 - **Message debug** uses `trace.get` or `GET /v1/chat/trace/{id}` on demand. An empty attempts array means there is no linked run. Attempt offsets start at the first attempt. Each step starts relative to its own attempt, in milliseconds. The optional input and output on the trace contain visible conversation text. Each step can include two string maps. MCP inputs include account and tool IDs, safe arguments and schema or result excerpts. Model rounds report token usage and estimated text API cost when available. Tool steps share the surrounding model usage and carry no separate token charge in the trace. Visible input and final reply are resolved on demand. Fetch an opened note only from the matching authorized revision. Do not cache its text across requests. Omitted duration means timing is unavailable.
@@ -253,7 +253,7 @@ HTTP application errors use `{"error":"reason"}`. WebSocket errors add the corre
 
 Use the current v1 client and server together. Update the schemas, clients, tests and deployments together. HTTP 412 with `contract_mismatch` means the installation needs matching builds.
 
-**Capability discovery.** An authenticated history read with `workspace=1` returns `capabilities` alongside `workspace` on both transports. Re-read on connection and after reconnect. Keep the handshake scoped to this server and chat. Ordinary command replies can omit it. The server checks every command independently.
+**Capability discovery.** An authenticated history read returns `capabilities` alongside `workspace` on both transports. Re-read on connection and after reconnect. Keep the handshake scoped to this server and chat. Ordinary command replies can omit it. The server checks every command independently.
 
 | Field | How clients use it |
 | --- | --- |

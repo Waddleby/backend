@@ -181,7 +181,6 @@ func (q readQuery) window() (chat.Window, bool) {
 			if n != 1 {
 				return chat.Window{}, false
 			}
-			w.Workspace = true
 		case "limit":
 			if n < 1 || n > 100 {
 				return chat.Window{}, false
@@ -194,5 +193,5 @@ func (q readQuery) window() (chat.Window, bool) {
 			return chat.Window{}, false
 		}
 	}
-	return w, w.Scope == "" || w.Workspace
+	return w, true
 }

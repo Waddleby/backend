@@ -111,7 +111,7 @@ func checkEditions(f workspaceFixture) {
 		return string(r)
 	}
 	const text = "# Departure\nApril 12\nhttps://example.org/routes"
-	s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if r.Tools || r.Interactive || r.Research || r.Recall != nil || r.Home || r.Google {
 			t.Fatal("editor has tools")
 		}

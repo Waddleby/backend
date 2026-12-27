@@ -7,8 +7,6 @@ services:
     environment:
       WADDLEBY_NATS_URL: !reset null
       WADDLEBY_MCP_SERVERS: !reset null
-      WADDLEBY_FAST_MODEL: ${WADDLEBY_FAST_MODEL:-}
-      WADDLEBY_DEEP_MODEL: ${WADDLEBY_DEEP_MODEL:-}
     volumes:
       - ./evals:/opt/waddleby/evals:ro
     healthcheck:

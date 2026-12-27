@@ -273,7 +273,7 @@ func forgetPictures(ctx context.Context, tx pgx.Tx, sources []string) error {
 func queuePictures(ctx context.Context, tx pgx.Tx) error {
 	_, err := tx.Exec(ctx, `WITH due AS (
   SELECT p.id,p.topic_id FROM call_pictures p JOIN topics t ON t.id=p.topic_id
-  WHERE p.state='stored' AND p.tries<$1 AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+  WHERE p.state='stored' AND p.tries<$1 AND t.state='active' AND (t.is_chat OR t.in_workspace)
    AND NOT EXISTS(SELECT FROM agent_jobs j WHERE j.job_key LIKE 'picture:'||p.id||':%' AND j.state IN ('queued','running'))
   ORDER BY p.created_at LIMIT 32 FOR UPDATE OF p SKIP LOCKED
  ), counted AS (UPDATE call_pictures p SET tries=tries+1 FROM due WHERE p.id=due.id RETURNING p.id,p.topic_id,p.tries)

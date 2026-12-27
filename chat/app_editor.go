@@ -16,7 +16,7 @@ func (c WorkChange) appOption(ctx context.Context, tx pgx.Tx) error {
 	tag, e := tx.Exec(ctx, `UPDATE chat_documents d SET
  pinned_app=CASE WHEN $3 IN ('pin','unpin') THEN $3='pin' ELSE pinned_app END,
  app_alerts=CASE WHEN $3 IN ('notify','silent') THEN $3='notify' ELSE app_alerts END
- FROM topics t WHERE d.id=$1 AND d.rev=$2 AND is_program AND t.id=d.topic_id AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)`, c.Target, c.Rev, c.Status)
+ FROM topics t WHERE d.id=$1 AND d.rev=$2 AND is_program AND t.id=d.topic_id AND t.state='active' AND (t.is_chat OR t.in_workspace)`, c.Target, c.Rev, c.Status)
 	if e == nil && tag.RowsAffected() != 1 {
 		return ErrWorkChanged
 	}
@@ -36,7 +36,7 @@ func (s *Store) previewProgram(ctx context.Context, c WorkChange) (Page, error) 
 		return Page{}, ErrWorkInvalid
 	}
 	var ok, current bool
-	err = s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM chat_documents d JOIN topics t ON t.id=d.topic_id WHERE d.id=$1 AND d.rev=$2 AND d.is_program AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)), EXISTS(SELECT FROM topics WHERE id=$3 AND is_chat)`, c.Target, c.Rev, c.ChatID).Scan(&ok, &current)
+	err = s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM chat_documents d JOIN topics t ON t.id=d.topic_id WHERE d.id=$1 AND d.rev=$2 AND d.is_program AND t.state='active' AND (t.is_chat OR t.in_workspace)), EXISTS(SELECT FROM topics WHERE id=$3 AND is_chat)`, c.Target, c.Rev, c.ChatID).Scan(&ok, &current)
 	if err != nil {
 		return Page{}, err
 	}

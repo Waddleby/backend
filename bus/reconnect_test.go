@@ -42,7 +42,7 @@ func TestReconnectWithOpenSocket(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	conn, _, err := websocket.Dial(ctx, server.URL+"/v1/chat/socket", &websocket.DialOptions{
-		HTTPHeader: http.Header{"X-Waddleby-Contract": {"v1"}, "Authorization": {"Bearer " + token}, "X-Waddleby-Stream": {"1"}},
+		HTTPHeader: http.Header{"X-Waddleby-Contract": {"v1"}, "Authorization": {"Bearer " + token}},
 	})
 	if err != nil {
 		t.Fatal(err)

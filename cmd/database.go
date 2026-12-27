@@ -199,8 +199,6 @@ type workerConfig struct {
 	Pictures       int             `mapstructure:"call-pictures-gb"`
 	Reserved       int             `mapstructure:"interactive-reserved"`
 	Research       int             `mapstructure:"research-parallel"`
-	Fast           string          `mapstructure:"fast-model"`
-	Deep           string          `mapstructure:"deep-model"`
 }
 
 func workerCmd() *cobra.Command {
@@ -223,7 +221,6 @@ func workerCmd() *cobra.Command {
 	f.Int("triage-monthly-tokens", 50_000_000, "Monthly Decisions input token allowance")
 	f.Int("call-pictures-gb", 4, "Storage for pictures from video calls in GB. The oldest are deleted first")
 	f.Int("interactive-reserved", 1, "Capacity reserved for owner input")
-	modelGroupFlags(c)
 	return c
 }
 
@@ -265,7 +262,7 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	}
 	var subscribed atomic.Bool
 	ready := readiness("worker", func(ctx context.Context) bool { return subscribed.Load() && b.IsConnected() && store.Ready(ctx) == nil })
-	capacity := worker.Capacity{Total: cfg.Total, Reserved: cfg.Reserved, FastModel: cfg.Fast, DeepModel: cfg.Deep}
+	capacity := worker.Capacity{Total: cfg.Total, Reserved: cfg.Reserved}
 	return serve(ctx, privateAddr, ready, cfg.Database.Profile, cfg.MetricsAddr, b.Metrics.Handler(), func(ctx context.Context) error {
 		group, ctx := errgroup.WithContext(ctx)
 		recoverResults, err := store.Recovery(ctx, b.Result)
@@ -281,9 +278,4 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 		group.Go(func() error { return worker.Run(ctx, store, capacity, b.Turn, b.Preview, b.IsConnected) })
 		return group.Wait()
 	})
-}
-
-func modelGroupFlags(c *cobra.Command) {
-	c.Flags().String("fast-model", "", "Override the account model for Pip, Robin, Wren and Owl")
-	c.Flags().String("deep-model", "", "Override the account model for Kite investigations and Lark briefs")
 }

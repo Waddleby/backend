@@ -66,7 +66,7 @@ func recentUpdates(ctx context.Context, tx pgx.Tx, topic, area string, now time.
  JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account
  JOIN wake_status v ON v.id=e.id AND v.reason=''
  WHERE e.state='delivered' AND m.erased_at IS NULL AND m.created_at>=$1 AND m.created_at<=$2
- AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND ($3='' OR t.id::text=$3) AND ($4='' OR notice_delivery_area(e.id,t.id,e.notice_area)=$4) AND attention_allowed(notice_delivery_area(e.id,t.id,e.notice_area),$5::text::timestamp,e.important)
  AND NOT EXISTS(SELECT FROM chat_briefs b WHERE b.message_id=m.id)
  AND NOT EXISTS(SELECT FROM chat_requests r WHERE r.message_id=m.id)

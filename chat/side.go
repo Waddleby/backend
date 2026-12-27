@@ -284,8 +284,8 @@ const sideActive = `SELECT EXISTS(SELECT FROM side_questions WHERE id=$1 AND sta
 
 // processSide answers one claimed question. Closing the panel deletes the row,
 // which cancels the turn and discards a late answer.
-func (s *Store) processSide(ctx context.Context, j *Job, model string, run turn.Runner, publishPreview func(string, string)) {
-	r := turn.Request{Model: model, History: j.history, Interactive: true, Side: true}
+func (s *Store) processSide(ctx context.Context, j *Job, run turn.Runner, publishPreview func(string, string)) {
+	r := turn.Request{History: j.history, Interactive: true, Side: true}
 	s.snapshots(ctx, j, &r)
 	var preview func(string)
 	if publishPreview != nil {

@@ -60,7 +60,7 @@ func (s *Store) queueMemoryReviews(ctx context.Context, now time.Time) error {
 		var book string
 		var main bool
 		err = tx.QueryRow(ctx, `SELECT t.id::text,t.is_chat FROM topics t JOIN chat_memory b ON b.chat_id=t.id
- WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ WHERE t.state='active' AND (t.is_chat OR t.in_workspace)
  AND (b.dreamed_at IS NULL OR b.dreamed_at<=CASE WHEN t.is_chat THEN $5::timestamptz ELSE $1::timestamptz END)
  AND NOT EXISTS(SELECT FROM agent_jobs j WHERE j.topic_id=t.id AND j.kind='reflection' AND j.version='dreamer' AND j.state IN ('queued','running'))
  AND NOT EXISTS(SELECT FROM chat_entries WHERE conversation=t.id AND state IN ('queued','running'))
@@ -407,7 +407,7 @@ func queueCondensation(ctx context.Context, tx pgx.Tx, now time.Time) error {
 	_, err := tx.Exec(ctx, `INSERT INTO agent_jobs(job_key,topic_id,kind,version,objective,refs,expires_at)
    SELECT 'condense:'||n.ref,n.book,'reflection','condense','Shorten one saved memory.',ARRAY[n.ref],now()+interval '1 day'
    FROM memory_records n JOIN topics t ON t.id=n.book
-   WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+   WHERE t.state='active' AND (t.is_chat OR t.in_workspace)
    AND NOT n.disputed AND (n.expires_at IS NULL OR n.expires_at>now())
    AND n.category NOT IN ('identity','communication','about','example_prefer','example_avoid')
    AND n.lesson<>'episode' AND n.concise_key IS NULL AND n.observed_at<=$1 AND n.area IN ('',topic_area(n.book))

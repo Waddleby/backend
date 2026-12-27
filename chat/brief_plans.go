@@ -162,7 +162,7 @@ func changeBrief(ctx context.Context, tx pgx.Tx, policy SchedulePolicy, topic st
 
 const dueBrief = ` FROM brief_plans b JOIN topics t ON t.id=b.topic_id CROSS JOIN chat_automation a
  WHERE b.next_at<=$1 AND (b.check_after IS NULL OR b.check_after<=$1) AND attention_allowed(coalesce(nullif(topic_area(b.topic_id),''),b.area),$2::text::timestamp,false) AND NOT a.paused AND a.initiative<>'Quiet' AND t.state='active'
- AND (t.is_chat OR (t.in_workspace AND t.codex_visible))`
+ AND (t.is_chat OR t.in_workspace)`
 
 // Advance even empty digests. A restart collapses missed occurrences into
 // one current snapshot, without draining any overnight connector notices.

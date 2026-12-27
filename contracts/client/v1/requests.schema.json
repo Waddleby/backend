@@ -606,8 +606,7 @@
         "workspace": {"const": 1},
         "scope": {"$ref": "#/$defs/Identifier"}
       },
-      "dependentRequired": {"scope": ["workspace"]},
-      "description": "Omit cursors for the latest page. Supply at most one of before and after. Use scope only with workspace=1.",
+      "description": "Omit cursors for the latest page. Supply at most one of before and after. The workspace parameter has no effect.",
       "not": {"required": ["before", "after"]}
     },
     "ById": {

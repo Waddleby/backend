@@ -101,8 +101,8 @@ func (j *Job) createMonitor(ctx context.Context, tx pgx.Tx, p agenttools.Proposa
 		task = &p.TaskID
 	}
 	var valid bool
-	if err := tx.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet' AND EXISTS(SELECT FROM topics t WHERE t.id=$1 AND t.codex_visible AND t.in_workspace AND t.state='active')
- AND ($2::uuid IS NULL OR EXISTS(SELECT FROM chat_tasks WHERE id=$2 AND topic_id=$1 AND rev=$3 AND state='open' AND codex_visible)) FROM chat_automation`, destination, task, j.taskTargets[p.TaskID]).Scan(&valid); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet' AND EXISTS(SELECT FROM topics t WHERE t.id=$1 AND t.in_workspace AND t.state='active')
+ AND ($2::uuid IS NULL OR EXISTS(SELECT FROM chat_tasks WHERE id=$2 AND topic_id=$1 AND rev=$3 AND state='open')) FROM chat_automation`, destination, task, j.taskTargets[p.TaskID]).Scan(&valid); err != nil {
 		return "", err
 	}
 	if !valid {

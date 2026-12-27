@@ -83,7 +83,7 @@ func (s *Store) queueSummaries(ctx context.Context, now time.Time) error {
 			return err
 		}
 		// A failed attempt is not repeated until the conversation moves on.
-		rows, err := tx.Query(ctx, `SELECT t.id::text FROM topics t WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+		rows, err := tx.Query(ctx, `SELECT t.id::text FROM topics t WHERE t.state='active' AND (t.is_chat OR t.in_workspace)
  AND NOT EXISTS(SELECT FROM chat_entries e WHERE e.conversation=t.id AND e.state IN ('queued','running'))
  AND NOT EXISTS(SELECT FROM messages m WHERE m.topic_id=t.id AND m.author='owner' AND m.created_at>$1)
  AND NOT EXISTS(SELECT FROM agent_jobs j WHERE j.topic_id=t.id AND j.version=$2 AND j.state IN ('failed','cancelled')

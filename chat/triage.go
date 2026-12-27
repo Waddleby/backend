@@ -187,7 +187,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		// owner's instruction, commitment or explicit watch needs review.
 		skipClassifier := cfg.Adaptive && (reviewRequired || len(ids) == 1)
 		if cfg.Mode != "local" && !ownerMatch && !skipClassifier {
-			err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT left(name,100) FROM topics WHERE in_workspace AND codex_visible AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)`).Scan(&input.Topics)
+			err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT left(name,100) FROM topics WHERE in_workspace AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)`).Scan(&input.Topics)
 			if err != nil {
 				return false, err
 			}

@@ -12,6 +12,12 @@ Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual 
 
 ## Database upgrades
 
+Migration 155 cancels approval cards for local changes created before migration 005 and removes a filter from every history read. Automatic answer messages from before migration 007 show up in history again. No released version created either.
+
+Migration 156 removes the private flag that kept some topics and tasks from before v0.1.0-beta.1 away from the model. It deletes nothing. Private topics leave the app and stay in the database. Private tasks are cancelled. To see whether you have any, run `SELECT name FROM assistant.topics WHERE in_workspace AND NOT codex_visible` before upgrading.
+
+`WADDLEBY_FAST_MODEL` and `WADDLEBY_DEEP_MODEL` are gone. Set a model per role with `WADDLEBY_MODELS_<ROLE>_MODEL`. `deploy/prepare.py` stops and names the replacements if `.env` still sets one. See [the settings](agents.md#configuration).
+
 Migration 130 adds local day context and a flag for routine work held for later. Back up the database and private content together before upgrading. Apply the migration before restarting the API, worker and agent with matching versions. See [daily briefs](agents.md#briefs) for worker behavior and model use.
 
 Migration 107 adds display labels for linked accounts. Apply it before starting the new worker. [Web setup](web.md) describes the optional settings and account overlays.

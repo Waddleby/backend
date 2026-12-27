@@ -108,6 +108,12 @@ WITH messages_to_migrate AS (
 )
 INSERT INTO connector_writes(request_id,connector,account,state)
  SELECT c.id,'google','before@example.org',m.body FROM cards c JOIN messages_to_migrate m ON c.message_id=m.id;
+-- A local change that still waits for approval, and an answer with its hidden echo.
+INSERT INTO chat_requests(topic_id,message_id,proposal,target_rev)
+ SELECT topic_id,id,'{"tool":"create_topic","title":"Old card"}',0 FROM messages WHERE body='upgrade';
+INSERT INTO chat_requests(topic_id,message_id,proposal,target_rev,state,resolved_at,answer,legacy_turn_id)
+ SELECT a.topic_id,a.id,'{"tool":"ask_feedback","detail":"Which?"}',0,'answered',now(),'Two',b.id
+ FROM messages a,messages b WHERE a.body='upgrade' AND b.body='second question';
 COMMIT;
 SQL
 } | admin
@@ -123,6 +129,13 @@ SQL
     cat <<'SQL'
 SET LOCAL search_path=assistant,public;
 UPDATE chat_automation SET assistant_name='Indigo',assistant_color='Ember',identity_rev=2;
+-- One topic and one task from before models could read them, next to ordinary ones.
+INSERT INTO topics(slug,name,in_workspace,codex_visible,creation_reason) VALUES
+ ('fixture-private','Private topic',true,false,'Fixture'),('fixture-open','Open topic',true,true,'Fixture');
+INSERT INTO chat_tasks(id,topic_id,title,codex_visible,state)
+ SELECT gen_random_uuid(),t.id,v.title,v.visible,v.state FROM topics t JOIN (VALUES
+ ('fixture-private','a private topic',true,'done'),('fixture-open','b private task',false,'open'),
+ ('fixture-open','c open task',true,'open')) v(slug,title,visible,state) USING(slug);
 INSERT INTO personal_skills(topic_id,origin,title,body)
  SELECT topic_id,id,'Guide','Compare routes' FROM messages WHERE body='upgrade' LIMIT 1;
 WITH doc AS (
@@ -143,6 +156,12 @@ test "$(admin -Atc "SELECT part_hashes[2]=sha256(convert_to(repeat('data',616),'
 echo 'PASS existing identity, notebook, skill, both editions and multipart file migrated'
 test "$(admin -Atc "SELECT string_agg(r.state||'/'||w.state,',' ORDER BY m.body) FROM assistant.connector_writes w JOIN assistant.chat_requests r ON r.id=w.request_id JOIN assistant.messages m ON m.id=r.message_id")" = "approved/expired,approved/completed,cancelled/expired,approved/unknown"
 echo 'PASS 033 upgrade requires a new review without rewriting old outcomes'
+test "$(admin -Atc "SELECT string_agg(r.state,',' ORDER BY r.state) FROM assistant.chat_requests r JOIN assistant.messages m ON m.id=r.message_id WHERE m.body='upgrade'")" = "answered,cancelled"
+echo 'PASS 155 closes old local approvals and keeps answers'
+test "$(admin -Atc "SELECT string_agg(name||'/'||in_workspace,',' ORDER BY name) FROM assistant.topics WHERE slug LIKE 'fixture-%'")" = "Open topic/true,Private topic/false"
+test "$(admin -Atc "SELECT string_agg(k.title||'/'||k.state,',' ORDER BY k.title) FROM assistant.chat_tasks k JOIN assistant.topics t ON t.id=k.topic_id WHERE t.slug LIKE 'fixture-%'")" = "a private topic/cancelled,b private task/cancelled,c open task/open"
+test "$(admin -Atc "SELECT string_agg(title,',') FROM assistant.context_sources WHERE kind='topics'")" = "Open topic"
+echo 'PASS 156 keeps private topics and tasks away from the model without deleting them'
 test "$(admin -Atc "SELECT count(*) FROM assistant.chat_entries WHERE state='queued' AND steer_until=seq")" = 2
 test "$(admin -Atc "SELECT EXISTS(SELECT FROM assistant.memory_records n JOIN assistant.chat_memory m ON n.book=m.chat_id
     WHERE n.id='e29bc86c-5895-42ed-b22f-ec684744bc15' AND n.content_key='memory/'||encode(sha256(convert_to('Fixture seat','UTF8')),'hex')||'.md' AND n.after_seq=1 AND n.origin='owner'

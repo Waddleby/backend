@@ -495,8 +495,8 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 		if !agenttools.Text(c.Title, 100) || c.Status != "" && !agenttools.Text(c.Status, 100) {
 			return ErrWorkInvalid
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO topics(id,slug,name,in_workspace,codex_visible,creation_reason,status_line)
-            VALUES($1,'workspace-'||$1::uuid::text,$2,true,true,CASE WHEN $4 THEN 'Assistant workspace action' ELSE 'Owner created' END,$3)`,
+		_, err := tx.Exec(ctx, `INSERT INTO topics(id,slug,name,in_workspace,creation_reason,status_line)
+            VALUES($1,'workspace-'||$1::uuid::text,$2,true,CASE WHEN $4 THEN 'Assistant workspace action' ELSE 'Owner created' END,$3)`,
 			c.CommandID, c.Title, c.Status, c.fromProposal)
 		if err == nil {
 			_, err = tx.Exec(ctx, "INSERT INTO chat_memory(chat_id) VALUES($1)", c.CommandID)
@@ -512,7 +512,7 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 		if err := activeTopic(ctx, tx, c.Target); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO chat_tasks(id,topic_id,title,codex_visible) VALUES($1,$2,$3,true)`, c.CommandID, c.Target, c.Title)
+		_, err := tx.Exec(ctx, `INSERT INTO chat_tasks(id,topic_id,title) VALUES($1,$2,$3)`, c.CommandID, c.Target, c.Title)
 		return err
 	}
 	if c.Target == "" {
@@ -711,7 +711,7 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 	if c.Action == "confirm_write" {
 		return ErrWorkInvalid
 	}
-	if p.Tool == "booking_draft" {
+	if p.Tool != "ask_feedback" && p.Tool != "ask_permission" {
 		return ErrWorkInvalid
 	}
 	state := "declined"
@@ -728,53 +728,45 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 		}
 		state = "approved"
 	}
-	question := p.Tool == "ask_feedback" || p.Tool == "ask_permission"
 	// changeWork holds the clock lock. Its next publishWork allocates this tick.
-	if _, err = tx.Exec(ctx, `UPDATE chat_requests SET state=$2,resolved_at=now(),answer=nullif($3,''),selections=coalesce($5::text[],'{}'),
-        response_seq=CASE WHEN $4 THEN (SELECT head+1 FROM sync_clock WHERE singleton) END WHERE id=$1`,
-		c.Target, state, c.Answer, question, c.Selections); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE chat_requests SET state=$2,resolved_at=now(),answer=nullif($3,''),selections=coalesce($4::text[],'{}'),
+        response_seq=(SELECT head+1 FROM sync_clock WHERE singleton) WHERE id=$1`,
+		c.Target, state, c.Answer, c.Selections); err != nil {
 		return err
 	}
-	if question {
-		if handled, err := answerQuiet(ctx, tx, c.Target, r, c.Selections, state == "declined"); err != nil || handled {
-			return err
-		}
-		if handled, err := answerSearch(ctx, tx, r, c.Answer, state == "declined"); err != nil || handled {
-			return err
-		}
-		if p.Tool == "ask_feedback" && r.Task == "" {
-			handled, err := answerWorker(ctx, tx, r.Message, r.Topic, c.Answer, state == "declined")
-			if err != nil || handled {
-				return err
-			}
-		}
-		if state == "answered" {
-			if handled, err := answerSignIn(ctx, tx, r, c.Answer); err != nil || handled {
-				return err
-			}
-		}
-		// A standalone decline needs no acknowledgement. It's available as
-		// context on the next turn. Waiting tasks still need a disposition.
-		if state == "declined" && r.Task == "" {
-			return nil
-		}
-		if err = activeTopic(ctx, tx, r.Topic); err != nil {
-			return err
-		}
-		tag, err := tx.Exec(ctx, `UPDATE chat_entries SET state='queued' WHERE message_id=$1 AND state IS NULL`, r.Message)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() != 1 {
-			return ErrWorkChanged
-		}
-		return queueTask(ctx, tx, r.Message, r.Task)
+	if handled, err := answerQuiet(ctx, tx, c.Target, r, c.Selections, state == "declined"); err != nil || handled {
+		return err
 	}
-	if state == "declined" {
+	if handled, err := answerSearch(ctx, tx, r, c.Answer, state == "declined"); err != nil || handled {
+		return err
+	}
+	if p.Tool == "ask_feedback" && r.Task == "" {
+		handled, err := answerWorker(ctx, tx, r.Message, r.Topic, c.Answer, state == "declined")
+		if err != nil || handled {
+			return err
+		}
+	}
+	if state == "answered" {
+		if handled, err := answerSignIn(ctx, tx, r, c.Answer); err != nil || handled {
+			return err
+		}
+	}
+	// A standalone decline needs no acknowledgement. It's available as
+	// context on the next turn. Waiting tasks still need a disposition.
+	if state == "declined" && r.Task == "" {
 		return nil
 	}
-	// Internal requests created before migration 005 still require their original decision.
-	return applyInternal(ctx, tx, c.ChatID, c.CommandID, r)
+	if err = activeTopic(ctx, tx, r.Topic); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE chat_entries SET state='queued' WHERE message_id=$1 AND state IS NULL`, r.Message)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrWorkChanged
+	}
+	return queueTask(ctx, tx, r.Message, r.Task)
 }
 
 func linkTopic(ctx context.Context, tx pgx.Tx, message, topic string) error {
@@ -795,7 +787,7 @@ func applyInternal(ctx context.Context, tx pgx.Tx, chatID, commandID string, r R
 		for _, title := range p.Tasks {
 			id := newID()
 			rememberTask(r.createdTasks, title, id)
-			if _, err := tx.Exec(ctx, `INSERT INTO chat_tasks(id,topic_id,title,codex_visible) VALUES($3,$1,$2,true)`, commandID, strings.TrimSpace(title), id); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO chat_tasks(id,topic_id,title) VALUES($3,$1,$2)`, commandID, strings.TrimSpace(title), id); err != nil {
 				return err
 			}
 		}

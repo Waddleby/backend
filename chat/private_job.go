@@ -61,7 +61,7 @@ func (p *privateJob) active(ctx context.Context, tx interface {
 	var ok bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM agent_jobs j JOIN topics t ON t.id=j.topic_id
        WHERE j.id=$1 AND j.state='running' AND j.claimed_at=$2 AND j.claimed_at>now()-interval '3 minutes'
-       AND j.expires_at>now() AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+       AND j.expires_at>now() AND (t.is_chat OR t.in_workspace)
        AND NOT EXISTS(SELECT FROM unnest(j.refs) r WHERE NOT EXISTS
          (SELECT FROM memory_records m WHERE m.ref=r AND NOT m.disputed AND (m.expires_at IS NULL OR m.expires_at>now())))
        AND (j.kind='reflection' OR t.state='active') AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation))`, j.id, j.lease).Scan(&ok); err != nil {
@@ -142,7 +142,7 @@ func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
         WHERE id=(SELECT j.id FROM agent_jobs j JOIN topics t ON t.id=j.topic_id
           WHERE j.state='queued' AND j.ready_at<=now() AND j.expires_at>now()
           AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation)
-          AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+          AND (t.is_chat OR t.in_workspace)
           AND (j.kind='reflection' OR t.state='active')
           ORDER BY j.due_at NULLS LAST,j.prioritized DESC,j.ready_at,j.id LIMIT 1)
         RETURNING id::text,claimed_at`).Scan(&id, &lease)
@@ -279,7 +279,7 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 			if err := tx.QueryRow(ctx, `SELECT jsonb_strip_nulls(jsonb_build_object(
  'title',CASE WHEN is_chat THEN 'Main Chat' ELSE name END,'finished',state='archived',
  'goal',nullif(goal,''),'status',nullif(status_line,''),'next',nullif(next_step,''),
- 'outcomes',(SELECT jsonb_object_agg(state,n) FROM (SELECT state,count(*) n FROM chat_tasks WHERE topic_id=t.id AND codex_visible GROUP BY state) x)))
+ 'outcomes',(SELECT jsonb_object_agg(state,n) FROM (SELECT state,count(*) n FROM chat_tasks WHERE topic_id=t.id GROUP BY state) x)))
  FROM topics t WHERE id=$1`, j.topic).Scan(&meta); err != nil {
 				return nil, err
 			}
@@ -389,7 +389,7 @@ func (s *Store) monitorPrivate(ctx context.Context, j *Job, out chan<- turn.Upda
 	}
 }
 
-func (s *Store) processPrivate(ctx context.Context, j *Job, model string, run turn.Runner) {
+func (s *Store) processPrivate(ctx context.Context, j *Job, run turn.Runner) {
 	live, cancel := context.WithCancel(ctx)
 	var changes chan turn.Update
 	if j.private.kind == "worker" {
@@ -416,7 +416,7 @@ func (s *Store) processPrivate(ctx context.Context, j *Job, model string, run tu
 		})
 	}
 	if runErr == nil {
-		a, runErr = run(live, turn.Request{Model: model, History: j.history}, changes, nil)
+		a, runErr = run(live, turn.Request{History: j.history}, changes, nil)
 	}
 	cancel()
 	<-done

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -51,18 +52,19 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 	result := make(chan error, 1)
 	go func() {
 		result <- agent.Serve(agentCtx, 1, func(ctx context.Context, r turn.Request, updates <-chan turn.Update, preview func(string) error) (turn.Answer, error) {
-			if r.Model == "sites-test" {
+			fixture := r.History[0].Body
+			if fixture == "sites-test" {
 				r.Visit("rail.test")
 				r.Search([]string{"spring rail fares"})
 				return turn.Answer{Final: "Research", Queries: []string{"spring rail fares"}, Sites: []string{"rail.test"}}, nil
 			}
-			if r.Model == "overloaded" {
+			if fixture == "overloaded" {
 				return turn.Answer{Metrics: turn.Metrics{StoppedAt: turn.Waiting}}, turn.ErrOverloaded
 			}
-			if r.Model == "recovery-test" {
+			if strings.Contains(fmt.Sprint(r.History), "recovery-private-body") {
 				return turn.Answer{Metrics: turn.Metrics{Tokens: 12}, Final: "Recovered from broker"}, nil
 			}
-			if r.Model == "memory-test" {
+			if fixture == "memory-test" {
 				if r.Recall == nil || r.Role != turn.Kite || !r.Private || r.Tools || r.Lookup != nil {
 					return turn.Answer{}, errors.New("unexpected private scope")
 				}
@@ -72,7 +74,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 				}
 				return turn.Answer{Final: page.Items[0].Body}, nil
 			}
-			if r.Model == "investigation-test" {
+			if fixture == "investigation-test" {
 				if r.Lookup == nil || r.Tools || r.Interactive || !r.Connector || r.Stage != turn.Investigate {
 					return turn.Answer{}, errors.New("unexpected evidence scope")
 				}
@@ -82,7 +84,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 				}
 				return turn.Answer{Final: page.Entities[0].Citation}, nil
 			}
-			if r.Model == "home-test" {
+			if fixture == "home-test" {
 				if r.Lookup == nil {
 					return turn.Answer{}, errors.New("missing home lookup")
 				}
@@ -92,7 +94,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 				}
 				return turn.Answer{Final: page.Entities[0].ID}, nil
 			}
-			if r.Model == "shutdown-test" {
+			if fixture == "shutdown-test" {
 				close(interrupted)
 				<-ctx.Done()
 				return turn.Answer{}, ctx.Err()
@@ -123,11 +125,11 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 		}
 	}()
 	var seen, queries []string
-	research, e := worker.Turn(ctx, turn.Request{Model: "sites-test", Search: func(q []string) { queries = append(queries, q...) }, Research: true, History: []turn.Line{{Author: "owner", Body: "test"}}, Visit: func(domain string) { seen = append(seen, domain) }}, nil, nil)
+	research, e := worker.Turn(ctx, turn.Request{Search: func(q []string) { queries = append(queries, q...) }, Research: true, History: []turn.Line{{Author: "owner", Body: "sites-test"}}, Visit: func(domain string) { seen = append(seen, domain) }}, nil, nil)
 	if e != nil || !slices.Equal(queries, []string{"spring rail fares"}) || !slices.Equal(queries, research.Queries) || !slices.Equal(seen, []string{"rail.test"}) || !slices.Equal(seen, research.Sites) {
 		t.Fatal("research progress or result missing", seen, e)
 	}
-	refusal, failure := worker.Turn(ctx, turn.Request{Interactive: true, Model: "overloaded", History: []turn.Line{{Author: "owner", Body: "test"}}}, nil, nil)
+	refusal, failure := worker.Turn(ctx, turn.Request{Interactive: true, History: []turn.Line{{Author: "owner", Body: "overloaded"}}}, nil, nil)
 	if !errors.Is(failure, turn.ErrOverloaded) || refusal.Metrics.StoppedAt != turn.Waiting {
 		t.Fatal("capacity classification lost", refusal, failure)
 	}
@@ -137,11 +139,11 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 		}
 		return turn.SnapshotPage{Entities: []turn.SnapshotItem{{ID: "light.kitchen"}}}, nil
 	}
-	res, err := worker.Turn(ctx, turn.Request{Model: "home-test", Home: true, Tools: true, Interactive: true, Lookup: lookup, History: []turn.Line{{Author: "owner", Body: "kitchen"}}}, nil, nil)
+	res, err := worker.Turn(ctx, turn.Request{Home: true, Tools: true, Interactive: true, Lookup: lookup, History: []turn.Line{{Author: "owner", Body: "home-test"}}}, nil, nil)
 	if err != nil || res.Final != "light.kitchen" {
 		t.Fatal("home lookup over NATS", res, err)
 	}
-	res, err = worker.Turn(ctx, turn.Request{Model: "investigation-test", Connector: true, Stage: turn.Investigate, History: []turn.Line{{Author: "owner", Body: "check"}}, Lookup: func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
+	res, err = worker.Turn(ctx, turn.Request{Connector: true, Stage: turn.Investigate, History: []turn.Line{{Author: "owner", Body: "investigation-test"}}, Lookup: func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
 		if q.Source != "google" || q.Query != "Studio" {
 			return turn.SnapshotPage{}, errors.New("wrong observation request")
 		}
@@ -150,7 +152,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 	if err != nil || res.Final != "e_known" {
 		t.Fatal("investigation lookup over NATS", res, err)
 	}
-	res, err = worker.Turn(ctx, turn.Request{Role: turn.Kite, Private: true, Model: "memory-test", History: []turn.Line{{Author: "owner", Body: "check"}},
+	res, err = worker.Turn(ctx, turn.Request{Role: turn.Kite, Private: true, History: []turn.Line{{Author: "owner", Body: "memory-test"}},
 		Memory: &turn.MemoryScope{Refs: []string{"test-revision"}}, Recall: func(q turn.MemoryQuery) (turn.MemoryPage, error) {
 			if q.Ref != "test-revision" {
 				return turn.MemoryPage{}, errors.New("wrong ref")
@@ -173,7 +175,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 		t.Fatal("claim", err)
 	}
 	done := make(chan struct{})
-	go func() { defer close(done); s.Process(ctx, j, "", worker.Turn, worker.Preview) }()
+	go func() { defer close(done); s.Process(ctx, j, worker.Turn, worker.Preview) }()
 	select {
 	case <-started:
 	case <-time.After(3 * time.Second):
@@ -192,7 +194,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 	}
 	// While main chat is leased, a different conversation can run in parallel.
 	var topic string
-	if err := s.db.QueryRow(ctx, "SELECT id::text FROM topics WHERE in_workspace AND state='active' AND NOT is_chat AND codex_visible LIMIT 1").Scan(&topic); err != nil {
+	if err := s.db.QueryRow(ctx, "SELECT id::text FROM topics WHERE in_workspace AND state='active' AND NOT is_chat LIMIT 1").Scan(&topic); err != nil {
 		t.Fatal(err)
 	}
 	const third = "84d457b2-45bd-490c-9f9c-444b34884190"
@@ -259,7 +261,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 	checkRecovery(t, ctx, s, worker)
 	failed := make(chan error, 1)
 	go func() {
-		_, err := worker.Turn(ctx, turn.Request{Model: "shutdown-test", History: []turn.Line{{Author: "owner", Body: "test"}}}, nil, nil)
+		_, err := worker.Turn(ctx, turn.Request{History: []turn.Line{{Author: "owner", Body: "shutdown-test"}}}, nil, nil)
 		failed <- err
 	}()
 	select {
@@ -386,7 +388,7 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 		{turn.ErrBusy, "queued", 30},
 		{turn.ErrOverloaded, "queued", 0}, {turn.ErrOverloaded, "failed", 0},
 	} {
-		s.Process(ctx, j, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return turn.Answer{}, tc.result
 		}, nil)
 		var state string
@@ -448,7 +450,7 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 	}
 	// A device that already has the failed row can learn about a retry
 	// without loading the original message or replaying unrelated topics.
-	page, err := s.History(ctx, Window{Workspace: true, Limit: 50, Forward: true, Cursor: original.Seq})
+	page, err := s.History(ctx, Window{Limit: 50, Forward: true, Cursor: original.Seq})
 	if err != nil || len(page.Messages) != 0 || len(page.ReplyChanges) != 1 || page.ReplyChanges[0].ID != original.ID ||
 		page.ReplyChanges[0].Rev <= original.Rev || page.ReplyChanges[0].State != "queued" {
 		t.Fatal("lost retry state across devices", err, page.ReplyChanges)
@@ -457,7 +459,7 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 	if err != nil || next == nil || next.id != original.ID || next.retried {
 		t.Fatal("retry lost original message", err)
 	}
-	s.Process(ctx, next, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, next, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Metrics: turn.Metrics{StoppedAt: turn.Waiting}}, context.DeadlineExceeded
 	}, nil)
 	failed := current()
@@ -477,7 +479,7 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 	if current().CanRetry || !errors.Is(retry(failed, newID()), ErrWorkChanged) {
 		t.Fatal("completed reply ran twice")
 	}
-	page, err = s.History(ctx, Window{Workspace: true, Limit: 50, Forward: true, Cursor: page.Workspace.Version})
+	page, err = s.History(ctx, Window{Limit: 50, Forward: true, Cursor: page.Workspace.Version})
 	if err != nil || len(page.Messages) != 1 || len(page.ReplyChanges) != 1 || page.ReplyChanges[0].State != "completed" ||
 		page.ReplyChanges[0].CanRetry || page.ReplyChanges[0].Rev != current().Rev {
 		t.Fatal("missed final state after disconnect", err)
@@ -494,7 +496,7 @@ func checkRetryPolicy(t *testing.T, ctx context.Context, s *Store) {
 		if err != nil || job == nil || job.id != id {
 			t.Fatal("capacity claim", err)
 		}
-		s.Process(ctx, job, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, job, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return turn.Answer{}, turn.ErrBusy
 		}, nil)
 	}

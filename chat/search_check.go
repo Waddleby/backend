@@ -67,7 +67,7 @@ func answerSearch(ctx context.Context, tx pgx.Tx, r Request, answer string, decl
 		return true, ErrWorkInvalid
 	}
 	var room bool
-	if err := tx.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet' AND EXISTS(SELECT FROM topics WHERE id=$1 AND state='active' AND codex_visible AND in_workspace)
+	if err := tx.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet' AND EXISTS(SELECT FROM topics WHERE id=$1 AND state='active' AND in_workspace)
  AND (SELECT count(*)<24`+activeSchedules+`) FROM chat_automation`, r.Topic).Scan(&room); err != nil {
 		return true, err
 	}
@@ -87,6 +87,6 @@ func answerSearch(ctx context.Context, tx pgx.Tx, r Request, answer string, decl
 	}
 	// The decision may have been settled in the meantime. The search is still
 	// what the owner asked for.
-	_, err := tx.Exec(ctx, `UPDATE chat_tasks SET decision_id=$1,decision_rev=rev WHERE id=$2 AND topic_id=$3 AND state='open' AND codex_visible`, id, p.TaskID, r.Topic)
+	_, err := tx.Exec(ctx, `UPDATE chat_tasks SET decision_id=$1,decision_rev=rev WHERE id=$2 AND topic_id=$3 AND state='open'`, id, p.TaskID, r.Topic)
 	return true, err
 }

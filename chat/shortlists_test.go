@@ -111,7 +111,7 @@ func checkShortlists(f workspaceFixture) {
 	ask := func(want int) {
 		t.Helper()
 		topicJob := f.send(topic, "Why did we dismiss that hotel?")
-		f.store.Process(f.ctx, topicJob, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		f.store.Process(f.ctx, topicJob, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			page, err := r.Lookup(turn.SnapshotQuery{Source: "context/decisions", Query: "Too far from the station"})
 			// Another option near the station can be the closest entry once
 			// the reason is withdrawn. The reason itself must be gone.
@@ -240,7 +240,7 @@ func checkResearchFeedback(f workspaceFixture) {
 	board := f.board(topic)
 	f.do(WorkChange{Action: "select_option", Target: board.Options[0].ID, Rev: board.Rev}, nil)
 	why := f.send(topic, "What supported that hotel suggestion?")
-	f.store.Process(f.ctx, why, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	f.store.Process(f.ctx, why, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		page, err := r.Lookup(turn.SnapshotQuery{Source: "context/recommendations", Query: "Harbour"})
 		if err != nil || len(page.Hits) != 2 || page.Hits[0].Status != "selected" || page.Hits[1].Status != "superseded" ||
 			!strings.Contains(page.Hits[0].Excerpt, "Near the station") {

@@ -76,7 +76,7 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 	if err != nil || job == nil || !job.event {
 		t.Fatal("event claim", err, job)
 	}
-	s.Process(ctx, job, "demo", func(ctx context.Context, r turn.Request, u <-chan turn.Update, p func(string)) (turn.Answer, error) {
+	s.Process(ctx, job, func(ctx context.Context, r turn.Request, u <-chan turn.Update, p func(string)) (turn.Answer, error) {
 		if !r.Connector || r.Tools || r.Interactive || r.Research || len(r.History) < 1 || !strings.Contains(r.History[len(r.History)-1].Body, e.Text) {
 			t.Fatal("event scope")
 		}
@@ -343,7 +343,7 @@ func seedBriefResearch(t *testing.T, f workspaceFixture, due time.Time) string {
 	var id string
 	err := f.store.db.QueryRow(f.ctx, `INSERT INTO chat_schedules(id,topic_id,kind,detail,cadence,zone,anchor,due_at)
  SELECT gen_random_uuid(),id,'research','Compare station hotels','once','UTC',$1,$1 FROM topics
- WHERE state='active' AND in_workspace AND codex_visible AND NOT is_chat ORDER BY id LIMIT 1 RETURNING id::text`, due).Scan(&id)
+ WHERE state='active' AND in_workspace AND NOT is_chat ORDER BY id LIMIT 1 RETURNING id::text`, due).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 			t.Fatal(err)
 		}
 		job := f.run(t, time.Now(), true)
-		s.Process(ctx, job, "demo", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, job, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if !r.Connector || r.Tools || len(r.History) != 1 || r.Recall == nil || strings.Contains(r.History[0].Body, "Leave light changes") || !strings.Contains(r.History[0].Body, `"quietHours":true`) || !strings.Contains(r.History[0].Body, `"initiative":`) {
 				t.Fatal("wrong decision context")
 			}
@@ -549,7 +549,7 @@ func checkDailyBudgets(t *testing.T, f workspaceFixture, client connector.Client
 	if !event.event {
 		t.Fatal("paused schedules blocked the connector")
 	}
-	s.Process(ctx, event, "demo", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, event, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Final: `{"decision":"silent"}`}, nil
 	}, nil)
 	f.run(t, now, false)
@@ -590,7 +590,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 		exchange(a, &connector.Event{ID: newID(), Text: "change", Items: []connector.Observation{{ID: newID(), Text: r.State, At: at, Version: r.Version, Resource: r.ID, Priority: priority}}})
 	}
 	classify := func(j *Job) {
-		s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return turn.Answer{Final: `{"decision":"notify","summary":"Update to review."}`}, nil
 		}, nil)
 	}
@@ -766,7 +766,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	if len(j.events) != 1 || !strings.Contains(j.events[0].Related, "Studio Thursday") {
 		t.Fatal("missing calendar evidence", j.events)
 	}
-	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Final: `{"decision":"notify","summary":"The dates disagree.","why":"The studio confirmed Wednesday, your calendar says Thursday.","reply":"Is Thursday available?"}`}, nil
 	}, nil)
 	exchange(google, nil) // cannot claim pending email
@@ -788,7 +788,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	}
 	classify(j)
 	query := f.send("", "Look for a meeting")
-	s.Process(ctx, query, "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, query, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if !r.Google || r.Lookup == nil {
 			t.Fatal("Google search unavailable")
 		}

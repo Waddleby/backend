@@ -34,7 +34,7 @@ type Workflow struct {
 const workflowRows = `(SELECT jsonb_agg(item ORDER BY created DESC) FROM (SELECT * FROM (
  SELECT DISTINCT ON (w.topic) w.created,w.state IN ('active','draft') AS ongoing,jsonb_build_object('id',w.id,'topicId',w.topic,'steps',w.steps,'rev',w.rev,'current',w.current_step,
  'state',CASE WHEN w.held AND w.state='active' THEN 'paused' WHEN w.state='interrupted' THEN 'failed' WHEN w.state<>'active' THEN w.state WHEN wt.review IS NOT NULL THEN 'review' WHEN e.state='failed' THEN 'interrupted' WHEN e.state='completed' THEN 'needs input' ELSE 'preparing' END) item
- FROM workflows w JOIN topics t ON t.id=w.topic AND t.state='active' AND t.in_workspace AND t.codex_visible
+ FROM workflows w JOIN topics t ON t.id=w.topic AND t.state='active' AND t.in_workspace
  LEFT JOIN workflow_turns wt ON wt.workflow=w.id AND wt.step=w.current_step LEFT JOIN chat_entries e ON e.message_id=wt.origin
  ORDER BY w.topic,w.created DESC) recent ORDER BY ongoing DESC,created DESC LIMIT 48) visible)`
 
@@ -109,7 +109,7 @@ func (c WorkChange) workflow(ctx context.Context, tx pgx.Tx, catalog *AppCatalog
 	if _, err := tx.Exec(ctx, "UPDATE workflows SET state='stopped',rev=rev+1 WHERE topic=$1 AND state='draft'", c.Target); err != nil {
 		return err
 	}
-	tag, e := tx.Exec(ctx, `INSERT INTO workflows(id,topic,steps) SELECT $1,id,$2 FROM topics WHERE id=$3 AND work_rev=$4 AND NOT is_chat AND in_workspace AND codex_visible AND state='active'`, c.CommandID, steps, c.Target, c.Rev)
+	tag, e := tx.Exec(ctx, `INSERT INTO workflows(id,topic,steps) SELECT $1,id,$2 FROM topics WHERE id=$3 AND work_rev=$4 AND NOT is_chat AND in_workspace AND state='active'`, c.CommandID, steps, c.Target, c.Rev)
 	if e != nil {
 		return e
 	}
@@ -128,7 +128,7 @@ func checkStepTask(ctx context.Context, tx pgx.Tx, topic string, step WorkflowSt
 	var valid bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS(
  SELECT FROM chat_tasks t LEFT JOIN plan_readiness p ON p.task_id=t.id
- WHERE t.id=$1 AND t.rev=$2 AND t.topic_id=$3 AND t.state='open' AND t.codex_visible
+ WHERE t.id=$1 AND t.rev=$2 AND t.topic_id=$3 AND t.state='open'
  AND (p.task_id IS NULL OR p.mode='manual' AND p.schedule_id IS NULL
  AND (p.deadline IS NULL OR p.deadline>now())
  AND NOT EXISTS(SELECT FROM task_plans x WHERE x.task_id=t.id AND x.review)
@@ -245,7 +245,7 @@ func reserveWorkflowStep(ctx context.Context, tx pgx.Tx, r ReviewRecord, creatin
 	var active bool
 	var review, topic string
 	var step WorkflowStep
-	err := tx.QueryRow(ctx, `SELECT w.state='active' AND NOT w.held AND current_step=wt.step AND t.state='active' AND t.in_workspace AND t.codex_visible AND m.erased_at IS NULL AND e.state IN ('running','completed'),
+	err := tx.QueryRow(ctx, `SELECT w.state='active' AND NOT w.held AND current_step=wt.step AND t.state='active' AND t.in_workspace AND m.erased_at IS NULL AND e.state IN ('running','completed'),
  coalesce(wt.review::text,''),w.topic::text,w.steps->wt.step FROM workflow_turns wt JOIN workflows w ON w.id=wt.workflow JOIN topics t ON t.id=w.topic
  JOIN messages m ON m.id=wt.origin JOIN chat_entries e ON e.message_id=wt.origin WHERE wt.origin=$1 FOR UPDATE OF w,wt`, r.Origin).Scan(&active, &review, &topic, &step)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -362,7 +362,7 @@ func (j *Job) draftWorkflow(ctx context.Context, tx pgx.Tx, topic string, rev in
 		steps = append(steps, WorkflowStep{Account: a.ID, Revision: a.Revision, Tool: s.Tool, Label: a.Service + " · " + a.Name, Detail: s.Detail})
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO workflows(id,topic,state,steps)
- SELECT gen_random_uuid(),id,'draft',$3 FROM topics t WHERE id=$1 AND work_rev=$2 AND t.state='active' AND NOT is_chat AND in_workspace AND codex_visible AND NOT EXISTS(SELECT FROM workflows WHERE topic=t.id AND state='active')
+ SELECT gen_random_uuid(),id,'draft',$3 FROM topics t WHERE id=$1 AND work_rev=$2 AND t.state='active' AND NOT is_chat AND in_workspace AND NOT EXISTS(SELECT FROM workflows WHERE topic=t.id AND state='active')
  ON CONFLICT(topic) WHERE state='draft' DO UPDATE SET rev=workflows.rev+1,steps=excluded.steps,created=now()`, topic, rev, steps)
 	if err == nil && tag.RowsAffected() != 1 {
 		return ErrWorkChanged
@@ -380,7 +380,7 @@ func (c WorkChange) reprepare(ctx context.Context, tx pgx.Tx) error {
  FROM workflows w JOIN topics t ON t.id=w.topic JOIN workflow_turns wt ON wt.workflow=w.id AND wt.step=w.current_step
  JOIN chat_entries e ON e.message_id=wt.origin
  WHERE w.id=$1 AND w.rev=$2 AND w.state='active' AND wt.outcome IS NULL
- AND t.state='active' AND t.in_workspace AND t.codex_visible
+ AND t.state='active' AND t.in_workspace
  AND ((w.held AND $3='resume' AND NOT EXISTS(SELECT FROM gateway_receipts WHERE id=wt.review))
  OR (NOT w.held AND $3='revise' AND wt.review IS NULL AND e.state IN ('completed','failed')))
  FOR UPDATE OF w,wt`, c.Target, c.Rev, c.Status).Scan(&topic, &origin, &index, &steps)

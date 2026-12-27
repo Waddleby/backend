@@ -106,7 +106,7 @@ func checkMonitoring(f workspaceFixture) {
 		if j.monitor == nil || j.monitor.ID != m.ID {
 			t.Fatal("lost monitor")
 		}
-		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if !r.Monitor || !r.Research || r.Tools || r.Interactive || r.Recall != nil || r.Lookup != nil || len(r.History) != 1 || strings.Contains(r.History[0].Body, "900") || strings.Contains(r.History[0].Body, "private") {
 				t.Fatal("unsafe monitor request")
 			}

@@ -178,7 +178,7 @@ func (c WorkChange) saveBrief(ctx context.Context, tx pgx.Tx, policy SchedulePol
 		return ErrWorkInvalid
 	}
 	var main bool
-	if err := tx.QueryRow(ctx, `SELECT is_chat FROM topics WHERE id=$1 AND state='active' AND (is_chat OR in_workspace AND codex_visible)`, c.Target).Scan(&main); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT is_chat FROM topics WHERE id=$1 AND state='active' AND (is_chat OR in_workspace)`, c.Target).Scan(&main); err != nil {
 		return ErrWorkChanged
 	}
 	b := *c.Brief

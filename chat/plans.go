@@ -69,7 +69,7 @@ func (c WorkChange) changePlan(ctx context.Context, tx pgx.Tx) error {
 	}
 	var main bool
 	err := tx.QueryRow(ctx, `SELECT w.is_chat FROM chat_tasks t JOIN topics w ON w.id=t.topic_id
- WHERE t.id=$1 AND t.rev=$2 AND t.state='open' AND t.codex_visible AND w.state='active' AND (w.is_chat OR w.in_workspace AND w.codex_visible)`, c.Target, c.Rev).Scan(&main)
+ WHERE t.id=$1 AND t.rev=$2 AND t.state='open' AND w.state='active' AND (w.is_chat OR w.in_workspace)`, c.Target, c.Rev).Scan(&main)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
@@ -290,7 +290,7 @@ func withdrawStalePlans(ctx context.Context, tx pgx.Tx) (bool, error) {
 }
 
 const waitingSteps = ` FROM plan_readiness p JOIN topics t ON t.id=p.topic_id
- WHERE t.state='active' AND t.in_workspace AND t.codex_visible AND p.state='open' AND p.ready AND p.schedule_id IS NULL
+ WHERE t.state='active' AND t.in_workspace AND p.state='open' AND p.ready AND p.schedule_id IS NULL
  AND NOT EXISTS(SELECT FROM task_plans x WHERE x.task_id=p.task_id AND x.review)
  AND p.mode IN ('prepare','research') AND (p.deadline IS NULL OR p.deadline>$1)
  AND (SELECT NOT paused AND initiative<>'Quiet' FROM chat_automation)

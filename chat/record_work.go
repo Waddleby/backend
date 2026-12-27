@@ -24,7 +24,7 @@ func (c *recordChange) completeWork(ctx context.Context, tx pgx.Tx) error {
 	if r.Task != "" {
 		task := workReceipt{ID: r.Task, Rev: c.Effects.CapturedTask, State: "open"}
 		err := tx.QueryRow(ctx, `UPDATE chat_tasks t SET state='done',rev=rev+1,updated_at=now()
-  WHERE id=$1 AND topic_id=$2 AND rev=$3 AND state='open' AND codex_visible
+  WHERE id=$1 AND topic_id=$2 AND rev=$3 AND state='open'
   AND NOT EXISTS(SELECT FROM plan_readiness p JOIN task_plans m USING(task_id) WHERE p.task_id=t.id AND (NOT p.ready OR m.review OR p.mode<>'manual'))
   RETURNING title`, task.ID, c.Topic, task.Rev).Scan(&task.Title)
 		if err == nil {

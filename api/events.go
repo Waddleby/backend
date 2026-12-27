@@ -58,7 +58,6 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
 			return
 		}
-		r.Header.Set("X-Waddleby-Stream", "1")
 	}
 	socket := s.Metrics.Begin("socket")
 	outcome := "closed"
@@ -88,12 +87,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	// Subscribe before ready so the initial API catch-up cannot race a commit.
 	next := s.store.Watch()
 	var partial <-chan struct{}
-	var flush <-chan time.Time
 	shown := map[string]string{}
-	if r.Header.Get("X-Waddleby-Stream") == "1" {
-		// First snapshot includes any answer already in progress on reconnect.
-		flush = time.After(0)
-	}
+	// First snapshot includes any answer already in progress on reconnect.
+	flush := time.After(0)
 	revoked, _ := r.Context().Value(revocationKey{}).(<-chan struct{})
 	valid := func(touch bool) bool {
 		if !browser || s.WebSession(session, touch) {

@@ -89,7 +89,7 @@ func (f workspaceFixture) send(topic, text string) *Job {
 func (f workspaceFixture) snapshot() *Workspace {
 	t := f.t
 	t.Helper()
-	p, err := f.store.History(f.ctx, Window{Forward: true, Limit: 10, Workspace: true})
+	p, err := f.store.History(f.ctx, Window{Forward: true, Limit: 10})
 	if err != nil || p.Workspace == nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func (f workspaceFixture) complete(j *Job, text string) {
 func (f workspaceFixture) history(topic string) []Message {
 	t := f.t
 	t.Helper()
-	page, err := f.store.History(f.ctx, Window{Scope: topic, Cursor: 1 << 62, Workspace: true, Limit: 100})
+	page, err := f.store.History(f.ctx, Window{Scope: topic, Cursor: 1 << 62, Limit: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	if err != nil || j == nil || !j.interactive {
 		t.Fatal("manual launch must be interactive", err)
 	}
-	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		w = f.do(WorkChange{Action: "cancel", Target: task.ID, Rev: f.snapshot().Tasks[0].Rev}, nil)
 		return turn.Answer{}, context.Canceled
 	}, nil)
@@ -328,17 +328,6 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	if _, err := s.ChangeMemory(ctx, raw); err != nil {
 		t.Fatal(err)
 	}
-	// Records predating the mandatory inference path retain their
-	// visibility flag. Upgrades must never expose this legacy metadata.
-	hidden, hiddenTask := newID(), newID()
-	f.do(WorkChange{CommandID: hidden, Action: "create_topic", Title: "Local-only metadata"}, nil)
-	f.do(WorkChange{CommandID: hiddenTask, Action: "create_task", Title: "Local-only note"}, nil)
-	if _, err := s.db.Exec(ctx, "UPDATE topics SET codex_visible=false WHERE id=$1", hidden); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(ctx, "UPDATE chat_tasks SET codex_visible=false WHERE id=$1", hiddenTask); err != nil {
-		t.Fatal(err)
-	}
 	laterID := newID()
 	if _, err := s.Send(ctx, Command{CommandID: laterID, Body: "What projects?"}, ""); err != nil {
 		t.Fatal(err)
@@ -352,7 +341,7 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 		t.Fatal("expected a fresh context", err)
 	}
 	for _, l := range j.history {
-		if strings.Contains(l.Body, "Local-only") || strings.Contains(l.Body, "Travel slowly.") {
+		if strings.Contains(l.Body, "Travel slowly.") {
 			t.Fatal("private content in inference")
 		}
 	}
@@ -363,6 +352,9 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	}
 	linked := 0
 	for _, m := range p.Messages {
+		if m.TopicID != "" {
+			continue
+		}
 		if len(m.TopicLinks) > 0 {
 			if len(m.TopicLinks) != 1 || m.TopicLinks[0] != topic.ID || m.Author != "assistant" {
 				t.Fatal("wrong topic link")
@@ -371,9 +363,6 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 		}
 		if m.Body == "Changed" {
 			t.Fatal("published a rolled back message")
-		}
-		if m.TopicID != "" {
-			t.Fatal("legacy client saw a topic")
 		}
 	}
 	if linked != 4 {
@@ -444,7 +433,7 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 		t.Fatal(j)
 	}
 	attempts := 0
-	s.Process(ctx, j, "", func(_ context.Context, r turn.Request, u <-chan turn.Update, preview func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, u <-chan turn.Update, preview func(string)) (turn.Answer, error) {
 		if r.Tools || r.Interactive || u != nil || preview != nil {
 			t.Error("scheduled retry changed scope")
 		}
@@ -714,7 +703,7 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time, other strin
 	}
 	var reply *Job
 	var followUp string
-	s.Process(ctx, running, "", func(live context.Context, r turn.Request, updates <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, running, func(live context.Context, r turn.Request, updates <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if !r.Research || r.Tools || updates != nil || len(r.History) != 1 {
 			t.Fatal("invalid research scope")
 		}
@@ -959,7 +948,7 @@ func (f workspaceFixture) checkScheduledMemory(t *testing.T, now time.Time) {
 	f.complete(j, "Scheduled")
 	j = f.run(t, now, true)
 	attempts := 0
-	s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		attempts++
 		hasFact := strings.Contains(fmt.Sprint(r.History), fact)
 		if hasFact || r.Recall == nil {
@@ -1074,7 +1063,7 @@ func checkTopicTurns(t *testing.T, ctx context.Context, s *Store, chat string) {
 		t.Fatal("expected delegated task", err)
 	}
 	const correction = "Only after 10 am"
-	s.Process(ctx, j, "", func(ctx context.Context, _ turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(ctx context.Context, _ turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		_, err := s.Send(ctx, Command{CommandID: newID(), TopicID: topic, Body: correction}, "")
 		return turn.Answer{Final: "09:00"}, err
 	}, nil)
@@ -1417,7 +1406,7 @@ func checkCrossTopicMemory(f workspaceFixture) {
 	// Use the same scoped, message-free read as the receipt sheet.
 	linked := func(want int) *MemorySnapshot {
 		t.Helper()
-		p, err := s.History(ctx, Window{Workspace: true, Scope: topic.ID, Cursor: 1, Limit: 50})
+		p, err := s.History(ctx, Window{Scope: topic.ID, Cursor: 1, Limit: 50})
 		if err != nil || len(p.Messages) != 0 || p.TopicMemory == nil {
 			t.Fatal("could not load receipt", err)
 		}

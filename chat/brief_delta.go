@@ -94,7 +94,7 @@ func (s *Store) currentDigestInput(ctx context.Context, tx pgx.Tx, job *privateJ
 	var plan BriefPlan
 	var seen []string
 	var main bool
-	err := tx.QueryRow(ctx, `SELECT `+planJSON+`,b.seen,t.is_chat FROM brief_plans b JOIN topics t ON t.id=b.topic_id WHERE (t.is_chat OR t.in_workspace AND t.codex_visible) AND t.state='active' AND b.topic_id=$1 AND b.planner=$2 AND b.next_at IS NOT NULL AND attention_allowed(b.area,$3::text::timestamp,false)`, topic, job.key, wall(now)).Scan(&plan, &seen, &main)
+	err := tx.QueryRow(ctx, `SELECT `+planJSON+`,b.seen,t.is_chat FROM brief_plans b JOIN topics t ON t.id=b.topic_id WHERE (t.is_chat OR t.in_workspace) AND t.state='active' AND b.topic_id=$1 AND b.planner=$2 AND b.next_at IS NOT NULL AND attention_allowed(b.area,$3::text::timestamp,false)`, topic, job.key, wall(now)).Scan(&plan, &seen, &main)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}

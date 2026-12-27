@@ -49,7 +49,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	var first string
 	var deeper bool
 	err := tx.QueryRow(ctx, `SELECT e.id::text,connector,e.account,e.stage='investigate',CASE WHEN e.state='running' THEN e.started_at ELSE now() END,(SELECT id::text FROM topics WHERE is_chat),
- (SELECT coalesce(jsonb_agg(t),'[]') FROM (SELECT id,work_rev AS rev,name,left(goal,160) AS goal,left(status_line,120) AS status FROM topics WHERE in_workspace AND codex_visible AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)t)
+ (SELECT coalesce(jsonb_agg(t),'[]') FROM (SELECT id,work_rev AS rev,name,left(goal,160) AS goal,left(status_line,120) AS status FROM topics WHERE in_workspace AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)t)
  FROM connector_events e JOIN wake_preferences pref USING(id) JOIN connector_accounts a ON e.connector=a.id AND e.account=a.account
  WHERE (($2='' AND e.state='queued') OR ($2<>'' AND e.id::text=$2 AND e.state='running')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND e.received_at>now()-interval '24 hours' AND NOT (SELECT paused FROM chat_automation)
  AND e.critical=$1 AND e.triage NOT IN ('pending','checking')
@@ -70,7 +70,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		}
 	}
 	// Pack waiting observations from the same source and principal into
-	// one check. Legacy unkeyed events keep their single-answer contract.
+	// one check. Watch events have no resource and are checked one at a time.
 	limit := connector.BatchLimit
 	if j.stage == turn.Route {
 		limit = triage.BatchLimit
@@ -218,8 +218,8 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	return &j, nil
 }
 
-func (s *Store) processEvent(ctx context.Context, j *Job, model string, run turn.Runner) {
-	answer, err := run(ctx, turn.Request{History: j.history, Connector: true, Stage: j.stage, Model: model}, nil, nil)
+func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
+	answer, err := run(ctx, turn.Request{History: j.history, Connector: true, Stage: j.stage}, nil, nil)
 	var decisions map[string]decision
 	busy := errors.Is(err, turn.ErrBusy)
 	if err == nil && len(answer.Proposals) == 0 {

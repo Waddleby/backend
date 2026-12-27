@@ -242,7 +242,7 @@ func (w *Workspace) review(id string) reviewState {
 }
 
 const dueProjects = ` FROM topics t LEFT JOIN project_reviews r ON r.topic_id=t.id
- WHERE t.in_workspace AND t.codex_visible AND t.state='active' AND NOT t.managed_paused
+ WHERE t.in_workspace AND t.state='active' AND NOT t.managed_paused
  AND (SELECT NOT paused AND initiative<>'Quiet' FROM chat_automation)
  AND (r.topic_id IS NULL OR r.next_at<=$1 OR (r.show_at>r.checked_at AND r.show_at<=$1) OR r.initiative<>(SELECT initiative FROM chat_automation)
  OR (r.checked_at<$1-interval '1 minute' AND (t.last_activity_at>r.checked_at

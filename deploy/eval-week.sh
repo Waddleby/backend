@@ -45,8 +45,6 @@ services:
     environment:
       WADDLEBY_TEST_DATABASE: disposable
       WADDLEBY_TEST_WEEK: "${WEEK_MODE}"
-      WADDLEBY_FAST_MODEL: "${WADDLEBY_FAST_MODEL:-}"
-      WADDLEBY_DEEP_MODEL: "${WADDLEBY_DEEP_MODEL:-}"
 YAML
 if [ "$mode" = live ]; then
     if [ "${WADDLEBY_PROVIDER:-codex}" = plan ]; then

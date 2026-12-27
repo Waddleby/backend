@@ -18,7 +18,6 @@ import (
 type Config struct {
 	Provider        func(context.Context, turn.Request, <-chan turn.Update, func(string) error, inference.Options) (turn.Answer, error)
 	standby         *inference.Standby
-	Fast, Deep      string
 	Suite, Baseline string
 	IDs             []string
 	Repeat          int

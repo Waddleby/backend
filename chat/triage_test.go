@@ -97,7 +97,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	if err != nil || j == nil || !j.event || len(j.events) != 1 || j.events[0].Resource != "alarm" {
 		t.Fatal("no isolated direct wake", err)
 	}
-	s.Process(ctx, j, "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		var evidence struct {
 			Critical bool `json:"critical"`
 		}
@@ -155,7 +155,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	if err != nil || j == nil || !j.event || len(j.events) != 1 || j.events[0].Text != "incident" {
 		t.Fatal("routine backlog won over incident", err)
 	}
-	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Final: `{"decision":"silent"}`}, nil
 	}, nil)
 	state(direct.ID, "silent/direct")
@@ -232,7 +232,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	}
 	// Refusals release the incident lane and leave the assessment budget intact.
 	for _, delay := range []int{2, 4, 8, 16, 30, 30} {
-		s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return turn.Answer{}, turn.ErrBusy
 		}, nil)
 		var valid bool
@@ -252,7 +252,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	previous := s.Metrics
 	s.Metrics = telemetry.New("worker", io.Discard)
 	defer func() { s.Metrics = previous }()
-	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{}, context.DeadlineExceeded
 	}, nil)
 	state(retry.ID, "queued/direct")
@@ -265,7 +265,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	if j, err = s.NextIncident(ctx); err != nil || j == nil {
 		t.Fatal("lost retry", err)
 	}
-	s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Final: `{"decision":"silent"}`}, nil
 	}, nil)
 	state(retry.ID, "silent/direct")

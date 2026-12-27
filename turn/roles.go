@@ -13,8 +13,6 @@ const (
 	Lark  Role = "lark"
 )
 
-func (r Role) FastModel() bool { return r == Pip || r == Robin || r == Wren || r == Owl }
-
 // ValidEffort covers the reasoning levels in the pinned provider protocol.
 // The agent still checks the selected model's advertised capabilities.
 func ValidEffort(v string) bool {

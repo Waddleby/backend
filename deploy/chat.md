@@ -83,9 +83,9 @@ The server subscribes before serving the first request. It sends plain text `rea
 
 ### Topics, tasks and agent tools
 
-Follow the [upgrade procedure for 081](README.md#upgrading-to-081) to upgrade chat, worker and agent together. Codex needs refreshed NATS permissions for the new inference protocol. The migration preserves existing records. Pending standalone questions on Main Chat replies linking one active topic move there, keeping their request IDs. Earlier automatic decision messages are hidden only when their original command receipts match.
+Follow the [upgrade procedure for 081](README.md#upgrading-to-081) to upgrade chat, worker and agent together. Codex needs refreshed NATS permissions for the new inference protocol. The migration preserves existing records. Pending standalone questions on Main Chat replies linking one active topic move there, keeping their request IDs.
 
-- Set `workspace: 1` on `chat.history` or `workspace=1` on GET. The page carries a shared sequence across visible conversations. Main Chat rows omit `topicId`. To page one conversation, also pass `scope` with its UUID, including the root `chatId` for Main Chat. Without workspace opt-in the history remains Main Chat only.
+- A `chat.history` page carries a shared sequence across visible conversations. Main Chat rows omit `topicId`. To page one conversation, also pass `scope` with its UUID, including the root `chatId` for Main Chat.
 - Send `chat.send` with the root `chatId` and an optional `topicId`. The server rejects sends into archived topics. Keep the same conversation on a retry.
 - Apply the latest `workspace.version` even if a page has no messages. Snapshots include topics, unfinished tasks, 100 recently closed tasks, pending requests, active continuations and 50 recent decisions. History rows also include their own `requests` so older cards retain the question and result. Task results include up to 2,048 characters. Open the conversation for the full reply. Unread markers are per device.
 - Send `work.change` over the socket. On transport failure, POST the same parameters to `/v1/chat/work`. Preserve the original command UUID across retries. Success returns a fresh workspace snapshot with no message rows. Follow the usual `changed` event to load any new messages.
@@ -352,7 +352,7 @@ Use a new lower-case note UUID for `add`, the existing UUID for `edit` or `forge
 
 ### Reply progress
 
-Add `X-Waddleby-Stream: 1` to the socket upgrade for progress while a message is running. Each frame replaces the previous phase for its reply. Text stays empty until a completed message is available through history.
+The socket also sends progress while a message is running. Each frame replaces the previous phase for its reply. Text stays empty until a completed message is available through history.
 
 ~~~json
 {"event":"chat.preview","replyTo":"61e54451-7ee7-48b4-b3ce-e3ce07d81e7f","text":"","phase":"reading"}
