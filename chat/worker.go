@@ -415,11 +415,7 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		}
 	}
 	if j.task != "" {
-		state := "done"
-		if waiting {
-			state = "waiting"
-		}
-		_, err = tx.Exec(ctx, `UPDATE chat_tasks SET state=$2,rev=rev+1,updated_at=now(),result_id=$3 WHERE turn_id=$1`, j.id, state, id)
+		err = j.settleTask(ctx, tx, id, body, waiting)
 	}
 	if err != nil {
 		return err

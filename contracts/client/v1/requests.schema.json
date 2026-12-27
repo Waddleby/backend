@@ -1449,6 +1449,76 @@
       },
       "description": "Named brief ID and revision."
     },
+    "DoAcceptTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "accept_task"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Close a finished task the owner has read. Reopen brings it back."
+    },
+    "DoCheckTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "check_task"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Look again now instead of at the planned time."
+    },
+    "DoReopenCommitment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "reopen_commitment"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Wait again after a stop, a completion or an unanswered check."
+    },
+    "DoResumeSchedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "resume_schedule"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Start a stopped routine again at its next usual time."
+    },
+    "DoStopWorker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "stop_worker"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Stop a private check and everything it started. This cannot be undone."
+    },
     "DoCancelSchedule": {
       "type": "object",
       "additionalProperties": false,
@@ -2527,6 +2597,11 @@
     "WorkChange": {
       "oneOf": [
         {"$ref":"#/$defs/DoAppOption"},
+        {"$ref":"#/$defs/DoAcceptTask"},
+        {"$ref":"#/$defs/DoCheckTask"},
+        {"$ref":"#/$defs/DoReopenCommitment"},
+        {"$ref":"#/$defs/DoResumeSchedule"},
+        {"$ref":"#/$defs/DoStopWorker"},
         {"$ref":"#/$defs/DoRunProgram"},
         {"$ref":"#/$defs/DoManageProject"},
         {"$ref":"#/$defs/DoWorkflow"},

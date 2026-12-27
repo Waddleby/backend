@@ -23,6 +23,7 @@ var readRoutes = map[string]string{
 	"trace.get":         "/trace/{id}",
 	"sources.list":      "/sources/{id}",
 	"document.get":      "/documents/{id}",
+	"work.get":          "/work/{id}",
 	"records.list":      "/records",
 	"decisions.list":    "/decisions",
 	"lab.review":        "/lab",
@@ -92,7 +93,7 @@ func (s *Server) readPage(ctx context.Context, method string, q readQuery) (chat
 		if ok {
 			return s.historyWithApprovals(ctx, window)
 		}
-	case "trace.get", "investigation.get", "sources.list", "document.get":
+	case "trace.get", "investigation.get", "sources.list", "document.get", "work.get":
 		id := q["id"]
 		if !chat.ValidID(id) {
 			break
@@ -115,6 +116,8 @@ func (s *Server) readPage(ctx context.Context, method string, q readQuery) (chat
 			break
 		}
 		switch method {
+		case "work.get":
+			return s.store.WorkDetail(ctx, id)
 		case "trace.get":
 			return s.store.Trace(ctx, id)
 		case "investigation.get":
