@@ -38,8 +38,7 @@ func (m *Metrics) registerService(role string) {
 			m.events.WithLabelValues(op, "error")
 			m.events.WithLabelValues(op, "timeout")
 		}
-		m.events.WithLabelValues("program_claim", "error")
-		for _, op := range []string{"settlement", "event", "program"} {
+		for _, op := range []string{"settlement", "event"} {
 			m.events.WithLabelValues(op, "failed")
 		}
 		m.events.WithLabelValues("settlement", "commit_failed")
@@ -74,7 +73,7 @@ func stage(key string) string {
 	switch key {
 	case "result_lookup", "http_chat", "http_auth", "http_files", "http_socket", "http_voice", "http_settings", "http_hooks", "http_other", "http_ready",
 		"socket", "socket_read", "socket_send", "socket_work", "socket_memory", "socket_file", "socket_invalid",
-		"clock_wait", "clock_hold", "chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "program", "program_claim", "push",
+		"clock_wait", "clock_hold", "chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "push",
 		"reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "agent", "admission", "publish", "plan", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
 		return key
 	default:

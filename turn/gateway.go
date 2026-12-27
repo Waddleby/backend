@@ -20,7 +20,6 @@ type Scope struct {
 	Resume          string            `json:"resume,omitempty"`
 	Depth           int               `json:"depth,omitempty"`
 	Origin          string            `json:"origin,omitempty"`
-	Program         bool              `json:"program,omitempty"`
 	Routes          map[string]string `json:"routes,omitempty"`
 	Calendar        string            `json:"calendar,omitempty"`
 	PollRevision    string            `json:"pollRevision,omitempty"`

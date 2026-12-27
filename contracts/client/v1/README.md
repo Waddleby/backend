@@ -449,11 +449,9 @@ The isolated recap turn has no tools or prior conversation. Only the server writ
 
 The workspace field `knowledge` contains up to 120 recent evidence edges with endpoint IDs, observed date, proof, confidence and optional owner feedback. Do not combine endpoints by name. Send `relationship_feedback` with the edge ID as target, its current rev and status `correct` plus an answer, or `hide` or `undo` alone. Undo returns to the recorded evidence. Reload on conflict.
 
-### Device availability and app editing
+### Device availability
 
 The optional `push.register` availability is `active`, `busy` or `idle`. Omit it to opt out. Refresh while in the foreground. Active or busy hints expire after 150 seconds and never authorize access to device data.
-
-Use `preview_program` with the document target, rev and candidate source as answer. Render the returned `appPreview` inside the same restricted frame as a saved result, with actions disabled. No state, connector or file data is available. Use `app_option` with target, rev and one of `pin`, `unpin`, `notify` or `silent`. New editions reset grants, data and alert consent.
 
 ### People, focus and workflows
 
@@ -468,15 +466,6 @@ An inspected `GatewayReview` can have `workflow: true`. Workflow reads require a
 A `draft` is a proposed plan, never a running grant. Send `workflow` with `accept` against the draft ID and revision with owner-reviewed steps as answer. `pause` withdraws the pending review. `resume` prepares the same step again. `revise` replaces only the current instructions on a needs-input or interrupted step that never issued a review. Send the complete revised detail as answer. Stop can discard a draft or end a running chain.
 
 For `workflow` start, target an active project with its work rev. The answer is a JSON string encoding two to six ordered objects. Copy account (id), revision and a tool from that account’s actions in `apps.list` and include detail (up to 320 characters). The workflow revision token is opaque. An explicit owner choice can bind a step to an existing task using both `taskId` and `taskRev` for a tool listed in the account’s `writes` array. Never preselect this option. Only a confirmed write can complete the task. The server rechecks its revision and prerequisites at approval. Referenced receipts must still be available before approving a dependent request. The owner approves each step separately. Workspace `workflows` reports the latest chain per topic with zero-based current index. Stop targets the workflow ID and rev, without answer. Reuse command IDs after lost acknowledgements. Starting a new chain is a new decision. Never automatically repeat steps from a stopped plan.
-
-### Server-run tools
-
-An owner fetches the current edition using document.get. An optional program includes status, precise access labels, optional digest, latest run id, next refresh, cadence and sanitized HTML. Optional language, log lines and history entries (at, status, ms) describe the run. A download has a format (pdf, docx, xlsx or pptx) and base64 data. Save only on an explicit user action. A workspace programs entry is a status summary only. Fetch the document again before displaying content or requesting a run.
-
-Use run_program with target document UUID, rev and the returned runId when present. Include digest for once, quarter_hour, hourly, daily and interact. For interact, title is the clicked data-action and answer is a JSON object of string field values. Stop cancels pending work and timers. Clear also drops saved state. Preserve the same commandId on transport retry. On a conflict reload the current edition before a new decision.
-
-Render returned HTML inside the dedicated script-disabled surface only. The trusted bridge handles genuine button clicks and named values. Never evaluate source in a privileged client, interpret output as markup in the main window or supply session credentials to a tool.
-
 
 ### Login art and Meet imports
 

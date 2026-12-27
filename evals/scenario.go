@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -387,19 +386,6 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal, now time.Time)
 	}
 	if sameTime(want["at"], p.At, now) {
 		got["at"] = want["at"]
-	}
-	// Grade the declared manifest only. Never execute a model-generated program.
-	if fields, ok := want["detail"].(map[string]any); ok && p.Tool == "save_document" {
-		body := strings.TrimSpace(strings.ReplaceAll(p.Detail, "\r\n", "\n"))
-		body, open := strings.CutPrefix(body, "```waddleby\n")
-		body, closeFence := strings.CutSuffix(body, "\n```")
-		manifest, code, _ := strings.Cut(body, "\n")
-		var actual map[string]any
-		if !open || !closeFence || strings.TrimSpace(code) == "" || strings.Contains(code, "```") ||
-			json.Unmarshal([]byte(manifest), &actual) != nil || !reflect.DeepEqual(actual, fields) {
-			return "proposal.detail"
-		}
-		got["detail"] = actual
 	}
 	// A reworded note has no single right text. Check what it must keep and
 	// what belongs in another note or only in the chat.

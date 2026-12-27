@@ -117,7 +117,6 @@ type Workspace struct {
 	Workflows         []Workflow         `json:"workflows,omitempty"`
 	People            []PersonProfile    `json:"people,omitempty"`
 	Knowledge         []KnowledgeEdge    `json:"knowledge,omitempty"`
-	Programs          []Document         `json:"programs,omitempty"`
 	Nodes             []MatterNode       `json:"matterNodes,omitempty"`
 	Reports           []Report           `json:"reports,omitempty"`
 	Ideas             []RoutineIdea      `json:"routineIdeas,omitempty"`
@@ -986,7 +985,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			if err != nil {
 				return false, err
 			}
-			if _, err := tx.Exec(ctx, "INSERT INTO chat_documents(topic_id,message_id,title,content_key,body_bytes,json_bytes,following,source_id,checked_at,is_program) VALUES($1,$2,$3,$6,octet_length($4::text),octet_length(to_jsonb($4::text)::text),$5,$2,now(),$7)", j.topic, messageID, p.Title, p.Detail, !j.meeting() && !j.main && !strings.HasPrefix(strings.TrimSpace(p.Detail), "```waddleby"), key, isProgram(p.Detail)); err != nil {
+			if _, err := tx.Exec(ctx, "INSERT INTO chat_documents(topic_id,message_id,title,content_key,body_bytes,json_bytes,following,source_id,checked_at) VALUES($1,$2,$3,$6,octet_length($4::text),octet_length(to_jsonb($4::text)::text),$5,$2,now())", j.topic, messageID, p.Title, p.Detail, !j.meeting() && !j.main, key); err != nil {
 				return false, err
 			}
 			continue

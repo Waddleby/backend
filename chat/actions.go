@@ -23,7 +23,6 @@ var (
 )
 
 type WorkChange struct {
-	RunID          string                    `json:"runId,omitempty"`
 	Setup          *SetupPlan                `json:"setup,omitzero"`
 	Avatar         string                    `json:"avatar,omitempty"`
 	Attention      *agenttools.AttentionEdit `json:"attention,omitzero"`
@@ -62,15 +61,13 @@ func (c WorkChange) validEnvelope() bool {
 	if !ValidID(c.CommandID) || !ValidID(c.ChatID) || c.Target != "" && !ValidID(c.Target) || c.Rev < 0 {
 		return false
 	}
-	if strings.ContainsRune(c.Answer, 0) || len(c.Answer) > 4096 && c.Action != "edit_document" && c.Action != "preview_program" {
+	if strings.ContainsRune(c.Answer, 0) || len(c.Answer) > 4096 && c.Action != "edit_document" {
 		return false
 	}
 	if c.Digest != "" && len(c.Digest) != 64 {
 		return false
 	}
 	switch c.Action {
-	case "run_program":
-		c.RunID, c.Digest = "", ""
 	case "confirm_write":
 		c.Digest = ""
 	case "set_identity":
@@ -107,7 +104,7 @@ func (c WorkChange) validEnvelope() bool {
 	case "connect_commitment", "restore_document":
 		c.Restore = 0
 	}
-	return c.RunID == "" && c.Digest == "" && c.Avatar == "" && c.Setup == nil &&
+	return c.Digest == "" && c.Avatar == "" && c.Setup == nil &&
 		c.Attention == nil && c.Area == "" && c.Responsibility == "" && c.Brief == nil &&
 		c.Selections == nil && c.Scenario == nil && c.Expense == nil && c.Limits == nil &&
 		c.Plan == nil && c.Routine == nil && c.Link == nil && c.Booking == nil &&
@@ -120,9 +117,6 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 		return Page{}, ErrWorkInvalid
 	}
 	p := Page{Mode: ProtocolMode, Messages: []Message{}}
-	if c.Action == "preview_program" {
-		return s.previewProgram(ctx, c)
-	}
 	encoded, err := json.Marshal(c)
 	if err != nil {
 		return Page{}, err
@@ -209,10 +203,6 @@ func (s *Store) ChangeWork(ctx context.Context, data []byte) (Page, error) {
 				}
 				_, err = tx.Exec(ctx, `UPDATE chat_automation SET hidden_tips=CASE WHEN $2='restore' THEN array_remove(hidden_tips,$1)
 				 WHEN $1=ANY(hidden_tips) THEN hidden_tips ELSE array_append(hidden_tips,$1) END`, c.Title, c.Status)
-			case "app_option":
-				err = c.appOption(ctx, tx)
-			case "run_program":
-				err = c.queueProgram(ctx, tx)
 			case "manage_project":
 				err = c.manageProject(ctx, tx, s.schedule)
 			case "suggestion_feedback":

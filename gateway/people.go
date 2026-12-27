@@ -163,7 +163,7 @@ func (c *Service) rememberContacts(t target, p policy, items []contact) {
 // Caller holds c.mu. Never broaden a scoped automation. Re-evaluate the
 // contact permission even when a reviewed tool result is retrieved later.
 func (c *Service) recognize(scope turn.Scope, t target, p policy, q turn.ToolQuery, raw string) string {
-	if raw == "" || scope.Scheduled || scope.Program || len(scope.Routes) > 0 || scope.Topic == "" || q.Action != "call_mcp_tool" {
+	if raw == "" || scope.Scheduled || len(scope.Routes) > 0 || scope.Topic == "" || q.Action != "call_mcp_tool" {
 		return raw
 	}
 	if t.Service == "contacts" && (q.Tool == "search_contacts" || q.Tool == "get_contact") {

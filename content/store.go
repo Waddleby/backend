@@ -22,6 +22,8 @@ const Directory = "/var/lib/waddleby/content"
 type Kind string
 
 const (
+	// Nothing writes these since migration 166. Collect needs the name to delete
+	// the files that are left. Remove it in the release after that.
 	Program    Kind = "programs"
 	Transcript Kind = "calls"
 	Identity   Kind = "identity"

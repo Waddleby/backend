@@ -2617,29 +2617,13 @@
       "properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"action":{"const":"manage_project"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"status":{"enum":["start","stop","pause","resume","research"]},"title":{"type":"string","minLength":1,"maxLength":240}},
       "oneOf":[{"properties":{"status":{"enum":["start","research"]}},"required":["title"]},{"properties":{"status":{"enum":["pause","resume","stop"]},"title":false}}]
     },
-    "DoAppOption":{"type":"object","required":["chatId","mode","commandId","action","target","rev"],"additionalProperties":false,"properties":{"chatId":{"$ref":"#/$defs/Identifier"},"commandId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},"action":{"enum":["app_option","preview_program"]},"answer":{"type":"string","maxLength":16000},"status":{"enum":["pin","unpin","notify","silent"]}},"oneOf":[{"properties":{"action":{"const":"app_option"},"answer":false},"required":["status"]},{"properties":{"action":{"const":"preview_program"},"status":false},"required":["answer"]}]},
-    "DoRunProgram": {
-      "type":"object","additionalProperties":false,
-      "required":["chatId","mode","commandId","action","target","rev","status"],
-      "properties":{
-        "chatId":{"$ref":"#/$defs/Identifier"},"mode":{"const":"codex"},"commandId":{"$ref":"#/$defs/Identifier"},
-        "action":{"const":"run_program"},"target":{"$ref":"#/$defs/Identifier"},"rev":{"type":"integer","minimum":1},
-        "runId":{"$ref":"#/$defs/Identifier"},"status":{"enum":["once","quarter_hour","hourly","daily","interact","stop","clear"]},
-        "digest":{"type":"string","pattern":"^[0-9a-f]{64}$"},"title":{"type":"string","pattern":"^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$"},"answer":{"type":"string","maxLength":4096}
-      },
-      "oneOf":[{"properties":{"status":{"enum":["once","quarter_hour","hourly","daily"]},"title":false,"answer":false},"required":["digest"]},
-        {"properties":{"status":{"const":"interact"}},"required":["runId","digest","title","answer"]},
-        {"properties":{"status":{"enum":["stop","clear"]},"title":false,"answer":false,"digest":false},"required":["runId"]}]
-    },
     "WorkChange": {
       "oneOf": [
-        {"$ref":"#/$defs/DoAppOption"},
         {"$ref":"#/$defs/DoAcceptTask"},
         {"$ref":"#/$defs/DoCheckTask"},
         {"$ref":"#/$defs/DoReopenCommitment"},
         {"$ref":"#/$defs/DoResumeSchedule"},
         {"$ref":"#/$defs/DoStopWorker"},
-        {"$ref":"#/$defs/DoRunProgram"},
         {"$ref":"#/$defs/DoManageProject"},
         {"$ref":"#/$defs/DoWorkflow"},
         {"$ref":"#/$defs/DoTaskDuration"},

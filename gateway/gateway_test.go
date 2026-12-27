@@ -203,9 +203,9 @@ func TestPollPolicy(t *testing.T) {
 		t.Fatal("active check denied", err)
 	}
 	// A worker cannot downgrade to interactive permissions or use another route.
-	for _, scope := range []turn.Scope{{Program: true, Topic: "topic"}, {Program: true, Scheduled: true, Topic: "topic"}, {Program: true, Scheduled: true, Topic: "topic", Routes: map[string]string{home.ID: "stale"}}} {
+	for _, scope := range []turn.Scope{{Topic: "topic", Routes: map[string]string{home.ID: accounts[0].Revision}}, {Scheduled: true, Topic: "topic", Routes: map[string]string{home.ID: "stale"}}} {
 		if _, err = c.Invoke(t.Context(), scope, turn.ToolQuery{Account: home.ID, Action: "call_mcp_tool", Tool: tool, Arguments: "{}"}); err == nil {
-			t.Fatal("unbound artifact read")
+			t.Fatal("unbound worker read")
 		}
 	}
 	edit.Rev = accounts[0].Revision

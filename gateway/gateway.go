@@ -371,10 +371,6 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	}()
 	c.mu.Lock()
 	c.prune()
-	if scope.Program && (!scope.Scheduled || scope.Topic == "" || scope.Calendar != "" || len(scope.Routes) == 0 || q.Action != "call_mcp_tool") {
-		c.mu.Unlock()
-		return "", errDenied
-	}
 	if len(scope.Routes) > 0 {
 		if !scope.Scheduled || scope.Topic == "" {
 			c.mu.Unlock()
@@ -435,7 +431,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		c.mu.Unlock()
 		return "", errDenied
 	}
-	welcome := !scope.Program && scope.Scheduled && scope.Topic != "" && len(scope.Routes) > 0 && scope.Calendar == ""
+	welcome := scope.Scheduled && scope.Topic != "" && len(scope.Routes) > 0 && scope.Calendar == ""
 	if q.Action == turn.WelcomeInbox || welcome && t.Service == "gmail" {
 		if q.Action != turn.WelcomeInbox || !welcome || !p.Poll || t.Service != "gmail" || q.Tool != "search_threads" || q.Arguments != "" {
 			c.mu.Unlock()

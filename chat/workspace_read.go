@@ -27,7 +27,6 @@ func (w *workspaceRow) columns(add func(string, any)) {
 	add(peopleRows, &w.People)
 	add(knowledgeRows, &w.Knowledge)
 	add(assignmentRows, &w.Assignments)
-	add(programRows, &w.Programs)
 	add(matterRows, &w.Nodes)
 	add(reportRows, &w.Reports)
 	add(ideaRows, &w.Ideas)
@@ -156,7 +155,7 @@ const workspaceActiveBriefs = `(SELECT coalesce(jsonb_agg(jsonb_build_object('id
 
 const workspaceEvidenceRows = `coalesce(` + availableEvidence + `,'{}'::jsonb) || coalesce((SELECT jsonb_object_agg(s.id,d.fingerprint) FROM project_scenarios s JOIN opportunity_dismissals d ON d.source_id=s.id),'{}'::jsonb)`
 
-const workspaceDocuments = `(SELECT jsonb_agg(` + documentInfo + ` ORDER BY coalesce(d.updated_at,d.created_at) DESC,d.id) FROM (SELECT id,title,topic_id,rev,is_program,pinned_app,app_alerts,outdated,following,source_kind,checked_at,updated_at,created_at FROM chat_documents ORDER BY pinned_app DESC, coalesce(updated_at,created_at) DESC,id LIMIT 100) d)`
+const workspaceDocuments = `(SELECT jsonb_agg(` + documentInfo + ` ORDER BY coalesce(d.updated_at,d.created_at) DESC,d.id) FROM (SELECT id,title,topic_id,rev,outdated,following,source_kind,checked_at,updated_at,created_at FROM chat_documents ORDER BY coalesce(updated_at,created_at) DESC,id LIMIT 100) d)`
 
 const workspaceNotifications = `(SELECT coalesce(jsonb_agg(jsonb_build_object('id',n.id,'source',n.connector,'revision',n.revision,'rating',n.rating,'ratingRev',coalesce(n.rating_rev,0),'learned',n.learned,'evidence',n.evidence,'why',n.explanation,'suggestion',n.suggestion,'related',n.link,'canDraft',n.can_draft,'label',n.label,'preference',n.saved,'choice',n.choice,'messageId',coalesce(n.message_id::text,''))),'[]') FROM (
  SELECT e.id,e.explanation,e.suggestion,

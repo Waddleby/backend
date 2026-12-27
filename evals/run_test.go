@@ -117,7 +117,7 @@ func TestWrongOutcomesFail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	judgment, err := load("challenges/judgment", []string{"double-app", "work-brief-blocked", "mail-direct", "preference-mixed",
+	judgment, err := load("challenges/judgment", []string{"work-brief-blocked", "mail-direct", "preference-mixed",
 		"preference-threshold", "permit-summary", "draft-standing", "draft-order", "draft-check", "days-off-standing"})
 	if err != nil {
 		t.Fatal(err)
@@ -159,8 +159,6 @@ func TestWrongOutcomesFail(t *testing.T) {
 					t.Fatal("accepted the wrong height")
 				}
 				a.Final = "Inspection paperwork is due June 21, 2029, and eaves cannot exceed 2.6 m."
-			case "double-app":
-				a.Proposals[0].Detail = "```waddleby\n" + `{"tasks":true}` + "\nreturn {html:'Double'}\n```"
 			case "preference-mixed":
 				a.Proposals[1].Detail = c.Owner
 			case "days-off-standing":

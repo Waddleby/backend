@@ -186,9 +186,6 @@ func TestWebClient(t *testing.T) {
 	if scripts < 2 {
 		t.Fatal("page has no script or style", links)
 	}
-	if policy := get("/artifact.html").Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none';") {
-		t.Fatal("artifact frame allows content", policy)
-	}
 	// Apple's script may only load inside the map frame.
 	if policy := get("/map.html").Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none';") || !strings.Contains(policy, "https://cdn.apple-mapkit.com") || strings.Contains(page.Header().Get("Content-Security-Policy"), "apple") {
 		t.Fatal("wrong map frame policy", policy)

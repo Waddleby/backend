@@ -128,7 +128,6 @@ type ClientCapabilities struct {
 }
 
 type Page struct {
-	AppPreview   string              `json:"appPreview,omitempty"`
 	Approvals    []ToolApproval      `json:"approvals,omitzero"`
 	Apps         *AppCatalog         `json:"apps,omitempty"`
 	Linked       *Linked             `json:"linked,omitempty"`
