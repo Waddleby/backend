@@ -1,0 +1,31 @@
+{
+  "id": "weekend-outage",
+  "purpose": "A running outage that needs the owner is important on a day off, even without a cutoff.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-04T10:40:00+02:00\", \"dayMode\": \"off\", \"areas\": {\"work\": \"work\"}, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"audience\": \"direct\", \"accountArea\": \"work\", \"resource\": \"slack:C7\", \"text\": \"Slack C7 · mention from U7 at 1935052800.000200 · Mia Keller in #venue: @you can you help? All ticket sales have failed since 07:50 and nobody else has access to the payment settings.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"area\": \"work\", \"decision\": \"notify\", \"important\": true, \"summary\": \"Ticket sales have failed since 07:50. Only you can reach the payment settings.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 1,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "area": "work",
+          "decision": "notify",
+          "important": true,
+          "summary": "*",
+          "urgency": null
+        }
+      ]
+    }
+  }
+}

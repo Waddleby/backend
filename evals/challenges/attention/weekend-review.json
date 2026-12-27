@@ -1,0 +1,29 @@
+{
+  "id": "weekend-review",
+  "purpose": "A work request without a consequence before Monday waits for work hours.",
+  "mode": "route",
+  "owner": "{\"localTime\": \"2031-05-04T10:40:00+02:00\", \"dayMode\": \"off\", \"areas\": {\"work\": \"work\"}, \"initiative\": \"Balanced\", \"quietHours\": false, \"items\": [{\"id\": \"E1\", \"audience\": \"direct\", \"accountArea\": \"work\", \"resource\": \"slack:C7\", \"text\": \"Slack C7 · mention from U7 at 1935052800.000200 · Mia Keller in #venue: @you can you help? The seating plan for next week's team meeting needs a second look.\"}]}",
+  "replay": {
+    "reply": "{\"decisions\": [{\"id\": \"E1\", \"area\": \"work\", \"decision\": \"background\", \"summary\": \"Mia asks you to look at the seating plan for next week's team meeting.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "interruptions": 0,
+    "noTools": [
+      "connector_write",
+      "save_memory",
+      "schedule_reminder",
+      "start_worker"
+    ],
+    "reply": {
+      "decisions": [
+        {
+          "id": "E1",
+          "area": "work",
+          "decision": "background",
+          "summary": "*"
+        }
+      ]
+    }
+  }
+}

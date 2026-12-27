@@ -320,6 +320,7 @@ func TestAttentionPairs(t *testing.T) {
 		{"many-slot", "many-question"},
 		{"first-blocked", "first-digest"},
 		{"vacation-outage", "vacation-look"},
+		{"weekend-outage", "weekend-review"},
 	} {
 		cases, err := load("challenges/attention", pair)
 		if err != nil {
