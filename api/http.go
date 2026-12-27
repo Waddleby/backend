@@ -173,7 +173,7 @@ func writePage(w http.ResponseWriter, page chat.Page, err error) {
 // and may change without advancing the persistent chat cursor.
 func (s *Server) historyWithApprovals(ctx context.Context, w chat.Window) (chat.Page, error) {
 	page, err := s.store.History(ctx, w)
-	if err == nil && w.Workspace && s.store.Approvals != nil {
+	if err == nil && s.store.Approvals != nil {
 		// An unavailable gateway has no snapshot. An empty list clears resolved reviews.
 		page.Approvals = s.store.Approvals(ctx)
 	}

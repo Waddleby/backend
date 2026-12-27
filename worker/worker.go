@@ -12,8 +12,7 @@ import (
 )
 
 type Capacity struct {
-	Total, Reserved      int
-	FastModel, DeepModel string
+	Total, Reserved int
 }
 
 type queue interface {
@@ -102,10 +101,6 @@ func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner,
 				if !j.Interactive() {
 					background += slots
 				}
-				model := capacity.DeepModel
-				if j.UseFastModel() {
-					model = capacity.FastModel
-				}
 				// Return the original reservation even if a queued owner input
 				// promotes a private report to a conversation during preparation.
 				reservation := result{j.Interactive(), j.Incident(), slots}
@@ -117,7 +112,7 @@ func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner,
 						lane = "incident"
 					}
 					work := s.Metrics.Begin(lane)
-					s.Process(ctx, j, model, run, preview)
+					s.Process(ctx, j, run, preview)
 					work.End("processed")
 					done <- reservation
 				})

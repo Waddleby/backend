@@ -33,10 +33,10 @@ request(authorized=False, expected=401)
 if sys.argv[3:] == ["memory"]:
     snapshot = request("?limit=1")["memory"]
     assert [item["body"] for item in snapshot["notes"]] == ["Train"]
-    page = request("?workspace=1")
+    page = request("")
     archived = next(t for t in page["workspace"]["topics"] if t["title"] == "Japan")
     assert archived["archived"]
-    history = request("?workspace=1&scope=" + archived["id"])["messages"]
+    history = request("?scope=" + archived["id"])["messages"]
     assert history and all(row["topicId"] == archived["id"] for row in history)
     command = dict(chatId=page["chatId"], mode="codex", commandId=str(uuid4()), action="create_task", title="Fallback")
     response = request("/work", command)

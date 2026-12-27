@@ -72,7 +72,7 @@ func checkPersonalContext(f workspaceFixture) {
 	if text := preview(); !strings.Contains(text, "Pick the beta build") || strings.Contains(text, "Lake Atlas") {
 		t.Fatal("wrong context in work preview", text)
 	}
-	s.Process(ctx, f.send("", "What needs me at work today?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", "What needs me at work today?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		for _, area := range []string{"work", "personal"} {
 			result, err := r.Lookup(turn.SnapshotQuery{Source: "context/today", Area: area})
 			if err != nil || area == "work" && (len(result.Entities) != 1 || !strings.Contains(result.Entities[0].State, "Pick the beta build")) || area == "personal" && len(result.Entities) != 0 {
@@ -102,7 +102,7 @@ func checkPersonalContext(f workspaceFixture) {
 	j.proposals = []agenttools.Proposal{p}
 	f.complete(j, "Changed.")
 	run := func(j *Job) {
-		s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, j.id, decision{Decision: "silent"}), nil
 		}, nil)
 	}

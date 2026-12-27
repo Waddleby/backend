@@ -89,15 +89,11 @@ func (profiles Profiles) preference(role turn.Role, hard, interactive bool) Pref
 	return pref
 }
 
-// An unconfigured role inherits the deployment's legacy group override.
 // Only manifestly absent built-in choices fall back to the account default.
 // Explicit private aliases may be missing from model/list.
-func (profiles Profiles) choose(role turn.Role, group string, hard, interactive bool, models []catalogEntry) profile {
+func (profiles Profiles) choose(role turn.Role, hard, interactive bool, models []catalogEntry) profile {
 	want := profiles.preference(role, hard, interactive)
 	target := want.Model
-	if target == "" || target == "auto" {
-		target = group
-	}
 	automatic := target == "" || target == "auto"
 	if automatic {
 		target = "gpt-6.3-astra"

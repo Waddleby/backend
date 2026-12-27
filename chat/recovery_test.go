@@ -68,7 +68,7 @@ func checkRecovery(t *testing.T, ctx context.Context, s *Store, b *bus.Bus) {
 		}
 		s.prepare(ctx, j)
 		run := s.track(j, b.Turn)
-		a, err := run(ctx, turn.Request{Model: "recovery-test", History: j.history, Tools: true, Interactive: true}, nil, nil)
+		a, err := run(ctx, turn.Request{History: j.history, Tools: true, Interactive: true}, nil, nil)
 		if err != nil || a.Final != "Recovered from broker" {
 			t.Fatal("test result", err)
 		}

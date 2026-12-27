@@ -191,7 +191,7 @@ func checkResearchRecovery(f workspaceFixture) {
 		t.Fatal("missing checkpoint")
 	}
 	var checks int
-	s.Process(ctx, resumed, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, resumed, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if r.Research {
 			checks++
 			if strings.Contains(r.History[0].Body, "West side") {

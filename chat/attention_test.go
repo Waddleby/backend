@@ -68,7 +68,7 @@ func checkAttention(f workspaceFixture) {
 				t.Fatal("incorrect work window", err, input.WorkEnds)
 			}
 		}
-		s.Process(ctx, job, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, job, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, job.id, d), nil
 		}, nil)
 		return job.id
@@ -133,7 +133,7 @@ func checkAttention(f workspaceFixture) {
 		v.publish(a)
 		v.ingest(a, r)
 		job := v.take(turn.Route)
-		s.Process(ctx, job, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, job, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, job.id, decision{Area: "personal", Important: true, Decision: "notify", Summary: "Travel update"}), nil
 		}, nil)
 		return job.id
@@ -149,7 +149,7 @@ func checkAttention(f workspaceFixture) {
 	// without a quoted message. A receipt cannot authorize a later turn.
 	const label = "Treat the Different item alert as work."
 	var ref string
-	s.Process(ctx, f.send("", label), "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", label), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		hits, err := r.Lookup(turn.SnapshotQuery{Source: "context/alerts", Query: "Different item"})
 		if err != nil || len(hits.Hits) != 1 {
 			t.Fatal("missing alert evidence", err)
@@ -178,7 +178,7 @@ func checkAttention(f workspaceFixture) {
 	}
 	const verdict = "That one was useful."
 	ref = ""
-	s.Process(ctx, f.send("", verdict), "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", verdict), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		hits, err := r.Lookup(turn.SnapshotQuery{Source: "context/alerts", Query: "included in a brief"})
 		if err != nil || len(hits.Hits) == 0 {
 			t.Fatal("missing brief evidence", err)
@@ -193,7 +193,7 @@ func checkAttention(f workspaceFixture) {
 	if rating() != "helpful" {
 		t.Fatal("rating was not saved", rating())
 	}
-	s.Process(ctx, f.send("", verdict), "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", verdict), func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{Final: "Noted without it.", Proposals: []agenttools.Proposal{{Tool: "rate_update", Target: ref, State: "dismissed", Detail: verdict}}}, nil
 	}, nil)
 	var answered bool
@@ -285,7 +285,7 @@ func checkAttention(f workspaceFixture) {
 			t.Fatal(err)
 		}
 	}
-	page, err := s.History(ctx, Window{Forward: true, Workspace: true, Cursor: cursor, Limit: 50})
+	page, err := s.History(ctx, Window{Forward: true, Cursor: cursor, Limit: 50})
 	if err != nil || len(page.Messages) != 1 || page.Messages[0].Body != "Which release?" || len(page.Messages[0].Requests) != 1 {
 		t.Fatal("question missed or repeated", err, len(page.Messages))
 	}
@@ -304,7 +304,7 @@ func checkAttention(f workspaceFixture) {
 		t.Fatal(err)
 	}
 	for _, topic := range []string{club, work} {
-		s.Process(ctx, f.send(topic, "Where do we meet?"), "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, f.send(topic, "Where do we meet?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			want := "empty"
 			if topic == club {
 				want = "ok"

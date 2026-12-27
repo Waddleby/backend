@@ -187,7 +187,7 @@ func checkCallPictures(f workspaceFixture) {
 	ask := func(topic string, hits int, save bool) {
 		t.Helper()
 		j := f.send(topic, "Remember which network the router in the hallway uses.")
-		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			page, err := r.Lookup(turn.SnapshotQuery{Source: "context/pictures", Query: "kestrel"})
 			if err != nil || len(page.Hits) != hits {
 				t.Fatalf("found %d pictures, want %d (%v)", len(page.Hits), hits, err)

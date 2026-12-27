@@ -108,7 +108,7 @@ func (f investigationFixture) topic(title string) WorkTopic {
 func (f investigationFixture) perform(j *Job, role turn.Role, run func(turn.Request, <-chan turn.Update) turn.Answer) {
 	f.t.Helper()
 	called := false
-	f.store.Process(f.ctx, j, "", func(_ context.Context, r turn.Request, u <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, u <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		called = true
 		if r.Role != role {
 			f.t.Errorf("got role %s want %s", r.Role, role)
@@ -449,7 +449,7 @@ func (f investigationFixture) checkPrivateRecovery() {
 	recoverFixture(t, ctx, s, k, turn.Answer{Final: `{"action":"ask_owner","detail":"Do you need a lift?"}`})
 	late := NewStore(s.db, s.schedule, nil)
 	late.Metrics = telemetry.New("worker", io.Discard)
-	late.processPrivate(ctx, k, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	late.processPrivate(ctx, k, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return turn.Answer{}, context.Canceled
 	})
 	out := httptest.NewRecorder()

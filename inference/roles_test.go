@@ -36,15 +36,15 @@ func TestRoleProfiles(t *testing.T) {
 		{turn.Kite, true, false, "high", "default"},
 		{turn.Lark, false, false, "medium", "default"},
 	} {
-		if got := (Profiles{}).choose(tc.role, "", tc.hard, tc.interactive, models); got != (profile{"gpt-6.3-astra", tc.effort, tc.tier}) {
+		if got := (Profiles{}).choose(tc.role, tc.hard, tc.interactive, models); got != (profile{"gpt-6.3-astra", tc.effort, tc.tier}) {
 			t.Errorf("%+v got %+v", tc, got)
 		}
 	}
 	models[0].Default = true
-	if p := (Profiles{}).choose(turn.Robin, "", false, true, models[:1]); p != (profile{"gpt-6.2-sol", "low", "priority"}) {
+	if p := (Profiles{}).choose(turn.Robin, false, true, models[:1]); p != (profile{"gpt-6.2-sol", "low", "priority"}) {
 		t.Fatal("account fallback", p)
 	}
-	if p := (Profiles{}).choose(turn.Kite, "my-model", true, false, models); p.model != "my-model" || p.effort != "" || p.tier != "default" {
+	if p := (Profiles{"kite": {Model: "my-model"}}).choose(turn.Kite, true, false, models); p.model != "my-model" || p.effort != "" || p.tier != "default" {
 		t.Fatal(p)
 	}
 }
@@ -59,23 +59,21 @@ func TestProfileOverrides(t *testing.T) {
 		prefs             Profiles
 		role              turn.Role
 		hard, interactive bool
-		group             string
 		want              profile
 	}{
-		{"overrides group", Profiles{"pip": {Model: "private/model:v2", Effort: "high", Speed: "priority"}}, turn.Pip, false, true, "legacy", profile{"private/model:v2", "high", "priority"}},
-		{"account", Profiles{"robin": {Model: "default", Effort: "default", Speed: "standard"}}, turn.Robin, false, true, "", profile{"private/model:v2", "", "default"}},
-		{"legacy fast group", nil, turn.Pip, false, true, "gpt-6.2-sol", profile{"gpt-6.2-sol", "low", "priority"}},
-		{"legacy", nil, turn.Pip, false, true, "gpt-6.3-astra", profile{"gpt-6.3-astra", "low", "priority"}},
-		{"no escalation", Profiles{"kite": {Model: "gpt-6.2-sol", Speed: "priority"}, "kite-complex": {Effort: "off", Model: "ignored"}}, turn.Kite, true, false, "", profile{"gpt-6.2-sol", "low", "priority"}},
-		{"custom escalation", Profiles{"kite": {Speed: "priority"}, "kite-complex": {Model: "private/model:v2", Effort: "persistent"}}, turn.Kite, true, false, "", profile{"private/model:v2", "persistent", "priority"}},
-		{"capabilities", Profiles{"wren": {Model: "gpt-6.3-astra", Effort: "ultra", Speed: "ultrafast"}}, turn.Wren, false, false, "", profile{"gpt-6.3-astra", "low", "priority"}},
-		{"background speed", Profiles{"owl": {Model: "gpt-6.2-sol", Speed: "ultrafast"}}, turn.Owl, false, false, "", profile{"gpt-6.2-sol", "low", "ultrafast"}},
+		{"private model", Profiles{"pip": {Model: "private/model:v2", Effort: "high", Speed: "priority"}}, turn.Pip, false, true, profile{"private/model:v2", "high", "priority"}},
+		{"account", Profiles{"robin": {Model: "default", Effort: "default", Speed: "standard"}}, turn.Robin, false, true, profile{"private/model:v2", "", "default"}},
+		{"recommended", nil, turn.Pip, false, true, profile{"gpt-6.3-astra", "low", "priority"}},
+		{"no escalation", Profiles{"kite": {Model: "gpt-6.2-sol", Speed: "priority"}, "kite-complex": {Effort: "off", Model: "ignored"}}, turn.Kite, true, false, profile{"gpt-6.2-sol", "low", "priority"}},
+		{"custom escalation", Profiles{"kite": {Speed: "priority"}, "kite-complex": {Model: "private/model:v2", Effort: "persistent"}}, turn.Kite, true, false, profile{"private/model:v2", "persistent", "priority"}},
+		{"capabilities", Profiles{"wren": {Model: "gpt-6.3-astra", Effort: "ultra", Speed: "ultrafast"}}, turn.Wren, false, false, profile{"gpt-6.3-astra", "low", "priority"}},
+		{"background speed", Profiles{"owl": {Model: "gpt-6.2-sol", Speed: "ultrafast"}}, turn.Owl, false, false, profile{"gpt-6.2-sol", "low", "ultrafast"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := tc.prefs.Validate(); err != nil {
 				t.Fatal(err)
 			}
-			if got := tc.prefs.choose(tc.role, tc.group, tc.hard, tc.interactive, catalog); got != tc.want {
+			if got := tc.prefs.choose(tc.role, tc.hard, tc.interactive, catalog); got != tc.want {
 				t.Errorf("got %+v want %+v", got, tc.want)
 			}
 		})

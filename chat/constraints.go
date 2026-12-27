@@ -52,7 +52,7 @@ func replaceLimits(ctx context.Context, tx pgx.Tx, topic string, rev int64, next
 		return ErrWorkInvalid
 	}
 	var old ProjectLimits
-	err := tx.QueryRow(ctx, `SELECT project_limits FROM topics WHERE in_workspace AND codex_visible AND state='active' AND id=$1 AND work_rev=$2`, topic, rev).Scan(&old)
+	err := tx.QueryRow(ctx, `SELECT project_limits FROM topics WHERE in_workspace AND state='active' AND id=$1 AND work_rev=$2`, topic, rev).Scan(&old)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}

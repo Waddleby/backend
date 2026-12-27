@@ -115,9 +115,6 @@ func (p *PlanSession) Validate(text string) error {
 // TurnProfile shares the same role and effort choices with the Codex adapter.
 func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 	p := profiles.preference(r.Role, r.Difficult, r.Interactive)
-	if p.Model == "" || p.Model == "auto" {
-		p.Model = r.Model
-	}
 	if p.Model == "" || p.Model == "auto" || p.Model == "default" {
 		p.Model = "gpt-6.3-astra"
 	}

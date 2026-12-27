@@ -25,7 +25,7 @@ func (j *Job) profile(ctx context.Context, tx pgx.Tx) ([]profileEntry, error) {
 	}
 	rows, err := tx.Query(ctx, `SELECT t.is_chat,m.ref::text,m.revision,m.category,m.content_key
       FROM memory_records m JOIN topics t ON m.book=t.id
-      WHERE t.state='active' AND (t.is_chat OR t.id=$1 AND t.in_workspace AND t.codex_visible)
+      WHERE t.state='active' AND (t.is_chat OR t.id=$1 AND t.in_workspace)
       AND m.lesson<>'episode' AND m.origin='owner' AND NOT m.disputed AND m.after_seq<$2
       AND (m.expires_at IS NULL OR m.expires_at>now())
       AND (m.area='' OR m.area=topic_area($1))

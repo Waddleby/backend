@@ -732,7 +732,7 @@
   {
     "name": "topic without workspace",
     "schema": "websocket.ClientFrame",
-    "valid": false,
+    "valid": true,
     "value": {
       "id": "0000003c-1111-4111-8111-00000000003c",
       "method": "chat.history",

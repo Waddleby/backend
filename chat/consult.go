@@ -49,7 +49,7 @@ func (j *Job) consult(ctx context.Context, tx pgx.Tx, attempt, phrase, section, 
 		err := tx.QueryRow(ctx, `WITH term AS (SELECT trim(regexp_replace(lower($1::text),'[^[:alnum:]]+',' ','g')) AS words)
         , matched AS (SELECT t.id,t.name FROM topics t,term,messages m
           WHERE m.id=$2 AND m.author='owner' AND m.erased_at IS NULL AND m.topic_id=$3
-          AND t.state='active' AND t.in_workspace AND t.codex_visible AND NOT t.is_chat
+          AND t.state='active' AND t.in_workspace AND NOT t.is_chat
           AND words<>'' AND strpos(' '||regexp_replace(lower(m.body),'[^[:alnum:]]+',' ','g')||' ',' '||words||' ')>0
           AND strpos(' '||regexp_replace(lower(t.name),'[^[:alnum:]]+',' ','g')||' ',' '||words||' ')>0 LIMIT 2)
         SELECT ARRAY(SELECT id::text FROM matched),EXISTS(SELECT FROM matched WHERE lower(name)=lower(trim($1)))`, name, j.id, j.topic).Scan(&matches, &full)
@@ -107,7 +107,7 @@ func projectFact(ctx context.Context, tx pgx.Tx, id, section string) (turn.Conte
 	var title string
 	var floor int64
 	err := tx.QueryRow(ctx, `SELECT name,coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics t ON b.chat_id=t.id
-        WHERE b.chat_id=$1 OR t.is_chat),0) FROM topics WHERE id=$1 AND state='active' AND in_workspace AND codex_visible AND NOT is_chat`, id).Scan(&title, &floor)
+        WHERE b.chat_id=$1 OR t.is_chat),0) FROM topics WHERE id=$1 AND state='active' AND in_workspace AND NOT is_chat`, id).Scan(&title, &floor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return hit, "", ErrWorkChanged
 	}
@@ -164,7 +164,7 @@ func projectFact(ctx context.Context, tx pgx.Tx, id, section string) (turn.Conte
 	case "progress":
 		var done, all int
 		err := tx.QueryRow(ctx, `SELECT count(*) FILTER(WHERE state='done'),count(*) FROM chat_tasks
-            WHERE topic_id=$1 AND codex_visible AND state<>'cancelled'`, id).Scan(&done, &all)
+            WHERE topic_id=$1 AND state<>'cancelled'`, id).Scan(&done, &all)
 		if err != nil {
 			return hit, "", err
 		}

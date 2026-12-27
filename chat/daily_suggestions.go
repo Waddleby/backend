@@ -200,7 +200,7 @@ func replyIdea(ctx context.Context, tx pgx.Tx, now time.Time) (Opportunity, erro
  FROM chat_commitments c JOIN topics t ON t.id=c.topic_id
  WHERE c.waiting_on='owner' AND c.state IN ('waiting','due') AND c.write_id IS NULL AND c.blocker='' AND NOT c.check_only
  AND c.due_at BETWEEN $1::timestamptz-interval '3 days' AND $1::timestamptz+interval '24 hours'
- AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible) AND attention_allowed(topic_area(t.id),$2::text::timestamp,false)
+ AND t.state='active' AND (t.is_chat OR t.in_workspace) AND attention_allowed(topic_area(t.id),$2::text::timestamp,false)
  AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=c.id AND sn.resume_at>$1)
  ORDER BY c.due_at,c.id LIMIT 1`, now, wall(now)).Scan(&id, &topic, &title, &project, &next, &due)
 	if errors.Is(err, pgx.ErrNoRows) {

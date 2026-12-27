@@ -233,7 +233,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	}
 	if rev := j.targets[d.Topic]; rev != 0 {
 		var current bool
-		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM topics WHERE id=$1 AND work_rev=$2 AND state='active' AND in_workspace AND codex_visible)`, d.Topic, rev).Scan(&current)
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM topics WHERE id=$1 AND work_rev=$2 AND state='active' AND in_workspace)`, d.Topic, rev).Scan(&current)
 		if err != nil {
 			return "", err
 		}

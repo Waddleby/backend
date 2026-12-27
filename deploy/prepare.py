@@ -32,6 +32,13 @@ if env_path.is_file():
         if re.fullmatch("0+", value):
             raise SystemExit(f"{key}=0 is no longer supported. {removed[key]}, then delete the old line from .env.")
         print(f"{key} is no longer used. You can delete it from .env.")
+    # Ignoring a chosen model would silently change what runs and what it costs.
+    for key, value in re.findall(r"(?m)^[ \t]*(?:export[ \t]+)?(WADDLEBY_(?:FAST|DEEP)_MODEL)[ \t]*=[ \t]*[\"']?([^\"'\s#]*)", env_path.read_text()):
+        roles = ("PIP", "ROBIN", "OWL") if key == "WADDLEBY_FAST_MODEL" else ("KITE", "LARK")
+        if value and value != "auto":
+            names = ", ".join(f"WADDLEBY_MODELS_{role}_MODEL" for role in roles)
+            raise SystemExit(f"{key} is no longer supported. Set {names} to the model you want, then delete the old line from .env.")
+        print(f"{key} is no longer used. You can delete it from .env.")
 
 ids = set(args.connector)
 ids.update(p.name.removeprefix("bus_connector_") for p in private.glob("bus_connector_*"))

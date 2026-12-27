@@ -55,10 +55,10 @@ func TestDayDatabase(t *testing.T) {
 		t.Fatal("consumed interactive slot", err)
 	}
 	job, err := s.NextJob(ctx, false)
-	if err != nil || job == nil || job.Interactive() || job.UseFastModel() {
+	if err != nil || job == nil || job.Interactive() {
 		t.Fatal("voice not scheduled in background", err)
 	}
-	s.Process(ctx, job, "auto", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, job, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if !r.Difficult || !r.Interactive || !r.Tools {
 			t.Fatal("lost tool gates or deep profile")
 		}
@@ -103,7 +103,7 @@ func TestDayDatabase(t *testing.T) {
 		if (len(j.events[0].Waiting) > 0) != matched {
 			t.Fatal("wrong thread", id)
 		}
-		s.Process(ctx, j, "auto", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, j.id, d), nil
 		}, nil)
 	}

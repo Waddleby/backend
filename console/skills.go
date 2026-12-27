@@ -22,7 +22,7 @@ func (c *Console) skills(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	p, err := c.Store.History(r.Context(), chat.Window{Workspace: true, Limit: 1})
+	p, err := c.Store.History(r.Context(), chat.Window{Limit: 1})
 	if err != nil || p.Workspace == nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return

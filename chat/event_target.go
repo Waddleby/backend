@@ -17,7 +17,7 @@ func eventWorkers(ctx context.Context, tx pgx.Tx, j *Job) ([]eventTarget, error)
 	rows, err := tx.Query(ctx, `SELECT a.id::text,a.topic_id::text,left(a.routing_label,120),a.revision
        FROM agent_jobs a JOIN topics t ON t.id=a.topic_id
        WHERE a.kind='worker' AND a.parent_id IS NULL AND a.state IN('running','waiting','queued','ready')
-       AND a.routing_label<>'' AND a.expires_at>now() AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+       AND a.routing_label<>'' AND a.expires_at>now() AND t.state='active' AND (t.is_chat OR t.in_workspace)
        ORDER BY a.updated_at DESC,a.id LIMIT 8`)
 	if err != nil {
 		return nil, err

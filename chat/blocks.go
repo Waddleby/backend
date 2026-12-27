@@ -35,7 +35,7 @@ func (c WorkChange) duration(ctx context.Context, tx pgx.Tx) error {
 	}
 	var rev int64
 	err := tx.QueryRow(ctx, `SELECT k.rev FROM chat_tasks k JOIN topics t ON t.id=k.topic_id LEFT JOIN task_durations d ON d.task=k.id
- WHERE k.id=$1 AND k.rev+coalesce(d.revision,0)=$2 AND k.state='open' AND k.codex_visible AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible) FOR UPDATE OF k`, c.Target, c.Rev).Scan(&rev)
+ WHERE k.id=$1 AND k.rev+coalesce(d.revision,0)=$2 AND k.state='open' AND t.state='active' AND (t.is_chat OR t.in_workspace) FOR UPDATE OF k`, c.Target, c.Rev).Scan(&rev)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
@@ -57,14 +57,14 @@ func (c WorkChange) duration(ctx context.Context, tx pgx.Tx) error {
 func focusCandidates(ctx context.Context, tx pgx.Tx, now time.Time, order []string) ([]FocusBlock, error) {
 	rows, err := tx.Query(ctx, `WITH learned AS (
  SELECT topic_id,percentile_disc(0.5) WITHIN GROUP (ORDER BY actual) typical
- FROM chat_tasks k JOIN task_durations d ON d.task=k.id WHERE k.state='done' AND k.codex_visible AND actual IS NOT NULL AND k.updated_at>now()-interval '90 days'
+ FROM chat_tasks k JOIN task_durations d ON d.task=k.id WHERE k.state='done' AND actual IS NOT NULL AND k.updated_at>now()-interval '90 days'
  GROUP BY topic_id HAVING count(*)>=2
  ) SELECT k.id::text,k.topic_id::text,k.title,k.rev+coalesce(d.revision,0),coalesce(d.estimate,l.typical,30),
  CASE WHEN d.estimate IS NOT NULL THEN 'Your estimate' WHEN l.typical IS NOT NULL THEN 'Typical for this project' ELSE 'Default estimate' END,
  p.deadline,coalesce(o.preference='first',false)
  FROM chat_tasks k JOIN topics t ON t.id=k.topic_id LEFT JOIN task_durations d ON d.task=k.id LEFT JOIN learned l ON l.topic_id=t.id
  LEFT JOIN plan_readiness p ON p.task_id=k.id LEFT JOIN day_order o ON o.task_id=k.id AND o.day=$1::text::date AND o.task_rev=k.rev
- WHERE k.state='open' AND k.codex_visible AND coalesce(p.ready,true) AND p.schedule_id IS NULL AND t.blocker='' AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ WHERE k.state='open' AND coalesce(p.ready,true) AND p.schedule_id IS NULL AND t.blocker='' AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND attention_allowed(topic_area(t.id),$5::text::timestamp,false)
  AND o.preference IS DISTINCT FROM 'later' AND NOT EXISTS(SELECT FROM snoozed_attention sn WHERE sn.target=k.id AND sn.resume_at>$2)
  ORDER BY CASE WHEN o.preference='first' THEN o.position END DESC NULLS LAST,

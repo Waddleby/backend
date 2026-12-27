@@ -30,7 +30,7 @@ def request(port, path, body=None):
 
 def read(port, topic):
     suffix = "&scope=" + str(UUID(topic)) if topic else ""
-    page = request(port, "?workspace=1&limit=1" + suffix)
+    page = request(port, "?limit=1" + suffix)
     book = page.get("topicMemory" if topic else "memory")
     if not book or book["book"] != (topic or page["chatId"]):
         raise SystemExit("Notebook unavailable.")

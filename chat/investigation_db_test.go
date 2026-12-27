@@ -54,7 +54,7 @@ func (f investigationFixture) batch(stage turn.ConnectorStage, count int) *Job {
 		j, err = f.store.claimEvent(f.ctx, tx, f.store.schedule, f.store.schedule.now(), stage == "")
 		return j != nil, err
 	})
-	if err != nil || j == nil || j.stage != stage || len(j.events) != count || j.UseFastModel() != (stage == turn.Route) {
+	if err != nil || j == nil || j.stage != stage || len(j.events) != count || (j.role() == turn.Wren) != (stage == turn.Route) {
 		f.t.Fatal("no matching batch", stage, count, err)
 	}
 	return j
@@ -74,7 +74,7 @@ func (f investigationFixture) route(a connector.Account, r connector.Resource) *
 	f.t.Helper()
 	f.ingest(a, r)
 	j := f.take(turn.Route)
-	f.store.Process(f.ctx, j, "fast", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if r.Lookup != nil || r.Tools || !r.Connector || r.Stage != turn.Route || strings.Contains(r.History[len(r.History)-1].Body, `"related"`) {
 			f.t.Fatal("not independent routing")
 		}
@@ -110,7 +110,7 @@ func (f investigationFixture) compare(j *Job, source, query string, d decision, 
 		}
 		recoverTracked(f.t, f.ctx, f.store, j, res, "committed")
 	} else {
-		f.store.Process(f.ctx, j, "deep", runner, nil)
+		f.store.Process(f.ctx, j, runner, nil)
 	}
 }
 
@@ -336,7 +336,7 @@ func (f investigationFixture) checkRoute() {
 	f.publish(a)
 	f.ingest(a, r)
 	j := f.take(turn.Route)
-	s.Process(ctx, j, "route", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return answerFor(t, j.id, decision{Decision: "remember"}), nil
 	}, nil)
 	f.assertState(j.id, "silent", "triage_context")
@@ -348,7 +348,7 @@ func (f investigationFixture) checkRoute() {
 	if j.events[0].Previous != "New catalog available" || j.targets[topic] == 0 {
 		t.Fatal("missing scoped context or destination", j.events[0].Previous, j.targets[topic])
 	}
-	s.Process(ctx, j, "route", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return answerFor(t, j.id, decision{Decision: "forward", Topic: topic, Summary: "Catalog details changed"}), nil
 	}, nil)
 	f.assertState(j.id, "delivered", "forwarded")
@@ -373,7 +373,7 @@ func (f investigationFixture) checkHistory() {
 	f.publish(a)
 	q := turn.SnapshotQuery{Source: "history", Query: marker}
 	j := f.route(a, h)
-	s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if _, err := r.Lookup(q); err == nil {
 			t.Fatal("history offered by default")
 		}
@@ -396,7 +396,7 @@ func (f investigationFixture) checkHistory() {
 	a.Resources[0].Version = "v2"
 	f.publish(a)
 	j = f.route(a, a.Resources[0])
-	s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		p, err := r.Lookup(q)
 		if err != nil || len(p.Entities) != 1 || p.Entities[0].ID != "earlier owner message" {
 			t.Fatal("history lookup", p, err)
@@ -409,7 +409,7 @@ func (f investigationFixture) checkHistory() {
 	}, nil)
 	f.assertState(j.id, "queued", "")
 	j = f.take(turn.Investigate)
-	s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if p, _ := r.Lookup(q); len(p.Entities) > 0 {
 			t.Fatal("forgotten conversation returned")
 		}
@@ -433,7 +433,7 @@ func (f investigationFixture) checkMutedEvidence() {
 	f.publish(b)
 	f.ingest(a, issue)
 	initial := f.take(turn.Route)
-	s.Process(ctx, initial, "fast", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, initial, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return answerFor(t, initial.id, decision{Decision: "silent"}), nil
 	}, nil)
 	f.assertState(initial.id, "silent", "no_update")
@@ -453,7 +453,7 @@ func (f investigationFixture) checkMutedEvidence() {
 	f.compare(afterHours, "linear", "Release", decision{Decision: "background", Summary: "The announcement may be out of date", Finding: "conflict"}, false)
 	f.assertState(afterHours.id, "deferred", "background")
 	j := f.route(b, b.Resources[1])
-	s.Process(ctx, j, "deep", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		q := turn.SnapshotQuery{Source: "linear", Query: "Release"}
 		page, err := r.Lookup(q)
 		if err != nil || len(page.Entities) != 1 || page.Entities[0].ID != issue.ID {
@@ -492,7 +492,7 @@ func (f investigationFixture) checkMixedBatch() {
 	if first.Resource != "milestone" {
 		first, second = second, first
 	}
-	s.Process(ctx, j, "fast", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		body, err := json.Marshal(map[string][]decision{"decisions": {
 			{ID: first.ID, Decision: "investigate"},
 			{ID: second.ID, Decision: "silent"},
@@ -505,7 +505,7 @@ func (f investigationFixture) checkMixedBatch() {
 	if next.id != first.ID || strings.Contains(next.history[len(next.history)-1].Body, "Logo updated") {
 		t.Fatal("wrong records in investigation")
 	}
-	s.Process(ctx, next, "deep", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, next, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return answerFor(t, next.id, decision{Decision: "silent"}), nil
 	}, nil)
 	f.assertState(first.ID, "silent", "no_update")
@@ -557,7 +557,7 @@ func (f investigationFixture) checkStaleRead() {
 		t.Fatal(err)
 	}
 	// The original worker can return after the restart has settled its batch.
-	restarted.processEvent(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	restarted.processEvent(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return result, nil
 	})
 	f.assertState(j.id, "failed", "recovery_stale")
@@ -584,7 +584,7 @@ func (f investigationFixture) checkCancellation() {
 	a := connector.Account{ID: "google", User: "artist@example.org", Resources: []connector.Resource{mail, cal}}
 	f.publish(a)
 	j := f.route(a, mail)
-	s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		p, err := r.Lookup(turn.SnapshotQuery{Source: "google", Query: "studio"})
 		if err != nil || len(p.Entities) != 1 {
 			t.Fatal("missing calendar", err)

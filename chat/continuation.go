@@ -25,7 +25,7 @@ func (s *Store) ContinueReviews(ctx context.Context, topic, origin string, items
  FROM messages m JOIN topics t ON t.id=m.topic_id JOIN chat_entries e ON e.message_id=m.id
  LEFT JOIN review_returns previous ON previous.message_id=m.id
  WHERE m.id=$1 AND m.topic_id=$2 AND m.erased_at IS NULL AND NOT e.private_input
- AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)`, origin, topic).Scan(&state, &depth, &busy, &already)
+ AND t.state='active' AND (t.is_chat OR t.in_workspace)`, origin, topic).Scan(&state, &depth, &busy, &already)
 		if errors.Is(err, pgx.ErrNoRows) {
 			done = true
 			return false, nil

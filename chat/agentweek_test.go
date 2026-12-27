@@ -255,11 +255,7 @@ func (w *weekTrial) run(label string, j *Job, step scriptTurn) {
 		w.scripts <- step
 	}
 	before := time.Now()
-	model := os.Getenv("WADDLEBY_FAST_MODEL")
-	if !j.UseFastModel() {
-		model = os.Getenv("WADDLEBY_DEEP_MODEL")
-	}
-	w.db.Process(w.ctx, j, model, w.worker.Turn, nil)
+	w.db.Process(w.ctx, j, w.worker.Turn, nil)
 	r := weekTurn{Step: label, Day: w.report.Days, Millis: time.Since(before).Milliseconds(), Actions: len(j.proposals)}
 	var m turn.Metrics
 	var state string

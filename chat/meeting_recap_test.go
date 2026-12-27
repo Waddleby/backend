@@ -86,7 +86,7 @@ func TestMeetingRecapDatabase(t *testing.T) {
 	if _, err := s.Send(ctx, Command{CommandID: newID(), TopicID: topic, Body: "A later chat message"}, ""); err != nil {
 		t.Fatal(err)
 	}
-	s.Process(ctx, j, "auto", func(_ context.Context, r turn.Request, u <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, u <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if r.File == nil || r.File.Text != string(raw) || !r.File.Meeting || len(r.History) != 1 || strings.Contains(r.History[0].Body, "history") || u != nil || r.Memory != nil || r.Invoke != nil || r.Tools || r.MCP || r.Research || !r.Difficult || r.Lookup != nil || r.Role != turn.Robin {
 			t.Fatal("meeting input or scope")
 		}

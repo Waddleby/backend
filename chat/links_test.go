@@ -60,7 +60,7 @@ func checkLinks(f workspaceFixture) {
 	if len(check.events[0].Links) != 1 || check.events[0].Links[0].Title != "Study" {
 		t.Fatal("missing event relationship")
 	}
-	s.Process(ctx, check, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, check, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return answerFor(t, check.id, decision{Decision: "silent"}), nil
 	}, nil)
 	one := w.Links[0]

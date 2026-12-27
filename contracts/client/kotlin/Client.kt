@@ -133,8 +133,8 @@ class OwnerClient(private val origin: URI, token: String) : AutoCloseable {
     fun sync(limit: Int = 50) {
         require(limit in 1..100)
         while (true) {
-            val page = socket?.call("chat.history",obj("after" to cursor,"workspace" to 1,"limit" to limit))
-                ?: request("?workspace=1&after=$cursor&limit=$limit")
+            val page = socket?.call("chat.history",obj("after" to cursor,"limit" to limit))
+                ?: request("?after=$cursor&limit=$limit")
             val capabilities = page.getJSONObject("capabilities")
             check(supports(capabilities.getString("contract")) && page.has("replyChanges"))
             check(capabilities.getJSONArray("features").toList().containsAll(listOf("messageTrace", "researchQueries")))

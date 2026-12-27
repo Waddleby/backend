@@ -232,7 +232,7 @@ type change struct {
 
 func (c *Console) snapshot(ctx context.Context) (panel, error) {
 	var p panel
-	history, err := c.Store.History(ctx, chat.Window{Workspace: true, Limit: 1})
+	history, err := c.Store.History(ctx, chat.Window{Limit: 1})
 	if err != nil || history.Workspace == nil || history.Memory == nil {
 		return p, errors.New("workspace unavailable")
 	}

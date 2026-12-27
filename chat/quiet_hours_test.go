@@ -20,7 +20,7 @@ func TestQuietHoursDatabase(t *testing.T) {
 	}
 	attention := func() Attention {
 		t.Helper()
-		page, err := api.History(ctx, Window{Workspace: true, Limit: 1})
+		page, err := api.History(ctx, Window{Limit: 1})
 		if err != nil {
 			t.Fatal(err)
 		}

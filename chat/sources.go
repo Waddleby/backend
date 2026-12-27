@@ -45,7 +45,7 @@ func (s *Store) Sources(ctx context.Context, message string) (Page, error) {
        SELECT m.topic_id,t.is_chat,i.id FROM messages m JOIN topics t ON t.id=m.topic_id
        JOIN inference_attempts i ON i.job_id=m.reply_to AND i.kind='chat' AND i.disposition='committed'
        WHERE m.id=$1 AND m.author='assistant' AND m.erased_at IS NULL AND t.state='active'
-         AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+         AND (t.is_chat OR t.in_workspace)
     ), sources AS (
        SELECT x.kind,x.observed_at,x.title,x.state,CASE WHEN x.kind IN ('documents','calls') THEN x.body ELSE substring(x.body FROM r.excerpt_start FOR 600) END AS excerpt,r.excerpt_start
        FROM answer a JOIN context_reads r ON r.attempt=a.id

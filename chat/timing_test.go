@@ -95,7 +95,7 @@ func TestTimingDatabase(t *testing.T) {
 		f.ingest(account, r)
 		j := f.take(turn.Route)
 		d.Chance = &chance
-		s.Process(ctx, j, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, j.id, d), nil
 		}, nil)
 		return j.id

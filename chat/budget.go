@@ -150,7 +150,7 @@ func (b *Budget) summarize(l *ProjectLimits) {
 
 func loadBudget(ctx context.Context, tx pgx.Tx, topic string) (Budget, error) {
 	var b Budget
-	err := tx.QueryRow(ctx, `SELECT cost_plan FROM topics WHERE id=$1 AND in_workspace AND codex_visible AND state='active'`, topic).Scan(&b)
+	err := tx.QueryRow(ctx, `SELECT cost_plan FROM topics WHERE id=$1 AND in_workspace AND state='active'`, topic).Scan(&b)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return b, ErrWorkChanged
 	}

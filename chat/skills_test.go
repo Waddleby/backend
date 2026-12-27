@@ -33,7 +33,7 @@ func checkPersonalSkills(f workspaceFixture) {
 	f.do(change, nil)
 	f.do(change, ErrWorkChanged)
 	run := func(stale bool) {
-		f.store.Process(f.ctx, f.send("", "Summarize the new workshop"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		f.store.Process(f.ctx, f.send("", "Summarize the new workshop"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			v, err := r.Lookup(turn.SnapshotQuery{Source: "context/skill", Query: p.ID})
 			if err != nil || len(v.Entities) != 1 || v.Entities[0].State != change.Answer {
 				f.t.Fatal(err, v)

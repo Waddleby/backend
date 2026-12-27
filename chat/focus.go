@@ -144,7 +144,7 @@ func focusObligations(ctx context.Context, tx pgx.Tx, now time.Time) ([]FocusBlo
 	rows, err := tx.Query(ctx, `WITH options AS (
  SELECT c.title,c.due_at,'Your commitment' AS reason,t.id::text AS topic FROM chat_commitments c JOIN topics t ON t.id=c.topic_id
  WHERE c.waiting_on='owner' AND c.state IN ('waiting','due') AND c.due_at<$2 AND c.blocker='' AND NOT c.check_only AND c.write_id IS NULL
- AND t.state='active' AND (t.is_chat OR t.codex_visible AND t.in_workspace) AND t.blocker=''
+ AND t.state='active' AND (t.is_chat OR t.in_workspace) AND t.blocker=''
  AND attention_allowed(topic_area(t.id),$4::text::timestamp,false)
  AND NOT EXISTS(SELECT FROM snoozed_attention a WHERE a.target=c.id AND a.resume_at>$3)
  UNION ALL SELECT x.title,NULL,x.source||' · Due '||x.due,''

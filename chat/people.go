@@ -39,7 +39,7 @@ const peopleEnd = `
  SELECT t.id,t.name,t.is_chat,greatest(coalesce(cm.context_floor,0),coalesce(
    (SELECT b.context_floor FROM chat_memory b JOIN topics main ON main.id=b.chat_id WHERE main.is_chat),0)) AS floor
  FROM topics t LEFT JOIN chat_memory cm ON cm.chat_id=t.id
- WHERE t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ WHERE t.state='active' AND (t.is_chat OR t.in_workspace)
 ), activity AS MATERIALIZED (
  SELECT p.id,r.observed AS stamp,'Conversation' AS kind,concat_ws(' · ',to_char(r.observed AT TIME ZONE 'UTC','YYYY-MM-DD'),CASE WHEN t.is_chat THEN 'Main Chat' ELSE t.name END,r.display_label,coalesce(nullif(issue.label,''),issue.ref),left(r.summary,240)) AS detail
  FROM visible_reports r LEFT JOIN known_nodes issue ON issue.id=r.issue JOIN known_nodes n ON n.id=r.person AND n.linked

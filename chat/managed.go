@@ -24,7 +24,7 @@ func (c WorkChange) manageProject(ctx context.Context, tx pgx.Tx, policy Schedul
 	}
 	var active, paused bool
 	var research string
-	err := tx.QueryRow(ctx, `SELECT managed_goal<>'',managed_paused,coalesce(managed_research::text,'') FROM topics WHERE id=$1 AND work_rev=$2 AND in_workspace AND codex_visible AND state='active' AND NOT is_chat FOR UPDATE`, c.Target, c.Rev).Scan(&active, &paused, &research)
+	err := tx.QueryRow(ctx, `SELECT managed_goal<>'',managed_paused,coalesce(managed_research::text,'') FROM topics WHERE id=$1 AND work_rev=$2 AND in_workspace AND state='active' AND NOT is_chat FOR UPDATE`, c.Target, c.Rev).Scan(&active, &paused, &research)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
@@ -73,7 +73,7 @@ func (c WorkChange) manageProject(ctx context.Context, tx pgx.Tx, policy Schedul
 	}
 	tag, err := tx.Exec(ctx, `UPDATE topics SET managed_goal=CASE WHEN $4 IN ('start','stop') THEN $3 ELSE managed_goal END,
  managed_paused=$4='pause',managed_research=NULL,milestones_planned=CASE WHEN $4 IN ('start','stop') THEN false ELSE milestones_planned END,work_rev=work_rev+1,rev=rev+1,last_activity_at=now()
- WHERE id=$1 AND work_rev=$2 AND in_workspace AND codex_visible AND state='active' AND NOT is_chat`, c.Target, c.Rev, c.Title, c.Status)
+ WHERE id=$1 AND work_rev=$2 AND in_workspace AND state='active' AND NOT is_chat`, c.Target, c.Rev, c.Title, c.Status)
 	if err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func saveMilestones(ctx context.Context, tx pgx.Tx, topic, body string, facts []
 	ids := make([]string, len(steps))
 	for i, step := range steps {
 		ids[i] = newID()
-		if _, err = tx.Exec(ctx, `INSERT INTO chat_tasks(id,topic_id,title,codex_visible,plan_at,plan_position) VALUES($1,$2,$3,true,now(),$4)`, ids[i], topic, step.Title, i+1); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO chat_tasks(id,topic_id,title,plan_at,plan_position) VALUES($1,$2,$3,now(),$4)`, ids[i], topic, step.Title, i+1); err != nil {
 			return false, err
 		}
 		if len(step.After) == 0 {

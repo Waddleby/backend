@@ -27,7 +27,6 @@ func (c Command) recordQuote(ctx context.Context, tx pgx.Tx, topic string) error
  LEFT JOIN chat_requests r ON r.id=nullif($4,'')::uuid AND r.message_id=m.id AND r.topic_id=m.topic_id
  WHERE m.id=$2 AND m.topic_id=$3 AND m.id<>$1 AND m.author IN ('assistant','owner') AND m.modality='text'
  AND m.erased_at IS NULL AND m.call_id IS NULL AND NOT e.private_input AND NOT e.memory_command
- AND NOT EXISTS(SELECT FROM chat_requests WHERE legacy_turn_id=m.id)
  AND ($4='' OR (r.state='answered' AND r.proposal->>'tool'='ask_feedback'))`, c.CommandID, c.QuoteID, topic, c.CorrectionFor)
 	if err != nil {
 		return err

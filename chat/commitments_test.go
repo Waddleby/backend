@@ -75,7 +75,7 @@ func checkCommitments(f workspaceFixture) {
 	if len(job.events[0].Waiting) != 1 || job.events[0].Waiting[0].ID != c.ID || job.events[0].Waiting[0].Goal != c.Goal {
 		t.Fatal("missing candidate")
 	}
-	s.Process(ctx, job, "fast", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+	s.Process(ctx, job, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 		return answerFor(t, job.id, decision{Decision: "silent", Fulfilled: c.ID, Proof: "confirmed the reservation"}), nil
 	}, nil)
 	c = f.commitment("Confirm room")
@@ -85,7 +85,7 @@ func checkCommitments(f workspaceFixture) {
 	if err := s.followCommitments(ctx, now.Add(2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	s.Process(ctx, f.send("", "Did the room confirmation arrive?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", "Did the room confirmation arrive?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		v, err := r.Lookup(turn.SnapshotQuery{Source: "context/outcomes", Query: "Confirm room"})
 		if err != nil || len(v.Hits) != 1 || v.Hits[0].Status != "done" || !strings.Contains(v.Hits[0].Excerpt, c.Evidence) || strings.Contains(v.Hits[0].Excerpt, "Missing reference") {
 			t.Fatal("missing or stale completion evidence", err, v)
@@ -186,7 +186,7 @@ func checkSecondWatch(f workspaceFixture) {
 		if len(next.events[0].Waiting) > 1 || (len(next.events[0].Waiting) == 1) != entry.matched {
 			t.Fatal("incorrect match", n)
 		}
-		s.Process(ctx, next, "fast", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, next, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, next.id, decision{Decision: "silent", Fulfilled: pending.ID, Proof: "final figures received"}), nil
 		}, nil)
 		if (f.commitment("Receive final figures").State == "done") != entry.matched {

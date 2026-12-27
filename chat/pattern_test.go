@@ -87,7 +87,7 @@ func checkPatterns(f workspaceFixture) {
 		if j.id != key {
 			t.Fatal("wrong item")
 		}
-		s.Process(ctx, j, "fixture", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, key, decision{Decision: "silent"}), nil
 		}, nil)
 		return key

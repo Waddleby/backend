@@ -26,7 +26,7 @@ const delegatedResearch = `rt.managed_research=s.id AND rt.managed_goal<>'' AND 
 // The ordinary dispatcher retains the daily cap, pause and topic checks.
 const retryableResearch = `s.kind='research' AND s.cadence='once' AND r.outcome='failed'
  AND s.due_at IS NULL AND NOT s.cancelled AND NOT s.superseded AND s.detail=r.detail
- AND rt.state='active' AND rt.in_workspace AND rt.codex_visible AND rt.limits_rev=r.limits_rev
+ AND rt.state='active' AND rt.in_workspace AND rt.limits_rev=r.limits_rev
  AND (SELECT NOT paused AND initiative<>'Quiet' FROM chat_automation)
  AND NOT EXISTS(SELECT FROM task_plans WHERE schedule_id=s.id)
  AND NOT EXISTS(SELECT FROM scenario_checks WHERE schedule_id=s.id)

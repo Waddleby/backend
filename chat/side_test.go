@@ -52,7 +52,7 @@ func TestSideDatabase(t *testing.T) {
 		if err != nil || j == nil || j.side == "" || !j.Interactive() {
 			t.Fatal("side question was not claimed", err)
 		}
-		s.Process(ctx, j, "fixture", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if inspect != nil {
 				inspect(r)
 			}
@@ -137,7 +137,7 @@ func TestSideDatabase(t *testing.T) {
 	if err != nil || j == nil {
 		t.Fatal("claim", err)
 	}
-	s.Process(ctx, j, "fixture", func(live context.Context, _ turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, j, func(live context.Context, _ turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if err := s.CloseSide(ctx, other); err != nil {
 			t.Error(err)
 		}

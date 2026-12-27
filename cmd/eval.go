@@ -18,8 +18,6 @@ func evalCmd() *cobra.Command {
 		RunE: func(c *cobra.Command, _ []string) error {
 			var cfg struct {
 				agentConfig `mapstructure:",squash"`
-				Fast        string `mapstructure:"fast-model"`
-				Deep        string `mapstructure:"deep-model"`
 			}
 			if err := load(c, &cfg); err != nil {
 				return err
@@ -53,12 +51,10 @@ func evalCmd() *cobra.Command {
 					run.Provider = provider.Run
 				}
 			}
-			run.Fast, run.Deep = cfg.Fast, cfg.Deep
 			return evals.Run(c.Context(), run, c.OutOrStdout())
 		},
 	}
 	modelFlags(c)
-	modelGroupFlags(c)
 	f := c.Flags()
 	// Only an explicit flag can enable billable inference.
 	f.BoolVar(&run.Live, "live", false, "Use the configured provider on synthetic inputs (uses quota)")

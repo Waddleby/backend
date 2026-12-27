@@ -112,7 +112,7 @@ func (j *Job) delegate(ctx context.Context, tx pgx.Tx, message string, p agentto
 				return ErrWorkInvalid
 			}
 			if err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT n.ref::text FROM memory_records n JOIN topics t ON n.book=t.id
-             WHERE (($1='global' AND t.is_chat) OR ($1='topic' AND n.book=$2 AND t.in_workspace AND t.codex_visible))
+             WHERE (($1='global' AND t.is_chat) OR ($1='topic' AND n.book=$2 AND t.in_workspace))
                AND t.state='active' AND n.category=$3 AND n.after_seq<$4 AND NOT n.disputed
                AND (n.expires_at IS NULL OR n.expires_at>now()) ORDER BY n.ref)`, book, j.topic, category, j.seq).Scan(&p.Refs); err != nil {
 				return err

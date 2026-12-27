@@ -108,7 +108,7 @@ func checkFollowThrough(f workspaceFixture) {
 			d.Fulfilled = c.ID
 			d.Proof = body
 		}
-		s.Process(ctx, j, "", func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
 			return answerFor(t, j.id, d), nil
 		}, nil)
 	}

@@ -108,7 +108,7 @@ func saveComparison(ctx context.Context, tx pgx.Tx, topic, msg string, stamp tim
 	}
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO shortlists(topic_id,title,category,basis,observed_at,message_id,limits_rev)
- SELECT id,$2,$3,$4,$5,$6,limits_rev FROM topics WHERE id=$1 AND in_workspace AND codex_visible AND state='active'
+ SELECT id,$2,$3,$4,$5,$6,limits_rev FROM topics WHERE id=$1 AND in_workspace AND state='active'
  ON CONFLICT(topic_id,lower(title),category,basis) DO UPDATE SET rev=shortlists.rev+1,
  observed_at=excluded.observed_at,message_id=excluded.message_id,limits_rev=excluded.limits_rev WHERE shortlists.observed_at<excluded.observed_at
  RETURNING id::text`, topic, c.Title, c.Category, c.Basis, stamp, msg).Scan(&id)
@@ -170,7 +170,7 @@ func (c WorkChange) choose(ctx context.Context, tx pgx.Tx) error {
 	err := tx.QueryRow(ctx, `SELECT b.id::text,o.state,
  EXISTS(SELECT FROM option_reports q WHERE q.option_id=o.id AND q.message_id=b.message_id AND q.evidence->>'availability'<>'unavailable')
  FROM shortlists b JOIN shortlist_options o ON o.list_id=b.id JOIN topics t ON t.id=b.topic_id
- WHERE o.id=$1 AND b.rev=$2 AND t.state='active' AND t.in_workspace AND t.codex_visible`, c.Target, c.Rev).Scan(&board, &old, &selectable)
+ WHERE o.id=$1 AND b.rev=$2 AND t.state='active' AND t.in_workspace`, c.Target, c.Rev).Scan(&board, &old, &selectable)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
@@ -257,7 +257,7 @@ func (c WorkChange) choiceFeedback(ctx context.Context, tx pgx.Tx) error {
  feedback_at=CASE WHEN $3<>'' THEN now() END, feedback_seq=CASE WHEN $3<>'' THEN (SELECT head+1 FROM sync_clock) END
  FROM shortlists l JOIN topics t ON l.topic_id=t.id
  WHERE o.id=$1 AND o.list_id=l.id AND o.feedback_rev=$2 AND o.state IN ('selected','dismissed')
- AND t.state='active' AND t.in_workspace AND t.codex_visible`, c.Target, c.Rev, c.Status, reason)
+ AND t.state='active' AND t.in_workspace`, c.Target, c.Rev, c.Status, reason)
 	if err != nil {
 		return err
 	}

@@ -270,7 +270,7 @@ func (j *Job) applySchedule(ctx context.Context, tx pgx.Tx, p agenttools.Proposa
 			return "", ErrWorkInvalid
 		}
 		var allowed bool
-		err := tx.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet' AND EXISTS(SELECT FROM topics WHERE id=$1 AND codex_visible AND in_workspace) FROM chat_automation`, topic).Scan(&allowed)
+		err := tx.QueryRow(ctx, `SELECT NOT paused AND initiative<>'Quiet' AND EXISTS(SELECT FROM topics WHERE id=$1 AND in_workspace) FROM chat_automation`, topic).Scan(&allowed)
 		if err != nil {
 			return "", err
 		}

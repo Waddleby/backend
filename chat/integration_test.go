@@ -36,11 +36,11 @@ func checkWorker(t *testing.T, s, writer *chat.Store) {
 	done := make(chan error, 1)
 	go func() {
 		// Skip admission on startup. No sync hint is sent to the worker.
-		done <- worker.Run(ctx, s, worker.Capacity{Total: 1, FastModel: "fast"}, run, nil, func() bool { checks++; return checks > 1 })
+		done <- worker.Run(ctx, s, worker.Capacity{Total: 1}, run, nil, func() bool { checks++; return checks > 1 })
 	}()
 	select {
 	case r := <-started:
-		if !r.Interactive || r.Model != "fast" || r.History[len(r.History)-1].Body != "A short question" {
+		if !r.Interactive || r.History[len(r.History)-1].Body != "A short question" {
 			t.Error("incorrect interactive routing")
 		}
 	case <-ctx.Done():

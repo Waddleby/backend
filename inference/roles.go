@@ -49,7 +49,7 @@ func (s *session) selectProfile() (profile, error) {
 			break
 		}
 	}
-	p := s.profiles.choose(s.role, s.model, s.difficult, s.interactive, models)
+	p := s.profiles.choose(s.role, s.difficult, s.interactive, models)
 	s.model = p.model
 	s.metrics.Role, s.metrics.Tier, s.metrics.Effort = s.role, p.tier, p.effort
 	return p, nil

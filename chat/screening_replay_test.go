@@ -118,7 +118,7 @@ func checkScreeningReplay(t *testing.T, ctx context.Context, parent *Store) {
 					}
 					recoverFixture(t, ctx, s, job, a)
 				} else {
-					s.Process(ctx, job, "fixture", runner, nil)
+					s.Process(ctx, job, runner, nil)
 				}
 			}
 			var checks, scores, uncertain int

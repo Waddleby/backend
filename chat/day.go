@@ -99,14 +99,14 @@ func dayBrief(ctx context.Context, tx pgx.Tx, now time.Time) (*DayBrief, error) 
         FROM chat_documents d JOIN messages m ON m.id=d.message_id
         WHERE m.erased_at IS NULL AND NOT d.outdated
         UNION ALL SELECT k.topic_id,k.title,k.updated_at,'finished' FROM chat_tasks k
-        WHERE k.codex_visible AND k.state='done'
+        WHERE k.state='done'
         UNION ALL SELECT c.topic_id,c.title,c.due_at,'next' FROM chat_commitments c
         WHERE c.state IN ('waiting','due')
         UNION ALL SELECT s.topic_id,s.detail,s.due_at,'next' FROM chat_schedules s
         WHERE s.kind='reminder' AND NOT s.cancelled AND NOT s.superseded
     ), visible AS (
         SELECT left(CASE WHEN t.is_chat THEN '' ELSE t.name||' · ' END||e.title,160) AS label,e.stamp,e.kind
-        FROM events e JOIN topics t ON t.id=e.topic_id AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+        FROM events e JOIN topics t ON t.id=e.topic_id AND t.state='active' AND (t.is_chat OR t.in_workspace)
         WHERE CASE WHEN e.kind='next' THEN e.stamp>=$3 AND e.stamp<$4 ELSE e.stamp>=$1 AND e.stamp<=$2 END
     ) SELECT ARRAY(SELECT label FROM visible WHERE kind='change' ORDER BY stamp DESC,label LIMIT 2),
              ARRAY(SELECT label FROM visible WHERE kind='finished' ORDER BY stamp DESC,label LIMIT 2),
@@ -146,7 +146,7 @@ func areaPlan(ctx context.Context, tx pgx.Tx, now time.Time, area string) (*DayP
  FROM chat_tasks k LEFT JOIN plan_readiness p ON p.task_id=k.id
  LEFT JOIN day_order o ON o.task_id=k.id
  LEFT JOIN day_order d ON d.task_id=k.id AND d.day=$1::text::date AND d.task_rev=k.rev
- WHERE k.codex_visible AND k.state IN ('open','waiting','failed','queued','running')
+ WHERE k.state IN ('open','waiting','failed','queued','running')
  UNION ALL
  SELECT r.id,r.topic_id,'decision',`+decisionLabel+`,NULL,'needs',0,'',false,0
  FROM chat_requests r WHERE r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id) AND NOT EXISTS(SELECT FROM approval_status WHERE request_id=r.id AND reason<>'')
@@ -162,7 +162,7 @@ func areaPlan(ctx context.Context, tx pgx.Tx, now time.Time, area string) (*DayP
  SELECT c.id::text,c.topic_id::text,c.kind,c.title,c.due,c.bucket,c.rev,c.preference,c.undo,CASE WHEN t.is_chat THEN '' ELSE t.name END,coalesce((SELECT ms.body FROM morning_starters ms JOIN chat_tasks k ON k.id=ms.task_id AND k.rev=ms.task_rev WHERE c.kind='task' AND k.id=c.id AND k.state='open' AND ms.day=$1::text::date AND c.rev>0 AND t.blocker=''),'')
  FROM choices c JOIN topics t ON t.id=c.topic_id
  WHERE ($3='' OR t.context_state='confirmed' AND t.context_area=$3) AND NOT EXISTS(SELECT FROM snoozed_attention d WHERE d.kind=c.kind AND d.target=c.id AND d.resume_at>now())
- AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ AND t.state='active' AND (t.is_chat OR t.in_workspace)
  ORDER BY CASE c.bucket WHEN 'needs' THEN 0 WHEN 'first' THEN 1 WHEN 'pip' THEN 2 ELSE 3 END,
  c.rank DESC,c.due NULLS LAST,t.pinned DESC,c.id`, plan.Day, end, area)
 	if err != nil {

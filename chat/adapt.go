@@ -98,7 +98,7 @@ func undoLearning(ctx context.Context, tx pgx.Tx, id string, policy SchedulePoli
 func conversationWindow(ctx context.Context, tx pgx.Tx, local time.Time) (*WorkPattern, error) {
 	rows, err := tx.Query(ctx, `SELECT m.created_at FROM chat_entries e JOIN messages m ON m.id=e.message_id JOIN topics t ON t.id=m.topic_id
  WHERE m.author='owner' AND m.erased_at IS NULL AND NOT e.private_input AND t.context_state='confirmed' AND t.context_area='work'
- AND t.codex_visible AND t.in_workspace AND t.state='active' AND m.created_at>=$1 AND m.created_at<$2
+ AND t.in_workspace AND t.state='active' AND m.created_at>=$1 AND m.created_at<$2
  ORDER BY m.created_at DESC LIMIT 500`, local.AddDate(0, 0, -28), local)
 	if err != nil {
 		return nil, err

@@ -299,11 +299,6 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 		item.Failures = []string{"trial interrupted"}
 		return turn.Answer{}, err
 	}
-	if r.Role.FastModel() {
-		r.Model = cfg.Fast
-	} else {
-		r.Model = cfg.Deep
-	}
 	var actions []homeAction
 	if c.Home != nil {
 		devices := c.Pages["homeassistant"]

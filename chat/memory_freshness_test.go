@@ -75,7 +75,7 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 		t.Helper()
 		var read []string
 		j := f.send("", text)
-		s.Process(ctx, j, "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			page, err := r.Recall(turn.MemoryQuery{Scope: "global", Category: "work"})
 			if err != nil {
 				t.Error(err)
@@ -177,7 +177,7 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 	save(MemoryChange{Action: "add", ID: newID(), Body: dairy, Category: "general"})
 	compare := func(text, body string, replace bool) {
 		t.Helper()
-		s.Process(ctx, f.send("", text), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, f.send("", text), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			page, err := r.Recall(turn.MemoryQuery{Scope: "global", Category: "core", Compare: body})
 			if err != nil || len(page.Items) != 1 || page.Items[0].Body != lively {
 				t.Error("comparison", page, err)
@@ -205,7 +205,7 @@ func TestMemoryFreshnessDatabase(t *testing.T) {
 		t.Fatal("compared note was not replaced", all)
 	}
 	// Any word finds a note, the best one first. A miss names the sections.
-	s.Process(ctx, f.send("", "Any dinner ideas?"), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send("", "Any dinner ideas?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		page, err := r.Recall(turn.MemoryQuery{Scope: "global", Query: "dinner food rules"})
 		if err != nil || len(page.Items) != 1 || page.Items[0].Category != "general" || !strings.Contains(page.Items[0].Body, "dinner") {
 			t.Error("search", page, err)

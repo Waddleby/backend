@@ -30,11 +30,11 @@ const dueSchedule = ` FROM chat_schedules s JOIN topics t ON t.id=s.topic_id
  AND NOT (SELECT paused FROM chat_automation)
  AND (NOT EXISTS(SELECT FROM record_followups WHERE schedule_id=s.id) OR (SELECT initiative<>'Quiet' FROM chat_automation))
  AND (NOT s.document_update OR (SELECT initiative<>'Quiet' FROM chat_automation))
- AND (s.kind<>'monitor' OR (t.in_workspace AND t.codex_visible AND (SELECT initiative<>'Quiet' FROM chat_automation)
+ AND (s.kind<>'monitor' OR (t.in_workspace AND (SELECT initiative<>'Quiet' FROM chat_automation)
  AND EXISTS(SELECT FROM topic_monitors m WHERE m.schedule_id=s.id AND m.status='active' AND m.ends_at>$2 AND ` + monitorOpen + `)))
  AND ` + noStaleStep + `
  AND NOT EXISTS(SELECT FROM task_plans p WHERE p.schedule_id=s.id AND (p.deadline<=$2 OR (SELECT initiative='Quiet' FROM chat_automation)))
- AND (s.kind<>'research' OR (t.in_workspace AND t.codex_visible AND (SELECT initiative<>'Quiet' FROM chat_automation)))`
+ AND (s.kind<>'research' OR (t.in_workspace AND (SELECT initiative<>'Quiet' FROM chat_automation)))`
 
 // Foreground work wins. Reserve the occurrence, move its clock and publish
 // either the reminder or a hidden running turn in the same transaction.
@@ -127,7 +127,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 				return err
 			}
 			if tag.RowsAffected() != 0 {
-				// Legacy idle scans had no confirming chat turn.
+				// Its goal was paused or changed, or its plan was removed.
 				changed = true
 				return publishWork(ctx, tx)
 			}

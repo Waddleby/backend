@@ -40,7 +40,7 @@ func TestReturnDatabase(t *testing.T) {
 	}
 	s.Gateway = func(context.Context, turn.Scope, turn.ToolQuery) (string, error) { return "", nil }
 	called := false
-	s.Process(ctx, next, "fake", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, next, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		called = true
 		if !r.Resume || !r.MCP || r.Tools || !strings.Contains(r.History[len(r.History)-1].Body, "denied") {
 			t.Fatal("bad resume scope")
@@ -250,7 +250,7 @@ func checkWorkflow(t *testing.T, f workspaceFixture) {
 			called = true
 			return "pending", s.RecordReviews(ctx, "", []ReviewRecord{rec})
 		}
-		s.Process(ctx, j, "fake", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if !r.Resume || !r.MCP || r.Tools || len(r.History) != 1 {
 				t.Fatal("workflow model scope")
 			}

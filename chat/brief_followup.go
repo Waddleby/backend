@@ -22,7 +22,7 @@ func followUpItems(ctx context.Context, tx pgx.Tx, topic, area string, now time.
  WHEN coalesce(p.ready,true) AND coalesce(p.mode,'manual')='manual' AND k.updated_at<=$1::timestamptz-interval '7 days' THEN 'No task update for a week'
  END AS reason
  FROM chat_tasks k JOIN topics t ON t.id=k.topic_id LEFT JOIN plan_readiness p ON p.task_id=k.id
- WHERE k.state IN ('open','failed') AND k.codex_visible
+ WHERE k.state IN ('open','failed')
  AND NOT EXISTS(SELECT FROM day_order o WHERE o.task_id=k.id AND o.task_rev=k.rev AND o.day=$3::text::date AND o.preference='later')
  UNION ALL SELECT r.id,r.topic_id,'decision',r.created_at,`+decisionLabel+`,'Still waiting'
  FROM chat_requests r WHERE r.state='pending' AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=r.message_id) AND r.created_at<=$1::timestamptz-interval '2 days'
@@ -34,7 +34,7 @@ func followUpItems(ctx context.Context, tx pgx.Tx, topic, area string, now time.
  )
  SELECT c.id::text,c.topic_id::text,c.kind,CASE WHEN t.is_chat THEN '' ELSE t.name||' · ' END||c.reason||' · '||c.title
  FROM candidates c JOIN topics t ON t.id=c.topic_id
- WHERE c.reason IS NOT NULL AND t.state='active' AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+ WHERE c.reason IS NOT NULL AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND ($2='' OR t.id::text=$2) AND ($4='' OR t.context_state='confirmed' AND t.context_area=$4) AND attention_allowed(topic_area(t.id),$5::text::timestamp,false) AND NOT EXISTS(SELECT FROM snoozed_attention s WHERE s.target=c.id AND s.resume_at>$1)
  ORDER BY c.stamp,c.id LIMIT 5`, now, topic, now.Format(time.DateOnly), area, wall(now))
 	if err != nil {

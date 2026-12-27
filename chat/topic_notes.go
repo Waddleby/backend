@@ -74,7 +74,7 @@ func (j *Job) forwardNote(ctx context.Context, tx pgx.Tx, source, topic, detail 
 	var valid bool
 	var last, lastID string
 	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM topics
-	    WHERE id=$1 AND work_rev=$2 AND in_workspace AND codex_visible AND state='active'),
+	    WHERE id=$1 AND work_rev=$2 AND in_workspace AND state='active'),
 	    coalesce(prev.body,''),coalesce(prev.id::text,'') FROM (SELECT 1) seed LEFT JOIN LATERAL (
 	        SELECT m.id,m.body FROM chat_topic_notes n
 	        JOIN chat_entries e ON e.message_id=n.note_id JOIN messages m ON m.id=n.note_id
@@ -137,7 +137,7 @@ func (j *Job) routeTopic(ctx context.Context, tx pgx.Tx, reply, target, excerpt 
  AND (m.author='owner' OR (m.author='system' AND own.body=$5 AND EXISTS(SELECT FROM agent_callbacks WHERE message_id=m.id))
    OR m.author='assistant' AND EXISTS(SELECT FROM chat_requests r WHERE r.message_id=m.id
  AND r.state='answered' AND r.proposal->>'tool'='ask_feedback' AND r.task_id IS NULL))
- AND EXISTS(SELECT FROM topics t WHERE t.id=$3 AND t.work_rev=$4 AND t.in_workspace AND NOT t.is_chat AND t.codex_visible AND t.state='active')`,
+ AND EXISTS(SELECT FROM topics t WHERE t.id=$3 AND t.work_rev=$4 AND t.in_workspace AND NOT t.is_chat AND t.state='active')`,
 		j.id, j.topic, target, j.targets[target], j.owner).Scan(&original, &continuation)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged

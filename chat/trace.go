@@ -63,15 +63,13 @@ func (s *Store) Trace(ctx context.Context, id string) (Page, error) {
         FROM messages m
         JOIN chat_entries e ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
         WHERE m.id=$1 AND m.erased_at IS NULL AND m.modality='text' AND m.call_id IS NULL AND m.author IN ('owner','assistant')
-        AND NOT EXISTS(SELECT FROM chat_requests WHERE legacy_turn_id=m.id)
-        AND (t.is_chat OR t.in_workspace AND t.codex_visible)
+        AND (t.is_chat OR t.in_workspace)
         AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id)
     ), conversation AS (
         SELECT m.author,m.body,e.seq FROM visible v JOIN messages m ON m.topic_id=v.topic_id
         JOIN chat_entries e ON e.message_id=m.id
         WHERE m.erased_at IS NULL AND m.modality='text' AND m.call_id IS NULL
           AND NOT EXISTS(SELECT FROM attention_waiting WHERE message_id=m.id)
-          AND NOT EXISTS(SELECT FROM chat_requests WHERE legacy_turn_id=m.id)
           AND ((m.author='owner' AND (m.id=v.trigger_id OR e.steered_into=v.trigger_id))
             OR (m.author='assistant' AND (m.id=v.id OR v.author='owner' AND m.reply_to=v.trigger_id)))
     ), jobs AS (
@@ -100,7 +98,7 @@ func (s *Store) Trace(ctx context.Context, id string) (Page, error) {
                 WHERE r.attempt=runs.id AND r.opened AND r.ref::text=step#>>'{input,ref}'
                   AND n.revision::text=step#>>'{output,revision}' AND NOT n.disputed
                   AND (n.expires_at IS NULL OR n.expires_at>now()) AND t.state='active'
-                  AND (t.is_chat OR t.id=v.topic_id AND t.in_workspace AND t.codex_visible)
+                  AND (t.is_chat OR t.id=v.topic_id AND t.in_workspace)
             ),'This revision is no longer available.')))
             ELSE step END ORDER BY pos) FROM jsonb_array_elements(steps) WITH ORDINALITY AS entries(step,pos)), '[]'::jsonb),
         'actions',coalesce(actions,'[]'::jsonb))
@@ -150,7 +148,7 @@ func (s *Store) searchedNotes(ctx context.Context, topic string, output map[stri
 			var body string
 			err := s.db.QueryRow(ctx, `SELECT n.content_key FROM memory_records n JOIN topics t ON t.id=n.book
  WHERE n.ref=$1 AND n.revision::text=$2 AND NOT n.disputed AND (n.expires_at IS NULL OR n.expires_at>now())
- AND t.state='active' AND (t.is_chat OR t.id=$3 AND t.in_workspace AND t.codex_visible)`, ref, revision, topic).Scan(&body)
+ AND t.state='active' AND (t.is_chat OR t.id=$3 AND t.in_workspace)`, ref, revision, topic).Scan(&body)
 			if err == nil {
 				err = content.Memory.Load(&body)
 				note = body

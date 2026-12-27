@@ -203,7 +203,7 @@ const workspaceActivity = `COALESCE((SELECT jsonb_agg(jsonb_build_object('id',r.
           'retries',r.retries,'completedParts',(SELECT count(*) FROM jsonb_object_keys(r.checkpoints)),
           'totalParts',greatest(0,r.reserved-1),'retryRev',CASE WHEN ` + retryableResearch + ` THEN s.rev END,
           'findings',CASE WHEN s.kind='research' AND r.outcome='deferred' AND NOT s.cancelled AND NOT s.superseded
-              AND rt.state='active' AND rt.in_workspace AND rt.codex_visible AND rt.limits_rev=r.limits_rev
+              AND rt.state='active' AND rt.in_workspace AND rt.limits_rev=r.limits_rev
               AND NOT EXISTS(SELECT FROM plan_readiness p WHERE p.schedule_id=s.id AND (` + staleStep + ` OR (SELECT initiative='Quiet' FROM chat_automation)))
               THEN b.body END,
           'documentId',CASE WHEN s.kind='research' AND r.outcome='delivered' THEN doc.id END,

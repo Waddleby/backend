@@ -76,7 +76,7 @@ func checkDayPlan(f workspaceFixture) {
 	}
 	adjust := func(race bool) {
 		const words = "Put the library cards first today."
-		s.Process(ctx, f.send("", words), "", func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.Process(ctx, f.send("", words), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			v, err := r.Lookup(turn.SnapshotQuery{Source: "context/today", Query: "library cards"})
 			if err != nil || len(v.Entities) != 1 || v.Entities[0].ID != task {
 				t.Fatal("today lookup", err, v)

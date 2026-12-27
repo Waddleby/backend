@@ -98,8 +98,8 @@ type LoginCode struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
-// ProtocolMode is the fixed v1 handshake value used by existing clients
-// and optimistic concurrency tags. It is no longer a deployment choice.
+// ProtocolMode is the fixed v1 handshake value used by clients and
+// optimistic concurrency tags.
 const ProtocolMode = "codex"
 
 // ReplyChange is a revision of a previously delivered owner message.
@@ -222,7 +222,7 @@ const messageBase = `SELECT ` + callProjection + `,e.memories_saved,e.memories_s
        (SELECT jsonb_build_object('code',code,'expiresAt',date_trunc('second',expires_at)) FROM login_codes WHERE message_id=m.id AND expires_at>now())
        FROM chat_entries e JOIN messages m ON m.id=e.message_id
        JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
-       AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id) AND NOT EXISTS (SELECT FROM chat_requests WHERE legacy_turn_id=m.id)`
+       AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id)`
 
 const readMessages = messageBase + " AND m.topic_id=$1"
 
@@ -234,11 +234,10 @@ func scanMessage(row pgx.Row) (Message, error) {
 }
 
 type Window struct {
-	Scope     string
-	Workspace bool
-	Limit     int
-	Cursor    int64
-	Forward   bool
+	Scope   string
+	Limit   int
+	Cursor  int64
+	Forward bool
 }
 
 func (s *Store) History(ctx context.Context, w Window) (Page, error) {
@@ -256,15 +255,11 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 	if w.Forward {
 		order = " AND e.seq > $2 ORDER BY e.seq LIMIT $3"
 	}
-	query := readMessages
+	query := messageBase + " AND (m.topic_id=$1 OR t.in_workspace)"
 	topic := p.ChatID
-	if w.Workspace {
-		if w.Scope == "" {
-			query = messageBase + " AND (m.topic_id=$1 OR t.in_workspace)"
-		} else {
-			topic = w.Scope
-			query = readMessages + " AND (t.is_chat OR t.in_workspace)"
-		}
+	if w.Scope != "" {
+		topic = w.Scope
+		query = readMessages + " AND (t.is_chat OR t.in_workspace)"
 	}
 	rows, err := tx.Query(ctx, query+order, topic, w.Cursor, w.Limit+1)
 	if err != nil {
@@ -289,7 +284,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 	if err := rows.Err(); err != nil {
 		return Page{}, err
 	}
-	if w.Workspace && w.Scope == "" {
+	if w.Scope == "" {
 		// A non-nil list advertises incremental status updates, even when
 		// initially empty.
 		p.ReplyChanges = []ReplyChange{}
@@ -299,8 +294,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
                  e.retried AND e.state IN ('queued','running')
                FROM chat_entries e JOIN messages m ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
                WHERE e.reply_seq>$1 AND e.seq<=$1 AND m.author='owner' AND (t.is_chat OR t.in_workspace)
-                 AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
-                 AND NOT EXISTS(SELECT FROM chat_requests WHERE legacy_turn_id=m.id)`, w.Cursor)
+                 AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))`, w.Cursor)
 			if err != nil {
 				return Page{}, err
 			}
@@ -310,19 +304,17 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 			}
 		}
 	}
-	if w.Workspace {
-		p.Capabilities = &ClientCapabilities{
-			Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
-			Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1},
-			FeedbackModes:   []string{"text", "single", "multiple"},
-			DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
-		}
-		p.Workspace, err = readWorkspace(ctx, tx)
-		if err != nil {
-			return Page{}, err
-		}
-		s.schedule.showQuietHours(&p.Workspace.Attention)
+	p.Capabilities = &ClientCapabilities{
+		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1},
+		FeedbackModes:   []string{"text", "single", "multiple"},
+		DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
 	}
+	p.Workspace, err = readWorkspace(ctx, tx)
+	if err != nil {
+		return Page{}, err
+	}
+	s.schedule.showQuietHours(&p.Workspace.Attention)
 	p.Memory, err = readMemory(ctx, tx, p.ChatID)
 	if err == nil && topic != p.ChatID {
 		p.TopicMemory, err = readMemory(ctx, tx, topic)
@@ -375,7 +367,7 @@ func (s *Store) CheckCall(ctx context.Context, main, topic string) (CallProfile,
 	var name string
 	var valid bool
 	err := s.db.QueryRow(ctx, `SELECT identity_key, EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat AND state='active')
- AND ($2::text='' OR EXISTS(SELECT FROM topics WHERE id=nullif($2,'')::uuid AND in_workspace AND codex_visible AND state='active')) FROM chat_automation`, main, topic).Scan(&name, &valid)
+ AND ($2::text='' OR EXISTS(SELECT FROM topics WHERE id=nullif($2,'')::uuid AND in_workspace AND state='active')) FROM chat_automation`, main, topic).Scan(&name, &valid)
 	if err != nil {
 		return CallProfile{}, err
 	}

@@ -24,7 +24,7 @@ func TestPhaseOnlyAndMidTurnReconnect(t *testing.T) {
 	connect := func() *websocket.Conn {
 		t.Helper()
 		conn, _, err := websocket.Dial(ctx, server.URL+"/v1/chat/socket", &websocket.DialOptions{
-			HTTPHeader: http.Header{"X-Waddleby-Contract": {"v1"}, "Authorization": {"Bearer " + strings.Repeat("a", 64)}, "X-Waddleby-Stream": {"1"}},
+			HTTPHeader: http.Header{"X-Waddleby-Contract": {"v1"}, "Authorization": {"Bearer " + strings.Repeat("a", 64)}},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -42,7 +42,6 @@ func TestPhaseOnlyAndMidTurnReconnect(t *testing.T) {
 		}
 	}
 
-	withoutPreview := openFeed(t, server)
 	first := connect()
 	srv.Preview(commandID, "", turn.Reading)
 	_, raw, err := first.Read(ctx)
@@ -62,7 +61,7 @@ func TestPhaseOnlyAndMidTurnReconnect(t *testing.T) {
 	srv.preview.update("", "", "")
 	expectEvent(t, second, `{"event":"chat.preview.clear"}`)
 	srv.store.Invalidate()
-	expectEvent(t, withoutPreview, "changed")
+	expectEvent(t, second, "changed")
 }
 
 func TestInvalidPreviewDropped(t *testing.T) {
