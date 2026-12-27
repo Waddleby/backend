@@ -1,8 +1,11 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
+	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,34 +36,44 @@ type callLine struct {
 	Working    bool   `json:"stillWorking,omitzero"`
 }
 
-// beforeCall returns what was just being talked about. Private messages and
-// their answers, forgotten context and held notices never reach the voice provider.
-func (s *Store) beforeCall(ctx context.Context, main, topic string) (string, error) {
-	if topic == "" {
-		topic = main
-	}
-	rows, err := s.db.Query(ctx, `SELECT CASE WHEN c.message_id IS NOT NULL THEN 'earlier call' WHEN m.author='owner' THEN 'caller' ELSE 'you' END,
+// recentLines returns what was just being talked about, newest last. Private
+// messages and their answers, forgotten context, held notices and what an
+// earlier call already summarized stay out.
+func recentLines(ctx context.Context, db interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, topic string, now time.Time, within time.Duration, before int64) ([]callLine, error) {
+	rows, err := db.Query(ctx, `SELECT CASE WHEN c.message_id IS NOT NULL THEN 'earlier call' WHEN m.author='owner' THEN 'caller' ELSE 'you' END,
  greatest(0,extract(epoch FROM $2::timestamptz-m.created_at)/60)::int,coalesce(c.summary,m.body),m.author='owner' AND coalesce(e.state IN ('queued','running'),false)
  FROM chat_entries e JOIN messages m ON m.id=e.message_id LEFT JOIN voice_calls c ON c.message_id=m.id
- WHERE m.topic_id=$1 AND m.author IN ('owner','assistant') AND m.erased_at IS NULL AND NOT e.memory_command
+ WHERE m.topic_id=$1 AND m.author IN ('owner','assistant') AND m.erased_at IS NULL AND NOT e.memory_command AND e.seq<$4
  AND (c.message_id IS NOT NULL OR m.modality='text' AND m.call_id IS NULL AND NOT e.private_input)
+ AND (coalesce(e.state IN ('queued','running'),false) OR NOT `+hiddenInCall("e.seq")+`)
  AND NOT EXISTS(SELECT FROM chat_entries p WHERE p.message_id=m.reply_to AND (p.private_input OR p.memory_command))
  AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id)
  AND NOT EXISTS(SELECT FROM memory_withdrawn w WHERE w.source=m.id OR w.source=m.reply_to)
  AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
  AND m.created_at>$2::timestamptz-make_interval(secs=>$3) AND trim(m.body)<>''
- ORDER BY e.seq DESC LIMIT 8`, topic, s.schedule.now(), recentBeforeCall.Seconds())
+ ORDER BY e.seq DESC LIMIT 8`, topic, now, within.Seconds(), before)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	lines, err := pgx.CollectRows(rows, pgx.RowToStructByPos[callLine])
+	slices.Reverse(lines)
+	for i := range lines {
+		lines[i].Text = excerptAt(strings.Join(strings.Fields(lines[i].Text), " "), 1, 400)
+	}
+	return lines, err
+}
+
+// beforeCall is all that the voice provider learns about the chat.
+func (s *Store) beforeCall(ctx context.Context, main, topic string) (string, error) {
+	lines, err := recentLines(ctx, s.db, cmp.Or(topic, main), s.schedule.now(), recentBeforeCall, math.MaxInt64)
 	if err != nil {
 		return "", err
 	}
 	var recent strings.Builder
-	for i := len(lines) - 1; i >= 0; i-- {
-		lines[i].Text = excerptAt(strings.Join(strings.Fields(lines[i].Text), " "), 1, 400)
-		b, err := json.Marshal(lines[i])
+	for _, l := range lines {
+		b, err := json.Marshal(l)
 		if err != nil {
 			return "", err
 		}

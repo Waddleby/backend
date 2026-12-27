@@ -212,7 +212,7 @@ func cleanMetrics(info *turn.Metrics) {
 // A video call can describe hundreds of pictures. They would hide other work.
 const recentActivity = `
 WITH events AS (
- (SELECT e.message_id AS id,e.conversation AS topic,
+ (SELECT e.message_id AS id,m.topic_id AS topic,
     CASE WHEN e.voice_request THEN 'voice_request' WHEN EXISTS(SELECT FROM agent_callbacks WHERE message_id=e.message_id) THEN 'callback'
          WHEN e.run_info->>'taskId' IS NOT NULL OR m.author='system' OR task.id IS NOT NULL THEN 'task'
          WHEN m.author='assistant' THEN 'continuation' ELSE 'reply' END AS kind,

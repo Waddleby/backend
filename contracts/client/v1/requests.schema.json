@@ -718,7 +718,7 @@
       "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
       "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
       "properties": {
-        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file."},
+        "voiceRequest": {"type":"boolean","description":"Run delegated speech with the reasoning profile for calls and normal owner permissions. With the videoCalls feature it can carry one image file."},
         "callId": {"$ref": "#/$defs/Identifier", "description": "With the callRequests feature, the ID of the call this was spoken in. The later call record uses the same ID. Requires voiceRequest."},
         "quoteId": {"$ref": "#/$defs/Identifier"},
         "correctionFor": {"$ref": "#/$defs/Identifier"},
@@ -737,7 +737,7 @@
       "if":{"required":["file"],"properties":{"file":{"properties":{"kind":{"const":"meeting"}}}}},
       "then":{"properties":{"body":{"maxLength":240},"quoteId":false,"voiceRequest":{"const":false}}},
       "properties": {
-        "voiceRequest": {"type":"boolean","description":"Run delegated speech on the background reasoning profile with normal owner permissions. With the videoCalls feature it can carry one image file."},
+        "voiceRequest": {"type":"boolean","description":"Run delegated speech with the reasoning profile for calls and normal owner permissions. With the videoCalls feature it can carry one image file."},
         "callId": {"$ref": "#/$defs/Identifier", "description": "With the callRequests feature, the ID of the call this was spoken in. The later call record uses the same ID. Requires voiceRequest."},
         "quoteId": {"$ref": "#/$defs/Identifier"},
         "correctionFor": {"$ref": "#/$defs/Identifier"},
@@ -813,6 +813,7 @@
       "properties": {
         "chatId": {"$ref": "#/$defs/Identifier"},
         "topicId": {"$ref": "#/$defs/Identifier"},
+        "callId": {"$ref": "#/$defs/Identifier", "description": "With the managedCalls feature, the ID of the later call record. It asks the server to take part in the call."},
         "sdp": {
           "type": "string",
           "pattern": "^v=0(?=[\\s\\S]*\\nm=audio )(?=[\\s\\S]*\\nm=application )(?![\\s\\S]*\\nm=video [\\s\\S]*\\nm=video )"

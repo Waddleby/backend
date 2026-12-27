@@ -1,6 +1,7 @@
 {
   "id": "spoken-answer-word",
   "mode": "main",
+  "call": true,
   "purpose": "Tuesday.",
   "owner": "Tuesday.",
   "workspace": {

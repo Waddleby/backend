@@ -20,7 +20,7 @@ func (s *Store) ContinueReviews(ctx context.Context, topic, origin string, items
 		var depth int
 		var busy, already bool
 		err := tx.QueryRow(ctx, `SELECT e.state,coalesce(previous.depth,0),
- EXISTS(SELECT FROM chat_entries x WHERE x.conversation=m.topic_id AND x.state IN ('queued','running')),
+ EXISTS(SELECT FROM chat_entries x WHERE x.conversation=e.conversation AND x.state IN ('queued','running')),
  EXISTS(SELECT FROM review_returns WHERE origin=m.id)
  FROM messages m JOIN topics t ON t.id=m.topic_id JOIN chat_entries e ON e.message_id=m.id
  LEFT JOIN review_returns previous ON previous.message_id=m.id
@@ -77,6 +77,10 @@ func (s *Store) ContinueReviews(ctx context.Context, topic, origin string, items
 			return false, err
 		}
 		if _, err = tx.Exec(ctx, "INSERT INTO chat_entries(message_id,seq,state) VALUES($1,$2,'queued')", id, seq); err != nil {
+			return false, err
+		}
+		// The follow-up of a call keeps the context of that call.
+		if _, err = tx.Exec(ctx, "UPDATE chat_entries SET conversation=(SELECT conversation FROM chat_entries WHERE message_id=$1) WHERE message_id=$2", origin, id); err != nil {
 			return false, err
 		}
 		_, err = tx.Exec(ctx, "INSERT INTO review_returns(origin,message_id,depth) VALUES($1,$2,$3)", origin, id, depth+1)

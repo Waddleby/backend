@@ -107,7 +107,7 @@ func (j *Job) forwardNote(ctx context.Context, tx pgx.Tx, source, topic, detail 
 // conversation participates in its normal steering and retry protocol.
 // The reply, link and destination input commit under the same clock lock.
 func (j *Job) routeTopic(ctx context.Context, tx pgx.Tx, reply, target, excerpt string) error {
-	if !j.main || !j.interactive || j.task != "" || j.callback != "" || j.file != nil || j.scheduled || j.event || currentOnly(j.owner) || j.targets[target] == 0 || target == j.topic {
+	if !j.main || j.call != "" || !j.interactive || j.task != "" || j.callback != "" || j.file != nil || j.scheduled || j.event || currentOnly(j.owner) || j.targets[target] == 0 || target == j.topic {
 		return ErrWorkInvalid
 	}
 	text := j.owner

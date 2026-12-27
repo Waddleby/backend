@@ -53,8 +53,8 @@ func TestLiveSignaling(t *testing.T) {
 		})}
 		data := voiceLibrary{Options: map[string]string{"length": "Step by step", "pace": "Relaxed"}}
 		session, _ := data.session("marin", "normal", false, chat.CallProfile{Name: "River"})
-		answer, ok := v.answer(t.Context(), "offer", session)
-		if ok != (status == 201) || ok && answer != "v=0 answer" || !ok && answer != "" {
+		answer, id, ok := v.answer(t.Context(), "offer", session)
+		if ok != (status == 201) || ok && (answer != "v=0 answer" || id != "private") || !ok && answer != "" {
 			t.Fatal(status, ok)
 		}
 	}

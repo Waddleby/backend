@@ -362,7 +362,15 @@ Setup can save quoted delivery preferences as area rules. Mode `work_briefs` col
 
 Show connecting until the initial `session.started`. Use this instant for the call timer and duration. The optional `VoiceAnswer.greeting` is sent once using `session.instructions.append` after session start and audio readiness. Skip it after speech, interruption or disconnect.
 
-Submit an explicit spoken delegation as `chat.send` or its HTTP equivalent with `voiceRequest: true` and a stable command ID. Keep the original conversation and the same flag on retry. This selects background capacity and the GPT-6.3 high reasoning profile. It grants no new access. A completed reply can be read back on the originating active call. Never replay a stale result over a later turn.
+With the `managedCalls` feature, create the ID of the call record first and send it as `callId` in the offer. If the answer has `managed: true`, the server is connected to the same session and does the following:
+
+- It reads the transcript of both sides, turns each delegation into a request and sends it to the owner's agent.
+- It returns every reply, and the result of research that the call started. Later words never cancel a result. Only a correction or a cancellation of the work does.
+- It reconnects by itself and never repeats a request or a result.
+
+The client then ignores `session.delegation.created` and sends no replies to the voice. It still sends what only it knows: the greeting, open questions, cards on screen, and when the camera starts or stops. It still uploads the call record under the same ID. Without `managed` the server could not connect, so the client handles delegations as described next.
+
+Submit an explicit spoken delegation as `chat.send` or its HTTP equivalent with `voiceRequest: true` and a stable command ID. Keep the original conversation and the same flag on retry. This selects high reasoning in fast mode. It grants no new access. A completed reply can be read back on the originating active call. Never replay a stale result over a later turn.
 
 With the `callRequests` feature, also send `callId`, the ID of the later call record. A retry must repeat it. The owner message returns it. Show these messages and their answers with the call, not in the conversation. During the call that is the running call, afterwards the message whose `id` is the `callId`. Keep these in the conversation:
 
@@ -372,6 +380,8 @@ With the `callRequests` feature, also send `callId`, the ID of the later call re
 - everything, while the call has neither ended nor a stored record
 
 Link the topics, documents and scheduled work of the answers from the call message.
+
+A call is a conversation of its own. Its requests run beside whatever is typed in the chat, and neither waits for the other. A call reads the conversation it started in, and Main Chat as well when it started in a topic. That conversation learns only the recap and the answers listed above. The call message appears where the call started.
 
 An open question from the call can be answered on screen or by voice. When one appears, send its prompt and choices once with `session.thinking.append` and a null `delegation_id`, so the voice can ask it. The voice delegates the answer as an ordinary `voiceRequest` with the `callId`. The server records only the caller's own words. If they are exactly one choice, it selects that choice. This also reaches a question that the call put in another topic. When a question closes, send its answer the same way, so the voice does not ask again. Approvals stay on screen.
 

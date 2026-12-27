@@ -237,6 +237,11 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 				return err
 			}
 		}
+		if next.long() {
+			if next.called, _, err = next.awaited(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if err := next.scheduledHistory(ctx, tx, loc, detail, stopWhen); err != nil {
 			return err
 		}
@@ -335,7 +340,7 @@ func (j *Job) followupHistory(ctx context.Context, tx pgx.Tx, prompt string) ([]
 	if j.meeting() {
 		return []line{{Author: "owner", Body: "Summarize the supplied meeting transcript."}}, nil
 	}
-	return prior(ctx, tx, j.topic, j.seq, prompt, workspace)
+	return prior(ctx, tx, j.topic, j.call, j.seq, prompt, workspace)
 }
 
 // A rejected attempt hasn't used the provider. Rebuild the scoped history
@@ -552,6 +557,16 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 		}
 	}
 	silentDelivery := j.check != nil && quiet && open
+	if j.long() {
+		// Someone on the phone hears the result now, also at night.
+		_, live, e := j.awaited(ctx, tx)
+		if e != nil {
+			return e
+		}
+		if live {
+			quiet, open, silentDelivery, discretionary = false, true, true, false
+		}
+	}
 	quiet = quiet && !silentDelivery || !open
 	if discretionary && !quiet {
 		now := s.schedule.now()

@@ -7,6 +7,7 @@ Waddleby runs six logical roles on the existing worker and agent processes. No e
 | Role | Wakes for | Preferred model | Access |
 | --- | --- | --- | --- |
 | Pip | Direct Main Chat input and inline replies | GPT-6.3 Astra, low, Priority | Main Chat history, active workspace summaries, global memory and owner tools |
+| Pip or Robin | A request spoken in a call | GPT-6.3 Astra, high, Priority | As above, with the last minutes of the call. A call from a topic also reads recent Main Chat messages. |
 | Robin | A topic conversation or ordinary scheduled follow-up | GPT-6.3 Astra, medium, Priority for direct replies | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
 | Wren | A routine group that survived connector filtering | GPT-6.2 Sol, low | Event metadata, delivery preferences, topic goals and opt-in worker routing labels |
 | Kite | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
@@ -45,7 +46,7 @@ Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KIT
 | --- | --- |
 | MODEL | An account model ID, `default` for the provider default, or `auto` for the recommended model |
 | EFFORT | `auto`, `default`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
-| SPEED | `auto`, `standard`, `priority` or `ultrafast`. The plan currently answers at its default tier regardless. |
+| SPEED | `auto`, `standard`, `priority` or `ultrafast`. The plan only receives `priority`, and only for [calls](plan.md#connect). |
 
 Unset complex model and speed inherit Kite’s settings. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
 

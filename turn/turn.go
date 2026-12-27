@@ -154,6 +154,8 @@ const (
 )
 
 type Request struct {
+	// Call is work that someone on the phone is waiting for.
+	Call bool `json:"call,omitzero"`
 	// Long work has no time limit. Both sides watch each other instead.
 	Long bool     `json:"long,omitzero"`
 	Team TeamPart `json:"team,omitempty"`

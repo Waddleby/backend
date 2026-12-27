@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -12,9 +13,13 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-// A live delegation reserves background capacity, but remains an owner
+// A caller waits for an answer like someone who types. A spoken request from
+// an older app has no call. It uses background capacity, but remains an owner
 // request for context, steering, privacy and approval enforcement.
-func (j *Job) Interactive() bool { return j.interactive && !j.voiceRequest }
+func (j *Job) Interactive() bool { return j.interactive && (!j.voiceRequest || j.call != "") }
+
+// lane is the conversation that this turn has to itself.
+func (j *Job) lane() string { return cmp.Or(j.call, j.topic) }
 
 var errNewInput = errors.New("input arrived during completion")
 
@@ -71,7 +76,7 @@ func (s *Store) monitor(ctx context.Context, j *Job, cursor int64, updates chan<
 			continue
 		}
 		var u turn.Update
-		err := s.db.QueryRow(ctx, inputQuery+" LIMIT 1", j.topic, j.seq, cursor, j.id).Scan(&u.Seq, &u.Body, &u.Note)
+		err := s.db.QueryRow(ctx, inputQuery+" LIMIT 1", j.lane(), j.seq, cursor, j.id).Scan(&u.Seq, &u.Body, &u.Note)
 		if err == nil {
 			if j.scheduled {
 				stop()
@@ -102,7 +107,7 @@ func (j *Job) completeInputs(ctx context.Context, tx pgx.Tx) error {
 	if j.independentResearch || j.meeting() || j.resume != "" {
 		return nil
 	}
-	rows, err := tx.Query(ctx, inputQuery, j.topic, j.seq, j.seq, j.id)
+	rows, err := tx.Query(ctx, inputQuery, j.lane(), j.seq, j.seq, j.id)
 	if err != nil {
 		return err
 	}
@@ -151,7 +156,7 @@ func (j *Job) completeInputs(ctx context.Context, tx pgx.Tx) error {
  ), revised AS (
  UPDATE messages m SET rev=rev+1 FROM merged WHERE m.id=merged.message_id RETURNING m.id,m.rev
  ), tick AS (UPDATE sync_clock SET head=head+1 WHERE EXISTS(SELECT FROM revised) RETURNING head)
- INSERT INTO sync_batches(seq,refs) SELECT head,(SELECT jsonb_agg(jsonb_build_object('kind','message','id',id,'rev',rev::text) ORDER BY id) FROM revised) FROM tick`, j.topic, j.id, j.accepted)
+ INSERT INTO sync_batches(seq,refs) SELECT head,(SELECT jsonb_agg(jsonb_build_object('kind','message','id',id,'rev',rev::text) ORDER BY id) FROM revised) FROM tick`, j.lane(), j.id, j.accepted)
 	return err
 }
 
@@ -209,7 +214,7 @@ func (s *Store) prepare(ctx context.Context, j *Job) (cursor int64, overflow boo
 	if !j.steerable() {
 		return cursor, false
 	}
-	rows, err := s.db.Query(ctx, inputQuery+" LIMIT 33", j.topic, j.seq, j.seq, j.id)
+	rows, err := s.db.Query(ctx, inputQuery+" LIMIT 33", j.lane(), j.seq, j.seq, j.id)
 	if err != nil {
 		return cursor, false
 	} // The monitor reads any remaining rows.

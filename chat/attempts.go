@@ -134,6 +134,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		r.ID = attemptID()
 		r.Role = j.role()
+		r.Call = j.voiceRequest || j.call != "" || j.called
 		if j.meeting() || j.voiceRequest && r.Interactive || (len(j.parts) > 1 || j.team) && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
 			r.Difficult = true
 		}

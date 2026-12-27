@@ -211,7 +211,7 @@ func (s *Store) nextSide(ctx context.Context) (*Job, error) {
 		if err != nil {
 			return err
 		}
-		if j.history, err = prior(ctx, tx, j.topic, j.seq, j.owner, workspace); err != nil {
+		if j.history, err = prior(ctx, tx, j.topic, "", j.seq, j.owner, workspace); err != nil {
 			return err
 		}
 		if err = j.sideHistory(ctx, tx); err != nil {

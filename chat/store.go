@@ -156,14 +156,16 @@ type Page struct {
 }
 
 type Command struct {
-	VoiceRequest  bool      `json:"voiceRequest,omitzero"`
-	CallID        string    `json:"callId,omitempty"`
-	QuoteID       string    `json:"quoteId,omitempty"`
-	CorrectionFor string    `json:"correctionFor,omitempty"`
-	File          *FileSpec `json:"file,omitempty"`
-	TopicID       string    `json:"topicId,omitempty"`
-	CommandID     string    `json:"commandId"`
-	Body          string    `json:"body"`
+	VoiceRequest bool   `json:"voiceRequest,omitzero"`
+	CallID       string `json:"callId,omitempty"`
+	// Heard comes from the server's own connection to the call, never from a client.
+	Heard         []CallLine `json:"-"`
+	QuoteID       string     `json:"quoteId,omitempty"`
+	CorrectionFor string     `json:"correctionFor,omitempty"`
+	File          *FileSpec  `json:"file,omitempty"`
+	TopicID       string     `json:"topicId,omitempty"`
+	CommandID     string     `json:"commandId"`
+	Body          string     `json:"body"`
 }
 
 func (p Page) Tag() string { return fmt.Sprintf(`"%s:%s"`, p.ChatID, p.Mode) }
@@ -195,7 +197,7 @@ const retryableReply = `m.author='owner' AND e.state='failed' AND t.state='activ
     AND NOT e.memory_command AND e.steered_into IS NULL
     AND NOT EXISTS (SELECT FROM messages WHERE reply_to=m.id)
     AND NOT EXISTS (SELECT FROM chat_entries n JOIN messages newer ON newer.id=n.message_id
-        WHERE n.conversation=m.topic_id AND n.seq>e.seq AND (newer.author='owner' OR n.state IS NOT NULL))
+        WHERE n.conversation=e.conversation AND n.seq>e.seq AND (newer.author='owner' OR n.state IS NOT NULL))
     AND NOT EXISTS (SELECT FROM chat_requests WHERE topic_id=m.topic_id AND response_seq>e.seq)`
 
 const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,''),e.memories_saved,e.memories_suggested,coalesce(e.steered_into::text,''),m.id::text, e.seq, m.author, m.body, m.rev,
@@ -308,7 +310,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: "1.5.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Presentations:   map[string]int{"ask_feedback": 1, "ask_permission": 1, "connector_write": 1, "booking_draft": 1, agenttools.CodingRequest: 1},
 		FeedbackModes:   []string{"text", "single", "multiple"},
 		DecisionActions: []string{"answer", "approve", "decline", "confirm_write"},
@@ -493,7 +495,7 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 			}
 			m, err = appendMessage(ctx, tx, topic, c.CommandID, c.Body, &state, nil)
 			if err == nil && c.VoiceRequest {
-				_, err = tx.Exec(ctx, "UPDATE chat_entries SET voice_request=true,voice_call=nullif($2,'')::uuid WHERE message_id=$1", m.ID, c.CallID)
+				err = c.joinCall(ctx, tx)
 				m.CallID = c.CallID
 			}
 			if err == nil && c.QuoteID != "" {

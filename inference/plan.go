@@ -120,6 +120,9 @@ func (p *PlanSession) Validate(text string) error {
 // TurnProfile resolves the model and effort for one turn.
 func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 	p := profiles.preference(r.Role, r.Difficult, r.Interactive)
+	if r.Call && p.Speed != "ultrafast" {
+		p.Speed = "priority"
+	}
 	if p.Model == "" || p.Model == "auto" || p.Model == "default" {
 		p.Model = "gpt-6.3-astra"
 	}

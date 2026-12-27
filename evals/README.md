@@ -127,6 +127,8 @@ For the live version use `sh deploy/eval.sh --live --suite /opt/waddleby/evals/c
 
 The [coding thread cases](challenges/coding/) run with `go run ./cmd/waddleby eval --suite evals/challenges/coding`. The same finished thread waits for the brief or interrupts, depending on whether its last message needs a decision. Pip never offers to answer an agent.
 
+The [call cases](challenges/calls/) run with `go run ./cmd/waddleby eval --suite evals/challenges/calls`. A short answer is understood from what the voice just asked. A correction replaces the running search, and another question leaves it alone.
+
 The [weather and route cases](challenges/outdoors/) run with `go run ./cmd/waddleby eval --suite evals/challenges/outdoors`. A question about the weather or the way shows a card. A question that only needs a day or a number shows none.
 
 The [routing, permission and sensor counterexamples](challenges/quality/) run with `go run ./cmd/waddleby eval --suite evals/challenges/quality`. They keep explicit requests to stay in Main Chat, active alerts and open but read-only issues separate from the original cases.
