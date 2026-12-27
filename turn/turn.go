@@ -35,6 +35,18 @@ func ContextSource(kind string, main bool) bool {
 // ProjectSections are compact, read-only answers for a named project.
 var ProjectSections = []string{"budget", "dates", "progress", "selections", "history", "impact"}
 
+// ResearchSection holds the latest public reports of a project. Only a call
+// reads them this way. A chat hands the question to the project instead.
+const ResearchSection = "research"
+
+// SectionsFor lists what a conversation can ask about another project.
+func SectionsFor(call bool) []string {
+	if call {
+		return append(slices.Clone(ProjectSections), ResearchSection)
+	}
+	return ProjectSections
+}
+
 type SkillRef struct {
 	Helpful bool   `json:"helpful,omitzero"`
 	ID      string `json:"id"`

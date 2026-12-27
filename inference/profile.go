@@ -12,6 +12,10 @@ import (
 // connector event can set a model ID, reasoning level or service tier.
 type Profiles map[string]Preference
 
+// lookUpProfile answers one quick question from the web while someone waits.
+// A small model finds a single fact as well as the large one, and sooner.
+const lookUpProfile = "look-up"
+
 type Preference struct {
 	Model  string
 	Effort string
@@ -19,7 +23,7 @@ type Preference struct {
 }
 
 func ProfileNames() []string {
-	return []string{string(turn.Pip), string(turn.Robin), string(turn.Wren), string(turn.Kite), "kite-complex", string(turn.Owl), string(turn.Lark)}
+	return []string{lookUpProfile, string(turn.Pip), string(turn.Robin), string(turn.Wren), string(turn.Kite), "kite-complex", string(turn.Owl), string(turn.Lark)}
 }
 
 var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
@@ -46,6 +50,20 @@ func (profiles Profiles) Validate() error {
 		}
 	}
 	return nil
+}
+
+func (profiles Profiles) lookUp() Preference {
+	p := profiles[lookUpProfile]
+	if p.Model == "" || p.Model == "auto" {
+		p.Model = "gpt-6.1-terra"
+	}
+	if p.Effort == "" || p.Effort == "auto" {
+		p.Effort = "low"
+	}
+	if p.Speed == "" || p.Speed == "auto" {
+		p.Speed = "priority"
+	}
+	return p
 }
 
 func (profiles Profiles) preference(role turn.Role, hard, interactive bool) Preference {

@@ -143,6 +143,49 @@ func TestCallContextDatabase(t *testing.T) {
 	f.complete(job, "The Garden Inn costs CHF 140.\nhttps://example.org/garden")
 	news("Garden Inn")
 
+	// A question that comes up meanwhile waits its turn. The finished answer
+	// still arrives, and the next turn knows it.
+	first := say("", call, "Is the inn a good deal?")
+	next := Command{CommandID: newID(), Body: "And does it have parking?", VoiceRequest: true, CallID: call}
+	if _, err := s.Send(ctx, next, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.complete(first, "Yes, CHF 140 is a good price.")
+	news("a good price")
+	if j, err = s.NextJob(ctx, true); err != nil || j == nil || j.id != next.CommandID || !seen(j, "a good price") {
+		t.Fatal("the second question was lost", err)
+	}
+	f.complete(j, "It has six spaces.")
+	news("six spaces")
+
+	// The caller names the project loosely. Its reports are readable, and in
+	// a call only.
+	read := func(j *Job, name, section string) (turn.SnapshotPage, error) {
+		t.Helper()
+		var page turn.SnapshotPage
+		var err error
+		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			page, err = r.Lookup(turn.SnapshotQuery{Source: "context/project/" + section, Query: name})
+			return turn.Answer{Final: "Read."}, nil
+		}, nil)
+		return page, err
+	}
+	page, err := read(say("", call, "What did you find out about the hotel?"), "Bern trip", turn.ResearchSection)
+	if err != nil || len(page.Hits) != 1 || !strings.HasPrefix(page.Hits[0].Excerpt, "Newest report") || strings.Index(page.Hits[0].Excerpt, "Garden Inn") > strings.Index(page.Hits[0].Excerpt, "Lake Hotel") || !strings.Contains(page.Hits[0].Excerpt, "Lake Hotel") {
+		t.Fatalf("reports %+v %v", page, err)
+	}
+	news("Read.")
+	if page, err = read(say("", call, "And the other one?"), "trip", turn.ResearchSection); err != nil || len(page.Hits) != 0 {
+		t.Fatalf("part of a title opened a project %+v %v", page, err)
+	}
+	news("Read.")
+	if _, err = read(f.send("", "What did you find out about the Bern trip?"), "Bern trip", turn.ResearchSection); !errors.Is(err, ErrWorkInvalid) {
+		t.Fatal("a typed question read another project", err)
+	}
+	if page, err = read(f.send("", "What did you find out about the hotel?"), "Bern trip", "progress"); err != nil || len(page.Hits) != 0 {
+		t.Fatalf("a typed question opened a project it did not name %+v %v", page, err)
+	}
+
 	// What is typed meanwhile does not see the call. Its recap follows.
 	j = f.send("", "What did I plan?")
 	if seen(j, "The second one") || seen(j, "Searching again") || !seen(j, "lantern walk") {

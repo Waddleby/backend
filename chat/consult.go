@@ -18,10 +18,11 @@ import (
 
 // The worker resolves a contiguous phrase from the actual owner message.
 // A model-supplied ID, a forwarded note and a keyword in an attachment are
-// never authority to open another project's data.
+// never authority to open another project's data. A caller says "the lamp"
+// and means the project "New reading lamp", so a call also takes a full title.
 func (j *Job) consult(ctx context.Context, tx pgx.Tx, attempt, phrase, section, compare string, shift int) (turn.SnapshotPage, error) {
 	var page turn.SnapshotPage
-	if !j.main || phrase == "" || !slices.Contains(turn.ProjectSections, section) {
+	if !j.main || phrase == "" || !slices.Contains(turn.SectionsFor(j.call != ""), section) {
 		return page, ErrWorkInvalid
 	}
 	if section == "impact" {
@@ -50,9 +51,9 @@ func (j *Job) consult(ctx context.Context, tx pgx.Tx, attempt, phrase, section, 
         , matched AS (SELECT t.id,t.name FROM topics t,term,messages m
           WHERE m.id=$2 AND m.author='owner' AND m.erased_at IS NULL AND m.topic_id=$3
           AND t.state='active' AND t.in_workspace AND NOT t.is_chat
-          AND words<>'' AND strpos(' '||regexp_replace(lower(m.body),'[^[:alnum:]]+',' ','g')||' ',' '||words||' ')>0
+          AND words<>'' AND ($4 AND lower(t.name)=lower(trim($1)) OR strpos(' '||regexp_replace(lower(m.body),'[^[:alnum:]]+',' ','g')||' ',' '||words||' ')>0)
           AND strpos(' '||regexp_replace(lower(t.name),'[^[:alnum:]]+',' ','g')||' ',' '||words||' ')>0 LIMIT 2)
-        SELECT ARRAY(SELECT id::text FROM matched),EXISTS(SELECT FROM matched WHERE lower(name)=lower(trim($1)))`, name, j.id, j.topic).Scan(&matches, &full)
+        SELECT ARRAY(SELECT id::text FROM matched),EXISTS(SELECT FROM matched WHERE lower(name)=lower(trim($1)))`, name, j.id, j.topic, j.call != "").Scan(&matches, &full)
 		if err != nil {
 			return page, err
 		}
@@ -199,11 +200,49 @@ func projectFact(ctx context.Context, tx pgx.Tx, id, section string) (turn.Conte
 		if len(picks) > 0 {
 			hit.Excerpt = "Recent selections (no booking implied) · " + strings.Join(picks, " · ")
 		}
+	case turn.ResearchSection:
+		if hit.Excerpt, err = projectReports(ctx, tx, id, floor); err != nil {
+			return hit, "", err
+		}
 	default:
 		return hit, "", ErrWorkInvalid
 	}
 	sig := sha256.Sum256(fmt.Appendf(nil, "%d\x00%s\x00%s", floor, title, hit.Excerpt))
 	return hit, fmt.Sprintf("%x", sig), nil
+}
+
+// projectReports returns the newest public reports. They came from the web
+// and hold no private text of the project. The verdict stands at the top.
+func projectReports(ctx context.Context, tx pgx.Tx, id string, floor int64) (string, error) {
+	var running bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM chat_schedule_runs r JOIN chat_schedules s ON s.id=r.schedule_id
+ WHERE s.topic_id=$1 AND s.kind='research' AND r.outcome='running')`, id).Scan(&running); err != nil {
+		return "", err
+	}
+	rows, err := tx.Query(ctx, `SELECT to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD'),title,body FROM owner_evidence
+ WHERE topic_id=$1 AND kind='research' AND seq>$2 ORDER BY observed_at DESC,source LIMIT 2`, id, floor)
+	if err != nil {
+		return "", err
+	}
+	reports, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Date, Title, Body string }])
+	if err != nil {
+		return "", err
+	}
+	var parts []string
+	if running {
+		parts = append(parts, "Another search is still running.")
+	}
+	for i, r := range reports {
+		label, limit := "Newest report", 3000
+		if i > 0 {
+			label, limit = "Earlier report, superseded where it differs", 800
+		}
+		parts = append(parts, fmt.Sprintf("%s (%s) on %s:\n%s", label, r.Date, r.Title, excerptAt(r.Body, 1, limit)))
+	}
+	if len(reports) == 0 {
+		parts = append(parts, "No finished research.")
+	}
+	return strings.Join(parts, "\n\n"), nil
 }
 
 // Recompute on commit (including recovery) and when opening Sources checked.

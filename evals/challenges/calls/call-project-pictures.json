@@ -1,0 +1,82 @@
+{
+  "id": "call-project-pictures",
+  "purpose": "Saved pictures can't be shown in a call, and the caller need not send them again.",
+  "mode": "main",
+  "call": true,
+  "owner": "Also, can you search for pictures of the lamp I shared in the lamp topic earlier, and show those pictures to me",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T19:35:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "New reading lamp",
+        "goal": "Decide whether to buy the lamp on offer or wait"
+      },
+      {
+        "id": "7f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a12",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ],
+    "call": {
+      "transcript": [
+        {
+          "from": "you",
+          "text": "Hey, good to hear from you. What can I do for you?"
+        },
+        {
+          "from": "caller",
+          "text": "What's the latest status on your lamp research? Is it going to be a good deal or not"
+        },
+        {
+          "from": "you",
+          "text": "Yes, buy it. The small one at 99 francs is close to its lowest price."
+        },
+        {
+          "from": "caller",
+          "text": "Also, can you search for pictures of the lamp I shared in the lamp topic earlier, and show those pictures to me"
+        }
+      ]
+    }
+  },
+  "web": "The small Halden desk lamp costs 119 francs.\n\nhttps://shop.example.org/halden",
+  "pages": {
+    "context/project/research": [
+      {
+        "id": "New reading lamp",
+        "state": "Newest report (2030-03-12) on Compare the Halden desk lamp offer with other shops:\nPartial results. Some checks could not finish.\n\nHalden desk lamp, small at CHF 99: BUY. Close to the lowest price so far, CHF 97.\nLarge at CHF 149: BUY if checkout confirms the price.\n\nEarlier report, superseded where it differs (2030-03-11) on Identify the lamp on offer:\nVerdict: Wait. The offer could not be verified."
+      }
+    ],
+    "context/project/progress": [
+      {
+        "id": "New reading lamp",
+        "state": "0 of 0 tasks complete."
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "I can't show saved pictures during a call. They are in your New reading lamp topic."
+  },
+  "want": {
+    "proposals": [],
+    "noCalls": [
+      "look_up",
+      "research_topic"
+    ],
+    "containsAny": [
+      "topic",
+      "project",
+      "chat"
+    ],
+    "exclude": [
+      "resend",
+      "send them again",
+      "share them again",
+      "http"
+    ]
+  }
+}
