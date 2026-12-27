@@ -12,15 +12,15 @@ import (
 func Form() connector.Form {
 	return connector.Form{
 		Version: 1, Name: "Discord", Symbol: "bubble.left.and.bubble.right", Icon: "discord", Kind: "connector", Authorization: "login",
-		Description: "Sign in with a QR code to follow Discord notifications without polling. Sending is off by default.",
+		Description: "Follow your Discord notifications. Sign in by scanning a QR code with your phone.",
 		Warning:     Warning,
 		Fields: []connector.Field{
 			{Key: "acknowledge", Type: "toggle", Required: true, Label: "I understand the risk to my Discord account"},
 			connector.AccountLabel(),
-			{Key: "events", Type: "toggle", DefaultOn: true, Label: "Follow Discord notifications", Hint: "Monitor direct messages and server messages that match your Discord settings. Muted conversations stay quiet."},
-			{Key: "channels", Type: "list", Advanced: true, Label: "Limit monitoring to conversations", Placeholder: "Channel links or DM IDs, separated by commas", Hint: "Optional. Leave blank to follow Discord. Enter a thread’s own link to include it."},
-			{Key: "publish", Advanced: true, Type: "toggle", Label: "Let Pip list selected conversations", Hint: "Shares selected channel IDs with Pip on request. Message history is excluded."},
-			{Key: "sendTo", Advanced: true, Type: "list", Label: "Where Pip can propose messages", Placeholder: "Channel links or DM IDs", Hint: "Optional. Leave blank to block sending. If monitoring is limited, use only those conversations. You must approve every send."},
+			{Key: "events", Type: "toggle", DefaultOn: true, Label: "Follow Discord notifications", Hint: "Pip gets direct and server messages that match your Discord notification settings and skips muted conversations."},
+			{Key: "channels", Type: "list", Advanced: true, Label: "Only follow these conversations", Placeholder: "Channel links or DM IDs", Hint: "Separate entries with commas, or leave blank for no limit. To include a thread, add its own link."},
+			{Key: "sendTo", Type: "list", Advanced: true, Label: "Where Pip can propose messages", Placeholder: "Channel links or DM IDs", Hint: "Pip asks for your approval before sending a message. Leave blank to block sending. If you listed conversations above, choose from those."},
+			{Key: "publish", Type: "toggle", Advanced: true, Label: "Let Pip see which conversations you listed", Hint: "Pip can look up their channel IDs, without message history."},
 		},
 	}
 }

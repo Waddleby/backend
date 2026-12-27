@@ -18,7 +18,7 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
-const Warning = "Unofficial Discord connection. Discord prohibits automation of personal accounts and may suspend or terminate yours. Monitored messages can reach your assistant. Sending as you requires separate approval for each message."
+const Warning = "This connection is unofficial. Discord prohibits automating personal accounts and may suspend or terminate yours. Pip can read messages from the conversations you follow."
 const send = "create_message"
 
 var (
