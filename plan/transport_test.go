@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"waddleby.local/waddleby/turn"
 )
 
 type mockTransport func(*http.Request) (*http.Response, error)
@@ -30,7 +32,7 @@ func body(prompt, effort string) obj {
 }
 
 func TestOfficialHTTPBoundary(t *testing.T) {
-	a := connection{Token: grant{Access: "synthetic"}}
+	a := connection{Token: grant{Access: "synthetic"}, session: "pip-test"}
 	n := 0
 	mock(t, func(r *http.Request) (*http.Response, error) {
 		n++
@@ -43,6 +45,9 @@ func TestOfficialHTTPBoundary(t *testing.T) {
 			b = `{"models":[{"slug":"hidden","visibility":"hide"},{"slug":"gpt-6.3-astra","visibility":"list"}]}`
 		case "POST " + api + "/responses":
 			data, e := io.ReadAll(r.Body)
+			if r.Header.Get("Session-Id") != "pip-test" {
+				t.Fatal("a new connection would miss the prompt cache")
+			}
 			if e != nil || strings.Contains(string(data), "synthetic") || r.Header.Get("Accept") != "text/event-stream" {
 				t.Fatal("unexpected request")
 			}
@@ -126,7 +131,7 @@ func TestRefreshAllowsRelease(t *testing.T) {
 		}
 		return nil, errors.New("refresh stopped")
 	})
-	if _, err := provider.lease(t.Context()); err == nil || !called {
+	if _, err := provider.lease(t.Context(), turn.Pip); err == nil || !called {
 		t.Fatal("expected simulated refresh failure", err)
 	}
 }
@@ -165,5 +170,46 @@ func TestSocketFailureUsage(t *testing.T) {
 	res, err := l.send(ctx, obj{}, nil)
 	if err == nil || l.sock != nil || res.Usage.Total != 50 || res.firstOutput.IsZero() || len(res.Output) > 0 {
 		t.Fatal("failed stream must close and preserve only measurements")
+	}
+}
+
+// Each role keeps its own cache route, also when its last connection is gone.
+func TestLeaseRoutesByRole(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	account := connection{Host: "fixture", ClientID: "fixture", Subject: "owner", Until: time.Now().Add(time.Hour),
+		Token: grant{Access: "test", Refresh: "test", Scope: permission}}
+	if err := save(filepath.Join(dir, "connection.json"), account); err != nil {
+		t.Fatal(err)
+	}
+	lease := func(p *Provider, role turn.Role) *lane {
+		l, err := p.lease(t.Context(), role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	p := New(dir)
+	pip, wren := lease(p, turn.Pip), lease(p, turn.Wren)
+	if pip.account.session == "" || pip.account.session == wren.account.session || strings.Contains(pip.account.session, "owner") {
+		t.Fatal("routes must be separate and opaque")
+	}
+	if restarted := lease(New(dir), turn.Pip); restarted.account.session != pip.account.session {
+		t.Fatal("a restart lost the route")
+	}
+	pip.last, wren.last = time.Now(), time.Now()
+	p.idle = []*lane{pip, wren}
+	if got := lease(p, turn.Pip); got != pip || len(p.idle) != 1 {
+		t.Fatal("took another role's connection")
+	}
+	wren.last = time.Now().Add(-time.Minute)
+	if got := lease(p, turn.Wren); got == wren || len(p.idle) != 0 {
+		t.Fatal("reused a stale connection")
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "connection.json"))
+	if err != nil || strings.Contains(string(data), "session") {
+		t.Fatal("saved the route", err)
 	}
 }

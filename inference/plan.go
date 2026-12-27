@@ -19,6 +19,8 @@ type PlanSession struct {
 	out               bytes.Buffer
 	Instruction, Text string
 	Tools             jsontext.Value
+	// Images are data URLs from the latest call.
+	Images []string
 }
 
 func NewPlanSession(ctx context.Context, r turn.Request, ext Options, updates <-chan turn.Update) (*PlanSession, error) {
@@ -60,18 +62,23 @@ func (p *PlanSession) Call(c Call, round int) (string, error) {
 		return "", err
 	}
 	p.out.Reset()
+	p.Images = nil
 	if err = s.propose(frame{ID: jsontext.Value(id), Method: "item/tool/call", Params: data}, false); err != nil {
 		return "", err
 	}
 	var reply struct {
 		Result struct {
 			Items []struct {
-				Text string `json:"text"`
+				Text  string `json:"text"`
+				Image string `json:"imageUrl"`
 			} `json:"contentItems"`
 		} `json:"result"`
 	}
-	if json.Unmarshal(p.out.Bytes(), &reply) != nil || len(reply.Result.Items) != 1 {
+	if json.Unmarshal(p.out.Bytes(), &reply) != nil || len(reply.Result.Items) == 0 {
 		return "", errors.New("invalid handler response")
+	}
+	for _, item := range reply.Result.Items[1:] {
+		p.Images = append(p.Images, item.Image)
 	}
 	return reply.Result.Items[0].Text, nil
 }

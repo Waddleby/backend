@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -36,7 +37,7 @@ func (p *Provider) Close() {
 	p.idle = nil
 }
 
-func (p *Provider) lease(ctx context.Context) (*lane, error) {
+func (p *Provider) lease(ctx context.Context, role turn.Role) (*lane, error) {
 	p.leasing.Lock()
 	defer p.leasing.Unlock()
 	if p.closed {
@@ -56,15 +57,22 @@ func (p *Provider) lease(ctx context.Context) (*lane, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Turns of one role share their tools and instructions, across topics too.
+	a.session = fmt.Sprintf("pip-%x", sha256.Sum256([]byte(a.Host+"|"+a.Subject+"|"+string(role))))
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for len(p.idle) > 0 {
-		l := p.idle[len(p.idle)-1]
-		p.idle = p.idle[:len(p.idle)-1]
-		if l.account.Token.Access == a.Token.Access && time.Since(l.last) < 50*time.Second {
+	p.idle = slices.DeleteFunc(p.idle, func(l *lane) bool {
+		stale := l.account.Token.Access != a.Token.Access || time.Since(l.last) >= 50*time.Second
+		if stale {
+			l.close()
+		}
+		return stale
+	})
+	for i, l := range slices.Backward(p.idle) {
+		if l.account.session == a.session {
+			p.idle = slices.Delete(p.idle, i, i+1)
 			return l, nil
 		}
-		l.close()
 	}
 	return &lane{account: &a}, nil
 }
@@ -81,7 +89,7 @@ func (p *Provider) release(l *lane, ok bool) {
 func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (ans turn.Answer, err error) {
 	ctx, stop := r.Bound(ctx, 2*time.Minute)
 	defer stop()
-	l, err := p.lease(ctx)
+	l, err := p.lease(ctx, r.Role)
 	if err != nil {
 		return ans, err
 	}
@@ -99,6 +107,5 @@ func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.
 	if socket {
 		send = l.send
 	}
-	owner := fmt.Sprintf("pip-%x", sha256.Sum256([]byte(l.account.Host+"|"+l.account.Subject)))
-	return run(ctx, r, updates, emit, ext, send, socket, owner)
+	return run(ctx, r, updates, emit, ext, send, socket, l.account.session)
 }

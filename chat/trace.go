@@ -110,7 +110,8 @@ func (s *Store) Trace(ctx context.Context, id string) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	for _, a := range trace.Attempts {
+	for i, a := range trace.Attempts {
+		trace.Attempts[i].Metrics.Cache = turn.CacheUse{}
 		for _, step := range a.Steps {
 			if step.Name == "memory_search" {
 				if err := s.searchedNotes(ctx, trace.Topic, step.Output); err != nil {

@@ -44,7 +44,7 @@ Check targets with `up{job=~"waddleby-.*"}`. A value of 1 means the scraper reac
 - `poll` counts per-route checkpoints and delays. `deferred` means another page is due and `rate_limit` means the provider asked to wait. `poll_cycle` reports failures before route checks start. `triage_rpc` tracks decision calls even when the worker falls back to normal processing.
 - `result_lookup` records failed JetStream reads during live turns and recovery. `recovery_lookup` counts errors during recovery only. A missing result is normal while a job is running. `recovery/recovered` counts a committed recovery of a stored result. Check `event` or `settlement` for the outcome of applying it, which can still fail or be discarded.
 - `waddleby_slots{lane}` shows configured capacity, reserved headroom and active worker reservations. Reserved capacity is part of the total.
-- `waddleby_model_tokens_total{kind}` counts provider-reported usage at the agent. Cached tokens are included in input. Do not sum all kinds. Missing reports are excluded. `waddleby_model_first_event_seconds` and `waddleby_model_retries_total` measure provider behavior.
+- `waddleby_model_tokens_total{kind,role}` counts provider-reported usage at the agent. Cached tokens are included in input. Do not sum all kinds. Missing reports are excluded. `waddleby_model_first_event_seconds` and `waddleby_model_retries_total` measure provider behavior.
 - `waddleby_db_connections{state}` and `waddleby_db_wait_seconds_total` show pool pressure. `waddleby_nats_reconnects_total` counts reconnects since process startup. Go and process collectors provide memory, goroutine and restart signals.
 
 The worker initializes failure counters at zero. A rate needs a sample before the failure, so also check logs for errors during startup. For the busiest worker operations by failure rate per second, use
@@ -52,6 +52,25 @@ The worker initializes failure counters at zero. A rate needs a sample before th
 ```promql
 sum by (operation, outcome) (rate(waddleby_operations_total{job="waddleby-worker",outcome=~"error|failed|timeout|commit_failed"}[5m]))
 ```
+
+## Prompt cache
+
+Every request after the first of a turn repeats earlier input, so a high total share can hide that nothing survives between turns. `first_input` and `first_cached` count only the first request of each turn.
+
+```promql
+sum by (role) (increase(waddleby_model_tokens_total{kind="first_cached"}[1d]))
+  / sum by (role) (increase(waddleby_model_tokens_total{kind="first_input"}[1d]))
+```
+
+[cache.sql](cache.sql) explains a low share from the stored attempts. It is read-only and prints counts and sizes, never content.
+
+```sh
+docker compose exec -T postgres psql -X -U postgres -d assistant < deploy/cache.sql
+```
+
+- Many `prefixes` for one role mean the tools or instructions change between turns.
+- Few prefixes and short gaps with no hits point to routing. Compare with [`eval cache`](plan.md#prompt-cache).
+- Hits that stop after a certain gap show how long entries last.
 
 ## Gateway
 

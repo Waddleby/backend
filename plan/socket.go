@@ -6,13 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/http"
 	"time"
 
 	"github.com/coder/websocket"
 )
 
-// One sequential lane per authenticated owner. Only the socket is reused.
+// One sequential lane per authenticated owner and role. Only the socket is reused.
 // A response ID never leaves the turn that obtained it.
 type lane struct {
 	last    time.Time
@@ -34,7 +33,7 @@ func socketPayload(in obj) obj {
 }
 func (l *lane) connect(ctx context.Context) error {
 	if l.sock == nil {
-		c, res, err := websocket.Dial(ctx, "wss://api.openai.com/v1/responses", &websocket.DialOptions{HTTPClient: client, HTTPHeader: http.Header{"Authorization": {"Bearer " + l.account.Token.Access}}})
+		c, res, err := websocket.Dial(ctx, "wss://api.openai.com/v1/responses", &websocket.DialOptions{HTTPClient: client, HTTPHeader: l.account.headers()})
 		if err != nil {
 			if res != nil {
 				return fmt.Errorf("WS handshake HTTP %d", res.StatusCode)

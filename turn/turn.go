@@ -230,6 +230,17 @@ type Metrics struct {
 	Cached           int64  `json:"cached,omitzero"`
 	Searches         int    `json:"searches,omitzero"`
 	Reads            int    `json:"reads,omitzero"`
+	// Operators only. Activity and traces leave it out.
+	Cache CacheUse `json:"cache,omitzero"`
+}
+
+// CacheUse separates reuse between turns from reuse within one. Later requests
+// of a turn repeat its first one, so only the first shows what earlier turns
+// left behind. Equal prefixes that still miss point to routing or expiry.
+type CacheUse struct {
+	Input  int64  `json:"firstInput,omitzero"`
+	Cached int64  `json:"firstCached,omitzero"`
+	Prefix string `json:"prefix,omitempty"` // Fingerprint of the model, tools and instructions.
 }
 
 type Answer struct {

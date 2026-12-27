@@ -45,7 +45,7 @@ func (m *Metrics) registerService(role string) {
 		m.events.WithLabelValues("settlement", "commit_failed")
 	}
 	if role == "agent" {
-		m.tokens = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_model_tokens_total", Help: "Reported provider tokens. Cached tokens are part of input, not additional tokens."}, []string{"kind"})
+		m.tokens = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_model_tokens_total", Help: "Reported provider tokens by role. Cached tokens are part of input. First tokens belong to the first request of a turn and are part of the others."}, []string{"kind", "role"})
 		m.retries = prometheus.NewCounter(prometheus.CounterOpts{Name: "waddleby_model_retries_total", Help: "Reported provider retries."})
 		m.firstEvent = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "waddleby_model_first_event_seconds", Help: "Time to first model event when available.", Buckets: []float64{.1, .25, .5, 1, 2.5, 5, 10, 20, 45, 90, 120}})
 		m.registry.MustRegister(m.tokens, m.retries, m.firstEvent)
@@ -159,17 +159,26 @@ func (m *Metrics) Inference(v turn.Metrics) {
 	if m == nil || m.tokens == nil {
 		return
 	}
-	if v.Tokens > 0 {
-		m.tokens.WithLabelValues("total").Add(float64(v.Tokens))
+	role := string(v.Role)
+	switch v.Role {
+	case turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Owl, turn.Lark:
+	default:
+		role = "other"
 	}
-	if v.Input > 0 {
-		m.tokens.WithLabelValues("input").Add(float64(v.Input))
+	add := func(kind string, n int64) {
+		if n > 0 {
+			m.tokens.WithLabelValues(kind, role).Add(float64(n))
+		}
 	}
-	if v.Output > 0 {
-		m.tokens.WithLabelValues("output").Add(float64(v.Output))
+	add("total", v.Tokens)
+	add("input", v.Input)
+	add("output", v.Output)
+	if v.Cached <= v.Input {
+		add("cached", v.Cached)
 	}
-	if v.Cached > 0 && v.Cached <= v.Input {
-		m.tokens.WithLabelValues("cached").Add(float64(v.Cached))
+	if v.Cache.Cached <= v.Cache.Input && v.Cache.Input <= v.Input {
+		add("first_input", v.Cache.Input)
+		add("first_cached", v.Cache.Cached)
 	}
 	if v.ProviderRetries > 0 {
 		m.retries.Add(float64(v.ProviderRetries))

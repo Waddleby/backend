@@ -23,7 +23,6 @@ type usage struct {
 	Total   int64 `json:"total_tokens"`
 	Details struct {
 		Cached int64 `json:"cached_tokens"`
-		Write  int64 `json:"cache_write_tokens"`
 	} `json:"input_tokens_details"`
 }
 type item struct {
@@ -255,7 +254,7 @@ func (a *connection) send(ctx context.Context, p obj, emit func(string) error) (
 	if err != nil {
 		return response{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+a.Token.Access)
+	req.Header = a.headers()
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
 	// The client's own timeout would also end a long stream.

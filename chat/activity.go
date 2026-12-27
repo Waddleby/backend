@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 
@@ -135,9 +136,12 @@ func (j *Job) recordActivity(ctx context.Context, tx pgx.Tx, completed bool) err
 		}
 	}
 	cleanMetrics(&info.Metrics)
+	info.Cache = turn.CacheUse{}
 	_, err := tx.Exec(ctx, "UPDATE chat_entries SET run_info=$2 WHERE message_id=$1", j.id, info)
 	return err
 }
+
+var cachePrefix = regexp.MustCompile(`^([0-9a-f]{12})?$`)
 
 func cleanMetrics(info *turn.Metrics) {
 	if !info.StoppedAt.Valid() {
@@ -163,6 +167,9 @@ func cleanMetrics(info *turn.Metrics) {
 		if *n < 0 || *n > 1_000_000_000 {
 			*n = 0
 		}
+	}
+	if c := info.Cache; c.Input < 0 || c.Input > info.Input || c.Cached < 0 || c.Cached > c.Input || !cachePrefix.MatchString(c.Prefix) {
+		info.Cache = turn.CacheUse{}
 	}
 	switch info.Role {
 	case turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Owl, turn.Lark:

@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -8,6 +9,35 @@ import (
 
 	"waddleby.local/waddleby/turn"
 )
+
+// The provider reuses input up to the end of an earlier message. Send each past
+// exchange as its own message. The workspace snapshot holds the time and
+// changes with every turn, so it goes last, with the message it belongs to.
+func messages(text string) []any {
+	var lines []json.RawMessage
+	var first turn.Line
+	if json.Unmarshal([]byte(text), &lines) != nil || len(lines) < 3 || json.Unmarshal(lines[0], &first) != nil {
+		return []any{message(text)}
+	}
+	last := len(lines) - 1
+	past, current := lines[:last], lines[last:]
+	if first.Author == "workspace" {
+		past, current = lines[1:last], []json.RawMessage{lines[0], lines[last]}
+	}
+	var out []any
+	for part := range slices.Chunk(past, 2) {
+		out = append(out, message(jsonList(part)))
+	}
+	return append(out, message(jsonList(current)))
+}
+
+func jsonList(items []json.RawMessage) string {
+	parts := make([][]byte, len(items))
+	for i, item := range items {
+		parts[i] = item
+	}
+	return "[" + string(bytes.Join(parts, []byte(","))) + "]"
+}
 
 // Rank complete question/answer pairs only within an already authorized
 // snapshot. Leave the source transcript intact for validation and receipts.

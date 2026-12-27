@@ -199,6 +199,71 @@ func TestCompactPreservesEvidenceAndLatest(t *testing.T) {
 	}
 }
 
+// Turns minutes apart must share every message before the new entries.
+func TestHistoryStaysReusable(t *testing.T) {
+	line := func(author, body string) turn.Line { return turn.Line{Author: author, Body: body} }
+	history := []turn.Line{line("owner", "One <b>"), line("assistant", "Two")}
+	sent := func(now string, history []turn.Line, ask string) []any {
+		parts := messages(string(raw(slices.Concat([]turn.Line{line("workspace", now)}, history, []turn.Line{line("owner", ask)}))))
+		var got []turn.Line
+		for _, part := range parts {
+			var lines []turn.Line
+			if json.Unmarshal([]byte(part.(obj)["content"].(string)), &lines) != nil {
+				t.Fatal("every message must stay valid JSON")
+			}
+			got = append(got, lines...)
+		}
+		if !slices.Equal(got, slices.Concat(history, []turn.Line{line("workspace", now), line("owner", ask)})) {
+			t.Fatal("lost or reordered an entry", got)
+		}
+		return parts
+	}
+	first := sent("09:00", history, "Three")
+	second := sent("09:07", append(history, line("owner", "Three"), line("assistant", "Four")), "Five")
+	if len(first) != 2 || len(second) != 3 || string(raw(first[0])) != string(raw(second[0])) {
+		t.Fatal("the next turn cannot reuse the history")
+	}
+	for _, text := range []string{string(raw([]turn.Line{line("workspace", "{}"), line("owner", "Hi")})), "plain"} {
+		if parts := messages(text); len(parts) != 1 || parts[0].(obj)["content"] != text {
+			t.Fatal("changed input without a history", text)
+		}
+	}
+}
+
+// A saved picture opened by a tool goes back to the model as an image. Reuse
+// between turns is measured on the first request only.
+func TestOpenedPictureAndFirstUsage(t *testing.T) {
+	const ref = "046467dd-c16a-4c5d-9660-1b8066946222"
+	r := example()
+	r.Context = true
+	r.Lookup = func(turn.SnapshotQuery) (turn.SnapshotPage, error) {
+		return turn.SnapshotPage{Hits: []turn.ContextHit{{Ref: ref, Kind: "pictures", Excerpt: "A router.", JPEG: []byte("jpeg")}}}, nil
+	}
+	calls := 0
+	a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		calls++
+		if calls == 1 {
+			res := answer("")
+			res.Usage.Details.Cached = 20
+			res.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "read_context", "call_id": "a", "arguments": string(raw(obj{"ref": ref}))})}
+			return res, nil
+		}
+		sent := string(raw(p["input"]))
+		if !strings.Contains(sent, `"image_url":"data:image/jpeg;base64,`) || !strings.Contains(sent, "A router.") {
+			t.Error("the model cannot see the picture", sent)
+		}
+		res := answer("A router.")
+		res.Usage.Details.Cached = 40
+		return res, nil
+	}, true, "x")
+	if err != nil || a.Final != "A router." {
+		t.Fatal(a, err)
+	}
+	if m := a.Metrics; m.Cached != 60 || m.Cache.Cached != 20 || m.Cache.Input != 43 || len(m.Cache.Prefix) != 12 {
+		t.Fatalf("%+v", m)
+	}
+}
+
 // Rewording is allowed only in Main Chat and only on the owner's own words.
 // Text from a calendar or an email in the same turn is never evidence.
 // The question about new notes and one correction are separate. Together they
