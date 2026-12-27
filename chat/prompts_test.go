@@ -21,6 +21,8 @@ type approvals struct {
 	// lose drops the reply of the next decision, after it ran or before.
 	lose, away bool
 	arrived    bool
+	// busy holds the next decision after the gateway took it.
+	busy, release chan struct{}
 }
 
 func (a *approvals) Prompts(context.Context) ([]Prompt, error) {
@@ -46,6 +48,17 @@ func (a *approvals) Decide(_ context.Context, all []PromptDecision) ([]PromptOut
 		if a.items[d.ID].State != "pending" {
 			return nil, ErrPromptChanged
 		}
+	}
+	if a.busy != nil {
+		for _, d := range all {
+			p := a.items[d.ID]
+			p.State = "running"
+			a.items[d.ID] = p
+		}
+		busy := a.busy
+		a.busy = nil
+		close(busy)
+		<-a.release
 	}
 	for _, d := range all {
 		p := a.items[d.ID]
@@ -109,6 +122,10 @@ func checkPrompts(f workspaceFixture) {
 		t.Fatal(again)
 	}
 	decide(command, ErrConflict, PromptDecision{ID: q.ID, Action: "decline"})
+	var receipt string
+	if err := s.db.QueryRow(ctx, "SELECT outcomes::text FROM prompt_receipts WHERE id=$1", command).Scan(&receipt); err != nil || !strings.Contains(receipt, "done") || strings.Contains(receipt, "Garden") || strings.Contains(receipt, "available") {
+		t.Fatal("a receipt keeps the owner's words", receipt, err)
+	}
 	decide(newID(), ErrPromptChanged, answer)
 	// The answer continues the conversation, exactly once.
 	j, err := s.claim(ctx)
@@ -187,10 +204,27 @@ func checkPrompts(f workspaceFixture) {
 	if got := decide(command, nil, only); got[0].State != "done" || len(gate.ran) != 2 {
 		t.Fatal(got, gate.ran)
 	}
+	// Once it is known it stays known, even after the gateway forgets.
 	delete(gate.items, c.ID)
+	if got := decide(command, nil, only); got[0].State != "done" || len(gate.ran) != 2 {
+		t.Fatal("forgot a recovered outcome", got)
+	}
+	// The gateway forgot before anyone asked again.
+	e := approval()
+	gate.items[e.ID], gate.lose, gate.arrived = e, true, true
+	command, only = newID(), PromptDecision{ID: e.ID, Action: "decline"}
+	data, _ = json.Marshal(promptCommand{command, []PromptDecision{only}})
+	if _, err := s.DecidePrompts(ctx, data); err == nil {
+		t.Fatal("expected a lost reply")
+	}
+	delete(gate.items, e.ID)
 	if got := decide(command, nil, only); got[0].State != "unknown" || len(gate.ran) != 2 {
 		t.Fatal("must admit that nobody knows", got)
 	}
+	// A refused command stays bound to its content.
+	command = newID()
+	decide(command, ErrPromptChanged, only)
+	decide(command, ErrConflict, PromptDecision{ID: e.ID, Action: "approve"})
 	// It got lost on the way there, so the repeated command runs it once.
 	d := approval()
 	gate.items[d.ID], gate.lose, gate.arrived = d, true, false
@@ -204,6 +238,27 @@ func checkPrompts(f workspaceFixture) {
 	if len(gate.ran) != 3 {
 		t.Fatal(gate.ran)
 	}
+	// The same command arrives again while the first one is still running.
+	g := approval()
+	busy := make(chan struct{})
+	gate.items[g.ID], gate.busy, gate.release = g, busy, make(chan struct{})
+	command, only = newID(), PromptDecision{ID: g.ID, Action: "approve"}
+	data, _ = json.Marshal(promptCommand{command, []PromptDecision{only}})
+	finished := make(chan error, 1)
+	go func() { _, err := s.DecidePrompts(ctx, data); finished <- err }()
+	<-busy
+	if got := decide(command, nil, only); got[0].State != "running" {
+		t.Fatal("a running decision looks settled", got)
+	}
+	close(gate.release)
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+	delete(gate.items, g.ID)
+	if got := decide(command, nil, only); got[0].State != "done" || len(gate.ran) != 4 {
+		t.Fatal("a retry took the receipt of the first attempt", got, gate.ran)
+	}
+	decide(command, ErrConflict, PromptDecision{ID: g.ID, Action: "decline"})
 	if _, err := s.Prompt(ctx, newID()); !errors.Is(err, ErrPromptGone) {
 		t.Fatal(err)
 	}

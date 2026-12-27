@@ -52,6 +52,12 @@ func TestPromptDetails(t *testing.T) {
 	if hidden.Edit != nil || len(hidden.Fields) != 3 || hidden.Fields[2].Value != `pay \u202e001` || strings.ContainsRune(hidden.Exact.Arguments, 0x202e) || !strings.Contains(hidden.Exact.Arguments, `\u202e`) {
 		t.Fatalf("%+v", hidden)
 	}
+	// What was not offered for editing is not accepted either.
+	closed, plain := mail("pay \u202e001"), "pay 100"
+	c.reviews = map[string]*review{closed.ID: closed}
+	if _, err := c.Decide(t.Context(), []integration.PromptDecision{{ID: closed.ID, Action: "approve", Text: &plain}}); !errors.Is(err, integration.ErrPromptInvalid) || closed.State != "pending" {
+		t.Fatal(closed.State, err)
+	}
 	v.Settled = time.Date(2031, 5, 3, 8, 31, 0, 0, time.UTC)
 	for state, want := range map[string]string{
 		"running": "Sending…", "completed": "Sent at 10:31", "denied": "Not sent", "expired": "Expired at 10:31. Nothing was sent.",

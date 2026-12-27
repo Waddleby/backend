@@ -137,6 +137,17 @@ func TestGoogleLocalApproval(t *testing.T) {
 			t.Fatal("the owner cannot see who writes", v.Card.Fields)
 		}
 	}
+	// A label must not pass for the address that writes.
+	c.mu.Lock()
+	known := c.addresses
+	c.addresses = nil
+	target, policy, _ := c.lookup(id)
+	unnamed := c.present(target, policy, rule{Mode: "ask", Name: "create_draft"}, q, "chat").Fields[0]
+	c.addresses = known
+	c.mu.Unlock()
+	if unnamed.Label != "From" || unnamed.Value != "Address not confirmed. Account “"+target.Name+"”" {
+		t.Fatal(unnamed)
+	}
 	for ticket := range c.reviews {
 		if state, err := verdict(t, c, "approve", ticket); err != nil || state != "done" {
 			t.Fatal(state, err)

@@ -202,9 +202,9 @@ func (c *Service) present(t target, p policy, r rule, q turn.ToolQuery, topic st
 		}
 	}
 	if t.Service == "gmail" && editableField(t.Service, q.Tool) != "" {
-		// The owner sees which of their addresses writes. Before Google has
-		// named it, the label they gave this account has to do.
-		card.Add("From", cmp.Or(c.addresses[t.Entry.GrantID].value, t.Name))
+		// The owner sees which of their addresses writes. A label they gave the
+		// account must not pass for one.
+		card.Add("From", cmp.Or(c.addresses[t.Entry.GrantID].value, "Address not confirmed. Account “"+t.Name+"”"))
 	}
 	if present := approvalPresenters[t.Service]; present != nil {
 		present(q.Tool, r.Read, &card, values)

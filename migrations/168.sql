@@ -33,21 +33,22 @@ UPDATE chat_requests r SET resolved_at=coalesce(r.resolved_at,now()),answer=NULL
   'goal',CASE coalesce(w.state,CASE WHEN r.state='pending' THEN 'cancelled' ELSE r.state END)
    WHEN 'completed' THEN 'Done' WHEN 'unknown' THEN 'The app didn’t say if it was done' WHEN 'failed' THEN 'It couldn’t be done' WHEN 'declined' THEN 'Declined'
    WHEN 'approved' THEN 'Approved' WHEN 'answered' THEN 'Reviewed' WHEN 'expired' THEN 'Expired' ELSE 'No longer needed' END,
-  'earlier',r.proposal||jsonb_strip_nulls(jsonb_build_object('title',r.draft_subject,'detail',r.draft_body,'observed',w.observation,'before',w.before_state))))
+  'earlier',r.proposal||jsonb_strip_nulls(jsonb_build_object('answer',r.answer,'title',r.draft_subject,'detail',r.draft_body,'observed',w.observation,'before',w.before_state))))
  FROM chat_requests old LEFT JOIN connector_writes w ON w.request_id=old.id
  WHERE old.id=r.id AND r.proposal->>'tool' NOT IN ('ask_feedback','coding_question');
 
 ALTER TABLE chat_requests DROP COLUMN draft_rev,DROP COLUMN draft_subject,DROP COLUMN draft_body,
  ADD CONSTRAINT chat_requests_selections CHECK(cardinality(selections)=0 OR state='answered' AND proposal->>'tool'='ask_feedback' AND cardinality(selections) BETWEEN 1 AND 6);
 
--- A repeated decision finds out what happened instead of running again.
+-- A repeated decision finds out what happened instead of running again. The
+-- outcomes are those known for certain, without the words of an answer.
 CREATE TABLE prompt_receipts(
  id uuid PRIMARY KEY,
  digest bytea NOT NULL,
  outcomes jsonb CHECK(jsonb_typeof(outcomes)='array'),
  decided_at timestamptz NOT NULL DEFAULT now()
 );
-GRANT SELECT,INSERT,UPDATE(outcomes),DELETE ON prompt_receipts TO assistant_chat;
+GRANT SELECT,INSERT,UPDATE(outcomes) ON prompt_receipts TO assistant_chat;
 
 CREATE OR REPLACE VIEW pending_attention AS
  SELECT 'decision'::text AS kind,r.id AS target,r.state||'/' AS basis,r.message_id,false AS approval FROM chat_requests r WHERE r.state='pending'

@@ -510,6 +510,8 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 	}
 	if r.Mode == "ask" && t.Service == "gmail" && editableField(t.Service, q.Tool) != "" && c.addresses[t.Entry.GrantID].value == "" {
+		// The hour between two attempts is for scheduled checks, not for this.
+		delete(c.addresses, t.Entry.GrantID)
 		c.mu.Unlock()
 		c.learnAddress(ctx, t, p)
 		c.mu.Lock()

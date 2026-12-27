@@ -44,7 +44,7 @@ func (c *Service) Prompt(id string) (integration.Prompt, error) {
 		return integration.Prompt{}, integration.ErrPromptGone
 	}
 	p := c.prompt(v)
-	if v.State == "pending" {
+	if p.State == "pending" {
 		p.Details = c.details(v)
 	}
 	return p, nil
@@ -85,6 +85,11 @@ func (c *Service) prompt(v *review) integration.Prompt {
 	}
 	p := integration.Prompt{ID: v.ID, Version: 1, Kind: integration.PromptApproval, State: promptStates[v.State], Topic: v.topic, Group: v.origin, Workflow: v.Workflow,
 		Symbol: promptSymbols[v.Service], Title: integration.Visible(v.Card.Title), Line: integration.Visible(v.line()), Account: integration.Visible(account)}
+	if v.reserving {
+		// A decision is being written down. A repeated one must not take it for open.
+		p.State, p.Result = "running", "Saving your decision…"
+		return p
+	}
 	switch p.State {
 	case "pending":
 		p.Expires = v.Expires.Truncate(time.Second)

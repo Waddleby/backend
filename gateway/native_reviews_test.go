@@ -284,7 +284,8 @@ func TestRestoreAndEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := review{ID: chat.NewApprovalID(), State: "pending", topic: chat.NewApprovalID(), origin: chat.NewApprovalID(), etag: "version", rev: "grant", Service: "gmail", Expires: time.Now().Add(time.Minute),
-		Query: turn.ToolQuery{Tool: "create_draft", Account: "work.gmail", Arguments: `{"to":"user@example.org","subject":"Keep subject","body":"Before"}`}}
+		Query: turn.ToolQuery{Tool: "create_draft", Account: "work.gmail", Arguments: `{"to":"user@example.org","subject":"Keep subject","body":"Before"}`}, EditField: "body"}
+	draft.Card.Add("Message", "Before")
 	draft.OriginID = draft.origin
 	other := draft
 	other.ID = chat.NewApprovalID()
@@ -313,6 +314,12 @@ func TestRestoreAndEdit(t *testing.T) {
 	v := restored.reviews[draft.ID]
 	if v.State != "pending" || v.topic != draft.topic || v.origin != draft.origin || v.etag != "version" || v.rev != "grant" {
 		t.Fatal("lost review binding")
+	}
+	// The field accepts nothing the owner cannot see.
+	for _, hidden := range []string{"Pay\u200b", "Pay\u2060 me", "\u202e001", " "} {
+		if _, err := restored.Decide(t.Context(), []integration.PromptDecision{{ID: draft.ID, Action: "approve", Text: &hidden}}); !errors.Is(err, integration.ErrPromptInvalid) || v.State != "pending" {
+			t.Fatalf("accepted %q: %v", hidden, err)
+		}
 	}
 	text := "Revised"
 	reserved, err := restored.reserve(t.Context(), []integration.PromptDecision{{ID: draft.ID, Action: "approve", Text: &text}})
@@ -416,6 +423,11 @@ func TestPendingDecisionDuringJournalWrite(t *testing.T) {
 	}
 	// Both reads and competing decisions must finish before the first RPC.
 	c.Prompts()
+	c.mu.Lock()
+	if p := c.prompt(c.reviews[id]); p.State != "running" || !p.Expires.IsZero() {
+		t.Error("a decision on its way still looks open", p)
+	}
+	c.mu.Unlock()
 	_, err := c.reserve(ctx, choices)
 	close(journal.release)
 	if first := <-done; first != nil || err != settings.ErrConflict || journal.testJournal[id].State != "running" {

@@ -315,7 +315,7 @@ What the old queue left behind is shown as a settled `approval` that says what h
 
 **States:** `pending`, `running`, `done`, `declined`, `expired`, `changed`, `unknown`. An unknown state, kind or version stays readable without actions.
 
-**Approvals look like widgets but are checked harder.** They share the drawing of `facts`, not its cleaning. A hidden direction character is shown as `\u202e`, never removed, and blocks editing. If a field is unknown or `exact` is missing, Approve is off. Mail always shows the sending address, and Cc, Bcc and attachments if there are any.
+**Approvals look like widgets but are checked harder.** They share the drawing of `facts`, not its cleaning. A hidden direction character is shown as `\u202e`, never removed, and blocks editing. If a field is unknown or `exact` is missing, Approve is off. Mail always shows the sending address, and Cc, Bcc and attachments if there are any. If Google does not confirm the address, the field says so and names the account. In a group every action starts on **Later**, because one button must not approve what is out of sight.
 
 **Deciding.** `POST /v1/chat/prompts` is a thin adapter in front of the two engines. It has no socket method. An approved action can take 45 seconds, and the socket answers one request after the other.
 
@@ -326,10 +326,10 @@ What the old queue left behind is shown as a settled `approval` that says what h
 ]}
 ```
 
-- `answer` takes `selections` and `text`. `approve` takes `text` only if `edit` was offered. `decline` and `dismiss` take neither.
+- `answer` takes `selections` and `text`. `approve` takes `text` only if `edit` was offered, and never with a hidden character. `decline` and `dismiss` take neither.
 - One call is one question or one group from the gateway. Mixed engines and unknown or repeated IDs are refused before anything runs.
 - The reply has one outcome per decision, because one email can succeed while the next has expired.
-- The same `commandId` with the same content returns the recorded outcomes and runs nothing. With other content it is refused. The receipt is written before an approval leaves for the gateway. If its reply is lost, the repeated command asks the gateway what happened. It runs only if everything is still pending. If the outcome is no longer known, the answer is `unknown`.
+- The same `commandId` with the same content returns the recorded outcomes and runs nothing. With other content it is refused. The receipt is written before an approval leaves for the gateway. If its reply is lost, the repeated command asks the gateway what happened. It runs only if everything is still pending. What it learns for certain is kept, because the gateway forgets. If the outcome is no longer known, the answer is `unknown`. A receipt is never deleted, and it does not repeat the words of an answer.
 - Reservation, journal, policy checks and dispatch in the gateway stay as they are.
 
 Rules that do not change: the server runs the stored call, a client never sends a payload or destination, closing decides nothing, and a spoken or typed message can answer a question but never approve.

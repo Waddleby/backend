@@ -26,7 +26,8 @@ func editableField(service, tool string) string {
 // operation that approves it. Never accept addresses, threads or tool names.
 func (c *Service) editText(v *review, text string) error {
 	field := editableField(v.Service, v.Query.Tool)
-	if field == "" || text == "" || strings.TrimSpace(text) == "" {
+	// Only what the card offered, and never with a character the owner cannot see.
+	if field == "" || strings.TrimSpace(text) == "" || integration.Visible(text) != text || c.details(v).Edit == nil {
 		return errDenied
 	}
 	var args map[string]string

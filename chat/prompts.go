@@ -117,7 +117,8 @@ func (c promptCommand) valid() bool {
 
 // DecidePrompts passes a decision to the engine that owns the prompt. The
 // receipt is written before an approval leaves for the gateway, so a repeated
-// command finds out what happened and never runs anything again.
+// command finds out what happened and never runs anything again. A receipt is
+// never deleted, because another attempt of the same command may be under way.
 func (s *Store) DecidePrompts(ctx context.Context, data []byte) ([]PromptOutcome, error) {
 	var c promptCommand
 	if json.Unmarshal(data, &c, json.RejectUnknownMembers(true)) != nil || !c.valid() {
@@ -128,17 +129,18 @@ func (s *Store) DecidePrompts(ctx context.Context, data []byte) ([]PromptOutcome
 		return nil, err
 	}
 	digest := sha256.Sum256(encoded)
-	var outcomes []PromptOutcome
+	var outcomes, saved []PromptOutcome
 	var repeated, local bool
 	err = s.withClock(ctx, "work", func(tx pgx.Tx) error {
 		var existing []byte
-		err := tx.QueryRow(ctx, "SELECT digest,outcomes FROM prompt_receipts WHERE id=$1", c.ID).Scan(&existing, &outcomes)
+		err := tx.QueryRow(ctx, "SELECT digest,outcomes FROM prompt_receipts WHERE id=$1", c.ID).Scan(&existing, &saved)
 		switch {
 		case err == nil && !bytes.Equal(existing, digest[:]):
 			return ErrConflict
 		case err == nil:
 			repeated = true
-			return nil
+			outcomes, err = c.settled(ctx, tx, saved)
+			return err
 		case !errors.Is(err, pgx.ErrNoRows):
 			return err
 		}
@@ -146,7 +148,11 @@ func (s *Store) DecidePrompts(ctx context.Context, data []byte) ([]PromptOutcome
 			return err
 		}
 		local = outcomes != nil
-		if _, err := tx.Exec(ctx, "INSERT INTO prompt_receipts(id,digest,outcomes) VALUES($1,$2,$3)", c.ID, digest[:], outcomes); err != nil {
+		for _, o := range outcomes {
+			// The request keeps the owner's words. A second copy would outlive it.
+			saved = append(saved, PromptOutcome{ID: o.ID, State: o.State})
+		}
+		if _, err := tx.Exec(ctx, "INSERT INTO prompt_receipts(id,digest,outcomes) VALUES($1,$2,$3)", c.ID, digest[:], saved); err != nil {
 			return err
 		}
 		if local {
@@ -169,7 +175,23 @@ func (s *Store) DecidePrompts(ctx context.Context, data []byte) ([]PromptOutcome
 	if outcomes != nil {
 		return outcomes, nil
 	}
-	return s.decideApprovals(ctx, c, repeated)
+	return s.decideApprovals(ctx, c, saved, repeated)
+}
+
+// settled is what the receipt already knows for every decision, or nothing if
+// the gateway still has to be asked.
+func (c promptCommand) settled(ctx context.Context, tx pgx.Tx, saved []PromptOutcome) ([]PromptOutcome, error) {
+	if len(saved) < len(c.Decisions) {
+		return nil, nil
+	}
+	var found []Request
+	if err := tx.QueryRow(ctx, `SELECT jsonb_agg(`+requestCard+`) FROM chat_requests r WHERE r.id=$1`, saved[0].ID).Scan(&found); err != nil {
+		return nil, err
+	}
+	if len(found) == 1 {
+		saved[0].Result = found[0].prompt().Result
+	}
+	return saved, nil
 }
 
 // answer settles a question of this store. Nothing means that it has none of
@@ -218,64 +240,71 @@ func (c promptCommand) answer(ctx context.Context, tx pgx.Tx) ([]PromptOutcome, 
 	return []PromptOutcome{{ID: p.ID, State: p.State, Result: p.Result}}, nil
 }
 
-func (s *Store) decideApprovals(ctx context.Context, c promptCommand, repeated bool) ([]PromptOutcome, error) {
+func (s *Store) decideApprovals(ctx context.Context, c promptCommand, saved []PromptOutcome, repeated bool) ([]PromptOutcome, error) {
 	if s.Approvals == nil {
 		return nil, ErrPromptInvalid
 	}
 	if repeated {
-		out, open, err := s.approvalStates(ctx, c)
+		out, open, err := s.approvalStates(ctx, c, saved)
 		if err != nil || !open {
 			return out, err
 		}
 		// Every one is still pending, so the first attempt never arrived.
 	}
 	out, err := s.Approvals.Decide(ctx, c.Decisions)
-	// The owner may be gone by now. What happened must still be kept.
-	keep := context.WithoutCancel(ctx)
-	switch {
-	case err == nil:
-		_, err = s.db.Exec(keep, "UPDATE prompt_receipts SET outcomes=$2 WHERE id=$1", c.ID, out)
-		if err != nil {
-			s.Metrics.Warn("prompts", err)
-		}
+	if err == nil {
+		s.keepOutcomes(ctx, c.ID, out)
 		return out, nil
-	case errors.Is(err, ErrPromptInvalid), errors.Is(err, ErrPromptChanged), errors.Is(err, ErrPromptGone):
-		if repeated && errors.Is(err, ErrPromptChanged) {
-			// The first attempt arrived after all, between the two calls.
-			if out, open, e := s.approvalStates(ctx, c); e == nil && !open {
-				return out, nil
-			}
+	}
+	if repeated && errors.Is(err, ErrPromptChanged) {
+		// The first attempt arrived after all, between the two calls.
+		if out, open, e := s.approvalStates(ctx, c, saved); e == nil && !open {
+			return out, nil
 		}
-		// Nothing ran, so the same command may be tried with fresh eyes.
-		if _, e := s.db.Exec(keep, "DELETE FROM prompt_receipts WHERE id=$1 AND outcomes IS NULL", c.ID); e != nil {
-			return nil, e
-		}
-		return nil, err
 	}
 	return nil, err
 }
 
 // approvalStates reads what became of a command whose reply was lost. Open is
-// true if all of it still waits.
-func (s *Store) approvalStates(ctx context.Context, c promptCommand) ([]PromptOutcome, bool, error) {
+// true if all of it still waits. What it learns for certain is kept, because
+// the gateway forgets an approval soon after it is settled.
+func (s *Store) approvalStates(ctx context.Context, c promptCommand, saved []PromptOutcome) ([]PromptOutcome, bool, error) {
 	items, err := s.Approvals.Prompts(ctx)
 	if err != nil {
 		return nil, false, err
 	}
-	known := map[string]Prompt{}
+	known := map[string]PromptOutcome{}
 	for _, p := range items {
-		known[p.ID] = p
+		known[p.ID] = PromptOutcome{ID: p.ID, State: p.State, Result: p.Result}
 	}
-	out, open := []PromptOutcome{}, true
+	for _, o := range saved {
+		known[o.ID] = o
+	}
+	var out, certain []PromptOutcome
+	open := true
 	for _, d := range c.Decisions {
-		p, ok := known[d.ID]
+		o, ok := known[d.ID]
 		if !ok {
-			p = Prompt{State: "unknown", Result: "Nobody can tell anymore whether this ran. Check before you ask again."}
+			o = PromptOutcome{ID: d.ID, State: "unknown", Result: "Nobody can tell anymore whether this ran. Check before you ask again."}
 		}
-		open = open && p.State == "pending"
-		out = append(out, PromptOutcome{ID: d.ID, State: p.State, Result: p.Result})
+		open = open && o.State == "pending"
+		out = append(out, o)
+		if ok && o.State != "pending" && o.State != "running" {
+			certain = append(certain, o)
+		}
+	}
+	if len(certain) > len(saved) {
+		s.keepOutcomes(ctx, c.ID, certain)
 	}
 	return out, open, nil
+}
+
+// keepOutcomes adds to a receipt and never takes from it. The owner may be
+// gone by now. What happened must still be kept.
+func (s *Store) keepOutcomes(ctx context.Context, id string, outcomes []PromptOutcome) {
+	if _, err := s.db.Exec(context.WithoutCancel(ctx), "UPDATE prompt_receipts SET outcomes=$2 WHERE id=$1 AND coalesce(jsonb_array_length(outcomes),0)<$3", id, outcomes, len(outcomes)); err != nil {
+		s.Metrics.Warn("prompts", err)
+	}
 }
 
 func asPrompts(requests []Request) []Prompt {
