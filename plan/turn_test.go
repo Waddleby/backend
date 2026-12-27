@@ -592,6 +592,7 @@ func TestLookUpRequestIsIsolated(t *testing.T) {
 			t.Error("unexpected request", wire)
 		}
 		res := answer("At five.\nhttps://zoo.test/hours")
+		res.Model = "gpt-6.1-terra"
 		res.Output = append(res.Output, raw(obj{"type": "web_search_call", "id": "s", "status": "completed", "action": obj{"type": "search", "query": "zoo hours"}}))
 		return res, nil
 	}

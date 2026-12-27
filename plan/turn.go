@@ -82,8 +82,8 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 	if pref.Effort != "" && pref.Effort != "default" {
 		p["reasoning"] = obj{"effort": pref.Effort}
 	}
-	// Priority uses the plan up faster, so only a call asks for it.
-	if r.Call {
+	// Priority uses the plan up faster, so only a call and a short lookup ask for it.
+	if r.Call || r.Quick {
 		p["service_tier"] = pref.Speed
 	}
 	if r.Research {
@@ -244,7 +244,11 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 		m.MemoryReads = a.Metrics.MemoryReads
 		m.Reads = a.Metrics.Reads
 		m.Searches = a.Metrics.Searches
-		// Lookups used the plan too.
+		// Lookups used the plan too, with their own model. One usage row can't
+		// charge both.
+		if a.Metrics.Model != "" && a.Metrics.Model != m.Model {
+			m.Model = "mixed"
+		}
 		m.Tokens += a.Metrics.Tokens
 		m.Input += a.Metrics.Input
 		m.Output += a.Metrics.Output

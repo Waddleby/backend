@@ -112,6 +112,12 @@ func (p *PlanSession) Validate(text string) error {
 	if len(text) > 32<<10 || !validText(text) {
 		return errors.New("invalid answer")
 	}
+	if p.s.quick {
+		if strings.TrimSpace(text) != "NO_UPDATE" && !p.s.searched {
+			return errors.New("a lookup requires a search")
+		}
+		return nil
+	}
 	if p.s.research && strings.TrimSpace(text) != "NO_UPDATE" && (!p.s.searched || p.s.team == "" && !hasSource(text)) {
 		return errors.New("research requires search and a source")
 	}
@@ -122,7 +128,7 @@ func (p *PlanSession) Validate(text string) error {
 func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 	p := profiles.preference(r.Role, r.Difficult, r.Interactive)
 	if r.Quick {
-		p.Effort = "low"
+		p = profiles.lookUp()
 	}
 	if r.Call && p.Speed != "ultrafast" {
 		p.Speed = "priority"

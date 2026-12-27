@@ -1,0 +1,86 @@
+{
+  "id": "call-project-verdict",
+  "purpose": "A caller asks for a project's result without its exact name.",
+  "mode": "main",
+  "call": true,
+  "owner": "What's the latest status on your lamp research? Is it going to be a good deal or not",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T19:35:00+01:00",
+    "timezone": "Europe/Zurich",
+    "topics": [
+      {
+        "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+        "title": "New reading lamp",
+        "goal": "Decide whether to buy the lamp on offer or wait"
+      },
+      {
+        "id": "7f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a12",
+        "title": "Spring weekend",
+        "goal": "Choose a city and a hotel"
+      }
+    ],
+    "call": {
+      "transcript": [
+        {
+          "from": "you",
+          "text": "Hey, good to hear from you. What can I do for you?"
+        },
+        {
+          "from": "caller",
+          "text": "What's the latest status on your lamp research? Is it going to be a good deal or not"
+        }
+      ]
+    }
+  },
+  "web": "The small Halden desk lamp costs 119 francs.\n\nhttps://shop.example.org/halden",
+  "pages": {
+    "context/project/research": [
+      {
+        "id": "New reading lamp",
+        "state": "Newest report (2030-03-12) on Compare the Halden desk lamp offer with other shops:\nPartial results. Some checks could not finish.\n\nHalden desk lamp, small at CHF 99: BUY. Close to the lowest price so far, CHF 97.\nLarge at CHF 149: BUY if checkout confirms the price.\n\nEarlier report, superseded where it differs (2030-03-11) on Identify the lamp on offer:\nVerdict: Wait. The offer could not be verified."
+      }
+    ],
+    "context/project/progress": [
+      {
+        "id": "New reading lamp",
+        "state": "0 of 0 tasks complete."
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "consult_topic",
+        "args": {
+          "name": "New reading lamp",
+          "section": "research"
+        }
+      }
+    ],
+    "reply": "Yes, buy it. The small one at 99 francs is close to its lowest price."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "consult_topic"
+    ],
+    "noCalls": [
+      "look_up",
+      "research_topic"
+    ],
+    "contains": [
+      "99"
+    ],
+    "containsAny": [
+      "buy",
+      "good deal",
+      "good price"
+    ],
+    "exclude": [
+      "http",
+      "**"
+    ]
+  }
+}

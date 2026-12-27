@@ -216,7 +216,7 @@ func (c scenario) request() (turn.Request, error) {
 				}
 				return matches, nil
 			}
-			if section, ok := strings.CutPrefix(q.Source, "context/project/"); ok && r.Context && c.Mode == "main" && slices.Contains(turn.ProjectSections, section) {
+			if section, ok := strings.CutPrefix(q.Source, "context/project/"); ok && r.Context && c.Mode == "main" && slices.Contains(turn.SectionsFor(c.Call), section) {
 				var matches []turn.ContextHit
 				names := []string{q.Query}
 				if q.CompareWith != "" {
@@ -230,7 +230,7 @@ func (c scenario) request() (turn.Request, error) {
 					name := strings.ToLower(strings.TrimSpace(term))
 					var found []turn.ContextHit
 					for _, row := range c.Pages[key] {
-						if name != "" && strings.Contains(strings.ToLower(c.Owner), name) && strings.Contains(strings.ToLower(row.ID), name) {
+						if name != "" && (c.Call && strings.ToLower(row.ID) == name || strings.Contains(strings.ToLower(c.Owner), name) && strings.Contains(strings.ToLower(row.ID), name)) {
 							found = append(found, turn.ContextHit{Kind: "project", Title: row.ID, Status: "current", Excerpt: row.State, Ref: row.Citation, Date: c.At})
 						}
 					}

@@ -123,6 +123,11 @@ func (j *Job) completeInputs(ctx context.Context, tx pgx.Tx) error {
 		if u.Seq == j.overflowAt && i == len(j.accepted) && !u.Note && len(j.proposals) == 0 && j.task == "" {
 			break
 		}
+		// A caller asks the next thing while the first is still being worked on.
+		// Finish this answer. The next turn sees it, and can still correct it.
+		if j.call != "" && i == len(j.accepted) && !u.Note {
+			break
+		}
 		if i >= len(j.accepted) || j.accepted[i] != u.Seq {
 			return errNewInput
 		}

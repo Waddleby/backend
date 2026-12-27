@@ -200,7 +200,7 @@ func (s *session) threadParams(text string) (object, error) {
 			tools = append(tools, lookUpTool())
 		}
 		if s.contextLookup != nil {
-			tools = append(tools, contextTools(s.scope.Current == "Main Chat")...)
+			tools = append(tools, contextTools(s.scope.Current == "Main Chat", s.scope.Call != nil)...)
 		}
 		if s.records != nil {
 			tools = append(tools, object{"type": "function", "name": "inspect_records", "deferLoading": false,

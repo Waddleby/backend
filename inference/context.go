@@ -9,7 +9,7 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-func contextTools(main bool) []any {
+func contextTools(main, call bool) []any {
 	kinds := []string{"briefs", "calls", "pictures", "conversation", "decisions", "documents", "research", "records", "alerts", "recommendations", "outcomes", "changes", "timeline"}
 	if main {
 		kinds = append(kinds, "topics", "people")
@@ -30,7 +30,7 @@ func contextTools(main bool) []any {
 		tools = append(tools, object{"type": "function", "name": "consult_topic", "deferLoading": true,
 			"description": "Check one active project named here. For a requested comparison supply compareWith, the other project named in this owner message. For three or more dates, check each project by full title. Use exact distinctive words. History gives dated labels. For a read-only what-if use impact with one project, shiftEndDays (signed, default 0) for trip extensions or shortening. Checks nearby plans and available budget.",
 			"inputSchema": object{"type": "object", "additionalProperties": false, "required": []string{"name", "section"},
-				"properties": object{"name": object{"type": "string", "maxLength": 160}, "shiftEndDays": object{"type": "integer", "minimum": -3660, "maximum": 3660}, "compareWith": object{"type": "string", "minLength": 1, "maxLength": 160}, "section": object{"type": "string", "enum": turn.ProjectSections}}}})
+				"properties": object{"name": object{"type": "string", "maxLength": 160}, "shiftEndDays": object{"type": "integer", "minimum": -3660, "maximum": 3660}, "compareWith": object{"type": "string", "minLength": 1, "maxLength": 160}, "section": object{"type": "string", "enum": turn.SectionsFor(call)}}}})
 	}
 	return tools
 }
@@ -48,7 +48,7 @@ func (s *session) retrieve(f frame, name string, raw []byte) error {
 			CompareWith  string `json:"compareWith,omitempty"`
 			Section      string `json:"section"`
 		}
-		if s.scope.Current != "Main Chat" || json.Unmarshal(raw, &arg, json.RejectUnknownMembers(true)) != nil || strings.TrimSpace(arg.Name) == "" || len(arg.Name) > 160 || len(arg.CompareWith) > 160 || !slices.Contains(turn.ProjectSections, arg.Section) {
+		if s.scope.Current != "Main Chat" || json.Unmarshal(raw, &arg, json.RejectUnknownMembers(true)) != nil || strings.TrimSpace(arg.Name) == "" || len(arg.Name) > 160 || len(arg.CompareWith) > 160 || !slices.Contains(turn.SectionsFor(s.scope.Call != nil), arg.Section) {
 			return s.decline(f)
 		}
 		if arg.Section != "impact" && arg.ShiftEndDays != 0 || arg.Section == "impact" && arg.CompareWith != "" || arg.ShiftEndDays < -3660 || arg.ShiftEndDays > 3660 {
@@ -85,6 +85,9 @@ func (s *session) retrieve(f frame, name string, raw []byte) error {
 	}
 	if name == "consult_topic" && len(page.Hits) == 0 {
 		return s.toolResult(f, true, "No unique active project matches that phrase. Ask which project the owner means.")
+	}
+	if lookup.Source == "context/project/"+turn.ResearchSection {
+		s.browsed = true // Reports quote web pages.
 	}
 	s.metrics.Reads++
 	for _, hit := range page.Hits {

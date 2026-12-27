@@ -40,7 +40,9 @@ WADDLEBY_MODELS_ROBIN_EFFORT=high
 WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=off
 ```
 
-Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL` or `LARK`. For standalone commands the corresponding names are `--models.pip.speed`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
+Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL`, `LARK` or `LOOK_UP`. For standalone commands the corresponding names are `--models.pip.speed`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
+
+`LOOK_UP` answers one [quick web question](chat.md#private-text-in-a-search). By default it uses GPT-6.1 Terra with low effort and `priority`. If the plan does not offer the model, the lookup uses the model of the turn. In December 2026 Terra and GPT-6 Luna both took about 5 seconds for 24 questions, and Astra took about 7 for 6. Luna answered some English questions in German or French and missed a price that Terra found.
 
 | Setting | Values |
 | --- | --- |

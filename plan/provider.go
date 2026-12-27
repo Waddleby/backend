@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -122,6 +123,12 @@ func (p *Provider) lookUp(r turn.Request, profiles inference.Profiles) inference
 	return func(ctx context.Context, question string) (turn.Answer, error) {
 		ctx, stop := context.WithTimeout(ctx, 25*time.Second)
 		defer stop()
-		return p.Run(ctx, inference.LookUpRequest(r, question), nil, nil, inference.Options{Profiles: profiles})
+		q := inference.LookUpRequest(r, question)
+		a, err := p.Run(ctx, q, nil, nil, inference.Options{Profiles: profiles})
+		// Refused before any work, because this plan does not offer the model.
+		if failure, ok := errors.AsType[*providerFailure](err); ok && a.Metrics.Tokens == 0 && (failure.param == "model" || strings.HasPrefix(failure.code, "model_")) {
+			a, err = p.Run(ctx, q, nil, nil, inference.Options{Profiles: profiles.WithLookUpModel(profiles.TurnProfile(r).Model)})
+		}
+		return a, err
 	}
 }
