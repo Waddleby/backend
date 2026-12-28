@@ -177,7 +177,14 @@ func TestServiceErrorDetails(t *testing.T) {
 		{"worker --interactive-reserved 4", "--interactive-reserved"},
 		{"worker --triage-confidence 0", "--triage-confidence"},
 		{"triage --triage-model test --triage-endpoint private-value", "--triage-endpoint"},
+		{"triage --triage-model test --triage-endpoint http://8.8.8.8/private-value", "needs HTTPS"},
+		// A key without an endpoint must not end up at OpenAI Decisions.
+		{"triage", "--triage-endpoint"},
 	} {
+		if tc.args == "triage" {
+			t.Setenv("WADDLEBY_DECISIONS_API_KEY", "private-value")
+			t.Setenv("WADDLEBY_TRIAGE_API_KEY", "private-value")
+		}
 		_, err := execute(t, NewRootCmd(), strings.Fields(tc.args)...)
 		if detail := StartupDetail(err); err == nil || !strings.Contains(detail, tc.want) || strings.Contains(detail, "private-value") {
 			t.Errorf("expected safe hint about %s, got %q", tc.want, detail)

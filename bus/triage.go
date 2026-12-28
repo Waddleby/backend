@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"time"
 
 	"waddleby.local/waddleby/telemetry"
 
@@ -48,7 +47,7 @@ func (b *Bus) ServeTriage(ctx context.Context, decide triage.Decide) error {
 		var input triage.Batch
 		var data []byte
 		if json.Unmarshal(m.Data, &input, json.RejectUnknownMembers(true)) == nil {
-			call, cancel := context.WithTimeout(ctx, 8*time.Second)
+			call, cancel := context.WithTimeout(ctx, triage.Timeout)
 			span := b.Metrics.Begin("triage")
 			result, err := decide(call, input)
 			span.End(telemetry.Reason(err))

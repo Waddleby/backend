@@ -161,6 +161,8 @@ WHERE started_at >= now() - interval '24 hours' GROUP BY outcome;
 
 The limit applies to the combined probability that an event can be ignored, remembered or left for the brief. The provider’s own confidence covers a single choice only. An event split between ignore and digest looks unsure there, although both keep it quiet.
 
+A model behind a [chat completions endpoint](connectors.md#another-provider-or-your-own-server) reports no probability. The limit does not apply to it, and `limits` leaves it out. In the report, `scorer` compares its votes with what the agent decided.
+
 OpenAI recommends setting the limit from your own examples.
 
 1. Run `WADDLEBY_TRIAGE_MODE=shadow` for a week or more. Every event still goes to the agent, and its result shows whether the vote was right.

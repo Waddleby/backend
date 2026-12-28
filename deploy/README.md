@@ -10,6 +10,10 @@ Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual 
 - Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `lan`, `plan`, `triage`, `model`, `metrics`, `metrics-triage` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
 - Run `docker compose config --quiet` and check `docker compose config --services` before restarting. Never remove the volumes as part of this change.
 
+## Upgrading self-hosted screening
+
+Existing screening settings keep working. A [screening model on your own server](connectors.md#another-provider-or-your-own-server) can now have an API key and up to 20 seconds per batch. The one exception is a server with a public address and plain `http://`. Triage no longer sends events there, and they go to the agent until you use HTTPS or a private address.
+
 ## Database upgrades
 
 Migration 168 closes what was still open in the old queue for external writes and keeps what happened to it. An open booking draft becomes a question. It also removes the parts of the database that belonged to that queue, so an older API or worker cannot run against it. Upgrade every service, the web app and the Apple apps together. Approvals in linked accounts are not affected.

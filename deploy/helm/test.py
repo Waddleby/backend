@@ -158,6 +158,25 @@ def check_browser():
     assert {c["metadata"]["name"] for c in docs if c["kind"] == "PersistentVolumeClaim"} >= {"wb-test-browser"}
 
 
+def check_scorer():
+    """Events and keys go to one screening provider, never also to OpenAI."""
+    def triage(values):
+        policies, docs = render({"triage": "shadow", **values})
+        deployment, = [d for d in docs if d["kind"] == "Deployment" and d["metadata"]["labels"][component] == "triage"]
+        env = {item["name"]: item for item in deployment["spec"]["template"]["spec"]["containers"][0]["env"]}
+        rule = [r for r in policies["triage"]["spec"]["egress"] if "ipBlock" in r["to"][0]]
+        return env, rule
+    env, _ = triage({})
+    assert "WADDLEBY_DECISIONS_API_KEY" in env and not any(name.startswith("WADDLEBY_TRIAGE_") for name in env)
+    env, _ = triage({"triageProvider": {"endpoint": "https://provider.example/api/v1", "model": "vendor/model:free"}})
+    assert "WADDLEBY_DECISIONS_API_KEY" not in env
+    assert env["WADDLEBY_TRIAGE_ENDPOINT"]["value"] == "https://provider.example/api/v1"
+    assert env["WADDLEBY_TRIAGE_API_KEY"]["valueFrom"]["secretKeyRef"] == {"name": "waddleby-credentials", "key": "triage_api_key", "optional": True}
+    _, rules = triage({"triageProvider": {"endpoint": "http://192.168.1.9:8000/v1", "model": "m"},
+                       "network": {"triage": {"cidr": "192.168.1.9/32", "port": 8000}}})
+    assert rules == [{"to": [{"ipBlock": {"cidr": "192.168.1.9/32"}}], "ports": [{"protocol": "TCP", "port": 8000}]}]
+
+
 subprocess.run(["helm", "lint", "--strict", str(chart)], check=True)
 check_release({})
 check_release({
@@ -170,6 +189,7 @@ check_release({
                   "meetTopic":"topic","meetSubscription":"subscription","slackRedirectURI":"https://assistant.example.org/oauth/slack/callback"}
 }, True)
 check_browser()
+check_scorer()
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})
 assert not any(d["kind"] == "Job" for d in paused)
 assert all(d["spec"]["replicas"] == 0 for d in paused if d["kind"] == "Deployment")
@@ -183,6 +203,7 @@ for bad in [
     {"connectors":{"github":True},"network":{"apiHTTPS":True}},
     {"connectors":{"homeassistant":True}}, {"connectors":{"discord":True}}, {"connectors":{"t3code":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
     {"browser":{"seccompProfile":"/etc/chrome.json"}}, {"browser":{"enabled":"yes"}},
+    {"triageProvider":{"endpoint":"http://192.168.1.9/v1","model":"m"}}, {"triageProvider":{"endpoint":"https://provider.example/v1"}},
     {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
 ]:
     render(bad, invalid=True)

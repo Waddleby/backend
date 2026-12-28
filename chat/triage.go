@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -242,7 +243,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	call, cancel := context.WithTimeout(ctx, 10*time.Second)
+	call, cancel := context.WithTimeout(ctx, triage.Timeout+2*time.Second)
 	result, callErr := cfg.Decide(call, input)
 	if callErr != nil && ctx.Err() == nil {
 		s.Metrics.Warn("triage_rpc", callErr)
@@ -259,7 +260,9 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		return err
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
-		if callErr == nil && (result.Tokens > 0 || cfg.SelfHosted && result.Tokens == 0) && result.Tokens <= 1_000_000 {
+		if callErr == nil && result.Tokens >= 0 && result.Tokens <= 1_000_000 {
+			// Without reported usage a metered request keeps its reservation.
+			result.Tokens = cmp.Or(result.Tokens, reserved)
 			if _, err := tx.Exec(ctx, `UPDATE connector_events SET triage_tokens=$2 WHERE id=$1`, ids[0], result.Tokens); err != nil {
 				return false, err
 			}

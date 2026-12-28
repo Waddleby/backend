@@ -1,4 +1,4 @@
-# Use instead of triage.yaml for a self-hosted decision model.
+# Use instead of triage.yaml for a model on your own server. Applies no token allowance.
 services:
   worker:
     environment:
@@ -16,6 +16,7 @@ services:
     networks: [provider, bus]
     environment:
       WADDLEBY_NATS_URL: nats://nats:4222
+      WADDLEBY_TRIAGE_API_KEY: ${WADDLEBY_TRIAGE_API_KEY:-}
       WADDLEBY_TRIAGE_ENDPOINT: ${WADDLEBY_TRIAGE_ENDPOINT:?Set the local chat completions URL}
       WADDLEBY_TRIAGE_TEMPERATURE: ${WADDLEBY_TRIAGE_TEMPERATURE:-0}
       WADDLEBY_TRIAGE_MODEL: ${WADDLEBY_TRIAGE_MODEL:?Set the local model name}
