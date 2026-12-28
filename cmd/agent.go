@@ -54,7 +54,6 @@ func modelFlags(c *cobra.Command) {
 			effort += ". Use off to keep the ordinary Kite profile"
 		}
 		c.Flags().String(prefix+"effort", "", effort)
-		c.Flags().String(prefix+"speed", "", "Service tier: auto, standard, priority or ultrafast")
 	}
 	c.Flags().String("skills-dir", "", "Directory of local Markdown skills, reloaded between turns")
 }

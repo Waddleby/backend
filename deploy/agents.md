@@ -6,9 +6,9 @@ Waddleby runs seven logical roles on the existing worker and agent processes. No
 
 | Role | Wakes for | Preferred model | Access |
 | --- | --- | --- | --- |
-| Pip | Direct Main Chat input and inline replies | GPT-6.3 Astra, low, Priority | Main Chat history, active workspace summaries, global memory and owner tools |
+| Pip | Direct Main Chat input and inline replies | GPT-6.3 Astra, low | Main Chat history, active workspace summaries, global memory and owner tools |
 | Pip or Robin | A request spoken in a call | GPT-6.3 Astra, high, Priority | As above, with the last minutes of the call. A call from a topic also reads recent Main Chat messages. |
-| Robin | A topic conversation or ordinary scheduled follow-up | GPT-6.3 Astra, medium, Priority for direct replies | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
+| Robin | A topic conversation or ordinary scheduled follow-up | GPT-6.3 Astra, medium | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
 | Wren | A routine group that survived connector filtering | GPT-6.2 Sol, low | Event metadata, delivery preferences, topic goals and opt-in worker routing labels |
 | Kite | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
 | Owl | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
@@ -31,27 +31,25 @@ The local Code Mode flag alone does not determine whether a model uses scripts. 
 
 ## Configuration
 
-Use **Models → Advanced** in the generator to change individual roles. Recommended is the default. Lightweight runs every role on Sol at standard speed and disables escalation. Thorough raises reasoning for topic coordination, research and briefs. Choosing a preset resets custom role overrides. The preview and review step show the settings before download.
+Use **Models → Advanced** in the generator to change individual roles. Recommended is the default. Lightweight runs every role on Sol and disables escalation. Thorough raises reasoning for topic coordination, research and briefs. Choosing a preset resets custom role overrides. The preview and review step show the settings before download.
 
-The agent accepts the same settings through its Compose environment, Viper file or CLI. A flag wins over its environment variable, then the file and then the built-in value. For example, these entries in the backend’s `.env` override three settings.
+The agent accepts the same settings through its Compose environment, Viper file or CLI. A flag wins over its environment variable, then the file and then the built-in value. For example, these entries in the backend’s `.env` override two settings.
 
 ```dotenv
-WADDLEBY_MODELS_PIP_SPEED=standard
 WADDLEBY_MODELS_ROBIN_EFFORT=high
 WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=off
 ```
 
-Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL`, `LARK`, `JAY` or `LOOK_UP`. For standalone commands the corresponding names are `--models.pip.speed`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
+Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL`, `LARK` or `JAY`. For standalone commands the corresponding names are `--models.wren.model`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
 
-`LOOK_UP` answers one [quick web question](chat.md#private-text-in-a-search). By default it uses GPT-6.1 Terra with low effort and `priority`. If the plan does not offer the model, the lookup uses the model of the turn. In December 2026 Terra and GPT-6 Luna both took about 5 seconds for 24 questions, and Astra took about 7 for 6. Luna answered some English questions in German or French and missed a price that Terra found.
+A [quick web question](chat.md#private-text-in-a-search) always uses GPT-6.1 Terra with low effort. If the plan does not offer the model, the lookup uses the model of the turn. In December 2026 Terra and GPT-6 Luna both took about 5 seconds for 24 questions, and Astra took about 7 for 6. Luna answered some English questions in German or French and missed a price that Terra found.
 
 | Setting | Values |
 | --- | --- |
 | MODEL | An account model ID, `default` for the provider default, or `auto` for the recommended model |
 | EFFORT | `auto`, `default`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
-| SPEED | `auto`, `standard`, `priority` or `ultrafast`. The plan only receives `priority`, and only for [calls](plan.md#connect). |
 
-Unset complex model and speed inherit Kite’s settings. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
+An unset complex model is Kite’s. Calls and quick web questions ask the plan for its [priority tier](plan.md#connect), other turns never do. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
 
 The optional screening service has its [own configuration](connectors.md#optional-decisions-service). Local rules remain the default.
 

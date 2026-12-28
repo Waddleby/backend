@@ -157,7 +157,7 @@ The workspace summary includes up to 16 recent updates across visible topics, ne
 
 ### Reply speed
 
-The recommended Compose profile routes Wren to GPT-6.2 Sol and the other roles to GPT-6.3 Astra. Set WADDLEBY_MODELS_WREN_MODEL explicitly if the account needs a different model. Direct replies in Main Chat and topics use Priority when supported. Background work defaults to standard service. Configure models, reasoning and speed in [the role settings](agents.md#configuration). Reminders post directly without a model turn.
+Wren uses GPT-6.2 Sol and the other roles GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL` if the account needs a different model. Configure models and reasoning in [the role settings](agents.md#configuration). Reminders post directly without a model turn.
 
 ### Task dependencies
 

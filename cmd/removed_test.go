@@ -17,6 +17,9 @@ func TestRemovedSettings(t *testing.T) {
 		{"worker", "WADDLEBY_ADAPTIVE_ROUTING", "false", true},
 		{"api", "WADDLEBY_LIVE_VOICE", "false", false},
 		{"api", "WADDLEBY_LIVE_VOICE", "true", true},
+		{"migrate", "WADDLEBY_MODELS_KITE_COMPLEX_SPEED", "priority", false},
+		{"migrate", "WADDLEBY_MODELS_PIP_SPEED", "ultrafast", true},
+		{"agent", "WADDLEBY_MODELS_LOOK_UP_MODEL", "gpt-6-luna", true},
 	} {
 		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
 			cleanConfig(t)

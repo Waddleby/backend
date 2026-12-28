@@ -28,7 +28,11 @@ func TestRoleProfiles(t *testing.T) {
 		{turn.Lark, false, false, "medium"},
 	} {
 		r := turn.Request{Role: tc.role, Difficult: tc.hard, Interactive: tc.interactive}
-		if got := (Profiles{}).TurnProfile(r); got.Model != "gpt-6.3-astra" || got.Effort != tc.effort {
+		model := "gpt-6.3-astra"
+		if tc.role == turn.Wren {
+			model = "gpt-6.2-sol"
+		}
+		if got := (Profiles{}).TurnProfile(r); got.Model != model || got.Effort != tc.effort {
 			t.Errorf("%+v got %+v", tc, got)
 		}
 	}
@@ -52,7 +56,7 @@ func TestProfileOverrides(t *testing.T) {
 			t.Errorf("%s: %+v", tc.name, got)
 		}
 	}
-	for _, bad := range []Profiles{{"chat": {}}, {"pip": {Speed: "turbo"}}, {"pip": {Model: "not a model"}}, {"robin": {Effort: "off"}}, {"owl": {Effort: "always"}}} {
+	for _, bad := range []Profiles{{"chat": {}}, {"look-up": {Model: "own"}}, {"pip": {Model: "not a model"}}, {"robin": {Effort: "off"}}, {"owl": {Effort: "always"}}} {
 		if bad.Validate() == nil {
 			t.Errorf("accepted %+v", bad)
 		}
