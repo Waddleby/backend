@@ -3,10 +3,13 @@ package cmd
 import (
 	"log/slog"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"waddleby.local/waddleby/inference"
 )
 
 // removedSetting is one that an earlier version read. Its old value may still
@@ -18,19 +21,30 @@ type removedSetting struct {
 	hint string
 }
 
-func always(want string) func(string) bool {
-	return func(value string) bool { return value == want }
+func oneOf(values ...string) func(string) bool {
+	return func(value string) bool { return slices.Contains(values, value) }
 }
+
+const lookUps = "Quick web lookups always use GPT-6.1 Terra with low effort."
 
 // Keep an entry for one release after the setting went.
 func removedSettings() []removedSetting {
-	return []removedSetting{
-		{"web", always("true"), "The API always serves the web client."},
-		{"adaptive-routing", always("true"), "Single and protected events always skip the screening model."},
+	settings := []removedSetting{
+		{"web", oneOf("true"), "The API always serves the web client."},
+		{"adaptive-routing", oneOf("true"), "Single and protected events always skip the screening model."},
 		{"live-voice", func(value string) bool {
 			return (value == "true") == (os.Getenv("WADDLEBY_LIVE_VOICE_API_KEY") != "")
 		}, "Calls are on while WADDLEBY_LIVE_VOICE_API_KEY is set. Set or delete that key."},
+		{"models.look-up.model", oneOf("auto", "gpt-6.1-terra"), lookUps},
+		{"models.look-up.effort", oneOf("auto", "low"), lookUps},
+		{"models.look-up.speed", oneOf("auto", "priority"), lookUps},
 	}
+	// Only ultrafast in a call ever had an effect.
+	for _, name := range inference.ProfileNames() {
+		settings = append(settings, removedSetting{"models." + name + ".speed", func(value string) bool { return value != "ultrafast" },
+			"Calls and quick web lookups always use the priority tier. Other turns never ask for one."})
+	}
+	return settings
 }
 
 func variable(key string) string {

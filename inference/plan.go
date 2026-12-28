@@ -137,10 +137,11 @@ func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 	if r.Quick {
 		p = profiles.lookUp()
 	}
-	if r.Call && p.Speed != "ultrafast" {
-		p.Speed = "priority"
-	}
-	if p.Model == "" || p.Model == "auto" || p.Model == "default" {
+	switch {
+	case r.Role == turn.Wren && (p.Model == "" || p.Model == "auto"):
+		// Sorting updates is the most frequent job and needs less than the others.
+		p.Model = "gpt-6.2-sol"
+	case p.Model == "" || p.Model == "auto" || p.Model == "default":
 		p.Model = "gpt-6.3-astra"
 	}
 	return p

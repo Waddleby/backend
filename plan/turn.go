@@ -87,7 +87,7 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 	}
 	// Priority uses the plan up faster, so only a call and a short lookup ask for it.
 	if r.Call || r.Quick {
-		p["service_tier"] = pref.Speed
+		p["service_tier"] = "priority"
 	}
 	if r.Research {
 		if len(tools) != 0 {

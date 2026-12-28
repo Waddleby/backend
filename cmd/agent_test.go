@@ -20,11 +20,10 @@ import (
 func TestAgentModelSettings(t *testing.T) {
 	cleanConfig(t)
 	path := filepath.Join(t.TempDir(), "agent.yaml")
-	if err := os.WriteFile(path, []byte("models:\n  pip:\n    model: from-file\n    effort: medium\n    speed: priority\n  kite-complex:\n    effort: ultra\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("models:\n  pip:\n    model: from-file\n    effort: medium\n  kite-complex:\n    effort: ultra\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("WADDLEBY_MODELS_PIP_EFFORT", "high")
-	t.Setenv("WADDLEBY_MODELS_PIP_SPEED", "standard")
 	t.Setenv("WADDLEBY_MODELS_KITE_COMPLEX_MODEL", "other")
 	root := NewRootCmd()
 	a, _, err := root.Find([]string{"agent"})
@@ -33,13 +32,13 @@ func TestAgentModelSettings(t *testing.T) {
 	}
 	var cfg agentConfig
 	a.RunE = func(c *cobra.Command, _ []string) error { return load(c, &cfg) }
-	if _, err := execute(t, root, "agent", "--config", path, "--models.pip.speed", "ultrafast"); err != nil {
+	if _, err := execute(t, root, "agent", "--config", path, "--models.pip.effort", "low"); err != nil {
 		t.Fatal(err)
 	}
 	if err = cfg.Models.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Models["pip"] != (inference.Preference{Model: "from-file", Effort: "high", Speed: "ultrafast"}) || cfg.Models["kite-complex"] != (inference.Preference{Model: "other", Effort: "ultra"}) {
+	if cfg.Models["pip"] != (inference.Preference{Model: "from-file", Effort: "low"}) || cfg.Models["kite-complex"] != (inference.Preference{Model: "other", Effort: "ultra"}) {
 		t.Fatal("flag/environment/file precedence", cfg.Models)
 	}
 	if _, err = execute(t, NewRootCmd(), "agent", "--models.pip.effort=invalid"); err == nil || !strings.Contains(err.Error(), "models.pip.effort") {
