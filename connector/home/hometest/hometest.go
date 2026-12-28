@@ -28,7 +28,12 @@ type House struct {
 	// Call handles an approved action.
 	Call func(ctx context.Context, c *websocket.Conn, id int, msg map[string]any)
 	// Live runs after a subscription.
-	Live     func(ctx context.Context, send func(string), id int)
+	Live func(ctx context.Context, send func(string), id int)
+	// Admin makes the token one of an administrator.
+	Admin bool
+	// Answer handles the commands of optional features. It returns the result
+	// or an error code. Without it such a command fails the test.
+	Answer   func(kind string, msg map[string]any) (result, code string)
 	Sessions atomic.Int32
 	mu       sync.Mutex
 	asked    []string
@@ -50,7 +55,8 @@ func (h *House) Count(s string) (n int) {
 
 func (h *House) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if id, ok := strings.CutPrefix(r.URL.Path, "/api/states/"); ok {
-		if r.Header.Get("Authorization") != "Bearer "+Token || !slices.Contains(h.Allowed, id) {
+		// The feature for updates covers every update.
+		if r.Header.Get("Authorization") != "Bearer "+Token || !slices.Contains(h.Allowed, id) && !strings.HasPrefix(id, "update.") {
 			h.T.Error("asked for a private device", id)
 		}
 		if h.Reported[id] == "" {
@@ -103,6 +109,16 @@ func (h *House) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		if h.Answer != nil {
+			if result, code := h.Answer(kind, msg); code != "" {
+				data, _ := json.Marshal(id)
+				send(`{"id":` + string(data) + `,"type":"result","success":false,"error":{"code":"` + code + `"}}`)
+				continue
+			} else if result != "" {
+				reply(id, result)
+				continue
+			}
+		}
 		switch kind {
 		case "auth":
 			if msg["access_token"] != Token {
@@ -111,7 +127,11 @@ func (h *House) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(`{"type":"auth_ok"}`)
 		case "auth/current_user":
-			reply(id, `{"id":"owner"}`)
+			admin := "false"
+			if h.Admin {
+				admin = "true"
+			}
+			reply(id, `{"id":"owner","is_admin":`+admin+`}`)
 		case "config/entity_registry/list_for_display":
 			reply(id, `{"entity_categories":{"0":"config","1":"diagnostic"},"entities":[{"ei":"sensor.signal","ec":1,"di":"d1"},{"ei":"light.desk","di":"d1"}]}`)
 		case "config/area_registry/list":

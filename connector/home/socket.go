@@ -33,6 +33,7 @@ type frame struct {
 type session struct {
 	conn         *websocket.Conn
 	user         string
+	admin        bool
 	id           int
 	subscription int
 	early        []delta
@@ -58,12 +59,13 @@ func (c *Client) dial(ctx context.Context) (*session, error) {
 		return fail(ErrSignIn)
 	}
 	var user struct {
-		ID string `json:"id"`
+		ID    string `json:"id"`
+		Admin bool   `json:"is_admin"`
 	}
 	if err := s.call(ctx, "auth/current_user", nil, &user); err != nil {
 		return fail(err)
 	}
-	s.user = c.origin + " / " + user.ID
+	s.user, s.admin = c.origin+" / "+user.ID, user.Admin
 	if user.ID == "" || !(connector.Account{ID: ID, User: s.user}).Valid() {
 		return fail(ErrUnavailable)
 	}

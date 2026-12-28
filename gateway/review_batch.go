@@ -190,6 +190,7 @@ func (c *Service) dispatchReview(ctx context.Context, v *review) string {
 	default:
 		finished.State = "completed"
 		finished.result = result
+		finished.started = homeStarted(t, result)
 		if (t.Service == "calendar" || t.Service == "tasks") && r.Read {
 			c.rememberEvents(v.topic, p, v.Query, result)
 		}

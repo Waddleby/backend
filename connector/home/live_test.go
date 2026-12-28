@@ -22,7 +22,7 @@ func TestLiveHomeAssistant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	choices, err := picker.Choices(t.Context())
+	choices, _, err := picker.Choices(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

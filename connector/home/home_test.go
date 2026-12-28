@@ -369,7 +369,7 @@ func TestHistoryAnswer(t *testing.T) {
 func TestChoices(t *testing.T) {
 	h := &hometest.House{T: t}
 	c := connect(h, Config{})
-	list, err := c.Choices(t.Context())
+	list, _, err := c.Choices(t.Context())
 	if err != nil || len(list) != 2 || list[0].Name != "Desk lamp" || list[0].Area != "Study" || !list[0].Actions || list[1].ID != "camera.bed" || list[1].Actions {
 		t.Fatal(list, err)
 	}

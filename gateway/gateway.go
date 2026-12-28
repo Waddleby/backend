@@ -60,6 +60,7 @@ type review struct {
 	OriginID           string `json:"originId,omitempty"`
 	EditField          string `json:"editField,omitempty"`
 	returned           bool
+	started            bool // accepted by Home Assistant but not finished
 	etag               string
 	Card               connector.ApprovalCard `json:"card"`
 	Provider           string                 `json:"provider"`
@@ -148,7 +149,7 @@ func (c *Service) policy(t target) (policy, error) {
 			p.Poll, p.Automation, p.Binding = false, false, t.binding()
 			p.Rev = digest(p.Rev + "|" + p.Binding)
 		}
-		p = fixedPolicy(t, p, homeTools)
+		p = homePolicy(t, p, selection.Access)
 		// A changed selection also ends every open approval.
 		p.Rev = digest(p.Rev + "|" + selection.Rev)
 		return p, nil
@@ -503,6 +504,21 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return homeRefusal(err)
 		}
 	}
+	var change home.Change
+	if changesHome(t, q) {
+		c.mu.Unlock()
+		change, err = c.prepareHome(ctx, t, q)
+		c.mu.Lock()
+		if latest, now, e := c.lookup(t.ID); e != nil || now.Rev != p.Rev || latest.binding() != t.binding() {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		if err != nil {
+			c.mu.Unlock()
+			outcome = gatewayOutcome(ctx, err)
+			return encode(agenttools.HomeFeatureRefusal(err))
+		}
+	}
 	if googleService(t.Service) {
 		if _, e := parseGoogle(t.Service, q.Tool, q.Arguments); e != nil {
 			c.mu.Unlock()
@@ -563,6 +579,10 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 		if device.State != "" {
 			v.etag = device.State
+		}
+		if change.State != "" {
+			v.etag = change.State
+			presentHome(&v.Card, change)
 		}
 		// Never offer a deadline beyond that of an input the step used.
 		for id := range v.sources {

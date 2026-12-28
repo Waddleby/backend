@@ -32,12 +32,35 @@ var homeTools = func() []toolSpec {
 	return specs
 }()
 
+// homePolicy holds only the tools the owner's choice includes. A feature that
+// is off has no tool at all, so nothing can list, inspect or call it.
+func homePolicy(t target, saved policy, access map[string]string) policy {
+	specs := slices.DeleteFunc(slices.Clone(homeTools), func(s toolSpec) bool {
+		tool, _ := agenttools.FindHomeTool(s.name)
+		return !tool.Offered(access)
+	})
+	p := fixedPolicy(t, saved, specs)
+	if saved.Rev == "" {
+		return p
+	}
+	// Saved permissions predate a feature turned on later. Turning it on was
+	// the owner's choice, so its tools start as they would on a new account.
+	for i, r := range p.Tools {
+		if !slices.ContainsFunc(saved.Tools, func(old rule) bool { return old.Name == r.Name }) {
+			p.Tools[i].Mode = specs[i].mode
+		}
+	}
+	return p
+}
+
 // A selection names what the owner shared from one address. Another address
 // is another home, so its selection starts empty.
 type homeSelection struct {
 	Rev     string            `json:"rev"`
 	URL     string            `json:"url"`
 	Devices map[string]string `json:"devices"` // entity ID to "read" or "control"
+	// Access holds the optional features. A missing one is off.
+	Access map[string]string `json:"access,omitempty"`
 }
 type homeCursor struct {
 	URL string    `json:"url"`
@@ -87,6 +110,13 @@ func (s homeSelection) shared() map[string]string {
 		return map[string]string{}
 	}
 	return s.Devices
+}
+
+func (s homeSelection) features() map[string]string {
+	if s.Access == nil {
+		return map[string]string{}
+	}
+	return s.Access
 }
 
 func (c *Service) homeKey(e settings.Entry, s homeSelection) string {
@@ -187,7 +217,7 @@ func (c *Service) reconcileHome(ctx context.Context, jobs *sync.WaitGroup) {
 		c.homeStatus = map[string]string{}
 	}
 	delete(c.homeStatus, e.ID)
-	if len(selection.Devices) == 0 {
+	if len(selection.Devices) == 0 && len(selection.Access) == 0 {
 		return
 	}
 	link := &homeLink{id: e.ID, key: key, done: make(chan struct{})}
@@ -196,7 +226,7 @@ func (c *Service) reconcileHome(ctx context.Context, jobs *sync.WaitGroup) {
 		cursor = homeCursor{}
 	}
 	visible, controls := selection.lists()
-	client, err := home.New(home.Config{URL: e.URL, Token: e.Token, AllowHTTP: e.AllowHTTP, Visible: visible, Controls: controls, Cursor: cursor.At,
+	client, err := home.New(home.Config{URL: e.URL, Token: e.Token, AllowHTTP: e.AllowHTTP, Visible: visible, Controls: controls, Access: selection.Access, Cursor: cursor.At,
 		Save: func(at time.Time) {
 			c.mu.Lock()
 			defer c.mu.Unlock()
@@ -268,6 +298,41 @@ func (c *Service) proposeHome(t target, q turn.ToolQuery) (home.Device, error) {
 
 func homeRefusal(err error) (string, error) { return encode(agenttools.HomeRefusal(err)) }
 
+// homeStarted reports an installation that still runs, so nobody calls it done.
+func homeStarted(t target, result string) bool {
+	var out struct {
+		Result string `json:"result"`
+	}
+	return t.Service == home.ID && json.Unmarshal([]byte(result), &out) == nil && out.Result == "started"
+}
+
+// changesHome reports a change that an optional feature offers.
+func changesHome(t target, q turn.ToolQuery) bool {
+	tool, _ := agenttools.FindHomeTool(q.Tool)
+	return t.Service == home.ID && tool.Feature != "" && !tool.Read
+}
+
+// prepareHome checks a change against the live home. Caller must not hold c.mu,
+// because this asks Home Assistant.
+func (c *Service) prepareHome(ctx context.Context, t target, q turn.ToolQuery) (home.Change, error) {
+	c.mu.Lock()
+	client := c.homeClient(t.ID)
+	c.mu.Unlock()
+	if client == nil {
+		return home.Change{}, home.ErrUnavailable
+	}
+	return client.Prepare(ctx, q.Tool, q.Arguments)
+}
+
+// presentHome shows a change exactly as the connector prepared it.
+func presentHome(card *connector.ApprovalCard, change home.Change) {
+	card.Title, card.Effect, card.Fields, card.Destructive = change.Title, change.Effect, change.Fields, change.Destructive
+	card.Confirm, card.Reject = "Run once", "Don’t run"
+	if change.Destructive {
+		card.Confirm = change.Title
+	}
+}
+
 func (c *Service) executeHome(ctx context.Context, t target, p policy, q turn.ToolQuery, state string) (string, error) {
 	c.mu.Lock()
 	client := c.homeClient(t.ID)
@@ -276,6 +341,38 @@ func (c *Service) executeHome(ctx context.Context, t target, p policy, q turn.To
 		return "", errDenied
 	}
 	permit := func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }
+	zone, err := time.LoadLocation(c.Zone)
+	if err != nil || c.Zone == "" {
+		zone = time.UTC
+	}
+	receipt := func(r connector.Receipt) (string, error) {
+		switch r.Outcome {
+		case "completed":
+			return encode(map[string]string{"state": "done", "result": r.Reason, "observed": r.Observed})
+		case "failed":
+			return "", errEventChanged // nothing ran
+		}
+		return "", mcpclient.TransportError(ctx.Err())
+	}
+	if tool, _ := agenttools.FindHomeTool(q.Tool); tool.Feature != "" {
+		if !permit() {
+			return "", errDenied
+		}
+		if !tool.Read {
+			if state == "" {
+				return "", errDenied // only a review carries the state the owner saw
+			}
+			return receipt(client.Apply(ctx, q.Tool, q.Arguments, state, permit))
+		}
+		out, err := client.Read(ctx, q.Tool, q.Arguments, zone)
+		if errors.Is(err, home.ErrSignIn) {
+			return "", homeFailure(err)
+		}
+		if err != nil {
+			return encode(agenttools.HomeFeatureRefusal(err))
+		}
+		return out, nil
+	}
 	switch q.Tool {
 	case agenttools.HomeHistory:
 		var in struct {
@@ -294,10 +391,6 @@ func (c *Service) executeHome(ctx context.Context, t target, p policy, q turn.To
 		if err != nil || !permit() {
 			return "", turn.GatewayFailure("arguments")
 		}
-		zone, err := time.LoadLocation(c.Zone)
-		if err != nil || c.Zone == "" {
-			zone = time.UTC
-		}
 		// "Until now" is often a little ahead of this clock.
 		if now := time.Now(); to.After(now) && to.Before(now.Add(24*time.Hour)) {
 			to = now
@@ -314,14 +407,7 @@ func (c *Service) executeHome(ctx context.Context, t target, p policy, q turn.To
 		if state == "" {
 			return "", errDenied // only a review carries the state the owner saw
 		}
-		r := client.Control(ctx, q.Arguments, state, permit)
-		switch r.Outcome {
-		case "completed":
-			return encode(map[string]string{"state": "done", "result": r.Reason, "observed": r.Observed})
-		case "failed":
-			return "", errEventChanged // nothing ran
-		}
-		return "", mcpclient.TransportError(ctx.Err())
+		return receipt(client.Control(ctx, q.Arguments, state, permit))
 	}
 	return "", errDenied
 }
@@ -371,11 +457,16 @@ type homeRequest struct {
 	ID      string            `json:"id"`
 	Rev     string            `json:"rev,omitempty"`
 	Devices map[string]string `json:"devices,omitempty"`
+	// A client that does not know the features leaves Access out and keeps it.
+	Access map[string]string `json:"access,omitzero"`
 }
 type homePage struct {
 	Rev     string            `json:"rev"`
 	Devices map[string]string `json:"devices"`
+	Access  map[string]string `json:"access"`
 	Choices []home.Choice     `json:"choices,omitempty"`
+	// Admin tells whether the token belongs to an administrator.
+	Admin *bool `json:"admin,omitempty"`
 }
 
 // Only the signed-in owner reaches this route. It is the one place that lists
@@ -407,7 +498,7 @@ func (c *Service) homeRoute(w http.ResponseWriter, r *http.Request) {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		choices, err := client.Choices(ctx)
+		choices, admin, err := client.Choices(ctx)
 		if errors.Is(err, home.ErrSignIn) {
 			w.WriteHeader(http.StatusFailedDependency)
 			return
@@ -416,29 +507,29 @@ func (c *Service) homeRoute(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		_ = json.MarshalWrite(w, homePage{Rev: s.Rev, Devices: s.shared(), Choices: choices})
+		_ = json.MarshalWrite(w, homePage{Rev: s.Rev, Devices: s.shared(), Access: s.features(), Choices: choices, Admin: &admin})
 	case "save":
-		rev, err := c.saveHome(r.Context(), in)
+		saved, err := c.saveHome(r.Context(), in)
 		switch {
 		case errors.Is(err, settings.ErrConflict):
 			w.WriteHeader(409)
 		case err != nil:
 			w.WriteHeader(422)
 		default:
-			_ = json.MarshalWrite(w, homePage{Rev: rev, Devices: homeSelection{Devices: in.Devices}.shared()})
+			_ = json.MarshalWrite(w, homePage{Rev: saved.Rev, Devices: saved.shared(), Access: saved.features()})
 		}
 	default:
 		w.WriteHeader(400)
 	}
 }
 
-func (c *Service) saveHome(ctx context.Context, in homeRequest) (string, error) {
-	if len(in.Devices) > home.DeviceLimit {
-		return "", settings.ErrInvalid
+func (c *Service) saveHome(ctx context.Context, in homeRequest) (homeSelection, error) {
+	if len(in.Devices) > home.DeviceLimit || !agenttools.ValidHomeAccess(in.Access) {
+		return homeSelection{}, settings.ErrInvalid
 	}
 	for id, mode := range in.Devices {
 		if !home.ValidDevice(id) || mode != "read" && mode != "control" {
-			return "", settings.ErrInvalid
+			return homeSelection{}, settings.ErrInvalid
 		}
 	}
 	c.grants.Lock()
@@ -447,20 +538,23 @@ func (c *Service) saveHome(ctx context.Context, in homeRequest) (string, error) 
 	defer c.mu.Unlock()
 	e, err := c.homeEntry(in.ID)
 	if err != nil {
-		return "", err
+		return homeSelection{}, err
 	}
 	old, err := c.homeSelection(e)
 	if err != nil {
-		return "", err
+		return homeSelection{}, err
 	}
 	if old.Rev != in.Rev {
-		return "", settings.ErrConflict
+		return homeSelection{}, settings.ErrConflict
 	}
 	removed := false
 	for id := range old.Devices {
 		removed = removed || in.Devices[id] == ""
 	}
-	next := homeSelection{Rev: rand.Text(), URL: home.Origin(e.URL), Devices: in.Devices}
+	next := homeSelection{Rev: rand.Text(), URL: home.Origin(e.URL), Devices: in.Devices, Access: in.Access}
+	if in.Access == nil {
+		next.Access = old.Access
+	}
 	// Stop first. A device the owner removed must not be reported again, and
 	// its stored state and waiting changes go too. The next session starts
 	// only after the new selection is saved.
@@ -468,12 +562,12 @@ func (c *Service) saveHome(ctx context.Context, in homeRequest) (string, error) 
 	defer c.wakeHome()
 	if removed && c.Store != nil {
 		if err := c.withdrawLocked(ctx, e.ID); err != nil {
-			return "", err
+			return homeSelection{}, err
 		}
 	}
 	if err := settings.Save(c.policyDir(), "home-"+e.ID, next); err != nil {
-		return "", err
+		return homeSelection{}, err
 	}
 	c.reviewChanged()
-	return next.Rev, nil
+	return next, nil
 }

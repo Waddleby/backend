@@ -113,7 +113,7 @@ func (v *review) line() string {
 
 func (v *review) subject() connector.ApprovalField {
 	for _, f := range v.Card.Fields {
-		if slices.Contains([]string{"Meeting", "Title", "To", "Channel", "File", "Device", "Event ID"}, f.Label) {
+		if slices.Contains([]string{"Meeting", "Title", "To", "Channel", "File", "Update", "Repair", "Device", "Area", "Event ID"}, f.Label) {
 			f.Value = strings.Join(strings.Fields(f.Value), " ")
 			if runes := []rune(f.Value); len(runes) > 120 {
 				f.Value = string(runes[:119]) + "…"
@@ -143,6 +143,9 @@ func (v *review) outcome(zone *time.Location) string {
 	case "running":
 		return word("Sending…", "Working on it…")
 	case "done":
+		if v.started {
+			return at("Started") + ". It can take a while."
+		}
 		return at(word("Sent", "Done"))
 	case "declined":
 		return word("Not sent", "Not done")

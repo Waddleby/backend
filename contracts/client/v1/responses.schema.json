@@ -66,6 +66,18 @@
       "propertyNames":{"pattern":"^[a-z][a-z0-9_]*[.][a-z0-9_]+$","maxLength":100},
       "additionalProperties":{"enum":["read","control"]}
     },
+    "HomeAccess": {
+      "description":"Optional features of one Home Assistant account. A missing feature is off. read lets Pip look things up. manage also lets it propose changes, each with its own approval.",
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "statistics":{"enum":["read"],"description":"Long-term statistics of shared devices."},
+        "traces":{"enum":["read"],"description":"Recorded runs of shared automations and scripts. Needs an administrator’s token."},
+        "logs":{"enum":["read"],"description":"Recent warnings and errors. Needs an administrator’s token."},
+        "repairs":{"enum":["read","manage"],"description":"Repair issues. Changes can only ignore an issue or show it again."},
+        "areas":{"enum":["read","manage"],"description":"All areas, with shared devices and entities. Changes need an administrator’s token."},
+        "updates":{"enum":["read","manage"],"description":"Every update entity, also of devices that are not shared. Full release notes and installing need an administrator’s token."}
+      }
+    },
     "CodingProjects": {
       "type":"object","additionalProperties":false,"required":["rev","projects"],
       "properties":{
@@ -100,6 +112,8 @@
       "properties":{
         "rev":{"type":"string"},
         "devices":{"$ref":"#/$defs/HomeSelection"},
+        "access":{"$ref":"#/$defs/HomeAccess"},
+        "admin":{"type":"boolean","description":"Sent with choices. Tells whether the token belongs to an administrator."},
         "choices":{"type":"array","items":{
           "type":"object","additionalProperties":false,"required":["id"],
           "properties":{

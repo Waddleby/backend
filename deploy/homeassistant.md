@@ -11,11 +11,32 @@ The gateway connects to Home Assistant's own [WebSocket API](https://developers.
 
 Nothing is shared until step 4. One installation connects one home, because watches and history belong to a single house. A new address counts as another house and starts without shared devices. A replaced token keeps the choice.
 
+## Optional features
+
+Statistics, automation runs, logs, repairs, areas and updates are off on every new and existing account. The owner turns each one on in **Settings → Connectors → Home Assistant** under **More from Home Assistant**. **View** only reads. **Manage** also lets Pip propose changes, each with its own approval.
+
+| Feature | View | Manage | Token |
+| --- | --- | --- | --- |
+| Long-term statistics | Averages, lows, highs and meter changes of shared devices | – | Any user |
+| Automation runs | Steps of shared automations and scripts | – | Administrator |
+| Logs | About 50 recent warnings and errors | – | Administrator |
+| Repairs | Open and ignored issues | Ignore an issue or show it again | Any user |
+| Areas and devices | All areas, with shared devices and entities | Create, rename and delete areas, rename a shared device, move it or an entity | View: any user. Manage: administrator |
+| Updates | Every update, also of devices that are not shared | Install one exact version | View: any user, but full release notes need an administrator. Manage: administrator |
+
+An existing token without administrator rights keeps working. Pip says that a feature needs an administrator’s token, and nothing else changes. An administrator’s token can do everything in Home Assistant, so the choices in Waddleby are then the only limit. Use a separate administrator for it, and only if you need one of these features.
+
+- **What can still slip through.** Logs, automation runs, repairs and release notes are free text. The gateway removes the IDs of devices that are not shared and whatever looks like a password, token, key or email address. It cannot recognize a name, a place or a secret in an unusual form. The text goes to the configured model.
+- **Repairs are not fixed from here.** A fix runs steps that only its integration knows, so an approval could not show what would happen.
+- **Updates ask for a backup** if the update offers one. The approval shows both versions, the release summary and whether there is a backup. A long installation is reported as started. `control_device` cannot install updates.
+- **The full log file, templates, raw actions and dashboards** are not available.
+
 ## What is enforced where
 
 - **The gateway holds the token and the choice.** It subscribes to the chosen devices by exact ID and checks every reading, history request and action against the list. The list of all devices only goes to the signed-in owner's settings page.
 - **The worker receives the chosen devices without any write operation.** It has no path to run an action.
-- **Every action needs its own approval.** It names one device, one action of that device's own domain and its parameters. Scripts, templates, areas and a second target are refused. The gateway checks the device again before sending. If its state differs from what the approval showed, nothing runs. A lost answer is reported as unconfirmed and never sent again.
+- **Every action needs its own approval.** It names one device, one action of that device's own domain and its parameters. Templates, areas and a second target are refused. A script or automation the owner sets to **Control** can be run, with everything it does. The gateway checks the device again before sending. If its state differs from what the approval showed, nothing runs. A lost answer is reported as unconfirmed and never sent again.
+- **A feature that is off has no tool.** The gateway cannot list, inspect or run it, and turning it off ends its open approvals. Before a change it reads the home again and compares everything the approval showed. Afterwards it checks the result.
 - **Removing a device, its control or the account** ends the session, open approvals and waiting changes for it.
 
 A Home Assistant user without administrator rights can still see every entity. The choice in Waddleby is what limits Pip.
@@ -36,4 +57,6 @@ This is not a safety system. Keep safety-critical automations and alarms in Home
 WADDLEBY_TEST_HA_URL=http://127.0.0.1:8123 WADDLEBY_TEST_HA_TOKEN=… go test ./connector/home -run TestLive -v
 ```
 
-It switches a demo light. Never point it at a real home.
+Add `WADDLEBY_TEST_HA_ADMIN_TOKEN` with the token of an administrator to test the optional features too. They also need an automation with the ID `evening_light` that ran at least once.
+
+The tests switch a demo light, create and delete an area and install demo updates. Never point them at a real home.

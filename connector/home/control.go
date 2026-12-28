@@ -155,20 +155,21 @@ type Choice struct {
 	Actions bool `json:"actions,omitzero"`
 }
 
-// Choices lists every device the token can see, for the owner's picker.
-func (c *Client) Choices(ctx context.Context) ([]Choice, error) {
+// Choices lists every device the token can see, for the owner's picker. admin
+// tells whether the token belongs to an administrator.
+func (c *Client) Choices(ctx context.Context) (list []Choice, admin bool, err error) {
 	s, err := c.dial(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer s.close()
 	labels, err := s.registry(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	services := catalog{}
 	if err := optional(s.call(ctx, "get_services", nil, &services)); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var current []struct {
 		ID         string `json:"entity_id"`
@@ -178,7 +179,7 @@ func (c *Client) Choices(ctx context.Context) ([]Choice, error) {
 		} `json:"attributes"`
 	}
 	if err := s.call(ctx, "get_states", nil, &current); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	actions := map[string]bool{}
 	for domain := range services {
@@ -197,7 +198,7 @@ func (c *Client) Choices(ctx context.Context) ([]Choice, error) {
 		domain, _, _ := strings.Cut(e.ID, ".")
 		out = append(out, Choice{ID: e.ID, Name: short(name), Area: short(l.area), Class: short(e.Attributes.Class), Diagnostic: l.category != "", Hidden: l.hidden, Actions: actions[domain]})
 	}
-	return out, nil
+	return out, s.admin, nil
 }
 
 func short(s string) string {

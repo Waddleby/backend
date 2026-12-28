@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Waddleby client API",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
   },
   "security": [{"owner": [], "contract": []}],
@@ -46,7 +46,7 @@
     "/v1/settings/home": {
       "post": {
         "operationId":"shareHomeDevices","security":[{"settingsSession":[]}],
-        "summary":"List the devices of one Home Assistant account and choose which ones Pip may see or control.",
+        "summary":"List the devices of one Home Assistant account, choose which ones Pip may see or control and turn on optional features.",
         "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/HomeEdit"}}}},
         "responses":{
           "200":{"description":"Current or saved selection","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/HomeDevices"}}}},

@@ -35,6 +35,7 @@ var (
 	ErrUnavailable = errors.New("cannot reach Home Assistant")
 	ErrRequest     = agenttools.ErrHomeRequest
 	ErrDevice      = agenttools.ErrHomeDevice
+	ErrAdmin       = agenttools.ErrHomeAdmin
 	ErrChanged     = errors.New("device changed since the request")
 	ErrRejected    = errors.New("request rejected by Home Assistant")
 )
@@ -45,6 +46,9 @@ type Config struct {
 	// Visible devices can be read. Controls is the subset that may be changed
 	// after approval. Both are exact entity IDs, never patterns.
 	Visible, Controls []string
+	// Access holds the optional features the owner turned on. Anything that is
+	// missing is off.
+	Access map[string]string
 	// Cursor is the time up to which every change was delivered.
 	Cursor time.Time
 	// Save stores a later cursor. Optional.
@@ -85,7 +89,7 @@ func Origin(address string) string {
 func New(cfg Config) (*Client, error) {
 	origin := Origin(cfg.URL)
 	secure := strings.HasPrefix(origin, "https://")
-	if origin == "" || !secure && !cfg.AllowHTTP || cfg.Token == "" || len(cfg.Visible) > DeviceLimit {
+	if origin == "" || !secure && !cfg.AllowHTTP || cfg.Token == "" || len(cfg.Visible) > DeviceLimit || !agenttools.ValidHomeAccess(cfg.Access) {
 		return nil, ErrConfig
 	}
 	c := &Client{origin: origin, cfg: cfg, visible: map[string]bool{}, control: map[string]bool{}, echo: echoes{until: map[string]time.Time{}}}
