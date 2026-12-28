@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -13,11 +14,11 @@ const (
 	private  = "[device not shared]"
 )
 
-const secretWords = `(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|encryption[_-]?key|network[_-]?key|local[_-]?key|credential|authorization|signature|authsig|session[_-]?id|cookie|psk|webhook[_-]?id|user[_-]?code)`
+const secretWords = `(?:password|passwd|passphrase|passcode|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|encryption[_-]?key|network[_-]?key|local[_-]?key|credential|authorization|signature|authsig|session[_-]?id|cookie|psk|webhook[_-]?id|user[_-]?code)`
 
 var (
-	secretKey = regexp.MustCompile(`(?i)` + secretWords + `|^(?:code|pin|key|auth)$`)
-	entityRef = regexp.MustCompile(`[a-z][a-z0-9_]*[.][a-z0-9_]+`)
+	secretKey = regexp.MustCompile(`(?i)` + secretWords + `|^(?:code|pin|key|auth)$|(?:^|[_.-])pass$`)
+	dotted    = regexp.MustCompile(`[a-z0-9_]+(?:[.][a-z0-9_]+)+`)
 	opaque    = regexp.MustCompile(`[A-Za-z0-9_+-]{24,}={0,2}`)
 
 	// The order matters. A later rule must not cut a secret in half.
@@ -29,7 +30,7 @@ var (
 		{regexp.MustCompile(`(://)[^/\s@"']+@`), "${1}" + redacted + "@"},
 		{regexp.MustCompile(`(?i)\b(bearer|basic|digest)\s+[A-Za-z0-9._~+/=-]{6,}`), "${1} " + redacted},
 		{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}[.][A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]*)?`), redacted},
-		{regexp.MustCompile(`(?i)([\w.-]*` + secretWords + `\w*\\?["']?\s*[:=]\s*)(?:\\?"[^"]*"|\\?'[^']*'|[^\s,;&"'\])}]+)`), "${1}" + redacted},
+		{regexp.MustCompile(`(?i)((?:[\w.-]*` + secretWords + `\w*|\b(?:[\w.-]*[_.-])?pass)\\?["']?\s*[:=]\s*)(?:[bru]{0,2}\\?"[^"]*"|[bru]{0,2}\\?'[^']*'|[^\s,;&"'\])}]+)`), "${1}" + redacted},
 		{regexp.MustCompile(`(?i)((?:["'](?:code|pin|key|auth)["']|\bpin)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&"'\])}]+)`), "${1}" + redacted},
 		{regexp.MustCompile(`(?i)([?&][\w-]*(?:key|sig|auth|pass|code|sid)[\w-]*=)[^&\s"']+`), "${1}" + redacted},
 		{regexp.MustCompile(`[\w.+-]+@[\w-]+[.][\w.-]+\w`), redacted},
@@ -68,12 +69,7 @@ func (r scrubber) text(s string, limit int) string {
 	for _, rule := range secretText {
 		s = rule.find.ReplaceAllString(s, rule.with)
 	}
-	s = entityRef.ReplaceAllStringFunc(s, func(id string) string {
-		if r.known[id] && !r.visible[id] {
-			return private
-		}
-		return id
-	})
+	s = dotted.ReplaceAllStringFunc(s, r.mask)
 	s = opaque.ReplaceAllStringFunc(s, func(word string) string {
 		if random(word) {
 			return redacted
@@ -81,6 +77,18 @@ func (r scrubber) text(s string, limit int) string {
 		return word
 	})
 	return clip(s, limit)
+}
+
+// mask replaces the entity in a dotted name. It can stand alone or, in a
+// template, inside one such as states.sensor.desk.state.
+func (r scrubber) mask(name string) string {
+	parts := strings.Split(name, ".")
+	for i := 0; i+1 < len(parts); i++ {
+		if id := parts[i] + "." + parts[i+1]; r.known[id] && !r.visible[id] {
+			parts = slices.Replace(parts, i, i+2, private)
+		}
+	}
+	return strings.Join(parts, ".")
 }
 
 // random tells a key or token from a long snake_case name.

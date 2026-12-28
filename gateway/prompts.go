@@ -114,7 +114,7 @@ func (v *review) line() string {
 func (v *review) subject() connector.ApprovalField {
 	for _, f := range v.Card.Fields {
 		if slices.Contains([]string{"Meeting", "Title", "To", "Channel", "File", "Update", "Repair", "Device", "Area", "Event ID"}, f.Label) {
-			f.Value = strings.Join(strings.Fields(f.Value), " ")
+			f.Value = strings.Join(strings.Fields(cmp.Or(v.Subject, f.Value)), " ")
 			if runes := []rune(f.Value); len(runes) > 120 {
 				f.Value = string(runes[:119]) + "…"
 			}
@@ -143,8 +143,11 @@ func (v *review) outcome(zone *time.Location) string {
 	case "running":
 		return word("Sending…", "Working on it…")
 	case "done":
-		if v.started {
+		switch v.Progress {
+		case "started":
 			return at("Started") + ". It can take a while."
+		case "accepted":
+			return at("Finished") + ", but Home Assistant still reports the old version. It may need a restart."
 		}
 		return at(word("Sent", "Done"))
 	case "declined":

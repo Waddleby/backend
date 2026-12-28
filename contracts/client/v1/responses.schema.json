@@ -75,8 +75,12 @@
         "logs":{"enum":["read"],"description":"Recent warnings and errors. Needs an administrator’s token."},
         "repairs":{"enum":["read","manage"],"description":"Repair issues. Changes can only ignore an issue or show it again."},
         "areas":{"enum":["read","manage"],"description":"All areas, with shared devices and entities. Changes need an administrator’s token."},
-        "updates":{"enum":["read","manage"],"description":"Every update entity, also of devices that are not shared. Full release notes and installing need an administrator’s token."}
+        "updates":{"enum":["read","manage"],"description":"Every update entity, also of devices that are not shared. Some updates install whatever version is newest then. Full release notes and installing need an administrator’s token."}
       }
+    },
+    "HomeUnattended": {
+      "description":"Optional features that scheduled tasks may read without the owner. Each has to be on in access. The account’s automation has to be on too.",
+      "type":"array","maxItems":6,"uniqueItems":true,"items":{"enum":["statistics","traces","logs","repairs","areas","updates"]}
     },
     "CodingProjects": {
       "type":"object","additionalProperties":false,"required":["rev","projects"],
@@ -113,6 +117,7 @@
         "rev":{"type":"string"},
         "devices":{"$ref":"#/$defs/HomeSelection"},
         "access":{"$ref":"#/$defs/HomeAccess"},
+        "unattended":{"$ref":"#/$defs/HomeUnattended"},
         "admin":{"type":"boolean","description":"Sent with choices. Tells whether the token belongs to an administrator."},
         "choices":{"type":"array","items":{
           "type":"object","additionalProperties":false,"required":["id"],

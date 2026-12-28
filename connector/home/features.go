@@ -92,6 +92,9 @@ type Change struct {
 	Fields        []connector.ApprovalField
 	Destructive   bool
 	State         string
+	// Subject names the change in what leaves the approval, such as a receipt
+	// that a model reads. Prepare redacts it.
+	Subject string
 }
 
 func (c *Change) add(label, value string) {
@@ -131,7 +134,22 @@ func (c *Client) Prepare(ctx context.Context, tool, raw string) (Change, error) 
 	}
 	defer s.close()
 	p, err := c.plan(ctx, s, tool, in)
-	return p.Change, err
+	if err != nil {
+		return Change{}, err
+	}
+	size := 0
+	for _, f := range p.Fields {
+		size += len(f.Value)
+	}
+	if size > cardLimit {
+		return Change{}, agenttools.ErrHomeLarge
+	}
+	scrub, _, err := c.scrubber(ctx, s)
+	if err != nil {
+		return Change{}, err
+	}
+	p.Subject = scrub.withUpdates().text(p.Subject, 200)
+	return p.Change, nil
 }
 
 // Apply runs an approved change once. state is what the owner saw. Like
@@ -184,12 +202,38 @@ func write(kind string, fields map[string]any, check func(context.Context, *sess
 	}
 }
 
-// names lists what a change touches, within what an approval can show.
-func names(list []string) string {
-	slices.Sort(list)
-	const shown = 40
-	if more := len(list) - shown; more > 0 {
-		return strings.Join(list[:shown], "\n") + fmt.Sprintf("\nand %d more", more)
-	}
-	return strings.Join(list, "\n")
+// touched is one thing a change affects.
+type touched struct {
+	name   string
+	shared bool
 }
+
+// listed writes out what a change affects. It names everything the owner does
+// not share, first and with the total, because Pip cannot point it out. Only
+// shared entries can be cut short.
+func listed(all []touched) string {
+	var hidden, shared []string
+	for _, x := range all {
+		if x.shared {
+			shared = append(shared, clip(x.name, 120))
+		} else {
+			hidden = append(hidden, clip(x.name, 120)+" (not shared)")
+		}
+	}
+	slices.Sort(hidden)
+	slices.Sort(shared)
+	var lines []string
+	if len(hidden) > 0 {
+		lines = append(lines, fmt.Sprintf("%d of %d not shared with Pip", len(hidden), len(all)))
+	}
+	lines = append(lines, hidden...)
+	const shown = 40
+	if more := len(shared) - shown; more > 0 {
+		shared = append(shared[:shown:shown], fmt.Sprintf("and %d more shared", more))
+	}
+	return strings.Join(append(lines, shared...), "\n")
+}
+
+// cardLimit is what one approval can show. A larger change is refused, since
+// nobody could review it.
+const cardLimit = 32 << 10

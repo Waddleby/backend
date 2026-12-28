@@ -15,7 +15,7 @@ func (c *Client) parse(raw string) (agenttools.HomeAction, map[string]any, error
 }
 
 // Device describes the current state for an approval card.
-type Device struct{ ID, Name, State string }
+type Device struct{ ID, Name, State, Class string }
 
 // Propose checks an action against the live device before the owner sees it.
 func (c *Client) Propose(raw string) (Device, error) {
@@ -32,7 +32,7 @@ func (c *Client) Propose(raw string) (Device, error) {
 	if !c.services.allows(a.Proposal(), data) {
 		return Device{}, ErrRequest
 	}
-	return Device{ID: a.Device, Name: s.label(c.labels[a.Device]), State: s.value}, nil
+	return Device{ID: a.Device, Name: s.label(c.labels[a.Device]), State: s.value, Class: s.class}, nil
 }
 
 func (c *Client) prepare(ctx context.Context, device string) (*session, states, catalog, error) {

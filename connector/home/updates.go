@@ -85,6 +85,15 @@ func (s *session) update(ctx context.Context, id string) (update, error) {
 	return all[i], nil
 }
 
+// withUpdates keeps the IDs of updates. Their feature shares all of them.
+func (r scrubber) withUpdates() scrubber {
+	visible := map[string]bool{}
+	for id := range r.known {
+		visible[id] = r.visible[id] || strings.HasPrefix(id, "update.")
+	}
+	return scrubber{r.known, visible}
+}
+
 func (c *Client) listUpdates(ctx context.Context, s *session, _ arguments, _ *time.Location) (any, error) {
 	all, err := s.updates(ctx)
 	if err != nil {
@@ -94,11 +103,7 @@ func (c *Client) listUpdates(ctx context.Context, s *session, _ arguments, _ *ti
 	if err != nil {
 		return nil, err
 	}
-	// The feature shares every update, so their own IDs are no secret here.
-	scrub.visible = map[string]bool{}
-	for id := range scrub.known {
-		scrub.visible[id] = c.visible[id] || strings.HasPrefix(id, "update.")
-	}
+	scrub = scrub.withUpdates()
 	type item struct {
 		ID        string   `json:"update"`
 		Name      string   `json:"name"`
@@ -110,8 +115,10 @@ func (c *Client) listUpdates(ctx context.Context, s *session, _ arguments, _ *ti
 		Percent   *float64 `json:"percent,omitempty"`
 		Install   bool     `json:"canInstall"`
 		Backup    bool     `json:"offersBackup"`
-		Summary   string   `json:"summary,omitempty"`
-		URL       string   `json:"releaseUrl,omitempty"`
+		// Exact is false if Home Assistant installs whatever is newest then.
+		Exact   bool   `json:"installsExactVersion"`
+		Summary string `json:"summary,omitempty"`
+		URL     string `json:"releaseUrl,omitempty"`
 	}
 	out := struct {
 		Updates []item `json:"updates"`
@@ -124,7 +131,7 @@ func (c *Client) listUpdates(ctx context.Context, s *session, _ arguments, _ *ti
 		a := u.Attributes
 		switch {
 		case u.open() || u.busy():
-			out.Updates = append(out.Updates, item{u.ID, scrub.text(cmp.Or(a.Name, u.ID), 100), scrub.text(a.Title, 100), clip(a.Installed, 64), clip(a.Latest, 64), a.Skipped != "" && a.Skipped == a.Latest, u.busy(), a.Percent, u.can(updateInstall) && !u.busy(), u.can(updateBackup), scrub.text(a.Summary, 600), scrub.text(a.URL, 300)})
+			out.Updates = append(out.Updates, item{u.ID, scrub.text(cmp.Or(a.Name, u.ID), 100), scrub.text(a.Title, 100), clip(a.Installed, 64), clip(a.Latest, 64), a.Skipped != "" && a.Skipped == a.Latest, u.busy(), a.Percent, u.can(updateInstall) && !u.busy(), u.can(updateBackup), u.can(updateVersion), scrub.text(a.Summary, 600), scrub.text(a.URL, 300)})
 		case !available(u.State):
 			out.Unknown++
 		default:
@@ -209,15 +216,20 @@ func (c *Client) planUpdate(ctx context.Context, s *session, in arguments) (plan
 	if !u.open() || u.busy() || !u.can(updateInstall) || in["version"] != a.Latest || !validName(a.Latest) {
 		return plan{}, ErrRequest
 	}
-	p := plan{Title: "Install update", Destructive: true,
-		Effect: "Home Assistant installs this version now. It, the app or the device can restart and be unavailable for a while. Home Assistant cannot undo an update without a backup."}
+	what, version := "Home Assistant installs this version now.", a.Latest
+	if !u.can(updateVersion) {
+		what = "Home Assistant installs whatever version is newest at that moment. That can be a newer one than shown here, because this update does not accept a version."
+		version += " or newer"
+	}
+	p := plan{Title: "Install update", Destructive: true, Subject: u.label(),
+		Effect: what + " It, the app or the device can restart and be unavailable for a while. Home Assistant cannot undo an update without a backup."}
 	p.add("Update", clip(u.label(), 200))
 	if a.Name != u.label() {
 		p.add("Device", clip(a.Name, 200))
 	}
 	p.add("ID", u.ID)
 	p.add("Installed now", cmp.Or(clip(a.Installed, 64), "Unknown"))
-	p.add("New version", a.Latest)
+	p.add("New version", version)
 	switch {
 	case backup:
 		p.add("Backup first", "Yes")
@@ -233,13 +245,9 @@ func (c *Client) planUpdate(ctx context.Context, s *session, in arguments) (plan
 	return p, nil
 }
 
-const (
-	installPoll = time.Second
-	// An installation can take many minutes. Wait only until it is clearly
-	// running, so a short one still gets a final answer.
-	installWait  = 20 * time.Second
-	installStart = 5 * time.Second
-)
+// An installation can take many minutes. Wait only until it is clearly
+// running, so a short one still gets a final answer. Tests wait less.
+var installPoll, installStart, installWait = time.Second, 5 * time.Second, 20 * time.Second
 
 func (c *Client) install(ctx context.Context, s *session, u update, backup bool) connector.Receipt {
 	unknown := connector.Receipt{Outcome: "unknown", Reason: "unconfirmed"}
@@ -257,6 +265,12 @@ func (c *Client) install(ctx context.Context, s *session, u update, backup bool)
 	}
 	ctx, cancel := context.WithTimeout(ctx, installWait)
 	defer cancel()
+	installed := func(now update) bool {
+		if u.can(updateVersion) {
+			return now.Attributes.Installed == u.Attributes.Latest
+		}
+		return now.Attributes.Installed != "" && now.Attributes.Installed != u.Attributes.Installed
+	}
 	// Home Assistant answers only when the installation ends, and it goes on if
 	// this connection does not.
 	answer := make(chan *bool, 1)
@@ -276,31 +290,38 @@ func (c *Client) install(ctx context.Context, s *session, u update, backup bool)
 	started := time.Now()
 	ticker := time.NewTicker(installPoll)
 	defer ticker.Stop()
+	// Home Assistant can finish before the new version shows. Remember that and
+	// keep looking.
+	ended, version := false, u.Attributes.Installed
 	for {
-		ended := false
 		select {
 		case <-ctx.Done():
+			if ended {
+				return connector.Receipt{Outcome: "completed", Reason: "accepted", Observed: "still reports " + clip(cmp.Or(version, "no version"), 64)}
+			}
 			return unknown
 		case ok := <-answer:
 			if ok != nil && !*ok {
 				// It may have failed halfway. Never call that unchanged.
 				return unknown
 			}
-			answer, ended = nil, ok != nil
+			answer, ended = nil, ended || ok != nil
 		case <-ticker.C:
 		}
 		now, err := c.updateState(ctx, u.ID)
 		if err != nil {
 			continue // Home Assistant can restart for its own update
 		}
-		if now.Attributes.Installed == u.Attributes.Latest && !now.busy() {
-			return connector.Receipt{Outcome: "completed", Reason: "verified", Observed: "installed " + u.Attributes.Latest}
+		version = now.Attributes.Installed
+		if installed(now) && !now.busy() {
+			observed := "installed " + clip(version, 64)
+			if version != u.Attributes.Latest {
+				observed += " instead of " + u.Attributes.Latest + ", which was the newest when the owner approved"
+			}
+			return connector.Receipt{Outcome: "completed", Reason: "verified", Observed: observed}
 		}
 		if now.busy() && time.Since(started) > installStart {
 			return connector.Receipt{Outcome: "completed", Reason: "started", Observed: "installing, not finished yet"}
-		}
-		if ended && !now.busy() && time.Since(started) > installStart {
-			return connector.Receipt{Outcome: "completed", Reason: "accepted", Observed: "still reports " + cmp.Or(now.Attributes.Installed, "no version")}
 		}
 	}
 }
@@ -309,6 +330,9 @@ func (c *Client) install(ctx context.Context, s *session, u update, backup bool)
 func (c *Client) updateState(ctx context.Context, id string) (update, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	if c.refused.Load() {
+		return update{}, ErrSignIn
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/api/states/"+id, nil)
 	if err != nil {
 		return update{}, err
@@ -319,6 +343,9 @@ func (c *Client) updateState(ctx context.Context, id string) (update, error) {
 		return update{}, ErrUnavailable
 	}
 	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode == http.StatusUnauthorized {
+		c.refused.Store(true)
+	}
 	var u update
 	if res.StatusCode != http.StatusOK || json.UnmarshalRead(io.LimitReader(res.Body, 1<<20), &u) != nil || u.ID != id {
 		return update{}, ErrUnavailable

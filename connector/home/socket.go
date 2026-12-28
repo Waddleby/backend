@@ -40,6 +40,9 @@ type session struct {
 }
 
 func (c *Client) dial(ctx context.Context) (*session, error) {
+	if c.refused.Load() {
+		return nil, ErrSignIn
+	}
 	conn, _, err := websocket.Dial(ctx, c.endpoint, &websocket.DialOptions{HTTPClient: c.http})
 	if err != nil {
 		return nil, ErrUnavailable
@@ -56,6 +59,7 @@ func (c *Client) dial(ctx context.Context) (*session, error) {
 		return fail(err)
 	}
 	if f.Type != "auth_ok" {
+		c.refused.Store(true)
 		return fail(ErrSignIn)
 	}
 	var user struct {

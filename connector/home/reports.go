@@ -47,6 +47,9 @@ func (c *Client) reports(ctx context.Context, devices []string) map[string]time.
 func (c *Client) reported(ctx context.Context, id string) (time.Time, bool) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	if c.refused.Load() {
+		return time.Time{}, false
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/api/states/"+id, nil)
 	if err != nil {
 		return time.Time{}, false
@@ -57,6 +60,9 @@ func (c *Client) reported(ctx context.Context, id string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode == http.StatusUnauthorized {
+		c.refused.Store(true)
+	}
 	var state struct {
 		ID       string    `json:"entity_id"`
 		Reported time.Time `json:"last_reported"`

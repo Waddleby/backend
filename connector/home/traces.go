@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,15 +42,24 @@ type runSummary struct {
 }
 
 func (r run) summary(id string, scrub scrubber, zone *time.Location) runSummary {
-	out := runSummary{Automation: id, Run: r.Run, Start: r.Timestamp.Start.In(zone), State: r.State, Result: r.Execution, LastStep: r.LastStep, Error: scrub.text(r.Error, 600), NotTriggered: r.Skipped}
-	if text, ok := r.Trigger.(string); ok {
-		out.Trigger = scrub.text(text, 200)
+	out := runSummary{Automation: id, Run: r.Run, Start: r.Timestamp.Start.In(zone), State: r.State, Result: r.Execution, LastStep: r.LastStep, NotTriggered: r.Skipped}
+	if text, ok := r.Trigger.(string); ok && text != "" {
+		out.Trigger = "another trigger"
+		if triggerText.MatchString(text) {
+			out.Trigger = scrub.text(text, 200)
+		}
+	}
+	if r.Error != "" {
+		out.Error = "The run ended with an error. See the step that has one."
 	}
 	if r.Timestamp.Finish != nil {
 		out.Finish = new(r.Timestamp.Finish.In(zone))
 	}
 	return out
 }
+
+// Some integrations put the name of a device into this text. These do not.
+var triggerText = regexp.MustCompile(`^(?:state of |numeric state of |event '|time\b|Home Assistant (?:starting|stopping)$|Tag scanned$)`)
 
 // automations maps the name Home Assistant files a run under to the entity the
 // owner can share. Only shared ones are returned.
@@ -102,11 +112,11 @@ func (c *Client) listTraces(ctx context.Context, s *session, in arguments, zone 
 }
 
 type element struct {
-	Path      string    `json:"path"`
-	Timestamp time.Time `json:"timestamp"`
-	Error     string    `json:"error"`
-	Result    any       `json:"result"`
-	Templates any       `json:"template_errors"`
+	Path      string         `json:"path"`
+	Timestamp time.Time      `json:"timestamp"`
+	Error     string         `json:"error"`
+	Result    map[string]any `json:"result"`
+	Templates any            `json:"template_errors"`
 	Child     *struct {
 		Domain string `json:"domain"`
 		Item   string `json:"item_id"`
@@ -135,7 +145,10 @@ type step struct {
 	Child  any       `json:"startedRun,omitempty"`
 }
 
-const traceSteps = 80
+const (
+	traceSteps = 80
+	traceNote  = "Results show decisions, delays and fixed settings. A state, an expected state or an error message appears only if its step names nothing but shared devices. Values from templates and variables are left out. Names and texts the owner wrote into the automation can remain."
+)
 
 func (c *Client) readTrace(ctx context.Context, s *session, in arguments, zone *time.Location) (any, error) {
 	if !s.admin {
@@ -182,16 +195,23 @@ func (c *Client) readTrace(ctx context.Context, s *session, in arguments, zone *
 		Steps   []step `json:"steps"`
 		Omitted int    `json:"omitted,omitzero"`
 		Note    string `json:"note"`
-	}{runSummary: trace.summary(in["automation"], scrub, zone), Steps: []step{}, Note: "Variables, other devices and likely secrets are left out."}
+	}{runSummary: trace.summary(in["automation"], scrub, zone), Steps: []step{}, Note: traceNote}
 	for _, e := range elements[:min(len(elements), traceSteps)] {
-		v := step{Path: e.Path, At: e.Timestamp.In(zone), Error: scrub.text(e.Error, 600)}
-		if e.Templates != nil {
-			v.Error = strings.TrimSpace(v.Error + " " + compact(scrub.value(e.Templates, 300), 600))
+		v := step{Path: e.Path, At: e.Timestamp.In(zone)}
+		settings := settingsAt(trace.Config, e.Path)
+		open := scrub.concernsShared(settings)
+		if result := e.allowed(settings, open); len(result) > 0 {
+			v.Result = compact(scrub.value(result, 300), 800)
 		}
-		if e.Result != nil {
-			v.Result = compact(scrub.value(e.Result, 300), 800)
+		switch {
+		case e.Error != "" && open:
+			v.Error = scrub.text(e.Error, 600)
+		case e.Error != "":
+			v.Error = "This step failed. The message can describe devices that are not shared. The owner can read it in Home Assistant."
+		case e.Templates != nil:
+			v.Error = "A template in this step failed."
 		}
-		if config := configured(trace.Config, e.Path); config != nil {
+		if config := describe(settings, scrub.namesPrivate(settings)); config != nil {
 			v.Config = scrub.value(config, 200)
 		}
 		if t := e.Variables.Trigger; c.visible[t.Entity] && t.To != nil {
@@ -222,11 +242,12 @@ func compact(v any, limit int) string {
 	return clip(string(data), limit)
 }
 
-// configured finds the setting behind a path such as action/0/choose/1. It
-// returns the few fields that say what the step does.
-func configured(node any, path string) map[string]any {
+// settingsAt finds the settings of the step behind a path such as
+// action/0/choose/1. A path can go on inside a step, as in
+// condition/0/entity_id/0, which still belongs to condition/0.
+func settingsAt(node any, path string) (step map[string]any) {
 	parts := strings.Split(path, "/")
-	plural := map[string]string{"trigger": "triggers", "condition": "conditions", "action": "actions", "sequence": "sequence"}
+	plural := map[string]string{"trigger": "triggers", "condition": "conditions", "action": "actions"}
 	for i, part := range parts {
 		switch x := node.(type) {
 		case map[string]any:
@@ -245,7 +266,7 @@ func configured(node any, path string) map[string]any {
 			}
 			node = x[n]
 		default:
-			return nil
+			return step
 		}
 		// A single step does not need a list around it.
 		if one, ok := node.(map[string]any); ok && i+1 < len(parts) && parts[i+1] == "0" {
@@ -253,13 +274,26 @@ func configured(node any, path string) map[string]any {
 				node = []any{one}
 			}
 		}
+		if found, ok := node.(map[string]any); ok {
+			step = found
+		}
 	}
-	settings, ok := node.(map[string]any)
-	if !ok {
-		return nil
-	}
+	return step
+}
+
+// namesPrivate reports whether a step names a device that is not shared.
+func (r scrubber) namesPrivate(settings map[string]any) bool {
+	return slices.ContainsFunc(dotted.FindAllString(compact(settings, 64<<10), -1), func(name string) bool { return r.mask(name) != name })
+}
+
+// describe picks the few settings that say what a step does. Next to the result
+// of a check, the state it expected would tell the state of a private device.
+func describe(settings map[string]any, private bool) map[string]any {
 	out := map[string]any{}
 	for _, key := range []string{"alias", "enabled", "trigger", "platform", "condition", "action", "service", "entity_id", "target", "from", "to", "for", "state", "above", "below", "at", "after", "before", "event_type", "value_template", "wait_template", "delay", "stop"} {
+		if private && slices.Contains([]string{"from", "to", "state", "above", "below", "value_template", "wait_template"}, key) {
+			continue
+		}
 		// A step can hold other steps under a key that also names its kind.
 		switch v := settings[key].(type) {
 		case nil:
@@ -276,6 +310,152 @@ func configured(node any, path string) map[string]any {
 	}
 	if len(out) == 0 {
 		return nil
+	}
+	return out
+}
+
+// concernsShared reports whether a step names at least one device and only
+// shared ones. A template, an area, a device ID or another script can reach
+// any other.
+func (r scrubber) concernsShared(settings map[string]any) bool {
+	named := false
+	var only func(v any) bool
+	only = func(v any) bool {
+		switch x := v.(type) {
+		case string:
+			if templated(x) {
+				return false
+			}
+			for _, name := range dotted.FindAllString(x, -1) {
+				switch domain, _, _ := strings.Cut(name, "."); domain {
+				case "script", "automation", "scene":
+					return false // it reports errors about whatever it uses itself
+				}
+				named = named || r.known[name]
+				if r.mask(name) != name {
+					return false
+				}
+			}
+		case []any:
+			return !slices.ContainsFunc(x, func(item any) bool { return !only(item) })
+		case map[string]any:
+			for key, item := range x {
+				switch key {
+				case "device_id", "area_id", "floor_id", "label_id", "zone":
+					return false
+				}
+				if !only(item) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return only(settings) && named
+}
+
+func templated(s string) bool {
+	return strings.Contains(s, "{{") || strings.Contains(s, "{%") || strings.Contains(s, "{#")
+}
+
+const fromTemplate = "[from a template]"
+
+// fixed keeps the parts of a value that its setting already says. Anything a
+// template could have filled in can hold the state of any device.
+func fixed(setting, value any) any {
+	switch x := setting.(type) {
+	case string:
+		if templated(x) {
+			return fromTemplate
+		}
+		// Home Assistant turns a single target into a list.
+		if list, ok := value.([]any); ok && len(list) == 1 {
+			value = list[0]
+		}
+	case map[string]any:
+		values, ok := value.(map[string]any)
+		if !ok {
+			return fromTemplate
+		}
+		out := make(map[string]any, len(values))
+		for key, item := range values {
+			out[key] = fixed(x[key], item)
+		}
+		return out
+	case []any:
+		values, ok := value.([]any)
+		if !ok || len(values) != len(x) {
+			return fromTemplate
+		}
+		out := make([]any, len(values))
+		for i, item := range values {
+			out[i] = fixed(x[i], item)
+		}
+		return out
+	}
+	if setting == nil || compact(setting, 1000) != compact(value, 1000) {
+		return fromTemplate
+	}
+	return value
+}
+
+// allowed copies only fields that cannot describe a private device. Home
+// Assistant adds whole states, attributes and rendered templates to the rest.
+func (e element) allowed(settings map[string]any, open bool) map[string]any {
+	out := map[string]any{}
+	for _, key := range []string{"result", "enabled", "error"} {
+		if v, ok := e.Result[key].(bool); ok {
+			out[key] = v
+		}
+	}
+	switch v := e.Result["choice"].(type) {
+	case float64:
+		out["choice"] = v
+	case string:
+		if v == "then" || v == "else" || v == "default" {
+			out["choice"] = v
+		}
+	}
+	if v, ok := e.Result["delay"].(float64); ok {
+		out["delay"] = v
+		if text, isText := settings["delay"].(string); settings["delay"] == nil || isText && templated(text) || strings.Contains(compact(settings["delay"], 1000), "{{") {
+			out["delay"] = fromTemplate
+		}
+	}
+	if v, ok := e.Result["stop"]; ok {
+		out["stop"] = fixed(settings["stop"], v)
+	}
+	if params, ok := e.Result["params"].(map[string]any); ok {
+		out["params"] = parameters(settings, params)
+	}
+	if open {
+		for _, key := range []string{"state", "wanted_state", "wanted_state_above", "wanted_state_below", "message"} {
+			if v, ok := e.Result[key]; ok {
+				out[key] = v
+			}
+		}
+	}
+	return out
+}
+
+func parameters(settings, params map[string]any) map[string]any {
+	first := func(keys ...string) any {
+		for _, key := range keys {
+			if settings[key] != nil {
+				return settings[key]
+			}
+		}
+		return nil
+	}
+	out := map[string]any{}
+	domain, _ := params["domain"].(string)
+	service, _ := params["service"].(string)
+	out["action"] = fixed(first("action", "service"), domain+"."+service)
+	if data, ok := params["service_data"].(map[string]any); ok && len(data) > 0 {
+		out["data"] = fixed(first("data", "service_data", "data_template"), data)
+	}
+	if target, ok := params["target"].(map[string]any); ok && len(target) > 0 {
+		out["target"] = fixed(first("target"), target)
 	}
 	return out
 }

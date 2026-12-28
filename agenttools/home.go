@@ -91,7 +91,7 @@ var HomeTools = []HomeTool{
 	{HomeStatistics, "Find which shared devices have long-term statistics. They reach back years, beyond the recorder's history. search is part of a name or ID.", "search", true, FeatureStatistics},
 	{HomeStatistic, "Read long-term statistics of one shared device. Use read_device_history for exact recent states. from and to are ISO 8601 with offset. period is 5minute, hour, day, week or month and fits the range if left out. A measurement has averages with lows and highs, a meter has the change per period.", "device! from! to! period", true, FeatureStatistics},
 	{HomeTraces, "List recent recorded runs of the automations and scripts the owner shares, newest first. automation is an exact ID such as automation.evening." + homeUntrustedGuide, "automation", true, FeatureTraces},
-	{HomeTrace, "Read the steps of one recorded run to explain why it did or did not do something. Take automation and run from list_automation_runs. Other devices and likely secrets are left out." + homeUntrustedGuide, "automation! run!", true, FeatureTraces},
+	{HomeTrace, "Read the steps of one recorded run to explain why it did or did not do something. Take automation and run from list_automation_runs. States and messages about other devices, template values and likely secrets are left out." + homeUntrustedGuide, "automation! run!", true, FeatureTraces},
 	{HomeLogs, "Read the warnings and errors Home Assistant currently keeps. level is error or warning. search is part of an integration name or message. Other devices and likely secrets are left out." + homeUntrustedGuide, "level search", true, FeatureLogs},
 	{HomeRepairs, "List open and ignored repair issues of Home Assistant. A fixable issue can only be fixed by the owner in Home Assistant under Settings → System → Repairs." + homeUntrustedGuide, "", true, FeatureRepairs},
 	{HomeIgnoreRepair, "Propose to ignore one repair issue, or to show it again with ignored false. Take repair from list_repairs. This does not fix anything.", "repair! ignored!", false, FeatureRepairs},
@@ -103,7 +103,7 @@ var HomeTools = []HomeTool{
 	{HomeAssignArea, "Propose to move one shared device or entity to an area. target is a device ID or an entity ID from list_areas. Leave area empty to remove it from its area.", "target! area!", false, FeatureAreas},
 	{HomeUpdates, "List available updates of Home Assistant, its apps and devices, with the installed and the new version." + homeUntrustedGuide, "", true, FeatureUpdates},
 	{HomeReleaseNotes, "Read what one available update changes. Take update from list_updates." + homeUntrustedGuide, "update!", true, FeatureUpdates},
-	{HomeInstallUpdate, "Propose to install one update. Read its release notes first and name breaking changes. update and version come from list_updates. backup is true or false and defaults to true where the update offers it.", "update! version! backup", false, FeatureUpdates},
+	{HomeInstallUpdate, "Propose to install one update. Read its release notes first and name breaking changes. update and version come from list_updates. backup is true or false and defaults to true where the update offers it. Without installsExactVersion Home Assistant installs whatever is newest at that moment, so say that.", "update! version! backup", false, FeatureUpdates},
 }
 
 // HomeRefusal tells Pip what the owner can do. It never names a device that is
@@ -125,6 +125,8 @@ func HomeFeatureRefusal(err error) map[string]string {
 	switch {
 	case errors.Is(err, ErrHomeAdmin):
 		return map[string]string{"state": "unavailable", "error": "Home Assistant only allows this with the token of an administrator. The connected token belongs to a user without administrator rights. Everything else keeps working. The owner can replace the token in Settings → Connectors → Home Assistant."}
+	case errors.Is(err, ErrHomeLarge):
+		return map[string]string{"state": "denied", "error": "This affects more devices than one approval can show. The owner can do it in Home Assistant. Nothing was requested."}
 	case errors.Is(err, ErrHomeMain):
 		return map[string]string{"state": "denied", "error": "Home Assistant gives this entity the area of its device. Move the device instead. Nothing was requested."}
 	case errors.Is(err, ErrHomeDevice):
@@ -139,6 +141,7 @@ var (
 	ErrHomeDevice  = errors.New("device is not shared")
 	ErrHomeRequest = errors.New("invalid Home Assistant request")
 	ErrHomeUpdate  = errors.New("updates need their own request")
+	ErrHomeLarge   = errors.New("too much for one approval")
 	ErrHomeMain    = errors.New("the area belongs to the device")
 	ErrHomeAdmin   = errors.New("the Home Assistant token is not from an administrator")
 )

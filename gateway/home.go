@@ -34,12 +34,16 @@ var homeTools = func() []toolSpec {
 
 // homePolicy holds only the tools the owner's choice includes. A feature that
 // is off has no tool at all, so nothing can list, inspect or call it.
-func homePolicy(t target, saved policy, access map[string]string) policy {
-	specs := slices.DeleteFunc(slices.Clone(homeTools), func(s toolSpec) bool {
-		tool, _ := agenttools.FindHomeTool(s.name)
-		return !tool.Offered(access)
+func homePolicy(t target, saved policy, s homeSelection) policy {
+	specs := slices.DeleteFunc(slices.Clone(homeTools), func(spec toolSpec) bool {
+		tool, _ := agenttools.FindHomeTool(spec.name)
+		return !tool.Offered(s.Access)
 	})
 	p := fixedPolicy(t, saved, specs)
+	for i, r := range p.Tools {
+		tool, _ := agenttools.FindHomeTool(r.Name)
+		p.Tools[i].attended = tool.Feature != "" && !slices.Contains(s.Unattended, tool.Feature)
+	}
 	if saved.Rev == "" {
 		return p
 	}
@@ -63,11 +67,30 @@ type homeSelection struct {
 	// file, because an older gateway refuses a selection with a field it does
 	// not know and must still work after a rollback.
 	Access map[string]string `json:"-"`
+	// Unattended lists the features that scheduled tasks may read too. The
+	// general consent for scheduled tasks is needed as well and never enough,
+	// because it can be older than a feature.
+	Unattended []string `json:"-"`
 }
+
+// homeAccess counts only together with the selection of the same revision.
+// The selection is written last, so a failure in between turns features off.
 type homeAccess struct {
-	URL    string            `json:"url"`
-	Access map[string]string `json:"access"`
+	Rev        string            `json:"rev"`
+	Access     map[string]string `json:"access"`
+	Unattended []string          `json:"unattended,omitempty"`
 }
+
+// validUnattended accepts only features that are on, each once.
+func validUnattended(access map[string]string, unattended []string) bool {
+	for i, feature := range unattended {
+		if access[feature] == "" || slices.Contains(unattended[:i], feature) {
+			return false
+		}
+	}
+	return true
+}
+
 type homeCursor struct {
 	URL string    `json:"url"`
 	At  time.Time `json:"at"`
@@ -113,8 +136,8 @@ func (c *Service) homeSelection(e settings.Entry) (homeSelection, error) {
 	if err != nil {
 		return homeSelection{}, err
 	}
-	if a.URL == home.Origin(e.URL) && agenttools.ValidHomeAccess(a.Access) {
-		s.Access = a.Access
+	if s.Rev != "" && a.Rev == s.Rev && agenttools.ValidHomeAccess(a.Access) && validUnattended(a.Access, a.Unattended) {
+		s.Access, s.Unattended = a.Access, a.Unattended
 	}
 	return s, nil
 }
@@ -312,12 +335,24 @@ func (c *Service) proposeHome(t target, q turn.ToolQuery) (home.Device, error) {
 
 func homeRefusal(err error) (string, error) { return encode(agenttools.HomeRefusal(err)) }
 
-// homeStarted reports an installation that still runs, so nobody calls it done.
-func homeStarted(t target, result string) bool {
+// finish keeps the result. An installation that still runs, or ended without a
+// new version, must not be called done.
+func (v *review) finish(t target, result string) {
+	v.result = result
 	var out struct {
 		Result string `json:"result"`
 	}
-	return t.Service == home.ID && json.Unmarshal([]byte(result), &out) == nil && out.Result == "started"
+	if t.Service == home.ID && v.Query.Tool == agenttools.HomeInstallUpdate && json.Unmarshal([]byte(result), &out) == nil && (out.Result == "started" || out.Result == "accepted") {
+		v.Progress = out.Result
+	}
+}
+
+// refusedHome shows in settings that the token no longer works. Without shared
+// devices no session would notice. Caller holds c.mu.
+func (c *Service) refusedHome(id string) {
+	if c.homeClient(id) != nil {
+		c.homeStatus[id] = "sign_in"
+	}
 }
 
 // changesHome reports a change that an optional feature offers.
@@ -380,6 +415,9 @@ func (c *Service) executeHome(ctx context.Context, t target, p policy, q turn.To
 		}
 		out, err := client.Read(ctx, q.Tool, q.Arguments, zone)
 		if errors.Is(err, home.ErrSignIn) {
+			c.mu.Lock()
+			c.refusedHome(t.ID)
+			c.mu.Unlock()
 			return "", homeFailure(err)
 		}
 		if err != nil {
@@ -464,6 +502,10 @@ func homeApproval(card *connector.ApprovalCard, d home.Device, values connector.
 	values.Take("device")
 	domain, _, _ := strings.Cut(d.ID, ".")
 	card.Destructive = slices.Contains([]string{"lock", "alarm_control_panel", "valve", "cover", "siren"}, domain)
+	if domain == "button" && d.Class == "update" {
+		card.Destructive = true
+		card.Effect += " This button may start an update of the device. Home Assistant shows neither its version nor a backup here, and the device can be unavailable for a while."
+	}
 }
 
 type homeRequest struct {
@@ -473,12 +515,17 @@ type homeRequest struct {
 	Devices map[string]string `json:"devices,omitempty"`
 	// A client that does not know the features leaves Access out and keeps it.
 	Access map[string]string `json:"access,omitzero"`
+	// Unattended lists the features scheduled tasks may read. Left out, those
+	// that stay on keep their choice.
+	Unattended []string `json:"unattended,omitzero"`
 }
 type homePage struct {
 	Rev     string            `json:"rev"`
 	Devices map[string]string `json:"devices"`
 	Access  map[string]string `json:"access"`
-	Choices []home.Choice     `json:"choices,omitempty"`
+	// Unattended lists the features scheduled tasks may read.
+	Unattended []string      `json:"unattended"`
+	Choices    []home.Choice `json:"choices,omitempty"`
 	// Admin tells whether the token belongs to an administrator.
 	Admin *bool `json:"admin,omitempty"`
 }
@@ -521,7 +568,7 @@ func (c *Service) homeRoute(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		_ = json.MarshalWrite(w, homePage{Rev: s.Rev, Devices: s.shared(), Access: s.features(), Choices: choices, Admin: &admin})
+		_ = json.MarshalWrite(w, homePage{Rev: s.Rev, Devices: s.shared(), Access: s.features(), Unattended: s.Unattended, Choices: choices, Admin: &admin})
 	case "save":
 		saved, err := c.saveHome(r.Context(), in)
 		switch {
@@ -530,7 +577,7 @@ func (c *Service) homeRoute(w http.ResponseWriter, r *http.Request) {
 		case err != nil:
 			w.WriteHeader(422)
 		default:
-			_ = json.MarshalWrite(w, homePage{Rev: saved.Rev, Devices: saved.shared(), Access: saved.features()})
+			_ = json.MarshalWrite(w, homePage{Rev: saved.Rev, Devices: saved.shared(), Access: saved.features(), Unattended: saved.Unattended})
 		}
 	default:
 		w.WriteHeader(400)
@@ -569,6 +616,13 @@ func (c *Service) saveHome(ctx context.Context, in homeRequest) (homeSelection, 
 	if in.Access == nil {
 		next.Access = old.Access
 	}
+	next.Unattended = in.Unattended
+	if in.Unattended == nil {
+		next.Unattended = slices.DeleteFunc(slices.Clone(old.Unattended), func(feature string) bool { return next.Access[feature] == "" })
+	}
+	if !validUnattended(next.Access, next.Unattended) {
+		return homeSelection{}, settings.ErrInvalid
+	}
 	// Stop first. A device the owner removed must not be reported again, and
 	// its stored state and waiting changes go too. The next session starts
 	// only after the new selection is saved.
@@ -579,10 +633,12 @@ func (c *Service) saveHome(ctx context.Context, in homeRequest) (homeSelection, 
 			return homeSelection{}, err
 		}
 	}
-	if err := settings.Save(c.policyDir(), "home-access-"+e.ID, homeAccess{next.URL, next.Access}); err != nil {
+	if err := settings.Save(c.policyDir(), "home-access-"+e.ID, homeAccess{next.Rev, next.Access, next.Unattended}); err != nil {
 		return homeSelection{}, err
 	}
 	if err := settings.Save(c.policyDir(), "home-"+e.ID, next); err != nil {
+		// The earlier choice stays valid. If this fails too, features are off.
+		_ = settings.Save(c.policyDir(), "home-access-"+e.ID, homeAccess{old.Rev, old.Access, old.Unattended})
 		return homeSelection{}, err
 	}
 	c.reviewChanged()

@@ -216,6 +216,7 @@ func (c *Client) planRepair(ctx context.Context, s *session, in arguments) (plan
 	if !ignore {
 		p.Title, p.Effect = "Show repair again", "Home Assistant lists this issue as open again."
 	}
+	p.Subject = found.title
 	p.add("Repair", clip(found.title, 300))
 	p.add("Integration", found.Domain)
 	p.add("ID", clip(found.ID, 300))

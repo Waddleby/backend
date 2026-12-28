@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -62,6 +63,11 @@ type Client struct {
 	echo             echoes
 	visible, control map[string]bool
 	progress         progress
+
+	// refused remembers that Home Assistant rejected the token. Each further
+	// try counts as a failed login there and can get this address banned. The
+	// gateway makes a new client once the owner replaces the token.
+	refused atomic.Bool
 
 	// mu guards the live view of the current session.
 	mu       sync.Mutex
