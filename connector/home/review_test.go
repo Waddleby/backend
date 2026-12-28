@@ -1,14 +1,19 @@
 package home
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/home/hometest"
 )
 
@@ -198,6 +203,12 @@ func TestScrubPasswordForms(t *testing.T) {
 
 func updateHome(t *testing.T, features, installed string) (*flat, *Client) {
 	t.Helper()
+	f, c, _ := updateHouse(t, features, installed)
+	return f, c
+}
+
+func updateHouse(t *testing.T, features, installed string) (*flat, *Client, *hometest.House) {
+	t.Helper()
 	poll, start, wait := installPoll, installStart, installWait
 	installPoll, installStart, installWait = 20*time.Millisecond, 100*time.Millisecond, time.Second
 	t.Cleanup(func() { installPoll, installStart, installWait = poll, start, wait })
@@ -209,7 +220,7 @@ func updateHome(t *testing.T, features, installed string) (*flat, *Client) {
 	f.after["call_service"] = nil
 	c, h := connectFlat(t, f, true, everything)
 	h.Reported = map[string]string{"update.app": state(installed)}
-	return f, c
+	return f, c, h
 }
 
 // Apps and the Supervisor install the newest version, whatever was approved.
@@ -270,5 +281,170 @@ func TestRefusedTokenIsNotTriedAgain(t *testing.T) {
 	}
 	if n := h.Sessions.Load(); n != 1 {
 		t.Fatal("signed in again with a refused token", n)
+	}
+}
+
+// A proxy can refuse a plain request while the socket and its token are fine.
+// That must not end events, history or control, now or after a reconnect.
+func TestPlainRefusalLeavesTheSocketAlone(t *testing.T) {
+	pause := plainPause
+	plainPause = 300 * time.Millisecond
+	t.Cleanup(func() { plainPause = pause })
+	for name, permanent := range map[string]bool{"once": false, "permanent": true} {
+		t.Run(name, func(t *testing.T) {
+			var refusals atomic.Int32
+			drop := make(chan struct{}, 1)
+			h := &hometest.House{T: t, States: map[string]string{"sensor.meter": `{"s":"4","lc":1790000000}`, "light.desk": `{"s":"off","lc":1790000000}`},
+				History:  `{"sensor.meter":[{"s":"4","lu":1790000000}]}`,
+				Reported: map[string]string{"sensor.meter": `{"entity_id":"sensor.meter","last_reported":"2026-12-22T10:00:00+00:00"}`}}
+			h.Plain = func() int {
+				if refusals.Add(1) == 1 || permanent {
+					return 401
+				}
+				return 0
+			}
+			h.Live = func(ctx context.Context, send func(string), _ int) {
+				select {
+				case <-drop:
+					send("broken")
+				default:
+				}
+			}
+			h.Call = func(ctx context.Context, conn *websocket.Conn, id int, _ map[string]any) {
+				_ = conn.Write(ctx, websocket.MessageText, fmt.Appendf(nil, `{"id":%d,"type":"result","success":true,"result":{}}`, id))
+			}
+			c := connect(h, Config{Visible: []string{"sensor.meter", "light.desk"}, Controls: []string{"light.desk"}})
+			snapshots := make(chan struct{}, 100)
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan error, 1)
+			works := func(when string) {
+				t.Helper()
+				if _, err := c.History(t.Context(), "sensor.meter", time.Now().Add(-time.Hour), time.Now()); err != nil {
+					t.Fatal("history ended", when, err)
+				}
+				if r := c.Control(t.Context(), `{"device":"light.desk","action":"turn_off"}`, "off", yes); r.Outcome == "failed" {
+					t.Fatal("control ended", when, r)
+				}
+			}
+			for range 5 {
+				if got := c.reports(t.Context(), []string{"sensor.meter"}); len(got) != 0 {
+					t.Fatal("made up a report", got)
+				}
+			}
+			if n := h.Count("GET state"); n != 1 {
+				t.Fatal("kept asking although refused", n)
+			}
+			works("after a refusal")
+			drop <- struct{}{} // breaks the first live session
+			go func() {
+				done <- c.Run(ctx, func(context.Context, connector.Call) (connector.Result, error) {
+					select {
+					case snapshots <- struct{}{}:
+					default:
+					}
+					return connector.Result{OK: true}, nil
+				})
+			}()
+			before := h.Sessions.Load()
+			for deadline := time.Now().Add(8 * time.Second); h.Sessions.Load() < before+2; time.Sleep(10 * time.Millisecond) {
+				select {
+				case err := <-done:
+					t.Fatal("live changes ended for good", err)
+				default:
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("never reconnected")
+				}
+			}
+			for len(snapshots) > 0 {
+				<-snapshots
+			}
+			select {
+			case <-snapshots:
+			case <-time.After(8 * time.Second):
+				t.Fatal("no live changes after the reconnect")
+			}
+			works("after a reconnect")
+			if got := c.reports(t.Context(), []string{"sensor.meter"}); (len(got) == 0) != permanent {
+				t.Fatal("reports after the pause", got)
+			}
+			cancel()
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// Names such as lock.is_unlocked already say the state that a check found.
+func TestTraceHidesWhatAStepExpected(t *testing.T) {
+	for name, x := range map[string]struct {
+		config, result string
+		hidden, shown  []string
+	}{
+		"named condition":     {`{"condition":"lock.is_unlocked","target":{"entity_id":"camera.bed"}}`, `{"result":true}`, []string{"unlocked", "camera.bed"}, []string{`"result\":true`}},
+		"named trigger":       {`{"trigger":"lock.unlocked","target":{"entity_id":["light.desk","camera.bed"]}}`, `{"result":true}`, []string{"unlocked", "camera.bed"}, []string{"light.desk"}},
+		"area":                {`{"condition":"alarm_control_panel.is_armed_away","target":{"area_id":"bedroom_secret"}}`, `{"result":true,"state":"armed"}`, []string{"armed", "bedroom_secret"}, nil},
+		"shared and area":     {`{"condition":"light.is_on","target":{"entity_id":"light.desk","area_id":"bedroom_secret"}}`, `{"result":true,"state":"on"}`, []string{"is_on", "bedroom_secret", `state\"`}, []string{"light.desk"}},
+		"floor":               {`{"condition":"light.is_on","target":{"floor_id":"upper_secret"}}`, `{"result":true}`, []string{"is_on", "upper_secret"}, nil},
+		"label":               {`{"condition":"light.is_on","target":{"label_id":["kids_secret"]}}`, `{"result":true}`, []string{"is_on", "kids_secret"}, nil},
+		"device":              {`{"condition":"light.is_on","target":{"device_id":"dev_secret"}}`, `{"result":true}`, []string{"is_on", "dev_secret"}, nil},
+		"area of an action":   {`{"action":"light.turn_on","target":{"area_id":"bedroom_secret"}}`, `{"params":{"domain":"light","service":"turn_on","service_data":{},"target":{"area_id":["bedroom_secret"]}}}`, []string{"bedroom_secret"}, []string{"light.turn_on"}},
+		"registry ID":         {`{"condition":"state","entity_id":["light.desk","0123456789abcdef0123456789abcdef"],"state":"SECRET"}`, `{"result":true,"state":"SECRET","wanted_state":"SECRET"}`, []string{"SECRET", "0123456789"}, []string{"light.desk"}},
+		"renamed entity":      {`{"condition":"state","entity_id":["light.desk","lock.old_name"],"state":"SECRET"}`, `{"result":true,"state":"SECRET"}`, []string{"SECRET", "old_name"}, nil},
+		"mentioned only":      {`{"condition":"state","alias":"light.desk","state":"SECRET"}`, `{"result":true,"state":"SECRET"}`, []string{"SECRET"}, nil},
+		"unknown limit":       {`{"condition":"numeric_state","entity_id":"light.desk","above":"0123456789abcdef0123456789abcdef"}`, `{"result":false,"state":4711,"wanted_state_above":4712}`, []string{"4711", "4712"}, nil},
+		"template by area":    {`{"condition":"template","value_template":"{{ area_entities('bedroom_secret') | select('is_state','on') | list }}"}`, `{"result":true}`, []string{"bedroom_secret"}, []string{"template"}},
+		"delay block":         {`{"delay":"{% if is_state('camera.bed','on') %}4711{% else %}5{% endif %}"}`, `{"delay":4711,"done":true}`, []string{"4711"}, []string{"[from a template]"}},
+		"nested delay block":  {`{"delay":{"seconds":"{% if x %}4711{% endif %}"}}`, `{"delay":4711,"done":true}`, []string{"4711"}, []string{"[from a template]"}},
+		"key from a template": {`{"action":"notify.phone","data":{"title":"Fixed","{{ states('camera.bed') }}":1}}`, `{"params":{"domain":"notify","service":"phone","service_data":{"title":"Fixed","SECRET":1},"target":{}}}`, []string{"SECRET"}, []string{"Fixed", "[from a template]"}},
+		"shared":              {`{"condition":"light.is_on","target":{"entity_id":"light.desk"},"options":{"behavior":"any"}}`, `{"result":true,"state":"on"}`, nil, []string{"light.is_on", "light.desk", `state\":\"on`}},
+		"shared, limit":       {`{"condition":"numeric_state","entity_id":"sensor.desk_power","above":1.5,"below":"9"}`, `{"result":true,"state":2.5}`, nil, []string{`"above":1.5`, `state\":2.5`}},
+		"no device":           {`{"condition":"time","after":"08:00:00","before":"09:00:00"}`, `{"result":false}`, nil, []string{"08:00:00", "time"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			const head = `"state":"stopped","script_execution":"finished","timestamp":{"start":"2026-12-01T10:00:00+00:00"},"domain":"automation"`
+			f := newFlat()
+			f.answers["trace/get"] = `{"run_id":"r1","item_id":"a1",` + head + `,"trace":{"action/0":[{"path":"action/0","timestamp":"2026-12-01T10:00:00+00:00","result":` + x.result + `}]},"config":{"actions":[` + x.config + `]}}`
+			c, _ := connectFlat(t, f, true, everything)
+			out, err := c.Read(t.Context(), agenttools.HomeTrace, `{"automation":"automation.evening","run":"r1"}`, time.UTC)
+			if err != nil {
+				t.Fatal(err)
+			}
+			steps := out[strings.Index(out, `"steps"`):strings.Index(out, `"note"`)]
+			for _, leak := range x.hidden {
+				if strings.Contains(steps, leak) {
+					t.Error("leaked", leak, steps)
+				}
+			}
+			for _, want := range x.shown {
+				if !strings.Contains(steps, want) {
+					t.Error("lost", want, steps)
+				}
+			}
+		})
+	}
+}
+
+// Without an answer from the device nobody knows which version it has.
+func TestFinishedInstallWithoutAVersion(t *testing.T) {
+	const args = `{"update":"update.app","version":"1.0.1"}`
+	for name, reported := range map[string]string{"unavailable": `{"entity_id":"update.app","state":"unavailable","attributes":{"friendly_name":"App"}}`, "gone": "", "refused": "401"} {
+		f, c, h := updateHouse(t, "11", "1.0.0")
+		h.Reported["update.app"] = reported
+		if reported == "401" {
+			h.Plain = func() int { return 401 }
+		}
+		change, err := c.Prepare(t.Context(), agenttools.HomeInstallUpdate, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r := c.Apply(t.Context(), agenttools.HomeInstallUpdate, args, change.State, yes); r.Outcome != "completed" || r.Reason != "unreported" || strings.Contains(r.Observed, "1.0.0") {
+			t.Error(name, "claims to know the version", r)
+		}
+		if _, err := c.Read(t.Context(), agenttools.HomeUpdates, `{}`, time.UTC); err != nil {
+			t.Error(name, "ended the connection", err)
+		}
+		_ = f
 	}
 }

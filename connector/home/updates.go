@@ -3,10 +3,7 @@ package home
 import (
 	"cmp"
 	"context"
-	"encoding/json/v2"
 	"fmt"
-	"io"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -292,12 +289,15 @@ func (c *Client) install(ctx context.Context, s *session, u update, backup bool)
 	defer ticker.Stop()
 	// Home Assistant can finish before the new version shows. Remember that and
 	// keep looking.
-	ended, version := false, u.Attributes.Installed
+	ended, version := false, "" // empty while nobody can tell
 	for {
 		select {
 		case <-ctx.Done():
+			if ended && version == "" {
+				return connector.Receipt{Outcome: "completed", Reason: "unreported", Observed: "no version reported"}
+			}
 			if ended {
-				return connector.Receipt{Outcome: "completed", Reason: "accepted", Observed: "still reports " + clip(cmp.Or(version, "no version"), 64)}
+				return connector.Receipt{Outcome: "completed", Reason: "accepted", Observed: "still reports " + clip(version, 64)}
 			}
 			return unknown
 		case ok := <-answer:
@@ -309,8 +309,12 @@ func (c *Client) install(ctx context.Context, s *session, u update, backup bool)
 		case <-ticker.C:
 		}
 		now, err := c.updateState(ctx, u.ID)
-		if err != nil {
-			continue // Home Assistant can restart for its own update
+		if ctx.Err() != nil {
+			continue // the deadline cut this look short, so it says nothing
+		}
+		version = ""
+		if err != nil || !available(now.State) {
+			continue // Home Assistant or the device can restart for the update
 		}
 		version = now.Attributes.Installed
 		if installed(now) && !now.busy() {
@@ -328,26 +332,8 @@ func (c *Client) install(ctx context.Context, s *session, u update, backup bool)
 
 // updateState asks for one entity, since a whole home is large to poll.
 func (c *Client) updateState(ctx context.Context, id string) (update, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if c.refused.Load() {
-		return update{}, ErrSignIn
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/api/states/"+id, nil)
-	if err != nil {
-		return update{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.cfg.Token)
-	res, err := c.http.Do(req)
-	if err != nil {
-		return update{}, ErrUnavailable
-	}
-	defer func() { _ = res.Body.Close() }()
-	if res.StatusCode == http.StatusUnauthorized {
-		c.refused.Store(true)
-	}
 	var u update
-	if res.StatusCode != http.StatusOK || json.UnmarshalRead(io.LimitReader(res.Body, 1<<20), &u) != nil || u.ID != id {
+	if err := c.plainState(ctx, id, &u); err != nil || u.ID != id {
 		return update{}, ErrUnavailable
 	}
 	return u, nil

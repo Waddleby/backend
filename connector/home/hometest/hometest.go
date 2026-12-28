@@ -25,6 +25,8 @@ type House struct {
 	History string
 	// Reported holds the state document of single devices.
 	Reported map[string]string
+	// Plain returns the status of a request outside the socket, or zero.
+	Plain func() int
 	// Call handles an approved action.
 	Call func(ctx context.Context, c *websocket.Conn, id int, msg map[string]any)
 	// Live runs after a subscription.
@@ -58,6 +60,13 @@ func (h *House) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// The feature for updates covers every update.
 		if r.Header.Get("Authorization") != "Bearer "+Token || !slices.Contains(h.Allowed, id) && !strings.HasPrefix(id, "update.") {
 			h.T.Error("asked for a private device", id)
+		}
+		h.record("GET state")
+		if h.Plain != nil {
+			if status := h.Plain(); status != 0 {
+				w.WriteHeader(status)
+				return
+			}
 		}
 		if h.Reported[id] == "" {
 			w.WriteHeader(http.StatusNotFound)

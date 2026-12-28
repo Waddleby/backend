@@ -72,7 +72,7 @@ func TestLiveHomeFeatures(t *testing.T) {
 		}
 	}
 	// The lock is not shared, so neither its state nor a tracker's place shows.
-	for _, leak := range []string{`\"state\":\"locked\"`, "latitude", "47.37", "SECRET"} {
+	for _, leak := range []string{`\"state\":\"locked\"`, "latitude", "47.37", "SECRET", "lock.is_locked", "bedroom"} {
 		if strings.Contains(out, leak) {
 			t.Fatal("leaked", leak)
 		}

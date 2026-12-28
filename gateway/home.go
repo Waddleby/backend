@@ -342,15 +342,16 @@ func (v *review) finish(t target, result string) {
 	var out struct {
 		Result string `json:"result"`
 	}
-	if t.Service == home.ID && v.Query.Tool == agenttools.HomeInstallUpdate && json.Unmarshal([]byte(result), &out) == nil && (out.Result == "started" || out.Result == "accepted") {
+	if t.Service == home.ID && v.Query.Tool == agenttools.HomeInstallUpdate && json.Unmarshal([]byte(result), &out) == nil && slices.Contains([]string{"started", "accepted", "unreported"}, out.Result) {
 		v.Progress = out.Result
 	}
 }
 
 // refusedHome shows in settings that the token no longer works. Without shared
-// devices no session would notice. Caller holds c.mu.
-func (c *Service) refusedHome(id string) {
-	if c.homeClient(id) != nil {
+// devices no session would notice. A late answer to an earlier token says
+// nothing about the current one. Caller holds c.mu.
+func (c *Service) refusedHome(id string, client *home.Client) {
+	if client != nil && c.homeClient(id) == client {
 		c.homeStatus[id] = "sign_in"
 	}
 }
@@ -370,7 +371,13 @@ func (c *Service) prepareHome(ctx context.Context, t target, q turn.ToolQuery) (
 	if client == nil {
 		return home.Change{}, home.ErrUnavailable
 	}
-	return client.Prepare(ctx, q.Tool, q.Arguments)
+	change, err := client.Prepare(ctx, q.Tool, q.Arguments)
+	if errors.Is(err, home.ErrSignIn) {
+		c.mu.Lock()
+		c.refusedHome(t.ID, client)
+		c.mu.Unlock()
+	}
+	return change, err
 }
 
 // presentHome shows a change exactly as the connector prepared it.
@@ -416,7 +423,7 @@ func (c *Service) executeHome(ctx context.Context, t target, p policy, q turn.To
 		out, err := client.Read(ctx, q.Tool, q.Arguments, zone)
 		if errors.Is(err, home.ErrSignIn) {
 			c.mu.Lock()
-			c.refusedHome(t.ID)
+			c.refusedHome(t.ID, client)
 			c.mu.Unlock()
 			return "", homeFailure(err)
 		}

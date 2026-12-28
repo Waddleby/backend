@@ -68,6 +68,8 @@ type Client struct {
 	// try counts as a failed login there and can get this address banned. The
 	// gateway makes a new client once the owner replaces the token.
 	refused atomic.Bool
+	// paused ends a break for requests outside the socket, in Unix nanoseconds.
+	paused atomic.Int64
 
 	// mu guards the live view of the current session.
 	mu       sync.Mutex

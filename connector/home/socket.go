@@ -58,9 +58,12 @@ func (c *Client) dial(ctx context.Context) (*session, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if f.Type != "auth_ok" {
+	if f.Type == "auth_invalid" {
 		c.refused.Store(true)
 		return fail(ErrSignIn)
+	}
+	if f.Type != "auth_ok" {
+		return fail(ErrUnavailable)
 	}
 	var user struct {
 		ID    string `json:"id"`

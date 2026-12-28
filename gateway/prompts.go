@@ -144,6 +144,8 @@ func (v *review) outcome(zone *time.Location) string {
 		return word("Sending…", "Working on it…")
 	case "done":
 		switch v.Progress {
+		case "unreported":
+			return at("Finished") + ", but Home Assistant reports no version yet. Check it there."
 		case "started":
 			return at("Started") + ". It can take a while."
 		case "accepted":

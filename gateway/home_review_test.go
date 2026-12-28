@@ -292,6 +292,9 @@ func TestAcceptedInstallationIsNotDone(t *testing.T) {
 	if got := outcome(agenttools.HomeInstallUpdate, "accepted"); strings.HasPrefix(got, "Done") || !strings.Contains(got, "old version") {
 		t.Error(got)
 	}
+	if got := outcome(agenttools.HomeInstallUpdate, "unreported"); strings.HasPrefix(got, "Done") || strings.Contains(got, "old version") || !strings.Contains(got, "no version") {
+		t.Error(got)
+	}
 	if got := outcome(agenttools.HomeInstallUpdate, "started"); !strings.HasPrefix(got, "Started") {
 		t.Error(got)
 	}
@@ -302,5 +305,44 @@ func TestAcceptedInstallationIsNotDone(t *testing.T) {
 	}
 	if got := outcome(agenttools.HomeControl, "accepted"); !strings.HasPrefix(got, "Done") {
 		t.Error("other actions have no better word", got)
+	}
+}
+
+// The owner can replace the token while a request with the old one still runs.
+func TestLateRefusalLeavesTheNewTokenAlone(t *testing.T) {
+	for tool, args := range map[string]string{agenttools.HomeLogs: `{}`, agenttools.HomeCreateArea: `{"name":"Attic"}`} {
+		var c *Service
+		var id string
+		house := &hometest.House{T: t, Admin: true}
+		house.Answer = func(kind string, msg map[string]any) (string, string) {
+			if kind == "auth" && msg["access_token"] == "revoked" {
+				fresh, err := home.New(home.Config{URL: "https://ha.example.org", Token: hometest.Token, Access: map[string]string{"logs": "read"}})
+				if err != nil {
+					t.Error(err)
+				}
+				c.mu.Lock()
+				old := c.homeLink
+				c.homeLink = &homeLink{id: id, key: old.key, client: fresh, cancel: old.cancel, done: old.done}
+				c.mu.Unlock()
+			}
+			return "", ""
+		}
+		var mux http.Handler
+		c, mux, id = featureHome(t, house)
+		f, err := settings.Read[settings.File](filepath.Join(c.Root, home.ID), "config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(t, mux.(*http.ServeMux), "fixture-session", &change{Service: home.ID, Rev: f.Rev, Entry: settings.Values{"id": id, "name": "Home", "url": f.Entries[0].URL, "allowHTTP": true, "token": "revoked"}}, 204)
+		postHome(t, mux, "/v1/settings/home", homeRequest{Action: "save", ID: id, Devices: map[string]string{}, Access: map[string]string{"logs": "read", "areas": "manage"}}, 200)
+		eventually(t, "a client", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.homeClient(id) != nil })
+		if out, err := c.Invoke(t.Context(), turn.Scope{Topic: reviewTopic}, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: tool, Arguments: args}); err == nil {
+			t.Error(tool, "answered with a refused token", out)
+		}
+		c.mu.Lock()
+		if c.homeStatus[id] != "" {
+			t.Error(tool, "marks the new token as refused")
+		}
+		c.mu.Unlock()
 	}
 }

@@ -147,7 +147,7 @@ type step struct {
 
 const (
 	traceSteps = 80
-	traceNote  = "Results show decisions, delays and fixed settings. A state, an expected state or an error message appears only if its step names nothing but shared devices. Values from templates and variables are left out. Names and texts the owner wrote into the automation can remain."
+	traceNote  = "Results show decisions, delays and fixed settings. A state, an expected state or an error message appears only if its step names nothing but shared devices. Values from templates and variables are left out. Whether a step passed, and names or texts the owner wrote into the automation, can still hint at the state of other devices."
 )
 
 func (c *Client) readTrace(ctx context.Context, s *session, in arguments, zone *time.Location) (any, error) {
@@ -200,7 +200,7 @@ func (c *Client) readTrace(ctx context.Context, s *session, in arguments, zone *
 		v := step{Path: e.Path, At: e.Timestamp.In(zone)}
 		settings := settingsAt(trace.Config, e.Path)
 		open := scrub.concernsShared(settings)
-		if result := e.allowed(settings, open); len(result) > 0 {
+		if result := scrub.allowed(e, settings, open); len(result) > 0 {
 			v.Result = compact(scrub.value(result, 300), 800)
 		}
 		switch {
@@ -211,7 +211,7 @@ func (c *Client) readTrace(ctx context.Context, s *session, in arguments, zone *
 		case e.Templates != nil:
 			v.Error = "A template in this step failed."
 		}
-		if config := describe(settings, scrub.namesPrivate(settings)); config != nil {
+		if config := scrub.describe(settings, open); config != nil {
 			v.Config = scrub.value(config, 200)
 		}
 		if t := e.Variables.Trigger; c.visible[t.Entity] && t.To != nil {
@@ -281,18 +281,22 @@ func settingsAt(node any, path string) (step map[string]any) {
 	return step
 }
 
-// namesPrivate reports whether a step names a device that is not shared.
-func (r scrubber) namesPrivate(settings map[string]any) bool {
-	return slices.ContainsFunc(dotted.FindAllString(compact(settings, 64<<10), -1), func(name string) bool { return r.mask(name) != name })
-}
-
-// describe picks the few settings that say what a step does. Next to the result
-// of a check, the state it expected would tell the state of a private device.
-func describe(settings map[string]any, private bool) map[string]any {
+// describe picks the few settings that say what a step does. Together with the
+// result of a check, what it expected would tell the state of a device. Names
+// such as lock.is_unlocked say that too, so both need an open step.
+func (r scrubber) describe(settings map[string]any, open bool) map[string]any {
 	out := map[string]any{}
 	for _, key := range []string{"alias", "enabled", "trigger", "platform", "condition", "action", "service", "entity_id", "target", "from", "to", "for", "state", "above", "below", "at", "after", "before", "event_type", "value_template", "wait_template", "delay", "stop"} {
-		if private && slices.Contains([]string{"from", "to", "state", "above", "below", "value_template", "wait_template"}, key) {
-			continue
+		if !open {
+			switch key {
+			case "from", "to", "state", "above", "below", "value_template", "wait_template":
+				continue
+			case "trigger", "platform", "condition":
+				if name, ok := settings[key].(string); ok && strings.Contains(name, ".") {
+					out[key] = "[not shown]"
+					continue
+				}
+			}
 		}
 		// A step can hold other steps under a key that also names its kind.
 		switch v := settings[key].(type) {
@@ -311,14 +315,77 @@ func describe(settings map[string]any, private bool) map[string]any {
 	if len(out) == 0 {
 		return nil
 	}
-	return out
+	return r.targets(out).(map[string]any)
 }
 
-// concernsShared reports whether a step names at least one device and only
-// shared ones. A template, an area, a device ID or another script can reach
-// any other.
+// isShared reports whether an entity_id names one shared entity. A registry ID
+// or a name from before a renaming does not say which one it means.
+func (r scrubber) isShared(id string) bool { return r.known[id] && r.visible[id] }
+
+// targets keeps the shared entities of a step and hides whatever else it is
+// aimed at, along with the text of templates.
+func (r scrubber) targets(v any) any {
+	switch x := v.(type) {
+	case string:
+		if templated(x) {
+			return fromTemplate
+		}
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = r.targets(item)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for key, item := range x {
+			switch key {
+			case "area_id", "floor_id", "label_id", "device_id", "zone":
+				out[key] = "[not shown]"
+			case "entity_id":
+				ids := entityIDs(item)
+				for i, id := range ids {
+					if templated(id) || id == fromTemplate {
+						ids[i] = fromTemplate
+					} else if !r.isShared(id) {
+						ids[i] = private
+					}
+				}
+				out[key] = ids
+			default:
+				out[key] = r.targets(item)
+			}
+		}
+		return out
+	}
+	return v
+}
+
+// entityIDs reads one ID, a list, or IDs separated by commas.
+func entityIDs(v any) (ids []string) {
+	switch x := v.(type) {
+	case string:
+		if templated(x) {
+			return []string{x}
+		}
+		for id := range strings.SplitSeq(x, ",") {
+			ids = append(ids, strings.TrimSpace(id))
+		}
+	case []any:
+		for _, item := range x {
+			ids = append(ids, entityIDs(item)...)
+		}
+	default:
+		ids = append(ids, "")
+	}
+	return ids
+}
+
+// concernsShared reports whether a step is aimed at explicit entities and all of
+// them are shared. A template, an area, a floor, a label, a device ID or
+// another script can reach any other.
 func (r scrubber) concernsShared(settings map[string]any) bool {
-	named := false
+	aimed := false
 	var only func(v any) bool
 	only = func(v any) bool {
 		switch x := v.(type) {
@@ -331,7 +398,6 @@ func (r scrubber) concernsShared(settings map[string]any) bool {
 				case "script", "automation", "scene":
 					return false // it reports errors about whatever it uses itself
 				}
-				named = named || r.known[name]
 				if r.mask(name) != name {
 					return false
 				}
@@ -343,19 +409,49 @@ func (r scrubber) concernsShared(settings map[string]any) bool {
 				switch key {
 				case "device_id", "area_id", "floor_id", "label_id", "zone":
 					return false
+				case "entity_id":
+					ids := entityIDs(item)
+					if len(ids) == 0 || slices.ContainsFunc(ids, func(id string) bool { return !r.isShared(id) }) {
+						return false
+					}
+					aimed = true
+				case "above", "below":
+					// Either a number or another entity to compare with.
+					if text, ok := item.(string); ok {
+						if _, err := strconv.ParseFloat(text, 64); err != nil && !r.isShared(text) {
+							return false
+						}
+					}
 				}
-				if !only(item) {
+				if templated(key) || !only(item) {
 					return false
 				}
 			}
 		}
 		return true
 	}
-	return only(settings) && named
+	return only(settings) && aimed
 }
 
 func templated(s string) bool {
 	return strings.Contains(s, "{{") || strings.Contains(s, "{%") || strings.Contains(s, "{#")
+}
+
+// hasTemplate looks at every nested value and key.
+func hasTemplate(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return templated(x)
+	case []any:
+		return slices.ContainsFunc(x, hasTemplate)
+	case map[string]any:
+		for key, item := range x {
+			if templated(key) || hasTemplate(item) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 const fromTemplate = "[from a template]"
@@ -379,6 +475,9 @@ func fixed(setting, value any) any {
 		}
 		out := make(map[string]any, len(values))
 		for key, item := range values {
+			if _, written := x[key]; !written {
+				key = fromTemplate // a template can fill in the name as well
+			}
 			out[key] = fixed(x[key], item)
 		}
 		return out
@@ -401,7 +500,7 @@ func fixed(setting, value any) any {
 
 // allowed copies only fields that cannot describe a private device. Home
 // Assistant adds whole states, attributes and rendered templates to the rest.
-func (e element) allowed(settings map[string]any, open bool) map[string]any {
+func (r scrubber) allowed(e element, settings map[string]any, open bool) map[string]any {
 	out := map[string]any{}
 	for _, key := range []string{"result", "enabled", "error"} {
 		if v, ok := e.Result[key].(bool); ok {
@@ -418,7 +517,7 @@ func (e element) allowed(settings map[string]any, open bool) map[string]any {
 	}
 	if v, ok := e.Result["delay"].(float64); ok {
 		out["delay"] = v
-		if text, isText := settings["delay"].(string); settings["delay"] == nil || isText && templated(text) || strings.Contains(compact(settings["delay"], 1000), "{{") {
+		if settings["delay"] == nil || hasTemplate(settings["delay"]) {
 			out["delay"] = fromTemplate
 		}
 	}
@@ -426,7 +525,7 @@ func (e element) allowed(settings map[string]any, open bool) map[string]any {
 		out["stop"] = fixed(settings["stop"], v)
 	}
 	if params, ok := e.Result["params"].(map[string]any); ok {
-		out["params"] = parameters(settings, params)
+		out["params"] = r.targets(parameters(settings, params))
 	}
 	if open {
 		for _, key := range []string{"state", "wanted_state", "wanted_state_above", "wanted_state_below", "message"} {

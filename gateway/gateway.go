@@ -528,7 +528,6 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return "", errDenied
 		}
 		if errors.Is(err, home.ErrSignIn) {
-			c.refusedHome(t.ID)
 			c.mu.Unlock()
 			return "", homeFailure(err)
 		}
