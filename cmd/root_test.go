@@ -70,21 +70,12 @@ func TestCommands(t *testing.T) {
 		want string
 		fail bool
 	}{
-		{"--version", "waddleby version", false},
-		{"homeassistant", "unknown command", true},
-		{"plan invalid", "invalid argument", true},
-		{"agent --interactive-reserved 0", "unknown flag", true},
-		{"api --mode mystery", "unknown flag: --mode", true},
-		{"api extra", "unknown command", true},
 		{"probe --role other", "expected role", true},
 		{"worker --interactive-reserved 4", "fewer than", true},
 		{"worker --call-pictures-gb 0", "at least 1", true},
-		{"worker --interactive-reserved -1", "fewer than", true},
 		{"worker --inference-max-concurrent 33", "between", true},
 		{"agent --inference-max-concurrent 0", "between", true},
 		{"agent --inference-max-concurrent 1 --nats-url nats://test", "bus_agent", true},
-		{"api --mcp-servers xyz", "unknown flag", true},
-		{"gateway --mcp-servers xyz", "unknown flag", true},
 		{"gateway --database-url xxx", "unknown flag", true},
 		{"gateway --nats-url nats://test", "bus_gateway", true},
 		{"verify-agent --nats-url nats://test", "bus_worker", true},

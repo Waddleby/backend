@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -15,9 +14,6 @@ import (
 )
 
 func TestSentMailDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	exec := func(query string, args ...any) {
 		t.Helper()

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -19,9 +18,6 @@ import (
 
 // Research, private work and tasks send the browsing agent as well.
 func TestBrowserHelpDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	s := NewStore(db, SchedulePolicy{zone: time.UTC, scheduledAI: true, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
@@ -85,7 +81,8 @@ func TestBrowserHelpDatabase(t *testing.T) {
 	}()
 	waitUntil := func(query string) {
 		t.Helper()
-		for range 100 {
+		for {
+			changed := s.Watch()
 			var ok bool
 			if err := db.QueryRow(ctx, query).Scan(&ok); err != nil {
 				t.Fatal(err)
@@ -93,9 +90,12 @@ func TestBrowserHelpDatabase(t *testing.T) {
 			if ok {
 				return
 			}
-			time.Sleep(20 * time.Millisecond)
+			select {
+			case <-changed:
+			case <-ctx.Done():
+				t.Fatal("timed out", query)
+			}
 		}
-		t.Fatal("timed out", query)
 	}
 	waitUntil("SELECT EXISTS(SELECT FROM browser_runs WHERE asker='research' AND state='queued')")
 	run(3, true, "CHF 240.", "A double room costs CHF 240 on 12 June.")

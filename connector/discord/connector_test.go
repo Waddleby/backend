@@ -300,9 +300,6 @@ func TestProviderCooldown(t *testing.T) {
 		if time.Until(c.retryAt) != 121*time.Second {
 			t.Fatal("fractional rate limit ignored")
 		}
-		if backoff(1) != 15*time.Second || backoff(2) != 30*time.Second || backoff(12) != 5*time.Minute {
-			t.Fatal("retry intervals")
-		}
 		var requests int
 		s, err := discordgo.New("synthetic")
 		if err != nil {

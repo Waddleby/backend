@@ -673,7 +673,7 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 }
 
 func checkDurableEvents(t *testing.T, ctx context.Context, s *Store, worker, sidecar *bus.Bus, a connector.Account) {
-	ctx, cancel := context.WithTimeout(ctx, 18*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, hang)
 	defer cancel()
 	a.User = "durable-owner"
 	a.Resources = []connector.Resource{{ID: "r", Version: "v1", State: "working"}}

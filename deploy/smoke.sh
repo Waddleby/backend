@@ -8,7 +8,7 @@ tmp="$(mktemp -d)"
 name="assistantcheck$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
 cluster=source
 compose() {
-    docker compose -p "${name}${cluster}" -f compose.yaml "$@"
+    docker compose -p "${name}${cluster}" -f compose.yaml -f deploy/compose/checks.yaml "$@"
 }
 cleanup() {
     for cluster in source target; do

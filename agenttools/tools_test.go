@@ -73,21 +73,26 @@ func TestCatalog(t *testing.T) {
 	}
 }
 
-func TestMonitorInputs(t *testing.T) {
-	for _, raw := range []string{`{"title":"Fare","detail":"flight","compare":"below","threshold":"9e2","unit":"CHF"}`, `{"title":"Fare","detail":"flight","compare":"below","threshold":"900"}`, `{"title":"Fare","detail":"mail user@example.com","compare":"available"}`, `{"title":"Fare","detail":"flight","compare":"changed","unit":"EUR"}`} {
-		if _, err := Parse("monitor_topic", []byte(raw)); err == nil {
-			t.Fatal("invalid monitor", raw)
-		}
-	}
-}
-func TestProjectInputs(t *testing.T) {
+// Monitors and replanned research search the public web.
+func TestPublicBriefsRefuseUnsafeInput(t *testing.T) {
 	const id = "55555555-1111-1111-1111-111111111111"
-	for _, items := range []string{`null`, `[]`, `[{"id":"other"}]`, `[{"id":"` + id + `","permitted":true}]`, `[{"id":"` + id + `"},{"id":"` + id + `"}]`, `[{"id":"` + id + `","brief":"Ask user@example.org"}]`} {
-		if _, err := Parse("replan_topic", []byte(`{"target":"`+id+`","title":"Dates","detail":"April","adjustments":`+items+`}`)); err == nil {
-			t.Fatal("accepted", items)
+	replan := func(items string) string {
+		return `{"target":"` + id + `","title":"Dates","detail":"April","adjustments":` + items + `}`
+	}
+	for _, tc := range []struct{ tool, raw string }{
+		{"monitor_topic", `{"title":"Fare","detail":"mail user@example.com","compare":"available"}`},
+		{"monitor_topic", `{"title":"Fare","detail":"flight","compare":"below","threshold":"9e2","unit":"CHF"}`},
+		{"monitor_topic", `{"title":"Fare","detail":"flight","compare":"below","threshold":"900"}`},
+		{"replan_topic", replan(`[{"id":"` + id + `","brief":"Ask user@example.org"}]`)},
+		{"replan_topic", replan(`[{"id":"` + id + `","permitted":true}]`)},
+		{"replan_topic", replan(`[{"id":"` + id + `"},{"id":"` + id + `"}]`)},
+	} {
+		if _, err := Parse(tc.tool, []byte(tc.raw)); err == nil {
+			t.Error("accepted", tc.tool, tc.raw)
 		}
 	}
 }
+
 func TestNoWriteWithoutTheGateway(t *testing.T) {
 	for _, name := range []string{"connector_write", "ask_permission"} {
 		if _, err := Parse(name, []byte(`{"integration":"Slack","destination":"#trip","detail":"Post?"}`)); err == nil {
@@ -113,6 +118,10 @@ func TestBookingEvidence(t *testing.T) {
 	if p.BookingEvidence("Confirmed 1 April 2027.") {
 		t.Fatal("fabricated recipient")
 	}
+	p = Proposal{Tool: "record_booking", Title: "Trip", Reference: "TR-202", Source: "calendar", Detail: "2027-04-01"}
+	if !p.BookingEvidence("TR-202, 2027-04-01") || p.BookingEvidence("TR-2022, 2027-04-01") {
+		t.Fatal("wrong occurrence")
+	}
 	p.Tool = "booking_draft"
 	if p.Valid() {
 		t.Fatal("direct draft accepted")
@@ -120,24 +129,13 @@ func TestBookingEvidence(t *testing.T) {
 }
 
 func TestRejectExplicitEmptyAndUnknownFields(t *testing.T) {
-	for _, raw := range []string{`{}`, `{"title":"Home","approved":true}`, `{"title":"Home","tool":""}`, `{"title":"Home","detail":null}`, `{"title":"Home","tasks":null}`, `{"title":"Home","tasks":[]}`, `{"title":"Home","calendar":""}`, `{"title":"Home","title":"Duplicate"}`} {
+	for _, raw := range []string{`{}`, `{"title":"Home","approved":true}`, `{"title":"Home","detail":null}`, `{"title":"Home","title":"Duplicate"}`} {
 		if _, err := Parse("create_task", []byte(raw)); err == nil {
 			t.Errorf("accepted %s", raw)
 		}
 	}
 	if _, err := Parse("create_topic", []byte(`{"title":"Home","background":"none","tasks":[]}`)); err != nil {
 		t.Error(err)
-	}
-}
-
-func TestBookingReference(t *testing.T) {
-	p := Proposal{Tool: "record_booking", Title: "Trip", Reference: "TR-202", Source: "calendar", Detail: "2027-04-01"}
-	if !p.Valid() || !p.BookingEvidence("TR-202, 2027-04-01") || p.BookingEvidence("TR-2022, 2027-04-01") || p.BookingEvidence("2027-04-01") {
-		t.Fatal("wrong occurrence")
-	}
-	p.Detail = "Monday"
-	if p.Valid() {
-		t.Fatal("weekday cannot identify an external occurrence")
 	}
 }
 

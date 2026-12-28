@@ -19,4 +19,7 @@ func TestRoundTrace(t *testing.T) {
 	if roundEstimate("unknown", "default", 1, 0, 1) != "Unavailable" || roundEstimate("gpt-6.3-astra", "default", 300000, 0, 1) != "≈ US$4.800060" {
 		t.Fatal("rate guard")
 	}
+	if roundEstimate("gpt-6.3-astra", "mixed", 1000, 500, 100) != "Unavailable" {
+		t.Fatal("priced a mixed tier")
+	}
 }

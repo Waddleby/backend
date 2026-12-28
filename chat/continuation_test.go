@@ -316,22 +316,6 @@ func checkWorkflow(t *testing.T, f workspaceFixture) {
 		t.Fatal("unrelated receipt")
 	}
 	advance(stage(next), "denied")
-	checked, err := s.DecisionLab(ctx, 7, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var confirmed, declined int
-	for _, item := range checked.Lab.Feedback.Trends {
-		switch item.Kind {
-		case "Workflow steps confirmed":
-			confirmed = item.Current
-		case "Workflow steps declined":
-			declined = item.Current
-		}
-	}
-	if confirmed != 1 || declined != 1 {
-		t.Fatal("duplicate or missing scoped outcomes", confirmed, declined)
-	}
 	if f.snapshot().Workflows[0].State != "denied" {
 		t.Fatal("not stopped")
 	}

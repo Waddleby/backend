@@ -8,7 +8,6 @@ import (
 	"image"
 	"image/jpeg"
 	"io"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -81,9 +80,6 @@ func TestPlainDetail(t *testing.T) {
 }
 
 func TestBrowserDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	s := NewStore(db, SchedulePolicy{zone: time.UTC, scheduledAI: true, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
@@ -116,13 +112,15 @@ func TestBrowserDatabase(t *testing.T) {
 		}
 		return turn.Answer{Final: turn.BrowserResult{Outcome: outcome, Text: text, Choices: choices}.Encode()}
 	}
+	var running context.Context
 	run := func(work func(turn.Request, <-chan turn.Update) (turn.Answer, error)) {
 		t.Helper()
 		r, err := s.claimBrowser(ctx, 1)
 		if err != nil || r == nil {
 			t.Fatal("no browser job was claimed", err)
 		}
-		s.browse(ctx, b, r, func(_ context.Context, q turn.Request, updates <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		s.browse(ctx, b, r, func(live context.Context, q turn.Request, updates <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			running = live
 			if !q.Browse || q.Tools || q.MCP || q.Memory != nil || q.Role != turn.Jay || len(q.History) != 1 || q.Interactive {
 				t.Error("the browsing agent got more than its task", q)
 			}
@@ -191,13 +189,16 @@ func TestBrowserDatabase(t *testing.T) {
 	answers := make(chan string, 4)
 	readers.Go(func() {
 		for {
-			select {
-			case <-stop:
-				return
-			case <-time.After(50 * time.Millisecond):
-			}
+			changed := s.Watch()
 			side, err := s.nextSide(ctx)
 			if err != nil || side == nil {
+				select {
+				case <-stop:
+					return
+				case <-ctx.Done():
+					return
+				case <-changed:
+				}
 				continue
 			}
 			s.Process(ctx, side, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
@@ -381,14 +382,11 @@ func TestBrowserDatabase(t *testing.T) {
 	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
 		f.do(WorkChange{Action: "stop_browser", Target: id, Rev: item().Actions.Stop.Rev + 5}, ErrWorkChanged)
 		f.do(WorkChange{Action: "stop_browser", Target: id, Rev: item().Actions.Stop.Rev}, nil)
-		for range 100 {
-			if v := act(q, turn.BrowserAction{Action: "read"}); v.Stop {
-				return turn.Answer{}, context.Canceled
-			}
-			time.Sleep(50 * time.Millisecond)
+		<-running.Done()
+		if v := act(q, turn.BrowserAction{Action: "read"}); !v.Stop || ctx.Err() != nil {
+			t.Error("went on after Stop")
 		}
-		t.Error("went on after Stop")
-		return result("done", "Late."), nil
+		return turn.Answer{}, context.Canceled
 	})
 	if state := text("SELECT state FROM browser_runs"); state != "stopped" {
 		t.Fatal("stop", state)

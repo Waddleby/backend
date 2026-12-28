@@ -412,7 +412,7 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	j.metrics = a.Metrics
 	j.proposals = a.Proposals
 	j.accepted = append(j.accepted, a.Accepted...)
-	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+	save, stop := saveContext(ctx, 8*time.Second)
 	defer stop()
 	var err error
 	// Give a delayed turn one last chance. Only another explicit refusal

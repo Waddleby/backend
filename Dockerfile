@@ -25,8 +25,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM build AS testbuild
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go test -c -o /bin/database-test ./chat && \
-    CGO_ENABLED=0 go test -c -o /bin/bus-test ./bus
+    CGO_ENABLED=0 go test -c -trimpath -o /bin/database-test ./chat && \
+    CGO_ENABLED=0 go test -c -trimpath -o /bin/bus-test ./bus
 
 # The main image workflow replaces this stage with files it built using a warm
 # compiler cache. Releases and local builds compile everything here.
@@ -39,7 +39,7 @@ COPY --link --from=files /data/ /
 COPY --from=testbuild /bin/database-test /bin/
 COPY --from=testbuild /bin/bus-test /bin/
 USER 10001:10001
-ENTRYPOINT ["/bin/database-test", "-test.run", "^TestDatabase$", "-test.v"]
+ENTRYPOINT ["/bin/database-test"]
 
 FROM scratch AS chat
 ARG TARGETOS TARGETARCH

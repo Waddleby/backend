@@ -1,7 +1,10 @@
 package week
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"os"
 	"testing"
 )
 
@@ -27,5 +30,13 @@ func TestReplay(t *testing.T) {
 	}
 	if rows[4].Coverage != "partial" || rows[5].Reason != "coverage_restored" || rows[5].Outcome != "record" || rows[13].NextCheck != "" {
 		t.Fatal("invalid recovery or end state")
+	}
+	// Clients ship the same trace.
+	var got bytes.Buffer
+	enc := json.NewEncoder(&got)
+	enc.SetIndent("", "  ")
+	want, err := os.ReadFile("../contracts/supplier-week.json")
+	if err != nil || enc.Encode(rows) != nil || !bytes.Equal(got.Bytes(), want) {
+		t.Fatal("contracts/supplier-week.json no longer matches", err)
 	}
 }

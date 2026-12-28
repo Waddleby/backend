@@ -2,7 +2,6 @@ package chat
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -21,9 +20,6 @@ func codingFixture(id, title, state string) agenttools.CodingThread {
 // T3 Code decides what is open. Pip repeats it once, keeps it in Main Chat and
 // never answers.
 func TestCodingDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false,initiative='Balanced'"); err != nil {
 		t.Fatal(err)

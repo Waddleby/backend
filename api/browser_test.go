@@ -1,10 +1,10 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -91,13 +91,11 @@ func TestBrowserSocket(t *testing.T) {
 	if err := echo(device, ""); err != nil {
 		t.Fatal(err)
 	}
-	var ended atomic.Bool
-	go func() { _, _, _ = device.Read(t.Context()); ended.Store(true) }()
 	close(revoked)
-	for deadline := time.Now().Add(5 * time.Second); !ended.Load(); time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("a removed device keeps watching")
-		}
+	bound, stop := context.WithTimeout(t.Context(), time.Minute)
+	defer stop()
+	if _, _, err := device.Read(bound); err == nil || bound.Err() != nil {
+		t.Fatal("a removed device keeps watching", err)
 	}
 	service.Close()
 	page2, _ := dial("")

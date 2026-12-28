@@ -184,7 +184,7 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 	}
 	b.Metrics.Count("admission", "accepted")
 	slog.Debug("turn started", "attempt", r.ID, "lane", lane)
-	tick := time.NewTicker(2 * time.Second)
+	tick := time.NewTicker(min(2*time.Second, aliveEvery))
 	defer tick.Stop()
 	var firstPreview *int64
 	var lookupFailed bool

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -58,9 +57,6 @@ func TestPollShapes(t *testing.T) {
 }
 
 func TestPollDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	if _, err := db.Exec(ctx, "update chat_automation set paused=false"); err != nil {
 		t.Fatal(err)

@@ -1,0 +1,4 @@
+# Test projects only. Notice a started database within a second.
+services:
+  postgres:
+    healthcheck: {interval: 1s, retries: 90}

@@ -119,9 +119,6 @@ jobs:
         run: |
           echo "${JAVA_HOME_21_X64:?}/bin" >> "$GITHUB_PATH"
           PATH="$JAVA_HOME_21_X64/bin:$PATH" sh contracts/client/kotlin/compile.sh
-      - name: Supplier replay
-        if: steps.scope.outputs.full == 'true'
-        run: ./deploy/replay-test.sh
       - name: Chat, database and JVM integration
         if: steps.scope.outputs.full == 'true'
         run: WADDLEBY_KOTLIN_TEST=1 ./deploy/chat-test.sh

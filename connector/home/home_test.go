@@ -140,19 +140,29 @@ func TestRefusedTokenStops(t *testing.T) {
 func TestHistoryFillsAGap(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	at := func(minutes int) string { return seconds(now.Add(-time.Duration(minutes) * time.Minute)) }
-	run := func(history string) (edges []connector.WatchEdge, gaps []string, covered []time.Time, events map[string]connector.Observation) {
+	every := snapshotEvery
+	snapshotEvery = 20 * time.Millisecond
+	t.Cleanup(func() { snapshotEvery = every })
+	// Stop once the worker has what this case checks and has heard nothing
+	// new in a few later snapshots.
+	run := func(history string, enough func(edges, events int) bool) (edges []connector.WatchEdge, gaps []string, covered []time.Time, events map[string]connector.Observation) {
 		events = map[string]connector.Observation{}
 		h := &hometest.House{T: t, History: history, States: map[string]string{
 			"binary_sensor.leak": `{"s":"off","a":{"device_class":"moisture"},"lc":` + at(20) + `}`,
 			"binary_sensor.door": `{"s":"on","a":{"device_class":"door"},"lc":` + at(5) + `}`,
 		}}
 		c := connect(h, Config{Visible: []string{"binary_sensor.leak", "binary_sensor.door"}, Cursor: now.Add(-time.Hour)})
-		ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		var mu sync.Mutex
 		if err := c.Run(ctx, func(_ context.Context, call connector.Call) (connector.Result, error) {
 			mu.Lock()
 			defer mu.Unlock()
+			defer func() {
+				if len(gaps) > 5 && enough(len(edges), len(events)) {
+					cancel()
+				}
+			}()
 			if call.Event != nil {
 				for _, o := range call.Event.Items {
 					events[o.Resource] = o
@@ -172,7 +182,7 @@ func TestHistoryFillsAGap(t *testing.T) {
 		return edges, gaps, covered, events
 	}
 	leak := `"binary_sensor.leak":[{"s":"off","lu":` + at(60) + `},{"s":"on","lu":` + at(30) + `},{"s":"off","lu":` + at(20) + `}]`
-	edges, gaps, covered, events := run(`{` + leak + `,"binary_sensor.door":[{"s":"off","lu":` + at(60) + `}]}`)
+	edges, gaps, covered, events := run(`{`+leak+`,"binary_sensor.door":[{"s":"off","lu":`+at(60)+`}]}`, func(edges, events int) bool { return edges >= 3 && events > 0 })
 	if o := events["binary_sensor.leak"]; !o.Critical || !o.At.Equal(now.Add(-30*time.Minute)) {
 		t.Fatal("lost the leak", events)
 	}
@@ -187,7 +197,7 @@ func TestHistoryFillsAGap(t *testing.T) {
 		t.Fatal("watches cannot continue", covered)
 	}
 	// Without a record for one device, watches must not assume continuity.
-	if _, gaps, covered, _ = run(`{` + leak + `}`); gaps[0] != "reconnect" || !covered[0].IsZero() {
+	if _, gaps, covered, _ = run(`{`+leak+`}`, func(int, int) bool { return true }); gaps[0] != "reconnect" || !covered[0].IsZero() {
 		t.Fatal("hid a gap", gaps)
 	}
 }

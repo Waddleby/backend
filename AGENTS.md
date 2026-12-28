@@ -14,7 +14,7 @@ Use the Go version in `go.mod`. Prefer a direct function in the domain package, 
 
 ## Verification
 
-- Identify the failure a check should catch. Prove the change locally. Retain a regression check when the failure is plausible and user-visible or protects consent, storage, recovery, privacy, cost or a provider contract. Add one case to an existing table or scenario first.
+- Identify the failure a check should catch. Prove the change locally. Proof is not a permanent test. Commit a test only if it catches a realistic regression that types, lint and existing tests miss, and we would drop work to fix that regression or it guards consent, privacy, storage, recovery, money or a wire contract. Zero new tests is a normal result. Extend an existing case first. Never use a real sleep.
 - Judge model choices with [synthetic evals](evals/README.md). Pair cases that look similar but require different outcomes. Check the tool, destination, cited fact and forbidden effect. Use an offline run for the mechanics. A quality claim needs actual model output.
 - Exercise deterministic behavior at the cheapest layer that can disprove it. A real database is useful for transaction races. An in-memory frame is enough for a malformed protocol response. Test the public result and persisted effects. Avoid copying implementation branches, prompt wording, generated schemas, type guarantees or lists of flags into tests.
 - Synchronize on an observable event. Use `testing/synctest` for isolated Go timers. Reserve wall timeouts for bounding a hang. Compare repeated `-benchmem` samples for performance claims. Never chase a target deletion count or coverage percentage.

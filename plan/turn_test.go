@@ -354,26 +354,6 @@ func TestFailedStreamMetrics(t *testing.T) {
 	}
 }
 
-func TestMixedTierUsage(t *testing.T) {
-	updates := make(chan turn.Update, 1)
-	calls := 0
-	send := func(context.Context, obj, func(string) error) (response, error) {
-		calls++
-		res := answer("draft")
-		if calls == 1 {
-			updates <- turn.Update{Seq: 1, Body: "change"}
-			res.Tier = "priority"
-			return res, nil
-		}
-		res.Tier = "default"
-		return res.measurements(), errors.New("incomplete")
-	}
-	a, err := run(t.Context(), example(), updates, nil, inference.Options{}, send, true, "scope")
-	if err == nil || a.Final != "" || a.Metrics.Tokens != 100 || a.Metrics.Tier != "mixed" {
-		t.Fatalf("error=%v tier=%q total=%d", err, a.Metrics.Tier, a.Metrics.Tokens)
-	}
-}
-
 // Several requests in one message must all survive, whatever mix of final and
 // ordinary calls the model picks.
 func TestSeveralRequestsInOneStep(t *testing.T) {
@@ -500,5 +480,25 @@ func TestLookUpRequestIsIsolated(t *testing.T) {
 	a, err := run(t.Context(), inference.LookUpRequest(r, "When does the zoo close?"), nil, nil, inference.Options{}, send, true, "x")
 	if err != nil || a.Final == "" || a.Metrics.Searches != 1 {
 		t.Fatal(a, err)
+	}
+}
+
+func TestMixedTierUsage(t *testing.T) {
+	updates := make(chan turn.Update, 1)
+	calls := 0
+	send := func(context.Context, obj, func(string) error) (response, error) {
+		calls++
+		res := answer("draft")
+		if calls == 1 {
+			updates <- turn.Update{Seq: 1, Body: "change"}
+			res.Tier = "priority"
+			return res, nil
+		}
+		res.Tier = "default"
+		return res.measurements(), errors.New("incomplete")
+	}
+	a, err := run(t.Context(), example(), updates, nil, inference.Options{}, send, true, "scope")
+	if err == nil || a.Final != "" || a.Metrics.Tokens != 100 || a.Metrics.Tier != "mixed" {
+		t.Fatalf("error=%v tier=%q total=%d", err, a.Metrics.Tier, a.Metrics.Tokens)
 	}
 }

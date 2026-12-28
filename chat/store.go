@@ -41,6 +41,14 @@ type Store struct {
 	lanes          chan struct{}
 }
 
+// Tests raise this floor so a starved machine cannot end a healthy save.
+var minSave time.Duration
+
+// A finished result is saved even when its turn was cancelled meanwhile.
+func saveContext(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), max(limit, minSave))
+}
+
 func NewStore(db *pgxpool.Pool, policy SchedulePolicy, notify func()) *Store {
 	policy.saved = new(atomic.Pointer[quietHours])
 	return &Store{db: db, schedule: policy, changes: changes{signal: notify}, pollNow: make(chan struct{}, 1)}

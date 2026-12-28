@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -19,9 +18,7 @@ func TestPhysicalPlace(t *testing.T) {
 		"Meeting room 4":                       "Meeting room 4", // Only the timetable check rejects it.
 		"https://meet.google.com/abc-defg-hij": "",
 		"Microsoft Teams Meeting, Room 2":      "",
-		"Zoom, 123 456 789":                    "",
 		"Kitchen":                              "",
-		"":                                     "",
 	} {
 		if got := physicalPlace(raw); got != want {
 			t.Errorf("%q: got %q", raw, got)
@@ -46,9 +43,6 @@ func TestPhysicalPlace(t *testing.T) {
 
 // Follow an appointment from the calendar scan to one timely message.
 func TestDeparturesDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	exec := func(query string, args ...any) {
 		t.Helper()

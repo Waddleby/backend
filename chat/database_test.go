@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,14 +16,14 @@ import (
 	"waddleby.local/waddleby/content"
 	"waddleby.local/waddleby/telemetry"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Only deploy/chat-test.sh enables this against its disposable database.
-func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler, checkWorker func(*testing.T, *Store, *Store)) {
-	ctx, db := disposableChat(t)
-	policy, _ := NewSchedulePolicy("UTC", "22:00-07:00", true, true)
-	store := Store{db: db, schedule: policy, Metrics: telemetry.New("worker", io.Discard)}
+func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler) {
+	f := disposable(t)
+	ctx, db, store := f.ctx, f.store.db, f.store
 	if err := store.Ready(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler, chec
 		}
 	}
 	const second = "443e2bd1-f485-47e4-9b27-d76e2475ba46"
-	server := httptest.NewServer(handler(&store, strings.Repeat("a", 64)))
+	server := httptest.NewServer(handler(store, strings.Repeat("a", 64)))
 	defer server.Close()
 	peer := openFeed(t, server)
 	initial, err := store.History(ctx, Window{Limit: 1, Cursor: 1 << 62})
@@ -102,32 +103,8 @@ func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler, chec
 			t.Errorf("missing or unfinished clock measurement after successful and rejected writes: %s", stage)
 		}
 	}
-	checkMemory(t, ctx, &store, server, initial.ChatID)
-	checkWorkspace(t, ctx, &store, initial.ChatID)
-	t.Run("acknowledgements", func(t *testing.T) { checkReconciliation(t, testWindow(t), &store) })
-	t.Run("refusal_recovery", func(t *testing.T) { checkRefusalRecovery(t, testWindow(t), &store) })
-	t.Run("retry_policy", func(t *testing.T) { checkRetryPolicy(t, testWindow(t), &store) })
-	t.Run("nats", func(t *testing.T) { checkBus(t, testWindow(t), &store) })
-	t.Run("worker", func(t *testing.T) { checkWorker(t, &store, NewStore(db, policy, nil)) })
-	t.Run("topic turns", func(t *testing.T) {
-		checkTopicTurns(t, testWindow(t), &store, initial.ChatID)
-	})
-	t.Run("connectors", func(t *testing.T) { checkConnectors(t, testWindow(t), &store, initial.ChatID) })
-	t.Run("booking findings", func(t *testing.T) { checkFindings(t, testWindow(t), &store) })
-	t.Run("coverage", func(t *testing.T) { checkCoverage(t, testWindow(t), &store) })
-	t.Run("mixed sources", func(t *testing.T) { checkMixedSources(t, testWindow(t), &store) })
-	t.Run("investigations", func(t *testing.T) { checkInvestigations(t, testWindow(t), &store, initial.ChatID) })
-	t.Run("roles", func(t *testing.T) { checkRoles(t, testWindow(t), &store, initial.ChatID) })
-	t.Run("attachments", func(t *testing.T) { checkFiles(workspaceFixture{t, testWindow(t), &store, initial.ChatID}) })
-	t.Run("connection_status", func(t *testing.T) {
-		checkConnectionStatus(t, workspaceFixture{t, testWindow(t), &store, initial.ChatID})
-	})
-	t.Run("usage", func(t *testing.T) { checkUsage(t, testWindow(t), &store, server) })
-	t.Run("relationships", func(t *testing.T) { checkLinks(workspaceFixture{t, testWindow(t), &store, initial.ChatID}) })
-	t.Run("patterns", func(t *testing.T) { checkPatterns(workspaceFixture{t, testWindow(t), &store, initial.ChatID}) })
-	t.Run("plans", func(t *testing.T) { checkPlans(workspaceFixture{t, testWindow(t), &store, initial.ChatID}) })
-	t.Run("commitments", func(t *testing.T) { checkCommitments(workspaceFixture{t, testWindow(t), &store, initial.ChatID}) })
-
+	checkMemory(t, ctx, store, server, initial.ChatID)
+	checkWorkspace(t, ctx, store, initial.ChatID)
 }
 
 func withoutWorkspace(history []line) []line {
@@ -138,15 +115,23 @@ func (s *Store) claim(ctx context.Context) (*Job, error) {
 	return s.NextJob(ctx, false)
 }
 
-// A slow fixture must not spend another scenario's entire timeout.
+// A wall limit only bounds a hang. A shared runner can be slower than a laptop
+// by an order of magnitude.
+const hang = 3 * time.Minute
+
 func testWindow(t *testing.T) context.Context {
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), hang)
 	t.Cleanup(cancel)
 	return ctx
 }
 
+// deploy/chat-test.sh runs every Test…Database against its own copy of a
+// migrated database and its own content files. No scenario sees another.
 func disposableChat(t *testing.T) (context.Context, *pgxpool.Pool) {
 	t.Helper()
+	if !strings.HasSuffix(t.Name(), "Database") && t.Name() != "TestAgentWeek" {
+		t.Fatal("deploy/chat-test.sh only finds tests that end in Database")
+	}
 	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
 		t.Skip("run deploy/chat-test.sh")
 	}
@@ -155,20 +140,14 @@ func disposableChat(t *testing.T) (context.Context, *pgxpool.Pool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if clone := os.Getenv("WADDLEBY_TEST_CLONE"); clone != "" {
-		if clone != "fixture_"+strings.TrimSuffix(strings.TrimPrefix(t.Name(), "Test"), "Database") {
-			t.Fatal("unexpected test database")
-		}
-		cfg.ConnConfig.Database = clone
-		if err := os.CopyFS(content.Directory, os.DirFS("/seed")); err != nil {
-			t.Fatal(err)
-		}
+	if template := os.Getenv("WADDLEBY_TEST_TEMPLATE"); template != "" {
+		cfg.ConnConfig.Database = cloneDatabase(t, ctx, template)
 	}
-	secret, err := os.ReadFile("/run/secrets/chat_db")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.Password = strings.TrimSpace(string(secret))
+	cfg.ConnConfig.Password = testSecret(t, "chat_db")
+	// The role allows eight seconds for a statement and a turn a few seconds
+	// to save its result. On a starved runner that ends a healthy scenario.
+	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "60s"
+	minSave = time.Minute
 	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -179,39 +158,164 @@ func disposableChat(t *testing.T) (context.Context, *pgxpool.Pool) {
 	if _, err := db.Exec(ctx, "UPDATE attention_settings SET research_team=false"); err != nil {
 		t.Fatal(err)
 	}
-
 	return ctx, db
 }
 
-// Run after the native history checks so new project events cannot
-// displace their role fixtures from the bounded Activity window.
-func TestProjectLifecycle(t *testing.T) {
-	ctx, db := disposableChat(t)
-	var main string
-	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
+func testSecret(t *testing.T, name string) string {
+	t.Helper()
+	secret, err := os.ReadFile("/run/secrets/" + name)
+	if err != nil {
 		t.Fatal(err)
 	}
-	store := Store{db: db}
-	t.Run("project changes", func(t *testing.T) { checkReplanning(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("web monitors", func(t *testing.T) { checkMonitoring(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("living documents", func(t *testing.T) { checkEditions(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("event plans", func(t *testing.T) { checkSignals(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("limits", func(t *testing.T) { checkLimits(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("costs", func(t *testing.T) { checkProjectBudget(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("targeted prices", func(t *testing.T) { checkPriceQuestions(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("propagation", func(t *testing.T) { checkPropagation(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("reviews", func(t *testing.T) { checkReviews(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("consult project", func(t *testing.T) { checkConsultation(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("scoped history", func(t *testing.T) { checkHistoryTools(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("prompts", func(t *testing.T) { checkPrompts(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("day plan", func(t *testing.T) { checkDayPlan(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("personal skills", func(t *testing.T) { checkPersonalSkills(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("reply interactions", func(t *testing.T) { checkReplies(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("named briefs", func(t *testing.T) { checkBriefPlans(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("personal context", func(t *testing.T) { checkPersonalContext(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("attention windows", func(t *testing.T) { checkAttention(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("two sources", func(t *testing.T) { checkSecondWatch(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("assistant identity", func(t *testing.T) { checkIdentity(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("cross topic memory", func(t *testing.T) { checkCrossTopicMemory(workspaceFixture{t, testWindow(t), &store, main}) })
-	t.Run("linked accounts", func(t *testing.T) { checkLinkedAccounts(workspaceFixture{t, testWindow(t), &store, main}) })
+	return strings.TrimSpace(string(secret))
 }
+
+func cloneDatabase(t *testing.T, ctx context.Context, template string) string {
+	t.Helper()
+	cfg, err := pgx.ParseConfig("host=postgres dbname=postgres user=postgres sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Password = testSecret(t, "admin")
+	admin, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admin.Close(ctx) }()
+	name := strings.ToLower(t.Name())
+	db := pgx.Identifier{name}.Sanitize()
+	// A copy has the contents but not the permissions or settings.
+	for _, query := range []string{
+		"CREATE DATABASE " + db + " TEMPLATE " + pgx.Identifier{template}.Sanitize(),
+		"REVOKE ALL ON DATABASE " + db + " FROM PUBLIC",
+		"GRANT CONNECT ON DATABASE " + db + " TO chat_login",
+		"ALTER DATABASE " + db + " SET search_path TO assistant,public",
+	} {
+		if _, err := admin.Exec(ctx, query); err != nil {
+			t.Fatal(query, err)
+		}
+	}
+	files, err := os.ReadDir(content.Directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if err := os.RemoveAll(filepath.Join(content.Directory, f.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.CopyFS(content.Directory, os.DirFS("/seed")); err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+func disposable(t *testing.T) workspaceFixture {
+	t.Helper()
+	ctx, db := disposableChat(t)
+	policy, err := NewSchedulePolicy("UTC", "22:00-07:00", true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := workspaceFixture{t: t, ctx: ctx, store: NewStore(db, policy, nil)}
+	f.store.Metrics = telemetry.New("worker", io.Discard)
+	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&f.chat); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// CheckWorker gives the worker a store of its own, without a link to the writer.
+func CheckWorker(t *testing.T, check func(t *testing.T, s, writer *Store)) {
+	f := disposable(t)
+	check(t, f.store, NewStore(f.store.db, f.store.schedule, nil))
+}
+
+func CheckUsage(t *testing.T, handler func(*Store, string) http.Handler) {
+	f := disposable(t)
+	server := httptest.NewServer(handler(f.store, strings.Repeat("a", 64)))
+	defer server.Close()
+	checkUsage(t, f.ctx, f.store, server)
+}
+
+// Both parts serve the same bus subjects, so they cannot run side by side.
+func TestBusDatabase(t *testing.T) {
+	f := disposable(t)
+	investigationFixture{f}.topic("Night train")
+	t.Run("turns", func(t *testing.T) { checkBus(t, testWindow(t), f.store) })
+	t.Run("connectors", func(t *testing.T) { checkConnectors(t, testWindow(t), f.store, f.chat) })
+}
+
+func TestAcknowledgementsDatabase(t *testing.T) {
+	f := disposable(t)
+	checkReconciliation(t, f.ctx, f.store)
+}
+
+func TestRefusalRecoveryDatabase(t *testing.T) {
+	f := disposable(t)
+	checkRefusalRecovery(t, f.ctx, f.store)
+}
+
+func TestRetryPolicyDatabase(t *testing.T) {
+	f := disposable(t)
+	checkRetryPolicy(t, f.ctx, f.store)
+}
+
+func TestCoverageDatabase(t *testing.T) {
+	f := disposable(t)
+	checkCoverage(t, f.ctx, f.store)
+}
+
+func TestMixedSourcesDatabase(t *testing.T) {
+	f := disposable(t)
+	checkMixedSources(t, f.ctx, f.store)
+}
+
+func TestTopicTurnsDatabase(t *testing.T) {
+	f := disposable(t)
+	checkTopicTurns(t, f.ctx, f.store, f.chat)
+}
+
+func TestBookingFindingsDatabase(t *testing.T) {
+	f := disposable(t)
+	checkFindings(t, f.ctx, f.store)
+}
+
+func TestInvestigationsDatabase(t *testing.T) {
+	f := disposable(t)
+	checkInvestigations(t, f.ctx, f.store, f.chat)
+}
+
+func TestRolesDatabase(t *testing.T) {
+	f := disposable(t)
+	checkRoles(t, f.ctx, f.store, f.chat)
+}
+
+func TestConnectionStatusDatabase(t *testing.T) { checkConnectionStatus(t, disposable(t)) }
+func TestAttachmentsDatabase(t *testing.T)      { checkFiles(disposable(t)) }
+func TestRelationshipsDatabase(t *testing.T)    { checkLinks(disposable(t)) }
+func TestPatternsDatabase(t *testing.T)         { checkPatterns(disposable(t)) }
+func TestPlansDatabase(t *testing.T)            { checkPlans(disposable(t)) }
+func TestCommitmentsDatabase(t *testing.T)      { checkCommitments(disposable(t)) }
+func TestProjectChangesDatabase(t *testing.T)   { checkReplanning(disposable(t)) }
+func TestMonitorsDatabase(t *testing.T)         { checkMonitoring(disposable(t)) }
+func TestDocumentsDatabase(t *testing.T)        { checkEditions(disposable(t)) }
+func TestEventPlansDatabase(t *testing.T)       { checkSignals(disposable(t)) }
+func TestLimitsDatabase(t *testing.T)           { checkLimits(disposable(t)) }
+func TestCostsDatabase(t *testing.T)            { checkProjectBudget(disposable(t)) }
+func TestPropagationDatabase(t *testing.T)      { checkPropagation(disposable(t)) }
+func TestReviewsDatabase(t *testing.T)          { checkReviews(disposable(t)) }
+func TestConsultationDatabase(t *testing.T)     { checkConsultation(disposable(t)) }
+func TestHistoryDatabase(t *testing.T)          { checkHistoryTools(disposable(t)) }
+func TestPromptsDatabase(t *testing.T)          { checkPrompts(disposable(t)) }
+func TestDayPlanDatabase(t *testing.T)          { checkDayPlan(disposable(t)) }
+func TestSkillsDatabase(t *testing.T)           { checkPersonalSkills(disposable(t)) }
+func TestRepliesDatabase(t *testing.T)          { checkReplies(disposable(t)) }
+func TestBriefPlansDatabase(t *testing.T)       { checkBriefPlans(disposable(t)) }
+func TestPersonalContextDatabase(t *testing.T)  { checkPersonalContext(disposable(t)) }
+func TestAttentionDatabase(t *testing.T)        { checkAttention(disposable(t)) }
+func TestIdentityDatabase(t *testing.T)         { checkIdentity(disposable(t)) }
+func TestCrossTopicMemoryDatabase(t *testing.T) { checkCrossTopicMemory(disposable(t)) }
+func TestLinkedAccountsDatabase(t *testing.T)   { checkLinkedAccounts(disposable(t)) }
+func TestPricesDatabase(t *testing.T)           { checkPriceQuestions(disposable(t)) }
+func TestSecondWatchDatabase(t *testing.T)      { checkSecondWatch(disposable(t)) }

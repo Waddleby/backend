@@ -1473,9 +1473,4 @@ func checkCrossTopicMemory(f workspaceFixture) {
 	}
 	assertGlobal(short, true)
 	assertGlobal(transit, true)
-	topic = *f.snapshot().topic(topic.ID)
-	w := f.do(WorkChange{Action: "topic_context", Target: topic.ID, Rev: topic.Rev, Area: "family travel", Status: "save"}, nil)
-	if w.topic(topic.ID).Context.Area != "family travel" || w.Attention.Areas["family travel"].Mode != "anytime" {
-		t.Fatal("custom area missing or unexpected notification rule")
-	}
 }

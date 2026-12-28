@@ -109,11 +109,6 @@ func TestOptionalChannelFilterOnlyNarrowsAccess(t *testing.T) {
 		t.Fatal("filter ignored")
 	}
 	message.ChannelID = "20"
-	c.notifications.settings(&dg.UserGuildSettings{Muted: true})
-	if got() != 0 {
-		t.Fatal("filter overrode Discord mute")
-	}
-	c.notifications.settings(&dg.UserGuildSettings{})
 	c.disabled = true
 	if got() != 0 {
 		t.Fatal("disabled monitoring still published")

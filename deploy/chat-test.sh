@@ -4,9 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 python3 deploy/prepare.py
 export WADDLEBY_PORT=0
-# Cross-repository integration is optional. Backend CI has no Apple checkout.
-client="${WADDLEBY_APP_DIR:-$PWD/../apple}"
-if [ -n "${WADDLEBY_APP_DIR:-}" ] && [ ! -f "$client/Tests/ChatComposeCheck.swift" ]; then
+if [ -n "${WADDLEBY_APP_DIR:-}" ] && [ ! -f "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" ]; then
     echo 'WADDLEBY_APP_DIR must point to the Apple checkout' >&2
     exit 1
 fi
@@ -45,71 +43,90 @@ secrets:
   bus_worker: {file: "${WADDLEBY_TEST_BUS}/bus_worker"}
   bus_agent: {file: "${WADDLEBY_TEST_BUS}/bus_agent"}
 services:
+  postgres:
+    cpus: 0
   check:
-    volumes: [content:/var/lib/waddleby/content, content:/seed:ro]
+    volumes: [/var/lib/waddleby/content, "${WADDLEBY_TEST_BUS}/../seed:/seed:ro"]
     build: {context: ., target: database-test}
     networks: [db]
-    environment: {WADDLEBY_TEST_DATABASE: disposable}
-    secrets: [chat_db, bus_triage, bus_worker, bus_gateway, bus_agent, bus_api, bus_connector_demo, bus_connector_homeassistant]
+    environment: {WADDLEBY_TEST_DATABASE: disposable, WADDLEBY_TEST_TEMPLATE: template}
+    secrets: [admin, chat_db, bus_triage, bus_worker, bus_gateway, bus_agent, bus_api, bus_connector_demo, bus_connector_homeassistant]
+  broker:
+    environment: {WADDLEBY_DATABASE_URL: "host=postgres dbname=replay connect_timeout=5 statement_timeout=30000"}
   nats:
-    image: docker.io/library/nats:alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
     networks: [db]
-    command: ["-c", "/run/secrets/nats_conf"]
-    secrets: [nats_conf]
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
-      interval: 1s
-      retries: 10
 YAML
-compose(){ docker compose -p "$project" -f compose.yaml -f "$tmp/test.yaml" "$@"; }
+compose(){ docker compose -p "$project" -f compose.yaml -f deploy/compose/checks.yaml -f deploy/compose/replay.yaml -f "$tmp/test.yaml" "$@"; }
 cleanup(){
     compose down -v --rmi local --timeout 10
     python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$tmp"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
-compose build chat check migrate
+compose build chat check migrate broker
+compose up -d --wait --wait-timeout 90 postgres nats
+admin(){ compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres; }
+# Nothing here outlives the project, so skip the disk syncs.
+admin <<'SQL'
+ALTER SYSTEM SET fsync = off;
+ALTER SYSTEM SET full_page_writes = off;
+ALTER SYSTEM SET synchronous_commit = off;
+SELECT pg_reload_conf() \g /dev/null
+SQL
+# The scenarios copy a database and files that no service has touched.
+compose run --rm --no-deps -T migrate
+mkdir "$tmp/seed"
+compose run --rm --no-deps -T archive | tar -C "$tmp/seed" -xf -
+chmod -R a+rX "$tmp/seed"
+admin <<'SQL'
+CREATE DATABASE template TEMPLATE assistant;
+CREATE DATABASE replay TEMPLATE template;
+REVOKE ALL ON DATABASE replay FROM PUBLIC;
+GRANT CONNECT ON DATABASE replay TO broker_login;
+ALTER DATABASE replay SET search_path TO assistant,public;
+SQL
+# An API that announces changes would disturb these.
+compose run --rm --no-deps -T --entrypoint /bin/bus-test check -test.v
+
 compose up -d --wait --wait-timeout 90 chat
 python3 deploy/chat-test.py "$(compose port chat 8080)" "$tmp/history"
-compose restart postgres chat
-compose up -d --wait --wait-timeout 90 chat
+compose restart chat
+compose up -d --no-deps --wait --wait-timeout 90 chat
 python3 deploy/chat-test.py "$(compose port chat 8080)" "$tmp/history"
-if [ "$(uname -s)" = Darwin ] && [ -f "$client/Tests/ChatComposeCheck.swift" ]; then
-    xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
-        "$client/Sources/ChatAPI.swift" "$client/Sources/ServerChat.swift" "$client/Tests/ChatComposeCheck.swift" -o "$tmp/native-chat"
-    "$tmp/native-chat" "$(compose port chat 8080)"
-fi
-# The transport test runs without a provider. Mark only its synthetic
-# pending rows unsuccessful so the next suite can exercise a fresh claim.
-compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d assistant -c "UPDATE assistant.chat_entries SET state='failed' WHERE state='queued'"
-# Exercise agent traffic after a broker restart using current permissions.
-compose up -d --wait nats
-compose up -d --wait --force-recreate nats
-compose run --rm --no-deps -T --entrypoint /bin/bus-test check -test.run '^Test(ReconnectWithOpenSocket|GatewayBus|LongRequest|BrowserBus)$' -test.v
-compose run --rm --no-deps -T check
-# Reopen the same API without any live provider. Only memory and workspace mutations run here.
-compose stop chat
-compose restart postgres
-compose up -d --wait --wait-timeout 90 chat
-python3 deploy/chat-test.py "$(compose port chat 8080)" "$tmp/history" memory
-if [ "$(uname -s)" = Darwin ] && [ -f "$client/Tests/ChatComposeCheck.swift" ]; then
-    "$tmp/native-chat" "$(compose port chat 8080)" memory
-fi
-# Add the project fixtures after validating the previous 100-event Activity page.
-compose run --rm --no-deps -T --entrypoint /bin/database-test check -test.run '^TestProjectLifecycle$' -test.v
-if [ "$(uname -s)" = Darwin ] && [ -f "$client/Tests/ChatComposeCheck.swift" ]; then
-    "$tmp/native-chat" "$(compose port chat 8080)" projects
-fi
-compose run --rm --no-deps -T --entrypoint /bin/database-test check -test.run '^TestRecordLifecycle$' -test.v
-if [ "$(uname -s)" = Darwin ] && [ -f "$client/Tests/ChatComposeCheck.swift" ]; then
-    "$tmp/native-chat" "$(compose port chat 8080)" records
-fi
-echo 'PASS concurrent sends, retry, paging, restart, durable queue and context isolation'
 if [ "${WADDLEBY_KOTLIN_TEST:-0}" = 1 ]; then
     java -cp 'contracts/client/kotlin/build/*' ClientKt --disposable "http://$(compose port chat 8080)" private/chat_token
 fi
 
-# Only the test project's pairing and synthetic notes are used here.
+# Parallel scenarios need more connections than one service. Migration sets the limit.
+echo 'ALTER ROLE chat_login CONNECTION LIMIT 40;' | admin
+
+# Ask the binary for its scenarios. A new or renamed one cannot be left out.
+mkdir "$tmp/logs"
+compose run --rm --no-deps -T check -test.list 'Database$' | grep '^Test' > "$tmp/scenarios"
+cat > "$tmp/lane" <<LANE
+#!/bin/sh
+log="$tmp/logs/\$1"
+docker compose -p "$project" -f compose.yaml -f deploy/compose/replay.yaml -f "$tmp/test.yaml" run --rm --no-deps -T check \\
+    -test.v -test.run "^(\$(echo "\$*" | tr ' ' '|'))\$" >"\$log" 2>&1 || { cat "\$log"; exit 1; }
+grep -e '^--- ' "\$log"
+LANE
+xargs -n 4 -P "${WADDLEBY_TEST_LANES:-4}" sh "$tmp/lane" < "$tmp/scenarios" &
+lanes=$!
+
+# Two brokers publish the same supplier week. Both must read the reference back.
+broker(){ compose run --rm --no-deps -T broker "$@"; }
+broker replay > "$tmp/first" &
+first=$!
+broker replay > "$tmp/second"
+wait "$first"
+broker activity > "$tmp/after"
+for trace in first second after; do cmp "$tmp/$trace" contracts/supplier-week.json; done
+echo 'PASS concurrent supplier week'
+
+# Set the assistant up behind the running API, then edit its profile as files.
+# The API has no worker here, so retire the messages that wait for one.
+echo "UPDATE assistant.chat_entries SET state='failed' WHERE state='queued'" | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d assistant
+compose run --rm --no-deps -T -v "${project}_content:/var/lib/waddleby/content" -e WADDLEBY_TEST_TEMPLATE= check -test.v -test.run '^TestIdentityDatabase$' >"$tmp/identity" 2>&1 || { cat "$tmp/identity"; exit 1; }
 python3 -B - "$(compose port chat 8080)" <<'PY'
 import sys
 from pathlib import Path
@@ -159,20 +176,37 @@ with TemporaryDirectory() as d:
 print("PASS Markdown checkout, apply, undo and stale notebook refusal")
 PY
 
-# Migrate once for the remaining database-only suites. Clone both halves
-# of the workspace so writes in one scenario cannot mask failures in another.
-compose down -v --timeout 10
-compose up -d --wait --wait-timeout 90 postgres
-compose run --rm -T --no-deps migrate
-for suite in Collection LocalData Poll PolledEvents PolledMeetings MemoryFreshness Earlier ResearchTeam Side Browser BrowserHelp UpdatesToday Timing BusyUpdates ScreeningScores Return Suggestions Dreamer Day DailyBrief BriefWithdrawal BriefSelection DayContext WorkVacation Linked QuietHours Matters Departures SentMail News Managed ExpiredWorkflow OutcomeReview SearchCheck MeetingRecap FollowTask Coding CallContext Presence; do
-    name="fixture_$suite"
-    # CREATE DATABASE copies contents but not database permissions or settings.
-    compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -v db="$name" <<'SQL'
-CREATE DATABASE :"db" TEMPLATE assistant;
-REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
-GRANT CONNECT ON DATABASE :"db" TO chat_login;
-ALTER DATABASE :"db" SET search_path TO assistant,public;
+wait "$lanes"
+passed=$(cat "$tmp"/logs/* | grep -c '^--- PASS: ')
+if [ "$passed" != "$(wc -l < "$tmp/scenarios" | tr -d ' ')" ]; then
+    echo "Only $passed scenarios passed" >&2
+    exit 1
+fi
+echo "PASS $passed database scenarios"
+
+# The Apple client against this API. Not in CI, which has no Apple checkout.
+# Its projects mode is left out. The scenarios that made its data are gone.
+if [ -n "${WADDLEBY_APP_DIR:-}" ]; then
+    app="$WADDLEBY_APP_DIR/Sources"
+    xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
+        "$app/ChatAPI.swift" "$app/ServerChat.swift" "$app/ChatModels.swift" "$app/WidgetClock.swift" "$app/ImageMarker.swift" \
+        "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" -o "$tmp/native-chat"
+    compose stop chat
+    admin <<'SQL'
+DROP DATABASE assistant WITH (FORCE);
+CREATE DATABASE assistant TEMPLATE template;
+REVOKE ALL ON DATABASE assistant FROM PUBLIC;
+GRANT CONNECT ON DATABASE assistant TO chat_login;
+ALTER DATABASE assistant SET search_path TO assistant,public;
 SQL
-    compose run --rm --no-deps -T -v /var/lib/waddleby/content -e WADDLEBY_TEST_CLONE="$name" \
-        --entrypoint /bin/database-test check -test.run "^Test${suite}Database$" -test.v
-done
+    compose up -d --no-deps --wait --wait-timeout 90 chat
+    native(){ "$tmp/native-chat" "$(compose port chat 8080)" "$@"; }
+    fill(){ compose run --rm --no-deps -T -v "${project}_content:/var/lib/waddleby/content" -e WADDLEBY_TEST_TEMPLATE= check -test.v -test.run "^$1\$"; }
+    native
+    echo "UPDATE assistant.chat_entries SET state='failed' WHERE state='queued'" | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d assistant
+    fill TestDatabase
+    fill TestRolesDatabase
+    native memory
+    fill TestRecordsDatabase
+    native records
+fi

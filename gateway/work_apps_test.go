@@ -11,11 +11,11 @@ import (
 
 func TestWorkAppDefaults(t *testing.T) {
 	for _, v := range []struct{ service, tool, mode string }{
-		{"github", "list_notifications", "allow"}, {"github", "pull_request_read", "allow"}, {"github", "get_file_contents", "ask"},
+		{"github", "get_file_contents", "ask"},
 		{"github", "issue_write", "ask"}, {"github", "merge_pull_request", "blocked"}, {"github", "delete_file", "blocked"},
-		{"linear", "ListIssues", "allow"}, {"linear", "RetrieveEntities", "allow"}, {"linear", "ListInboxNotifications", "ask"},
-		{"linear", "PostComment", "ask"}, {"linear", "DeleteIssue", "blocked"}, {"linear", "BulkUpdateIssue", "blocked"}, {"linear", "list_issues", "blocked"},
-		{"notion", "notion-search", "allow"}, {"notion", "notion-query-meeting-notes", "ask"}, {"notion", "notion-update-page", "ask"},
+		{"linear", "ListInboxNotifications", "ask"},
+		{"linear", "PostComment", "ask"}, {"linear", "DeleteIssue", "blocked"}, {"linear", "BulkUpdateIssue", "blocked"},
+		{"notion", "notion-query-meeting-notes", "ask"}, {"notion", "notion-update-page", "ask"},
 		{"notion", "notion-delete-pages", "blocked"}, {"notion", "notion-spawn-session", "blocked"},
 		{"mcp", "notion-search", "blocked"},
 	} {

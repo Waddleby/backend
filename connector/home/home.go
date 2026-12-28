@@ -141,7 +141,7 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 		<-ctx.Done()
 		return nil
 	}
-	delay := time.Second
+	delay := retryAfter
 	for ctx.Err() == nil {
 		start := time.Now()
 		err := c.session(ctx, exchange)
@@ -153,7 +153,7 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 			return err
 		}
 		if time.Since(start) > time.Minute {
-			delay = time.Second
+			delay = retryAfter
 		}
 		slog.Warn("Home Assistant unavailable, reconnecting", "error", err, "delay", delay)
 		select {
@@ -165,11 +165,11 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 	return nil
 }
 
-const (
-	snapshotEvery = 5 * time.Second
-	// Queued events expire on the server after a day. Older history is noise.
-	historyWindow = 24 * time.Hour
-)
+// Tests wait less.
+var retryAfter, snapshotEvery = time.Second, 5 * time.Second
+
+// Queued events expire on the server after a day. Older history is noise.
+const historyWindow = 24 * time.Hour
 
 func (c *Client) session(parent context.Context, exchange connector.Exchange) error {
 	setup, cancel := context.WithTimeout(parent, 20*time.Second)

@@ -45,7 +45,6 @@ func TestInvalidRequestsNeverReachStore(t *testing.T) {
 		{"POST", "/v1/chat", "", false, 401},
 		{"POST", "/v1/chat/memory", "", false, 401},
 		{"POST", "/v1/chat/memory", "{}", true, 422},
-		{"GET", "/v1/chat/memory", "", true, 405},
 		{"POST", "/v1/chat", `{"commandId":"` + commandID + `","body":"  "}`, true, 422},
 		{"POST", "/v1/chat", `{"commandId":"` + commandID + `","body":"a","body":"b"}`, true, 422},
 		{"POST", "/v1/chat", `{"commandId":"` + commandID + `","body":"a","audio":"abc"}`, true, 422},

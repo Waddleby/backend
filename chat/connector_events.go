@@ -290,7 +290,7 @@ func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
 		decisions = classify(j.events, answer.Final)
 	}
 	cleanMetrics(&answer.Metrics)
-	commit, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	commit, stop := saveContext(ctx, 5*time.Second)
 	defer stop()
 	var outcome string
 	err = s.connectorChange(commit, func(tx pgx.Tx) (bool, error) {

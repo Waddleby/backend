@@ -5,19 +5,19 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"waddleby.local/waddleby/turn"
 )
 
 func TestParallelResearch(t *testing.T) {
-	j := Job{parts: []string{"hotels", "trains"}}
+	j := Job{parts: []string{"hotels", "trains"}, limits: ProjectLimits{Search: true}}
+	j.limits.End, j.limits.Required = "2027-04-14", "private note"
 	if j.ReserveSlots(3) != 2 {
 		t.Fatal("reservation")
 	}
 	var count, done atomic.Int32
 	both := make(chan struct{})
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), hang)
 	defer cancel()
 	run := func(ctx context.Context, r turn.Request, u <-chan turn.Update, emit func(string)) (turn.Answer, error) {
 		if r.Tools || r.Interactive || u != nil || emit != nil || len(r.History) != 1 {
@@ -28,6 +28,9 @@ func TestParallelResearch(t *testing.T) {
 		}
 		if strings.Contains(r.History[0].Body, "private") {
 			t.Error("context leak")
+		}
+		if !strings.Contains(r.History[0].Body, "2027-04-14") {
+			t.Error("lost the shared dates")
 		}
 		if count.Add(1) == 2 {
 			close(both)
