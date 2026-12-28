@@ -133,6 +133,9 @@ jobs:
       - name: Chat, database and JVM integration
         if: steps.scope.outputs.full == 'true'
         run: WADDLEBY_PREBUILT=1 WADDLEBY_KOTLIN_TEST=1 ./deploy/chat-test.sh
+      - name: Migration, backup and restore
+        if: steps.scope.outputs.full == 'true'
+        run: WADDLEBY_PREBUILT=1 ./deploy/smoke.sh
 
   # Compiles in Docker like a release or a source install.
   install:
@@ -142,9 +145,6 @@ jobs:
     steps:
       - *checkout
       - *scope
-      - name: Migration, backup and restore
-        if: steps.scope.outputs.full == 'true'
-        run: ./deploy/smoke.sh
       - name: Fresh installation and enrollment
         if: steps.scope.outputs.full == 'true'
         run: python3 deploy/install-test.py

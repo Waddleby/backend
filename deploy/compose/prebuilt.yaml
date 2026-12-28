@@ -9,5 +9,3 @@ services:
   gateway: *prebuilt
   worker: *prebuilt
   agent: *prebuilt
-  broker: *prebuilt
-  check: *prebuilt

@@ -58,7 +58,16 @@ services:
 YAML
 # CI compiles outside Docker, where its compiler cache is.
 prebuilt=
-if [ "${WADDLEBY_PREBUILT:-0}" = 1 ]; then prebuilt='-f deploy/compose/prebuilt.yaml'; fi
+if [ "${WADDLEBY_PREBUILT:-0}" = 1 ]; then
+    cat > "$tmp/prebuilt.yaml" <<'YAML'
+services:
+  broker: &prebuilt
+    build:
+      additional_contexts: {binaries: ./bin/image, testbinaries: ./bin/test}
+  check: *prebuilt
+YAML
+    prebuilt="-f deploy/compose/prebuilt.yaml -f $tmp/prebuilt.yaml"
+fi
 # shellcheck disable=SC2086
 compose(){ docker compose -p "$project" -f compose.yaml -f deploy/compose/checks.yaml -f deploy/compose/replay.yaml -f "$tmp/test.yaml" $prebuilt "$@"; }
 cleanup(){
