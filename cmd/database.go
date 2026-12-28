@@ -214,23 +214,21 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 }
 
 type workerConfig struct {
-	MetricsAddr    string          `mapstructure:"metrics-addr"`
-	Timing         string          `mapstructure:"update-timing"`
-	Connections    map[string]bool `mapstructure:"connections"`
-	Investigations string          `mapstructure:"investigation-mode"`
-	Bookings       string          `mapstructure:"booking-mode"`
-	SelfHosted     bool            `mapstructure:"triage-self-hosted"`
-	Triage         string          `mapstructure:"triage-mode"`
-	Confidence     float64         `mapstructure:"triage-confidence"`
-	Window         time.Duration   `mapstructure:"triage-window"`
-	Tokens         int             `mapstructure:"triage-monthly-tokens"`
-	Database       databaseConfig  `mapstructure:",squash"`
-	BrowserURL     string          `mapstructure:"browser-url"`
-	Total          int             `mapstructure:"inference-max-concurrent"`
-	Pictures       int             `mapstructure:"call-pictures-gb"`
-	Reserved       int             `mapstructure:"interactive-reserved"`
-	Research       int             `mapstructure:"research-parallel"`
-	Jobs           int             `mapstructure:"browser-jobs"`
+	MetricsAddr string          `mapstructure:"metrics-addr"`
+	Timing      string          `mapstructure:"update-timing"`
+	Connections map[string]bool `mapstructure:"connections"`
+	SelfHosted  bool            `mapstructure:"triage-self-hosted"`
+	Triage      string          `mapstructure:"triage-mode"`
+	Confidence  float64         `mapstructure:"triage-confidence"`
+	Window      time.Duration   `mapstructure:"triage-window"`
+	Tokens      int             `mapstructure:"triage-monthly-tokens"`
+	Database    databaseConfig  `mapstructure:",squash"`
+	BrowserURL  string          `mapstructure:"browser-url"`
+	Total       int             `mapstructure:"inference-max-concurrent"`
+	Pictures    int             `mapstructure:"call-pictures-gb"`
+	Reserved    int             `mapstructure:"interactive-reserved"`
+	Research    int             `mapstructure:"research-parallel"`
+	Jobs        int             `mapstructure:"browser-jobs"`
 }
 
 func workerCmd() *cobra.Command {
@@ -245,8 +243,6 @@ func workerCmd() *cobra.Command {
 		f.Bool("connections."+id, false, "Monitor the enabled "+id+" connector")
 	}
 	f.String("update-timing", "observe", "Learned notification threshold: observe (record only), adaptive (apply) or off")
-	f.String("investigation-mode", "sources", "Read-only investigations: off, sources, or history (also search recent Main Chat owner messages)")
-	f.String("booking-mode", "shadow", "Match Google booking references locally (off, shadow or active)")
 	f.Bool("triage-self-hosted", false, "Do not apply the monthly token allowance, for a model on your own server")
 	f.String("triage-mode", "local", "Routine connector screening: local, shadow or filter")
 	f.Float64("triage-confidence", triage.DefaultConfidence, "How likely an event must be to need no attention before filter mode drops it, above 0 and at most 1")
@@ -287,10 +283,7 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if err := store.ConfigureConnections(ctx, cfg.Connections); err != nil {
 		return err
 	}
-	if err := store.ConfigureBookings(cfg.Bookings); err != nil {
-		return err
-	}
-	if err := store.ConfigureTriage(chat.TriageConfig{Timing: cfg.Timing, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
+	if err := store.ConfigureTriage(chat.TriageConfig{Timing: cfg.Timing, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
 		return startupError{err, "check worker triage settings"}
 	}
 	var shared chat.Browser

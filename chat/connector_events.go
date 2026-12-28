@@ -62,7 +62,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	}
 	input.Critical = critical
 	j.critical = critical
-	if !critical && s.triage.Investigations != "" && s.triage.Investigations != "off" {
+	if !critical {
 		j.stage = turn.Route
 		if deeper {
 			j.stage = turn.Investigate
@@ -180,7 +180,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		return nil, err
 	}
 	if j.stage == turn.Investigate {
-		j.investigation, err = newInvestigation(ctx, tx, &j, floor, s.triage.Investigations == "history")
+		j.investigation, err = newInvestigation(ctx, tx, &j)
 		if err != nil {
 			return nil, err
 		}
@@ -385,8 +385,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 		}
 		if d.Decision == "investigate" && !paused {
 			tag, err := tx.Exec(commit, `UPDATE connector_events e SET stage='investigate',state='queued',reason='investigate',busy_delay=0,started_at=NULL,failures=0,conflicting_evidence=$2
-			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND v.reason=''
-			 AND NOT (`+coveredByBooking+`)`, item.ID, d.Challenge == "conflicting_records")
+			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND v.reason=''`, item.ID, d.Challenge == "conflicting_records")
 			if err != nil {
 				return "", err
 			}

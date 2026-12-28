@@ -24,7 +24,7 @@ func checkAttention(f workspaceFixture) {
 	s.schedule.zone = zone
 	s.schedule.clock = func() time.Time { return now }
 	s.schedule.connectorChecks = true
-	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Investigations: "sources"}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second}); err != nil {
 		t.Fatal(err)
 	}
 	if f.snapshot().Attention.HoursSet {

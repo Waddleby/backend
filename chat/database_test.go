@@ -113,7 +113,7 @@ func CheckDatabase(t *testing.T, handler func(*Store, string) http.Handler, chec
 		checkTopicTurns(t, testWindow(t), &store, initial.ChatID)
 	})
 	t.Run("connectors", func(t *testing.T) { checkConnectors(t, testWindow(t), &store, initial.ChatID) })
-	t.Run("booking findings", func(t *testing.T) { checkFindings(t, testWindow(t), &store, initial.ChatID) })
+	t.Run("booking findings", func(t *testing.T) { checkFindings(t, testWindow(t), &store) })
 	t.Run("coverage", func(t *testing.T) { checkCoverage(t, testWindow(t), &store) })
 	t.Run("screening replay", func(t *testing.T) { checkScreeningReplay(t, testWindow(t), &store) })
 	t.Run("mixed sources", func(t *testing.T) { checkMixedSources(t, testWindow(t), &store) })

@@ -423,9 +423,10 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 			t.Fatal(err)
 		}
 	}
+	critical := false
 	publish := func(a connector.Account, at time.Time, priority bool) {
 		r := a.Resources[0]
-		exchange(a, &connector.Event{ID: newID(), Text: "change", Items: []connector.Observation{{ID: newID(), Text: r.State, At: at, Version: r.Version, Resource: r.ID, Priority: priority}}})
+		exchange(a, &connector.Event{ID: newID(), Text: "change", Items: []connector.Observation{{ID: newID(), Text: r.State, At: at, Version: r.Version, Resource: r.ID, Priority: priority, Critical: critical}}})
 	}
 	classify := func(j *Job) {
 		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
@@ -564,6 +565,8 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 		t.Fatal("failed to reset learned history")
 	}
 	classify(j)
+	// Only a critical change gets its evidence up front. Others are routed first.
+	critical = true
 	linear := connector.Account{ID: "linear", User: "me", Resources: []connector.Resource{{ID: "APP-5", State: "started In progress · Rename", Version: "issue1", Writable: true}}}
 	exchange(linear, nil)
 	github := connector.Account{ID: "github", User: "me/repo", Resources: []connector.Resource{{ID: "me/repo#7", State: "pull request merged · APP-5 Rename", Version: "pr1"}}}

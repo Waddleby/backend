@@ -37,6 +37,8 @@ func removedSettings() []removedSetting {
 		}, "Calls are on while WADDLEBY_LIVE_VOICE_API_KEY is set. Set or delete that key."},
 		{"wake-patterns", oneOf("adaptive"), "The server always learns which Home Assistant changes are familiar and keeps those to itself."},
 		{"busy-updates", oneOf("adaptive"), "An update that matters can always interrupt a reply or join the conversation as a quiet note."},
+		{"investigation-mode", oneOf("sources"), "Follow-up checks always search synced records and never your messages. Set WADDLEBY_CONNECTOR_CHECKS=false to turn off automatic checks."},
+		{"booking-mode", oneOf("shadow"), "Bookings are only compared for the report in Activity. Set WADDLEBY_CONNECTOR_CHECKS=false to turn off automatic checks."},
 		{"quiet-hours", oneOf(quietHours), "Quiet hours are 22:00 to 07:00 until you choose your own in the app under Settings, Your Day."},
 		{"mcp-servers", oneOf("[]"), "Add these servers in the web settings under Connectors after the start, and allow their tools there."},
 		{"models.look-up.model", oneOf("auto", "gpt-6.1-terra"), lookUps},

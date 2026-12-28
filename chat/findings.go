@@ -3,7 +3,6 @@ package chat
 import (
 	"cmp"
 	"context"
-	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -12,14 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"waddleby.local/waddleby/connector"
 )
-
-func (s *Store) ConfigureBookings(mode string) error {
-	if mode != "off" && mode != "shadow" && mode != "active" {
-		return errors.New("invalid booking mode")
-	}
-	s.bookings = mode
-	return nil
-}
 
 type finding struct {
 	reference          string
@@ -83,7 +74,7 @@ func bookingMatches(a connector.Account) map[string]*match {
 
 // Only a change of membership or revision starts a new generation. A late
 // result or a retry can never resurrect a draft from the previous generation.
-func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Account, baseline bool) (bool, error) {
+func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Account) (bool, error) {
 	rows, err := tx.Query(ctx, `SELECT reference,generation,members,state,mode,coalesce(draft_id::text,'') FROM booking_findings
 	WHERE account=$1 AND (members<>'[]' OR draft_id IS NOT NULL)`, a.User)
 	if err != nil {
@@ -109,12 +100,12 @@ func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Ac
 		return false, nil
 	}
 	var paused bool
-	var topic string
-	if err = tx.QueryRow(ctx, `SELECT paused,(SELECT id::text FROM topics WHERE is_chat) FROM chat_automation`).Scan(&paused, &topic); err != nil {
+	if err = tx.QueryRow(ctx, "SELECT paused FROM chat_automation").Scan(&paused); err != nil {
 		return false, err
 	}
-	mode := s.bookings
-	if mode == "" || !s.schedule.connectorChecks || paused {
+	// The comparison is a diagnostic in Activity. It never tells the owner.
+	mode := "shadow"
+	if !s.schedule.connectorChecks || paused {
 		mode = "off"
 	}
 	changed := false
@@ -140,31 +131,8 @@ func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Ac
 			return false, err
 		}
 		changed = true
-		if mode != "active" || baseline || state != "conflict" {
-			continue
-		}
-		if err = s.presentFinding(ctx, tx, a.User, topic, key, m); err != nil {
-			return false, err
-		}
-	}
-	if changed {
-		if err := consumeBookingEvents(ctx, tx); err != nil {
-			return false, err
-		}
 	}
 	return changed, nil
-}
-
-// Suppress only the concrete revisions already handled by the comparator.
-// Priority events with an unrelated predicate are still routed normally.
-const coveredByBooking = `e.connector='google' AND NOT e.critical AND EXISTS(SELECT FROM booking_findings f
- WHERE f.account=e.account AND f.mode='active' AND f.state IN ('conflict','matched','withdrawn') AND f.members @>
- jsonb_build_array(jsonb_build_object('resource',e.resource_id,'version',e.resource_version)))`
-
-func consumeBookingEvents(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `UPDATE connector_events e SET state='silent',reason='booking_handled',body='',finished_at=now(),counted=false
-	WHERE e.state='queued' AND `+coveredByBooking)
-	return err
 }
 
 func withdrawQuestion(ctx context.Context, tx pgx.Tx, id string) error {
@@ -172,24 +140,6 @@ func withdrawQuestion(ctx context.Context, tx pgx.Tx, id string) error {
 		UPDATE chat_requests SET state='cancelled',resolved_at=now() WHERE id=$1 AND state='pending' RETURNING id
 	), cleared AS (DELETE FROM brief_items WHERE source_id=$1)
 	UPDATE notice_decisions SET outcome='withdrawn',reason='evidence_changed' WHERE source_id=$1 AND released_at IS NULL`, id)
-	return err
-}
-
-func (s *Store) presentFinding(ctx context.Context, tx pgx.Tx, account, topic, key string, m *match) error {
-	var mute, brief bool
-	err := tx.QueryRow(ctx, `SELECT coalesce(bool_or(choice='mute'),false),coalesce(bool_or(choice='quiet'),false)
-	FROM notification_preferences WHERE connector='google' AND account=$1 AND (subject=$2 OR subject IN(
-	SELECT value->>'resource' FROM jsonb_array_elements($3::jsonb)))`, account, "from:"+m.Recipient, m.members).Scan(&mute, &brief)
-	if err != nil || mute {
-		return err
-	}
-	id, err := s.schedule.askDate(ctx, tx, topic, "", m.booking, brief)
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `WITH found AS (
-	UPDATE booking_findings SET draft_id=$1 WHERE account=$2 AND reference=$3 RETURNING account,reference,generation
-	) INSERT INTO booking_reviews SELECT $1,account,reference,generation FROM found`, id, account, key)
 	return err
 }
 

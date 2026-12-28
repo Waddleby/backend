@@ -40,7 +40,7 @@ func TestContextMatches(t *testing.T) {
 func checkPersonalContext(f workspaceFixture) {
 	f = projectFixture(f)
 	t, ctx, s := f.t, f.ctx, f.store
-	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Investigations: "sources"}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second}); err != nil {
 		t.Fatal(err)
 	}
 	s.schedule.connectorChecks = true

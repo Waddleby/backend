@@ -15,14 +15,13 @@ import (
 )
 
 type TriageConfig struct {
-	Timing         string
-	Investigations string
-	SelfHosted     bool
-	Mode           string
-	Confidence     float64
-	Window         time.Duration
-	MonthlyTokens  int
-	Decide         triage.Decide
+	Timing        string
+	SelfHosted    bool
+	Mode          string
+	Confidence    float64
+	Window        time.Duration
+	MonthlyTokens int
+	Decide        triage.Decide
 }
 
 // ConfigureTriage runs once before starting connector subscriptions.
@@ -42,13 +41,6 @@ func (s *Store) ConfigureTriage(c TriageConfig) error {
 	case "off", "observe", "adaptive":
 	default:
 		return errors.New("invalid update timing policy")
-	}
-	switch c.Investigations {
-	case "":
-		c.Investigations = "sources"
-	case "off", "sources", "history":
-	default:
-		return errors.New("invalid investigation mode")
 	}
 	s.triage = c
 	return nil

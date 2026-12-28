@@ -52,6 +52,8 @@ Some settings only had one sensible value or repeated another one. An old value 
 | `WADDLEBY_APNS_TEAM` | Renamed to `WADDLEBY_APPLE_TEAM`, which weather and maps already use. The old name still works in this release. |
 | `WADDLEBY_GOOGLE_REDIRECT_URI`, `WADDLEBY_SLACK_REDIRECT_URI` | The callbacks are `/oauth/google/callback` and `/oauth/slack/callback` below `WADDLEBY_WEB_ORIGIN`. The Caddy overlay sets that address from `WADDLEBY_HOST`, the chart from `web.origin`. Without one it is `http://127.0.0.1:8080`. In this release an old value still counts as the address if no other is set. If both are set and differ, the gateway does not start. |
 | `connectors.googleRedirectURI`, `connectors.slackRedirectURI` in the chart | `connectors.google: true` and `connectors.slack: true`. The chart still accepts the old values if they match `web.origin`. |
+| `WADDLEBY_INVESTIGATION_MODE` | Always `sources`, as by default. Follow-up checks search synced records and never your messages. |
+| `WADDLEBY_BOOKING_MODE` | Always `shadow`, as by default. The comparison only fills a report in Activity. |
 | `WADDLEBY_BUSY_UPDATES` | Always `adaptive`, so an update that matters can [interrupt a reply](findings.md#updates-during-a-conversation) or add a quiet note. The default was `observe`, where every update waited. |
 | `WADDLEBY_WAKE_PATTERNS` | Always `adaptive`, as by default. |
 | `WADDLEBY_QUIET_HOURS` | 22:00 to 07:00 until you choose your own in the app under **Settings → Your Day**. Hours saved there already won over the variable. |
@@ -117,7 +119,7 @@ Migration 032 records critical events, screening outcomes and monthly token usag
 
 Migrations 033–037 keep the existing chat and schedule history. The new [connector and decision records](findings.md) distinguish completed reads from heartbeats, bind consent to evidence, track booking revisions, and record work separately from notices.
 
-Migration 038 adds a second, read-only assessment for selected connector events. It stores the routing stage, investigation results with versioned references, and optional draft text held for the brief. Existing reviews retain their approval requirements. The default `WADDLEBY_INVESTIGATION_MODE=sources` lets the configured model request matching excerpts from other connected sources. Only `history` adds recent Main Chat messages. For the previous single-pass behavior set `off` on the new worker. See [what Pip can investigate](findings.md#what-pip-can-investigate).
+Migration 038 adds a second, read-only assessment for selected connector events. It stores the routing stage, investigation results with versioned references, and optional draft text held for the brief. Existing reviews retain their approval requirements. The configured model can request matching excerpts from other connected sources. See [what Pip can investigate](findings.md#what-pip-can-investigate).
 
 Migration 039 converts the legacy Main Chat notebook into individually versioned records. It preserves owner IDs, visibility cutoffs and the latest notebook version. It also creates an empty notebook for each existing workspace topic. Migration 040 adds private jobs, signal and read receipts, reflection sources and meeting delivery records. Include these tables in backups. Read [agent roles and verification](agents.md) and [memory and erasure](../docs/memory.md) before connecting the clients.
 

@@ -242,7 +242,6 @@ Set these values in the Compose environment and recreate the chat and worker ser
 | `WADDLEBY_TIMEZONE` | `Europe/Zurich` | IANA time zone for new schedules, quiet hours and the local day. Existing schedules keep their original zone. |
 | `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work: follow-ups, recurring tasks and topic research. `false` pauses it. Plain reminders still arrive. |
 | `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic checks when connected apps report changes. `false` pauses them. |
-| `WADDLEBY_INVESTIGATION_MODE` | `sources` | Worker only. Search eligible local snapshots. `history` adds recent Main Chat owner excerpts. `off` selects the single-pass path. |
 
 Quiet hours are 22:00 to 07:00 until the owner chooses their own under **Settings → Your Day** or in chat. Checks continue and routine delivery waits until this local interval ends.
 

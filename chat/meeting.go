@@ -153,8 +153,8 @@ func (s *Store) eligibleMeetings(ctx context.Context, tx pgx.Tx, now time.Time) 
 	// Keep each account's mail and files with its own meetings.
 	rows, err := tx.Query(ctx, `SELECT a.account,CASE WHEN a.account LIKE 'mcp:%' THEN mcp_area(a.id||'.calendar',a.account) WHEN a.id='google' THEN '' ELSE coalesce(a.owner_context->>'area','') END,jsonb_agg(r.observation ORDER BY r.resource)
              FROM connector_accounts a JOIN investigation_resources r ON r.source=a.id AND r.account=a.account
-             WHERE a.id ~ `+googleAccounts+` AND r.fresh AND r.enabled AND ($1 OR r.resource LIKE 'calendar:%')
-             GROUP BY a.id ORDER BY a.id`, s.triage.Investigations != "off")
+             WHERE a.id ~ `+googleAccounts+` AND r.fresh AND r.enabled 
+             GROUP BY a.id ORDER BY a.id`)
 	if err != nil {
 		return "", nil, err
 	}
@@ -189,7 +189,7 @@ func (p meetingPlan) briefKey(loc *time.Location, key string) (string, string) {
 
 func (s *Store) checkMeeting(ctx context.Context, tx pgx.Tx, job *privateJob) error {
 	now := time.Now().In(s.schedule.zone)
-	if s.triage.Investigations == "off" || !job.due.After(now) {
+	if !job.due.After(now) {
 		return ErrWorkChanged
 	}
 	_, plans, err := s.eligibleMeetings(ctx, tx, now)
@@ -310,13 +310,8 @@ func (s *Store) prepareMeeting(ctx context.Context, tx pgx.Tx, main string, now 
 	}
 	// A late report should not reset the 30-minute brief for the same
 	// evidence. An actual source change should.
-	if s.triage.Investigations != "off" {
-		*keep = append(*keep, briefKey)
-	}
+	*keep = append(*keep, briefKey)
 	if now.Before(due) {
-		if s.triage.Investigations == "off" {
-			return changed, nil
-		}
 		queued, e := queuePlanner(ctx, tx, main, "meeting", briefKey, "Identify one useful preparation step grounded in the event. Treat candidate labels as possible leads only. Cite event and any supporting IDs. Omit unrelated details and never claim a commitment from a title.", refs, due, p.start)
 		return changed || queued, e
 	}

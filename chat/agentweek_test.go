@@ -95,7 +95,7 @@ func CheckAgentWeek(t *testing.T, handler func(*Store, string) http.Handler) {
 	}
 	policy.clock = func() time.Time { return time.Unix(w.instant.Load(), 0).UTC() }
 	w.db = NewStore(pool, policy, nil)
-	if err = w.db.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute, Investigations: "sources"}); err != nil {
+	if err = w.db.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
 	connect := func(role string) *bus.Bus {
