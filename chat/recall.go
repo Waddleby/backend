@@ -286,11 +286,12 @@ func (j *Job) checkReads(ctx context.Context, tx pgx.Tx) error {
 		}
 		j.consulted = id
 	}
-	// A generic plan cached while history was empty can rescan the full
-	// evidence view for each receipt while the sync clock is locked.
+	// The sync clock is locked here. Read the evidence once for all receipts,
+	// not once for each.
 	var stale bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM context_reads r WHERE r.attempt=$1
-            AND NOT EXISTS (SELECT FROM owner_evidence x WHERE x.source=r.source AND x.signature=r.signature))
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM context_reads WHERE attempt=$1) AND EXISTS(
+            SELECT source,signature FROM context_reads WHERE attempt=$1
+            EXCEPT SELECT source,signature FROM owner_evidence WHERE source=ANY(ARRAY(SELECT source FROM context_reads WHERE attempt=$1)))
         OR EXISTS(SELECT FROM skill_reads r LEFT JOIN personal_skills s ON s.id=r.skill_id WHERE r.attempt=$1 AND (s.id IS NULL OR s.rev<>r.rev OR s.state<>'enabled'))
         OR EXISTS(SELECT FROM memory_reads r LEFT JOIN memory_records n ON n.ref=r.ref
         WHERE r.attempt=$1 AND r.opened AND (n.ref IS NULL OR n.disputed OR n.expires_at<=now()))

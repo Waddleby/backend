@@ -223,7 +223,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
               WHERE kind IN ('decisions','documents','research','records')
                 AND state IN ('recorded','selected','current','observed') AND seq<$4
         ) labels
-        WHERE $3::text<>'' AND topic_id IN (SELECT id FROM visible)
+        WHERE $3::text<>'' AND topic_id=ANY(ARRAY(SELECT id FROM visible))
           AND char_length(title) BETWEEN 3 AND 160 AND strpos(lower($3),lower(title))>0
     ) SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'title',name,'status',status_line,'goal',goal,'nextStep',next_step,'blocker',blocker,
         'managedPaused',managed_paused,'managedGoal',managed_goal,'referenceMatches',ARRAY(SELECT title FROM matches WHERE topic_id=visible.id ORDER BY length(title) DESC,title),
