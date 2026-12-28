@@ -56,10 +56,13 @@ def check(config, fresh):
         if name == "google_oauth":
             try:
                 web = json.loads(path.read_text())["web"]
-                if not web["client_id"] or not web["client_secret"] or services["gateway"]["environment"]["WADDLEBY_GOOGLE_REDIRECT_URI"] not in web["redirect_uris"]:
+                env = services["gateway"]["environment"]
+                callback = "/oauth/google/callback"
+                callback = env.get("WADDLEBY_GOOGLE_REDIRECT_URI") or (env.get("WADDLEBY_WEB_ORIGIN") or "http://127.0.0.1:8080") + callback
+                if not web["client_id"] or not web["client_secret"] or callback not in web["redirect_uris"]:
                     raise ValueError
             except (KeyError, TypeError, ValueError, OSError):
-                raise SystemExit("Download the Google Web client JSON with the exact WADDLEBY_GOOGLE_REDIRECT_URI.") from None
+                raise SystemExit(f"Register {callback} in the Google Web client and download its JSON again.") from None
 
     if "triage" in services:
         env = services["triage"]["environment"]

@@ -38,10 +38,12 @@ connectors:
   t3code: false
   # Unofficial. It signs in as you, and Discord may close such accounts.
   discord: false
-  googleRedirectURI: ""
+  # Google and Slack return to web.origin after sign-in. Register
+  # /oauth/google/callback and /oauth/slack/callback below it.
+  google: false
+  slack: false
   meetTopic: ""
   meetSubscription: ""
-  slackRedirectURI: ""
   # Apple Weather and Apple Maps, with a key from your developer account.
   apple: {team: "", keyID: "", weatherService: ""}
 voice: false
@@ -81,6 +83,8 @@ storage:
 
 # The web service is ClusterIP only. Use an existing private TLS proxy or port forwarding.
 web:
+  # Your HTTPS address, for passkeys and sign-ins with Google and Slack. Empty
+  # is http://127.0.0.1:8080 through port forwarding.
   origin: ""
   proxyNamespace: ""
   proxyLabels: {}

@@ -52,7 +52,7 @@ def exercise(directory, soak_minutes=0):
         try:
             run(*install, "--check", capture_output=True)
         except subprocess.CalledProcessError as error:
-            assert "WADDLEBY_GOOGLE_REDIRECT_URI" in error.stderr
+            assert "http://127.0.0.1:8080/oauth/google/callback" in error.stderr
             assert "fixture-private-value" not in error.stderr + error.stdout
         else:
             raise AssertionError("Missing Google redirect was accepted")

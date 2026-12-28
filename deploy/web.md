@@ -83,13 +83,11 @@ Add `private/apps.json` once after the base file in your private `.env`. Keep ot
 ```dotenv
 COMPOSE_FILE=compose.yaml:private/apps.json:deploy/compose/caddy.yaml
 WADDLEBY_HOST=pip.example.com
-WADDLEBY_GOOGLE_REDIRECT_URI=https://pip.example.com/oauth/google/callback
-WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 ```
 
 | App | Account setup |
 | --- | --- |
-| `google` | Web client JSON and redirect URI on the host, Google sign-in per account |
+| `google` | Web client JSON on the host, Google sign-in per account |
 | `discord` | [Discord](#discord) · Unofficial personal sessions and live notifications |
 | `github` | Personal access token for GitHub’s official remote MCP endpoint. Automatic checks and webhooks need a classic token with the `notifications` or `repo` scope, because GitHub’s notifications API rejects fine-grained tokens |
 | `slack` | [Slack](slack.md) with browser OAuth and optional Socket Mode |
@@ -142,7 +140,7 @@ For each service that needs editing, add its scope without `.readonly`, then ena
 1. Select the OAuth project and enable the APIs you use. For all nine, run `gcloud services enable gmail.googleapis.com calendar-json.googleapis.com drive.googleapis.com meet.googleapis.com people.googleapis.com tasks.googleapis.com docs.googleapis.com sheets.googleapis.com slides.googleapis.com` in Cloud Shell. Google MCP services and the AI agent option are unnecessary.
 2. Complete Google Auth Platform branding and contact information. Choose External for accounts from different organizations. In Testing add every address under Audience → Test users. Workspace administrator policy still applies. Under Data Access, use the prefix `https://www.googleapis.com/auth/` for each selected scope. Gmail starts with `gmail.readonly`, uses `gmail.modify` for mail management, and optionally adds `gmail.settings.basic` for filters. Calendar requests `calendar.calendarlist.readonly`, `calendar.events.freebusy` and either `calendar.events.readonly` or `calendar.events`. Google Tasks requests `tasks.readonly` or `tasks` for changes. Google Contacts requests `contacts.readonly`, with optional `contacts.other.readonly` and `directory.readonly` for those individual searches. The optional Meet connector uses `meetings.space.readonly` with its own sign-in and account permissions. Drive requests `drive.readonly` plus optional `drive.file` for files available to this app.
 3. Create a **Web application** client. In **Authorized redirect URIs** enter `https://pip.example.com/oauth/google/callback` with your real hostname and any nonstandard port. Use a domain you control with a public suffix, even when using private DNS. IP addresses and local-only suffixes can fail [Google’s validation](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation). Download the updated Web client JSON into `private/google_oauth.json`. Keep the parent directory mode 0700 and set the file to 0444 for the unprivileged container. Keep it out of logs and version control.
-4. Set `WADDLEBY_GOOGLE_REDIRECT_URI` to that exact callback. Persist the environment and include `google` in the [app selection](#deploy-connectors). Validate with `docker compose config --quiet`, then `docker compose up -d --build --wait`.
+4. The server uses that callback below its own address, which the Caddy overlay takes from `WADDLEBY_HOST`. With another proxy set `WADDLEBY_WEB_ORIGIN`, such as `https://pip.example.com`. Without either it is `http://127.0.0.1:8080`. Include `google` in the [app selection](#deploy-connectors). Validate with `docker compose config --quiet`, then `docker compose up -d --build --wait`.
 5. Open settings from the registered origin. Choose **Connectors → Add → Connect account** and select Gmail, Google Calendar, Google Contacts, Google Tasks, Google Docs, Google Sheets, Google Slides, Google Meet or Google Drive. Enter a label and sign in. Allow offline access. Refresh the original tab. Repeat with a different label for each additional account. Testing grants can expire after seven days. Check permissions after reconnecting.
 
 The downloaded file must contain a `web` entry and the exact callback in `redirect_uris`. After editing the callback in Google Cloud, download a new export and recreate the gateway. Each grant is stored in `accounts_google`. For the generated stack, select Google Workspace, prepare `private/google_oauth.json` and run the generated script. It supplies the redirect automatically. Never paste the export into the generator.
