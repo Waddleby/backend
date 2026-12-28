@@ -42,7 +42,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 			for i := range b.Items {
 				votes[triage.Name(i)] = triage.Answer{Choice: "ignore", Confidence: new(1.0)}
 			}
-			return triage.Result{Answers: votes, Tokens: 200}, nil
+			return triage.Result{Answers: votes, Tokens: 200, Model: "gpt-6-luna", Cached: 50}, nil
 		})
 	}()
 	defer func() {
@@ -119,6 +119,10 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	close(release)
 	if err := <-screened; err != nil {
 		t.Fatal(err)
+	}
+	var usage string
+	if err := s.db.QueryRow(ctx, "SELECT concat_ws('/',metrics->>'model',metrics->>'input',metrics->>'cached') FROM inference_attempts WHERE kind='triage'").Scan(&usage); err != nil || usage != "gpt-6-luna/200/50" {
+		t.Fatal("screening can't be priced", usage, err)
 	}
 	state(first.Items[0].ID, "silent/filter")
 	state(second.Items[0].ID, "silent/filter")

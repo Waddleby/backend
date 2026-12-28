@@ -453,6 +453,9 @@ func TestLookUpCanEndTheTurn(t *testing.T) {
 				return turn.Answer{Final: tc.web, Metrics: turn.Metrics{Tokens: 100, Input: 90, Output: 10, Searches: 1}}, tc.err
 			}
 			a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}, LookUp: web}, send, true, "x")
+			if a.Metrics.LookUp.Tokens != 100 || a.Metrics.Model == "mixed" {
+				t.Error("lookup charged to the model of the turn", a.Metrics)
+			}
 			want := int64(50*rounds + 100)
 			if err != nil || a.Final != tc.final || a.Metrics.Tokens != want || a.Metrics.Searches != 1 || (rounds == 1) != (tc.name == "whole reply") {
 				t.Fatal(err, a.Final, rounds, a.Metrics)

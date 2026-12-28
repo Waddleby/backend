@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/triage"
+	"waddleby.local/waddleby/turn"
 )
 
 type TriageConfig struct {
@@ -227,8 +227,16 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 	if callErr != nil {
 		outcome = "unknown"
 	}
+	var used turn.Metrics
+	if result.Tokens > 0 && result.Tokens <= 1_000_000 {
+		used.Tokens = int64(result.Tokens)
+		// An older triage service only reports the total.
+		if input := result.Tokens - result.Output; result.Model != "" && len(result.Model) <= 128 && result.Output >= 0 && result.Cached >= 0 && result.Cached <= input {
+			used.Model, used.Input, used.Cached, used.Output = result.Model, int64(input), int64(result.Cached), int64(result.Output)
+		}
+	}
 	if _, err = s.db.Exec(ctx, `UPDATE inference_attempts SET outcome=$2, finished_at=now(), disposition=CASE WHEN $2='returned' THEN 'committed' ELSE 'uncertain' END,
-	metrics=CASE WHEN $3::int BETWEEN 1 AND 1000000 THEN jsonb_build_object('tokens',$3::int) ELSE '{}' END WHERE id=$1`, attempt, outcome, result.Tokens); err != nil {
+	metrics=$3 WHERE id=$1`, attempt, outcome, used); err != nil {
 		return err
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {

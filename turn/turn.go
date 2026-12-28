@@ -289,6 +289,20 @@ type Metrics struct {
 	Reads            int    `json:"reads,omitzero"`
 	// Operators only. Activity and traces leave it out.
 	Cache CacheUse `json:"cache,omitzero"`
+	// LookUp is the part of the totals above that quick web lookups used. The
+	// usage report and the trace price it on its own.
+	LookUp Share `json:"lookUp,omitzero"`
+}
+
+// Share is usage that a turn had with another model or tier.
+type Share struct {
+	Model  string `json:"model,omitempty"`
+	Tier   string `json:"tier,omitempty"`
+	Effort string `json:"effort,omitempty"`
+	Tokens int64  `json:"tokens,omitzero"`
+	Input  int64  `json:"input,omitzero"`
+	Cached int64  `json:"cached,omitzero"`
+	Output int64  `json:"output,omitzero"`
 }
 
 // CacheUse separates reuse between turns from reuse within one. Later requests

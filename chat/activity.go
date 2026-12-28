@@ -140,7 +140,7 @@ func (j *Job) recordActivity(ctx context.Context, tx pgx.Tx, completed bool) err
 		}
 	}
 	cleanMetrics(&info.Metrics)
-	info.Cache = turn.CacheUse{}
+	info.Cache, info.LookUp = turn.CacheUse{}, turn.Share{}
 	_, err := tx.Exec(ctx, "UPDATE chat_entries SET run_info=$2 WHERE message_id=$1", j.id, info)
 	return err
 }
@@ -174,6 +174,9 @@ func cleanMetrics(info *turn.Metrics) {
 	}
 	if c := info.Cache; c.Input < 0 || c.Input > info.Input || c.Cached < 0 || c.Cached > c.Input || !cachePrefix.MatchString(c.Prefix) {
 		info.Cache = turn.CacheUse{}
+	}
+	if l := info.LookUp; l.Tokens < 0 || l.Tokens > info.Tokens || l.Input < 0 || l.Input > info.Input || l.Output < 0 || l.Output > info.Output || l.Cached < 0 || l.Cached > min(l.Input, info.Cached) {
+		info.LookUp = turn.Share{}
 	}
 	switch info.Role {
 	case turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Owl, turn.Lark, turn.Jay:

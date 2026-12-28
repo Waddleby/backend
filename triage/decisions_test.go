@@ -62,8 +62,8 @@ func TestDecisionScores(t *testing.T) {
  {"name":"event_5","type":"choice","choice":"ignore","confidence":1},
  {"name":"event_6","type":"choice","choice":"send","probabilities":[{"value":"send","probability":1}]},
  {"name":"event_7","type":"choice","choice":"ignore","probabilities":[{"value":"ignore","probability":0.6},{"value":"digest","probability":0.41}]}
- ],"usage":{"input_tokens":100}}`))
-	if err != nil || r.Tokens != 100 {
+ ],"usage":{"input_tokens":100,"input_tokens_details":{"cached_tokens":40}}}`))
+	if err != nil || r.Tokens != 100 || r.Cached != 40 {
 		t.Fatal(r, err)
 	}
 	for i, want := range []struct {

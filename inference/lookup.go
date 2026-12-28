@@ -86,7 +86,17 @@ func (s *session) quickAnswer(f frame, raw []byte) error {
 	s.metrics.Output += a.Metrics.Output
 	s.metrics.Cached += a.Metrics.Cached
 	s.metrics.Searches += a.Metrics.Searches
-	s.metrics.Model = a.Metrics.Model
+	if used := &s.metrics.LookUp; a.Metrics.Tokens > 0 {
+		if used.Tokens > 0 && (used.Model != a.Metrics.Model || used.Tier != a.Metrics.Tier) {
+			used.Model = "mixed"
+		} else {
+			used.Model, used.Tier, used.Effort = a.Metrics.Model, a.Metrics.Tier, a.Metrics.Effort
+		}
+		used.Tokens += a.Metrics.Tokens
+		used.Input += a.Metrics.Input
+		used.Output += a.Metrics.Output
+		used.Cached += a.Metrics.Cached
+	}
 	for _, step := range a.Steps {
 		if step.Kind == "web" && !s.started.IsZero() && len(s.steps) < 128 {
 			step.StartMS += max(0, asked.Sub(s.started).Milliseconds())

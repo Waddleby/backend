@@ -254,11 +254,8 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 		m.MemoryReads = a.Metrics.MemoryReads
 		m.Reads = a.Metrics.Reads
 		m.Searches = a.Metrics.Searches
-		// Lookups used the plan too, with their own model. One usage row can't
-		// charge both.
-		if a.Metrics.Model != "" && a.Metrics.Model != m.Model {
-			m.Model = "mixed"
-		}
+		// Lookups used the plan too, with their own model.
+		m.LookUp = a.Metrics.LookUp
 		m.Tokens += a.Metrics.Tokens
 		m.Input += a.Metrics.Input
 		m.Output += a.Metrics.Output

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -130,6 +131,9 @@ func (s *Store) Trace(ctx context.Context, id string) (Page, error) {
 		}
 	}
 	trace.describeSteps()
+	for i := range trace.Attempts {
+		trace.Attempts[i].Metrics.LookUp = turn.Share{}
+	}
 	return page, nil
 }
 
@@ -163,39 +167,47 @@ func (s *Store) searchedNotes(ctx context.Context, topic string, output map[stri
 	return nil
 }
 
-// Estimate public text API rates only on retrieval. Plan quota is not an API
-// invoice. A tool's result tokens count toward the following model call.
-func roundEstimate(model, tier string, input, cached, output int64) string {
-	if input < 0 || cached < 0 || cached > input || output < 0 || input+output == 0 {
+// Public API prices in US dollars per million tokens, for input, cached input
+// and output on the default tier. Above 272,000 input tokens all input costs
+// twice as much and output one and a half times.
+// https://developers.openai.com/api/docs/pricing, 2026-12-29
+var prices = map[string][3]float64{
+	"gpt-6.3-astra": {8, 0.4, 40}, "gpt-6.2-astra": {8, 0.4, 40}, "gpt-6.2-sol": {2, 0.1, 10},
+	"gpt-6.1-terra": {1, 0.05, 5}, "gpt-6-luna": {0.1, 0.01, 0.5},
+}
+
+// Ultrafast costs half as much until this day.
+var promotionEnds = time.Date(2027, 3, 1, 8, 0, 0, 0, time.UTC)
+
+// roundEstimate prices one request as if the API had answered it. The plan is
+// not billed this way. A tool's result tokens count toward the following call.
+func roundEstimate(model, tier string, at time.Time, input, cached, output int64) string {
+	price, known := prices[model]
+	if !known || input < 0 || cached < 0 || cached > input || output < 0 || input+output == 0 {
 		return "Unavailable"
 	}
-	var rate float64
-	switch model {
-	case "gpt-6.3-astra", "gpt-6.2-astra":
-		rate = 8
-	case "gpt-6.2-sol":
-		rate = 2
-	default:
-		return "Unavailable"
-	}
+	factor := 1.0
 	switch tier {
 	case "default", "standard", "":
 	case "priority", "fast":
-		rate *= 2
+		factor = 2
 	case "ultrafast":
-		if model == "gpt-6.3-astra" {
+		if model != "gpt-6.2-astra" && model != "gpt-6.2-sol" {
 			return "Unavailable"
 		}
-		rate *= 6
+		factor = 6
+		if at.Before(promotionEnds) {
+			factor = 3
+		}
 	default:
 		return "Unavailable"
 	}
-	in, out := rate, rate*5
+	in, out := factor, factor
 	if input > 272000 {
 		in *= 2
 		out *= 1.5
 	}
-	usd := (float64(input-cached)*in + float64(cached)*in/20 + float64(output)*out) / 1e6
+	usd := ((float64(input-cached)*price[0]+float64(cached)*price[1])*in + float64(output)*price[2]*out) / 1e6
 	return fmt.Sprintf("≈ US$%.6f", usd)
 }
 
@@ -223,7 +235,7 @@ func (t *MessageTrace) describeSteps() {
 			output, eout := strconv.ParseInt(s.Output["output tokens"], 10, 64)
 			if ein == nil && ec == nil && eout == nil && input >= cached && cached >= 0 && output >= 0 && input+output > 0 {
 				s.Output["round tokens"] = strconv.FormatInt(input+output, 10)
-				s.Output["estimated API cost"] = roundEstimate(a.Metrics.Model, a.Metrics.Tier, input, cached, output)
+				s.Output["estimated API cost"] = roundEstimate(a.Metrics.Model, a.Metrics.Tier, a.Started, input, cached, output)
 			} else {
 				s.Output["usage"] = "Not reported"
 			}
@@ -249,6 +261,17 @@ func (t *MessageTrace) describeSteps() {
 				}
 			}
 			previous = i
+		}
+		// Lookups are counted together, so the last one shows them all.
+		if used := a.Metrics.LookUp; used.Tokens > 0 {
+			for _, s := range slices.Backward(a.Steps) {
+				if s.Kind == "tool" && s.Name == "look_up" {
+					s.Output["usage"] = "All web lookups of this run, with " + used.Model
+					s.Output["round tokens"] = strconv.FormatInt(used.Input+used.Output, 10)
+					s.Output["estimated API cost"] = roundEstimate(used.Model, used.Tier, a.Started, used.Input, used.Cached, used.Output)
+					break
+				}
+			}
 		}
 		if previous >= 0 && t.Output != "" && a.Kind == "chat" && a.Disposition == "committed" {
 			a.Steps[previous].Output["reply"] = t.Output
