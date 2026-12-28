@@ -59,8 +59,14 @@ type homeSelection struct {
 	Rev     string            `json:"rev"`
 	URL     string            `json:"url"`
 	Devices map[string]string `json:"devices"` // entity ID to "read" or "control"
-	// Access holds the optional features. A missing one is off.
-	Access map[string]string `json:"access,omitempty"`
+	// Access holds the optional features. A missing one is off. It has its own
+	// file, because an older gateway refuses a selection with a field it does
+	// not know and must still work after a rollback.
+	Access map[string]string `json:"-"`
+}
+type homeAccess struct {
+	URL    string            `json:"url"`
+	Access map[string]string `json:"access"`
 }
 type homeCursor struct {
 	URL string    `json:"url"`
@@ -100,7 +106,15 @@ func (c *Service) homeSelection(e settings.Entry) (homeSelection, error) {
 		return homeSelection{}, err
 	}
 	if s.URL != home.Origin(e.URL) {
-		return homeSelection{}, nil
+		s = homeSelection{}
+	}
+	// Features need no shared device, so they are checked on their own.
+	a, err := settings.Read[homeAccess](c.policyDir(), "home-access-"+e.ID)
+	if err != nil {
+		return homeSelection{}, err
+	}
+	if a.URL == home.Origin(e.URL) && agenttools.ValidHomeAccess(a.Access) {
+		s.Access = a.Access
 	}
 	return s, nil
 }
@@ -564,6 +578,9 @@ func (c *Service) saveHome(ctx context.Context, in homeRequest) (homeSelection, 
 		if err := c.withdrawLocked(ctx, e.ID); err != nil {
 			return homeSelection{}, err
 		}
+	}
+	if err := settings.Save(c.policyDir(), "home-access-"+e.ID, homeAccess{next.URL, next.Access}); err != nil {
+		return homeSelection{}, err
 	}
 	if err := settings.Save(c.policyDir(), "home-"+e.ID, next); err != nil {
 		return homeSelection{}, err

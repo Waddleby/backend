@@ -397,6 +397,9 @@ func (c *Service) apply(ctx context.Context, in change) error {
 	if in.Service == home.ID {
 		c.dropHome()
 		if in.Remove {
+			if err := settings.Save(c.policyDir(), "home-access-"+in.bound.ID, homeAccess{}); err != nil {
+				return err
+			}
 			for _, name := range []string{"home-", "home-cursor-"} {
 				if err := settings.Save(c.policyDir(), name+in.bound.ID, homeSelection{}); err != nil {
 					return err

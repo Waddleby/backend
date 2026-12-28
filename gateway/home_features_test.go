@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -140,6 +141,14 @@ func TestHomeFeaturesStayOffUntilTheOwnerTurnsThemOn(t *testing.T) {
 		t.Fatal("wrong tools", got)
 	}
 	running("logs")
+	// After a rollback the version before this one still reads the devices.
+	if old, err := settings.Read[struct {
+		Rev     string            `json:"rev"`
+		URL     string            `json:"url"`
+		Devices map[string]string `json:"devices"`
+	}](c.policyDir(), "home-"+id); err != nil || old.Devices["light.desk"] != "control" {
+		t.Fatal("an older version cannot read the selection", old, err)
+	}
 	out, err := invoke(scope, "call_mcp_tool", agenttools.HomeLogs, `{}`)
 	if err != nil || !strings.Contains(out, "refused") || strings.Contains(out, "hunter2") || strings.Contains(out, "camera.bed") {
 		t.Fatal(out, err)
@@ -211,6 +220,26 @@ func TestHomeFeaturesStayOffUntilTheOwnerTurnsThemOn(t *testing.T) {
 	if state, err := verdict(t, c, "approve", v.ID); err != nil || state != "done" || !renamed.Load() {
 		t.Fatal(state, err)
 	}
+	// Another address is another home and starts with everything off.
+	defer func() {
+		f, err := settings.Read[settings.File](filepath.Join(c.Root, home.ID), "config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(t, mux, "fixture-session", &change{Service: home.ID, Rev: f.Rev, Entry: settings.Values{"id": id, "name": "Home", "url": "http://other.example", "allowHTTP": true, "token": hometest.Token}}, 204)
+		if got := names(); !slices.Equal(got, devicesOnly) {
+			t.Fatal("carried features to another home", got)
+		}
+		// Removing the account leaves nothing behind.
+		f, err = settings.Read[settings.File](filepath.Join(c.Root, home.ID), "config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(t, mux, "fixture-session", &change{Service: home.ID, Rev: f.Rev, Remove: true, Entry: settings.Values{"id": id}}, 204)
+		if left, err := settings.Read[homeAccess](c.policyDir(), "home-access-"+id); err != nil || left.URL != "" || len(left.Access) != 0 {
+			t.Fatal("kept the choice of a removed account", left, err)
+		}
+	}()
 	// Someone renamed it back and forth. The old approval no longer fits.
 	renamed.Store(false)
 	v = propose()
