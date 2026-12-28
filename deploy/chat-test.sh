@@ -85,7 +85,7 @@ compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d assistant -c 
 # Exercise agent traffic after a broker restart using current permissions.
 compose up -d --wait nats
 compose up -d --wait --force-recreate nats
-compose run --rm --no-deps -T --entrypoint /bin/bus-test check -test.run '^Test(ReconnectWithOpenSocket|GatewayBus|LongRequest)$' -test.v
+compose run --rm --no-deps -T --entrypoint /bin/bus-test check -test.run '^Test(ReconnectWithOpenSocket|GatewayBus|LongRequest|BrowserBus)$' -test.v
 compose run --rm --no-deps -T check
 # Reopen the same API without any live provider. Only memory and workspace mutations run here.
 compose stop chat
@@ -164,7 +164,7 @@ PY
 compose down -v --timeout 10
 compose up -d --wait --wait-timeout 90 postgres
 compose run --rm -T --no-deps migrate
-for suite in Collection LocalData Poll PolledEvents PolledMeetings MemoryFreshness Earlier ResearchTeam Side UpdatesToday Timing BusyUpdates ScreeningScores Return Suggestions Dreamer Day DailyBrief BriefWithdrawal BriefSelection DayContext WorkVacation Linked QuietHours Matters Departures SentMail News Managed ExpiredWorkflow OutcomeReview SearchCheck MeetingRecap FollowTask Coding CallContext Presence; do
+for suite in Collection LocalData Poll PolledEvents PolledMeetings MemoryFreshness Earlier ResearchTeam Side Browser BrowserHelp UpdatesToday Timing BusyUpdates ScreeningScores Return Suggestions Dreamer Day DailyBrief BriefWithdrawal BriefSelection DayContext WorkVacation Linked QuietHours Matters Departures SentMail News Managed ExpiredWorkflow OutcomeReview SearchCheck MeetingRecap FollowTask Coding CallContext Presence; do
     name="fixture_$suite"
     # CREATE DATABASE copies contents but not database permissions or settings.
     compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -v db="$name" <<'SQL'

@@ -98,7 +98,8 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
     OR EXISTS(SELECT FROM commitment_notices WHERE message_id=chat_push.message_id) AS important) routing
  WHERE due_at<=now()
  AND (kind='urgent' OR choice.defer_until IS NULL OR choice.defer_until<=now()
- OR routing.important OR EXISTS(SELECT FROM chat_requests q WHERE q.message_id=chat_push.message_id AND q.state='pending'))
+ OR routing.important OR EXISTS(SELECT FROM chat_requests q WHERE q.message_id=chat_push.message_id AND q.state='pending')
+ OR EXISTS(SELECT FROM browser_runs b WHERE b.message_id=chat_push.message_id AND b.state='waiting'))
  AND (kind='urgent' OR attention_allowed(
    coalesce((SELECT a.area FROM matched_notification_areas a JOIN connector_events e ON e.id=a.id WHERE e.message_id=chat_push.message_id AND e.state='delivered' LIMIT 1),
       nullif(topic_area((SELECT topic_id FROM messages WHERE id=chat_push.message_id)),''),
@@ -121,6 +122,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
        SELECT FROM investigation_resources r WHERE r.source ~ `+googleAccounts+` AND r.account=n.account AND r.resource=n.resource AND r.version=n.version AND r.fresh AND r.enabled))) THEN 'stale'
  WHEN EXISTS(SELECT FROM departures d WHERE d.message_id=p.message_id AND (d.leave_at<now()-interval '5 minutes' OR (SELECT paused OR initiative='Quiet' FROM chat_automation))) THEN 'stale'
  WHEN EXISTS(SELECT FROM login_codes WHERE message_id=p.message_id AND expires_at<=now()) THEN 'stale'
+ WHEN EXISTS(SELECT FROM browser_runs WHERE message_id=p.message_id) AND NOT EXISTS(SELECT FROM browser_runs WHERE message_id=p.message_id AND state='waiting') THEN 'stale'
  WHEN EXISTS(SELECT FROM wake_status WHERE message_id=p.message_id AND reason<>'') THEN 'stale'
  WHEN EXISTS(SELECT FROM messages m JOIN topics t ON m.topic_id=t.id WHERE m.id=p.message_id AND (m.erased_at IS NOT NULL OR t.state<>'active')) THEN 'stale'
  WHEN EXISTS(SELECT FROM chat_requests WHERE message_id=p.message_id) AND NOT EXISTS(SELECT FROM chat_requests WHERE message_id=p.message_id AND state='pending') THEN 'stale'
@@ -151,6 +153,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
  CASE WHEN p.kind='brief' AND EXISTS(SELECT FROM chat_briefs WHERE message_id=p.message_id AND period='evening') THEN 'evening'
  WHEN p.kind='brief' AND EXISTS(SELECT FROM meeting_notices WHERE message_id=p.message_id) THEN 'meeting'
  WHEN EXISTS(SELECT FROM login_codes WHERE message_id=p.message_id) THEN 'code'
+ WHEN EXISTS(SELECT FROM browser_runs WHERE message_id=p.message_id AND state='waiting') THEN 'question'
  WHEN p.kind='update' THEN coalesce(
  (SELECT 'question' FROM chat_requests WHERE message_id=p.message_id AND state='pending' LIMIT 1),
  (SELECT s.kind FROM chat_schedule_runs r JOIN chat_schedules s ON s.id=r.schedule_id WHERE r.message_id=p.message_id AND s.kind IN ('research','reminder')),p.kind)

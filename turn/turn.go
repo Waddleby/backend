@@ -226,6 +226,7 @@ type Request struct {
 	Google      bool           `json:"google,omitempty"`
 	Lookup      Lookup         `json:"-"`
 	Workers     bool           `json:"workers,omitzero"`
+	Browsed     bool           `json:"browsed,omitzero"`
 	Home        bool           `json:"home,omitempty"`
 	Connector   bool           `json:"connector,omitempty"`
 	Owner       string         `json:"owner,omitempty"`
@@ -236,7 +237,21 @@ type Request struct {
 	Research    bool           `json:"research"`
 	// Quick research answers one question for a running turn. It never leaves the agent.
 	Quick bool `json:"-"`
-	Tools bool `json:"tools"`
+	// Fact asks a side question for one detail that a website needs. It reads the
+	// conversation and nothing else, and its answer is no reply to the owner.
+	Fact bool `json:"fact,omitzero"`
+	// Browse is a job for the shared browser. The agent offers browser actions and no others.
+	Browse bool `json:"browse,omitzero"`
+	// Alone is a browser job for research or background work. Nobody watches it, so it
+	// only reads: no form, no question and no sign-in.
+	Alone bool `json:"alone,omitzero"`
+	// Browser lets a researcher send the browsing agent to a page. Ask runs one job and
+	// returns its report.
+	Browser bool                              `json:"browser,omitzero"`
+	Ask     func(BrowserTask) (string, error) `json:"-"`
+	// Act performs one browser action. The worker decides which run it belongs to.
+	Act   func(BrowserAction) (BrowserView, error) `json:"-"`
+	Tools bool                                     `json:"tools"`
 }
 
 type Update struct {
@@ -315,7 +330,7 @@ type Step struct {
 // Keep operation labels separate from bounded details. Never use provider text as a label.
 func ToolLabel(name string) string {
 	switch name {
-	case "read_skill", "memory_search", "memory_read", "search_context", "read_context", "consult_topic", "read_today", "look_up", "read_worker", "search_records", "list_mcp_tools", "inspect_mcp_tool", "call_mcp_tool", "mcp_result", "search_workspace", "search_home", "search_evidence":
+	case "read_skill", "memory_search", "memory_read", "search_context", "read_context", "consult_topic", "read_today", "look_up", "read_worker", "read_browser", "search_records", "list_mcp_tools", "inspect_mcp_tool", "call_mcp_tool", "mcp_result", "search_workspace", "search_home", "search_evidence":
 		return name
 	}
 	for _, spec := range agenttools.Specs("Proactive") {

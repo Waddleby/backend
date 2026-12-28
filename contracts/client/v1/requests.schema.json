@@ -1557,6 +1557,40 @@
       },
       "description": "Stop a private check and everything it started. This cannot be undone."
     },
+    "BrowserMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "description": "Tells a browser job something, or answers its question.",
+      "properties": {
+        "text": {"type": "string", "minLength": 1, "maxLength": 3000},
+        "question": {"$ref": "#/$defs/Identifier", "description": "The question it answers. Another one in its place gives 409."}
+      }
+    },
+    "BrowserFormAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["form", "values"],
+      "description": "What the owner entered. The server passes it to the page and stores none of it.",
+      "properties": {
+        "form": {"$ref": "#/$defs/Identifier"},
+        "values": {"type": "object", "description": "By field id. A checked box is yes.", "additionalProperties": {"type": "string", "maxLength": 4000}}
+      }
+    },
+    "DoStopBrowser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chatId", "mode", "commandId", "action", "target", "rev"],
+      "properties": {
+        "chatId": {"$ref": "#/$defs/Identifier"},
+        "mode": {"const": "codex"},
+        "commandId": {"$ref": "#/$defs/Identifier"},
+        "action": {"const": "stop_browser"},
+        "target": {"$ref": "#/$defs/Identifier"},
+        "rev": {"type": "integer", "format": "int64", "minimum": 1}
+      },
+      "description": "Stop a browser job and close its pages. This cannot be undone."
+    },
     "DoCancelSchedule": {
       "type": "object",
       "additionalProperties": false,
@@ -2480,6 +2514,7 @@
         {"$ref":"#/$defs/DoReopenCommitment"},
         {"$ref":"#/$defs/DoResumeSchedule"},
         {"$ref":"#/$defs/DoStopWorker"},
+        {"$ref":"#/$defs/DoStopBrowser"},
         {"$ref":"#/$defs/DoManageProject"},
         {"$ref":"#/$defs/DoWorkflow"},
         {"$ref":"#/$defs/DoTaskDuration"},

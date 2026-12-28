@@ -1,0 +1,107 @@
+# Opt-in overlay for compose.yaml. Adds a browser that you and Pip can use.
+# Chrome has no way out except the proxy, which reaches the public web only.
+x-guarded: &guarded
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+services:
+  chat:
+    environment:
+      WADDLEBY_BROWSER_URL: http://browser:9400
+    networks: [browser]
+    secrets: [browser_token]
+  worker:
+    environment:
+      WADDLEBY_BROWSER_URL: http://browser:9400
+      WADDLEBY_BROWSER_JOBS: ${WADDLEBY_BROWSER_JOBS:-3}
+    networks: [browser]
+    secrets: [browser_token]
+  agent:
+    environment:
+      WADDLEBY_BROWSER_JOBS: ${WADDLEBY_BROWSER_JOBS:-3}
+  browser:
+    <<: *guarded
+    build:
+      context: .
+      dockerfile: browser/service/Dockerfile
+    depends_on: {chrome: {condition: service_healthy}}
+    init: true
+    user: "10001:10001"
+    networks: [browser, chrome]
+    secrets: [browser_token, chrome_token]
+    environment:
+      WADDLEBY_BROWSER_SEARCH: ${WADDLEBY_BROWSER_SEARCH:-https://duckduckgo.com/?q=}
+      # Set to false to keep Pip out and browse alone.
+      WADDLEBY_BROWSER_AGENT: ${WADDLEBY_BROWSER_AGENT:-true}
+      WADDLEBY_BROWSER_IDLE_MINUTES: ${WADDLEBY_BROWSER_IDLE_MINUTES:-30}
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777"]
+    mem_limit: 512m
+    pids_limit: 128
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9400/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      start_interval: 1s
+      start_period: 12s
+      timeout: 4s
+  chrome:
+    <<: *guarded
+    build:
+      context: .
+      dockerfile: browser/chrome/Dockerfile
+      args:
+        BROWSER: ${WADDLEBY_BROWSER_PACKAGE:-chrome}
+    depends_on: {browser-proxy: {condition: service_healthy}}
+    user: "10001:10001"
+    networks: [chrome]
+    secrets: [chrome_token]
+    volumes: [chrome_profile:/profile]
+    # Docker's default rules block Chrome's own sandbox. These add only what it needs.
+    security_opt: ["no-new-privileges:true", "seccomp=./deploy/browser/seccomp.json"]
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=256m,mode=1777"]
+    shm_size: 1g
+    mem_limit: ${WADDLEBY_BROWSER_MEMORY:-2g}
+    cpus: 2
+    pids_limit: 1024
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9333/healthz"]
+      interval: 15s
+      start_interval: 1s
+      start_period: 12s
+      timeout: 4s
+  browser-proxy:
+    <<: *guarded
+    build:
+      context: .
+      target: chat
+      args:
+        VERSION: ${WADDLEBY_VERSION:-dev}
+        COMMIT: ${WADDLEBY_COMMIT:-}
+        BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
+    command: [browser-proxy]
+    networks: [chrome, web]
+    environment:
+      WADDLEBY_BROWSER_BLOCKED_NETWORKS: ${WADDLEBY_BROWSER_BLOCKED_NETWORKS:-}
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "/bin/waddleby", "probe", "--role", "browser-proxy"]
+      interval: 15s
+      start_interval: 1s
+      start_period: 12s
+      timeout: 4s
+networks:
+  browser: {internal: true}
+  chrome: {internal: true}
+  web: {}
+volumes:
+  chrome_profile: {}
+secrets:
+  browser_token: {file: ./private/browser_token}
+  chrome_token: {file: ./private/chrome_token}

@@ -126,6 +126,38 @@ def check_release(values, extended=False):
         assert mounts["triage"] == {"bus_triage"}
 
 
+def check_browser():
+    """Chrome opens untrusted pages, so nothing but its proxy may be in reach."""
+    _, plain = render({})
+    assert not any("browser" in d["metadata"]["name"] or "chrome" in d["metadata"]["name"] for d in plain)
+    policies, docs = render({"browser": {"enabled": True, "userNamespace": True}, "network": {"excludeCIDRs": ["198.18.7.0/24"]}})
+    pods = {d["metadata"]["labels"][component]: d["spec"]["template"]["spec"] for d in docs if d["kind"] == "Deployment"}
+    def reach(role):
+        return {(rule["to"][0].get("podSelector", {}).get("matchLabels", {}).get(component, "dns" if rule["ports"][0]["port"] == 53 else "web"),
+                 rule["ports"][0]["port"]) for rule in policies[role]["spec"]["egress"]}
+    assert reach("chrome") == {("browser-proxy", 3128), ("dns", 53)}
+    assert reach("browser") == {("chrome", 9333), ("dns", 53)}
+    assert reach("browser-proxy") == {("web", 80), ("dns", 53)}
+    for role in ("api", "worker"):
+        assert reach(role + "-browser") == {("browser", 9400)}
+    for role, peer in {"chrome": {"browser"}, "browser": {"api", "worker"}, "browser-proxy": {"chrome"}}.items():
+        rule, = policies[role]["spec"]["ingress"]
+        assert {f["podSelector"]["matchLabels"][component] for f in rule["from"]} == peer
+    web, = [r for r in policies["browser-proxy"]["spec"]["egress"] if r["ports"][0]["port"] == 80]
+    assert {"0.0.0.0/8", "10.0.0.0/8", "192.168.0.0/16", "198.18.7.0/24"} <= set(web["to"][0]["ipBlock"]["except"])
+    secrets = {role: {k["key"] for v in spec["volumes"] if "secret" in v for k in v["secret"]["items"]} for role, spec in pods.items()}
+    assert secrets["chrome"] == {"chrome_token"} and secrets["browser"] == {"browser_token", "chrome_token"} and not secrets["browser-proxy"]
+    assert "browser_token" in secrets["api"] and "browser_token" in secrets["worker"]
+    assert "browser_token" not in secrets["agent"] | secrets["gateway"]
+    for role in ("chrome", "browser", "browser-proxy"):
+        security = pods[role]["containers"][0]["securityContext"]
+        assert security["readOnlyRootFilesystem"] and not security["allowPrivilegeEscalation"] and security["capabilities"] == {"drop": ["ALL"]}
+        assert not pods[role]["automountServiceAccountToken"] and pods[role]["securityContext"]["runAsNonRoot"]
+        assert ("seccompProfile" in security) == (role == "chrome")
+    assert pods["chrome"]["hostUsers"] is False and "hostUsers" not in pods["browser"]
+    assert {c["metadata"]["name"] for c in docs if c["kind"] == "PersistentVolumeClaim"} >= {"wb-test-browser"}
+
+
 subprocess.run(["helm", "lint", "--strict", str(chart)], check=True)
 check_release({})
 check_release({
@@ -137,6 +169,7 @@ check_release({
     "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"discord":True,"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
                   "meetTopic":"topic","meetSubscription":"subscription","slackRedirectURI":"https://assistant.example.org/oauth/slack/callback"}
 }, True)
+check_browser()
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})
 assert not any(d["kind"] == "Job" for d in paused)
 assert all(d["spec"]["replicas"] == 0 for d in paused if d["kind"] == "Deployment")
@@ -149,7 +182,8 @@ for bad in [
     {"network":{"dnsCIDR":"0.0.0.0/0"}}, {"network":{"apiHTTPS":"false"}},
     {"connectors":{"github":True},"network":{"apiHTTPS":True}},
     {"connectors":{"homeassistant":True}}, {"connectors":{"discord":True}}, {"connectors":{"t3code":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
+    {"browser":{"seccompProfile":"/etc/chrome.json"}}, {"browser":{"enabled":"yes"}},
     {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
 ]:
     render(bad, invalid=True)
-print("PASS default, integrated and maintenance releases, network policies, projected credentials and invalid values")
+print("PASS default, integrated and maintenance releases, network policies, browser isolation, projected credentials and invalid values")

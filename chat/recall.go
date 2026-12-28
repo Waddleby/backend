@@ -19,6 +19,8 @@ func (j *Job) role() turn.Role {
 	switch {
 	case j.private != nil:
 		return j.private.role
+	case j.browse != nil:
+		return turn.Jay
 	case j.stage == turn.Investigate || j.critical || j.research || j.task != "":
 		return turn.Kite
 	case j.event:
@@ -33,7 +35,7 @@ func (j *Job) role() turn.Role {
 // Named books are relative to this job. There is deliberately no tool that
 // accepts a topic, user, attempt or account ID from the model.
 func (j *Job) memoryScope() *turn.MemoryScope {
-	if j.check != nil || j.setupRole != "" || j.file != nil || j.callback != "" || j.reviewID != "" || j.editingDocuments || j.research || j.grouped() || j.task != "" || !j.event && currentOnly(j.owner) {
+	if j.browse != nil || j.check != nil || j.setupRole != "" || j.file != nil || j.callback != "" || j.reviewID != "" || j.editingDocuments || j.research || j.grouped() || j.task != "" || !j.event && currentOnly(j.owner) {
 		return nil
 	}
 	if j.private != nil {

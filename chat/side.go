@@ -199,8 +199,8 @@ func (s *Store) nextSide(ctx context.Context) (*Job, error) {
  FROM topics t WHERE t.id=q.topic_id AND q.id=(SELECT s.id FROM side_questions s JOIN topics x ON x.id=s.topic_id
    WHERE s.state='queued' AND s.ready_at<=now() AND s.expires_at>now() AND x.state='active' AND (x.is_chat OR x.in_workspace)
    ORDER BY s.created_at LIMIT 1 FOR UPDATE OF s SKIP LOCKED)
- RETURNING q.id::text,q.panel::text,q.topic_id::text,t.is_chat,q.question,q.claimed_at,(SELECT head+1 FROM sync_clock)`).
-			Scan(&j.id, &j.side, &j.topic, &j.main, &j.owner, &j.lease, &j.seq)
+ RETURNING q.id::text,q.panel::text,q.topic_id::text,t.is_chat,q.question,q.claimed_at,q.fact,(SELECT head+1 FROM sync_clock)`).
+			Scan(&j.id, &j.side, &j.topic, &j.main, &j.owner, &j.lease, &j.fact, &j.seq)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -287,8 +287,11 @@ const sideActive = `SELECT EXISTS(SELECT FROM side_questions WHERE id=$1 AND sta
 func (s *Store) processSide(ctx context.Context, j *Job, run turn.Runner, publishPreview func(string, string)) {
 	r := turn.Request{History: j.history, Interactive: true, Side: true}
 	s.snapshots(ctx, j, &r)
+	if j.fact {
+		r.Fact, r.MCP = true, false
+	}
 	var preview func(string)
-	if publishPreview != nil {
+	if publishPreview != nil && !j.fact {
 		r.PreviewID = j.id
 		preview = func(text string) { publishPreview(j.id, text) }
 		defer preview("")

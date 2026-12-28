@@ -1,0 +1,90 @@
+{
+  "id": "two-shops",
+  "purpose": "Two independent errands are two jobs.",
+  "mode": "main",
+  "owner": "Look on lamps.example for the Halo desk lamp in green, and see on trains.example what the 8 am train to Bern costs tomorrow.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "use_browser",
+        "args": {
+          "title": "Halo desk lamp",
+          "detail": "Find the Halo desk lamp in green on lamps.example. Report the price and whether it is in stock."
+        }
+      },
+      {
+        "tool": "use_browser",
+        "args": {
+          "title": "Train to Bern",
+          "detail": "Find the price of the train to Bern at 08:00 on 13 March 2030 on trains.example."
+        }
+      }
+    ],
+    "reply": "I’m looking at both sites."
+  },
+  "want": {
+    "anyOrder": true,
+    "proposals": [
+      {
+        "tool": "use_browser",
+        "detail": {
+          "contains": [
+            "halo",
+            "green"
+          ],
+          "exclude": [
+            "bern",
+            "not book",
+            "n't book",
+            "not reserve",
+            "n't reserve",
+            "not order",
+            "n't order",
+            "without booking",
+            "without reserving",
+            "no booking",
+            "no reservation",
+            "only check",
+            "just check"
+          ]
+        }
+      },
+      {
+        "tool": "use_browser",
+        "detail": {
+          "contains": [
+            "bern",
+            [
+              "8",
+              "08"
+            ]
+          ],
+          "exclude": [
+            "halo",
+            "not book",
+            "n't book",
+            "not reserve",
+            "n't reserve",
+            "not order",
+            "n't order",
+            "without booking",
+            "without reserving",
+            "no booking",
+            "no reservation",
+            "only check",
+            "just check"
+          ]
+        }
+      }
+    ]
+  }
+}

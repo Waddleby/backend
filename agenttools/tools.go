@@ -138,6 +138,9 @@ var definitions = []definition{
 	{"review_together", "Start 2–4 private reviews in the current conversation. From Main Chat, use route_topic alone for an existing project's reviews. Give each part one distinct question (one line, max 240 characters). Keep detail to one line under 1024 characters. Summarize only shared facts, the decision and when to interrupt. Do not copy the plan. One report returns after all finish. Optional at sets the earliest report time, e.g. 5m. No external actions.", []string{"detail", "parts"}, []string{"at"}},
 	{"message_worker", "Steer a private worker in this conversation with a specific correction or follow-up. Target its listed id. Optional at schedules an idle worker before expiry. New evidence can wake it sooner.", []string{"target", "detail"}, []string{"at"}},
 	{"cancel_worker", "Cancel an existing private worker and its descendants. Target its listed id.", []string{"target"}, nil},
+	{"use_browser", "Let the browsing agent operate a website in the background and report here. Put the whole goal in detail, in one line and in the owner's language: the site if they named one, every condition, and what to report. Give a short title such as Table for Saturday. Call it once for each independent job. They run at the same time. It starts signed out and sees nothing of this conversation. It prepares a booking, an order or a sign-in, and the owner fills in their details and confirms it in a secure form.", []string{"title", "detail"}, nil},
+	{"message_browser", "Correct, extend or continue one listed browser job. It keeps its page and form for some minutes after it reports. Put only the change in detail.", []string{"target", "detail"}, nil},
+	{"stop_browser", "Stop one listed browser job.", []string{"target"}, nil},
 	{"save_memory", "Save one eligible change with all conditions. In Main Chat omit scope and make one call per preference, worded as detail describes. For an area note use area, a subject section (general for naming) and the exact fact without the save request. From a topic use scope global for explicitly global profile changes with exact owner wording. For a standalone standing preference from a topic use global and the entire message verbatim with its subject (travel for transport, lodging for stays, even with cost exceptions). In a mixed message save each project decision first in project without scope. Propose each eligible standing clause verbatim in global core for review. A standing clause containing digits is ineligible from a topic. Mention its full condition in the reply only. Never truncate it or save it locally as a decision. First ask how long each part stays true. Save what still holds next year without today's context. Leave out remarks about particular messages, updates or answers, such as which of today's were useful. They are feedback, so use rate_update for received updates, or just acknowledge them. Skip uncertain saves, secrets and permissions. Set at when the owner says how long something holds. When the owner corrects the days they are away in Main Chat, save that in delivery with at on the last day away. Today-only settings and the calendar do not carry it. Never say a later day is covered without saving it. When the owner changes a fact, first find and open the saved note it makes untrue, then pass its ref as target. Compatible facts need no target.", []string{"detail", "section"}, []string{"area", "scope", "at", "target"}},
 }
 
@@ -277,7 +280,7 @@ const taskTitleLimit = 240
 // load the remaining schemas on demand. This never changes the allowlist.
 func deferSchema(name string) bool {
 	switch name {
-	case "settle_task", "save_memory", "route_topic", "review_together", "ask_feedback", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
+	case "settle_task", "save_memory", "use_browser", "route_topic", "review_together", "ask_feedback", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
 		return false
 	}
 	return true
@@ -388,6 +391,9 @@ func buildSpecs(initiative string, file bool) []Spec {
 }
 
 func maxLength(name, key string) int {
+	if name == "use_browser" && key == "title" {
+		return 80
+	}
 	if name == "propose_skill" && key == "title" {
 		return 80
 	}
@@ -517,7 +523,11 @@ func CommitmentTime(at string, now time.Time) (time.Time, bool) {
 }
 
 // A reply has room for one view.
-func (p Proposal) showsPanel() bool { return p.Tool == "present" || p.Tool == "show_card" }
+func (p Proposal) showsPanel() bool {
+	return p.Tool == "present" || p.Tool == "show_card" || p.Tool == "use_browser" || p.Tool == "message_browser"
+}
+
+func (p Proposal) onBrowserJob() bool { return p.Tool == "message_browser" || p.Tool == "stop_browser" }
 
 func (p Proposal) Valid() bool {
 	if p.Input != "" {
@@ -872,7 +882,7 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 		if p.Tool == other.Tool && (p.Tool == "record_answer" || p.Tool == "settle_task") {
 			return true
 		}
-		if p.showsPanel() && other.showsPanel() || p.Tool == "route_topic" || other.Tool == "route_topic" {
+		if p.showsPanel() && other.showsPanel() && (p.Tool != "use_browser" || other.Tool != p.Tool) || p.Tool == "route_topic" || other.Tool == "route_topic" {
 			return true
 		}
 		if p.Target != "" && p.Target == other.Target && (p.Tool == "prioritize_today" || other.Tool == "prioritize_today") {
@@ -924,6 +934,9 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 			return true
 		}
 		if (p.Tool == "message_worker" || p.Tool == "cancel_worker") && p.Target == other.Target && (other.Tool == "message_worker" || other.Tool == "cancel_worker") {
+			return true
+		}
+		if p.Target != "" && p.Target == other.Target && p.onBrowserJob() && other.onBrowserJob() || p.Tool == "use_browser" && other.Tool == p.Tool && strings.EqualFold(p.Detail, other.Detail) {
 			return true
 		}
 		if p.Tool == "review_together" && (other.Tool == "review_together" || other.Tool == "start_worker") || p.Tool == "start_worker" && other.Tool == "review_together" {

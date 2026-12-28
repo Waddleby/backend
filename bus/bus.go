@@ -236,6 +236,30 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 					_ = f.Respond([]byte(reply))
 					continue
 				}
+				if len(f.Data) > 0 && f.Data[0] == 'B' {
+					var q turn.BrowserAction
+					view := turn.BrowserView{Problem: "The browser is not available.", Stop: true}
+					if r.Browse && r.Act != nil && len(f.Data) <= 32<<10 && json.Unmarshal(f.Data[1:], &q, json.RejectUnknownMembers(true)) == nil {
+						if out, e := r.Act(q); e == nil {
+							view = out
+						}
+					}
+					raw, _ := json.Marshal(view)
+					_ = f.Respond(raw)
+					continue
+				}
+				if len(f.Data) > 0 && f.Data[0] == 'A' {
+					// A job takes minutes. The attempt has to stay alive meanwhile.
+					go func() {
+						var q turn.BrowserTask
+						var out string
+						if r.Browser && r.Ask != nil && len(f.Data) <= 8<<10 && json.Unmarshal(f.Data[1:], &q, json.RejectUnknownMembers(true)) == nil && q.Valid() {
+							out, _ = r.Ask(q)
+						}
+						_ = f.Respond([]byte(out))
+					}()
+					continue
+				}
 				if len(f.Data) > 2048 {
 					continue
 				}
@@ -436,7 +460,8 @@ func (b *Bus) Serve(ctx context.Context, limit int, run Run, ready func()) error
 				return nats.ErrConnectionClosed
 			}
 			var r turn.Request
-			if json.Unmarshal(m.Data, &r, json.RejectUnknownMembers(true)) != nil || !validAttempt(r.ID) || len(r.History) == 0 || r.Research && (r.Tools || r.Interactive || len(r.History) != 1) {
+			if json.Unmarshal(m.Data, &r, json.RejectUnknownMembers(true)) != nil || !validAttempt(r.ID) || len(r.History) == 0 || r.Research && (r.Tools || r.Interactive || len(r.History) != 1) ||
+				r.Browse && (r.Tools || r.Interactive || r.Research || r.MCP || r.Memory != nil || len(r.History) != 1) {
 				b.Metrics.Count("admission", "invalid")
 				_ = m.Respond([]byte("invalid"))
 				continue
@@ -489,7 +514,7 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	var heard atomic.Int64
 	alive := func() { heard.Store(time.Now().UnixNano()) }
 	alive()
-	chatRead := (r.Home || r.Google || r.Workers || r.Records || r.Context) && r.Interactive && r.Tools && !r.Research && !r.Connector
+	chatRead := (r.Home || r.Google || r.Workers || r.Browsed || r.Records || r.Context) && r.Interactive && r.Tools && !r.Research && !r.Connector
 	investigation := r.Connector && r.Stage == turn.Investigate && !r.Tools && !r.Interactive && !r.Research
 	if r.Memory != nil && !r.Research {
 		r.Recall = func(q turn.MemoryQuery) (turn.MemoryPage, error) {
@@ -522,6 +547,40 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 			}
 			if err != nil || len(msg.Data) == 0 {
 				return "", errors.New("gateway unavailable")
+			}
+			return string(msg.Data), nil
+		}
+	}
+	if r.Browse {
+		r.Act = func(q turn.BrowserAction) (turn.BrowserView, error) {
+			var view turn.BrowserView
+			raw, err := json.Marshal(q)
+			if err != nil {
+				return view, err
+			}
+			// A fact can need another model turn, and a page can be slow.
+			act, stop := context.WithTimeout(ctx, 100*time.Second)
+			defer stop()
+			msg, err := b.nc.RequestWithContext(act, delta+r.ID, append([]byte{'B'}, raw...))
+			if err != nil {
+				return view, err
+			}
+			err = json.Unmarshal(msg.Data, &view, json.RejectUnknownMembers(true))
+			return view, err
+		}
+	}
+	if r.Browser && r.Research && r.Long {
+		r.Ask = func(q turn.BrowserTask) (string, error) {
+			raw, err := json.Marshal(q)
+			if err != nil {
+				return "", err
+			}
+			msg, err := b.nc.RequestWithContext(ctx, delta+r.ID, append([]byte{'A'}, raw...))
+			if err == nil && len(msg.Data) == 0 {
+				err = errors.New("browser unavailable")
+			}
+			if err != nil {
+				return "", err
 			}
 			return string(msg.Data), nil
 		}

@@ -6,8 +6,11 @@
 {{- if $c.googleRedirectURI }}{{ $gatewayKeys = append $gatewayKeys "google_oauth" }}{{ end }}
 {{- if $c.meetTopic }}{{ $gatewayKeys = append $gatewayKeys "google_pubsub" }}{{ end }}
 {{- if $c.apple.team }}{{ $gatewayKeys = append $gatewayKeys "apple_maps_key" }}{{ end }}
+{{- if $v.browser.enabled }}{{ $apiKeys = append $apiKeys "browser_token" }}{{ end }}
 {{- if $v.push.topic }}{{ $apiKeys = append $apiKeys "apns_key" }}{{ end }}
-{{- $roles := dict "api" $apiKeys "gateway" $gatewayKeys "worker" (list "runtime_db" "bus_worker") "agent" (list "bus_agent") }}
+{{- $workerKeys := list "runtime_db" "bus_worker" }}
+{{- if $v.browser.enabled }}{{ $workerKeys = append $workerKeys "browser_token" }}{{ end }}
+{{- $roles := dict "api" $apiKeys "gateway" $gatewayKeys "worker" $workerKeys "agent" (list "bus_agent") }}
 {{- if ne $v.triage "local" }}{{ $_ := set $roles "triage" (list "bus_triage") }}{{ end }}
 {{- if not $v.maintenance }}{{ $_ := set $roles "migrate" (list "admin" "chat_db" "runtime_db" "broker_db" "dump_db") }}{{ end }}
 {{- range $role, $keys := $roles }}
@@ -127,8 +130,15 @@ spec:
             {{- end }}
             {{- if $agent }}
             - {name: WADDLEBY_PLAN_DIR, value: /home/waddleby/plan}
+            {{- if $v.browser.enabled }}
+            - {name: WADDLEBY_BROWSER_JOBS, value: {{ $v.browser.jobs | quote }}}
+            {{- end }}
             - {name: WADDLEBY_PLAN_BACKGROUND, value: {{ $v.planBackground | quote }}}
             {{- else if eq $role "worker" }}
+            {{- if $v.browser.enabled }}
+            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser:9400"}
+            - {name: WADDLEBY_BROWSER_JOBS, value: {{ $v.browser.jobs | quote }}}
+            {{- end }}
             - {name: WADDLEBY_TRIAGE_WINDOW, value: {{ $v.usage.triageWindow | quote }}}
             - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $v.usage.triageMonthlyTokens | int64 | quote }}}
             - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
@@ -138,6 +148,9 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: decisions_api_key}
             {{- else if $api }}
+            {{- if $v.browser.enabled }}
+            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser:9400"}
+            {{- end }}
             - {name: WADDLEBY_WEB, value: "true"}
             - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
             {{- if $v.voice }}

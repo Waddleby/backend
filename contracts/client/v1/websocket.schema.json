@@ -33,6 +33,37 @@
       "required": ["id", "error"],
       "not": {"required": ["result", "id"]}
     },
+    "BrowserBox": {"type": "object", "description": "In page pixels of the watched window.", "required": ["x", "y", "width", "height"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
+    "BrowserWindow": {"type": "object", "required": ["id", "title", "url", "owner", "driver", "loading"], "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 64}, "title": {"type": "string"}, "url": {"type": "string", "description": "Empty for a window without a web page."}, "run": {"type": "string", "description": "The browser job that opened it."},
+      "owner": {"type": "string", "enum": ["you", "pip"], "description": "The assistant never sees a window of the owner unless it was shared."}, "driver": {"type": "string", "enum": ["you", "pip"], "description": "Who controls it now."}, "loading": {"type": "boolean"}}},
+    "BrowserStep": {"type": "object", "description": "One action of the assistant, written by the server from what happened and never by a model.", "required": ["window", "n", "kind", "state", "label", "at"], "properties": {"window": {"type": "string", "minLength": 1, "maxLength": 64}, "n": {"type": "integer", "minimum": 1, "description": "A later message with the same number replaces this one."},
+      "kind": {"type": "string", "description": "open, read, look, click, type, choose, scroll, back, share, which names a detail about the owner that the site got, form, which prepared a form for the owner, or send, which sent it. Show the label alone for an unknown one."}, "state": {"type": "string", "enum": ["doing", "done", "failed"]}, "label": {"type": "string", "maxLength": 120}, "box": {"$ref": "#/$defs/BrowserBox"}, "at": {"type": "string", "format": "date-time"}}},
+    "BrowserCommand": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["type", "window"], "properties": {"type": {"const": "watch"}, "window": {"type": "string", "minLength": 1, "maxLength": 64}}},
+        {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"const": "open"}, "address": {"type": "string", "maxLength": 4096}}},
+        {"type": "object", "additionalProperties": false, "required": ["type", "address"], "properties": {"type": {"const": "go"}, "address": {"type": "string", "maxLength": 4096}}},
+        {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"type": "string", "enum": ["seen", "back", "forward", "reload", "close", "take", "give", "copy"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["type", "event", "x", "y"], "properties": {"type": {"const": "pointer"}, "event": {"type": "string", "enum": ["move", "down", "up"]}, "x": {"type": "number", "minimum": -100000, "maximum": 100000}, "y": {"type": "number", "minimum": -100000, "maximum": 100000}, "clicks": {"type": "integer", "minimum": 1, "maximum": 3}}},
+        {"type": "object", "additionalProperties": false, "required": ["type", "x", "y", "dx", "dy"], "properties": {"type": {"const": "wheel"}, "x": {"type": "number", "minimum": -100000, "maximum": 100000}, "y": {"type": "number", "minimum": -100000, "maximum": 100000}, "dx": {"type": "number", "minimum": -100000, "maximum": 100000}, "dy": {"type": "number", "minimum": -100000, "maximum": 100000}}},
+        {"type": "object", "additionalProperties": false, "required": ["type", "event", "key", "code"], "properties": {"type": {"const": "key"}, "event": {"type": "string", "enum": ["down", "up"]}, "key": {"type": "string", "maxLength": 32}, "code": {"type": "string", "maxLength": 32}, "shift": {"type": "boolean"}, "alt": {"type": "boolean"}, "command": {"type": "boolean", "description": "Command on a Mac, Control elsewhere."}}},
+        {"type": "object", "additionalProperties": false, "required": ["type", "text"], "properties": {"type": {"const": "text"}, "text": {"type": "string", "maxLength": 20000}}},
+        {"type": "object", "additionalProperties": false, "required": ["type", "accept"], "properties": {"type": {"const": "answer"}, "accept": {"type": "boolean"}, "value": {"type": "string", "maxLength": 4096}}},
+        {"type": "object", "additionalProperties": false, "required": ["type", "index"], "properties": {"type": {"const": "choose"}, "index": {"type": "integer", "minimum": 0}}}
+      ]
+    },
+    "BrowserEvent": {
+      "oneOf": [
+        {"type": "object", "required": ["type", "windows"], "properties": {"type": {"const": "state"}, "windows": {"type": "array", "items": {"$ref": "#/$defs/BrowserWindow"}}}},
+        {"type": "object", "required": ["type", "step"], "properties": {"type": {"const": "step"}, "step": {"$ref": "#/$defs/BrowserStep"}}},
+        {"type": "object", "required": ["type", "window", "steps"], "properties": {"type": {"const": "steps"}, "window": {"type": "string", "minLength": 1, "maxLength": 64}, "steps": {"type": "array", "items": {"$ref": "#/$defs/BrowserStep"}}}},
+        {"type": "object", "required": ["type", "window"], "properties": {"type": {"const": "opened"}, "window": {"type": "string", "minLength": 1, "maxLength": 64}}},
+        {"type": "object", "required": ["type", "window", "kind", "message", "value"], "properties": {"type": {"const": "dialog"}, "window": {"type": "string", "minLength": 1, "maxLength": 64}, "kind": {"type": "string", "enum": ["alert", "confirm", "prompt", "beforeunload"]}, "message": {"type": "string"}, "value": {"type": "string"}}},
+        {"type": "object", "required": ["type", "window", "box", "options"], "properties": {"type": {"const": "choices"}, "window": {"type": "string", "minLength": 1, "maxLength": 64}, "box": {"$ref": "#/$defs/BrowserBox"}, "options": {"type": "array", "items": {"type": "object", "required": ["label", "disabled", "selected"], "properties": {"label": {"type": "string"}, "disabled": {"type": "boolean"}, "selected": {"type": "boolean"}}}}}},
+        {"type": "object", "required": ["type", "text"], "properties": {"type": {"const": "copied"}, "text": {"type": "string"}}},
+        {"type": "object", "required": ["type", "message"], "properties": {"type": {"const": "problem"}, "message": {"type": "string"}}}
+      ]
+    },
     "ServerFrame": {
       "oneOf": [
         {"$ref": "#/$defs/Control"},

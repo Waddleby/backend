@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -25,4 +26,36 @@ func stopDiscretionary(ctx context.Context, tx pgx.Tx, includeResearch bool) err
 		}
 	}
 	return nil
+}
+
+// researchSummary is what later turns get of a report, which answers first and
+// then explains. The clients show the same part in the conversation.
+func researchSummary(body string) string {
+	const limit = 900
+	if len(body) <= limit {
+		return body
+	}
+	var lines []string
+	for line := range strings.Lines(body) {
+		plain := strings.TrimSpace(line)
+		link := strings.HasPrefix(plain, "https://") && !strings.ContainsAny(plain, " \t")
+		if !link && !strings.HasPrefix(plain, "|") {
+			lines = append(lines, plain)
+		}
+	}
+	var b strings.Builder
+	for part := range strings.SplitSeq(strings.Join(lines, "\n"), "\n\n") {
+		if part = strings.TrimSpace(part); part == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString("\n\n")
+		}
+		b.WriteString(part)
+		// A title or a greeting alone is no answer.
+		if b.Len() >= 80 {
+			break
+		}
+	}
+	return clipBytes(b.String(), limit)
 }

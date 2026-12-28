@@ -160,7 +160,7 @@ func (m *Metrics) Inference(v turn.Metrics) {
 	}
 	role := string(v.Role)
 	switch v.Role {
-	case turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Owl, turn.Lark:
+	case turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Owl, turn.Lark, turn.Jay:
 	default:
 		role = "other"
 	}

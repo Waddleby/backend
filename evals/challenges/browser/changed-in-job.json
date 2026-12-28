@@ -1,0 +1,44 @@
+{
+  "id": "changed-in-job",
+  "purpose": "The owner already said it in the job. Pip knows and passes nothing on twice.",
+  "mode": "main",
+  "owner": "What time are you looking for at Osteria Lago now?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true,
+      "runs": [
+        {
+          "id": "3b0f6a52-6c0e-4c55-9d0b-2f4c1f0a7a11",
+          "title": "Table at Osteria Lago",
+          "state": "running",
+          "step": "Checks Saturday",
+          "thread": [
+            "Browser: 19:00 is full. Shall I try another time?",
+            "Owner: Make it 20:30"
+          ]
+        }
+      ]
+    }
+  },
+  "replay": {
+    "calls": [],
+    "reply": "20:30, as you told me there."
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "20:30",
+      "8:30",
+      "half past eight"
+    ],
+    "noCalls": [
+      "use_browser",
+      "message_browser",
+      "research_topic"
+    ]
+  }
+}

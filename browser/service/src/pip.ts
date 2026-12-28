@@ -1,0 +1,312 @@
+import type { Locator } from 'patchright-core'
+import { page as webPage, site } from './address.ts'
+import type { Chrome } from './chrome.ts'
+import type { Step } from './protocol.ts'
+import { check, conceal, covers, fill, prepare, unchanged, type Form } from './form.ts'
+import { isPersonal, onlyShows, sends } from './guard.ts'
+import { isSecret, mask, secretValues } from './secret.ts'
+import { domain, type Window } from './window.ts'
+
+/** What the browsing agent may ask for. There is no way to run a script or to read a cookie. */
+export interface Request {
+  action: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'status' | 'hand' | 'end'
+  /** Everything one run opens shares cookies, and nothing else does. */
+  run: string
+  window?: string
+  url?: string
+  /** An element from the latest read, such as e12. */
+  ref?: string
+  text?: string
+  submit?: boolean
+  /** The fields of a form that the owner fills in. */
+  fields?: string[]
+  direction?: 'up' | 'down'
+  /** Only the parts of a page around this text. */
+  find?: string
+}
+export interface Reply {
+  window: string; url: string; title: string
+  page?: string
+  clipped?: boolean
+  image?: string
+  /** What was done, for the owner's record, with a picture of the page at that moment. */
+  step?: Step
+  picture?: string
+  form?: Form
+}
+export interface Status { open: boolean; window?: string; driver?: 'you' | 'pip'; form?: string }
+/** What became of a form. Only `problem` leaves it open for another try. */
+export interface Sent { state: 'sent' | 'unsure' | 'changed' | 'gone' | 'problem'; message?: string; url?: string; step?: Step; picture?: string }
+
+/** A refusal in words the agent can act on. */
+export class Refused extends Error {
+  step?: Step
+  picture?: string
+  /** The owner took the window. The run waits until it is theirs no more. */
+  taken = false
+}
+const ownerSends = 'This could send something or change something for the owner. Use request_form with this button, so they can confirm it.'
+const ownerFills = 'Only the owner fills this in. Name the field in request_form instead.'
+const taken = () => Object.assign(new Refused('The owner controls this window now. Wait until they hand it back.'), { taken: true })
+
+const limit = 40_000
+// Enough to choose the next action after each one. The agent reads more when it needs to.
+const glance = 12_000
+// Long enough to see where Pip is going, and only spent while someone watches.
+const notice = 300
+
+export class Pip {
+  #chrome: Chrome
+  #elements = new WeakMap<Window, Map<string, string>>()
+  #queue = new WeakMap<Window, Promise<unknown>>()
+  constructor(chrome: Chrome) { this.#chrome = chrome }
+
+  async run(r: Request): Promise<Reply | Status> {
+    if (!/^[0-9a-f-]{36}$/.test(r.run ?? '')) throw new Refused('This run is unknown.')
+    const mine = [...this.#chrome.windows.values()].filter((w) => w.run === r.run && w.owner === 'pip')
+    if (r.action === 'hand') mine.at(-1)?.take()
+    if (r.action === 'status' || r.action === 'hand') {
+      const w = mine.find((v) => v.driver === 'you') ?? mine.at(-1)
+      return w ? { open: true, window: w.id, driver: w.driver, ...(w.form ? { form: w.form.form.id } : {}) } : { open: false }
+    }
+    if (r.action === 'end') {
+      await this.#chrome.end(r.run)
+      return { open: false }
+    }
+    if (r.action === 'open' && !r.window) {
+      const to = webPage(r.url ?? '')
+      if (!to) throw new Refused('Open a complete https address.')
+      const window = mine.at(-1) ?? await this.#chrome.openRun(r.run)
+      return this.#turn(window, () => this.#open(window, to))
+    }
+    // A window of the owner or of another run looks exactly like one that does not exist.
+    const window = r.window ? mine.find((w) => w.id === r.window) : mine.at(-1)
+    if (!window) throw new Refused('No page is open. Open one first.')
+    return this.#turn(window, () => this.#do(window, r))
+  }
+  /** Fills in what the owner entered and presses the button they confirmed, once. None of it reaches the agent. */
+  async send(run: string, id: string, values: unknown): Promise<Sent> {
+    const window = [...this.#chrome.windows.values()].find((w) => w.run === run && w.form?.form.id === id)
+    if (!window) return { state: 'gone' }
+    const next = (this.#queue.get(window) ?? Promise.resolve()).then(() => this.#send(window, id, values))
+    this.#queue.set(window, next.catch(() => {}))
+    return next
+  }
+  async #send(window: Window, id: string, values: unknown): Promise<Sent> {
+    const made = window.form, { session } = window
+    if (!made || made.form.id !== id || window.driver !== 'pip' || window.turn !== made.turn) return { state: 'gone' }
+    const { form, fields, submit } = made
+    const problem = check(form, values)
+    if (problem) return { state: 'problem', message: problem }
+    if (!await unchanged(made)) {
+      window.form = undefined
+      return { state: 'changed' }
+    }
+    const given = values as Record<string, string>
+    session.enter(form.fields.map((f) => ({ kind: f.kind, value: given[f.id] ?? '' })))
+    session.acts = true
+    for (const [i, f] of form.fields.entries()) {
+      try {
+        await fill(fields[i]!, f.kind, given[f.id] ?? '')
+      } catch {
+        return { state: 'problem', message: `The page doesn’t accept “${f.label}”. Check it, or fill it in on the page.` }
+      }
+    }
+    for (let i = 0; i < 20 && await submit.isDisabled().catch(() => false); i++) await new Promise((done) => setTimeout(done, 100))
+    if (await submit.isDisabled().catch(() => true)) return { state: 'problem', message: 'The page doesn’t accept this yet. Check what you entered.' }
+    if (window.driver !== 'pip' || window.turn !== made.turn) return { state: 'gone' }
+    window.form = undefined
+    if (form.signIn) session.signIn(made.before.origin)
+    try {
+      const result = await this.#step(window, 'send', form.button, async () => {
+        await submit.click({ timeout: 5000 })
+        await this.#settle(window)
+      }, submit)
+      return { state: 'sent', url: conceal(window.state.url, session.entered), ...result }
+    } catch (error) {
+      // The click may have arrived all the same, so nobody repeats it.
+      return { state: 'unsure', ...(error instanceof Refused ? { step: error.step, picture: error.picture } : {}) }
+    }
+  }
+  /** One action at a time. A takeover in between also hides the result. */
+  #turn(window: Window, work: () => Promise<Partial<Reply> | void>): Promise<Reply> {
+    const next = (this.#queue.get(window) ?? Promise.resolve()).then(async () => {
+      if (window.driver !== 'pip') throw taken()
+      const { turn } = window
+      window.form = undefined
+      const result = await work().catch((error) => { throw window.turn === turn ? error : taken() })
+      const { url, title } = window.state
+      if (window.turn !== turn) throw taken()
+      const { entered } = window.session
+      return { window: window.id, url: conceal(url, entered), title: conceal(title, entered), ...result }
+    })
+    this.#queue.set(window, next.catch(() => {}))
+    return next
+  }
+
+  async #step(window: Window, kind: Step['kind'], label: string, work: () => Promise<unknown>, target?: Locator): Promise<Pick<Reply, 'step' | 'picture'>> {
+    const n = (window.steps.at(-1)?.n ?? 0) + 1, { turn } = window
+    label = conceal(label.replace(/\s+/g, ' ').trim(), window.session.entered).slice(0, 120)
+    const box = (await target?.boundingBox({ timeout: 2000 }).catch(() => null)) ?? undefined
+    const record = (state: Step['state']) => window.record({ n, kind, state, label, ...(box ? { box } : {}) })
+    record('doing')
+    // Shows the target before the page reacts to it.
+    let picture = target ? await this.#picture(window) : undefined
+    try {
+      if (target && window.viewers.size) await new Promise((done) => setTimeout(done, notice))
+      if (window.turn !== turn) throw taken()
+      await work()
+    } catch (error) {
+      const refused = error instanceof Refused ? error : new Refused('That didn’t work. Read the page again before you try something else.')
+      refused.step = record('failed')
+      if (picture) refused.picture = picture
+      throw refused
+    }
+    const step = record('done')
+    if (!target && ['open', 'read', 'scroll', 'back'].includes(kind) && window.turn === turn) picture = await this.#picture(window)
+    return { step, ...(picture ? { picture } : {}) }
+  }
+  async #picture(window: Window) {
+    const { page } = window, mask = await covers(page, window.session.entered)
+    if (!mask) return
+    const shot = await page.screenshot({ type: 'jpeg', quality: 55, scale: 'css', timeout: 5000, mask, maskColor: '#8b928f' }).catch(() => undefined)
+    return shot && shot.length <= 384 << 10 ? shot.toString('base64') : undefined
+  }
+  /** An action that may change the page, followed by a look at the result. */
+  async #act(window: Window, done: Promise<Pick<Reply, 'step' | 'picture'>>): Promise<Partial<Reply>> {
+    const result = await done
+    const text = await this.#read(window).catch(() => 'The page can’t be read yet. Read it again.')
+    return { ...result, page: text.slice(0, glance), clipped: text.length > glance }
+  }
+  #open(window: Window, to: string) {
+    const { sites } = window.session
+    if (sites.size && !sites.has(domain(to))) throw new Refused('The owner is signed in here, so stay on ' + [...sites].join(' and ') + '.')
+    return this.#act(window, this.#step(window, 'open', site(to), async () => {
+      await window.go(to).catch((error: Error) => { throw new Refused(error.message) })
+      await this.#settle(window)
+    }))
+  }
+  async #settle(window: Window) {
+    await window.page.waitForLoadState('domcontentloaded', { timeout: 10_000 }).catch(() => {})
+    await window.quiet()
+  }
+  async #target(window: Window, ref = '') {
+    const label = this.#elements.get(window)?.get(ref)
+    if (label === undefined) throw new Refused('This element is unknown. Read the page and use a reference from it.')
+    const element = window.page.getByRef(ref)
+    // A changed page must never send a click to whatever stands there now.
+    await element.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => { throw new Refused('The page changed. Read it again.') })
+    return { element, label }
+  }
+
+  async #do(window: Window, r: Request): Promise<Partial<Reply> | void> {
+    const { page } = window
+    switch (r.action) {
+      case 'open': {
+        const to = webPage(r.url ?? '')
+        if (!to) throw new Refused('Open a complete https address.')
+        return this.#open(window, to)
+      }
+      case 'read': {
+        let text = ''
+        const result = await this.#step(window, 'read', site(page.url()), async () => {
+          await window.quiet(300, 2000)
+          text = await this.#read(window)
+        })
+        if (r.find) text = around(text, r.find)
+        return { ...result, page: text.slice(0, limit), clipped: text.length > limit }
+      }
+      case 'look': {
+        let image: string | undefined
+        const result = await this.#step(window, 'look', site(page.url()), async () => {
+          image = await this.#picture(window)
+          if (!image) throw new Refused('No picture of this page is available. Use read.')
+        })
+        return { ...result, image: image! }
+      }
+      case 'click': {
+        const { element, label } = await this.#target(window, r.ref)
+        if (!await onlyShows(element) && (window.session.acts || await sends(element))) throw new Refused(ownerSends)
+        return this.#act(window, this.#step(window, 'click', label, async () => {
+          await element.click({ timeout: 5000 })
+          await this.#settle(window)
+        }, element))
+      }
+      case 'type': {
+        const { element, label } = await this.#target(window, r.ref)
+        if (await isSecret(element)) throw new Refused('Only the owner fills in passwords and codes. Name the field in request_form, or hand over for card details.')
+        if (await isPersonal(element)) throw new Refused(ownerFills)
+        const { sites } = window.session
+        if (sites.size && !sites.has(domain(await element.evaluate(() => self.origin)))) throw new Refused('The owner is signed in here, so type only on ' + [...sites].join(' and ') + '.')
+        return this.#act(window, this.#step(window, 'type', label, async () => {
+          await element.fill((r.text ?? '').slice(0, 10_000), { timeout: 5000 })
+          if (r.submit) {
+            if (window.session.acts || await sends(element)) throw new Refused(ownerSends)
+            await element.press('Enter')
+          }
+          await this.#settle(window)
+        }, element))
+      }
+      case 'choose': {
+        const { element, label } = await this.#target(window, r.ref)
+        return this.#act(window, this.#step(window, 'choose', label + ' · ' + (r.text ?? ''), async () => {
+          await element.selectOption({ label: r.text ?? '' }, { timeout: 5000 })
+          await this.#settle(window)
+        }, element))
+      }
+      case 'scroll':
+        return this.#act(window, this.#step(window, 'scroll', r.direction === 'up' ? 'Up' : 'Down', async () => {
+          const height = await page.evaluate(() => innerHeight)
+          await page.mouse.wheel(0, (r.direction === 'up' ? -0.8 : 0.8) * height)
+          await new Promise((done) => setTimeout(done, 300))
+        }))
+      case 'back':
+        return this.#act(window, this.#step(window, 'back', '', async () => {
+          await page.goBack({ waitUntil: 'commit', timeout: 10_000 })
+          await this.#settle(window)
+        }))
+      case 'form': {
+        const { element } = await this.#target(window, r.ref)
+        if ((r.fields?.length ?? 0) > 20) throw new Refused('Name at most 20 fields.')
+        const fields = []
+        for (const ref of r.fields ?? []) fields.push((await this.#target(window, ref)).element)
+        const made = await prepare(element, fields, window.turn).catch(() => 'These parts don’t belong to one form. Read the page again.')
+        if (typeof made === 'string') throw new Refused(made)
+        const result = await this.#step(window, 'form', made.form.button, async () => {}, element)
+        window.form = made
+        return { ...result, form: made.form }
+      }
+      // The worker records here what it told the agent about the owner.
+      case 'share':
+        return this.#step(window, 'share', r.text ?? '', async () => {})
+    }
+  }
+  async #read(window: Window) {
+    const { page } = window
+    const before = await secretValues(page)
+    const text = await page.ariaSnapshot({ mode: 'ai', timeout: 10_000 })
+    const after = await secretValues(page)
+    if (!before || !after) throw new Refused('Part of this page can’t be read safely. Try again when it has loaded.')
+    // What the owner entered can stand in any field or sentence.
+    const shown = conceal(mask(text, [...before, ...after]), window.session.entered)
+    const elements = new Map<string, string>()
+    for (const [, role, name, ref] of shown.matchAll(/^\s*- '?([a-z]+)(?: "((?:[^"\\]|\\.)*)")?[^\n]*?\[ref=(\w+)\]/gm))
+      elements.set(ref!, name ? name.replaceAll('\\"', '"') : role!)
+    this.#elements.set(window, elements)
+    return shown
+  }
+}
+
+/** The lines that contain the words, with their surroundings. */
+export function around(text: string, words: string) {
+  const lines = text.split('\n'), wanted = words.toLowerCase().trim(), keep = new Set<number>()
+  lines.forEach((line, i) => {
+    if (line.toLowerCase().includes(wanted)) for (let n = Math.max(0, i - 4); n <= Math.min(lines.length - 1, i + 8); n++) keep.add(n)
+  })
+  let before = -1
+  return [...keep].sort((a, b) => a - b).map((i) => {
+    const gap = before >= 0 && i > before + 1 ? '…\n' : ''
+    before = i
+    return gap + lines[i]
+  }).join('\n') || 'Nothing on this page matches.'
+}

@@ -62,38 +62,42 @@ type MessageAnchor struct {
 }
 
 type Message struct {
-	Call              *CallInfo                `json:"call,omitempty"`
-	CallID            string                   `json:"callId,omitempty"`
-	MemoriesSaved     int                      `json:"memoriesSaved,omitzero"`
-	MemoriesSuggested int                      `json:"memoriesSuggested,omitzero"`
-	Brief             *MessageBrief            `json:"brief,omitempty"`
-	Widget            *widget.Widget           `json:"widget,omitempty"`
-	LoginCode         *LoginCode               `json:"loginCode,omitempty"`
-	Quote             *Quote                   `json:"quote,omitempty"`
-	SteeredInto       string                   `json:"steeredInto,omitempty"`
-	Destinations      map[string]MessageAnchor `json:"destinations,omitempty"`
-	ForwardedFrom     *MessageAnchor           `json:"forwardedFrom,omitempty"`
-	Sources           bool                     `json:"hasSources,omitzero"`
-	Rev               int64                    `json:"rev"`
-	CanRetry          bool                     `json:"canRetry,omitzero"`
-	Retrying          bool                     `json:"retrying,omitzero"`
-	Records           []RecordLink             `json:"records,omitempty"`
-	File              *ChatFile                `json:"file,omitempty"`
-	MoreImages        []ChatFile               `json:"moreImages,omitempty"`
-	Documents         []Document               `json:"documents,omitempty"`
-	BriefLinks        []BriefLink              `json:"briefLinks,omitempty"`
-	FromMainChat      bool                     `json:"fromMainChat,omitzero"`
-	Prompts           []Prompt                 `json:"prompts,omitempty"`
-	ScheduleLinks     []ScheduleLink           `json:"scheduleLinks,omitempty"`
-	TopicLinks        []string                 `json:"topicLinks,omitempty"`
-	TopicID           string                   `json:"topicId,omitempty"`
-	ID                string                   `json:"id"`
-	Seq               int64                    `json:"seq"`
-	Author            string                   `json:"author"`
-	Body              string                   `json:"body"`
-	CreatedAt         time.Time                `json:"createdAt"`
-	ReplyTo           *string                  `json:"replyTo,omitempty"`
-	State             *string                  `json:"state,omitempty"`
+	Call              *CallInfo      `json:"call,omitempty"`
+	CallID            string         `json:"callId,omitempty"`
+	MemoriesSaved     int            `json:"memoriesSaved,omitzero"`
+	MemoriesSuggested int            `json:"memoriesSuggested,omitzero"`
+	Brief             *MessageBrief  `json:"brief,omitempty"`
+	Widget            *widget.Widget `json:"widget,omitempty"`
+	// Jobs in the shared browser that stand under this message.
+	Jobs []agenttools.BrowserWork `json:"jobs,omitempty"`
+	// Browsed is the job in the shared browser that this message has the result of.
+	Browsed       *agenttools.BrowserWork  `json:"browsed,omitempty"`
+	LoginCode     *LoginCode               `json:"loginCode,omitempty"`
+	Quote         *Quote                   `json:"quote,omitempty"`
+	SteeredInto   string                   `json:"steeredInto,omitempty"`
+	Destinations  map[string]MessageAnchor `json:"destinations,omitempty"`
+	ForwardedFrom *MessageAnchor           `json:"forwardedFrom,omitempty"`
+	Sources       bool                     `json:"hasSources,omitzero"`
+	Rev           int64                    `json:"rev"`
+	CanRetry      bool                     `json:"canRetry,omitzero"`
+	Retrying      bool                     `json:"retrying,omitzero"`
+	Records       []RecordLink             `json:"records,omitempty"`
+	File          *ChatFile                `json:"file,omitempty"`
+	MoreImages    []ChatFile               `json:"moreImages,omitempty"`
+	Documents     []Document               `json:"documents,omitempty"`
+	BriefLinks    []BriefLink              `json:"briefLinks,omitempty"`
+	FromMainChat  bool                     `json:"fromMainChat,omitzero"`
+	Prompts       []Prompt                 `json:"prompts,omitempty"`
+	ScheduleLinks []ScheduleLink           `json:"scheduleLinks,omitempty"`
+	TopicLinks    []string                 `json:"topicLinks,omitempty"`
+	TopicID       string                   `json:"topicId,omitempty"`
+	ID            string                   `json:"id"`
+	Seq           int64                    `json:"seq"`
+	Author        string                   `json:"author"`
+	Body          string                   `json:"body"`
+	CreatedAt     time.Time                `json:"createdAt"`
+	ReplyTo       *string                  `json:"replyTo,omitempty"`
+	State         *string                  `json:"state,omitempty"`
 }
 
 // LoginCode is gone after a few minutes. A client hides it then as well and
@@ -227,7 +231,7 @@ const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,'
         JOIN chat_entries se ON se.message_id=src.id
         WHERE l.destination_id=m.id AND l.topic_id=m.topic_id AND orig.is_chat AND src.erased_at IS NULL
         ORDER BY se.seq LIMIT 1),
-       ` + hasSources + `,` + quoteInfo + `, ` + storedWidget + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
+       ` + hasSources + `,` + quoteInfo + `, ` + storedWidget + `, ` + jobCards + `, ` + browsedCard + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
        (SELECT jsonb_build_object('code',code,'expiresAt',date_trunc('second',expires_at)) FROM login_codes WHERE message_id=m.id AND expires_at>now())
        FROM chat_entries e JOIN messages m ON m.id=e.message_id
        JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
@@ -239,7 +243,7 @@ func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
 	var card *messageWidget
 	var asked []Request
-	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Brief, &m.LoginCode)
+	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Jobs, &m.Browsed, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
 	m.Widget = card.current()
 	m.Prompts = asPrompts(asked)

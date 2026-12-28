@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -104,5 +105,83 @@ func TestLongRequest(t *testing.T) {
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("worker waited for an agent that is gone")
+	}
+}
+
+// Browser actions of a run travel back to the worker that started it.
+func TestBrowserBus(t *testing.T) {
+	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
+		t.Skip("run deploy/chat-test.sh")
+	}
+	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
+	defer stop()
+	open := func(role string) *Bus {
+		pw, err := os.ReadFile("/run/secrets/bus_" + role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := Connect("nats://nats:4222", role, string(pw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		return b
+	}
+	agent, worker := open("agent"), open("worker")
+	if err := worker.Prepare(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ready := make(chan struct{})
+	go func() {
+		_ = agent.Serve(ctx, 2, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string) error) (turn.Answer, error) {
+			if r.Research {
+				if r.Ask == nil {
+					return turn.Answer{Final: "no browser"}, nil
+				}
+				out, err := r.Ask(turn.BrowserTask{Title: "Prices", Goal: "Prices in June"})
+				return turn.Answer{Final: out}, err
+			}
+			v, err := r.Act(turn.BrowserAction{Action: "look", URL: "https://lago.example/"})
+			if err != nil || len(v.JPEG) != 384<<10 || len(v.Page) != 40_000 {
+				return turn.Answer{}, errors.New("lost the picture")
+			}
+			if v, err = r.Act(turn.BrowserAction{Action: "read"}); err != nil || !v.Stop {
+				return turn.Answer{}, errors.New("did not stop")
+			}
+			return turn.Answer{Final: turn.BrowserResult{Outcome: "done", Text: "Seen."}.Encode()}, nil
+		}, func() { close(ready) })
+	}()
+	<-ready
+	request := turn.Request{Browse: true, Long: true, Role: turn.Jay, History: []turn.Line{{Author: "owner", Body: "Task"}},
+		Act: func(a turn.BrowserAction) (turn.BrowserView, error) {
+			if a.Action == "look" {
+				return turn.BrowserView{JPEG: make([]byte, 384<<10), Page: strings.Repeat("x", 40_000)}, nil
+			}
+			return turn.BrowserView{}, errors.New("the run is over")
+		}}
+	a, err := worker.Turn(ctx, request, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := turn.ParseBrowserResult(a.Final); !ok || r.Text != "Seen." {
+		t.Fatal(a.Final)
+	}
+	// Research waits for a page while both sides see that the other is there.
+	research := turn.Request{Research: true, Long: true, Browser: true, Role: turn.Kite, History: []turn.Line{{Author: "owner", Body: "Public research brief: June"}},
+		Ask: func(q turn.BrowserTask) (string, error) {
+			time.Sleep(3 * time.Second)
+			return "CHF 240 for " + q.Goal, nil
+		}}
+	if a, err = worker.Turn(ctx, research, nil, nil); err != nil || a.Final != "CHF 240 for Prices in June" {
+		t.Fatal("research", a.Final, err)
+	}
+	research.Browser = false
+	if a, err = worker.Turn(ctx, research, nil, nil); err != nil || a.Final != "no browser" {
+		t.Fatal("research got a browser", a.Final, err)
+	}
+	// A browser job never carries the rights of a conversation.
+	request.Tools = true
+	if _, err = worker.Turn(ctx, request, nil, nil); err == nil {
+		t.Fatal("accepted a browser job with tools")
 	}
 }

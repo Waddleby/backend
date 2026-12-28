@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,7 @@ type Server struct {
 	sockets    sync.RWMutex
 	closing    chan struct{}
 	preview    preview
+	browser    *liveBrowser
 }
 
 func New(store *chat.Store) *Server                         { return &Server{store: store, closing: make(chan struct{})} }
@@ -113,6 +115,23 @@ func (s *Server) Handler(token string) http.Handler {
 	routes.HandleFunc("POST /v1/chat/voice", s.startVoice)
 
 	routes.HandleFunc("GET /v1/chat/socket", s.events)
+	routes.HandleFunc("GET /v1/chat/browser", s.browserStatus)
+	routes.HandleFunc("GET "+browserSocket, s.browserLive)
+	routes.HandleFunc("GET /v1/chat/browser/runs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		run, err := s.store.BrowserReplay(r.Context(), r.PathValue("id"))
+		respond(w, run, err)
+	})
+	routes.HandleFunc("POST /v1/chat/browser/runs/{id}/form", s.browserForm)
+	routes.HandleFunc("POST /v1/chat/browser/runs/{id}/message", func(w http.ResponseWriter, r *http.Request) {
+		if body, ok := readLimited(w, r, "invalid_message", 16<<10); ok {
+			respond(w, map[string]string{"state": "sent"}, s.store.TellBrowser(r.Context(), r.PathValue("id"), body))
+		}
+	})
+	routes.HandleFunc("GET /v1/chat/browser/runs/{id}/pictures/{n}", func(w http.ResponseWriter, r *http.Request) {
+		n, _ := strconv.Atoi(r.PathValue("n"))
+		data, err := s.store.BrowserPicture(r.Context(), r.PathValue("id"), n)
+		respond(w, map[string]any{"n": n, "data": data}, err)
+	})
 	for method, path := range readRoutes {
 		routes.HandleFunc("GET /v1/chat"+path, func(w http.ResponseWriter, r *http.Request) {
 			q, err := httpQuery(r)
@@ -140,13 +159,14 @@ func (s *Server) Handler(token string) http.Handler {
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		if s.WebSession != nil && r.URL.Path == "/v1/chat/socket" && r.Header.Get("Origin") != "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol && len(r.Header.Values("Authorization")) == 0 {
-			s.events(w, r)
+		socket := map[string]http.HandlerFunc{"/v1/chat/socket": s.events, browserSocket: s.browserLive}[r.URL.Path]
+		if s.WebSession != nil && socket != nil && r.Method == http.MethodGet && r.Header.Get("Origin") != "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol && len(r.Header.Values("Authorization")) == 0 {
+			socket(w, r)
 			return
 		}
 		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		authenticated := len(token) == 64 && subtle.ConstantTimeCompare([]byte(key), []byte(token)) == 1
-		if !authenticated && ok && s.WebSession != nil && r.URL.Path != "/v1/chat/socket" && r.URL.Path != "/v1/chat/push" {
+		if !authenticated && ok && s.WebSession != nil && socket == nil && r.URL.Path != "/v1/chat/push" {
 			authenticated = s.WebSession(key, r.Method != "GET")
 		}
 		if !authenticated && ok && s.Device != nil {

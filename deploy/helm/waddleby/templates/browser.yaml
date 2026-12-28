@@ -1,0 +1,225 @@
+{{- $v := .Values }}
+{{- $name := include "wb.name" . }}
+{{- if $v.browser.enabled }}
+{{- $claim := default (printf "%s-browser" $name) $v.browser.storage.existingClaim }}
+{{- /* Who may connect to whom. Chrome reaches the proxy and nothing else. */}}
+{{- $from := dict "browser" (list "api" "worker") "chrome" (list "browser") "browser-proxy" (list "chrome") }}
+{{- $port := dict "browser" 9400 "chrome" 9333 "browser-proxy" 3128 }}
+{{- $to := dict "browser" "chrome" "chrome" "browser-proxy" }}
+{{- $keys := dict "browser" (list "browser_token" "chrome_token") "chrome" (list "chrome_token") "browser-proxy" list }}
+{{- $image := dict "browser" $v.images.browser "chrome" $v.images.chrome "browser-proxy" $v.images.chat }}
+{{- range $role := list "browser" "chrome" "browser-proxy" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-{{ $role }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "wb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- range get $from $role }}
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+              app.kubernetes.io/component: {{ . }}
+        {{- end }}
+      ports: [{protocol: TCP, port: {{ get $port $role }}}]
+  egress:
+    {{- with get $to $role }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+              app.kubernetes.io/component: {{ . }}
+      ports: [{protocol: TCP, port: {{ get $port . }}}]
+    {{- end }}
+    - to:
+        {{- if $v.network.dnsCIDR }}
+        - ipBlock: {cidr: {{ $v.network.dnsCIDR | quote }}}
+        {{- else }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $v.network.dnsNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- $v.network.dnsLabels | toYaml | nindent 14 }}
+        {{- end }}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{- if eq $role "browser-proxy" }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- include "wb.reserved" $ | nindent 14 }}
+      ports: [{protocol: TCP, port: 80}, {protocol: TCP, port: 443}]
+    {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-{{ $role }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+  ports:
+    - {name: {{ $role }}, port: {{ get $port $role }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-{{ $role }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  replicas: {{ ternary 0 1 $v.maintenance }}
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- include "wb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  template:
+    metadata:
+      labels:
+        {{- include "wb.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $role }}
+      annotations:
+        waddleby.app/credential-revision: {{ $v.secretRevision | quote }}
+    spec:
+      {{- include "wb.pod" (dict "root" $ "uid" 10001) | nindent 6 }}
+      {{- if eq $role "chrome" }}
+      {{- if $v.browser.userNamespace }}
+      hostUsers: false
+      {{- end }}
+      {{- with $v.browser.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ $role }}
+          image: {{ get $image $role | quote }}
+          imagePullPolicy: {{ $v.images.pullPolicy }}
+          {{- if eq $role "chrome" }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+            # The default profile blocks Chrome's own sandbox. Without this file on
+            # the node the container does not start.
+            seccompProfile: {type: Localhost, localhostProfile: {{ $v.browser.seccompProfile | quote }}}
+          {{- else }}
+          {{- include "wb.harden" $ | nindent 10 }}
+          {{- end }}
+          {{- if eq $role "browser-proxy" }}
+          args: [browser-proxy]
+          {{- end }}
+          resources:
+            {{- index $v.resources $role | toYaml | nindent 12 }}
+          ports:
+            - {name: {{ $role }}, containerPort: {{ get $port $role }}}
+          readinessProbe:
+            {{- if eq $role "browser-proxy" }}
+            exec:
+              command: ["/bin/waddleby", "probe", "--role", "browser-proxy"]
+            {{- else }}
+            httpGet: {path: /healthz, port: {{ $role }}}
+            {{- end }}
+            timeoutSeconds: 4
+            periodSeconds: 10
+          env:
+            {{- if eq $role "browser" }}
+            - {name: WADDLEBY_BROWSER_CDP_URL, value: "ws://{{ $name }}-chrome:9333/"}
+            - {name: WADDLEBY_BROWSER_SEARCH, value: {{ $v.browser.search | quote }}}
+            - {name: WADDLEBY_BROWSER_AGENT, value: {{ $v.browser.agent | quote }}}
+            - {name: WADDLEBY_BROWSER_IDLE_MINUTES, value: {{ $v.browser.idleMinutes | quote }}}
+            {{- else if eq $role "chrome" }}
+            - {name: CHROME_PROXY, value: "http://{{ $name }}-browser-proxy:3128"}
+            {{- else }}
+            - {name: WADDLEBY_BROWSER_BLOCKED_NETWORKS, value: {{ join "," $v.network.excludeCIDRs | quote }}}
+            {{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if get $keys $role }}
+            - {name: secrets, mountPath: /run/secrets, readOnly: true}
+            {{- end }}
+            {{- if eq $role "chrome" }}
+            - {name: profile, mountPath: /profile}
+            - {name: shm, mountPath: /dev/shm}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: {{ ternary "256Mi" "64Mi" (eq $role "chrome") }}}
+        {{- with get $keys $role }}
+        - name: secrets
+          secret:
+            secretName: {{ $v.existingSecret | quote }}
+            defaultMode: 288
+            items:
+              {{- range . }}
+              - {key: {{ . }}, path: {{ . }}}
+              {{- end }}
+        {{- end }}
+        {{- if eq $role "chrome" }}
+        - name: profile
+          persistentVolumeClaim:
+            claimName: {{ $claim | quote }}
+        # Counts toward the memory limit.
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}
+        {{- end }}
+{{- end }}
+{{- range $role := list "api" "worker" }}
+---
+# Adds to the policy of this service, which otherwise reaches only the database and the bus.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-{{ $role }}-browser
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "wb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+              app.kubernetes.io/component: browser
+      ports: [{protocol: TCP, port: 9400}]
+{{- end }}
+{{- if not $v.browser.storage.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $claim }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with $v.browser.storage.className }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $v.browser.storage.size | quote }}
+{{- end }}
+{{- end }}

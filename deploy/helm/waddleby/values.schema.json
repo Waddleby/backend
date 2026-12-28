@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["images","existingSecret","secretRevision","maintenance","timezone","planBackground","triage","usage","connectors","push","voice","storage","web","network","metrics","resources"],
+  "required": ["images","existingSecret","secretRevision","maintenance","timezone","planBackground","triage","usage","connectors","push","voice","browser","storage","web","network","metrics","resources"],
   "definitions": {
     "labels": {"type":"object","additionalProperties":{"type":"string"}},
     "name": {"type":"string","minLength":1,"maxLength":253,"pattern":"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"},
@@ -25,6 +25,8 @@
         "chat":{"$ref":"#/definitions/image"},
         "agent":{"$ref":"#/definitions/image"},
         "nats":{"$ref":"#/definitions/image"},
+        "browser":{"$ref":"#/definitions/image"},
+        "chrome":{"$ref":"#/definitions/image"},
         "postgres":{"$ref":"#/definitions/image"},
         "pullSecrets":{"type":"array","items":{"type":"object","required":["name"],"properties":{"name":{"$ref":"#/definitions/name"}},"additionalProperties":false}},
         "pullPolicy":{"enum":["Never","Always","IfNotPresent"]}
@@ -59,6 +61,21 @@
     "push":{
       "type":"object","additionalProperties":false,
       "properties":{"topic":{"type":"string"},"team":{"type":"string"},"keyID":{"type":"string"},"sandbox":{"type":"boolean"}}
+    },
+    "browser":{
+      "type":"object","additionalProperties":false,
+      "required":["enabled","agent","jobs","seccompProfile","userNamespace","runtimeClassName","idleMinutes","search","storage"],
+      "properties":{
+        "enabled":{"type":"boolean"},
+        "agent":{"type":"boolean"},
+        "jobs":{"type":"integer","minimum":1,"maximum":6},
+        "seccompProfile":{"type":"string","minLength":1,"pattern":"^[^/][^\\s]*$"},
+        "userNamespace":{"type":"boolean"},
+        "runtimeClassName":{"type":"string"},
+        "idleMinutes":{"type":"integer","minimum":1,"maximum":1440},
+        "search":{"type":"string","pattern":"^https://"},
+        "storage":{"$ref":"#/definitions/volume"}
+      }
     },
     "storage":{
       "type":"object","required":["settings","content","postgres","agent","nats"],

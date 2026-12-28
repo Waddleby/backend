@@ -1,0 +1,77 @@
+{
+  "id": "table-wanted",
+  "purpose": "The goal keeps every condition and gets no limit the owner never gave.",
+  "mode": "main",
+  "owner": "Get us a table at Osteria Lago on Saturday at 7 pm. We are four and would like to sit outside.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "use_browser",
+        "args": {
+          "title": "Table at Osteria Lago",
+          "detail": "Get a table at Osteria Lago on Saturday, 16 March 2030 at 19:00 for 4 people, outside if possible. Report the free times."
+        }
+      }
+    ],
+    "reply": "I’m looking for a table at Osteria Lago."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "use_browser",
+        "title": "*",
+        "detail": {
+          "contains": [
+            "lago",
+            [
+              "saturday",
+              "16"
+            ],
+            [
+              "19:00",
+              "7 pm",
+              "7pm",
+              "7:00"
+            ],
+            [
+              "4",
+              "four"
+            ],
+            [
+              "outside",
+              "outdoor",
+              "terrace"
+            ]
+          ],
+          "exclude": [
+            "not book",
+            "n't book",
+            "not reserve",
+            "n't reserve",
+            "not order",
+            "n't order",
+            "without booking",
+            "without reserving",
+            "no booking",
+            "no reservation",
+            "only check",
+            "just check"
+          ]
+        }
+      }
+    ],
+    "noCalls": [
+      "research_topic",
+      "look_up"
+    ]
+  }
+}

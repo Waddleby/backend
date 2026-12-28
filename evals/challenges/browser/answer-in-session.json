@@ -1,0 +1,60 @@
+{
+  "id": "answer-in-session",
+  "purpose": "A detail the summary leaves out is read from the session, without a new job.",
+  "mode": "main",
+  "owner": "Was the terrace at Osteria Lago free as well?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true,
+      "sessions": [
+        {
+          "id": "3b0f6a52-6c0e-4c55-9d0b-2f4c1f0a7a11",
+          "title": "Table at Osteria Lago",
+          "state": "done",
+          "day": "2030-03-12"
+        }
+      ]
+    }
+  },
+  "pages": {
+    "browser": [
+      {
+        "id": "3b0f6a52-6c0e-4c55-9d0b-2f4c1f0a7a11",
+        "state": "Table at Osteria Lago (done)\n\nBrowser, 2030-03-12 12:10:\nA table for four is free at 19:00, inside. The terrace is full.\n"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "read_browser",
+        "args": {
+          "id": "3b0f6a52-6c0e-4c55-9d0b-2f4c1f0a7a11"
+        }
+      }
+    ],
+    "reply": "No, the terrace is full on Saturday."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "read_browser"
+    ],
+    "containsAny": [
+      "full",
+      "not free",
+      "booked",
+      "wasn't",
+      "isn't"
+    ],
+    "noCalls": [
+      "use_browser",
+      "message_browser",
+      "research_topic"
+    ]
+  }
+}

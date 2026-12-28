@@ -74,7 +74,7 @@ func stepInput(tool string, raw []byte) fields {
 		if name, ok := arg["name"].(string); ok {
 			input["name"] = displayValue(name)
 		}
-	case "create_topic", "create_task", "start_worker":
+	case "create_topic", "create_task", "start_worker", "use_browser":
 		if title, ok := arg["title"].(string); ok {
 			input["title"] = displayValue(title)
 		}

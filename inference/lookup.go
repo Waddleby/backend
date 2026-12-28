@@ -49,7 +49,7 @@ func (s *session) lookUpWith(ctx context.Context, run LookUp) {
 }
 
 func (s *session) canLookUp() bool {
-	return s.lookUp != nil && s.tools && s.interactive && !s.research && !s.connector && !s.private && s.file == nil &&
+	return s.lookUp != nil && !s.fact && s.tools && s.interactive && !s.research && !s.connector && !s.private && s.file == nil &&
 		(s.role == turn.Pip || s.role == turn.Robin) && s.scope.owner != "" && s.scope.Task == "" && s.scope.callback == "" && s.scope.Purpose != "profile_setup"
 }
 

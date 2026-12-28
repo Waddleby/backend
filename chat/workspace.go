@@ -142,9 +142,10 @@ type Workspace struct {
 	Documents         []Document         `json:"documents,omitempty"`
 	Notifications     []NotificationRule `json:"notifications,omitempty"`
 	// Widgets are the newest state of cards that can change after their reply.
-	Widgets []*widget.Widget `json:"widgets,omitempty"`
-	coding  []agenttools.CodingThread
-	Watches []struct {
+	Widgets     []*widget.Widget `json:"widgets,omitempty"`
+	coding      []agenttools.CodingThread
+	BrowserWork []agenttools.BrowserWork `json:"browserWork,omitempty"`
+	Watches     []struct {
 		Routine    agenttools.Routine `json:"routine"`
 		Since      *time.Time         `json:"since,omitempty"`
 		ID         string             `json:"id"`
@@ -261,6 +262,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		Decisions        []projectDecision           `json:"projectDecisions,omitempty"`
 		Links            []Link                      `json:"relationships,omitempty"`
 		Documents        []Document                  `json:"documents,omitempty"`
+		Browser          *browserContext             `json:"browser,omitempty"`
 		Rules            []DeliveryRule              `json:"deliveryRules,omitempty"`
 		Commitments      []Commitment                `json:"commitments,omitempty"`
 		Workers          []workerView                `json:"workers,omitempty"`
@@ -389,6 +391,9 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		}
 		if j.file == nil {
 			if err := j.workerList(ctx, tx, &view.Workers); err != nil {
+				return "", err
+			}
+			if view.Browser, err = j.loadBrowser(ctx, tx); err != nil {
 				return "", err
 			}
 		}
@@ -906,6 +911,11 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			continue
 		case "review_together", "start_worker", "message_worker", "cancel_worker":
 			if err := j.delegate(ctx, tx, messageID, p); err != nil {
+				return false, err
+			}
+			continue
+		case "use_browser", "message_browser", "stop_browser":
+			if err := j.useBrowser(ctx, tx, messageID, p); err != nil {
 				return false, err
 			}
 			continue

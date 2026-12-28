@@ -49,19 +49,6 @@ func TestPrivateBrief(t *testing.T) {
 	}
 }
 
-func TestTokens(t *testing.T) {
-	got := ""
-	for _, w := range tokens("CHF 9’400, 9,400 and 1,5 on 2030-06-14") {
-		got += w.text + "|"
-	}
-	if got != "chf|9400|9400|and|1|5|on|2030|06|14|" {
-		t.Fatal(got)
-	}
-	if n := len(tokens("a\xff")) + len(tokens("\xff\xff")) + len(tokens("9,")); n != 2 {
-		t.Fatal("malformed text", n)
-	}
-}
-
 // The guard sits between the model and the proposal, whichever tool it picks.
 func TestBriefGuard(t *testing.T) {
 	const topic = "11111111-1111-4111-8111-111111111111"

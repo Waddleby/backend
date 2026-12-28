@@ -1,0 +1,317 @@
+package browser
+
+import (
+	"bufio"
+	"context"
+	"crypto/subtle"
+	"encoding/json/v2"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// Chrome's control connection has no password, and whoever reaches it owns
+// every login in the profile. Chrome therefore listens on loopback, and this
+// relay is the only way in.
+type Relay struct {
+	Token string
+	// Idle is how long Chrome keeps running without a connection.
+	Idle  time.Duration
+	Start func(context.Context) (Running, error)
+
+	mu    sync.Mutex
+	run   Running
+	users int
+	sleep *time.Timer
+}
+
+// Running is one Chrome process.
+type Running interface {
+	// Address is the WebSocket of the whole browser.
+	Address() string
+	Done() <-chan struct{}
+	Stop()
+}
+
+const messageLimit = 64 << 20
+
+func (l *Relay) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /{$}", l.connect)
+	return mux
+}
+
+func (l *Relay) acquire(ctx context.Context) (Running, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.sleep != nil {
+		l.sleep.Stop()
+		l.sleep = nil
+	}
+	if l.run != nil {
+		select {
+		case <-l.run.Done():
+			l.run = nil
+		default:
+		}
+	}
+	if l.run == nil {
+		run, err := l.Start(ctx)
+		if err != nil {
+			return nil, err
+		}
+		l.run = run
+	}
+	l.users++
+	return l.run, nil
+}
+
+func (l *Relay) release() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.users--; l.users > 0 || l.run == nil {
+		return
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(l.Idle, func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.sleep != timer || l.users > 0 || l.run == nil {
+			return
+		}
+		slog.Info("chrome stopped, nobody uses it")
+		l.run.Stop()
+		l.run = nil
+	})
+	l.sleep = timer
+}
+
+// Close stops Chrome, so it can finish writing the profile.
+func (l *Relay) Close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.run != nil {
+		l.run.Stop()
+		l.run = nil
+	}
+}
+
+func (l *Relay) connect(w http.ResponseWriter, r *http.Request) {
+	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	// A web page always sends an origin. Only the browser service does not.
+	if !ok || l.Token == "" || r.Header.Get("Origin") != "" || subtle.ConstantTimeCompare([]byte(key), []byte(l.Token)) != 1 {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	run, err := l.acquire(r.Context())
+	if err != nil {
+		slog.Error("chrome did not start", "reason", err)
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	defer l.release()
+	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	defer cancel()
+	up, _, err := websocket.Dial(ctx, run.Address(), nil)
+	if err != nil {
+		http.Error(w, "Chrome did not answer.", http.StatusBadGateway)
+		return
+	}
+	defer func() { _ = up.CloseNow() }()
+	down, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer func() { _ = down.CloseNow() }()
+	Pipe(ctx, down, up, messageLimit, messageLimit)
+}
+
+// Pipe copies messages in both directions until either side ends.
+func Pipe(ctx context.Context, a, b *websocket.Conn, fromA, fromB int64) {
+	a.SetReadLimit(fromA)
+	b.SetReadLimit(fromB)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var both sync.WaitGroup
+	move := func(to, from *websocket.Conn) {
+		defer cancel()
+		for {
+			kind, data, err := from.Read(ctx)
+			if err != nil {
+				return
+			}
+			write, stop := context.WithTimeout(ctx, 20*time.Second)
+			err = to.Write(write, kind, data)
+			stop()
+			if err != nil {
+				return
+			}
+		}
+	}
+	both.Go(func() { move(a, b) })
+	both.Go(func() { move(b, a) })
+	both.Wait()
+}
+
+// Chrome starts the browser with its screen in this container.
+type Chrome struct {
+	Path, Profile, Proxy string
+	// Software draws WebGL without a graphics card. Many sites expect it.
+	Software bool
+}
+
+const (
+	display     = ":9"
+	controlPort = "9222"
+)
+
+func (c Chrome) arguments() []string {
+	args := []string{
+		// A random port, chosen with 0, makes Chrome tell every page that it is automated.
+		"--user-data-dir=" + c.Profile, "--remote-debugging-port=" + controlPort,
+		"--no-first-run", "--no-default-browser-check", "--password-store=basic", "--disable-breakpad",
+		// Chrome sends loopback past a proxy unless told otherwise. A page could
+		// then reach the control port. Names are resolved by the proxy alone.
+		"--proxy-server=" + c.Proxy, "--proxy-bypass-list=<-loopback>",
+		// Windows overlap on the virtual screen. The covered ones keep working.
+		"--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-features=CalculateNativeWinOcclusion,WebUIOmniboxPopup,WebUIOmniboxAimPopup,WebUIReloadButton",
+		// Many sites sign out with a session cookie, which Chrome only keeps this way.
+		"--restore-last-session", "--hide-crash-restore-bubble", "--window-position=0,0",
+	}
+	if c.Software {
+		args = append(args, "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+			// Only WebGL needs it. Drawing every page this way keeps a processor busy.
+			"--disable-gpu-compositing")
+	}
+	return append(args, "about:blank")
+}
+
+type process struct {
+	address string
+	chrome  *exec.Cmd
+	screen  *exec.Cmd
+	done    chan struct{}
+}
+
+func (p *process) Address() string       { return p.address }
+func (p *process) Done() <-chan struct{} { return p.done }
+
+func (p *process) Stop() {
+	// Chrome writes cookies while it shuts down.
+	_ = p.chrome.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-p.done:
+	case <-time.After(15 * time.Second):
+		_ = p.chrome.Process.Kill()
+		<-p.done
+	}
+}
+
+// ErrSandbox explains the most likely setup mistake. The browser never falls
+// back to running without its sandbox.
+var ErrSandbox = errors.New("Chrome could not start its sandbox. Install the seccomp profile from deploy/browser/seccomp.json and allow user namespaces on this host")
+
+func (c Chrome) Start(ctx context.Context) (Running, error) {
+	for _, name := range []string{"SingletonLock", "SingletonCookie", "SingletonSocket"} {
+		// Left behind when the container was killed. This is the only Chrome here.
+		_ = os.Remove(filepath.Join(c.Profile, name))
+	}
+	screen := exec.Command("Xvfb", display, "-screen", "0", "2560x1600x24", "-nolisten", "tcp", "-noreset")
+	if err := screen.Start(); err != nil {
+		return nil, err
+	}
+	p := &process{chrome: exec.Command(c.Path, c.arguments()...), screen: screen, done: make(chan struct{})}
+	p.chrome.Env = append(os.Environ(), "DISPLAY="+display)
+	output, err := p.chrome.StderrPipe()
+	if err == nil {
+		err = p.waitForScreen(ctx)
+	}
+	if err == nil {
+		err = p.chrome.Start()
+	}
+	if err != nil {
+		_ = screen.Process.Kill()
+		_ = screen.Wait()
+		return nil, err
+	}
+	var sandbox bool
+	go func() {
+		defer close(p.done)
+		lines := bufio.NewScanner(output)
+		for lines.Scan() {
+			// Pages can write here too. Look for the one message and keep none.
+			sandbox = sandbox || strings.Contains(lines.Text(), "No usable sandbox") || strings.Contains(lines.Text(), "Failed to move to new namespace")
+		}
+		_ = p.chrome.Wait()
+		_ = screen.Process.Kill()
+		_ = screen.Wait()
+	}()
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	limit := time.After(30 * time.Second)
+	for {
+		select {
+		case <-p.done:
+			if sandbox {
+				return nil, ErrSandbox
+			}
+			return nil, errors.New("Chrome stopped while starting")
+		case <-ctx.Done():
+			p.Stop()
+			return nil, ctx.Err()
+		case <-limit:
+			p.Stop()
+			return nil, errors.New("Chrome took too long to start")
+		case <-tick.C:
+			if p.address = controlAddress(ctx); p.address != "" {
+				return p, nil
+			}
+		}
+	}
+}
+
+// controlAddress is empty until Chrome accepts connections.
+func controlAddress(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+controlPort+"/json/version", nil)
+	if err != nil {
+		return ""
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = res.Body.Close() }()
+	var about struct {
+		Address string `json:"webSocketDebuggerUrl"`
+	}
+	if json.UnmarshalRead(res.Body, &about) != nil {
+		return ""
+	}
+	return about.Address
+}
+
+func (p *process) waitForScreen(ctx context.Context) error {
+	for range 100 {
+		if _, err := os.Stat("/tmp/.X11-unix/X" + display[1:]); err == nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	return errors.New("the virtual screen did not start")
+}

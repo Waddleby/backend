@@ -103,6 +103,16 @@ Newlines in API key environment variables are significant. Use the exact values.
 
 During maintenance, stop the previous API and worker and verify your backup. Run the preparation command above on a protected copy of the original credentials. Update the existing Secret with the new `bus_gateway` and matching `nats.conf`, retaining every other key. Increase `secretRevision` and update the HTTPS settings above. Keep the settings PVC. The API mounts its access directory and the gateway mounts the connector directories. With ReadWriteOnce storage both pods must fit on the same node. Check that NATS restarted and the worker and gateway are ready before resuming use.
 
+## Browser
+
+`browser.enabled` adds a [Chrome that you open in Waddleby](../../browser.md). Three things are needed first.
+
+1. Add `browser_token` and `chrome_token` to the Secret, each from `openssl rand -hex 32`.
+2. Put [seccomp.json](../../browser/seccomp.json) on every node that can run the Chrome pod, as `profiles/waddleby-chrome.json` below the kubelet’s seccomp directory, usually `/var/lib/kubelet/seccomp`. Without the file the pod reports `CreateContainerError`. On Talos 1.14 use `machine.seccompProfiles`.
+3. Allow user namespaces on those nodes. Talos sets `user.max_user_namespaces` to `0` by default.
+
+The pods fit the `restricted` Pod Security Standard. `browser.userNamespace` also gives Chrome its own user IDs, which needs Kubernetes 1.33 and a volume that isn’t NFS. `browser.runtimeClassName` selects a stronger runtime such as gVisor, which is untested. The network policies let Chrome reach its proxy and DNS, and need a network plugin that enforces them.
+
 ## Usage settings
 
 The API and worker use the same settings. Set these in your private values file before installation or upgrade.

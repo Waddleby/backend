@@ -108,6 +108,13 @@ func (p *PlanSession) Web(id string, action jsontext.Value) error {
 	p.s.web(a)
 	return nil
 }
+
+// Browsed counts a page that the browsing agent read as research.
+func (p *PlanSession) Browsed(goal string) {
+	p.s.searched = true
+	p.s.step("web", "use_browser", time.Time{}, false, fields{"goal": displayValue(goal)}, fields{"status": "Completed"})
+}
+
 func (p *PlanSession) Validate(text string) error {
 	if len(text) > 32<<10 || !validText(text) {
 		return errors.New("invalid answer")

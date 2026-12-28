@@ -115,6 +115,9 @@ func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.
 	if socket {
 		send = l.send
 	}
+	if r.Browse {
+		return browse(ctx, r, updates, ext, send, socket, l.account.session)
+	}
 	return run(ctx, r, updates, emit, ext, send, socket, l.account.session)
 }
 

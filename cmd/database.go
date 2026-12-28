@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"net/http"
+	"net/url"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -14,6 +15,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"waddleby.local/waddleby/api"
+	"waddleby.local/waddleby/browser/remote"
 	"waddleby.local/waddleby/bus"
 	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/console"
@@ -37,6 +39,17 @@ type databaseConfig struct {
 
 func databaseURLFlag(c *cobra.Command) {
 	c.Flags().String("database-url", "host=postgres dbname=assistant connect_timeout=4 pool_max_conns=4 sslmode=disable", "PostgreSQL connection settings without credentials")
+}
+
+func browserFlag(c *cobra.Command) {
+	c.Flags().String("browser-url", "", "Address of the optional browser service, with the browser_token secret")
+}
+
+func browserKey(conn connection, address string) (string, error) {
+	if u, err := url.Parse(address); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
+		return "", startupError{hint: "browser-url needs an address such as http://browser:9400"}
+	}
+	return conn.secret("browser_token")
 }
 
 func databaseFlags(c *cobra.Command) {
@@ -92,6 +105,7 @@ type apiConfig struct {
 	WebOrigin   string         `mapstructure:"web-origin"`
 	Web         bool           `mapstructure:"web"`
 	LiveVoice   bool           `mapstructure:"live-voice"`
+	BrowserURL  string         `mapstructure:"browser-url"`
 	Team        string         `mapstructure:"apns-team"`
 	KeyID       string         `mapstructure:"apns-key-id"`
 	Topic       string         `mapstructure:"apns-topic"`
@@ -105,6 +119,7 @@ func apiCmd() *cobra.Command {
 	c.Flags().String("web-origin", "", "Trusted HTTPS origin for optional WebAuthn sign-in")
 	c.Flags().Bool("web", false, "Serve the owner setup console")
 	c.Flags().Bool("live-voice", false, "Enable GPT-Live calls with the WADDLEBY_LIVE_VOICE_API_KEY environment variable")
+	browserFlag(c)
 	c.Flags().String("apns-team", "", "APNs team ID")
 	c.Flags().String("apns-key-id", "", "APNs signing key ID")
 	c.Flags().String("apns-topic", "", "Signed Apple app bundle identifier")
@@ -155,6 +170,13 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 		}
 		srv.EnableVoice(func() string { return key })
 	}
+	if cfg.BrowserURL != "" {
+		key, err := browserKey(conn, cfg.BrowserURL)
+		if err != nil {
+			return err
+		}
+		srv.EnableBrowser(cfg.BrowserURL, key)
+	}
 	if err := b.Attach(store.Invalidate, srv.Preview); err != nil {
 		return err
 	}
@@ -201,10 +223,12 @@ type workerConfig struct {
 	Window         time.Duration   `mapstructure:"triage-window"`
 	Tokens         int             `mapstructure:"triage-monthly-tokens"`
 	Database       databaseConfig  `mapstructure:",squash"`
+	BrowserURL     string          `mapstructure:"browser-url"`
 	Total          int             `mapstructure:"inference-max-concurrent"`
 	Pictures       int             `mapstructure:"call-pictures-gb"`
 	Reserved       int             `mapstructure:"interactive-reserved"`
 	Research       int             `mapstructure:"research-parallel"`
+	Jobs           int             `mapstructure:"browser-jobs"`
 }
 
 func workerCmd() *cobra.Command {
@@ -212,6 +236,8 @@ func workerCmd() *cobra.Command {
 	databaseFlags(c)
 	capacityFlag(c)
 	researchFlag(c)
+	browserFlag(c)
+	jobsFlag(c)
 	f := c.Flags()
 	for _, id := range []string{"github", "linear", "notion", "homeassistant", "google"} {
 		f.Bool("connections."+id, false, "Monitor the enabled "+id+" connector")
@@ -237,6 +263,9 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 		return err
 	}
 	if err := checkResearch(cfg.Research); err != nil {
+		return err
+	}
+	if err := checkJobs(cfg.Jobs); err != nil {
 		return err
 	}
 	if cfg.Reserved < 0 || cfg.Reserved >= cfg.Total {
@@ -265,6 +294,14 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if err := store.ConfigureTriage(chat.TriageConfig{Adaptive: cfg.Adaptive, Patterns: cfg.Patterns, Timing: cfg.Timing, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, Busy: cfg.Busy, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
 		return startupError{err, "check worker triage settings"}
 	}
+	var shared chat.Browser
+	if cfg.BrowserURL != "" {
+		key, err := browserKey(cfg.Database.Connection, cfg.BrowserURL)
+		if err != nil {
+			return err
+		}
+		shared = remote.New(cfg.BrowserURL, key)
+	}
 	if err := b.Prepare(ctx); err != nil {
 		return err
 	}
@@ -286,6 +323,10 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 			return b.ServeLane(ctx, bus.State, gateway.StateHandler(store), func() { subscribed.Store(true) })
 		})
 		group.Go(func() error { return store.PollGateway(ctx) })
+		group.Go(func() error {
+			store.RunBrowser(ctx, shared, cfg.Jobs, b.Turn)
+			return nil
+		})
 		group.Go(func() error { return worker.Run(ctx, store, capacity, b.Turn, b.Preview, b.IsConnected) })
 		return group.Wait()
 	})

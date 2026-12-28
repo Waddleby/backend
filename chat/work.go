@@ -76,6 +76,16 @@ type workFacts struct {
 		Wake    *time.Time `json:"wakeAt"`
 		At      time.Time  `json:"at"`
 	} `json:"workers"`
+	Browser []struct {
+		ID      string    `json:"id"`
+		Topic   string    `json:"topicId"`
+		Message string    `json:"messageId"`
+		Title   string    `json:"title"`
+		State   string    `json:"state"`
+		Step    string    `json:"step"`
+		Rev     int64     `json:"rev"`
+		At      time.Time `json:"at"`
+	} `json:"browser"`
 }
 
 const workFactRows = `(SELECT jsonb_strip_nulls(jsonb_build_object(
@@ -91,6 +101,10 @@ const workFactRows = `(SELECT jsonb_strip_nulls(jsonb_build_object(
    WHERE schedule_id=s.id AND outcome<>'running' ORDER BY started_at DESC,id LIMIT 1) r WHERE s.kind='recurring' AND NOT s.cancelled),
  'stopped',(SELECT jsonb_agg(jsonb_build_object('id',id,'topicId',topic_id,'kind',kind,'detail',detail,'cadence',cadence,'zone',zone,'rev',rev,'dueAt',date_trunc('second',stopped_at)))
    FROM chat_schedules WHERE kind='recurring' AND cancelled AND NOT superseded AND assistant_check IS NULL AND stopped_at>now()-interval '14 days'),
+ 'browser',(SELECT jsonb_agg(jsonb_build_object('id',b.id,'topicId',b.topic_id,'messageId',b.message_id,'title',b.title,'state',b.state,'step',b.step,'rev',b.rev,
+   'at',date_trunc('second',b.updated_at)) ORDER BY b.created_at)
+   FROM browser_runs b JOIN topics t ON t.id=b.topic_id AND t.state='active' WHERE b.state IN ('queued','running','waiting')
+   AND (b.asker='' OR b.asker='task' AND b.state='waiting')),
  'workers',(SELECT jsonb_agg(jsonb_build_object('id',j.id,'topicId',j.topic_id,'messageId',j.origin_id,'label',j.routing_label,'state',j.state,'rev',j.revision,
    'wakeAt',CASE WHEN j.state='queued' AND j.ready_at>now() THEN date_trunc('second',j.ready_at) END,'at',date_trunc('second',j.updated_at)) ORDER BY j.updated_at DESC)
    FROM agent_jobs j JOIN topics t ON t.id=j.topic_id AND t.state='active' WHERE j.kind='worker' AND j.parent_id IS NULL AND j.review_part IS NULL
@@ -166,6 +180,14 @@ func workItems(w *Workspace, facts workFacts) []WorkItem {
 			item.Line = "Waiting for a change"
 		case j.State == "running" || j.Wake == nil:
 			item.Phase, item.Line = "working", "Checking privately"
+		}
+		add(item)
+	}
+	for _, b := range facts.Browser {
+		item := WorkItem{ID: b.ID, Kind: "browser", Topic: b.Topic, Message: b.Message, Title: b.Title, Line: b.Step, Group: inProgress, Phase: "working", at: b.At,
+			Actions: WorkActions{Stop: &WorkAction{"stop_browser", b.ID, b.Rev}, Final: true}}
+		if b.State == "waiting" {
+			item.Group, item.Phase = needsOwner, "decide"
 		}
 		add(item)
 	}

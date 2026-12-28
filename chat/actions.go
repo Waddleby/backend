@@ -311,6 +311,8 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 		return c.reopenCommitment(ctx, tx)
 	case "resume_schedule":
 		return c.resumeSchedule(ctx, tx)
+	case "stop_browser":
+		return c.stopBrowser(ctx, tx)
 	case "stop_worker":
 		return c.stopWorker(ctx, tx)
 	case "retry_research":

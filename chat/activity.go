@@ -176,7 +176,7 @@ func cleanMetrics(info *turn.Metrics) {
 		info.Cache = turn.CacheUse{}
 	}
 	switch info.Role {
-	case turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Owl, turn.Lark:
+	case turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Owl, turn.Lark, turn.Jay:
 	default:
 		info.Role = ""
 	}

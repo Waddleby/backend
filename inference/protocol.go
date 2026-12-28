@@ -29,6 +29,7 @@ type session struct {
 	dayMoves                        map[string][]string
 	asOf                            time.Time
 	contextLookup                   turn.Lookup
+	fact                            bool
 	started                         time.Time
 	report                          func(turn.Phase)
 	visit                           func(string)
@@ -64,6 +65,7 @@ type session struct {
 	receivedRefs                    map[string]bool
 	recall                          turn.Recall
 	home, google, worker, records   turn.Lookup
+	sessions                        turn.Lookup
 	stage                           turn.ConnectorStage
 	evidence                        turn.Lookup
 	metrics                         turn.Metrics

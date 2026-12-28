@@ -1,0 +1,26 @@
+{
+  "name": "@waddleby/browser",
+  "private": true,
+  "description": "Operates the optional Chrome container for the owner and the browsing agent.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "types": "tsc",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "patchright-core": "1.66.1",
+    "tldts": "7.6.10",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/ws": "8.18.1",
+    "typescript": "7.1.2"
+  }
+}

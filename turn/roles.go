@@ -11,6 +11,8 @@ const (
 	Kite  Role = "kite"
 	Owl   Role = "owl"
 	Lark  Role = "lark"
+	// Jay operates the shared browser. It sees its task and the pages, nothing else.
+	Jay Role = "jay"
 )
 
 // ValidEffort covers the reasoning levels in the pinned provider protocol.
