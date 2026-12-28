@@ -415,6 +415,12 @@ func (r scrubber) concernsShared(settings map[string]any) bool {
 						return false
 					}
 					aimed = true
+				case "state":
+					// Home Assistant compares with the state of a helper named here
+					// and records it. After a renaming nobody knows whose it was.
+					if slices.ContainsFunc(entityIDs(item), func(id string) bool { return entityID.MatchString(id) && !r.isShared(id) }) {
+						return false
+					}
 				case "above", "below":
 					// Either a number or another entity to compare with.
 					if text, ok := item.(string); ok {

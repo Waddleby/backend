@@ -41,6 +41,7 @@ An existing token without administrator rights keeps working. Pip says that a fe
 - **Every action needs its own approval.** It names one device, one action of that device's own domain and its parameters. Templates, areas and a second target are refused. A script or automation the owner sets to **Control** can be run, with everything it does. The gateway checks the device again before sending. If its state differs from what the approval showed, nothing runs. A lost answer is reported as unconfirmed and never sent again.
 - **An approval names everything that is not shared.** Those entries come first, with their number. Only shared ones are shortened. What Pip learns after a decision has no IDs of other devices.
 - **A refused token is used once.** Home Assistant can block an address after repeated failed logins, so the gateway waits for a new token.
+- **A refused plain request can delay an alarm about a silent sensor.** The time of a sensor's last report needs a request outside the live connection. If a proxy refuses it, the gateway tries again after 15 minutes, so each refusal can delay such an alarm by up to that long.
 - **A feature that is off has no tool.** The gateway cannot list, inspect or run it, and turning it off ends its open approvals. Before a change it reads the home again and compares everything the approval showed. Afterwards it checks the result.
 - **Removing a device, its control or the account** ends the session, open approvals and waiting changes for it.
 
