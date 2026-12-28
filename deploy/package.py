@@ -15,14 +15,14 @@ import yaml
 # Never glob the deployment root. Operators keep overrides and secrets there.
 files = [
     "LICENSE", "NOTICE", "skills/README.md",
-    "deploy/prepare.py", "deploy/install.py", "deploy/Caddyfile", "deploy/LAN.Caddyfile", "deploy/lan-cert.sh",
+    "deploy/prepare.py", "deploy/install.py", "deploy/Caddyfile",
     "deploy/slack-manifest.py", "gateway/slack-manifest.json", "deploy/releases.md", "deploy/plan.md",
     "deploy/readiness.md", "deploy/content.md", "deploy/web.md", "deploy/README.md",
     "deploy/helm/waddleby/README.md", "deploy/helm/waddleby/values.yaml",
     "compose.yaml", "deploy/compose/apps.json",
 ]
 files += [f"deploy/compose/{name}.yaml" for name in (
-    "caddy", "lan", "metrics", "metrics-triage", "model", "plan", "triage",
+    "caddy", "metrics", "metrics-triage", "model", "plan", "triage",
 )]
 
 

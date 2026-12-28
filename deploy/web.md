@@ -36,7 +36,7 @@ openssl x509 -in Waddleby-root.crt -noout -fingerprint -sha256
 curl --cacert ./Waddleby-root.crt -i https://pip.example.com/readyz
 ```
 
-For public certificates use `curl -i https://pip.example.com/readyz`. Expect HTTP 204. For generated files use `docker compose -f compose.waddleby.yaml` and include the selected HTTPS port if different from 443. Keep `caddy_config` and `caddy_data` across restarts. Do not combine the bundled Caddy service with `deploy/compose/lan.yaml` or another listener on the same port. For the ChatGPT plan provider, use the [host-side login](plan.md#connect).
+For public certificates use `curl -i https://pip.example.com/readyz`. Expect HTTP 204. For generated files use `docker compose -f compose.waddleby.yaml` and include the selected HTTPS port if different from 443. Keep `caddy_config` and `caddy_data` across restarts. Do not combine the bundled Caddy service with another listener on the same port. To listen on one address only, set `ports: !override ["192.168.1.10:443:443"]` for `caddy` in an overlay of your own after it. For the ChatGPT plan provider, use the [host-side login](plan.md#connect).
 
 ### First review and meeting handoffs
 

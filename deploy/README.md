@@ -30,6 +30,8 @@ Migration 161 adds three tables for the optional [T3 Code connector](t3code.md).
 
 Migration 165 lets one message carry several images. It links each existing file to its message and keeps every ID. Upgrade the worker and agent together, because an older agent ignores the images after the first.
 
+The LAN overlay `deploy/compose/lan.yaml` is gone. Use the [Caddy overlay](web.md#https-with-caddy), which also answers private addresses only. Replace `lan.yaml` with `caddy.yaml` in `COMPOSE_FILE`, set `WADDLEBY_HOST` to the old `WADDLEBY_LAN_HOST` and `WADDLEBY_CADDY_TLS="tls internal"`, and trust the new root certificate on each device. The address moves from port 8443 to 443. Passkeys keep working for the same hostname. Update the callback in your Google and Slack app, and pair Apple devices again with the new address. `deploy/prepare.py` stops while `.env` still names the old overlay.
+
 `WADDLEBY_FAST_MODEL` and `WADDLEBY_DEEP_MODEL` are gone. Set a model per role with `WADDLEBY_MODELS_<ROLE>_MODEL`. `deploy/prepare.py` stops and names the replacements if `.env` still sets one. See [the settings](agents.md#configuration).
 
 Migration 130 adds local day context and a flag for routine work held for later. Back up the database and private content together before upgrading. Apply the migration before restarting the API, worker and agent with matching versions. See [daily briefs](agents.md#briefs) for worker behavior and model use.
