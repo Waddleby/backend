@@ -395,6 +395,8 @@ func TestTraceHidesWhatAStepExpected(t *testing.T) {
 		"renamed entity":      {`{"condition":"state","entity_id":["light.desk","lock.old_name"],"state":"SECRET"}`, `{"result":true,"state":"SECRET"}`, []string{"SECRET", "old_name"}, nil},
 		"mentioned only":      {`{"condition":"state","alias":"light.desk","state":"SECRET"}`, `{"result":true,"state":"SECRET"}`, []string{"SECRET"}, nil},
 		"unknown limit":       {`{"condition":"numeric_state","entity_id":"light.desk","above":"0123456789abcdef0123456789abcdef"}`, `{"result":false,"state":4711,"wanted_state_above":4712}`, []string{"4711", "4712"}, nil},
+		"renamed helper":      {`{"condition":"state","entity_id":"light.desk","state":"input_select.old_name"}`, `{"result":false,"state":"on","wanted_state":"SECRET"}`, []string{"SECRET", "old_name"}, []string{"light.desk"}},
+		"nested helper list":  {`{"condition":"and","conditions":[{"condition":"state","entity_id":"light.desk","state":["on","input_select.old_name"]}]}`, `{"result":false,"state":"on","wanted_state":"SECRET"}`, []string{"SECRET", "old_name"}, []string{`result\":false`}},
 		"template by area":    {`{"condition":"template","value_template":"{{ area_entities('bedroom_secret') | select('is_state','on') | list }}"}`, `{"result":true}`, []string{"bedroom_secret"}, []string{"template"}},
 		"delay block":         {`{"delay":"{% if is_state('camera.bed','on') %}4711{% else %}5{% endif %}"}`, `{"delay":4711,"done":true}`, []string{"4711"}, []string{"[from a template]"}},
 		"nested delay block":  {`{"delay":{"seconds":"{% if x %}4711{% endif %}"}}`, `{"delay":4711,"done":true}`, []string{"4711"}, []string{"[from a template]"}},
