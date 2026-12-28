@@ -646,7 +646,9 @@
         "today": {"$ref": "#/$defs/DayPlan"},
         "topicMemory": {"$ref": "#/$defs/MemorySnapshot"},
         "usage": {"$ref": "#/$defs/Usage"},
-        "workspace": {"$ref": "#/$defs/Workspace"}
+        "workspace": {"$ref": "#/$defs/Workspace"},
+        "workspaceTag": {"type": "string", "minLength": 1, "maxLength": 64, "description": "Names the content of the snapshot. Opaque."},
+        "workspaceUpdate": {"$ref": "#/$defs/WorkspaceUpdate"}
       },
       "required": ["chatId", "messages", "more", "mode"],
       "type": "object"
@@ -2119,6 +2121,15 @@
       },
       "required": ["id", "topicId", "origin", "title", "dueAt", "state", "rev"],
       "type": "object"
+    },
+    "WorkspaceUpdate": {
+      "type": "object",
+      "description": "Sent instead of workspace when the request named its tag. The snapshot the client has stays, with this version and these connections.",
+      "required": ["version", "connections"],
+      "properties": {
+        "version": {"type": "integer", "format": "int64", "minimum": 0},
+        "connections": {"items": {"$ref": "#/$defs/Connection"}, "type": "array"}
+      }
     },
     "Connection": {
       "properties": {
