@@ -35,6 +35,8 @@ func removedSettings() []removedSetting {
 		{"live-voice", func(value string) bool {
 			return (value == "true") == (os.Getenv("WADDLEBY_LIVE_VOICE_API_KEY") != "")
 		}, "Calls are on while WADDLEBY_LIVE_VOICE_API_KEY is set. Set or delete that key."},
+		{"quiet-hours", oneOf(quietHours), "Quiet hours are 22:00 to 07:00 until you choose your own in the app under Settings, Your Day."},
+		{"mcp-servers", oneOf("[]"), "Add these servers in the web settings under Connectors after the start, and allow their tools there."},
 		{"models.look-up.model", oneOf("auto", "gpt-6.1-terra"), lookUps},
 		{"models.look-up.effort", oneOf("auto", "low"), lookUps},
 		{"models.look-up.speed", oneOf("auto", "priority"), lookUps},

@@ -4,8 +4,6 @@ services:
     networks: !override [provider]
     secrets: !reset []
     depends_on: !reset {}
-    environment:
-      WADDLEBY_MCP_SERVERS: !reset null
     volumes:
       - ./evals:/opt/waddleby/evals:ro
     healthcheck:

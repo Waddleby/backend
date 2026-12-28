@@ -53,9 +53,6 @@ func (t target) binding() string {
 }
 func (c *Service) targets() ([]target, error) {
 	var out []target
-	for _, s := range c.Servers {
-		out = append(out, target{ID: "host_" + s.Name, Name: s.Name, Service: "host", URL: s.URL, Token: c.Tokens[s.Name], Allowed: s.Tools})
-	}
 	providers := []string{"gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", t3code.ID, "mcp"}
 	for id := range daily.Adapters {
 		providers = append(providers, id)
@@ -161,7 +158,7 @@ func (t target) read(tool mcpclient.Tool) bool {
 		return known.Read
 	case t3code.ID:
 		return tool.Name == agenttools.CodingList || tool.Name == agenttools.CodingRead
-	case "host", "mcp":
+	case "mcp":
 		return tool.Read
 	}
 	return false

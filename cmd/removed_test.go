@@ -17,6 +17,9 @@ func TestRemovedSettings(t *testing.T) {
 		{"worker", "WADDLEBY_ADAPTIVE_ROUTING", "false", true},
 		{"api", "WADDLEBY_LIVE_VOICE", "false", false},
 		{"api", "WADDLEBY_LIVE_VOICE", "true", true},
+		{"migrate", "WADDLEBY_QUIET_HOURS", "22:00-07:00", false},
+		{"migrate", "WADDLEBY_QUIET_HOURS", "00:00-00:00", true},
+		{"migrate", "WADDLEBY_MCP_SERVERS", `[{"name":"private"}]`, true},
 		{"migrate", "WADDLEBY_MODELS_KITE_COMPLEX_SPEED", "priority", false},
 		{"migrate", "WADDLEBY_MODELS_PIP_SPEED", "ultrafast", true},
 		{"agent", "WADDLEBY_MODELS_LOOK_UP_MODEL", "gpt-6-luna", true},
@@ -26,7 +29,7 @@ func TestRemovedSettings(t *testing.T) {
 			t.Setenv(tc.name, tc.value)
 			_, err := execute(t, NewRootCmd(), tc.role)
 			detail := StartupDetail(err)
-			if err == nil || strings.Contains(detail, tc.name) != tc.stops {
+			if err == nil || strings.Contains(detail, tc.name) != tc.stops || strings.Contains(detail, "private") {
 				t.Fatalf("got %q", detail)
 			}
 		})

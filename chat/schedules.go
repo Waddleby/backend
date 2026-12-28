@@ -44,7 +44,7 @@ func NewSchedulePolicy(zone, hours string, scheduledAI, connectorChecks bool) (S
 	from, to, _ := strings.Cut(hours, "-")
 	q, err := parseQuietHours(from, to)
 	if err != nil {
-		return SchedulePolicy{}, errors.New("invalid WADDLEBY_QUIET_HOURS")
+		return SchedulePolicy{}, errors.New("invalid quiet hours")
 	}
 	return SchedulePolicy{zone: loc, start: q.start, end: q.end,
 		scheduledAI: scheduledAI, connectorChecks: connectorChecks}, nil

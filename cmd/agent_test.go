@@ -106,12 +106,3 @@ func TestVerify(t *testing.T) {
 		})
 	}
 }
-
-func TestMCPSecret(t *testing.T) {
-	cleanConfig(t)
-	t.Setenv("WADDLEBY_MCP_SERVERS", `[{"name":"calendar","url":"https://example.org","tools":["read"],"bearer":true}]`)
-	_, err := execute(t, NewRootCmd(), "gateway")
-	if err == nil || !strings.Contains(err.Error(), "mcp_calendar") {
-		t.Fatalf("expected missing MCP credential, got %v", err)
-	}
-}

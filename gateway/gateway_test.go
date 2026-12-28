@@ -25,6 +25,17 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
+func connectServers(t *testing.T, c *Service, url string, tools []string, names ...string) {
+	t.Helper()
+	var f settings.File
+	for _, name := range names {
+		f.Entries = append(f.Entries, settings.Entry{ID: name, Name: name, URL: url, Token: "secret-credential", Tools: tools})
+	}
+	if err := settings.Save(c.accountDir("mcp"), "config", f); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGatewayExactConsent(t *testing.T) {
 	c, mux := testServer(t)
 	c.Metrics = telemetry.New("gateway", io.Discard)
@@ -43,9 +54,7 @@ func TestGatewayExactConsent(t *testing.T) {
 	add("post", "write a record", false)
 	endpoint := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil))
 	defer endpoint.Close()
-	for _, name := range []string{"work", "personal"} {
-		c.Servers = append(c.Servers, mcpclient.Server{Name: name, URL: endpoint.URL, Tools: []string{"read", "post"}})
-	}
+	connectServers(t, c, endpoint.URL, []string{"read", "post"}, "work", "personal")
 	edit := func(e gatewayEdit, want int) {
 		data, _ := json.Marshal(e)
 		req := httptest.NewRequest("POST", "https://console.example/v1/settings/gateway", strings.NewReader(string(data)))
@@ -59,14 +68,14 @@ func TestGatewayExactConsent(t *testing.T) {
 	}
 	ctx := t.Context()
 	scope := turn.Scope{Topic: "topic"}
-	q := turn.ToolQuery{Action: "call_mcp_tool", Account: "host_work", Tool: "read", Arguments: "{}"}
+	q := turn.ToolQuery{Action: "call_mcp_tool", Account: "work", Tool: "read", Arguments: "{}"}
 	block := func(s turn.Scope, q turn.ToolQuery) {
 		t.Helper()
 		if _, err := c.Invoke(ctx, s, q); err == nil {
 			t.Fatal("unexpected access", q)
 		}
 	}
-	for _, id := range []string{"host_work", "host_personal"} {
+	for _, id := range []string{"work", "personal"} {
 		edit(gatewayEdit{Action: "discover", ID: id}, 200)
 	}
 	block(scope, q)
@@ -80,7 +89,7 @@ func TestGatewayExactConsent(t *testing.T) {
 	edit(perm, 200)
 	edit(perm, 409)
 	other := q
-	other.Account = "host_personal"
+	other.Account = "personal"
 	block(scope, other)
 	auto := turn.Scope{Scheduled: true, Topic: "topic"}
 	block(auto, q)
@@ -125,7 +134,7 @@ func TestGatewayExactConsent(t *testing.T) {
 	for _, want := range []string{
 		`waddleby_gateway_review_outcomes_total{state="completed"} 1`,
 		`waddleby_gateway_requests_total{operation="call",outcome="pending"} 1`,
-		`waddleby_gateway_provider_attempts_total{outcome="ok",service="host"} 4`,
+		`waddleby_gateway_provider_attempts_total{outcome="ok",service="mcp"} 4`,
 	} {
 		if !strings.Contains(scrape.Body.String(), want+"\n") {
 			t.Error("missing gateway metric", want)
@@ -148,7 +157,7 @@ func TestGatewayExactConsent(t *testing.T) {
 		t.Fatal("decided twice")
 	}
 	block(scope, post)
-	if routes, err := c.firstReview(); err != nil || len(routes) != 1 || routes["host_work"] == "" {
+	if routes, err := c.firstReview(); err != nil || len(routes) != 1 || routes["work"] == "" {
 		t.Fatal("wrong eligible accounts for review")
 	}
 	if _, err := c.Invoke(ctx, auto, q); err != nil {
@@ -167,7 +176,7 @@ func TestGatewayExactConsent(t *testing.T) {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		data, _ := io.ReadAll(w.Result().Body)
-		if !auth && w.Code != 401 || auth && (w.Code != 200 || !strings.Contains(string(data), "host_work") || strings.Contains(string(data), endpoint.URL)) {
+		if !auth && w.Code != 401 || auth && (w.Code != 200 || !strings.Contains(string(data), "work") || strings.Contains(string(data), endpoint.URL)) {
 			t.Fatal("inventory access", w.Code)
 		}
 	}
@@ -232,8 +241,7 @@ func TestPollPolicy(t *testing.T) {
 
 func TestPairedAppsProjection(t *testing.T) {
 	c, _ := testServer(t)
-	c.Servers = []mcpclient.Server{{Name: "example", URL: "https://hidden.invalid/mcp", Bearer: true, Tools: []string{"list", "update"}}}
-	c.Tokens = map[string]string{"example": "secret-credential"}
+	connectServers(t, c, "https://hidden.invalid/mcp", []string{"list", "update"}, "example")
 	routes, err := c.targets()
 	if err != nil || len(routes) != 1 {
 		t.Fatal("missing account")
@@ -288,8 +296,7 @@ func TestGatewayDiagnostics(t *testing.T) {
 
 func TestReadOnlyScope(t *testing.T) {
 	c, _ := testServer(t)
-	c.Servers = []mcpclient.Server{{Name: "example", URL: "https://hidden.invalid/mcp", Bearer: true, Tools: []string{"list", "update"}}}
-	c.Tokens = map[string]string{"example": "secret-credential"}
+	connectServers(t, c, "https://hidden.invalid/mcp", []string{"list", "update"}, "example")
 	routes, err := c.targets()
 	if err != nil || len(routes) != 1 {
 		t.Fatal("missing account")

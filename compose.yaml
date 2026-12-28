@@ -83,6 +83,8 @@ services:
     # Removed settings, passed on for one release. If .env still asks for something
     # that no longer exists, the start stops here, before the database changes.
     environment:
+      WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-}
+      WADDLEBY_MCP_SERVERS: ${WADDLEBY_MCP_SERVERS:-}
       WADDLEBY_MODELS_PIP_SPEED: ${WADDLEBY_MODELS_PIP_SPEED:-}
       WADDLEBY_MODELS_ROBIN_SPEED: ${WADDLEBY_MODELS_ROBIN_SPEED:-}
       WADDLEBY_MODELS_WREN_SPEED: ${WADDLEBY_MODELS_WREN_SPEED:-}
@@ -131,7 +133,6 @@ services:
     environment:
       WADDLEBY_WEB_ORIGIN: ${WADDLEBY_WEB_ORIGIN:-}
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
-      WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
       WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-true}
       WADDLEBY_CONNECTOR_CHECKS: ${WADDLEBY_CONNECTOR_CHECKS:-true}
     healthcheck:
@@ -161,7 +162,6 @@ services:
     secrets: [bus_gateway]
     environment:
       WADDLEBY_WEB_ORIGIN: ${WADDLEBY_WEB_ORIGIN:-}
-      WADDLEBY_MCP_SERVERS: ${WADDLEBY_MCP_SERVERS:-[]}
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
     healthcheck:
       test: ["CMD", "/bin/waddleby", "probe", "--role", "gateway"]
@@ -184,7 +184,6 @@ services:
     command: [worker]
     environment:
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
-      WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
       WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-true}
       WADDLEBY_CONNECTOR_CHECKS: ${WADDLEBY_CONNECTOR_CHECKS:-true}
       WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
