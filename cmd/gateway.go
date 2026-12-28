@@ -1,8 +1,13 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
 	"os"
+	"strings"
 	"sync/atomic"
 
 	"github.com/spf13/cobra"
@@ -25,7 +30,9 @@ type gatewayConfig struct {
 	MCP                    string          `mapstructure:"mcp-servers"`
 	MeetEventsTopic        string          `mapstructure:"meet-events-topic"`
 	MeetEventsSubscription string          `mapstructure:"meet-events-subscription"`
+	WebOrigin              string          `mapstructure:"web-origin"`
 	GoogleRedirect         string          `mapstructure:"google-redirect-uri"`
+	SlackRedirect          string          `mapstructure:"slack-redirect-uri"`
 	AppleTeam              string          `mapstructure:"apple-team"`
 	AppleKeyID             string          `mapstructure:"apple-key-id"`
 	AppleWeather           string          `mapstructure:"apple-weather-service"`
@@ -42,15 +49,44 @@ func gatewayCmd() *cobra.Command {
 	c.Flags().Bool("connections.discord", false, "Offer the unofficial Discord connector in web settings (personal account risk)")
 	c.Flags().String("meet-events-topic", "", "Full Pub/Sub topic name for Gmail and Meet transcript events")
 	c.Flags().String("meet-events-subscription", "", "Full pull subscription name for Gmail and Meet transcript events")
-	c.Flags().String("google-redirect-uri", "", "Registered Google web redirect URI")
+	c.Flags().String("web-origin", "", "Address where you open Waddleby. Google and Slack return to it after sign-in")
+	c.Flags().String("google-redirect-uri", "", "Replaced by --web-origin")
+	c.Flags().String("slack-redirect-uri", "", "Replaced by --web-origin")
 	c.Flags().String("apple-team", "", "Apple developer team ID, to use Apple Weather and Apple Maps")
 	c.Flags().String("apple-key-id", "", "ID of the Apple key for WeatherKit and Maps")
 	c.Flags().String("apple-weather-service", "", "WeatherKit service ID")
 
 	return c
 }
+
+// origin is the address below which Google and Slack return. The former
+// settings held a complete callback each. They still stand in for the origin
+// in this release, but can no longer point somewhere else.
+func (cfg gatewayConfig) origin() (string, error) {
+	origin := cfg.WebOrigin
+	for _, old := range []struct{ name, value, path string }{
+		{"WADDLEBY_GOOGLE_REDIRECT_URI", cfg.GoogleRedirect, "/oauth/google/callback"},
+		{"WADDLEBY_SLACK_REDIRECT_URI", cfg.SlackRedirect, "/oauth/slack/callback"},
+	} {
+		if old.value == "" {
+			continue
+		}
+		base, ok := strings.CutSuffix(old.value, old.path)
+		if !ok || origin != "" && origin != base {
+			return "", startupError{hint: old.name + " no longer has an address of its own. Set WADDLEBY_WEB_ORIGIN to the address where you open Waddleby, register " + old.path + " below it, delete the old setting and run deploy/prepare.py"}
+		}
+		slog.Warn("setting is no longer used, set WADDLEBY_WEB_ORIGIN instead", "setting", old.name)
+		origin = base
+	}
+	return cmp.Or(origin, "http://127.0.0.1:8080"), nil
+}
+
 func runGateway(ctx context.Context, cfg gatewayConfig) error {
 	conn := cfg.Connection
+	origin, err := cfg.origin()
+	if err != nil {
+		return err
+	}
 	servers, err := mcpclient.Parse(cfg.MCP)
 	if err != nil {
 		return startupError{err, "invalid MCP server configuration"}
@@ -76,8 +112,8 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 		Providers: cfg.Providers, Servers: servers, Tokens: tokens, ReplacePeople: store.ReplacePeople,
 		Resume: store.ContinueReviews, ReviewChanged: b.Notify}
 	if cfg.Providers["slack"] {
-		if err := web.ConfigureSlack(os.Getenv("WADDLEBY_SLACK_CLIENT_ID"), os.Getenv("WADDLEBY_SLACK_CLIENT_SECRET"), os.Getenv("WADDLEBY_SLACK_APP_TOKEN"), os.Getenv("WADDLEBY_SLACK_REDIRECT_URI")); err != nil {
-			return startupError{err, "check Slack credentials and redirect URI"}
+		if err := web.ConfigureSlack(os.Getenv("WADDLEBY_SLACK_CLIENT_ID"), os.Getenv("WADDLEBY_SLACK_CLIENT_SECRET"), os.Getenv("WADDLEBY_SLACK_APP_TOKEN"), origin+"/oauth/slack/callback"); err != nil {
+			return startupError{err, "check the Slack credentials and WADDLEBY_WEB_ORIGIN"}
 		}
 	}
 
@@ -92,15 +128,14 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 		}
 		web.Apple = &daily.Apple{Key: key, Service: cfg.AppleWeather}
 	}
-	if cfg.GoogleRedirect != "" {
-		raw, err := conn.secret("google_oauth")
+	// Only an installation with Google mounts its OAuth client.
+	if raw, err := conn.secret("google_oauth"); err == nil {
+		web.Google, err = gateway.GoogleExport(raw, origin+"/oauth/google/callback")
 		if err != nil {
-			return err
+			return startupError{err, "register /oauth/google/callback below WADDLEBY_WEB_ORIGIN and download the Google client JSON again"}
 		}
-		web.Google, err = gateway.GoogleExport(raw, cfg.GoogleRedirect)
-		if err != nil {
-			return startupError{err, "check Google OAuth credentials and redirect URI"}
-		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	if cfg.MeetEventsTopic != "" || cfg.MeetEventsSubscription != "" {
 		key, err := conn.secret("google_pubsub")

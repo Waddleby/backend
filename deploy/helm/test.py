@@ -185,11 +185,15 @@ check_release({
     "web": {"origin":"https://assistant.example.org","proxyNamespace":"proxy","proxyLabels":{"app":"proxy"}},
     "metrics":{"enabled":True,"namespace":"monitor","podLabels":{"app":"monitor"}},
     "push":{"topic":"example","team":"team","keyID":"id"},
-    "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"discord":True,"googleRedirectURI":"https://assistant.example.org/oauth/google/callback",
-                  "meetTopic":"topic","meetSubscription":"subscription","slackRedirectURI":"https://assistant.example.org/oauth/slack/callback"}
+    "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"discord":True,"google":True,
+                  "meetTopic":"topic","meetSubscription":"subscription","slack":True}
 }, True)
 check_browser()
 check_scorer()
+# Values of earlier charts render the same release until they are removed.
+https = {"web": {"origin": "https://assistant.example.org"}, "network": {"gatewayHTTPS": True}}
+callbacks = {f"{app}RedirectURI": f"https://assistant.example.org/oauth/{app}/callback" for app in ("google", "slack")}
+assert render({**https, "connectors": callbacks}) == render({**https, "connectors": {"google": True, "slack": True}})
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})
 assert not any(d["kind"] == "Job" for d in paused)
 assert all(d["spec"]["replicas"] == 0 for d in paused if d["kind"] == "Deployment")
@@ -204,6 +208,7 @@ for bad in [
     {"connectors":{"homeassistant":True}}, {"connectors":{"discord":True}}, {"connectors":{"t3code":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
     {"browser":{"seccompProfile":"/etc/chrome.json"}}, {"browser":{"enabled":"yes"}},
     {"triageProvider":{"endpoint":"http://192.168.1.9/v1","model":"m"}}, {"triageProvider":{"endpoint":"https://provider.example/v1"}},
+    {**https, "connectors": {"googleRedirectURI": "https://other.example.org/oauth/google/callback"}},
     {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
 ]:
     render(bad, invalid=True)

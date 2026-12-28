@@ -110,8 +110,8 @@ type ceremony struct {
 // OpenEnrollment is called before serving. No reusable bootstrap credential
 // exists on disk. Restarting an unclaimed server invalidates the previous code.
 func (c *Console) OpenEnrollment(out io.Writer, origin string) error {
-	if origin != "" {
-		u, err := url.Parse(origin)
+	// A loopback address is only for OAuth callbacks. It has no passkeys.
+	if u, err := url.Parse(origin); origin != "" && (err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost") {
 		if err != nil || u.Scheme != "https" || u.Hostname() == "" || net.ParseIP(u.Hostname()) != nil || origin != "https://"+u.Host {
 			return errors.New("web origin must be an HTTPS hostname with optional port")
 		}

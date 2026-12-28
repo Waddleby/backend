@@ -50,6 +50,8 @@ Some settings only had one sensible value or repeated another one. An old value 
 | `WADDLEBY_LIVE_VOICE` | Calls are on while `WADDLEBY_LIVE_VOICE_API_KEY` is set. |
 | `WADDLEBY_ADAPTIVE_ROUTING` | Always on. With the optional screening model, single events and batches with a protected one go straight to the agent. Compose installations without the plan overlay had this off. |
 | `WADDLEBY_APNS_TEAM` | Renamed to `WADDLEBY_APPLE_TEAM`, which weather and maps already use. The old name still works in this release. |
+| `WADDLEBY_GOOGLE_REDIRECT_URI`, `WADDLEBY_SLACK_REDIRECT_URI` | The callbacks are `/oauth/google/callback` and `/oauth/slack/callback` below `WADDLEBY_WEB_ORIGIN`. The Caddy overlay sets that address from `WADDLEBY_HOST`, the chart from `web.origin`. Without one it is `http://127.0.0.1:8080`. In this release an old value still counts as the address if no other is set. If both are set and differ, the gateway does not start. |
+| `connectors.googleRedirectURI`, `connectors.slackRedirectURI` in the chart | `connectors.google: true` and `connectors.slack: true`. The chart still accepts the old values if they match `web.origin`. |
 | `WADDLEBY_GOOGLE_OAUTH_FILE`, `WADDLEBY_GOOGLE_PUBSUB_FILE` | Always `private/google_oauth.json` and `private/google_pubsub.json`. |
 
 Run `python3 deploy/prepare.py` after updating. It refreshes `private/apps.json` and checks `.env`.

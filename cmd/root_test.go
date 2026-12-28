@@ -168,6 +168,24 @@ func TestMeetEventConfiguration(t *testing.T) {
 	}
 }
 
+// The callback must be exactly the one registered with Google and Slack.
+func TestWebOrigin(t *testing.T) {
+	const google, slack = "/oauth/google/callback", "/oauth/slack/callback"
+	for _, tc := range []struct{ origin, google, slack, want string }{
+		{"", "", "", "http://127.0.0.1:8080"},
+		{"https://pip.example.com", "https://pip.example.com" + google, "", "https://pip.example.com"},
+		{"", "http://localhost:9000" + google, "http://localhost:9000" + slack, "http://localhost:9000"},
+		{"https://pip.example.com", "", "https://old.example.com" + slack, ""},
+		{"", "https://a.example.com" + google, "https://b.example.com" + slack, ""},
+		{"", "https://pip.example.com/google", "", ""},
+	} {
+		got, err := gatewayConfig{WebOrigin: tc.origin, GoogleRedirect: tc.google, SlackRedirect: tc.slack}.origin()
+		if got != tc.want || (err != nil) != (tc.want == "") {
+			t.Errorf("%+v: got %q, %v", tc, got, err)
+		}
+	}
+}
+
 func TestServiceErrorDetails(t *testing.T) {
 	cleanConfig(t)
 	for _, tc := range []struct{ args, want string }{

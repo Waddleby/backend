@@ -118,6 +118,7 @@ services:
     ports: ["127.0.0.1:${WADDLEBY_PORT:-8080}:8080"]
     secrets: [chat_db, chat_token, bus_api]
     environment:
+      WADDLEBY_WEB_ORIGIN: ${WADDLEBY_WEB_ORIGIN:-}
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
       WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
       WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-true}
@@ -148,6 +149,7 @@ services:
       - web_mcp:/var/lib/waddleby/settings/mcp
     secrets: [bus_gateway]
     environment:
+      WADDLEBY_WEB_ORIGIN: ${WADDLEBY_WEB_ORIGIN:-}
       WADDLEBY_MCP_SERVERS: ${WADDLEBY_MCP_SERVERS:-[]}
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
     healthcheck:

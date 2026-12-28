@@ -7,3 +7,15 @@ Check the migration before opening Waddleby.
 
 Open http://127.0.0.1:8080. During initial enrollment the API pod logs contain a one-time password. Keep those logs private.
 {{- end }}
+{{- $c := .Values.connectors }}
+{{- $old := list }}
+{{- if .Values.provider }}{{ $old = append $old "provider (delete it)" }}{{ end }}
+{{- if $c.googleRedirectURI }}{{ $old = append $old "connectors.googleRedirectURI (set connectors.google: true)" }}{{ end }}
+{{- if $c.slackRedirectURI }}{{ $old = append $old "connectors.slackRedirectURI (set connectors.slack: true)" }}{{ end }}
+{{- with $old }}
+
+DEPRECATED values, which the next release rejects:
+{{- range . }}
+  {{ . }}
+{{- end }}
+{{- end }}

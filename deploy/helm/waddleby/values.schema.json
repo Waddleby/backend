@@ -57,8 +57,9 @@
     "connectors":{
       "type":"object","additionalProperties":false,
       "properties":{
-        "googleRedirectURI":{"type":"string"},"meetTopic":{"type":"string"},"meetSubscription":{"type":"string"},
-        "slackRedirectURI":{"type":"string"},"github":{"type":"boolean"},"linear":{"type":"boolean"},"notion":{"type":"boolean"},"homeassistant":{"type":"boolean"},"t3code":{"type":"boolean"},"discord":{"type":"boolean"},
+        "google":{"type":"boolean"},"slack":{"type":"boolean"},
+        "googleRedirectURI":{"description":"Deprecated. Use google and web.origin.","type":"string"},"meetTopic":{"type":"string"},"meetSubscription":{"type":"string"},
+        "slackRedirectURI":{"description":"Deprecated. Use slack and web.origin.","type":"string"},"github":{"type":"boolean"},"linear":{"type":"boolean"},"notion":{"type":"boolean"},"homeassistant":{"type":"boolean"},"t3code":{"type":"boolean"},"discord":{"type":"boolean"},
         "apple":{"type":"object","additionalProperties":false,"properties":{"team":{"type":"string"},"keyID":{"type":"string"},"weatherService":{"type":"string"}}}
       }
     },
@@ -89,7 +90,7 @@
     "web":{
       "type":"object","additionalProperties":false,
       "properties":{
-        "origin":{"type":"string","pattern":"^$|^https://[a-zA-Z0-9.-]+(:[0-9]+)?$"},
+        "origin":{"type":"string","pattern":"^$|^https://[a-zA-Z0-9.-]+(:[0-9]+)?$|^http://(127[.]0[.]0[.]1|localhost)(:[0-9]+)?$"},
         "proxyNamespace":{"type":"string"},"proxyLabels":{"$ref":"#/definitions/labels"}
       }
     },

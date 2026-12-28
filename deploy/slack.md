@@ -35,10 +35,9 @@ WADDLEBY_SLACK_CLIENT_SECRET=replace-with-client-secret
 ```dotenv
 COMPOSE_FILE=compose.yaml:private/apps.json:deploy/compose/caddy.yaml
 WADDLEBY_HOST=pip.example.com
-WADDLEBY_SLACK_REDIRECT_URI=https://pip.example.com/oauth/slack/callback
 ```
 
-Follow [first install](web.md#first-install) for a new server. For an existing installation, run `docker compose config --quiet` and `docker compose up -d --build --wait`. Recreate the gateway after rotating a credential. Only the gateway receives the Slack credentials.
+The callback follows from the hostname. With a proxy other than Caddy set `WADDLEBY_WEB_ORIGIN` to your HTTPS address. Follow [first install](web.md#first-install) for a new server. For an existing installation, run `docker compose config --quiet` and `docker compose up -d --build --wait`. Recreate the gateway after rotating a credential. Only the gateway receives the Slack credentials.
 
 ## 3. Authorize and test
 

@@ -40,6 +40,11 @@ securityContext:
 {{ default (printf "%s-%s" (include "wb.name" .root) .name) (index .root.Values.storage .name).existingClaim | quote }}
 {{- end -}}
 
+{{- /* Where the owner opens Waddleby. The gateway uses the same default. */}}
+{{- define "wb.origin" -}}
+{{ .Values.web.origin | default "http://127.0.0.1:8080" }}
+{{- end -}}
+
 {{- define "wb.validate" -}}
 {{- $v := .Values -}}
 {{- if not (has $v.storage.content.accessMode (list "ReadWriteMany" "ReadWriteOnce")) }}{{ fail "invalid content access mode" }}{{ end -}}
@@ -50,8 +55,13 @@ securityContext:
 {{- if not (or $v.network.dnsCIDR (and $v.network.dnsNamespace $v.network.dnsLabels)) }}{{ fail "DNS requires a namespace and pod labels or a resolver CIDR" }}{{ end -}}
 {{- if and $v.network.dnsCIDR (not (hasSuffix "/32" $v.network.dnsCIDR)) }}{{ fail "dnsCIDR must be a single IPv4 /32" }}{{ end -}}
 {{- $c := $v.connectors -}}
-{{- if and (or $c.meetTopic $c.meetSubscription) (not (and $c.googleRedirectURI $c.meetTopic $c.meetSubscription)) }}{{ fail "Meet requires Google OAuth, topic and subscription" }}{{ end -}}
-{{- if and (or $c.googleRedirectURI $c.slackRedirectURI $c.github $c.linear $c.notion $c.t3code $c.discord) (not $v.network.gatewayHTTPS) }}{{ fail "selected integrations need network.gatewayHTTPS" }}{{ end -}}
+{{- range $app := list "google" "slack" }}
+  {{- $old := index $c (printf "%sRedirectURI" $app) }}
+  {{- $callback := printf "%s/oauth/%s/callback" (include "wb.origin" $) $app }}
+  {{- if and $old (ne $old $callback) }}{{ fail (printf "connectors.%sRedirectURI is replaced by connectors.%s and web.origin. Set web.origin to the address where you open Waddleby and register %s/oauth/%s/callback" $app $app "<web.origin>" $app) }}{{ end }}
+{{- end -}}
+{{- if and (or $c.meetTopic $c.meetSubscription) (not (and (or $c.google $c.googleRedirectURI) $c.meetTopic $c.meetSubscription)) }}{{ fail "Meet requires Google OAuth, topic and subscription" }}{{ end -}}
+{{- if and (or $c.google $c.googleRedirectURI $c.slack $c.slackRedirectURI $c.github $c.linear $c.notion $c.t3code $c.discord) (not $v.network.gatewayHTTPS) }}{{ fail "selected integrations need network.gatewayHTTPS" }}{{ end -}}
 {{- with $c.apple }}{{ if and (or .team .keyID .weatherService) (not (and .team .keyID .weatherService $v.network.gatewayHTTPS)) }}{{ fail "Apple Weather and Maps need team, keyID, weatherService and network.gatewayHTTPS" }}{{ end }}{{ end -}}
 {{- if and $c.homeassistant (not (or $v.network.gatewayHTTPS $v.network.homeAssistant.cidr)) }}{{ fail "Home Assistant needs network.homeAssistant.cidr or network.gatewayHTTPS" }}{{ end -}}
 {{- $p := default dict $v.triageProvider -}}
