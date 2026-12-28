@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Waddleby client API",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
   },
   "security": [{"owner": [], "contract": []}],
@@ -460,6 +460,7 @@
             "schema": {"type": "integer", "format": "int64", "minimum": 0}
           },
           {"name": "workspace", "in": "query", "required": false, "schema": {"const": 1}},
+          {"name": "workspaceTag", "in": "query", "required": false, "schema": {"type": "string", "minLength": 1, "maxLength": 64}},
           {
             "name": "scope",
             "in": "query",

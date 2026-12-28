@@ -48,6 +48,7 @@ func checkWorkspace(t *testing.T, ctx context.Context, s *Store, chat string) {
 	if tail := after[len(after)-1]; tail.ReplyTo == nil || *tail.ReplyTo != job.id {
 		t.Fatal("missing cancellation receipt")
 	}
+	f.checkTag(t)
 }
 
 // These scenarios share one installation, including the schedule budget.

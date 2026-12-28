@@ -204,6 +204,7 @@ func (s *Server) historyWithPrompts(ctx context.Context, w chat.Window) (chat.Pa
 	page, err := s.store.History(ctx, w)
 	if err == nil {
 		page.Prompts = s.store.ListPrompts(ctx, page.Workspace)
+		err = page.OmitWorkspace(w.WorkspaceTag)
 	}
 	return page, err
 }

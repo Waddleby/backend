@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.6.0 · Owner API**
+**Contract 1.7.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -160,6 +160,7 @@ The three control words are raw text, without JSON quotes. Parse other frames as
 - **Research** exposes up to 24 search terms in `searchQueries`, up to 20 report citations in `sourceLinks` and up to 32 separately confirmed hosts in `visitedSites`. Keep each set with its schedule occurrence. A citation does not imply a page visit.
 - **Message debug** uses `trace.get` or `GET /v1/chat/trace/{id}` on demand. An empty attempts array means there is no linked run. Attempt offsets start at the first attempt. Each step starts relative to its own attempt, in milliseconds. The optional input and output on the trace contain visible conversation text. Each step can include two string maps. MCP inputs include account and tool IDs, safe arguments and schema or result excerpts. Model rounds report token usage and estimated text API cost when available. Tool steps share the surrounding model usage and carry no separate token charge in the trace. Visible input and final reply are resolved on demand. Fetch an opened note only from the matching authorized revision. Do not cache its text across requests. Omitted duration means timing is unavailable.
 - **Workspace** is a snapshot with its own watermark. Do not replace a newer snapshot with an older page. Connection health can refresh independently at the same version. Keep memory book versions and entity revisions separate. Loading a document edition must never roll back the current edition.
+- **Workspace tags** save sending a snapshot again. With the feature `workspaceTag` each history page has a `workspaceTag`. Send it back in the next `chat.history`, on the same connection. If the content is the same, the page has `workspaceUpdate` instead of `workspace`: keep the snapshot and take over the new `version` and `connections`. Otherwise the full snapshot comes. Never read a missing `workspace` as an empty one. Forget the tag on a new connection, after a refused request, and whenever the server, account or stored snapshot changes. A client that sends no tag always gets the full snapshot. A server without the feature refuses the parameter.
 - For **records**, expect 20 and send the last record ID as `after`. The projection can have an empty `messages` array. The Decision Lab uses its own `lab.next`. Stop a repeated or non-advancing cursor and refresh rather than looping.
 - **Attention** is a filtered projection. A snooze hides a pending item on attention surfaces, not in its conversation. Key by kind and target. The server owns expiry and revalidates the original item. Clients may refresh at the next expiry. A later answer or withdrawal wins. Snooze never extends approval freshness.
 

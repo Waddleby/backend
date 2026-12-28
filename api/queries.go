@@ -61,7 +61,7 @@ func socketQuery(req socketRequest) (readQuery, error) {
 	}
 	q := readQuery{}
 	for k, v := range values {
-		if k == "rev" || k == "days" || req.Method == "chat.history" && k != "scope" {
+		if k == "rev" || k == "days" || req.Method == "chat.history" && k != "scope" && k != "workspaceTag" {
 			if v.Kind() != '0' {
 				return nil, errWindow
 			}
@@ -171,6 +171,13 @@ func (q readQuery) window() (chat.Window, bool) {
 				return chat.Window{}, false
 			}
 			w.Scope = v
+			continue
+		}
+		if k == "workspaceTag" {
+			if v == "" || len(v) > 64 {
+				return chat.Window{}, false
+			}
+			w.WorkspaceTag = v
 			continue
 		}
 		n, err := strconv.ParseInt(v, 10, 64)

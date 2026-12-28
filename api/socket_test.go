@@ -23,6 +23,8 @@ func TestInvalidSocketRequests(t *testing.T) {
 		{"chat.history", `{"before":null}`, "invalid_window"},
 		{"chat.history", `{"limit":101}`, "invalid_window"},
 		{"chat.history", `{"after":-1}`, "invalid_window"},
+		{"chat.history", `{"workspaceTag":""}`, "invalid_window"},
+		{"chat.history", `{"workspaceTag":7}`, "invalid_window"},
 		{"document.get", `{"id":"` + commandID + `","rev":0}`, "invalid_window"},
 		{"document.get", `{"id":"` + commandID + `","rev":null}`, "invalid_window"},
 		{"document.get", `{"id":"` + commandID + `","rev":"1"}`, "invalid_window"},

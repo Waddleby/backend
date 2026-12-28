@@ -632,6 +632,7 @@
         "before": {"type": "integer", "format": "int64", "minimum": 0},
         "after": {"type": "integer", "format": "int64", "minimum": 0},
         "workspace": {"const": 1},
+        "workspaceTag": {"type": "string", "minLength": 1, "maxLength": 64, "description": "With the workspaceTag feature, the tag of the snapshot the client has."},
         "scope": {"$ref": "#/$defs/Identifier"}
       },
       "description": "Omit cursors for the latest page. Supply at most one of before and after. The workspace parameter has no effect.",
