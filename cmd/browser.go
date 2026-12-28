@@ -16,12 +16,10 @@ import (
 // The proxy is Chrome's only way out. It needs no secret, bus or database.
 func browserProxyCmd() *cobra.Command {
 	c := &cobra.Command{Use: "browser-proxy", Short: "Let the optional browser reach the public web only", Args: cobra.NoArgs}
-	c.Flags().String("browser-proxy-addr", ":3128", "Address that the Chrome container connects to")
 	c.Flags().String("browser-blocked-networks", "", "More networks to refuse, as comma-separated CIDRs")
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		telemetry.InstallLogger("browser-proxy", os.Stderr)
 		var cfg struct {
-			Addr    string `mapstructure:"browser-proxy-addr"`
 			Blocked string `mapstructure:"browser-blocked-networks"`
 		}
 		if err := load(c, &cfg); err != nil {
@@ -31,7 +29,7 @@ func browserProxyCmd() *cobra.Command {
 		if err != nil {
 			return startupError{err, "browser-blocked-networks needs CIDRs such as 203.0.113.7/32"}
 		}
-		return serveProxy(c.Context(), cfg.Addr, browser.NewProxy(blocked).Handler())
+		return serveProxy(c.Context(), ":3128", browser.NewProxy(blocked).Handler())
 	}
 	return c
 }

@@ -166,8 +166,6 @@ func Pipe(ctx context.Context, a, b *websocket.Conn, fromA, fromB int64) {
 // Chrome starts the browser with its screen in this container.
 type Chrome struct {
 	Path, Profile, Proxy string
-	// Software draws WebGL without a graphics card. Many sites expect it.
-	Software bool
 }
 
 const (
@@ -176,7 +174,7 @@ const (
 )
 
 func (c Chrome) arguments() []string {
-	args := []string{
+	return []string{
 		// A random port, chosen with 0, makes Chrome tell every page that it is automated.
 		"--user-data-dir=" + c.Profile, "--remote-debugging-port=" + controlPort,
 		"--no-first-run", "--no-default-browser-check", "--password-store=basic", "--disable-breakpad",
@@ -187,13 +185,11 @@ func (c Chrome) arguments() []string {
 		"--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-features=CalculateNativeWinOcclusion,WebUIOmniboxPopup,WebUIOmniboxAimPopup,WebUIReloadButton",
 		// Many sites sign out with a session cookie, which Chrome only keeps this way.
 		"--restore-last-session", "--hide-crash-restore-bubble", "--window-position=0,0",
+		// Draw WebGL without a graphics card, because many sites expect it. Drawing
+		// every page this way would keep a processor busy.
+		"--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-compositing",
+		"about:blank",
 	}
-	if c.Software {
-		args = append(args, "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-			// Only WebGL needs it. Drawing every page this way keeps a processor busy.
-			"--disable-gpu-compositing")
-	}
-	return append(args, "about:blank")
 }
 
 type process struct {

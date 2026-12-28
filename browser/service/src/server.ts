@@ -149,7 +149,7 @@ server.on('upgrade', (request, socket, head) => {
 })
 const explain = (error: Error) => /503/.test(error.message) ? 'Chrome couldn’t start. The server log of the Chrome container says why.' : 'Chrome can’t be reached. Check that its container is running.'
 
-server.listen(Number(env('WADDLEBY_BROWSER_PORT', '9400')), () => log('INFO', 'ready'))
+server.listen(9400, () => log('INFO', 'ready'))
 for (const signal of ['SIGTERM', 'SIGINT'] as const)
   process.once(signal, async () => {
     for (const client of sockets.clients) client.close(1001)
