@@ -57,9 +57,17 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 			t.Fatal(err)
 		}
 	}
-	first := connector.Event{ID: newID(), Text: "routine"}
+	// Only a group of ordinary changes reaches the scorer, never a single one.
+	routine := func(text string, ids ...string) connector.Event {
+		e := connector.Event{ID: newID(), Text: text}
+		for _, id := range ids {
+			e.Items = append(e.Items, connector.Observation{ID: id, Resource: "room-" + id, Version: "one", At: time.Now(), Text: text})
+		}
+		return e
+	}
+	first := routine("routine", newID())
 	publish(first)
-	second := connector.Event{ID: newID(), Text: "routine from another connector"}
+	second := routine("routine from another connector", newID())
 	if _, err := s.Exchange(ctx, connector.Call{Account: connector.Account{ID: "example", User: "owner"}, Event: &second}); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +82,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 			t.Fatal(got, want, err)
 		}
 	}
-	state(first.ID, "queued/pending")
+	state(first.Items[0].ID, "queued/pending")
 	screened := make(chan error, 1)
 	go func() { screened <- s.screen(ctx, now.Add(cfg.Window)) }()
 	select {
@@ -90,7 +98,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	// The blocked scorer must not hold the database lock or an inference slot.
 	incident := connector.Observation{Critical: true, ID: newID(), Resource: "alarm", Version: "one", At: now, Text: "incident"}
 	ordinary := connector.Observation{ID: newID(), Resource: "room", Version: "two", At: now, Text: "routine"}
-	event := connector.Event{ID: newID(), Text: "mixed batch", Items: []connector.Observation{ordinary, incident}}
+	event := connector.Event{ID: newID(), Text: "mixed batch", Items: append(routine("routine", newID()).Items, ordinary, incident)}
 	publish(event)
 	publish(event)
 	j, err := s.NextJob(ctx, false)
@@ -112,15 +120,15 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	if err := <-screened; err != nil {
 		t.Fatal(err)
 	}
-	state(first.ID, "silent/filter")
-	state(second.ID, "silent/filter")
+	state(first.Items[0].ID, "silent/filter")
+	state(second.Items[0].ID, "silent/filter")
 	s.triage.Mode = "shadow"
 	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
 		t.Fatal(err)
 	}
 	state(ordinary.ID, "queued/shadow")
 	s.triage.MonthlyTokens = 1
-	publish(connector.Event{ID: "overbudget", Text: "another"})
+	publish(routine("another", "overbudget", "overbudget-2"))
 	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
 		t.Fatal(err)
 	}
@@ -129,22 +137,22 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 	s.triage.Decide = func(context.Context, triage.Batch) (triage.Result, error) {
 		return triage.Result{}, context.DeadlineExceeded
 	}
-	publish(connector.Event{ID: "fallback", Text: "unavailable"})
+	publish(routine("unavailable", "fallback", "fallback-2"))
 	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
 		t.Fatal(err)
 	}
 	state("fallback", "queued/fallback")
 	// A provider that reports no usage is charged the estimate.
 	s.triage.Decide = func(context.Context, triage.Batch) (triage.Result, error) {
-		return triage.Result{Answers: map[string]triage.Answer{"event_0": {Choice: "ignore"}}}, nil
+		return triage.Result{Answers: map[string]triage.Answer{"event_0": {Choice: "ignore"}, "event_1": {Choice: "ignore"}}}, nil
 	}
-	publish(connector.Event{ID: "unreported", Text: "noise"})
+	publish(routine("noise", "unreported", "unreported-2"))
 	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
 		t.Fatal(err)
 	}
 	state("unreported", "silent/filter")
 	var charged int
-	if err := s.db.QueryRow(ctx, "SELECT triage_tokens FROM connector_events WHERE remote_id='unreported'").Scan(&charged); err != nil || charged <= 0 {
+	if err := s.db.QueryRow(ctx, "SELECT sum(triage_tokens) FROM connector_events WHERE remote_id LIKE 'unreported%'").Scan(&charged); err != nil || charged <= 0 {
 		t.Fatal("free request on a metered provider", charged, err)
 	}
 	s.triage.Mode = "local"
@@ -187,7 +195,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 		changes.Items = append(changes.Items, connector.Observation{ID: newID(), Resource: vote, Version: "v1", Text: vote, At: now})
 	}
 	publish(changes)
-	labeled := connector.Event{ID: newID(), Text: "digest"}
+	labeled := routine("digest", newID())
 	if _, err := s.Exchange(ctx, connector.Call{Account: connector.Account{ID: "slack_0123456789abcdef", User: "owner", Label: "Office"}, Event: &labeled}); err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +211,7 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 		t.Fatal("missing digest", err)
 	}
 	// The owner reads this text. An account route must not leak into it.
-	for id, want := range map[string]string{labeled.ID: "Office · digest", changes.Items[1].ID: "Fixture · digest"} {
+	for id, want := range map[string]string{labeled.Items[0].ID: "Office · digest", changes.Items[1].ID: "Fixture · digest"} {
 		var body string
 		if err := s.db.QueryRow(ctx, "SELECT b.body FROM brief_items b JOIN connector_events e ON b.source_id=e.id WHERE e.remote_id=$1", id).Scan(&body); err != nil || body != want {
 			t.Fatalf("digest text %q, want %q: %v", body, want, err)

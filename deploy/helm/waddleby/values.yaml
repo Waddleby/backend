@@ -47,6 +47,7 @@ connectors:
 voice: false
 push:
   topic: ""
+  # Empty uses connectors.apple.team.
   team: ""
   keyID: ""
   sandbox: false

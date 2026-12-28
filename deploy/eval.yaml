@@ -5,7 +5,6 @@ services:
     secrets: !reset []
     depends_on: !reset {}
     environment:
-      WADDLEBY_NATS_URL: !reset null
       WADDLEBY_MCP_SERVERS: !reset null
     volumes:
       - ./evals:/opt/waddleby/evals:ro

@@ -103,6 +103,9 @@ func service[T any](name, description string, run func(context.Context, T) error
 	busFlag(c)
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		telemetry.InstallLogger(name, os.Stderr)
+		if err := rejectRemoved(c); err != nil {
+			return err
+		}
 		var cfg T
 		if err := load(c, &cfg); err != nil {
 			return startupError{err, "check WADDLEBY_CONFIG and environment variable types"}
@@ -115,23 +118,31 @@ func service[T any](name, description string, run func(context.Context, T) error
 // Bind only the selected command. An agent has no worker reservation setting,
 // even when the same Compose deployment supplies both with a single slot.
 func load(c *cobra.Command, dst any) error {
-	v := viper.New()
-	v.SetEnvPrefix("WADDLEBY")
-	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
-	v.AutomaticEnv()
-	if err := v.BindPFlags(c.Flags()); err != nil {
+	v, err := configuration(c)
+	if err != nil {
 		return err
-	}
-	if path := v.GetString("config"); path != "" {
-		v.SetConfigFile(path)
-		if err := v.ReadInConfig(); err != nil {
-			return fmt.Errorf("read configuration: %w", err)
-		}
 	}
 	if err := v.Unmarshal(dst); err != nil {
 		return fmt.Errorf("decode configuration: %w", err)
 	}
 	return nil
+}
+
+func configuration(c *cobra.Command) (*viper.Viper, error) {
+	v := viper.New()
+	v.SetEnvPrefix("WADDLEBY")
+	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
+	v.AutomaticEnv()
+	if err := v.BindPFlags(c.Flags()); err != nil {
+		return nil, err
+	}
+	if path := v.GetString("config"); path != "" {
+		v.SetConfigFile(path)
+		if err := v.ReadInConfig(); err != nil {
+			return nil, fmt.Errorf("read configuration: %w", err)
+		}
+	}
+	return v, nil
 }
 
 type connection struct {
@@ -215,13 +226,16 @@ func checkCapacity(total int) error {
 }
 
 func busFlag(c *cobra.Command) {
-	c.Flags().String("nats-url", "", "Internal NATS address")
+	c.Flags().String("nats-url", "nats://nats:4222", "Internal NATS address")
 }
 
 func migrateCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use: "migrate", Short: "Apply verified database migrations", Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
+			if err := rejectRemoved(c); err != nil {
+				return err
+			}
 			var cfg databaseConfig
 			if err := load(c, &cfg); err != nil {
 				return err

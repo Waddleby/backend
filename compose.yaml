@@ -118,8 +118,6 @@ services:
     ports: ["127.0.0.1:${WADDLEBY_PORT:-8080}:8080"]
     secrets: [chat_db, chat_token, bus_api]
     environment:
-      WADDLEBY_WEB: "true"
-      WADDLEBY_NATS_URL: nats://nats:4222
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
       WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
       WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-true}
@@ -151,7 +149,6 @@ services:
     secrets: [bus_gateway]
     environment:
       WADDLEBY_MCP_SERVERS: ${WADDLEBY_MCP_SERVERS:-[]}
-      WADDLEBY_NATS_URL: nats://nats:4222
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
     healthcheck:
       test: ["CMD", "/bin/waddleby", "probe", "--role", "gateway"]
@@ -173,7 +170,6 @@ services:
         BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
     command: [worker]
     environment:
-      WADDLEBY_NATS_URL: nats://nats:4222
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
       WADDLEBY_QUIET_HOURS: ${WADDLEBY_QUIET_HOURS:-22:00-07:00}
       WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-true}
@@ -221,11 +217,8 @@ services:
     depends_on: {nats: {condition: service_healthy}}
     networks: [provider, bus]
     environment:
-      WADDLEBY_NATS_URL: nats://nats:4222
       WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
       WADDLEBY_RESEARCH_PARALLEL: ${WADDLEBY_RESEARCH_PARALLEL:-3}
-      WADDLEBY_SKILLS_DIR: /opt/waddleby/skills
-      WADDLEBY_PLAN_DIR: /var/lib/waddleby/plan
       # Scheduled work, connected events and research use the same ChatGPT plan.
       WADDLEBY_PLAN_BACKGROUND: ${WADDLEBY_PLAN_BACKGROUND:-true}
       WADDLEBY_MODELS_PIP_MODEL: ${WADDLEBY_MODELS_PIP_MODEL:-}

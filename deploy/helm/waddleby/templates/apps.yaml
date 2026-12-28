@@ -129,7 +129,6 @@ spec:
             {{- end }}
             {{- end }}
             {{- if $agent }}
-            - {name: WADDLEBY_PLAN_DIR, value: /home/waddleby/plan}
             {{- if $v.browser.enabled }}
             - {name: WADDLEBY_BROWSER_JOBS, value: {{ $v.browser.jobs | quote }}}
             {{- end }}
@@ -142,7 +141,6 @@ spec:
             - {name: WADDLEBY_TRIAGE_WINDOW, value: {{ $v.usage.triageWindow | quote }}}
             - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $v.usage.triageMonthlyTokens | int64 | quote }}}
             - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
-            - {name: WADDLEBY_ADAPTIVE_ROUTING, value: "true"}
             {{- else if eq $role "triage" }}
             {{- $p := default dict $v.triageProvider }}
             {{- if $p.endpoint }}
@@ -160,17 +158,15 @@ spec:
             {{- if $v.browser.enabled }}
             - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser:9400"}
             {{- end }}
-            - {name: WADDLEBY_WEB, value: "true"}
             - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
             {{- if $v.voice }}
-            - {name: WADDLEBY_LIVE_VOICE, value: "true"}
             - name: WADDLEBY_LIVE_VOICE_API_KEY
               valueFrom:
                 secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: live_voice_api_key}
             {{- end }}
             {{- if $v.push.topic }}
             - {name: WADDLEBY_APNS_TOPIC, value: {{ $v.push.topic | quote }}}
-            - {name: WADDLEBY_APNS_TEAM, value: {{ $v.push.team | quote }}}
+            - {name: WADDLEBY_APPLE_TEAM, value: {{ $v.push.team | default $c.apple.team | quote }}}
             - {name: WADDLEBY_APNS_KEY_ID, value: {{ $v.push.keyID | quote }}}
             - {name: WADDLEBY_APNS_SANDBOX, value: {{ $v.push.sandbox | quote }}}
             {{- end }}
@@ -215,7 +211,7 @@ spec:
             - {name: state, mountPath: /var/lib/waddleby/settings/{{ $dir }}, subPath: {{ $dir }}}
             {{- end }}
             {{- else if $agent }}
-            - {name: state, mountPath: /home/waddleby}
+            - {name: state, mountPath: /var/lib/waddleby/plan, subPath: plan}
             {{- end }}
       volumes:
         - name: secrets

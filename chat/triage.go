@@ -15,8 +15,6 @@ import (
 )
 
 type TriageConfig struct {
-	Adaptive bool
-
 	Patterns       string
 	Timing         string
 	Investigations string
@@ -201,7 +199,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		route := "local"
 		// Do not split a mixed group or pay for a second classifier when an
 		// owner's instruction, commitment or explicit watch needs review.
-		skipClassifier := cfg.Adaptive && (reviewRequired || len(ids) == 1)
+		skipClassifier := reviewRequired || len(ids) == 1
 		if cfg.Mode != "local" && !ownerMatch && !skipClassifier {
 			err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT left(name,100) FROM topics WHERE in_workspace AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)`).Scan(&input.Topics)
 			if err != nil {

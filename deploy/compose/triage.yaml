@@ -15,7 +15,6 @@ services:
     command: [triage]
     networks: [provider, bus]
     environment:
-      WADDLEBY_NATS_URL: nats://nats:4222
       WADDLEBY_DECISIONS_API_KEY: ${WADDLEBY_DECISIONS_API_KEY:-}
       WADDLEBY_DECISIONS_MODEL: ${WADDLEBY_DECISIONS_MODEL:-gpt-6-luna}
       # The endpoint counts only together with its key, so a value left over from model.yaml has no effect.

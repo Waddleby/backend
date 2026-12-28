@@ -59,7 +59,7 @@ securityContext:
 {{- if or (and $p.endpoint (not $p.model)) (and (or $p.model $private) (not $p.endpoint)) }}{{ fail "set triageProvider.endpoint and model together, and network.triage.cidr only with them" }}{{ end -}}
 {{- if and (hasPrefix "http://" (default "" $p.endpoint)) (not $private) }}{{ fail "a triageProvider without HTTPS needs network.triage.cidr" }}{{ end -}}
 {{- if and (or $v.push.topic $v.voice) (not $v.network.apiHTTPS) }}{{ fail "voice and push need network.apiHTTPS" }}{{ end -}}
-{{- if and $v.push.topic (not (and $v.push.team $v.push.keyID)) }}{{ fail "push requires team and keyID" }}{{ end -}}
+{{- if and $v.push.topic (not (and (or $v.push.team $c.apple.team) $v.push.keyID)) }}{{ fail "push requires keyID, and team here or under connectors.apple" }}{{ end -}}
 {{- end -}}
 
 {{- /* Everything that is not public IPv4. browser/proxy.go has the same list. */}}

@@ -61,8 +61,6 @@ def check(config, fresh):
             except (KeyError, TypeError, ValueError, OSError):
                 raise SystemExit("Download the Google Web client JSON with the exact WADDLEBY_GOOGLE_REDIRECT_URI.") from None
 
-    if chat.get("WADDLEBY_LIVE_VOICE") == "true" and not chat.get("WADDLEBY_LIVE_VOICE_API_KEY"):
-        raise SystemExit("Set WADDLEBY_LIVE_VOICE_API_KEY or disable voice.")
     if "triage" in services:
         env = services["triage"]["environment"]
         if not env.get("WADDLEBY_TRIAGE_ENDPOINT") and not env.get("WADDLEBY_DECISIONS_API_KEY"):
