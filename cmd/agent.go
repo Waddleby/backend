@@ -22,7 +22,6 @@ import (
 type agentConfig struct {
 	MetricsAddr string `mapstructure:"metrics-addr"`
 	PlanDir     string `mapstructure:"plan-dir"`
-	Background  bool   `mapstructure:"plan-background"`
 
 	Skills     string             `mapstructure:"skills-dir"`
 	Models     inference.Profiles `mapstructure:"models"`
@@ -45,7 +44,6 @@ func agentCmd() *cobra.Command {
 
 func modelFlags(c *cobra.Command) {
 	c.Flags().String("plan-dir", "", "Private ChatGPT plan registration directory")
-	c.Flags().Bool("plan-background", false, "Authorize this owner's background jobs on the ChatGPT plan")
 	for _, name := range inference.ProfileNames() {
 		prefix := "models." + name + "."
 		c.Flags().String(prefix+"model", "", "Model ID, auto (recommended) or default (account)")
@@ -88,15 +86,10 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 	var subscribed atomic.Bool
 	ready := readiness("agent", func(context.Context) bool { return subscribed.Load() && b.IsConnected() })
 	return serve(ctx, privateAddr, ready, cfg.Profile, cfg.MetricsAddr, b.Metrics.Handler(), func(ctx context.Context) error {
-		if !cfg.Background {
-			slog.Warn("background work is off, set --plan-background to authorize it on this ChatGPT plan")
-		}
 		b.Metrics.Slots("capacity", cfg.Total)
 		return b.Serve(ctx, cfg.Total+cfg.Research+cfg.Jobs, agentRunner(cfg, provider, b.Metrics), func() { subscribed.Store(true) })
 	})
 }
-
-var errBackground = errors.New("background work is not authorized on this ChatGPT plan")
 
 func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Metrics) bus.Run {
 	return func(ctx context.Context, r turn.Request, updates <-chan turn.Update, _ func(string) error) (turn.Answer, error) {
@@ -114,9 +107,6 @@ func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Me
 		if r.Research || r.Connector || r.Private && r.Role != turn.Kite {
 			// Research uses an isolated, immutable brief.
 			updates = nil
-		}
-		if !cfg.Background && !r.Browse && (!r.Interactive || r.Research || r.Connector || r.Private || r.Callback != "") {
-			return turn.Answer{}, errBackground
 		}
 		span := metrics.Begin("plan")
 		answer, err := provider.Run(ctx, r, updates, discard, ext)

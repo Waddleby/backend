@@ -44,7 +44,7 @@ kubectl -n waddleby logs deployment/wb-pip-api
 kubectl -n waddleby port-forward --address 127.0.0.1 service/wb-pip-api 8080:8080
 ```
 
-Open http://127.0.0.1:8080 and replace the temporary password. Use the same loopback address for ChatGPT plan login. The plan covers interactive chats. Set `planBackground: true` to authorize scheduled work, connected events and research as well. Without it those jobs are refused. The agent keeps credentials on its own claim. `provider` is deprecated and only accepts `plan`.
+Open http://127.0.0.1:8080 and replace the temporary password. Use the same loopback address for ChatGPT plan login. The plan covers chats and background work, such as scheduled work, connected events and research. [Usage settings](#usage-settings) turn parts of it off. If an earlier chart had background work off, the upgrade stops until you set `planBackground: true` to agree. Delete the value afterwards. The agent keeps credentials on its own claim. `provider` is deprecated and only accepts `plan`.
 
 The migration Job uses the backend's advisory lock, validates file references and provisions missing database roles. It retries while PostgreSQL starts. The API and worker can restart during initial provisioning and only report ready after database and broker checks. Inspect the Job and pod events if installation times out. Do not regenerate credentials for an existing database.
 
