@@ -204,14 +204,6 @@ const noticeCount = `(SELECT count(*) FROM connection_notices WHERE message_id I
 
 func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, d decision, paused bool, metrics any) (string, error) {
 	id := item.ID
-	var consumed bool
-	if err := tx.QueryRow(ctx, `SELECT `+coveredByBooking+` FROM connector_events e WHERE e.id=$1`, id).Scan(&consumed); err != nil {
-		return "", err
-	}
-	if consumed {
-		_, err := tx.Exec(ctx, `UPDATE connector_events SET state='silent',reason='booking_handled',body='',finished_at=now(),run_info=$2 WHERE id=$1`, id, metrics)
-		return "silent", err
-	}
 	var source, stale, choice, rule string
 	var repeated, protected, learned bool
 	err := tx.QueryRow(ctx, `SELECT connector,v.reason,p.choice,e.priority OR e.watch_id IS NOT NULL,`+matchingRule+`,CASE WHEN p.choice='repeat' THEN EXISTS(

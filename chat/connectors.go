@@ -60,7 +60,7 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 			}
 		}
 		if a.ID == "google" && call.Read != nil {
-			changed, err = s.reconcileBookings(ctx, tx, a, call.Read.Status == "baseline" || call.Read.Status == "reset")
+			changed, err = s.reconcileBookings(ctx, tx, a)
 			if err != nil {
 				return err
 			}
@@ -201,11 +201,6 @@ func (s *Store) recordEvent(ctx context.Context, tx pgx.Tx, a connector.Account,
 			}
 		}
 		changed = changed || tag.RowsAffected() > 0
-	}
-	if changed && a.ID == "google" {
-		if err := consumeBookingEvents(ctx, tx); err != nil {
-			return false, err
-		}
 	}
 	// An earlier state from this same device no longer needs a model.
 	// Priority edges remain evidence even if the device has recovered.

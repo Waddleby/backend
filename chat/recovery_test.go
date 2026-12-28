@@ -26,7 +26,7 @@ func recoverTracked(t *testing.T, ctx context.Context, s *Store, j *Job, a turn.
 	t.Helper()
 	var lookups int
 	restarted := NewStore(s.db, s.schedule, nil)
-	restarted.triage, restarted.bookings = s.triage, s.bookings
+	restarted.triage = s.triage
 	for range 2 {
 		recoverResults, err := restarted.Recovery(ctx, func(_ context.Context, id string, tools bool) (turn.Answer, bool, error) {
 			if id != j.attempt || tools != (j.setupRole != "" || j.task != "") {

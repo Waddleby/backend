@@ -91,7 +91,7 @@ func TestDayDatabase(t *testing.T) {
 	}
 	f.do(WorkChange{Action: "complete_commitment", Target: early.ID, Rev: early.Rev}, nil)
 	a := connector.Account{ID: "google", User: "fictional@example.org"}
-	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Investigations: "sources"}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second}); err != nil {
 		t.Fatal(err)
 	}
 	send := func(id, thread, text string, d decision, matched bool) {

@@ -6,15 +6,13 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 
 | Worker setting | Default | Effect |
 | --- | --- | --- |
-| `WADDLEBY_INVESTIGATION_MODE` | `sources` | Allow selected follow-ups to search synced records. `history` also includes recent owner messages. `off` uses the previous single-pass check. |
-| `WADDLEBY_BOOKING_MODE` | `shadow` | Compare explicit reservation references locally and keep evidence revisions. Choose `active` to show conflicts or `off` to stop comparing. |
 | `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. |
 | `WADDLEBY_TRIAGE_CONFIDENCE` | `0.99` | How sure the scorer must be before `filter` drops an event. See [the limit](#choose-the-confidence-limit). |
 | `WADDLEBY_TRIAGE_WINDOW` | `3m` | Collect routine changes across connectors before screening, from `1s` to `1h`. Changes that waited together and belong to the same area share one check, also from different accounts. A longer wait means fewer model runs and later routine updates. Priority and critical events bypass routine screening. In the Helm chart set `usage.triageWindow`, up to `59m`. |
 | `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
 | `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work, controlled separately. |
 
-Booking shadow mode is a local comparison. Ordinary wake processing continues, so the assistant may still discuss a message. Scorer shadow mode is a separate, optional remote service. Read the [data and billing implications](connectors.md#optional-decisions-service) before enabling it. Changing either mode needs a worker restart with the new configuration. A booking mode change re-evaluates existing evidence on the next successful read.
+Bookings are compared on the server only, for the report in Activity. Ordinary checks continue, so the assistant may still discuss a message. Scorer shadow mode uses a separate, optional remote service. Read the [data and billing implications](connectors.md#optional-decisions-service) before enabling it. Changing it needs a worker restart.
 
 ## What Pip can investigate
 
@@ -35,19 +33,19 @@ Accounts connected through the gateway are read on a schedule and send no heartb
 
 The first stage also receives the names of sources that a follow-up could check, without their contents, and the earlier text of a changed item. The earlier text is cleared once the event is assessed.
 
-In `sources` mode the investigator cannot search chat. **History is opt-in.** In `history` mode searches can also match the last 50 eligible owner text messages in Main Chat after the current memory boundary, shortened to 320 characters each. Calls, assistant replies, memory commands, unfinished turns and topic conversations are excluded. Editing or forgetting memory changes the boundary and affects future reads. Already transmitted context cannot be recalled.
+The investigator cannot search chat.
 
 Both stages send their prompt and returned excerpts to the configured inference provider. Local grouping does not mean local inference. Activity receives counts and source names. The database retains observation references and revisions, and the owner's chat, brief and review can contain private text. Protect the database, backups and JetStream volume accordingly.
 
 ## Compare the two checks
 
-Leave `WADDLEBY_BOOKING_MODE=shadow` during evaluation. The model gets no automatic reference match hint from the local comparator. Its independent result can still reach the owner. Use `active` only if you also want the deterministic booking workflow to surface conflicts.
+The model gets no hint from the local booking comparison, and the comparison never tells you anything by itself. The model’s own result can still reach you.
 
 Open **Activity → How updates were checked**. Quick checks and investigations show today's calls, median completion time and reported tokens separately. A twelve-item batch followed by an investigation of one item uses two requests. Definite admission refusals are excluded. Missing token counts are unknown. The search count measures reads inside investigations.
 
-**Current booking conflicts** compares current exact-reference pairs in shadow mode. It groups disagreements by which check flagged the pair and separates observations still awaiting assessment. Pairs without a reference and findings based on additional evidence fall outside this exact comparison. The comparison is a diagnostic sample, not a measure of accuracy. Inspect the original records to label disagreements and missed cases before changing the comparator or model settings.
+**Current booking conflicts** compares current exact-reference pairs. It groups disagreements by which check flagged the pair and separates observations still awaiting assessment. Pairs without a reference and findings based on additional evidence fall outside this exact comparison. The comparison is a diagnostic sample, not a measure of accuracy. Inspect the original records to label disagreements and missed cases before changing the comparator or model settings.
 
-Run `sh deploy/chat-test.sh` on a disposable test setup for [scripted replays](../chat/investigation_db_test.go) of mixed batches, reverse arrival order, quiet hours, stale reads, restart recovery and history permissions. They verify the worker's handling of known model outputs. They cannot measure a real model's recall or cost. For a live evaluation, include unrelated bookings, corrections, cancellations and repeated changes among the examples.
+Run `sh deploy/chat-test.sh` on a disposable test setup for [scripted replays](../chat/investigation_db_test.go) of mixed batches, reverse arrival order, quiet hours, stale reads and restart recovery. They verify the worker's handling of known model outputs. They cannot measure a real model's recall or cost. For a live evaluation, include unrelated bookings, corrections, cancellations and repeated changes among the examples.
 
 ## Learn when an update is worth it
 
@@ -113,15 +111,13 @@ Use an isolated fixture or a read-only account before considering write access.
 
 1. Add a primary calendar occurrence with `Booking #ABC42` on 4 March. Supply an inbox confirmation with the same reference for 3 March. Either arrival order should yield one conflict. An event for `Booking #ABC43` at the same studio is independent.
 2. The key is the account and explicit reference. The local parser recognizes English reservation phrases, ISO dates and named months. A cancellation policy alone does not retract a confirmation. Some messages, including attachments, may lack enough information for an automatic comparison. The member list records exact resource IDs and versions. Each membership or version change advances the generation. Two live confirmations, multiple matching calendar entries or an unresolved date require clarification. A withdrawal supersedes the conflict even when the original email and calendar item are unchanged.
-3. In `shadow`, inspect the aggregate comparison states below. In `active`, a new conflict asks which date is right. An initial baseline does not announce old mail. Quiet hours defer notification. Resolve it before the end of quiet hours and confirm there is no stale morning alert.
-4. Answer the question. The conversation continues, and Pip can prepare an email or a calendar change. Each one needs its own [approval](chat.md#prompts).
-5. Have a cancellation arrive before you answer. The question closes by itself.
+3. Inspect the aggregate comparison states below. The comparison asks nothing, but a check by the assistant can.
 
 ## Inspect without returning message content
 
 In Activity, **Processing and delivery** counts a returned response even when it is too stale to commit. Repeat attempts count later requests of the same kind for a job, excluding parallel research branches. One brief containing several items counts as one released update. APNs can accept a notification for each device. Acceptance cannot tell us whether a person saw it.
 
-Run these read-only queries against the deployment database as an authorized operator. The first query reports progress without exposing cursors. The second checks booking shadow mode. The remaining queries count work, notice policy and push transport separately. Use the same time interval when comparing runs.
+Run these read-only queries against the deployment database as an authorized operator. The first query reports progress without exposing cursors. The second checks the booking comparison. The remaining queries count work, notice policy and push transport separately. Use the same time interval when comparing runs.
 
 ```sql
 SELECT a.id, a.read_at, a.seen_at, a.gaps, a.last_gap, s.status,

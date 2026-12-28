@@ -27,7 +27,7 @@ func checkCommitments(f workspaceFixture) {
 		}
 		return triage.Result{Answers: votes}, nil
 	}
-	if err := s.ConfigureTriage(TriageConfig{Mode: "filter", SelfHosted: true, Decide: ignore, Window: time.Minute, Investigations: "sources"}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "filter", SelfHosted: true, Decide: ignore, Window: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
 	g := investigationFixture{f}
@@ -166,7 +166,7 @@ func checkSecondWatch(f workspaceFixture) {
 	if pending.AlsoWatch != "linear" {
 		t.Fatal("missing second watch")
 	}
-	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Investigations: "sources"}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second}); err != nil {
 		t.Fatal(err)
 	}
 	for n, entry := range []struct {

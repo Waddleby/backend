@@ -7,23 +7,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/turn"
 )
-
-func TestInvestigationMode(t *testing.T) {
-	for _, tc := range []struct{ mode, want string }{
-		{"", "sources"}, {"off", "off"}, {"history", "history"}, {"sources", "sources"}, {"everything", ""},
-	} {
-		s := &Store{}
-		err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute, Investigations: tc.mode})
-		if (err != nil) != (tc.want == "") || s.triage.Investigations != tc.want {
-			t.Errorf("mode %q: %s, %v", tc.mode, s.triage.Investigations, err)
-		}
-	}
-}
 
 func TestInvestigationScope(t *testing.T) {
 	a := sampleFeed(20)

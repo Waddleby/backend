@@ -149,7 +149,7 @@ func checkMixedSources(t *testing.T, ctx context.Context, parent *Store) {
 		t.Fatal(err)
 	}
 	s := NewStore(parent.db, policy, nil)
-	if err = s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute, Investigations: "sources"}); err != nil {
+	if err = s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {

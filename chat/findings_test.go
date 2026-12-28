@@ -4,109 +4,32 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
 	"waddleby.local/waddleby/connector"
 )
 
-// Replaying the manifest across a restart must not duplicate the question or
-// its notification. A new cancellation withdraws it.
-func checkFindings(t *testing.T, ctx context.Context, s *Store, chatID string) {
-	for n, order := range []string{"mail first", "calendar first", "shadow", "declined", "cancelled booking"} {
-		t.Run(order, func(t *testing.T) {
-			policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
-			if n == 1 {
-				minute := time.Now().UTC().Hour()*60 + time.Now().UTC().Minute()
-				policy.start, policy.end = (minute+1430)%1440, (minute+10)%1440
-			}
-			store := NewStore(s.db, policy, nil)
-			f := workspaceFixture{t, ctx, store, chatID}
-			if f.snapshot().Paused {
-				f.do(WorkChange{Action: "resume"}, nil)
-			}
-			mode := "active"
-			if n == 2 {
-				mode = "shadow"
-			}
-			if err := store.ConfigureBookings(mode); err != nil {
-				t.Fatal(err)
-			}
-			user := fmt.Sprintf("studio%d@example.org", n)
-			account := connector.Account{ID: "google", User: user}
-			ref := "RST-223"
-			mail := connector.Resource{ID: "mail:m1", Version: "abc", State: "desk@example.org · Studio booking", Booking: &connector.BookingFact{Reference: ref, Day: "2027-03-03", Sender: "desk@example.org"}}
-			event := connector.Resource{ID: "calendar:c1", Version: "def", State: "Studio A", Booking: &connector.BookingFact{Reference: ref, Day: "2027-03-04"}}
-			cancel := connector.Resource{ID: "mail:m2", Version: "ghi", State: "The booking has been cancelled", Booking: &connector.BookingFact{Reference: ref, Withdrawn: true}}
-			send := func(resources ...connector.Resource) {
-				t.Helper()
-				account.Resources = resources
-				_, err := store.Exchange(ctx, connector.Call{Account: account, Read: &connector.Read{At: time.Now().UTC(), Status: "history"}})
-				if err != nil {
-					t.Fatal("intake", err)
-				}
-			}
-			if n == 1 {
-				send(event)
-			} else {
-				send(mail)
-			}
-			send(mail, event)
-			store = NewStore(s.db, policy, nil)
-			if err := store.ConfigureBookings(mode); err != nil {
-				t.Fatal(err)
-			}
-			f.store = store
-			send(event, mail)
-			var count, notices int
-			err := s.db.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE d.outcome='delivered') FROM booking_reviews v LEFT JOIN notice_decisions d ON d.source_id=v.request_id WHERE v.account=$1`, user).Scan(&count, &notices)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if mode == "shadow" {
-				if count != 0 {
-					t.Fatal("shadow delivered", count)
-				}
-				return
-			}
-			want := 1
-			if n == 1 {
-				want = 0
-			}
-			if count != 1 || notices != want {
-				t.Fatalf("question count %d, notices %d", count, notices)
-			}
-			asked := f.snapshot().Requests[0]
-			if c := asked.Proposal.Choices; asked.Proposal.Tool != "ask_feedback" || len(c) != 2 || !strings.Contains(c[0], "3 March") || !strings.Contains(c[1], "4 March") {
-				t.Fatal("missing both source dates", asked)
-			}
-			if n == 1 {
-				// A quiet finding resolves before release. Its question
-				// is withdrawn, including the waiting brief item.
-				event.Version = "changed"
-				event.Booking.Day = mail.Booking.Day
-				send(event, mail)
-				var waiting bool
-				if err = s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM brief_items WHERE source_id=$1)`, asked.ID).Scan(&waiting); err != nil || waiting || f.snapshot().Requests[0].State != "cancelled" {
-					t.Fatal("stale brief", waiting, err)
-				}
-				return
-			}
-			if n == 3 {
-				// Declined once, it stays closed while the facts are the same.
-				f.do(WorkChange{Action: "decline", Target: asked.ID}, nil)
-				send(event, mail)
-				if again := f.snapshot().Requests[0]; again.ID != asked.ID || again.State != "declined" {
-					t.Fatal("asked again", again)
-				}
-				return
-			}
-			send(mail, event, cancel)
-			if f.snapshot().Requests[0].State != "cancelled" {
-				t.Fatal("still asks about a cancelled booking")
-			}
-		})
+// The comparison is a diagnostic. Two dates for one booking must never reach
+// the owner through it.
+func checkFindings(t *testing.T, ctx context.Context, s *Store) {
+	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
+	store := NewStore(s.db, policy, nil)
+	fact := func(id, day string) connector.Resource {
+		return connector.Resource{ID: id, Version: "1", State: "Studio", Booking: &connector.BookingFact{Reference: "RST-223", Day: day}}
+	}
+	a := connector.Account{ID: "google", User: "studio@example.org", Resources: []connector.Resource{fact("mail:1", "2027-03-03")}}
+	for range 2 {
+		if _, err := store.Exchange(ctx, connector.Call{Account: a, Read: &connector.Read{At: time.Now().UTC(), Status: "history"}}); err != nil {
+			t.Fatal(err)
+		}
+		a.Resources = append(a.Resources[:1], fact("calendar:1", "2027-03-04"))
+	}
+	var state string
+	var asked bool
+	if err := s.db.QueryRow(ctx, `SELECT state,draft_id IS NOT NULL OR EXISTS(SELECT FROM booking_reviews v WHERE v.account=f.account)
+		FROM booking_findings f WHERE account=$1`, a.User).Scan(&state, &asked); err != nil || state != "conflict" || asked {
+		t.Fatal(state, asked, err)
 	}
 }
 

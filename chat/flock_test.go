@@ -985,16 +985,9 @@ func (f investigationFixture) checkMeeting() {
 	if j, err := s.NextPrivate(ctx); j != nil || err != nil {
 		t.Fatal("repeated meeting job", err)
 	}
-	// Disabling investigations must not use even a previously eligible
-	// mailbox snippet. A cancellation between ticks must stop admission.
+	// A cancellation between ticks must stop admission.
 	a.Resources = []connector.Resource{cal(now.Add(25*time.Minute), "v3"), {ID: "mail:new", State: "Railway timetable changes", Version: "v2"}}
 	f.publish(a)
-	s.triage.Investigations = "off"
-	plan(now)
-	if j, err := s.NextPrivate(ctx); err != nil || j != nil {
-		t.Fatal("off started meeting research", err)
-	}
-	s.triage.Investigations = "sources"
 	plan(now)
 	a.Resources = nil
 	f.publish(a)

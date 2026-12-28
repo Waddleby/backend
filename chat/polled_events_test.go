@@ -418,7 +418,6 @@ func TestPolledMeetingsDatabase(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
-	s.triage.Investigations = "sources"
 
 	const work, home = "google_0123456789abcdef", "google_fedcba9876543210"
 	account := func(id, service, tool string) turn.ToolAccount {

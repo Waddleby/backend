@@ -32,7 +32,6 @@ type Store struct {
 	Gateway        turn.Gateway
 	nextCollection atomic.Int64
 	pictureLimit   int64
-	bookings       string
 	triage         TriageConfig
 	pushEnabled    bool
 	db             *pgxpool.Pool

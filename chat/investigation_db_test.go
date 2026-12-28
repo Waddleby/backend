@@ -129,9 +129,6 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 		t.Fatal(err)
 	}
 	s := NewStore(parent.db, policy, nil)
-	if err = s.ConfigureBookings("shadow"); err != nil {
-		t.Fatal(err)
-	}
 	if err = s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +194,6 @@ func checkInvestigations(t *testing.T, ctx context.Context, parent *Store, main 
 		})
 	}
 	t.Run("forward and retain", func(t *testing.T) { investigationFixture{workspaceFixture{t, ctx, s, main}}.checkRoute() })
-	t.Run("history permissions", func(t *testing.T) { investigationFixture{workspaceFixture{t, ctx, s, main}}.checkHistory() })
 	t.Run("mute during investigation", func(t *testing.T) { investigationFixture{workspaceFixture{t, ctx, s, main}}.checkMutedEvidence() })
 	t.Run("mixed batch", func(t *testing.T) { investigationFixture{workspaceFixture{t, ctx, s, main}}.checkMixedBatch() })
 	t.Run("expired batch", func(t *testing.T) {
@@ -312,60 +308,6 @@ func (f investigationFixture) checkRoute() {
 	f.complete(original, "Updated")
 }
 
-func (f investigationFixture) checkHistory() {
-	t, s, ctx := f.t, f.store, f.ctx
-	const marker = "Verde-concert-hall"
-	f.complete(f.send("", marker+" on the fifth"), "OK")
-	h := connector.Resource{ID: "event", State: "Venue opening", Version: "v1"}
-	a := connector.Account{ID: "notion", User: "photographer", Resources: []connector.Resource{h}}
-	f.publish(a)
-	q := turn.SnapshotQuery{Source: "history", Query: marker}
-	j := f.route(a, h)
-	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-		if _, err := r.Lookup(q); err == nil {
-			t.Fatal("history offered by default")
-		}
-		return answerFor(t, j.id, decision{Decision: "silent"}), nil
-	}, nil)
-	s.triage.Investigations = "history"
-	defer func() { s.triage.Investigations = "sources" }()
-	note := newID()
-	change := func(action, body string) {
-		m, err := readMemory(ctx, s.db, f.chat)
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, _ := json.Marshal(MemoryChange{Action: action, ID: note, Body: body, ChatID: f.chat, Version: m.Version})
-		if _, err = s.ChangeMemory(ctx, raw); err != nil {
-			t.Fatal(err)
-		}
-	}
-	change("add", "My personal test note")
-	a.Resources[0].Version = "v2"
-	f.publish(a)
-	j = f.route(a, a.Resources[0])
-	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-		p, err := r.Lookup(q)
-		if err != nil || len(p.Entities) != 1 || p.Entities[0].ID != "earlier owner message" {
-			t.Fatal("history lookup", p, err)
-		}
-		change("forget", "")
-		if _, err = r.Lookup(q); err == nil {
-			t.Fatal("read after forget")
-		}
-		return answerFor(t, j.id, decision{Decision: "notify", Summary: "Superseded", Finding: "opportunity", Citations: []string{p.Entities[0].Citation}}), nil
-	}, nil)
-	f.assertState(j.id, "queued", "")
-	j = f.take(turn.Investigate)
-	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-		if p, _ := r.Lookup(q); len(p.Entities) > 0 {
-			t.Fatal("forgotten conversation returned")
-		}
-		return answerFor(t, j.id, decision{Decision: "silent"}), nil
-	}, nil)
-	f.assertState(j.id, "silent", "no_update")
-}
-
 func (f investigationFixture) checkMutedEvidence() {
 	t, s, ctx := f.t, f.store, f.ctx
 	issue := connector.Resource{ID: "REL-108", Version: "v1", State: "Release schedule", Writable: true}
@@ -471,7 +413,7 @@ func (f investigationFixture) checkStaleRead() {
 	f.publish(issue)
 	// Two workers snapshot the pending attempt. Only the first may settle it.
 	restarted := NewStore(s.db, s.schedule, nil)
-	restarted.triage, restarted.bookings = s.triage, s.bookings
+	restarted.triage = s.triage
 	restarted.Metrics = telemetry.New("worker", io.Discard)
 	lookup := func(_ context.Context, id string, tools bool) (turn.Answer, bool, error) {
 		if id != j.attempt || tools {

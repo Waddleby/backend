@@ -140,12 +140,11 @@ func TestTriageConfig(t *testing.T) {
 	t.Setenv("WADDLEBY_TRIAGE_MODE", "shadow")
 	t.Setenv("WADDLEBY_TRIAGE_WINDOW", "90s")
 	t.Setenv("WADDLEBY_TRIAGE_CONFIDENCE", "0.9")
-	t.Setenv("WADDLEBY_INVESTIGATION_MODE", "history")
 	root := NewRootCmd()
 	c, _, _ := root.Find([]string{"worker"})
 	var cfg workerConfig
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return load(cmd, &cfg) }
-	if _, err := execute(t, root, "worker", "--triage-monthly-tokens", "50000"); err != nil || cfg.Triage != "shadow" || cfg.Window.Seconds() != 90 || cfg.Tokens != 50000 || cfg.Confidence != 0.9 || cfg.Investigations != "history" {
+	if _, err := execute(t, root, "worker", "--triage-monthly-tokens", "50000"); err != nil || cfg.Triage != "shadow" || cfg.Window.Seconds() != 90 || cfg.Tokens != 50000 || cfg.Confidence != 0.9 {
 		t.Fatal(cfg, err)
 	}
 }

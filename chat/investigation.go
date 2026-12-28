@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"maps"
-	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -55,7 +54,7 @@ func (j *Job) complexInvestigation() bool {
 	return false
 }
 
-func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job, floor int64, history bool) (*investigation, error) {
+func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job) (*investigation, error) {
 	// Limit home context to the household count and recent admitted sensor
 	// or control edges. Interactive access to the full inventory stays separate.
 	rows, err := tx.Query(ctx, `SELECT a.id,a.account,
@@ -76,29 +75,6 @@ func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job, floor int64, histo
 	})
 	if err != nil {
 		return nil, err
-	}
-	if history {
-		rows, err := tx.Query(ctx, `SELECT m.id::text,e.seq,left(m.body,320)
-			FROM messages m JOIN chat_entries e ON e.message_id=m.id
-			WHERE m.topic_id=$1 AND e.seq>$2 AND m.author='owner' AND m.erased_at IS NULL
-			AND m.modality='text' AND m.call_id IS NULL AND NOT e.memory_command AND NOT e.private_input AND e.state='completed'
-			ORDER BY e.seq DESC LIMIT 50`, j.topic, floor)
-		if err != nil {
-			return nil, err
-		}
-		messages, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (connector.Resource, error) {
-			var r connector.Resource
-			var seq int64
-			err := row.Scan(&r.ID, &seq, &r.State)
-			r.Version = strconv.FormatInt(seq, 10)
-			return r, err
-		})
-		if err != nil {
-			return nil, err
-		}
-		if len(messages) > 0 {
-			accounts = append(accounts, connector.Account{ID: "history", User: j.topic, Resources: messages})
-		}
 	}
 	i := &investigation{job: j.id, accounts: accounts, offered: make(map[string]connector.Evidence)}
 	if first := j.events[0]; first.connector == "google" {
@@ -183,9 +159,6 @@ func (i *investigation) search(q turn.SnapshotQuery) (turn.SnapshotPage, map[str
 			h := i.handle(e)
 			found[h] = e
 			page.Entities[pos] = turn.SnapshotItem{ID: r.ID, State: r.State, Citation: h}
-			if a.ID == "history" {
-				page.Entities[pos].ID = "earlier owner message"
-			}
 			pos++
 		}
 		return page, found, nil
