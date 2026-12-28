@@ -1,0 +1,13 @@
+# Copy binaries that .github/ci/go.sh compiled with a warm cache instead of
+# compiling in Docker. Everything else in the images stays the same.
+x-prebuilt: &prebuilt
+  build:
+    additional_contexts: {binaries: ./bin/image, testbinaries: ./bin/test}
+services:
+  migrate: *prebuilt
+  chat: *prebuilt
+  gateway: *prebuilt
+  worker: *prebuilt
+  agent: *prebuilt
+  broker: *prebuilt
+  check: *prebuilt

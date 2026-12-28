@@ -28,16 +28,18 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 go test -c -trimpath -o /bin/database-test ./chat && \
     CGO_ENABLED=0 go test -c -trimpath -o /bin/bus-test ./bus
 
-# The main image workflow replaces this stage with files it built using a warm
-# compiler cache. Releases and local builds compile everything here.
+# The main image workflow and the database test replace these two stages with
+# files they built using a warm compiler cache. Releases and local builds
+# compile everything here.
+FROM scratch AS testbinaries
+COPY --from=testbuild /bin/database-test /bin/bus-test /
 FROM scratch AS binaries
 ARG TARGETOS TARGETARCH
 COPY --from=build /out/ /$TARGETOS/$TARGETARCH/
 
 FROM scratch AS database-test
 COPY --link --from=files /data/ /
-COPY --from=testbuild /bin/database-test /bin/
-COPY --from=testbuild /bin/bus-test /bin/
+COPY --from=testbinaries /database-test /bus-test /bin/
 USER 10001:10001
 ENTRYPOINT ["/bin/database-test"]
 
@@ -65,7 +67,8 @@ ENTRYPOINT ["/bin/waddleby"]
 CMD ["agent"]
 
 FROM scratch AS replay
-COPY --from=build /out/bin/assistant /bin/
+ARG TARGETOS TARGETARCH
+COPY --from=binaries /$TARGETOS/$TARGETARCH/bin/assistant /bin/
 USER 10001:10001
 ENTRYPOINT ["/bin/assistant"]
 CMD ["replay"]
