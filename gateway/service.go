@@ -25,7 +25,6 @@ import (
 	"waddleby.local/waddleby/connector/home"
 	"waddleby.local/waddleby/connector/t3code"
 	"waddleby.local/waddleby/integration"
-	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/telemetry"
 )
@@ -53,8 +52,6 @@ type Service struct {
 	codingHost
 	slack     *slackApp
 	Providers map[string]bool
-	Servers   []mcpclient.Server
-	Tokens    map[string]string
 	gatewayState
 
 	Zone   string

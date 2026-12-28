@@ -28,12 +28,14 @@ import (
 	"waddleby.local/waddleby/worker"
 )
 
+// quietHours apply until the owner chooses their own in the app.
+const quietHours = "22:00-07:00"
+
 type databaseConfig struct {
 	Connection      connection `mapstructure:",squash"`
 	DSN             string     `mapstructure:"database-url"`
 	Profile         string     `mapstructure:"pprof-addr"`
 	Zone            string     `mapstructure:"timezone"`
-	Quiet           string     `mapstructure:"quiet-hours"`
 	ScheduledAI     bool       `mapstructure:"scheduled-ai"`
 	ConnectorChecks bool       `mapstructure:"connector-checks"`
 }
@@ -57,15 +59,14 @@ func databaseFlags(c *cobra.Command) {
 	f := c.Flags()
 	databaseURLFlag(c)
 	f.String("timezone", "Europe/Zurich", "Schedule time zone")
-	f.String("quiet-hours", "22:00-07:00", "Quiet hours until the owner chooses their own in Settings")
 	f.Bool("scheduled-ai", true, "Run scheduled AI work such as follow-ups, recurring tasks and research")
 	f.Bool("connector-checks", true, "Assess changes from connected apps automatically")
 }
 
 func (cfg databaseConfig) open(ctx context.Context, login, role string) (*chat.Store, *bus.Bus, func(), error) {
-	policy, err := chat.NewSchedulePolicy(cfg.Zone, cfg.Quiet, cfg.ScheduledAI, cfg.ConnectorChecks)
+	policy, err := chat.NewSchedulePolicy(cfg.Zone, quietHours, cfg.ScheduledAI, cfg.ConnectorChecks)
 	if err != nil {
-		return nil, nil, nil, startupError{err, "check time zone and quiet hours"}
+		return nil, nil, nil, startupError{err, "check the time zone"}
 	}
 	db, err := pgxpool.ParseConfig(cfg.DSN)
 	if err != nil {

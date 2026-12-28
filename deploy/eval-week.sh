@@ -51,7 +51,6 @@ if [ "$mode" = live ]; then
     cat >> "$tmp/week.yaml" <<'YAML'
   agent:
     environment:
-      WADDLEBY_MCP_SERVERS: !reset null
       WADDLEBY_PLAN_BACKGROUND: "true"
     volumes: !override
       - "${WADDLEBY_PLAN_DIR}:/var/lib/waddleby/plan"
@@ -63,7 +62,6 @@ compose config --format json | python3 -c '
 import json,os,sys
 c=json.load(sys.stdin)
 if set(c["services"]["journey"]["networks"])!={"db","bus"} or not all(c["networks"][k]["internal"] for k in ("db","bus")):sys.exit("unsafe evaluation network")
-if os.environ["WEEK_MODE"]=="live" and c["services"]["agent"]["environment"].get("WADDLEBY_MCP_SERVERS"):sys.exit("unsafe provider configuration")
 '
 compose build journey migrate >&2
 compose up -d --wait --wait-timeout 90 postgres nats >&2

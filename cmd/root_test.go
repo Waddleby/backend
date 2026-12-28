@@ -84,7 +84,7 @@ func TestCommands(t *testing.T) {
 		{"agent --inference-max-concurrent 0", "between", true},
 		{"agent --inference-max-concurrent 1 --nats-url nats://test", "bus_agent", true},
 		{"api --mcp-servers xyz", "unknown flag", true},
-		{"gateway --mcp-servers xyz", "MCP", true},
+		{"gateway --mcp-servers xyz", "unknown flag", true},
 		{"gateway --database-url xxx", "unknown flag", true},
 		{"gateway --nats-url nats://test", "bus_gateway", true},
 		{"verify-agent --nats-url nats://test", "bus_worker", true},
@@ -122,7 +122,7 @@ func TestAPIStartupValidation(t *testing.T) {
 	}{
 		{" \n", nil, "empty chat_token"},
 		{strings.Repeat("z", 64), nil, "invalid owner token"},
-		{strings.Repeat("a", 64) + "\n", []string{"--quiet-hours", "25:00-00:00"}, "QUIET_HOURS"},
+		{strings.Repeat("a", 64) + "\n", []string{"--timezone", "Local"}, "TIMEZONE"},
 		{strings.Repeat("c", 64), nil, "chat_db"},
 	} {
 		if err := os.WriteFile(token, []byte(tc.value), 0600); err != nil {

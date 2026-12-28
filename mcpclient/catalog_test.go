@@ -13,7 +13,7 @@ import (
 )
 
 func TestDiscoveryAndRead(t *testing.T) {
-	if _, err := Parse(`[{"name":"books","url":"http://example.org","tools":["find"]}]`); err == nil {
+	if Validate([]Server{{Name: "books", URL: "http://example.org", Tools: []string{"find"}}}) == nil {
 		t.Fatal("accepted non-HTTPS endpoint")
 	}
 	// The SDK orders tools by name. The only permitted read is on page three.

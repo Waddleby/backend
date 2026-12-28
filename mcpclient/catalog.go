@@ -3,7 +3,6 @@
 package mcpclient
 
 import (
-	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/url"
@@ -11,25 +10,13 @@ import (
 )
 
 type Server struct {
-	Name   string   `json:"name"`
-	URL    string   `json:"url"`
-	Tools  []string `json:"tools"`
-	Bearer bool     `json:"bearer,omitempty"`
+	Name  string
+	URL   string
+	Tools []string
 }
 
 var identifier = regexp.MustCompile(`^[a-z][a-z0-9_]{0,23}$`)
 var toolName = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,32}$`)
-
-func Parse(raw string) ([]Server, error) {
-	var servers []Server
-	if json.Unmarshal([]byte(raw), &servers, json.RejectUnknownMembers(true)) != nil {
-		return nil, errors.New("invalid MCP server list")
-	}
-	if err := Validate(servers); err != nil {
-		return nil, err
-	}
-	return servers, nil
-}
 
 func Validate(servers []Server) error {
 	if len(servers) > 8 {

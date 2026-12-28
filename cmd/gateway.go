@@ -16,7 +16,6 @@ import (
 	"waddleby.local/waddleby/bus"
 	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/gateway"
-	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/telemetry"
 )
@@ -27,7 +26,6 @@ type gatewayConfig struct {
 	MetricsAddr            string          `mapstructure:"metrics-addr"`
 	Zone                   string          `mapstructure:"timezone"`
 	Providers              map[string]bool `mapstructure:"connections"`
-	MCP                    string          `mapstructure:"mcp-servers"`
 	MeetEventsTopic        string          `mapstructure:"meet-events-topic"`
 	MeetEventsSubscription string          `mapstructure:"meet-events-subscription"`
 	WebOrigin              string          `mapstructure:"web-origin"`
@@ -41,7 +39,6 @@ type gatewayConfig struct {
 func gatewayCmd() *cobra.Command {
 	c := service("gateway", "Run connector policy, provider sessions and MCP tools", runGateway)
 	c.Flags().String("timezone", "Europe/Zurich", "Time zone for connector previews")
-	c.Flags().String("mcp-servers", "[]", "Deployment MCP servers")
 	for _, id := range []string{"github", "linear", "notion", "homeassistant", "slack"} {
 		c.Flags().Bool("connections."+id, false, "Offer the official "+id+" MCP server")
 	}
@@ -87,20 +84,6 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 	if err != nil {
 		return err
 	}
-	servers, err := mcpclient.Parse(cfg.MCP)
-	if err != nil {
-		return startupError{err, "invalid MCP server configuration"}
-	}
-	tokens := make(map[string]string)
-	for _, s := range servers {
-		if s.Bearer {
-			tokens[s.Name], err = conn.secret("mcp_" + s.Name)
-			if err != nil {
-				return err
-			}
-		}
-	}
-
 	b, err := conn.connect("gateway")
 	if err != nil {
 		return err
@@ -109,7 +92,7 @@ func runGateway(ctx context.Context, cfg gatewayConfig) error {
 	b.Observe(telemetry.New("gateway", os.Stderr))
 	store := gateway.Worker{Bus: b}
 	web := &gateway.Service{Metrics: b.Metrics, Zone: cfg.Zone, Root: settings.Root, Store: store,
-		Providers: cfg.Providers, Servers: servers, Tokens: tokens, ReplacePeople: store.ReplacePeople,
+		Providers: cfg.Providers, ReplacePeople: store.ReplacePeople,
 		Resume: store.ContinueReviews, ReviewChanged: b.Notify}
 	if cfg.Providers["slack"] {
 		if err := web.ConfigureSlack(os.Getenv("WADDLEBY_SLACK_CLIENT_ID"), os.Getenv("WADDLEBY_SLACK_CLIENT_SECRET"), os.Getenv("WADDLEBY_SLACK_APP_TOKEN"), origin+"/oauth/slack/callback"); err != nil {
