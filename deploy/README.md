@@ -7,7 +7,7 @@ Start with [Caddy and HTTPS](web.md#first-install), then configure [Slack](slack
 Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual installation, back up `.env` and preserve the project name, volumes, credentials and local override files.
 
 - Replace individual connector, push and voice overlays with one `private/apps.json` entry in `COMPOSE_FILE`. For example, replace `compose.google.yaml:compose.slack.yaml` by running `python3 deploy/prepare.py --apps google slack` and using `private/apps.json`. Include every previously enabled app. See the [app list](web.md#deploy-connectors).
-- Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `lan`, `plan`, `triage`, `model`, `metrics`, `metrics-triage` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
+- Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `plan`, `triage`, `model`, `metrics`, `metrics-triage` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
 - Run `docker compose config --quiet` and check `docker compose config --services` before restarting. Never remove the volumes as part of this change.
 
 ## Upgrading self-hosted screening
