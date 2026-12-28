@@ -20,7 +20,7 @@ func (services catalog) actions(id string) []string {
 	domain, _, _ := strings.Cut(id, ".")
 	var names []string
 	for name, svc := range services[domain] {
-		if svc.Target.Kind() != '{' {
+		if svc.Target.Kind() != '{' || domain == "update" && name == "install" {
 			continue
 		}
 		p := agenttools.Proposal{Title: name, Destination: id, Detail: "{}"}

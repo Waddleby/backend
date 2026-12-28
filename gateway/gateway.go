@@ -37,6 +37,8 @@ type rule struct {
 	Locked string `json:"locked,omitempty"`
 	mcpclient.Tool
 	Mode string `json:"mode"`
+	// attended keeps a read from scheduled tasks, whatever the account allows.
+	attended bool
 }
 type policy struct {
 	MeetEvents bool      `json:"meetEvents,omitzero"`
@@ -52,25 +54,30 @@ type policy struct {
 	Poll       bool      `json:"poll"`
 }
 type review struct {
-	creating           bool
-	reserving          bool
-	sources            map[string]string
-	restored           bool
-	Workflow           bool   `json:"workflow,omitzero"`
-	OriginID           string `json:"originId,omitempty"`
-	EditField          string `json:"editField,omitempty"`
-	returned           bool
-	etag               string
-	Card               connector.ApprovalCard `json:"card"`
-	Provider           string                 `json:"provider"`
-	origin             string
-	ID                 string         `json:"id"`
-	Label              string         `json:"label"`
-	Service            string         `json:"service"`
-	Query              turn.ToolQuery `json:"query"`
-	Expires            time.Time      `json:"expires"`
-	Settled            time.Time      `json:"settled,omitzero"`
-	State              string         `json:"state"`
+	creating  bool
+	reserving bool
+	sources   map[string]string
+	restored  bool
+	Workflow  bool   `json:"workflow,omitzero"`
+	OriginID  string `json:"originId,omitempty"`
+	EditField string `json:"editField,omitempty"`
+	returned  bool
+	etag      string
+	Card      connector.ApprovalCard `json:"card"`
+	Provider  string                 `json:"provider"`
+	origin    string
+	ID        string         `json:"id"`
+	Label     string         `json:"label"`
+	Service   string         `json:"service"`
+	Query     turn.ToolQuery `json:"query"`
+	Expires   time.Time      `json:"expires"`
+	Settled   time.Time      `json:"settled,omitzero"`
+	State     string         `json:"state"`
+	// Progress says how far an installation got if it is not simply done.
+	Progress string `json:"progress,omitempty"`
+	// Subject replaces the first field of a card wherever a model or the
+	// journal of settled approvals gets it.
+	Subject            string `json:"subject,omitempty"`
 	topic, rev, result string
 }
 type account struct {
@@ -148,7 +155,7 @@ func (c *Service) policy(t target) (policy, error) {
 			p.Poll, p.Automation, p.Binding = false, false, t.binding()
 			p.Rev = digest(p.Rev + "|" + p.Binding)
 		}
-		p = fixedPolicy(t, p, homeTools)
+		p = homePolicy(t, p, selection)
 		// A changed selection also ends every open approval.
 		p.Rev = digest(p.Rev + "|" + selection.Rev)
 		return p, nil
@@ -218,7 +225,7 @@ func permitted(t target, p policy, q turn.ToolQuery, auto bool) (rule, bool) {
 		if r.Name != q.Tool || r.Locked != "" || t.restriction(r.Tool) != "" {
 			continue
 		}
-		if r.Mode == "ask" && !auto || r.Mode == "allow" && r.Read && t.read(r.Tool) && (!auto || p.Automation) {
+		if r.Mode == "ask" && !auto || r.Mode == "allow" && r.Read && t.read(r.Tool) && (!auto || p.Automation && !r.attended) {
 			return r, true
 		}
 	}
@@ -503,6 +510,33 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return homeRefusal(err)
 		}
 	}
+	// Nothing decided so far may be trusted after waiting without the lock. The
+	// account can change, and the input of a workflow step can expire.
+	unchanged := func() bool {
+		latest, now, e := c.lookup(t.ID)
+		return e == nil && now.Rev == p.Rev && latest.binding() == t.binding() &&
+			(scope.StepRevision == "" || c.validWorkflowSources(scope.Topic, scope.WorkflowSources)) &&
+			(scope.Resume == "" || c.resumeAllowed(scope, q, r, p.Rev))
+	}
+	var change home.Change
+	if changesHome(t, q) {
+		c.mu.Unlock()
+		change, err = c.prepareHome(ctx, t, q)
+		c.mu.Lock()
+		if !unchanged() {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		if errors.Is(err, home.ErrSignIn) {
+			c.mu.Unlock()
+			return "", homeFailure(err)
+		}
+		if err != nil {
+			c.mu.Unlock()
+			outcome = gatewayOutcome(ctx, err)
+			return encode(agenttools.HomeFeatureRefusal(err))
+		}
+	}
 	if googleService(t.Service) {
 		if _, e := parseGoogle(t.Service, q.Tool, q.Arguments); e != nil {
 			c.mu.Unlock()
@@ -515,7 +549,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		c.mu.Unlock()
 		c.learnAddress(ctx, t, p)
 		c.mu.Lock()
-		if latest, now, e := c.lookup(t.ID); e != nil || now.Rev != p.Rev || latest.binding() != t.binding() {
+		if !unchanged() {
 			c.mu.Unlock()
 			return "", errDenied
 		}
@@ -563,6 +597,10 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 		if device.State != "" {
 			v.etag = device.State
+		}
+		if change.State != "" {
+			v.etag, v.Subject = change.State, change.Subject
+			presentHome(&v.Card, change)
 		}
 		// Never offer a deadline beyond that of an input the step used.
 		for id := range v.sources {

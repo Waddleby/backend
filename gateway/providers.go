@@ -157,7 +157,8 @@ func (t target) read(tool mcpclient.Tool) bool {
 			return true
 		}
 	case "homeassistant":
-		return tool.Name == agenttools.HomeHistory
+		known, _ := agenttools.FindHomeTool(tool.Name)
+		return known.Read
 	case t3code.ID:
 		return tool.Name == agenttools.CodingList || tool.Name == agenttools.CodingRead
 	case "host", "mcp":

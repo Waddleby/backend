@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.5.0 · Owner API**
+**Contract 1.6.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -489,7 +489,7 @@ A paired Mac may POST `/v1/settings/meet` with its device bearer and v1 header. 
 
 ### People and transcript events
 
-Only the owner settings session may POST `/v1/settings/home`. `list` returns every device of one Home Assistant account with the current choice. `save` replaces the whole choice and needs its revision. `read` shares the state, live changes and history of a device. `control` also lets Pip propose actions, each with its own approval. Devices that are not listed stay invisible to Pip. Refresh on a conflict.
+Only the owner settings session may POST `/v1/settings/home`. `list` returns every device of one Home Assistant account with the current choice. `save` replaces the whole choice and needs its revision. `read` shares the state, live changes and history of a device. `control` also lets Pip propose actions, each with its own approval. Devices that are not listed stay invisible to Pip. `access` turns on optional features such as statistics or updates. A missing feature is off, and leaving out `access` keeps the current ones. `unattended` names the features that scheduled tasks may read too. An account’s general consent for scheduled tasks does not cover them. A feature that is turned on later starts without it, so never add one on the owner’s behalf. `admin` false means that Home Assistant refuses some of them for this token. Explain that next to the choice, but let the owner make it. Refresh on a conflict.
 
 Only the owner settings session may POST `/v1/settings/people`. Use the exact Contacts route as `book`. List or search first. Confirm using the returned revision, contact ID, destination account and identifier. Remove by link ID and revision. Refresh on a conflict. A link never grants access or permits a write to a connector.
 

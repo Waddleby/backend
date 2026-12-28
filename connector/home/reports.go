@@ -45,24 +45,43 @@ func (c *Client) reports(ctx context.Context, devices []string) map[string]time.
 }
 
 func (c *Client) reported(ctx context.Context, id string) (time.Time, bool) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/api/states/"+id, nil)
-	if err != nil {
-		return time.Time{}, false
-	}
-	req.Header.Set("Authorization", "Bearer "+c.cfg.Token)
-	res, err := c.http.Do(req)
-	if err != nil {
-		return time.Time{}, false
-	}
-	defer func() { _ = res.Body.Close() }()
 	var state struct {
 		ID       string    `json:"entity_id"`
 		Reported time.Time `json:"last_reported"`
 	}
-	if res.StatusCode != http.StatusOK || json.UnmarshalRead(io.LimitReader(res.Body, 1<<20), &state) != nil || state.ID != id {
+	if c.plainState(ctx, id, &state) != nil || state.ID != id {
 		return time.Time{}, false
 	}
 	return state.Reported, true
+}
+
+// plainPause limits how often a refused request is tried again, since each can
+// count as a failed login. Tests wait less.
+var plainPause = 15 * time.Minute
+
+// plainState asks for one entity outside the socket. A proxy can refuse this
+// while the socket works, so a refusal only pauses these requests.
+func (c *Client) plainState(ctx context.Context, id string, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if c.refused.Load() || time.Now().UnixNano() < c.paused.Load() {
+		return ErrUnavailable
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.origin+"/api/states/"+id, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.cfg.Token)
+	res, err := c.http.Do(req)
+	if err != nil {
+		return ErrUnavailable
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode == http.StatusUnauthorized {
+		c.paused.Store(time.Now().Add(plainPause).UnixNano())
+	}
+	if res.StatusCode != http.StatusOK || json.UnmarshalRead(io.LimitReader(res.Body, 1<<20), out) != nil {
+		return ErrUnavailable
+	}
+	return nil
 }

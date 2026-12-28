@@ -33,12 +33,16 @@ type frame struct {
 type session struct {
 	conn         *websocket.Conn
 	user         string
+	admin        bool
 	id           int
 	subscription int
 	early        []delta
 }
 
 func (c *Client) dial(ctx context.Context) (*session, error) {
+	if c.refused.Load() {
+		return nil, ErrSignIn
+	}
 	conn, _, err := websocket.Dial(ctx, c.endpoint, &websocket.DialOptions{HTTPClient: c.http})
 	if err != nil {
 		return nil, ErrUnavailable
@@ -54,16 +58,21 @@ func (c *Client) dial(ctx context.Context) (*session, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if f.Type != "auth_ok" {
+	if f.Type == "auth_invalid" {
+		c.refused.Store(true)
 		return fail(ErrSignIn)
 	}
+	if f.Type != "auth_ok" {
+		return fail(ErrUnavailable)
+	}
 	var user struct {
-		ID string `json:"id"`
+		ID    string `json:"id"`
+		Admin bool   `json:"is_admin"`
 	}
 	if err := s.call(ctx, "auth/current_user", nil, &user); err != nil {
 		return fail(err)
 	}
-	s.user = c.origin + " / " + user.ID
+	s.user, s.admin = c.origin+" / "+user.ID, user.Admin
 	if user.ID == "" || !(connector.Account{ID: ID, User: s.user}).Valid() {
 		return fail(ErrUnavailable)
 	}

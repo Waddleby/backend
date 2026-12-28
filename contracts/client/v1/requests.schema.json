@@ -62,7 +62,9 @@
         "action":{"enum":["list","save"]},
         "id":{"type":"string","minLength":1},
         "rev":{"type":"string"},
-        "devices":{"$ref":"responses.schema.json#/$defs/HomeSelection"}
+        "devices":{"$ref":"responses.schema.json#/$defs/HomeSelection"},
+        "access":{"$ref":"responses.schema.json#/$defs/HomeAccess"},
+        "unattended":{"$ref":"responses.schema.json#/$defs/HomeUnattended"}
       },
       "allOf":[{"if":{"properties":{"action":{"const":"save"}}},"then":{"required":["rev","devices"]}}]
     },
