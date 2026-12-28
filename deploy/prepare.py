@@ -39,6 +39,8 @@ if env_path.is_file():
             names = ", ".join(f"WADDLEBY_MODELS_{role}_MODEL" for role in roles)
             raise SystemExit(f"{key} is no longer supported. Set {names} to the model you want, then delete the old line from .env.")
         print(f"{key} is no longer used. You can delete it from .env.")
+    if re.search(r"(?m)^[ \t]*(?:export[ \t]+)?(?:COMPOSE_FILE[ \t]*=.*deploy/compose/lan\.yaml|WADDLEBY_LAN_\w+[ \t]*=)", env_path.read_text()):
+        raise SystemExit("The LAN overlay is gone. Follow \"The LAN overlay\" in deploy/README.md to use Caddy, then delete the WADDLEBY_LAN_ lines from .env.")
 
 ids = set(args.connector)
 ids.update(p.name.removeprefix("bus_connector_") for p in private.glob("bus_connector_*"))

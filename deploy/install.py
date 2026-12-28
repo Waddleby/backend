@@ -26,8 +26,6 @@ def check(config, fresh):
     services = config["services"]
     if not {"chat", "gateway", "worker", "agent", "postgres", "nats", "migrate"} <= services.keys():
         raise SystemExit("Check COMPOSE_FILE. Start with the complete Waddleby stack.")
-    if "lan" in services and "caddy" in services:
-        raise SystemExit("Choose one HTTPS overlay, LAN or Caddy.")
     if "caddy" in services and services["chat"].get("ports"):
         raise SystemExit("Place the Caddy overlay last. Only the proxy should publish a port.")
     if any(p.get("host_ip") not in ("127.0.0.1", "::1") for p in services["chat"].get("ports", [])):
@@ -94,7 +92,7 @@ def status(services):
     by_service = {item["Service"]: item for item in entries
                   if "com.docker.compose.oneoff=True" not in item.get("Labels", "")}
     problems = []
-    for name in ("postgres", "migrate", "nats", "agent", "chat", "gateway", "worker", "triage", "caddy", "lan"):
+    for name in ("postgres", "migrate", "nats", "agent", "chat", "gateway", "worker", "triage", "caddy"):
         if name not in services:
             continue
         item = by_service.get(name, {})
@@ -108,7 +106,7 @@ def status(services):
         raise SystemExit("Not ready: " + ", ".join(problems) +
                          ". Inspect docker compose ps -a and service logs privately. Keep existing volumes.")
     print("Stack ready. Check /readyz for HTTP 204.")
-    if "caddy" in services or "lan" in services:
+    if "caddy" in services:
         print("Open your configured HTTPS address.")
     else:
         address = capture(*COMPOSE, "port", "chat", "8080", hint="Check the HTTP port mapping.")
