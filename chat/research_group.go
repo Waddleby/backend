@@ -110,7 +110,7 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 				failed[i] = true
 				return
 			}
-			child := turn.Request{Research: true, Visit: r.Visit, Search: r.Search, History: []line{{Author: "owner", Body: "Public research brief: " + part + j.limits.publicScope() + "\nKeep the report under 2500 characters, including sources."}}}
+			child := turn.Request{Research: true, Browser: r.Browser, Ask: r.Ask, Visit: r.Visit, Search: r.Search, History: []line{{Author: "owner", Body: "Public research brief: " + part + j.limits.publicScope() + "\nKeep the report under 2500 characters, including sources."}}}
 			a := turn.Answer{Final: j.resumed[i]}
 			var err error
 			if a.Final == "" {

@@ -60,7 +60,7 @@ func NewRootCmd() *cobra.Command {
 	}
 	root.PersistentFlags().String("config", "", "Optional local configuration file")
 	root.PersistentFlags().String("secrets-dir", "/run/secrets", "Directory containing mounted service secrets")
-	root.AddCommand(apiCmd(), gatewayCmd(), triageCmd(), workerCmd(), agentCmd(), planCmd(), evalCmd(), verifyCmd(false), verifyCmd(true), probeCmd(), migrateCmd())
+	root.AddCommand(apiCmd(), gatewayCmd(), triageCmd(), workerCmd(), agentCmd(), planCmd(), evalCmd(), verifyCmd(false), verifyCmd(true), probeCmd(), migrateCmd(), browserProxyCmd())
 	return root
 }
 
@@ -191,6 +191,18 @@ func researchFlag(c *cobra.Command) {
 func checkResearch(lanes int) error {
 	if lanes < 1 || lanes > 16 {
 		return startupError{hint: "--research-parallel must be between 1 and 16"}
+	}
+	return nil
+}
+
+// jobsFlag must have the same value on the worker and the agent.
+func jobsFlag(c *cobra.Command) {
+	c.Flags().Int("browser-jobs", 3, "Concurrent jobs in the shared browser, in addition to ordinary turns")
+}
+
+func checkJobs(jobs int) error {
+	if jobs < 1 || jobs > 6 {
+		return startupError{hint: "--browser-jobs must be between 1 and 6"}
 	}
 	return nil
 }

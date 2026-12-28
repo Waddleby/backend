@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -95,6 +96,10 @@ func (j *Job) settleTask(ctx context.Context, tx pgx.Tx, message, body string, a
 		}
 	}
 	next := g.settle(proposed, shown.String(), time.Now())
+	if slices.ContainsFunc(j.proposals, func(p agenttools.Proposal) bool { return p.Tool == "use_browser" }) {
+		// Its report resumes the task, whatever else the run claimed.
+		next = settlement{state: "waiting", line: "Checking a website", notes: next.notes, kind: "waiting"}
+	}
 	if asked {
 		// The answer resumes the task, whatever else the run claimed.
 		next = settlement{state: "waiting", line: "Waiting for your answer", notes: next.notes, kind: "asked"}

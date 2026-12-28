@@ -1031,6 +1031,84 @@
         }
       }
     },
+    "/v1/chat/browser": {
+      "get": {
+        "operationId": "browserStatus",
+        "summary": "Check whether this installation has a browser.",
+        "responses": {
+          "200": {"description": "Successful result", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserStatus"}}}},
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/browser/runs/{id}": {
+      "get": {
+        "operationId": "browserRun",
+        "summary": "Read what the assistant did in one browser job, step by step.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {"description": "Steps in order", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserRun"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/browser/runs/{id}/message": {
+      "post": {
+        "operationId": "browserMessage",
+        "summary": "Tell a browser job something, or answer its question.",
+        "description": "It goes to the job and not into the conversation. A finished job continues with it.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/BrowserMessage"}}}},
+        "responses": {
+          "200": {"description": "Passed on", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserMessageReceipt"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/browser/runs/{id}/form": {
+      "post": {
+        "operationId": "browserForm",
+        "summary": "Fill in the form of a website and press its button once.",
+        "description": "Works once per form. Another device or a repeated request gets 409.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/BrowserFormAnswer"}}}},
+        "responses": {
+          "200": {"description": "What became of it", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserFormResult"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/browser/runs/{id}/pictures/{n}": {
+      "get": {
+        "operationId": "browserPicture",
+        "summary": "Read the picture of one step.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"in": "path", "name": "n", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "responses": {
+          "200": {"description": "Picture", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserPicture"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/browser/socket": {
+      "get": {
+        "operationId": "browserSocket",
+        "summary": "Watch and use the browser that the owner shares with the assistant.",
+        "description": "Sign in as on the chat socket. The client then sends BrowserCommand and receives BrowserEvent as text frames, see websocket.schema.json. A binary frame is a picture of the watched window: its page width and height in CSS pixels as two big-endian 16-bit numbers, then a JPEG. Answer each one with seen after showing it. A slow client skips pictures. Input needs a window that the owner controls.",
+        "responses": {
+          "101": {"description": "WebSocket upgrade."},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/v1/chat/socket": {
       "get": {
         "operationId": "chatSocket",

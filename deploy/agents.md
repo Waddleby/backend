@@ -1,6 +1,6 @@
 # How a wake reaches Pip
 
-Waddleby runs six logical roles on the existing worker and agent processes. No extra containers or model accounts are required. The worker owns database transactions. The agent starts a fresh model session for each attempt. Pip is the only identity the owner talks to.
+Waddleby runs seven logical roles on the existing worker and agent processes. No extra containers or model accounts are required. The worker owns database transactions. The agent starts a fresh model session for each attempt. Pip is the only identity the owner talks to.
 
 ## Role selection
 
@@ -13,6 +13,7 @@ Waddleby runs six logical roles on the existing worker and agent processes. No e
 | Kite | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
 | Owl | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
 | Lark | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences |
+| Jay | A job for the optional [shared browser](browser.md) | GPT-6.3 Astra, medium | That job and the pages of its own signed-out window. No history, notes, accounts or web search. |
 
 The agent sends the configured model and reasoning level as they are. A model or level the account lacks fails the turn. `waddleby plan check` confirms the plan includes the recommended model. If Wren flags contradictory evidence, Go isolates that investigation from routine events. Kite can request High when at least two additional observations are available in scope. There is no speculative retry at another price.
 
@@ -40,7 +41,7 @@ WADDLEBY_MODELS_ROBIN_EFFORT=high
 WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=off
 ```
 
-Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL`, `LARK` or `LOOK_UP`. For standalone commands the corresponding names are `--models.pip.speed`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
+Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL`, `LARK`, `JAY` or `LOOK_UP`. For standalone commands the corresponding names are `--models.pip.speed`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
 
 `LOOK_UP` answers one [quick web question](chat.md#private-text-in-a-search). By default it uses GPT-6.1 Terra with low effort and `priority`. If the plan does not offer the model, the lookup uses the model of the turn. In December 2026 Terra and GPT-6 Luna both took about 5 seconds for 24 questions, and Astra took about 7 for 6. Luna answered some English questions in German or French and missed a price that Terra found.
 

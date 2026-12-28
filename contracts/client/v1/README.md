@@ -335,6 +335,18 @@ The blocked count is total tools minus reads and approvals. Include accounts wit
 
 A linked app’s optional `issue` and the settings account’s `accessIssue` report `sign_in`, `denied` or `service_disabled` from recent calls. Discovery alone never proves access. For gateway discovery errors, distinguish provider denial (403), expired authorization (424) and provider failure (502). A successful account request clears the warning.
 
+## The shared browser
+
+An installation can include a browser that the owner and the assistant share. `GET /v1/chat/browser` says whether it does. Open `/v1/chat/browser/socket` only while the owner looks at it, because it starts Chrome.
+
+- Each window has an owner and a driver. Show both. Send input only for a window whose driver is `you`. `take` moves control to the owner and stops the assistant in the middle of what it does. `give` hands a window of the assistant back to it. A window of the owner is never handed over, and neither is one where they entered a password or code.
+- Draw the assistant’s cursor and an outline from the `box` of a step. Draw them over the picture, never into the page. Keep the page in a frame of its own, so nobody takes its buttons for yours.
+- `jobs` of a message are the jobs that stand under it. Draw each as a card while it goes on, and prefer the newer state in `browserWork` of the workspace. `browsed` marks the message with the result of a job. Show both as one entry that opens the session.
+- Several jobs can run at once, each with its own window. `run` of a window names its job. Show the state, `said`, `question` and `form` of a job beside its window and on its card. `messages` of a job hold its own thread, which stays out of the conversation. Send the owner’s words with `POST /v1/chat/browser/runs/{id}/message`.
+- A job with a `form` waits for the owner. Show the site, what the form already contains and the words on its button in a view of your own, never as part of the page or the chat. Send the values only to `POST /v1/chat/browser/runs/{id}/form`. Don’t store them, and clear them when the view closes. The assistant never gets them.
+- `choices` and `dialog` replace parts that Chrome draws outside the page. Answer with `choose` or `answer`.
+- After a lost connection, connect again and send `watch` for the same window. Never repeat input.
+
 ## Adaptive timing and brief actions
 
 `setup.adaptive` opts into learning. When enabled, the server uses the current window for the initial times. A subsequent explicit hours edit is authoritative. The attention snapshot reports `adaptive`, `meetingLead` in minutes, and the currently reversible items in `learned`. Each includes a server ID, kind and plain explanation. Submit `undo_adaptation` with that ID as the target and a fresh command ID. Refresh on a conflict. A new decision supersedes an older Undo.

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"unicode/utf8"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
@@ -303,7 +304,8 @@ func TestResearchTeamDatabase(t *testing.T) {
 			case r.Team == turn.Lead:
 				return turn.Answer{Final: `{"depth":"deep","questions":[]}`}, nil
 			case r.Team == turn.Writer:
-				return turn.Answer{Final: "Take the night train.\nhttps://example.org/train\nhttps://example.org/ferry"}, nil
+				return turn.Answer{Final: "Take the night train, which has room for six bicycles and leaves every evening except on Tuesday.\n\n" +
+					strings.Repeat("The ferry takes longer and costs more. ", 60) + "Its deck closes at nine.\n\nhttps://example.org/train\nhttps://example.org/ferry"}, nil
 			case r.Team == turn.Check:
 				return turn.Answer{Final: `{"unsupported":[]}`}, nil
 			}
@@ -348,9 +350,30 @@ func TestResearchTeamDatabase(t *testing.T) {
 	before := len(f.history(topic))
 	s.Process(ctx, again, script(false), nil)
 	rows := f.history(topic)
-	if len(rows) != before+1 || !strings.Contains(rows[len(rows)-1].Body, "Take the night train.") || searched["train"] != 1 || searched["ferry"] != 2 {
+	if len(rows) != before+1 || !strings.Contains(rows[len(rows)-1].Body, "Take the night train,") || searched["train"] != 1 || searched["ferry"] != 2 {
 		t.Fatal("wrong result after a restart", searched, rows[len(rows)-1].Body)
 	}
+
+	// Later turns get the summary, and read the rest when they need it.
+	j := f.send(topic, "When does the deck of the ferry close?")
+	past := withoutWorkspace(j.history)
+	has := func(text string) bool {
+		return slices.ContainsFunc(past, func(l line) bool { return strings.Contains(l.Body, text) })
+	}
+	if !has("leaves every evening except on Tuesday.") || !has("finds the whole report") || has("costs more") || has("closes at nine") {
+		t.Fatal("wrong part of the report", past)
+	}
+	s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		page, err := r.Lookup(turn.SnapshotQuery{Source: "context/research", Query: "ferry deck"})
+		if err != nil || len(page.Hits) == 0 {
+			t.Fatal("report not found", err)
+		}
+		page, err = r.Lookup(turn.SnapshotQuery{Source: "context/open", Query: page.Hits[0].Ref})
+		if err != nil || len(page.Hits) != 1 || !strings.HasPrefix(page.Hits[0].Excerpt, "Take the night train,") || !strings.Contains(page.Hits[0].Excerpt, "closes at nine") {
+			t.Fatal("report not complete", page, err)
+		}
+		return turn.Answer{Final: "At nine."}, nil
+	}, nil)
 
 	// A renewed lease outlives three minutes. Without renewals the run is
 	// picked up again, but not forever.
@@ -388,4 +411,22 @@ func TestResearchTeamDatabase(t *testing.T) {
 		t.Fatal("the owner's choice was ignored")
 	}
 	f.complete(job, "Mild.\nhttps://example.org/weather")
+}
+
+func TestResearchSummary(t *testing.T) {
+	long := strings.Repeat("More about it. ", 80)
+	first := "Take the night train, because it has room for bicycles and leaves every evening."
+	for name, c := range map[string]struct{ body, want string }{
+		"short":         {"Mild.\n\nhttps://example.org/weather", "Mild.\n\nhttps://example.org/weather"},
+		"first part":    {first + "\n\n" + long, first},
+		"title":         {"Night train\n\n" + first + "\n\n" + long, "Night train\n\n" + first},
+		"table, source": {"| a | b |\n| - | - |\nhttps://example.org/a\n\n" + first + "\n\n" + long, first},
+	} {
+		if got := researchSummary(c.body); got != c.want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+	if got := researchSummary(strings.Repeat("é", 2000)); len(got) > 900 || !utf8.ValidString(got) {
+		t.Error("too long or broken", len(got))
+	}
 }

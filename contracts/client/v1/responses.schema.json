@@ -1403,6 +1403,16 @@
         "departure":{"type":"string","format":"date-time"},"arrival":{"type":"string","format":"date-time"},"expected":{"type":"string","format":"date-time","description":"The arrival with current delays."},
         "platform":{"type":"string"},"board":{"type":"string","description":"The stop where the first ride starts, if there is a way to walk first."},"boardAt":{"type":"string","format":"date-time"},"line":{"type":"string","description":"The trains in order, separated by an arrow."},"transfers":{"type":"integer","minimum":0},
         "delayMinutes":{"type":"integer","minimum":0},"cancelled":{"type":"boolean"},"warning":{"type":"string"}}}}}},
+    "BrowserWork": {"type":"object","required":["id","state","step","updated"],"description":"One job of the assistant in the shared browser. The server writes step from what happened.","properties":{
+      "id":{"$ref":"#/$defs/Identifier"},"state":{"type":"string","description":"working, waiting, done, stopped or failed. Show an unknown one without actions."},
+      "step":{"type":"string","minLength":1,"maxLength":160},"link":{"type":"string","format":"uri","pattern":"^https://"},"shot":{"type":"integer","minimum":1,"description":"The latest step with a picture. Read it from /v1/chat/browser/runs/{id}/pictures/{shot}."},"updated":{"type":"string","format":"date-time"},"title":{"type":"string"},"form":{"$ref":"#/$defs/BrowserForm"},"question":{"type":"object","description":"Waits for the owner's words. Answer with POST /v1/chat/browser/runs/{id}/message and its id.","required":["id","text"],"properties":{"id":{"$ref":"#/$defs/Identifier"},"text":{"type":"string"},"choices":{"type":"array","maxItems":6,"items":{"type":"string"}}}},"said":{"type":"string","description":"What the job told the owner last, while it waits for them."},"yours":{"type":"boolean","description":"The owner uses the page. The job goes on when they hand it back, so it needs nothing else."},"for":{"type":"string","description":"Missing for a job the owner asked for. research, worker or task if Pip needed a website for that. Its report goes there, and only a task's job has a card."},"seconds":{"type":"integer","minimum":0,"description":"How long a finished session took. Only the message with its result has it."}}},
+    "BrowserForm": {"type":"object","required":["id","site","secure","button","signIn","fields","details"],"description":"A form of a website that waits for the owner. The browser service reads it from the page, and the assistant can't word any of it. Show all of it outside the page. Send the answer to /v1/chat/browser/runs/{id}/form and keep it nowhere else.","properties":{
+      "id":{"$ref":"#/$defs/Identifier"},"site":{"type":"string","description":"Who gets the details."},"secure":{"type":"boolean","description":"False if the page isn't encrypted. Warn before anything is typed."},"button":{"type":"string","description":"The words on the button that is pressed once."},"signIn":{"type":"boolean"},
+      "fields":{"type":"array","maxItems":20,"items":{"type":"object","required":["id","label","kind","required"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"kind":{"type":"string","description":"text, email, tel, number, date, password, code, area, choice or check. Show an unknown one as text."},"required":{"type":"boolean"},"autocomplete":{"type":"string"},"options":{"type":"array","items":{"type":"string"}}}}},
+      "details":{"type":"array","maxItems":20,"description":"What the form already contains.","items":{"type":"object","required":["label","value"],"properties":{"label":{"type":"string"},"value":{"type":"string"}}}},
+      "summary":{"type":"array","maxItems":6,"description":"Lines of the page next to the form, such as a date with a price.","items":{"type":"string"}}}},
+    "BrowserMessageReceipt": {"type": "object", "required": ["state"], "properties": {"state": {"const": "sent"}}},
+    "BrowserFormResult": {"type":"object","required":["state"],"properties":{"state":{"type":"string","description":"sent, unsure, changed, gone or problem. Only problem leaves the form open for another try. Never repeat a request after unsure."},"message":{"type":"string","description":"What to correct, only for problem."}}},
     "WidgetPictures": {"type":"object","required":["type","items"],"description":"Images the owner sent earlier. Load each file like any chat file, with its own topicId, never from a website.","properties":{"type":{"const":"pictures"},"items":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","required":["file"],"properties":{"file":{"$ref":"#/$defs/ChatFile"},"caption":{"type":"string","maxLength":160}}}}}},
     "WidgetBlock": {"description":"Skip an unknown type. If none is left, show title, status, summary and links.","oneOf":[{"$ref":"#/$defs/WidgetText"},{"$ref":"#/$defs/WidgetFacts"},{"$ref":"#/$defs/WidgetList"},{"$ref":"#/$defs/WidgetChart"},{"$ref":"#/$defs/WidgetMap"},{"$ref":"#/$defs/WidgetForecast"},{"$ref":"#/$defs/WidgetTrips"},{"$ref":"#/$defs/WidgetPictures"}]},
     "Widget": {"type":"object","additionalProperties":false,"required":["key","symbol","title","blocks","summary"],"description":"Display data. It carries no commands and no permissions.","properties":{
@@ -1438,6 +1448,8 @@
         "callId": {"$ref": "#/$defs/Identifier", "description": "The call this owner message was spoken in. The call message has this ID once the call ends."},
         "brief": {"$ref":"#/$defs/MessageBrief"},
         "quote": {"$ref":"#/$defs/Quote"}, "widget": {"$ref":"#/$defs/Widget"},
+        "jobs": {"type":"array","items":{"$ref":"#/$defs/BrowserWork"},"description":"Browser jobs that stand under this message. A follow-up moves its job to the newest message."},
+        "browsed": {"$ref":"#/$defs/BrowserWork","description":"The browser session that this message is the summary of. Show both as one entry that opens the session. Its full report is in the messages of /v1/chat/browser/runs/{id}. Show the job's card only while it goes on."},
         "loginCode": {"type":"object","additionalProperties":false,"required":["code","expiresAt"],"properties":{"code":{"type":"string","minLength":4,"maxLength":24},"expiresAt":{"type":"string","format":"date-time"}}},
         "author": {"type": "string"},
         "body": {"type": "string"},
@@ -2001,6 +2013,7 @@
           "description": "Snapshot watermark. Replace the current workspace only after checking chat identity and revision."
         },
         "widgets": {"type":"array","maxItems":100,"items":{"$ref":"#/$defs/Widget"},"description":"Newest state of cards that can change, such as coding threads. Prefer it to the card of a message with the same key."},
+        "browserWork": {"type":"array","maxItems":20,"items":{"$ref":"#/$defs/BrowserWork"},"description":"Newest state of browser jobs of the last day. Prefer it over the job in an older card with the same id."},
         "watches": {
           "items": {
             "properties": {
@@ -2519,7 +2532,7 @@
         "action": {
           "enum": [
             "cancel", "reopen", "complete", "run", "accept_task", "check_task", "cancel_commitment", "complete_commitment", "reopen_commitment",
-            "cancel_schedule", "resume_schedule", "stop_monitor", "check_monitor", "resume_monitor", "stop_worker", "cancel_reviews"
+            "cancel_schedule", "resume_schedule", "stop_monitor", "check_monitor", "resume_monitor", "stop_worker", "stop_browser", "cancel_reviews"
           ]
         },
         "target": {"$ref": "#/$defs/Identifier"},
@@ -2532,7 +2545,7 @@
       "required": ["id", "kind", "topicId", "title", "group", "phase"],
       "properties": {
         "id": {"$ref": "#/$defs/Identifier"},
-        "kind": {"type": "string", "description": "Currently task, prompt, commitment, schedule, monitor, worker or reviews."},
+        "kind": {"type": "string", "description": "Currently task, prompt, commitment, schedule, monitor, worker, browser or reviews."},
         "topicId": {"$ref": "#/$defs/Identifier"},
         "title": {"type": "string"},
         "group": {"enum": ["needs", "progress", "todo", "closed"]},
@@ -2741,6 +2754,12 @@
       },
       "type": "object"
     },
+    "BrowserRun": {"type": "object", "required": ["id", "title", "state", "steps", "messages"], "properties": {"messages": {"type": "array", "description": "What the job and the owner told each other. It is not part of the conversation.", "items": {"type": "object", "required": ["author", "body", "at"], "properties": {"author": {"enum": ["pip", "you"]}, "body": {"type": "string"}, "at": {"type": "string", "format": "date-time"}}}}, "id": {"$ref": "#/$defs/Identifier"}, "title": {"type": "string"}, "state": {"type": "string", "description": "queued, running, waiting, done, stopped or failed."},
+      "steps": {"type": "array", "maxItems": 500, "items": {"type": "object", "required": ["n", "kind", "state", "label", "site", "picture", "at"], "properties": {"n": {"type": "integer", "minimum": 1}, "kind": {"type": "string", "description": "As in BrowserStep of websocket.schema.json."}, "state": {"enum": ["done", "failed"]}, "label": {"type": "string"}, "site": {"type": "string"},
+        "box": {"type": "object", "description": "What the step acted on, in pixels of its picture.", "required": ["x", "y", "width", "height"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}}},
+        "picture": {"type": "boolean", "description": "Pictures are deleted after seven days."}, "at": {"type": "string", "format": "date-time"}}}}}},
+    "BrowserPicture": {"type": "object", "required": ["n", "data"], "properties": {"n": {"type": "integer", "minimum": 1}, "data": {"type": "string", "contentEncoding": "base64", "description": "A JPEG. Fields for passwords and codes are covered."}}},
+    "BrowserStatus": {"type": "object", "required": ["enabled"], "properties": {"enabled": {"type": "boolean"}}},
     "VoiceStatus": {"type": "object", "required": ["enabled"], "properties": {"rates": {"type": "object", "description": "Published provider prices per minute. Video is added to voice while the caller shares it.", "required": ["currency", "voice", "video"], "properties": {"currency": {"type": "string", "pattern": "^[A-Z]{3}$"}, "voice": {"type": "number", "minimum": 0}, "video": {"type": "number", "minimum": 0}}}, "samples":{"type":"array","items":{"type":"string"}}, "enabled": {"type": "boolean"}, "revision": {"type": "integer", "minimum": 0}, "created": {"type": "string"}, "pending": {"type": "boolean"}, "options": {"type": "object", "properties": {"language": {"type": "string"}, "accent": {"type": "string"}, "pace": {"type": "string"}, "timing": {"type": "string"}, "delivery": {"type": "string"}, "expression": {"type": "string"}, "interruptions": {"type": "string"}, "length": {"type": "string"}, "questions": {"type": "string"}, "greeting": {"type": "string"}, "voice": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "instructions": {"type": "string", "maxLength": 500}}, "required": ["voice"], "additionalProperties": false}, "fields": {"type": "array", "items": {"type": "object", "properties": {"key": {"type": "string"}, "label": {"type": "string"}, "choices": {"type": "array", "items": {"type": "string"}}}, "required": ["label", "key", "choices"], "additionalProperties": false}}, "voices": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string", "pattern": "^([a-z]+|custom-[A-Z2-7]+)$"}, "name": {"type": "string"}, "group": {"type": "string"}}, "required": ["id", "name", "group"], "additionalProperties": false}}}, "if": {"properties": {"enabled": {"const": true}}}, "then": {"required": ["revision", "voices", "options", "fields","samples"]}},
     "VoiceClip": {"type": "object", "properties": {"audio": {"type": "string", "description": "Base64 encoded 24 kHz mono WAV."}}, "required": ["audio"], "additionalProperties": false},
     "VoiceAnswer": {"type": "object", "properties": {"managed":{"const":true,"description":"The server passes requests on and returns results. The client must not."},"greeting":{"type":"string","maxLength":512},"sdp": {"type": "string", "pattern": "^v=0"}}, "required": ["sdp"]},

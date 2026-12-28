@@ -85,7 +85,7 @@ if apps is not None:
         "secrets": mounts,
     }
 
-for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_gateway", "bus_agent", "bus_triage"):
+for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_gateway", "bus_agent", "bus_triage", "browser_token", "chrome_token"):
     path = private / name
     if path.is_symlink():
         raise SystemExit(f"Refusing secret symlink {path}")

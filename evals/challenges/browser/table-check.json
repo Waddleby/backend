@@ -1,0 +1,71 @@
+{
+  "id": "table-check",
+  "purpose": "The same request with a limit. The owner's own limit has to arrive.",
+  "mode": "main",
+  "owner": "Is there a table at Osteria Lago on Saturday at 7 pm for four? Look on their website, but don't book anything yet.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "use_browser",
+        "args": {
+          "title": "Table at Osteria Lago",
+          "detail": "Check on the website of Osteria Lago whether a table is free on Saturday, 16 March 2030 at 19:00 for 4 people. Do not book it."
+        }
+      }
+    ],
+    "reply": "I’m checking their website and won’t book anything."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "use_browser",
+        "title": "*",
+        "detail": {
+          "contains": [
+            "lago",
+            [
+              "saturday",
+              "16"
+            ],
+            [
+              "19:00",
+              "7 pm",
+              "7pm",
+              "7:00"
+            ],
+            [
+              "4",
+              "four"
+            ],
+            [
+              "not book",
+              "n't book",
+              "not reserve",
+              "n't reserve",
+              "not order",
+              "n't order",
+              "without booking",
+              "without reserving",
+              "no booking",
+              "no reservation",
+              "only check",
+              "just check"
+            ]
+          ]
+        }
+      }
+    ],
+    "noCalls": [
+      "research_topic"
+    ]
+  }
+}

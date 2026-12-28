@@ -139,6 +139,7 @@ func (c scenario) request() (turn.Request, error) {
 		r.Records = c.Pages["records"] != nil
 		r.Home = c.Pages["homeassistant"] != nil
 		r.Google = c.Pages["google"] != nil
+		r.Browsed = c.Pages["browser"] != nil
 	case "review":
 		r.Role, r.Review = turn.Robin, true
 	case "research-lead":
@@ -390,7 +391,9 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal, now time.Time)
 	}
 	// A reworded note has no single right text. Check what it must keep and
 	// what belongs in another note or only in the chat.
-	if terms, ok := want["detail"].(map[string]any); ok && p.Tool == "save_memory" {
+	// The same goes for a goal given to the browsing agent. A list inside
+	// contains holds alternatives, such as 4 and four.
+	if terms, ok := want["detail"].(map[string]any); ok && (p.Tool == "save_memory" || p.Tool == "use_browser" || p.Tool == "message_browser") {
 		lower := fold(p.Detail)
 		for key, list := range terms {
 			words, ok := list.([]any)
@@ -398,8 +401,15 @@ func proposalMismatch(want map[string]any, p agenttools.Proposal, now time.Time)
 				return "proposal.detail"
 			}
 			for _, word := range words {
-				text, ok := word.(string)
-				if !ok || strings.Contains(lower, fold(text)) != (key == "contains") {
+				options, ok := word.([]any)
+				if !ok {
+					options = []any{word}
+				}
+				found := slices.ContainsFunc(options, func(v any) bool {
+					text, ok := v.(string)
+					return ok && text != "" && strings.Contains(lower, fold(text))
+				})
+				if found != (key == "contains") {
 					return "proposal.detail"
 				}
 			}

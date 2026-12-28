@@ -289,6 +289,8 @@ type report struct {
 	Detail  string   `json:"detail"`
 	At      string   `json:"at,omitempty"`
 	Refs    []string `json:"refs,omitempty"`
+	// Title names a browser job. Detail is its goal.
+	Title string `json:"title,omitempty"`
 }
 
 // Private requests are data, not actionable proposals. Only the speaker can
@@ -299,6 +301,9 @@ func (j *Job) workerResult(ctx context.Context, tx pgx.Tx, text string) (string,
 	if json.Unmarshal([]byte(text), &r, json.RejectUnknownMembers(true)) != nil ||
 		!agenttools.Text(strings.ReplaceAll(r.Detail, "\n", " "), 2048) || len(r.Detail) > 6144 ||
 		r.At != "" && r.Action != "sleep_until" && r.Action != "wake_parent" && r.Action != "start_worker" || len(r.Refs) > 0 && r.Action != "start_worker" {
+		return "", "", ErrWorkInvalid
+	}
+	if (r.Title != "") != (r.Action == "use_browser") {
 		return "", "", ErrWorkInvalid
 	}
 	if p.reviewPart > 0 {
@@ -370,6 +375,8 @@ func (j *Job) workerResult(ctx context.Context, tx pgx.Tx, text string) (string,
 			err = ErrWorkInvalid
 		}
 		return "waiting", "", err
+	case "use_browser":
+		return j.helpWorker(ctx, tx, r)
 	case "report_result", "wake_parent", "ask_owner", "propose_action":
 	default:
 		return "", "", ErrWorkInvalid

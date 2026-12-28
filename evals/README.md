@@ -131,6 +131,8 @@ The [call cases](challenges/calls/) run with `go run ./cmd/waddleby eval --suite
 
 The [lookup cases](challenges/lookups/) run with `go run ./cmd/waddleby eval --suite evals/challenges/lookups`. One current fact is looked up. Lasting knowledge is answered directly, and a comparison becomes research. `web` holds the fixed result of a lookup, also in a live run. Leave it out to search the real web, for example to measure how long that takes.
 
+The [browser cases](challenges/browser/) run with `go run ./cmd/waddleby eval --suite evals/challenges/browser`. They grade the goal that Pip gives the browsing agent. It keeps every condition, passes on a limit such as not booking only if the owner set it, and leaves out names and contact details. The others check that a change goes to the running job, that Pip knows what was said in it, and that it reads a finished session instead of starting again. In `detail`, a list inside `contains` holds alternatives, such as `4` and `four`. No live result is recorded for these cases yet.
+
 The [weather and route cases](challenges/outdoors/) run with `go run ./cmd/waddleby eval --suite evals/challenges/outdoors`. A question about the weather or the way shows a card. A question that only needs a day or a number shows none.
 
 The [agenda cases](challenges/agenda/) run with `go run ./cmd/waddleby eval --suite evals/challenges/agenda`. A question about the whole day shows the calendar card. A yes or no about one hour shows none.

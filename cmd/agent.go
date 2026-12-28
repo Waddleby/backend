@@ -29,6 +29,7 @@ type agentConfig struct {
 	Connection connection         `mapstructure:",squash"`
 	Total      int                `mapstructure:"inference-max-concurrent"`
 	Research   int                `mapstructure:"research-parallel"`
+	Jobs       int                `mapstructure:"browser-jobs"`
 	Profile    string             `mapstructure:"pprof-addr"`
 }
 
@@ -36,6 +37,7 @@ func agentCmd() *cobra.Command {
 	c := service("agent", "Handle inference requests from NATS", runAgent)
 	capacityFlag(c)
 	researchFlag(c)
+	jobsFlag(c)
 	modelFlags(c)
 
 	return c
@@ -64,6 +66,9 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 	if err := checkResearch(cfg.Research); err != nil {
 		return err
 	}
+	if err := checkJobs(cfg.Jobs); err != nil {
+		return err
+	}
 	if err := cfg.Models.Validate(); err != nil {
 		return startupError{err, "check inference model profiles"}
 	}
@@ -88,7 +93,7 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 			slog.Warn("background work is off, set --plan-background to authorize it on this ChatGPT plan")
 		}
 		b.Metrics.Slots("capacity", cfg.Total)
-		return b.Serve(ctx, cfg.Total+cfg.Research, agentRunner(cfg, provider, b.Metrics), func() { subscribed.Store(true) })
+		return b.Serve(ctx, cfg.Total+cfg.Research+cfg.Jobs, agentRunner(cfg, provider, b.Metrics), func() { subscribed.Store(true) })
 	})
 }
 
@@ -111,7 +116,7 @@ func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Me
 			// Research uses an isolated, immutable brief.
 			updates = nil
 		}
-		if !cfg.Background && (!r.Interactive || r.Research || r.Connector || r.Private || r.Callback != "") {
+		if !cfg.Background && !r.Browse && (!r.Interactive || r.Research || r.Connector || r.Private || r.Callback != "") {
 			return turn.Answer{}, errBackground
 		}
 		span := metrics.Begin("plan")

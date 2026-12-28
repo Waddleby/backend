@@ -314,6 +314,13 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 			data["independentReview"] = true
 		}
 		data["canWaitForChange"] = p.parent == ""
+		if p.reviewPart <= 0 {
+			var browser bool
+			if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM browser_service WHERE seen_at>now()-interval '2 minutes') AND (SELECT count(*)<$2 FROM browser_runs WHERE asker_id=$1)", id, workerSessions).Scan(&browser); err != nil {
+				return nil, err
+			}
+			data["canUseBrowser"] = browser
+		}
 		data["signalRevision"] = p.revision
 		data["checkpoint"] = data["evidence"]
 		delete(data, "evidence")

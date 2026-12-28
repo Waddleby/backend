@@ -2,6 +2,9 @@
 images:
   chat: waddleby-chat:local
   agent: waddleby-agent:local
+  # Only used with browser.enabled.
+  browser: waddleby-browser:local
+  chrome: waddleby-chrome:local
   pullPolicy: Never
   pullSecrets: []
   postgres: docker.io/library/postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
@@ -44,6 +47,25 @@ push:
   team: ""
   keyID: ""
   sandbox: false
+
+# A browser that you and Pip can use. Read "Browser" in README.md first, because
+# every node that can run Chrome needs a security profile.
+browser:
+  enabled: false
+  # Set to false to keep Pip out and browse alone.
+  agent: true
+  # Jobs that Pip can have in the browser at the same time, from 1 to 6.
+  jobs: 3
+  # The profile's path below the kubelet's seccomp directory.
+  seccompProfile: profiles/waddleby-chrome.json
+  # Gives the Chrome pod its own user IDs. Needs Kubernetes 1.33 and no NFS volume.
+  userNamespace: false
+  # Such as gvisor. Empty uses the cluster's default runtime.
+  runtimeClassName: ""
+  # Chrome stops after this time without use. Logins stay.
+  idleMinutes: 30
+  search: https://duckduckgo.com/?q=
+  storage: {size: 5Gi, className: "", existingClaim: ""}
 
 storage:
   # Empty selects the cluster default. Set existingClaim to reuse a provisioned claim.
@@ -100,6 +122,15 @@ resources:
   migrate:
     requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}
+  browser:
+    requests: {cpu: 50m, memory: 128Mi, ephemeral-storage: 64Mi}
+    limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}
+  chrome:
+    requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 128Mi}
+    limits: {cpu: "2", memory: 3Gi, ephemeral-storage: 1Gi}
+  browser-proxy:
+    requests: {cpu: 25m, memory: 32Mi, ephemeral-storage: 32Mi}
+    limits: {cpu: 500m, memory: 128Mi, ephemeral-storage: 128Mi}
   postgres:
     requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 128Mi}
     limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 512Mi}

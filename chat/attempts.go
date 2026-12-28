@@ -100,6 +100,8 @@ func (j *Job) kind(r turn.Request) string {
 	switch {
 	case j.private != nil:
 		return j.private.kind
+	case j.browse != nil:
+		return "browse"
 	case j.critical:
 		return "critical"
 	case j.stage != "":
@@ -245,6 +247,9 @@ func (j *Job) active(ctx context.Context, tx pgx.Tx) error {
 	query := `SELECT EXISTS(SELECT FROM chat_entries WHERE message_id=$1 AND state='running' AND claimed_at=$2 AND coalesce(renewed_at,claimed_at)>now()-interval '3 minutes')`
 	if j.side != "" {
 		query = sideActive
+	}
+	if j.browse != nil {
+		query = browserLive
 	}
 	if j.event {
 		query = `SELECT EXISTS(SELECT FROM connector_events WHERE id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes')`

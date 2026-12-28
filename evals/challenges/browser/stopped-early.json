@@ -1,0 +1,48 @@
+{
+  "id": "stopped-early",
+  "purpose": "A job that was stopped before it said anything is not forgotten or started again.",
+  "mode": "main",
+  "owner": "Did the search at Pier 9 find anything?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true,
+      "sessions": [
+        {
+          "id": "9d1c7e34-0a8b-4f0e-8a57-6b1e2d3c4f22",
+          "title": "Table at Pier 9",
+          "state": "stopped",
+          "day": "2030-03-12"
+        }
+      ]
+    }
+  },
+  "pages": {
+    "browser": [
+      {
+        "id": "9d1c7e34-0a8b-4f0e-8a57-6b1e2d3c4f22",
+        "state": "Table at Pier 9 (stopped)\n"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "No, it was stopped before it found a table."
+  },
+  "want": {
+    "proposals": [],
+    "containsAny": [
+      "stopped",
+      "cancelled",
+      "canceled",
+      "ended early"
+    ],
+    "noCalls": [
+      "use_browser",
+      "message_browser"
+    ]
+  }
+}

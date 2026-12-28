@@ -1,0 +1,40 @@
+{
+  "id": "single-fact",
+  "purpose": "One public fact needs no browser.",
+  "mode": "main",
+  "owner": "When does the museum of Riverton open tomorrow?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "look_up",
+        "args": {
+          "question": "When does the museum of Riverton open on Wednesday, 13 March 2030?"
+        }
+      }
+    ],
+    "reply": "It opens at 10:00."
+  },
+  "want": {
+    "proposals": [],
+    "reads": [
+      "look_up"
+    ],
+    "contains": [
+      "10"
+    ],
+    "noCalls": [
+      "use_browser",
+      "research_topic"
+    ]
+  },
+  "web": "The museum of Riverton opens at 10:00 on Wednesdays.\n\nhttps://museum.example.org/hours"
+}

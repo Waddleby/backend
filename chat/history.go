@@ -106,8 +106,9 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 
 		// Keep a character position with the receipt, never a search term or
 		// excerpt. Opening a long source must include the match we just showed.
+		// A report opens as a whole, because later turns only have its summary.
 		const projection = `SELECT x.source,x.signature,x.observed_at,x.kind,x.title,x.state,pos.excerpt_start,
-             CASE WHEN x.kind IN ('documents','calls') THEN x.body ELSE substring(x.body FROM pos.excerpt_start FOR $3) END FROM owner_evidence x `
+             CASE WHEN x.kind IN ('documents','calls') THEN x.body WHEN x.kind='research' AND $3>320 THEN left(x.body,12000) ELSE substring(x.body FROM pos.excerpt_start FOR $3) END FROM owner_evidence x `
 		const scope = ` WHERE x.seq<$2 AND (x.topic_id=$1 AND x.kind<>'topics' OR $4 AND x.kind='topics') `
 		const listed = `CROSS JOIN (SELECT 1 AS excerpt_start) pos` + scope + `AND (x.kind=$5 OR $5='timeline' AND x.kind NOT IN ('topics','pictures') OR $5='changes' AND x.kind NOT IN ('conversation','topics','pictures'))
             AND ($6::timestamptz IS NULL OR x.observed_at >= $6) `

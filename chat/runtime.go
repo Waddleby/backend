@@ -271,14 +271,18 @@ func (s *Store) snapshots(ctx context.Context, j *Job, r *turn.Request) turnCapa
 			r.Google = r.Google || agenttools.Provider(a.ID) == "google"
 		}
 		r.Workers = len(j.workerRevs) > 0
+		r.Browsed = len(j.browsed) > 0
 		r.Records = len(j.records) > 0
-		if r.Home || r.Google || r.Workers || r.Records {
+		if r.Home || r.Google || r.Workers || r.Browsed || r.Records {
 			r.Lookup = func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
 				if q.Source == "records" && r.Records {
 					return j.searchRecords(q)
 				}
 				if q.Source == "worker" && r.Workers {
 					return s.workerReport(ctx, j, q)
+				}
+				if q.Source == "browser" && r.Browsed {
+					return s.browserReport(ctx, j, q)
 				}
 				if q.Source == "" {
 					q.Source = "homeassistant"
@@ -343,6 +347,10 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	if j.scheduled && r.Research && !r.Monitor {
 		r.Visit = func(host string) { s.recordResearch(live, j.id, []string{host}, nil) }
 		r.Search = func(q []string) { s.recordResearch(live, j.id, nil, q) }
+		if j.long() && s.browserUp(live) {
+			r.Browser = true
+			r.Ask = func(q turn.BrowserTask) (string, error) { return s.askBrowser(live, j, q, r.Visit) }
+		}
 	}
 	stopped := make(chan struct{})
 	go func() { defer close(stopped); s.monitor(live, j, cursor, updates, cancel) }()

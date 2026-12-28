@@ -49,7 +49,7 @@ def check(config, fresh):
             continue
         path = Path(spec["file"])
         if fresh and name in {"admin", "chat_token", "nats_conf", "runtime_db", "broker_db",
-                              "dump_db", "chat_db", "bus_worker", "bus_gateway", "bus_api", "bus_agent", "bus_triage"}:
+                              "dump_db", "chat_db", "bus_worker", "bus_gateway", "bus_api", "bus_agent", "bus_triage", "browser_token", "chrome_token"}:
             if not path.exists() and path.parent == ROOT / "private" and not path.is_symlink():
                 continue
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:

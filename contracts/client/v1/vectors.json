@@ -21,6 +21,13 @@
   {"name":"list coding projects","schema":"requests.CodingEdit","valid":true,"value":{"action":"list","id":"t3code_0123456789abcdef"}},
   {"name":"share coding projects","schema":"requests.CodingEdit","valid":true,"value":{"action":"save","id":"t3code_0123456789abcdef","rev":"","projects":["mcp:p1"]}},
   {"name":"coding projects need a revision","schema":"requests.CodingEdit","valid":false,"value":{"action":"save","id":"t3code_0123456789abcdef","projects":[]}},
+  {"name":"browser form","schema":"responses.BrowserForm","valid":true,"value":{"id":"11111111-1111-4111-8111-111111111111","site":"lago.example","secure":true,"button":"Reserve now","signIn":false,"fields":[{"id":"f1","label":"Phone","kind":"tel","required":true,"autocomplete":"tel"}],"details":[{"label":"Guests","value":"2"}]}},
+  {"name":"browser form answer","schema":"requests.BrowserFormAnswer","valid":true,"value":{"form":"11111111-1111-4111-8111-111111111111","values":{"f1":"+41 79 555 01 23"}}},
+  {"name":"browser run","schema":"responses.BrowserRun","valid":true,"value":{"id":"11111111-1111-4111-8111-111111111111","title":"Reserve a table","state":"done","steps":[{"n":1,"kind":"click","state":"done","label":"19:00","site":"lago.example","box":{"x":40,"y":210,"width":88,"height":36},"picture":true,"at":"2031-05-03T09:00:00Z"}],"messages":[{"author":"pip","body":"Inside or outside?","at":"2031-05-03T09:00:01Z"},{"author":"you","body":"Outside","at":"2031-05-03T09:00:09Z"}]}},
+  {"name":"browser message","schema":"requests.BrowserMessage","valid":true,"value":{"text":"Outside","question":"11111111-1111-4111-8111-111111111111"}},
+  {"name":"browser click","schema":"websocket.BrowserCommand","valid":true,"value":{"type":"pointer","event":"down","x":120,"y":80.5,"clicks":1}},
+  {"name":"browser script","schema":"websocket.BrowserCommand","valid":false,"value":{"type":"evaluate","text":"document.cookie"}},
+  {"name":"browser step","schema":"websocket.BrowserEvent","valid":true,"value":{"type":"step","step":{"window":"11111111-1111-4111-8111-111111111111","n":3,"kind":"click","state":"doing","label":"19:00","box":{"x":40,"y":210,"width":88,"height":36},"at":"2031-05-03T09:00:00Z"}}},
   {"name":"request travel profiles","schema":"requests.TravelRequest","valid":true,"value":{"action":"profiles"}},
   {"name":"watch requires a trip","schema":"requests.TravelRequest","valid":false,"value":{"action":"watch","account":"example","revision":"a"}},
   {"name":"ticket import needs revision","schema":"requests.TravelRequest","valid":false,"value":{"action":"import","account":"example","text":"Example"}},
@@ -262,6 +269,12 @@
     "schema": "requests.DoResumeSchedule",
     "valid": true,
     "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "00000095-1111-4111-8111-000000000095", "action": "resume_schedule", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}
+  },
+  {
+    "name": "stop_browser",
+    "schema": "requests.DoStopBrowser",
+    "valid": true,
+    "value": {"chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "00000095-1111-4111-8111-000000000095", "action": "stop_browser", "target": "00000007-1111-4111-8111-000000000007", "rev": 3}
   },
   {
     "name": "stop_worker",

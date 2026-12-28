@@ -87,6 +87,10 @@ type Job struct {
 	scheduled                    bool
 	check                        *assistantCheck
 	cards                        map[string]*widget.Widget
+	browse                       *browserRun
+	browserRuns                  []string
+	browsed                      []string
+	fact                         bool
 	zone                         string
 	scheduleRevs                 map[string]int64
 	consulted                    []string
@@ -248,7 +252,8 @@ func prior(ctx context.Context, tx pgx.Tx, topic, call string, seq int64, text s
 	// If an owner took over a callback, keep their input and the public
 	// answer in future history. The original private report never returns.
 	rows, err := tx.Query(ctx, `SELECT CASE WHEN cb.message_id IS NOT NULL THEN '' WHEN EXISTS(SELECT FROM review_returns rr WHERE rr.message_id=m.id) THEN 'Earlier approval results' ELSE `+turnInput+` END||coalesce((SELECT string_agg(E'\n'||sm.body,'' ORDER BY se.seq)
- FROM chat_entries se JOIN messages sm ON sm.id=se.message_id WHERE se.steered_into=m.id AND sm.author='owner' AND sm.erased_at IS NULL AND se.seq>$3 AND se.seq<$1),''),coalesce(a.body,'Declined.')
+ FROM chat_entries se JOIN messages sm ON sm.id=se.message_id WHERE se.steered_into=m.id AND sm.author='owner' AND sm.erased_at IS NULL AND se.seq>$3 AND se.seq<$1),''),coalesce(a.body,'Declined.'),
+        EXISTS(SELECT FROM chat_schedule_runs done JOIN chat_schedules plan ON plan.id=done.schedule_id WHERE done.message_id=a.id AND plan.kind='research')
         `+turnSource+`
         LEFT JOIN messages a ON a.reply_to=m.id AND a.topic_id=m.topic_id AND a.author='assistant'
             AND a.modality='text' AND a.call_id IS NULL AND a.erased_at IS NULL
@@ -269,8 +274,15 @@ func prior(ctx context.Context, tx pgx.Tx, topic, call string, seq int64, text s
 	left := (64 << 10) - len(text) - len(workspace)
 	for rows.Next() {
 		var q, a string
-		if err := rows.Scan(&q, &a); err != nil {
+		var research bool
+		if err := rows.Scan(&q, &a, &research); err != nil {
 			return nil, err
+		}
+		if research {
+			if short := researchSummary(a); short != a {
+				a = short
+				q += "\n(Only the summary of the report follows. search_context with kind research finds the whole report.)"
+			}
 		}
 		left -= len(q) + len(a)
 		if left < 0 {

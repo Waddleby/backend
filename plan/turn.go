@@ -58,6 +58,9 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 			tools[0]["tools"] = append(tools[0]["tools"].([]obj), obj{"type": "function", "name": "load_tools", "description": "Load additional scoped functions by exact name before calling them. A guide may also load its functions.", "parameters": obj{"type": "object", "required": []string{"names"}, "additionalProperties": false, "properties": obj{"names": obj{"type": "array", "minItems": 1, "maxItems": 8, "items": obj{"type": "string", "enum": extra}}}}, "strict": false})
 		}
 	}
+	if r.Research && r.Browser {
+		text += "\n\n" + inference.ResearchBrowserGuide
+	}
 	input := append([]any{obj{"type": "message", "role": "developer", "content": []obj{{"type": "input_text", "text": text}}}}, messages(s.Text)...)
 	if r.File != nil {
 		var parts []obj
@@ -90,7 +93,14 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 		if len(tools) != 0 {
 			return nil, nil, errors.New("invalid research tool scope")
 		}
-		p["tools"] = []obj{{"type": "web_search"}}
+		web := []obj{{"type": "web_search"}}
+		if r.Browser && r.Ask != nil {
+			web = append(web, browserHelp)
+			allowed = map[string]bool{"use_browser": true}
+			// One browser job at a time is enough for one researcher.
+			p["parallel_tool_calls"] = false
+		}
+		p["tools"] = web
 		p["include"] = []string{"web_search_call.action.sources"}
 	} else if len(tools) > 0 {
 		p["tools"] = tools
@@ -266,7 +276,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 	if !r.Interactive || r.Research || r.Private || r.File != nil || r.Connector {
 		updates = nil
 	}
-	corrected := 0
+	corrected, sessions := 0, 0
 	for round := 1; round <= 14; round++ {
 		if ctx.Err() != nil {
 			return ans, ctx.Err()
@@ -466,6 +476,10 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 				}
 				err = nil
 				input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": out})
+				continue
+			}
+			if r.Research {
+				input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": askBrowser(s, r, it.Arguments, &sessions)})
 				continue
 			}
 			before := len(s.Answer().Proposals)

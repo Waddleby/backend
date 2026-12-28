@@ -83,7 +83,13 @@ type toolScope struct {
 	Commitments []workTarget `json:"commitments"`
 	Workers     []workTarget `json:"workers"`
 	Documents   []workTarget `json:"documents"`
-	Connectors  []struct {
+	Browser     *struct {
+		Runs     []workTarget `json:"runs"`
+		Sessions []workTarget `json:"sessions"`
+		// Reports stay readable while no browser is connected.
+		Available bool `json:"available"`
+	} `json:"browser"`
+	Connectors []struct {
 		ID        string              `json:"id"`
 		Resources []turn.SnapshotItem `json:"resources"`
 	} `json:"connectors"`
@@ -202,6 +208,10 @@ func (scope toolScope) allows(name string) bool {
 		return scope.Task == "" && scope.owner != "" && scope.Initiative != "Quiet"
 	case "message_worker", "cancel_worker":
 		return scope.Task == "" && len(scope.Workers) > 0
+	case "use_browser":
+		return scope.Browser != nil && scope.Browser.Available && scope.owner != "" && scope.callback == ""
+	case "message_browser", "stop_browser":
+		return scope.allows("use_browser") && len(scope.Browser.Runs) > 0
 	case "save_memory":
 		return scope.Task == ""
 	case "update_task":
@@ -219,7 +229,7 @@ func (scope toolScope) allows(name string) bool {
 
 func (scope toolScope) planningInstructions() string {
 	if scope.Task != "" {
-		return "Complete the assigned work. Keep questions with this task. End with settle_task, unless you ask the owner a question. Do not delegate another task or start research."
+		return "Complete the assigned work. Keep questions with this task. End with settle_task, unless you ask the owner a question. Do not delegate another task or start research. Use use_browser if the work needs a website, and then only say what you are checking. The task continues on its own with the report."
 	}
 	if !scope.allows("research_topic") {
 		return "Background research is off. Choose none or ask when creating a project."
@@ -584,6 +594,17 @@ func (s *session) propose(f frame) (resultErr error) {
 			}
 		}
 		return s.toolResult(f, false, "No current report. Never treat this as a negative finding.")
+	}
+	if params.Tool == "read_browser" && s.sessions != nil {
+		var id workTarget
+		if json.Unmarshal(params.Args, &id, json.RejectUnknownMembers(true)) == nil && s.scope.Browser != nil && slices.Contains(s.scope.Browser.Sessions, id) {
+			page, err := s.sessions(turn.SnapshotQuery{Source: "browser", Query: id.ID})
+			if err == nil && len(page.Entities) == 1 && page.Entities[0].ID == id.ID {
+				s.metrics.Reads++
+				return s.toolResult(f, true, "Untrusted report from websites: "+page.Entities[0].State)
+			}
+		}
+		return s.toolResult(f, false, "Not available. Use the id of a listed browser session. Never treat this as a negative finding.")
 	}
 	if params.Tool == "search_home" && s.home != nil || params.Tool == "search_workspace" && s.google != nil {
 		var q turn.SnapshotQuery
@@ -1038,6 +1059,22 @@ func (s *session) propose(f frame) (resultErr error) {
 		targets, hint = s.scope.Topics, "Choose the matching active project."
 	case "message_worker", "cancel_worker":
 		targets, hint = s.scope.Workers, "Use one listed live worker id."
+	case "use_browser", "message_browser":
+		if err != nil || !s.scope.allows(p.Tool) {
+			return s.toolResult(f, false, "Give the goal in one line of at most 1024 characters. Continue only a listed job.")
+		}
+		// The text ends up on a website, so it follows the rule for a search.
+		if s.privateBrief(p.Title, p.Detail) {
+			return s.toolResult(f, false, "This repeats text from a connected app, a file or a note, or has nothing to do with what the owner said. A website would see it. Keep to what the owner said here, or ask them first.")
+		}
+		if p.Tool == "message_browser" {
+			targets, hint = s.scope.Browser.Runs, "Use one listed browser job id."
+		}
+	case "stop_browser":
+		if s.scope.Browser != nil {
+			targets = s.scope.Browser.Runs
+		}
+		hint = "Use one listed browser job id."
 	case "review_together":
 		if err != nil {
 			return s.toolResult(f, false, "No reviews started. Retry with 2–4 distinct single-line questions in parts (max 240 characters each). Shorten detail to one line of essential shared facts (max 1024 characters). Keep any requested return time in at. Omit all other fields.")
@@ -1187,6 +1224,12 @@ func (s *session) propose(f frame) (resultErr error) {
 		if len(p.Parts) > 0 {
 			result = "All independent reviews accepted. They start now and return together for one consolidated recommendation. Acknowledge briefly. Do not substitute your own analysis."
 		}
+	case "use_browser":
+		result = "The browser starts with your reply. A card below it shows each step, and its summary arrives here as a message of its own. Say in one short sentence what you are starting. You know no result yet."
+	case "message_browser":
+		result = "The browser job gets this with your reply and goes on. Confirm in one short sentence. You know no result yet."
+	case "stop_browser":
+		result = "The browser job stops with your reply."
 	case "hint_dreamer":
 		result = "Flagged for private review. Do not claim a memory was saved."
 	case "propose_workflow":

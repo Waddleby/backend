@@ -23,7 +23,7 @@ type Preference struct {
 }
 
 func ProfileNames() []string {
-	return []string{lookUpProfile, string(turn.Pip), string(turn.Robin), string(turn.Wren), string(turn.Kite), "kite-complex", string(turn.Owl), string(turn.Lark)}
+	return []string{lookUpProfile, string(turn.Pip), string(turn.Robin), string(turn.Wren), string(turn.Kite), "kite-complex", string(turn.Owl), string(turn.Lark), string(turn.Jay)}
 }
 
 var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
@@ -91,7 +91,7 @@ func (profiles Profiles) preference(role turn.Role, hard, interactive bool) Pref
 	}
 	if pref.Effort == "" || pref.Effort == "auto" {
 		switch role {
-		case turn.Robin, turn.Kite, turn.Lark:
+		case turn.Robin, turn.Kite, turn.Lark, turn.Jay:
 			pref.Effort = "medium"
 		default:
 			pref.Effort = "low"

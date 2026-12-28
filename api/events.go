@@ -18,6 +18,38 @@ func (s *Server) Shutdown() {
 	s.calls.Wait()
 }
 
+// accept upgrades an authenticated request. The session is empty for a device,
+// which has already sent its key as a header.
+func (s *Server) accept(w http.ResponseWriter, r *http.Request) (conn *websocket.Conn, session string, ok bool) {
+	w.Header().Del("Content-Type")
+	browser := s.WebSession != nil && r.Header.Get("Authorization") == "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol
+	var opts *websocket.AcceptOptions
+	if browser {
+		opts = &websocket.AcceptOptions{Subprotocols: []string{browserProtocol}}
+	}
+	conn, err := websocket.Accept(w, r, opts)
+	if err != nil {
+		return nil, "", false
+	}
+	if !browser {
+		return conn, "", true
+	}
+	// Browser WebSocket constructors cannot set Authorization. Authenticate
+	// the first frame before subscribing. No credential goes in a URL or cookie.
+	conn.SetReadLimit(128)
+	read, stop := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+	defer stop()
+	kind, raw, err := conn.Read(read)
+	session = string(raw)
+	if err != nil || kind != websocket.MessageText || session == "" || !s.WebSession(session, false) {
+		s.Metrics.Count("socket", "denied")
+		_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
+		_ = conn.CloseNow()
+		return nil, "", false
+	}
+	return conn, session, true
+}
+
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	s.sockets.RLock()
 	defer s.sockets.RUnlock()
@@ -31,35 +63,14 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadRequest, "invalid_subscription")
 		return
 	}
-	w.Header().Del("Content-Type")
-	browser := s.WebSession != nil && r.Header.Get("Authorization") == "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol
-	var opts *websocket.AcceptOptions
-	if browser {
-		opts = &websocket.AcceptOptions{Subprotocols: []string{browserProtocol}}
-	}
-	conn, err := websocket.Accept(w, r, opts)
-	if err != nil {
+	conn, session, ok := s.accept(w, r)
+	if !ok {
 		return
 	}
 	defer func() { _ = conn.CloseNow() }()
+	browser := session != ""
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
-
-	// Browser WebSocket constructors cannot set Authorization. Authenticate
-	// the first frame before subscribing. No credential goes in a URL or cookie.
-	var session string
-	if browser {
-		conn.SetReadLimit(128)
-		read, stop := context.WithTimeout(ctx, 5*time.Second)
-		kind, raw, err := conn.Read(read)
-		stop()
-		session = string(raw)
-		if err != nil || kind != websocket.MessageText || !s.WebSession(session, false) {
-			s.Metrics.Count("socket", "denied")
-			_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
-			return
-		}
-	}
 	socket := s.Metrics.Begin("socket")
 	outcome := "closed"
 	defer func() { socket.End(outcome) }()
@@ -101,6 +112,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		return false
 	}
 	frame := []byte("ready")
+	var err error
 	for {
 		select {
 		case <-revoked:

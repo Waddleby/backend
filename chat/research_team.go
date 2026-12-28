@@ -182,7 +182,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 				prompt = "Public research brief: " + texts[i].Text + j.limits.publicScope() + "\nThis is one part of a larger question. Answer only this part. Keep the report under 5000 characters, including sources."
 			}
 			group.Go(func() {
-				a, err := call(turn.Request{Research: true, Visit: r.Visit, Search: r.Search, History: []line{{Author: "owner", Body: prompt}}})
+				a, err := call(turn.Request{Research: true, Browser: r.Browser, Ask: r.Ask, Visit: r.Visit, Search: r.Search, History: []line{{Author: "owner", Body: prompt}}})
 				if ctx.Err() != nil {
 					return
 				}
@@ -288,7 +288,7 @@ func (j *Job) checkSources(call func(turn.Request) (turn.Answer, error), r turn.
 	if err != nil {
 		return nil, false
 	}
-	a, err := call(turn.Request{Team: turn.Check, Research: true, Visit: r.Visit, Search: r.Search, History: []line{{Author: "owner", Body: string(data)}}})
+	a, err := call(turn.Request{Team: turn.Check, Research: true, Browser: r.Browser, Ask: r.Ask, Visit: r.Visit, Search: r.Search, History: []line{{Author: "owner", Body: string(data)}}})
 	if err != nil {
 		return nil, false
 	}

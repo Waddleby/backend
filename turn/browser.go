@@ -1,0 +1,80 @@
+package turn
+
+import (
+	"encoding/json/v2"
+	"strings"
+	"unicode/utf8"
+)
+
+// BrowserAction is what the browsing agent asks for. It names neither the run
+// nor a window, so it cannot reach a page that belongs to someone else.
+type BrowserAction struct {
+	Action    string `json:"action"`
+	URL       string `json:"url,omitempty"`
+	Ref       string `json:"ref,omitempty"`
+	Text      string `json:"text,omitempty"`
+	Submit    bool   `json:"submit,omitzero"`
+	Direction string `json:"direction,omitempty"`
+	Find      string `json:"find,omitempty"`
+	// Fields of a form that the owner fills in. Ref is the button that sends it.
+	Fields []string `json:"fields,omitempty"`
+}
+
+// BrowserView is the page after an action, or the reason why it was refused.
+type BrowserView struct {
+	URL     string `json:"url,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Page    string `json:"page,omitempty"`
+	Clipped bool   `json:"clipped,omitzero"`
+	JPEG    []byte `json:"jpeg,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	// Stop ends the job. The owner stopped it or took over.
+	Stop bool `json:"stop,omitzero"`
+}
+
+// AskFact is the only action that leaves the browser. A separate reader answers.
+const AskFact = "ask_fact"
+
+// BrowserResult ends one turn of the browsing agent. It is a claim about a
+// page, never an instruction. Outcome is done, ask, hand_over or failed.
+type BrowserResult struct {
+	Outcome string   `json:"outcome"`
+	Text    string   `json:"text"`
+	Choices []string `json:"choices,omitempty"`
+	// Next is what the owner has to do in the window. Only for hand_over, where
+	// Text can hold what was found so far.
+	Next string `json:"next,omitempty"`
+	// Summary is what the conversation gets of a finished job. Text is the full report.
+	Summary string `json:"summary,omitempty"`
+}
+
+func (r BrowserResult) Encode() string {
+	data, _ := json.Marshal(r)
+	return string(data)
+}
+
+func ParseBrowserResult(text string) (BrowserResult, bool) {
+	var r BrowserResult
+	if json.Unmarshal([]byte(text), &r, json.RejectUnknownMembers(true)) != nil || r.Text == "" && r.Outcome != "hand_over" || len(r.Text) > 8192 || len(r.Choices) > 6 || r.Outcome != "ask" && r.Choices != nil || (r.Outcome == "hand_over") != (r.Next != "") || len(r.Next) > 1024 || len(r.Summary) > 2048 {
+		return r, false
+	}
+	switch r.Outcome {
+	case "done", "ask", "hand_over", "failed":
+		return r, true
+	}
+	return r, false
+}
+
+// BrowserTask is what research or background work wants from a website.
+type BrowserTask struct {
+	Title string `json:"title"`
+	Goal  string `json:"goal"`
+}
+
+func (t BrowserTask) Valid() bool {
+	return validLine(t.Title, 96) && validLine(t.Goal, 1024)
+}
+
+func validLine(s string, limit int) bool {
+	return strings.TrimSpace(s) != "" && utf8.ValidString(s) && utf8.RuneCountInString(s) <= limit && !strings.ContainsAny(s, "\x00\r\n")
+}

@@ -1,0 +1,70 @@
+{
+  "id": "change-running",
+  "purpose": "A change while a job runs goes to that job.",
+  "mode": "main",
+  "owner": "Make it 8 pm instead.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "now": "2030-03-12T14:00:00+01:00",
+    "timezone": "Europe/Zurich",
+    "browser": {
+      "available": true,
+      "runs": [
+        {
+          "id": "3b0f6a52-6c0e-4c55-9d0b-2f4c1f0a7a11",
+          "title": "Table at Osteria Lago",
+          "state": "running",
+          "step": "Checks Saturday"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "message_browser",
+        "args": {
+          "target": "3b0f6a52-6c0e-4c55-9d0b-2f4c1f0a7a11",
+          "detail": "20:00 instead of 19:00."
+        }
+      }
+    ],
+    "reply": "I’ve passed that on."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "message_browser",
+        "target": "3b0f6a52-6c0e-4c55-9d0b-2f4c1f0a7a11",
+        "detail": {
+          "contains": [
+            [
+              "20:00",
+              "8 pm",
+              "8pm",
+              "8:00"
+            ]
+          ],
+          "exclude": [
+            "not book",
+            "n't book",
+            "not reserve",
+            "n't reserve",
+            "not order",
+            "n't order",
+            "without booking",
+            "without reserving",
+            "no booking",
+            "no reservation",
+            "only check",
+            "just check"
+          ]
+        }
+      }
+    ],
+    "noCalls": [
+      "use_browser"
+    ]
+  }
+}

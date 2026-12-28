@@ -1,0 +1,167 @@
+import { randomUUID } from 'node:crypto'
+import { chromium, type Browser as Connection, type BrowserContext, type CDPSession, type Page } from 'patchright-core'
+import type { Person } from './protocol.ts'
+import { Session, Window } from './window.ts'
+
+export interface ChromeOptions { url: string; token: string; idle: number }
+
+/** Chrome draws parts of itself as pages. They are not windows. */
+const internal = (page: Page) => /^(chrome|devtools|chrome-extension|chrome-untrusted):/.test(page.url())
+
+/** The owner's own windows share their logins. */
+const mine = new Session('')
+
+/** The connection to Chrome and its windows. It connects when someone needs it. */
+export class Chrome {
+  readonly windows = new Map<string, Window>()
+  /** Called after anything the owner sees changed. */
+  changed = () => {}
+  busy = () => false
+  #options: ChromeOptions
+  #connecting: Promise<BrowserContext> | undefined
+  #connection: Connection | undefined
+  #root: CDPSession | undefined
+  #anchor: Page | undefined
+  #expected = false
+  /** Pip's private windows, one set of cookies per run. They never hold a login of the owner. */
+  #runs = new Map<string, { context: BrowserContext; session: Session }>()
+  #opening: Promise<unknown> = Promise.resolve()
+  #used = Date.now()
+
+  constructor(options: ChromeOptions) {
+    this.#options = options
+    setInterval(() => void this.#rest(), 15_000).unref()
+  }
+  get connected() { return !!this.#connection?.isConnected() }
+
+  async #rest() {
+    if (this.busy()) this.#used = Date.now()
+    if (this.connected && Date.now() - this.#used > this.#options.idle) await this.close()
+  }
+  async close() {
+    const connection = this.#connection
+    // Chrome brings the open windows back next time. Those of Pip are done by then.
+    await Promise.all([...this.#runs.values()].map((run) => run.context.close().catch(() => {})))
+    this.#lost()
+    await connection?.close().catch(() => {})
+  }
+  #lost() {
+    this.#connection = this.#root = this.#anchor = this.#connecting = undefined
+    for (const w of this.windows.values()) w.gone()
+    this.windows.clear()
+    this.#runs.clear()
+    this.changed()
+  }
+
+  context() {
+    this.#used = Date.now()
+    if (this.#connecting && this.#connection && !this.connected) this.#lost()
+    return (this.#connecting ??= this.#connect().catch((error) => {
+      this.#connecting = undefined
+      throw error
+    }))
+  }
+  async #connect() {
+    const { url, token } = this.#options
+    const connection = await chromium.connectOverCDP(url, { headers: token ? { Authorization: 'Bearer ' + token } : {}, noDefaults: true, timeout: 45_000 })
+    this.#connection = connection
+    connection.on('disconnected', () => { if (this.#connection === connection) this.#lost() })
+    const context = connection.contexts()[0]
+    if (!context) throw Error('This browser has no window to use.')
+    this.#root = await connection.newBrowserCDPSession()
+    // Chrome quits with its last window. One empty window stays and is never shown.
+    const pages = context.pages().filter((p) => !internal(p))
+    this.#anchor = pages.find((p) => p.url() === 'about:blank') ?? await context.newPage()
+    // Windows from before belong to the owner, so Pip cannot see them.
+    context.on('page', (page) => void this.#arrived(page))
+    await Promise.all(pages.map((page) => page === this.#anchor ? undefined : this.#returned(page)))
+    return context
+  }
+
+  /** A window from before a restart. Chrome also brings back its empty ones. */
+  async #returned(page: Page) {
+    if (page.url() === 'about:blank') return page.close().catch(() => {})
+    await this.#add(page, 'you').catch(() => {})
+  }
+  async #arrived(page: Page, session: Session = mine) {
+    if (this.#expected || internal(page)) return
+    const opener = await page.opener().catch(() => null)
+    if (!opener && page.url() === 'about:blank') await page.waitForURL((url) => url.href !== 'about:blank', { timeout: 3000, waitUntil: 'commit' }).catch(() => {})
+    if (page.isClosed()) return
+    if (!opener && !session.run && page !== this.#anchor) return this.#returned(page)
+    const from = [...this.windows.values()].find((w) => w.page === opener)
+    const added = await this.#add(page, from?.owner ?? (session.run ? 'pip' : 'you'), session).catch(() => undefined)
+    if (from && added) {
+      if (from.owner === 'pip') added.driver = from.driver
+      from.followed(added)
+    }
+  }
+  async #add(page: Page, owner: Person, session: Session = mine) {
+    const window = new Window(randomUUID(), page, owner, session, () => this.changed())
+    this.windows.set(window.id, window)
+    page.once('close', () => {
+      window.gone()
+      if (this.windows.delete(window.id)) this.changed()
+      // The last window of a job that is over takes its cookies with it.
+      if (session.run && this.#runs.get(session.run)?.session !== session && !page.context().pages().length) void page.context().close().catch(() => {})
+    })
+    await window.start()
+    this.changed()
+    return window
+  }
+
+  /** Opens a window of the owner, separate from the others so each can be watched. */
+  open(): Promise<Window> {
+    return this.#one(async (context) => {
+      const [page] = await Promise.all([
+        context.waitForEvent('page', { timeout: 15_000, predicate: (p) => !internal(p) }),
+        this.#root!.send('Target.createTarget', { url: 'about:blank', newWindow: true, width: 1280, height: 900 }),
+      ])
+      const window = await this.#add(page, 'you')
+      await window.shape()
+      return window
+    })
+  }
+  /** Opens a window for one run of Pip. It starts signed out everywhere. */
+  openRun(run: string): Promise<Window> {
+    return this.#one(async () => {
+      if (this.#runs.get(run)?.session.sites.size) await this.end(run)
+      let job = this.#runs.get(run)
+      if (!job) {
+        const context = await this.#connection!.newContext({ viewport: null, acceptDownloads: false, serviceWorkers: 'allow' })
+        const session = new Session(run)
+        this.#runs.set(run, job = { context, session })
+        context.on('page', (page) => void this.#arrived(page, session))
+      }
+      const window = await this.#add(await job.context.newPage(), 'pip', job.session)
+      await window.shape()
+      return window
+    })
+  }
+  /** Forgets a run with its cookies. A window that the owner took over stays theirs until they close it. */
+  async end(run: string) {
+    const job = this.#runs.get(run)
+    if (!job) return
+    // From here on nothing new can open with these cookies.
+    this.#runs.delete(run)
+    const windows = [...this.windows.values()].filter((w) => w.session === job.session), kept = windows.filter((w) => w.driver === 'you')
+    if (!kept.length) return void await job.context.close().catch(() => {})
+    for (const w of kept) w.owner = 'you'
+    await Promise.all(windows.filter((w) => w.driver === 'pip').map((w) => w.page.close().catch(() => {})))
+    this.changed()
+  }
+  #one(create: (context: BrowserContext) => Promise<Window>): Promise<Window> {
+    const next = this.#opening.then(async () => {
+      const context = await this.context()
+      if (this.windows.size >= 12) throw Error('Close a window first. Twelve are open.')
+      this.#expected = true
+      try {
+        return await create(context)
+      } finally {
+        this.#expected = false
+      }
+    })
+    this.#opening = next.catch(() => {})
+    return next
+  }
+}

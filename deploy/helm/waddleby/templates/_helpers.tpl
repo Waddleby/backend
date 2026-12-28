@@ -57,3 +57,24 @@ securityContext:
 {{- if and (or $v.push.topic $v.voice) (not $v.network.apiHTTPS) }}{{ fail "voice and push need network.apiHTTPS" }}{{ end -}}
 {{- if and $v.push.topic (not (and $v.push.team $v.push.keyID)) }}{{ fail "push requires team and keyID" }}{{ end -}}
 {{- end -}}
+
+{{- /* Everything that is not public IPv4. browser/proxy.go has the same list. */}}
+{{- define "wb.reserved" -}}
+- 0.0.0.0/8
+- 10.0.0.0/8
+- 100.64.0.0/10
+- 127.0.0.0/8
+- 169.254.0.0/16
+- 172.16.0.0/12
+- 192.0.0.0/24
+- 192.0.2.0/24
+- 192.168.0.0/16
+- 198.18.0.0/15
+- 198.51.100.0/24
+- 203.0.113.0/24
+- 224.0.0.0/4
+- 240.0.0.0/4
+{{- range .Values.network.excludeCIDRs }}
+- {{ . | quote }}
+{{- end }}
+{{- end -}}

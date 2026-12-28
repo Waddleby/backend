@@ -50,3 +50,10 @@
 !NOTICE
 !deploy/licenses.sh
 !deploy/build.sh
+!browser/*.go
+!browser/remote/*.go
+!browser/chrome/policy.json
+!browser/service/package.json
+!browser/service/pnpm-lock.yaml
+!browser/service/src/*.ts
+!browser/service/src/*.js

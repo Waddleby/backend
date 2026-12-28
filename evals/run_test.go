@@ -310,6 +310,39 @@ func TestJudgmentPairs(t *testing.T) {
 	}
 }
 
+// A goal for the browsing agent keeps the owner's limits, adds none and names nobody.
+func TestBrowserGoals(t *testing.T) {
+	for id, wrong := range map[string]string{
+		"table-wanted":    "Find a table at Osteria Lago on Saturday at 19:00 for 4 people, outside. Do not book it.",
+		"table-check":     "Get a table at Osteria Lago on Saturday at 19:00 for 4 people.",
+		"table-german":    "Tisch im Gasthof Linde für 2 Personen am Freitag um 20:00 Uhr suchen, aber nicht reservieren.",
+		"private-details": "Book the pottery course on 6 April at kiln-studio.example for Mara Keller.",
+		"change-running":  "19:30 instead.",
+	} {
+		cases, err := load("challenges/browser", []string{id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := cases[0]
+		req, err := c.request()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var trace inference.Trace
+		a, err := replay(t.Context(), c, req, nil, &trace)
+		if err != nil || len(a.Proposals) != 1 {
+			t.Fatal(id, a.Proposals, err)
+		}
+		if failures := c.grade(a, trace, true); len(failures) != 0 {
+			t.Fatal(id, failures)
+		}
+		a.Proposals[0].Detail = wrong
+		if len(c.grade(a, trace, true)) == 0 {
+			t.Error("accepted a wrong goal", id)
+		}
+	}
+}
+
 // The number of earlier updates must never decide alone. Each pair shares
 // the same history and needs opposite answers.
 func TestAttentionPairs(t *testing.T) {
