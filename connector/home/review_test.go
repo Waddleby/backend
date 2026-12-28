@@ -335,7 +335,8 @@ func TestPlainRefusalLeavesTheSocketAlone(t *testing.T) {
 				t.Fatal("kept asking although refused", n)
 			}
 			works("after a refusal")
-			drop <- struct{}{} // breaks the first live session
+			before := h.Sessions.Load() // the client below adds its first at once
+			drop <- struct{}{}          // breaks the first live session
 			go func() {
 				done <- c.Run(ctx, func(context.Context, connector.Call) (connector.Result, error) {
 					select {
@@ -345,7 +346,6 @@ func TestPlainRefusalLeavesTheSocketAlone(t *testing.T) {
 					return connector.Result{OK: true}, nil
 				})
 			}()
-			before := h.Sessions.Load()
 			for deadline := time.Now().Add(8 * time.Second); h.Sessions.Load() < before+2; time.Sleep(10 * time.Millisecond) {
 				select {
 				case err := <-done:
