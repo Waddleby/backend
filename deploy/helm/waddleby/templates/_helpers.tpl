@@ -54,6 +54,12 @@ securityContext:
 {{- end -}}
 {{- if not (or $v.network.dnsCIDR (and $v.network.dnsNamespace $v.network.dnsLabels)) }}{{ fail "DNS requires a namespace and pod labels or a resolver CIDR" }}{{ end -}}
 {{- if and $v.network.dnsCIDR (not (hasSuffix "/32" $v.network.dnsCIDR)) }}{{ fail "dnsCIDR must be a single IPv4 /32" }}{{ end -}}
+{{- /* Background work was off unless planBackground allowed it. Never start it without asking. */}}
+{{- $before := "" -}}
+{{- range dig "spec" "template" "spec" "containers" list (lookup "apps/v1" "Deployment" .Release.Namespace (printf "%s-agent" (include "wb.name" .))) }}
+  {{- range .env }}{{ if eq .name "WADDLEBY_PLAN_BACKGROUND" }}{{ $before = .value }}{{ end }}{{ end }}
+{{- end -}}
+{{- if eq (toString (default $before (get $v "planBackground" | toString))) "false" }}{{ fail "background work now always runs on your ChatGPT plan: checks of connected apps, scheduled work, research and memory upkeep. Set planBackground: true to agree. usage.connectorChecks: false and usage.scheduledAI: false still turn off those two parts, and pausing in the app stops the rest" }}{{ end -}}
 {{- $c := $v.connectors -}}
 {{- range $app := list "google" "slack" }}
   {{- $old := index $c (printf "%sRedirectURI" $app) }}

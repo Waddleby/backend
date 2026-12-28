@@ -22,6 +22,8 @@ func TestRemovedSettings(t *testing.T) {
 		{"migrate", "WADDLEBY_MCP_SERVERS", `[{"name":"private"}]`, true},
 		{"worker", "WADDLEBY_BUSY_UPDATES", "adaptive", false},
 		{"migrate", "WADDLEBY_BUSY_UPDATES", "off", true},
+		{"migrate", "WADDLEBY_PLAN_BACKGROUND", "false", true},
+		{"agent", "WADDLEBY_PLAN_BACKGROUND", "false", true},
 		{"migrate", "WADDLEBY_INVESTIGATION_MODE", "off", true},
 		{"migrate", "WADDLEBY_BOOKING_MODE", "shadow", false},
 		{"migrate", "WADDLEBY_MODELS_KITE_COMPLEX_SPEED", "priority", false},

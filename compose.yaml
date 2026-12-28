@@ -83,6 +83,7 @@ services:
     # Removed settings, passed on for one release. If .env still asks for something
     # that no longer exists, the start stops here, before the database changes.
     environment:
+      WADDLEBY_PLAN_BACKGROUND: ${WADDLEBY_PLAN_BACKGROUND:-}
       WADDLEBY_INVESTIGATION_MODE: ${WADDLEBY_INVESTIGATION_MODE:-}
       WADDLEBY_BOOKING_MODE: ${WADDLEBY_BOOKING_MODE:-}
       WADDLEBY_WAKE_PATTERNS: ${WADDLEBY_WAKE_PATTERNS:-}
@@ -231,8 +232,6 @@ services:
     environment:
       WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
       WADDLEBY_RESEARCH_PARALLEL: ${WADDLEBY_RESEARCH_PARALLEL:-3}
-      # Scheduled work, connected events and research use the same ChatGPT plan.
-      WADDLEBY_PLAN_BACKGROUND: ${WADDLEBY_PLAN_BACKGROUND:-true}
       WADDLEBY_MODELS_PIP_MODEL: ${WADDLEBY_MODELS_PIP_MODEL:-}
       WADDLEBY_MODELS_PIP_EFFORT: ${WADDLEBY_MODELS_PIP_EFFORT:-}
       WADDLEBY_MODELS_ROBIN_MODEL: ${WADDLEBY_MODELS_ROBIN_MODEL:-}

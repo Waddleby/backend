@@ -37,6 +37,7 @@ func removedSettings() []removedSetting {
 		}, "Calls are on while WADDLEBY_LIVE_VOICE_API_KEY is set. Set or delete that key."},
 		{"wake-patterns", oneOf("adaptive"), "The server always learns which Home Assistant changes are familiar and keeps those to itself."},
 		{"busy-updates", oneOf("adaptive"), "An update that matters can always interrupt a reply or join the conversation as a quiet note."},
+		{"plan-background", oneOf("true"), "Checks of connected apps, scheduled work, research and memory upkeep now always run on your ChatGPT plan. Set it to true to agree. WADDLEBY_CONNECTOR_CHECKS=false and WADDLEBY_SCHEDULED_AI=false still turn off those two parts, and pausing in the app stops the rest."},
 		{"investigation-mode", oneOf("sources"), "Follow-up checks always search synced records and never your messages. Set WADDLEBY_CONNECTOR_CHECKS=false to turn off automatic checks."},
 		{"booking-mode", oneOf("shadow"), "Bookings are only compared for the report in Activity. Set WADDLEBY_CONNECTOR_CHECKS=false to turn off automatic checks."},
 		{"quiet-hours", oneOf(quietHours), "Quiet hours are 22:00 to 07:00 until you choose your own in the app under Settings, Your Day."},
@@ -74,7 +75,7 @@ func rejectRemoved(c *cobra.Command) error {
 			continue
 		}
 		if !r.same(value) {
-			return startupError{hint: variable(r.key) + " is no longer supported. " + r.hint + " Delete the old setting to continue."}
+			return startupError{hint: variable(r.key) + " is no longer supported. " + r.hint + " Change or delete the old setting to continue."}
 		}
 		slog.Warn("setting is no longer used, you can delete it", "setting", variable(r.key))
 	}

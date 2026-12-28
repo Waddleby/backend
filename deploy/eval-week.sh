@@ -50,8 +50,6 @@ if [ "$mode" = live ]; then
     : "${WADDLEBY_PLAN_DIR:?Set the authorized local plan directory}"
     cat >> "$tmp/week.yaml" <<'YAML'
   agent:
-    environment:
-      WADDLEBY_PLAN_BACKGROUND: "true"
     volumes: !override
       - "${WADDLEBY_PLAN_DIR}:/var/lib/waddleby/plan"
       - "${WEEK_ROOT}/skills:/opt/waddleby/skills:ro"

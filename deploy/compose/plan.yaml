@@ -1,9 +1,12 @@
 # Keep the registration in a private host directory instead of a named volume.
 # Mount only the dedicated owner registration directory.
 services:
-  agent:
+  # Background work was off here unless you allowed it. It is always on now, so
+  # this release asks once. Set WADDLEBY_PLAN_BACKGROUND=true in .env to agree.
+  migrate:
     environment:
       WADDLEBY_PLAN_BACKGROUND: ${WADDLEBY_PLAN_BACKGROUND:-false}
+  agent:
     volumes:
       - type: bind
         source: ${WADDLEBY_PLAN_DIR:?Set a private ChatGPT registration directory}
