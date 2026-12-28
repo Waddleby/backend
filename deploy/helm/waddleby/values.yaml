@@ -19,6 +19,9 @@ maintenance: false
 timezone: Europe/Zurich
 planBackground: false
 triage: local
+# Leave empty for OpenAI Decisions. Otherwise an OpenAI-compatible chat
+# completions URL, or a base URL that ends in /v1, and the model there.
+triageProvider: {endpoint: "", model: ""}
 # Scheduled work and notifications use the server's local day.
 usage:
   scheduledAI: true
@@ -98,6 +101,9 @@ network:
   # A Home Assistant server on a private address, as an IPv4 /32. Leave empty if
   # it is reachable over public HTTPS.
   homeAssistant: {cidr: "", port: 8123}
+  # A triageProvider on a private address, as an IPv4 /32. Triage then reaches
+  # only this address. Leave empty for a provider over public HTTPS.
+  triage: {cidr: "", port: 443}
   # Enable for voice or push.
   apiHTTPS: false
   # Add any publicly numbered cluster, service, node or internal ranges here.

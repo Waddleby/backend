@@ -134,6 +134,19 @@ func checkTriage(t *testing.T, ctx context.Context, s *Store, worker, scorer *bu
 		t.Fatal(err)
 	}
 	state("fallback", "queued/fallback")
+	// A provider that reports no usage is charged the estimate.
+	s.triage.Decide = func(context.Context, triage.Batch) (triage.Result, error) {
+		return triage.Result{Answers: map[string]triage.Answer{"event_0": {Choice: "ignore"}}}, nil
+	}
+	publish(connector.Event{ID: "unreported", Text: "noise"})
+	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {
+		t.Fatal(err)
+	}
+	state("unreported", "silent/filter")
+	var charged int
+	if err := s.db.QueryRow(ctx, "SELECT triage_tokens FROM connector_events WHERE remote_id='unreported'").Scan(&charged); err != nil || charged <= 0 {
+		t.Fatal("free request on a metered provider", charged, err)
+	}
 	s.triage.Mode = "local"
 	publish(connector.Event{ID: "local", Text: "local"})
 	if err := s.screen(ctx, time.Now().Add(cfg.Window)); err != nil {

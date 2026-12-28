@@ -16,6 +16,10 @@ import (
 )
 
 const BatchLimit = 24
+
+// Timeout covers one batch with all retries. A model on a small server needs
+// longer than a hosted one, and critical events never wait for it.
+const Timeout = 20 * time.Second
 const DefaultDecisionModel = "gpt-6-luna"
 
 // DefaultConfidence is how likely an event must be to need no attention before
@@ -41,7 +45,7 @@ type Batch struct {
 // limit and record what a different one would have done. Confidence is the
 // probability of the chosen side, quiet or not. The provider's own confidence
 // is about a single choice, so an event split between ignore and digest looks
-// unsure although both keep it quiet. A local model reports none. An empty
+// unsure although both keep it quiet. A chat model reports none. An empty
 // choice means there was no usable answer.
 type Answer struct {
 	Choice     string   `json:"choice"`
@@ -51,6 +55,7 @@ type Answer struct {
 // Sure reports whether the answer may suppress an event.
 func (a Answer) Sure(limit float64) bool { return a.Confidence == nil || *a.Confidence >= limit }
 
+// Result has zero tokens if the provider did not report its usage.
 type Result struct {
 	Answers map[string]Answer `json:"answers"`
 	Tokens  int               `json:"tokens"`
@@ -69,14 +74,14 @@ func Reserve(b Batch) (int, error) {
 }
 
 // Retain cancellation and timeout for the scorer without exposing endpoint details.
-func decisionError(err error, fallback string) error {
+func decisionError(err error, fallback Problem) error {
 	switch {
 	case errors.Is(err, context.Canceled):
 		return context.Canceled
 	case errors.Is(err, context.DeadlineExceeded):
 		return context.DeadlineExceeded
 	default:
-		return errors.New(fallback)
+		return fallback
 	}
 }
 
@@ -100,7 +105,7 @@ func OpenAI(key, model string) Decide {
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode != http.StatusOK {
-			return Result{}, errors.New("decisions request declined")
+			return Result{}, refused(resp.StatusCode)
 		}
 		data, err := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
 		if err != nil {

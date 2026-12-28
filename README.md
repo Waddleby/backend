@@ -92,7 +92,7 @@ The `waddleby` binary routes commands through Cobra. Each role decodes its own V
 | `turn` and `bus` | Shared turn messages and their NATS transport |
 | `inference`, `agenttools` and `mcpclient` | Prompts, tool validation and permitted MCP reads |
 | `evals` | Synthetic cases, replay, live comparison and grading without an executor |
-| `triage` | [Routine batching and optional Decisions scoring](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
+| `triage` | [Routine batching and optional scoring by OpenAI Decisions or a model you choose](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
 | `console` and `push` | Sign-in, device pairing, serving the [web client](https://github.com/Waddleby/app-web) and Apple notifications |
 | `browser` | [Optional shared browser](deploy/browser.md): the proxy and relay around Chrome, the Node service that operates it and the client of the worker |
 | `gateway` and `connector` | Account permissions, approval checks, provider sessions, tools and events |

@@ -59,7 +59,7 @@ Every release starts with ingress and egress denied. Matching policies grant onl
 | Worker | PostgreSQL, NATS and DNS |
 | Migrator | PostgreSQL and DNS |
 | Agent | NATS, DNS and optional public HTTPS, enabled by default |
-| Hosted triage | NATS, DNS and public HTTPS |
+| Triage | NATS, DNS and public HTTPS, or only one private address with `network.triage.cidr` |
 | PostgreSQL and NATS | No initiated connections |
 
 The DNS rule selects CoreDNS by namespace and pod labels. For node-local caching set `network.dnsCIDR` to the resolver's IPv4 /32. Public HTTPS excludes private, loopback, link-local, shared carrier and other special ranges. Add publicly routed cluster and organization ranges to `network.excludeCIDRs`. Standard policies cannot restrict HTTPS by hostname. For tighter controls, enforce domain restrictions in your CNI or egress gateway. Check how your CNI handles translated addresses and node traffic. Other policies granting access are additive.
@@ -96,6 +96,7 @@ Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints
 | Calls | `voice: true` | `live_voice_api_key` |
 | APNs | `push.topic`, `push.team`, `push.keyID`, `push.sandbox` | `apns_key` |
 | Hosted triage | `triage: shadow` or `filter` | `decisions_api_key`, projected only into triage |
+| Triage with [another provider or your own server](../../connectors.md#another-provider-or-your-own-server) | Also `triageProvider.endpoint` and `model`. For a private address also `network.triage.cidr` and `port` | Optionally `triage_api_key`, projected only into triage instead of `decisions_api_key` |
 
 Newlines in API key environment variables are significant. Use the exact values. Hosted triage and voice may incur provider charges. Bump `secretRevision` on rotation. Changing a Secret does not reset existing PostgreSQL login passwords. Coordinate those changes with the database administrator and regenerate matching NATS configuration when changing broker credentials.
 
@@ -121,7 +122,7 @@ The API and worker use the same settings. Set these in your private values file 
 | --- | --- | --- |
 | `usage.scheduledAI` | true | Scheduled AI work such as follow-ups, recurring tasks and research. Set false to pause it. Plain reminders still arrive. |
 | `usage.connectorChecks` | true | Automatic checks when connected apps report changes. Set false to pause them. |
-| `usage.triageMonthlyTokens` | 50000000 | Token allowance for hosted screening, from 0 to 1000000000. Zero skips hosted scoring. |
+| `usage.triageMonthlyTokens` | 50000000 | Token allowance for screening, also with a `triageProvider`, from 0 to 1000000000. Zero skips scoring. |
 
 Pip has no daily quota for scheduled work or notifications. It decides what is worth an interruption and sees what it already sent that day. Quiet hours still hold routine delivery. Charts up to v0.1.0-beta.5 used `usage.dailyAIRuns` and `usage.dailyUpdates`. Remove both keys before upgrading, because the chart rejects unknown values. If `dailyAIRuns` was 0, set `scheduledAI: false` to keep that work paused.
 

@@ -78,6 +78,8 @@ An SBB profile can tell the owner when to leave for an appointment. Set **Start 
 
 ## Optional Decisions service
 
+Screening is off by default. It can use OpenAI Decisions, described first, or [another provider or your own server](#another-provider-or-your-own-server). Events go to the one you choose and never to a second one.
+
 The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) can score one shared input with one question per routine observation. Enabling the overlay sends event text, source and resource IDs, matched feedback and rules, local time, quiet status and up to 12 AI-visible topic names to OpenAI. These may include private data from multiple connectors. The service has its own API billing and receives no database login, saved memory notes or connector tokens.
 
 After the [upgrade](README.md#upgrading-to-081), supply an OpenAI API key as `WADDLEBY_DECISIONS_API_KEY` in the private Compose environment. Add the overlay after the base file, retaining any other overlays and project settings used for this installation.
@@ -86,11 +88,36 @@ After the [upgrade](README.md#upgrading-to-081), supply an OpenAI API key as `WA
 docker compose -f compose.yaml -f deploy/compose/triage.yaml up -d --build --wait triage worker
 ```
 
-- Set `WADDLEBY_DECISIONS_MODEL` to an available Decisions model ID. It defaults to `gpt-6-luna`. A self-hosted endpoint uses `WADDLEBY_TRIAGE_MODEL` and `WADDLEBY_TRIAGE_TEMPERATURE` (0 by default, from 0 to 2). The generator exposes these options in **Routine → Advanced**. Selecting a scorer can disclose routine event excerpts to that endpoint.
+- Set `WADDLEBY_DECISIONS_MODEL` to an available Decisions model ID. It defaults to `gpt-6-luna`. The generator exposes the screening options in **Routine → Advanced**.
 - The overlay defaults to `shadow`. Inspect suggestions in Activity before changing behavior. Every shadow result continues to the agent.
-- Set `WADDLEBY_TRIAGE_MODE=filter` to act on votes to ignore, remember or digest an event. The combined probability of these three must reach `WADDLEBY_TRIAGE_CONFIDENCE` (0.99 by default) and no explicit rule, preference or pending commitment may match. See [how to choose the limit](findings.md#choose-the-confidence-limit). A self-hosted model reports no confidence, so its votes always count. Time-sensitive recommendations move up within the ordinary queue. Brief and wake suggestions still go to the agent for the final decision.
-- The default `WADDLEBY_TRIAGE_MONTHLY_TOKENS=50000000` is a local-month input allowance for screening. Use zero to stop new requests. The worker reserves a conservative estimate before each request, then records reported usage on the first item of its batch. Lost responses retain the reservation. This allowance is separate from daily connector checks.
+- Set `WADDLEBY_TRIAGE_MODE=filter` to act on votes to ignore, remember or digest an event. The combined probability of these three must reach `WADDLEBY_TRIAGE_CONFIDENCE` (0.99 by default) and no explicit rule, preference or pending commitment may match. See [how to choose the limit](findings.md#choose-the-confidence-limit). A model behind a chat completions endpoint reports no confidence, so its votes always count. Time-sensitive recommendations move up within the ordinary queue. Brief and wake suggestions still go to the agent for the final decision.
+- The default `WADDLEBY_TRIAGE_MONTHLY_TOKENS=50000000` is a local-month allowance for screening. It counts input tokens for Decisions, and input and output tokens for other providers. Use zero to stop new requests. The worker reserves an estimate before each request, then records reported usage on the first item of its batch. Lost responses and responses without usage retain the reservation. This allowance is separate from daily connector checks.
 - Missing service, timeout, invalid answer or insufficient allowance sends the affected items through normal agent checks. An interrupted screening request becomes eligible for fallback after 30 seconds. Remove the overlay and restore local mode to stop sharing routine evidence.
+
+### Another provider or your own server
+
+Any server with OpenAI-compatible chat completions works, such as OpenRouter, Ollama, vLLM or LM Studio. It receives the same data as listed above, so choose one you trust with it.
+
+A hosted provider uses the same overlay, `deploy/compose/triage.yaml`, and the monthly allowance applies.
+
+```sh
+WADDLEBY_TRIAGE_API_KEY=your-provider-key
+WADDLEBY_TRIAGE_ENDPOINT=https://openrouter.ai/api/v1
+WADDLEBY_TRIAGE_MODEL=vendor/model
+```
+
+Your own server uses `deploy/compose/model.yaml` instead, without an allowance. The key is optional.
+
+```sh
+WADDLEBY_TRIAGE_ENDPOINT=http://host.docker.internal:11434/v1
+WADDLEBY_TRIAGE_MODEL=your-model
+```
+
+- The endpoint is a base URL that ends in `/v1`, or the full chat completions URL. Plain HTTP works only for loopback, private and `100.64.0.0/10` addresses. Redirects are not followed.
+- Only the triage service receives `WADDLEBY_TRIAGE_API_KEY`. With this key set, `triage.yaml` ignores the Decisions settings. Without it, `triage.yaml` ignores the endpoint and uses Decisions.
+- The model has to return a vote for each of up to 24 events within 20 seconds. Prefer a small, fast model without long reasoning. Give a local server room for at least 16,000 tokens of context, since some cut longer input without an error. JSON mode and `WADDLEBY_TRIAGE_TEMPERATURE` (0 by default, up to 2) are left out for servers that refuse them.
+- `WADDLEBY_TRIAGE_CONFIDENCE` has no effect, because these models report no comparable score. Models differ a lot, and a small one can drop events that matter. Keep `shadow` until the [Decision Lab](findings.md#choose-the-confidence-limit) shows that its votes hold up on your own events.
+- If screening fails, the triage service logs the reason without the address, key or provider message, and the events go to the agent.
 
 ## Enable approval notifications
 

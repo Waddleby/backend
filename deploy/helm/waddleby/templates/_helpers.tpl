@@ -54,6 +54,10 @@ securityContext:
 {{- if and (or $c.googleRedirectURI $c.slackRedirectURI $c.github $c.linear $c.notion $c.t3code $c.discord) (not $v.network.gatewayHTTPS) }}{{ fail "selected integrations need network.gatewayHTTPS" }}{{ end -}}
 {{- with $c.apple }}{{ if and (or .team .keyID .weatherService) (not (and .team .keyID .weatherService $v.network.gatewayHTTPS)) }}{{ fail "Apple Weather and Maps need team, keyID, weatherService and network.gatewayHTTPS" }}{{ end }}{{ end -}}
 {{- if and $c.homeassistant (not (or $v.network.gatewayHTTPS $v.network.homeAssistant.cidr)) }}{{ fail "Home Assistant needs network.homeAssistant.cidr or network.gatewayHTTPS" }}{{ end -}}
+{{- $p := default dict $v.triageProvider -}}
+{{- $private := (default dict $v.network.triage).cidr -}}
+{{- if or (and $p.endpoint (not $p.model)) (and (or $p.model $private) (not $p.endpoint)) }}{{ fail "set triageProvider.endpoint and model together, and network.triage.cidr only with them" }}{{ end -}}
+{{- if and (hasPrefix "http://" (default "" $p.endpoint)) (not $private) }}{{ fail "a triageProvider without HTTPS needs network.triage.cidr" }}{{ end -}}
 {{- if and (or $v.push.topic $v.voice) (not $v.network.apiHTTPS) }}{{ fail "voice and push need network.apiHTTPS" }}{{ end -}}
 {{- if and $v.push.topic (not (and $v.push.team $v.push.keyID)) }}{{ fail "push requires team and keyID" }}{{ end -}}
 {{- end -}}

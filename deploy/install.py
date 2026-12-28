@@ -68,7 +68,7 @@ def check(config, fresh):
     if "triage" in services:
         env = services["triage"]["environment"]
         if not env.get("WADDLEBY_TRIAGE_ENDPOINT") and not env.get("WADDLEBY_DECISIONS_API_KEY"):
-            raise SystemExit("Set WADDLEBY_DECISIONS_API_KEY or disable hosted screening.")
+            raise SystemExit("Set WADDLEBY_DECISIONS_API_KEY, or WADDLEBY_TRIAGE_API_KEY for another provider, or disable hosted screening.")
     for name in ("WADDLEBY_SCHEDULED_AI", "WADDLEBY_CONNECTOR_CHECKS"):
         value = worker.get(name)
         if value not in ("true", "false"):
