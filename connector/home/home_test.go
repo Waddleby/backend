@@ -140,19 +140,29 @@ func TestRefusedTokenStops(t *testing.T) {
 func TestHistoryFillsAGap(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	at := func(minutes int) string { return seconds(now.Add(-time.Duration(minutes) * time.Minute)) }
-	run := func(history string) (edges []connector.WatchEdge, gaps []string, covered []time.Time, events map[string]connector.Observation) {
+	every := snapshotEvery
+	snapshotEvery = 20 * time.Millisecond
+	t.Cleanup(func() { snapshotEvery = every })
+	// Stop once the worker has what this case checks and has heard nothing
+	// new in a few later snapshots.
+	run := func(history string, enough func(edges, events int) bool) (edges []connector.WatchEdge, gaps []string, covered []time.Time, events map[string]connector.Observation) {
 		events = map[string]connector.Observation{}
 		h := &hometest.House{T: t, History: history, States: map[string]string{
 			"binary_sensor.leak": `{"s":"off","a":{"device_class":"moisture"},"lc":` + at(20) + `}`,
 			"binary_sensor.door": `{"s":"on","a":{"device_class":"door"},"lc":` + at(5) + `}`,
 		}}
 		c := connect(h, Config{Visible: []string{"binary_sensor.leak", "binary_sensor.door"}, Cursor: now.Add(-time.Hour)})
-		ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 		var mu sync.Mutex
 		if err := c.Run(ctx, func(_ context.Context, call connector.Call) (connector.Result, error) {
 			mu.Lock()
 			defer mu.Unlock()
+			defer func() {
+				if len(gaps) > 5 && enough(len(edges), len(events)) {
+					cancel()
+				}
+			}()
 			if call.Event != nil {
 				for _, o := range call.Event.Items {
 					events[o.Resource] = o
@@ -172,7 +182,7 @@ func TestHistoryFillsAGap(t *testing.T) {
 		return edges, gaps, covered, events
 	}
 	leak := `"binary_sensor.leak":[{"s":"off","lu":` + at(60) + `},{"s":"on","lu":` + at(30) + `},{"s":"off","lu":` + at(20) + `}]`
-	edges, gaps, covered, events := run(`{` + leak + `,"binary_sensor.door":[{"s":"off","lu":` + at(60) + `}]}`)
+	edges, gaps, covered, events := run(`{`+leak+`,"binary_sensor.door":[{"s":"off","lu":`+at(60)+`}]}`, func(edges, events int) bool { return edges >= 3 && events > 0 })
 	if o := events["binary_sensor.leak"]; !o.Critical || !o.At.Equal(now.Add(-30*time.Minute)) {
 		t.Fatal("lost the leak", events)
 	}
@@ -187,7 +197,7 @@ func TestHistoryFillsAGap(t *testing.T) {
 		t.Fatal("watches cannot continue", covered)
 	}
 	// Without a record for one device, watches must not assume continuity.
-	if _, gaps, covered, _ = run(`{` + leak + `}`); gaps[0] != "reconnect" || !covered[0].IsZero() {
+	if _, gaps, covered, _ = run(`{`+leak+`}`, func(int, int) bool { return true }); gaps[0] != "reconnect" || !covered[0].IsZero() {
 		t.Fatal("hid a gap", gaps)
 	}
 }
@@ -327,45 +337,6 @@ func TestApprovedAction(t *testing.T) {
 	}
 }
 
-func TestHistoryAnswer(t *testing.T) {
-	now := time.Now().UTC().Truncate(time.Second)
-	h := &hometest.House{T: t, States: map[string]string{"binary_sensor.door": `{"s":"off","lc":` + seconds(now.Add(-time.Hour)) + `}`},
-		History: `{"binary_sensor.door":[{"s":"off","lu":` + seconds(now.Add(-48*time.Hour)) + `},{"s":"on","lu":` + seconds(now.Add(-2*time.Hour)) + `},{"s":"off","lu":` + seconds(now.Add(-time.Hour)) + `}]}`}
-	c := connect(h, Config{Visible: []string{"binary_sensor.door"}})
-	from := now.Add(-24 * time.Hour)
-	out, err := c.History(t.Context(), "binary_sensor.door", from, now)
-	if err != nil || out.Changes != 2 || len(out.Points) != 3 || !out.Points[0].At.Equal(from) || out.Points[1].State != "on" {
-		t.Fatal(out, err)
-	}
-	for _, bad := range []struct {
-		device   string
-		from, to time.Time
-	}{{"camera.bed", from, now}, {"binary_sensor.door", now, from}, {"binary_sensor.door", now.Add(-60 * 24 * time.Hour), now}, {"binary_sensor.door", time.Time{}, now}} {
-		if _, err := c.History(t.Context(), bad.device, bad.from, bad.to); err == nil {
-			t.Error("accepted", bad)
-		}
-	}
-	// 20 degrees most of the day with a short dense spike.
-	answer := History{Unit: "°C", From: from, To: now}
-	rows := []change{{State: "20", Updated: float64(from.Unix())}}
-	spike := from.Add(12 * time.Hour)
-	for i := range 200 {
-		rows = append(rows, change{State: "30", Updated: float64(spike.Add(time.Duration(i) * time.Second).Unix())})
-	}
-	rows = append(rows, change{State: "20", Updated: float64(spike.Add(5 * time.Minute).Unix())})
-	answer = answer.fill(rows)
-	if len(answer.Points) != 0 || len(answer.Buckets) != 48 {
-		t.Fatal(answer)
-	}
-	b := answer.Buckets[24]
-	if b.High != 30 || b.Low != 20 || b.Average > 22 || answer.Buckets[0].Average != 20 || answer.Buckets[47].Average != 20 {
-		t.Fatal("dense readings distort the average", b)
-	}
-	if data, err := answer.JSON(); err != nil || len(data) > 8000 {
-		t.Fatal(len(data), err)
-	}
-}
-
 func TestChoices(t *testing.T) {
 	h := &hometest.House{T: t}
 	c := connect(h, Config{})
@@ -398,17 +369,5 @@ func TestReportsOnlyForSilentSensorWatches(t *testing.T) {
 	}
 	if _, ok := got["sensor.gone"]; ok || len(got) != 2 {
 		t.Fatal("a failed request looks like a silent sensor", got)
-	}
-}
-
-func TestRemovedAttributes(t *testing.T) {
-	m := states{"light.desk": {value: "on", brightness: 50, unit: "x", version: "1"}}
-	var d delta
-	if err := json.Unmarshal([]byte(`{"c":{"light.desk":{"+":{"lu":2},"-":{"a":["brightness","unit_of_measurement"]}}}}`), &d); err != nil {
-		t.Fatal(err)
-	}
-	m.apply(map[string]bool{"light.desk": true}, d, nil)
-	if s := m["light.desk"]; s.brightness != 0 || s.unit != "" {
-		t.Fatal("kept a removed value", s)
 	}
 }

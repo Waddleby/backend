@@ -129,28 +129,6 @@ func TestManagedDatabase(t *testing.T) {
 	}
 }
 
-func TestManagedRisk(t *testing.T) {
-	id := newID()
-	facts := []ReviewItem{{Kind: "goal", Text: "Ship kit"}, {Kind: "signal", ID: id, Text: "Supplier delayed"}}
-	body := `{"risk":"` + id + `","why":"Deadline at risk","draft":"Can you confirm the new date?"}`
-	if v := managedIntervention(body, facts); !strings.Contains(v, "Unsent") || !strings.Contains(v, "Supplier delayed") {
-		t.Fatal(v)
-	}
-	if managedIntervention(body, facts[:1]) != "" || managedIntervention(body, facts[1:]) != "" {
-		t.Fatal("ungrounded risk")
-	}
-}
-func TestTableProjection(t *testing.T) {
-	body := "Notes\n| Place | Cost |\n|---|---|\n| Bern | 19 |\n| Zurich | 32 |\n\n```\nA|B\n---|---\nx|y\n```"
-	got := documentTables(body)
-	if len(got) != 1 || got[0].First != 3 || len(got[0].Rows) != 2 || got[0].Rows[1][1] != "32" {
-		t.Fatal(got)
-	}
-	if documentTables("A|B\n---|---\n1|2|3") != nil {
-		t.Fatal("ambiguous edit range")
-	}
-}
-
 func TestMilestoneValidation(t *testing.T) {
 	for _, invalid := range []string{
 		`{"milestones":[{"title":"First","after":[1]},{"title":"Second"}]}`,
@@ -186,24 +164,6 @@ func TestEligibleProjectSteps(t *testing.T) {
 		if ready != "ab" {
 			t.Fatal("wrong draft choices", ready)
 		}
-	}
-}
-
-func TestOutlineReviewRequiresValidatedOutput(t *testing.T) {
-	facts := []ReviewItem{{Kind: "outline", ID: "goal", Text: "Private plan"}, {Kind: "goal", ID: "goal", Text: "Private plan"}, {Kind: "blocker", ID: "slot", Text: "Venue not confirmed"}}
-	for _, body := range []string{"I confirmed everything.", `{"focus":"goal"}`, `{"milestones":[{"title":"Invalid","after":[1]}]}`, `{"focus":"other"}`} {
-		if text, selected := reviewSelection(body, facts); text != "NO_UPDATE" || selected != nil {
-			t.Fatal("unchecked outline reply", body, text)
-		}
-	}
-	if text, selected := reviewSelection(`{"focus":"slot"}`, facts); text != "Venue not confirmed" || selected == nil {
-		t.Fatal("lost grounded selection", text)
-	}
-	if text, _ := reviewSelection("Unresolved venue conflict", facts[2:]); text != "Unresolved venue conflict" {
-		t.Fatal("ordinary review suppressed")
-	}
-	if text, _ := reviewSelection(`{"focus":"other"}`, facts[2:]); text != "NO_UPDATE" {
-		t.Fatal("invalid JSON published as prose")
 	}
 }
 

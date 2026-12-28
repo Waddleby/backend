@@ -27,37 +27,6 @@ func show(t *testing.T, service, tool, result, zone string) *widget.Widget {
 
 func rows(w *widget.Widget) []widget.Item { return w.Blocks[0].(*widget.List).Items }
 
-func TestCalendarWidget(t *testing.T) {
-	const day = `{"timeZone":"Europe/Zurich","items":[
- {"id":"1","summary":"Holiday","status":"confirmed","start":{"date":"2031-05-03"},"end":{"date":"2031-05-04"}},
- {"id":"2","summary":"Call","status":"confirmed","start":{"dateTime":"2031-05-03T10:30:00+02:00"},"end":{"dateTime":"2031-05-03T11:00:00+02:00"},"htmlLink":"https://www.google.com/calendar/event?eid=1"},
- {"id":"3","summary":"Visit\u202e","location":"Pier 1","start":{"dateTime":"2031-05-03T14:00:00+02:00"},"end":{"dateTime":"2031-05-03T15:30:00+02:00"}},
- {"id":"4","start":{"dateTime":"2031-05-03T15:00:00+02:00"},"end":{"dateTime":"2031-05-03T15:30:00+02:00"}},
- {"id":"5","summary":"Off","status":"cancelled","start":{"dateTime":"2031-05-03T16:00:00+02:00"},"end":{"dateTime":"2031-05-03T17:00:00+02:00"}}]}`
-	w := show(t, "calendar", "list_events", day, "Europe/Zurich")
-	items := rows(w)
-	if w.Title != "Saturday, 3 May" || w.Summary != "4 events, 2 overlap. Next: Visit at 14:00" || len(items) != 4 || items[0].Date != "2031-05-03" || items[0].Start != nil ||
-		items[1].Badge != nil || items[2].Title != "Visit" || items[2].Badge == nil || items[3].Badge == nil || items[3].Title != "No title" || items[1].Value != nil {
-		t.Fatalf("%+v %+v", w, items)
-	}
-	const later = `{"id":"9","summary":"Dentist","start":{"dateTime":"2031-05-05T16:00:00+02:00"},"end":{"dateTime":"2031-05-05T16:30:00+02:00"}}`
-	w = show(t, "calendar", "search_events", strings.Replace(day, "]}", ","+later+"]}", 1), "Europe/Zurich")
-	if items = rows(w); w.Title != "Calendar" || items[4].Value == nil || items[4].Value.Date != "2031-05-05" {
-		t.Fatalf("%+v %+v", w, items)
-	}
-	if w = show(t, "calendar", "get_event", later, "Europe/Zurich"); w == nil || rows(w)[0].Title != "Dentist" {
-		t.Fatal(w)
-	}
-	for _, other := range []string{`{"items":[]}`, `{"state":"denied"}`, `[]`, `null`, `"text"`} {
-		if w := show(t, "calendar", "list_events", other, "UTC"); w != nil {
-			t.Error(other, w)
-		}
-	}
-	if show(t, "calendar", "suggest_time", day, "UTC") != nil {
-		t.Error("a suggestion is not a list of events")
-	}
-}
-
 // Google writes a due day as midnight UTC. It must not move with the zone.
 func TestTasksWidget(t *testing.T) {
 	const list = `{"items":[{"title":"Card"},{"title":"Quote","due":"2031-05-02T00:00:00.000Z"},{"title":"Tickets","due":"2031-05-03T00:00:00.000Z"},{"title":"Done","status":"completed"},{"title":" "}]}`

@@ -119,7 +119,6 @@ go test -race ./...
 go vet ./...
 golangci-lint run ./...
 ./deploy/chat-test.sh
-./deploy/replay-test.sh
 sh deploy/eval.sh week
 ./deploy/smoke.sh
 ```
@@ -128,7 +127,7 @@ To compare streaming costs, run `go test ./api -run '^$' -bench . -benchmem -cou
 
 Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares both binaries from two builds with identical stamps and a shared Go build cache. See [CI and releases](docs/ci.md) for required checks and the release process.
 
-The replay test races two brokers and checks the result after restarting PostgreSQL against [the reference trace](contracts/supplier-week.json). The recovery test restores a dump into a second cluster, switches databases, reapplies grants and checks real logins. Both use disposable projects and remove their own volumes. After an intentional trace change, inspect the CLI diff before regenerating the sample with `.cache/bin/assistant demo > contracts/supplier-week.json`.
+The chat test copies a migrated database for every `Test…Database` scenario and runs four groups at a time. Set `WADDLEBY_TEST_LANES` to change that. A new scenario needs only the name. The same run races two brokers against [the reference trace](contracts/supplier-week.json). The recovery test restores a dump into a second cluster, switches databases, reapplies grants and checks real logins. Both use disposable projects and remove their own volumes. After an intentional trace change, inspect the CLI diff before regenerating the sample with `.cache/bin/assistant demo > contracts/supplier-week.json`.
 
 The optional [contract checks](contracts/README.md) use Node 26 and pnpm 12.29.0. Run `pnpm install --frozen-lockfile` and `pnpm test:contracts`. Node and TypeScript are development tools only.
 

@@ -15,7 +15,7 @@ import (
 )
 
 // The integration runs with generated database credentials and no provider.
-func TestRecordLifecycle(t *testing.T) {
+func TestRecordsDatabase(t *testing.T) {
 	ctx, db := disposableChat(t)
 	var main string
 	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -18,9 +17,6 @@ import (
 // Ask beside a conversation while it is busy, follow up, and check what each
 // ending leaves behind: nothing after closing, one exchange after keeping it.
 func TestSideDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	s := NewStore(db, SchedulePolicy{zone: time.UTC, scheduledAI: true, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)

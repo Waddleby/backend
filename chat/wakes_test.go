@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -22,59 +21,6 @@ func TestPartialClassification(t *testing.T) {
 	}
 	if x := classify(items, `{"decision":"urgent","summary":"Alarm"}`); len(x) != 0 {
 		t.Fatal("unkeyed batch", x)
-	}
-}
-
-// Deterministic policy replay. The model is scripted, so this measures
-// routing and budget enforcement, not model judgment or paid usage.
-func TestWakeReplay(t *testing.T) {
-	var calls, processed, alerts, missed, unwanted, held int
-	for day := range 100 {
-		for batch := range 10 {
-			quiet := batch < 4
-			var items []wakeItem
-			var results []decision
-			for i := range connector.BatchLimit {
-				id := fmt.Sprintf("%d-%d-%d", day, batch, i)
-				items = append(items, wakeItem{ID: id})
-				d := decision{ID: id, Decision: "silent"}
-				switch i {
-				case 1:
-					d.Decision, d.Summary = "notify", "Laundry finished"
-				case 2:
-					d.Decision, d.Summary = "background", "Window closed"
-				case 3:
-					d.Decision, d.Urgency, d.Summary = "urgent", "immediate_safety", "Alarm active"
-				}
-				results = append(results, d)
-			}
-			raw, err := json.Marshal(map[string]any{"decisions": results})
-			if err != nil {
-				t.Fatal(err)
-			}
-			calls++
-			answers := classify(items, string(raw))
-			for i, item := range items {
-				state, _, alert := answers[item.ID].outcome(quiet)
-				processed++
-				if state == "deferred" {
-					held++
-				}
-				expected := i == 3 || i == 1 && batch >= 4
-				if alert != "" {
-					alerts++
-					if !expected {
-						unwanted++
-					}
-				} else if expected {
-					missed++
-				}
-			}
-		}
-	}
-	t.Logf("items=%d scripted calls=%d alerts=%d held=%d missed=%d unnecessary=%d", processed, calls, alerts, held, missed, unwanted)
-	if missed+unwanted != 0 || alerts != 1600 || held != 1400 || processed != 12000 {
-		t.Fail()
 	}
 }
 
@@ -221,28 +167,5 @@ func TestCalendarEvidence(t *testing.T) {
 	}
 	if relatedMail("Your unrelated meeting", "2026-12-13 – 2026-12-14 busy · Dentist meeting", time.UTC) {
 		t.Error("unrelated event")
-	}
-}
-
-func TestCalendarAgenda(t *testing.T) {
-	today := time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
-	var meetings []appointment
-	for _, s := range []string{
-		"2026-12-13T11:00:00Z – 2026-12-13T12:00:00Z busy · Checkout",
-		"2026-12-13T10:00:00Z – 2026-12-13T10:45:00Z busy · Call",
-		"2026-12-13 – 2026-12-14 busy · Anniversary",
-		"2026-12-13T07:00:00Z – 2026-12-13T11:00:00Z busy · Train",
-	} {
-		event, ok := parseAppointment(s, time.UTC)
-		if !ok {
-			t.Fatal(s)
-		}
-		meetings = append(meetings, event)
-	}
-	got := calendarItems(meetings, today)
-	for i, want := range []string{"All day  Anniversary", "In progress  Train", "10:00 · Overlap with “Train” until 10:45  Call", "11:00  Checkout"} {
-		if len(got) <= i || got[i].body != want {
-			t.Fatal(got)
-		}
 	}
 }

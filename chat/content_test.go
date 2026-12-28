@@ -80,7 +80,7 @@ func TestCollectionDatabase(t *testing.T) {
 // Block publication exactly as an active content scan would. A writer in
 // another conversation must still be able to acquire the sync clock.
 func checkAttachmentClock(t *testing.T, s *Store) {
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), hang)
 	defer cancel()
 	var main string
 	if err := s.db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {

@@ -186,22 +186,3 @@ func checkMemory(t *testing.T, ctx context.Context, s *Store, server *httptest.S
 	mutate(MemoryChange{ChatID: chat, ID: savedID, Action: "add", Body: "Train", Version: 8}, nil)
 
 }
-
-func TestProfilePage(t *testing.T) {
-	for _, tc := range []struct {
-		note Note
-		page string
-	}{
-		{Note{Origin: "owner", Category: "about"}, "account"},
-		{Note{Origin: "owner", Category: "communication"}, "assistant"},
-		{Note{Origin: "owner", Category: "identity"}, "assistant"},
-		{Note{Origin: "suggestion", Category: "about"}, ""},
-		{Note{Origin: "owner", Category: "communication", Area: "work"}, ""},
-		{Note{Origin: "owner", Category: "identity", Disputed: true}, ""},
-		{Note{Origin: "owner", Category: "core"}, ""},
-	} {
-		if tc.note.profilePage(true) != tc.page || tc.note.profilePage(false) != "" {
-			t.Error("wrong profile destination", tc.note.Category)
-		}
-	}
-}

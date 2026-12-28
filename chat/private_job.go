@@ -434,7 +434,7 @@ func (s *Store) processPrivate(ctx context.Context, j *Job, run turn.Runner) {
 	}
 	cancel()
 	<-done
-	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	save, stop := saveContext(ctx, 5*time.Second)
 	defer stop()
 	var outcome string
 	if err := s.connectorChange(save, func(tx pgx.Tx) (bool, error) {

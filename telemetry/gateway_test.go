@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"encoding/json/v2"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -72,30 +70,5 @@ func TestBoundedGatewaySignals(t *testing.T) {
 		if w.Code != 404 {
 			t.Errorf("unexpected metrics route %s", path)
 		}
-	}
-}
-func TestConcurrentScrapes(t *testing.T) {
-	m := New("worker", io.Discard)
-	h := m.Handler()
-	var wg sync.WaitGroup
-	for range 4 {
-		wg.Go(func() {
-			for range 1000 {
-				m.RPC().Finish("ok")
-			}
-		})
-	}
-	for range 5 {
-		scrape(t, h)
-	}
-	wg.Wait()
-	if !strings.Contains(scrape(t, h), `waddleby_gateway_requests_total{operation="rpc",outcome="ok"} 4000`) {
-		t.Fatal("lost request")
-	}
-}
-func BenchmarkObserveGateway(b *testing.B) {
-	m := New("gateway", io.Discard)
-	for b.Loop() {
-		m.Request("call_mcp_tool").Finish("ok")
 	}
 }

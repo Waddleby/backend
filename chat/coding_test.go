@@ -2,7 +2,6 @@ package chat
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,18 +17,9 @@ func codingFixture(id, title, state string) agenttools.CodingThread {
 	return agenttools.CodingThread{Account: codingRoute, Environment: "studio", ID: id, Title: title, Project: "north-app", State: state, Model: "claude-opus-5-6"}
 }
 
-func TestCodingLink(t *testing.T) {
-	if link := codingLink(codingFixture("mcp:1", "a", "idle")); link != "https://app.t3.codes/threads/studio/mcp%3A1" || (connector.Origin{Link: link}).Clean().Link != link {
-		t.Error(link)
-	}
-}
-
 // T3 Code decides what is open. Pip repeats it once, keeps it in Main Chat and
 // never answers.
 func TestCodingDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false,initiative='Balanced'"); err != nil {
 		t.Fatal(err)

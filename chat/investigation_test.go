@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"encoding/json/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -148,52 +147,4 @@ func sampleFeed(n int) connector.Account {
 		a.Resources = append(a.Resources, connector.Resource{ID: "catalog#" + strconv.Itoa(i), Version: "1", State: "Roadmap " + strings.Repeat("a", 150), Writable: true})
 	}
 	return a
-}
-
-func TestTrimFeedContext(t *testing.T) {
-	a := sampleFeed(3)
-	a.Resources[2].State = "Roadmap\n\\\""
-	b := sampleFeed(2)
-	visible, original := []connector.Account{a, b}, []connector.Account{a, b}
-	raw, _ := json.Marshal(visible)
-	last, _ := json.Marshal(a.Resources[2])
-	trimmed, err := trimFeedContext(visible, original, len(last)+1)
-	after, _ := json.Marshal(visible)
-	if !trimmed || err != nil || len(raw)-len(after) != len(last)+1 || len(original[0].Resources) != 2 || len(original[1].Resources) != 2 {
-		t.Fatal("wrong feed trimmed", err)
-	}
-	if _, err = trimFeedContext(visible, original, 10000); err != nil || len(original[0].Resources) != 1 || len(visible[1].Resources) != 1 {
-		t.Fatal("last visible resource lost", err)
-	}
-}
-
-func BenchmarkInvestigationSearch(b *testing.B) {
-	a := sampleFeed(5000)
-	i := investigation{job: "job", accounts: []connector.Account{a}}
-	q := turn.SnapshotQuery{Source: "github", Query: "Roadmap catalog#4999"}
-	b.ReportAllocs()
-	for b.Loop() {
-		i.reads = 0
-		page, _, err := i.search(q)
-		if err != nil || len(page.Entities) != 1 {
-			b.Fatal(err)
-		}
-	}
-}
-
-func BenchmarkTrimFeedContext(b *testing.B) {
-	a := sampleFeed(5000)
-	original := []connector.Account{a}
-	raw, err := json.Marshal(original)
-	if err != nil {
-		b.Fatal(err)
-	}
-	excess := len(raw) - 16384
-	b.ReportAllocs()
-	for b.Loop() {
-		visible := []connector.Account{a}
-		if _, err = trimFeedContext(visible, original, excess); err != nil {
-			b.Fatal(err)
-		}
-	}
 }

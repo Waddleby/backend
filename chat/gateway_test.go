@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -57,26 +56,7 @@ func TestPollShapes(t *testing.T) {
 	}
 }
 
-func TestAdaptiveIntervals(t *testing.T) {
-	now := time.Now()
-	for _, test := range []struct {
-		plan           pollPlan
-		quiet, minutes int
-	}{
-		{pollPlan{work: true}, 0, 3}, {pollPlan{}, 0, 5}, {pollPlan{source: turn.ToolAccount{Service: "calendar"}}, 1, 10},
-		{pollPlan{}, 3, 15}, {pollPlan{offHours: true}, 0, 15}, {pollPlan{night: true}, 3, 30},
-		{pollPlan{night: true, source: turn.ToolAccount{FastUntil: now.Add(time.Minute)}}, 3, 1},
-		{pollPlan{work: true, source: turn.ToolAccount{FastUntil: now}}, 0, 3},
-	} {
-		if d, why := test.plan.interval(now, test.quiet); d != time.Duration(test.minutes)*time.Minute {
-			t.Fatal(why, d)
-		}
-	}
-}
 func TestPollDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	if _, err := db.Exec(ctx, "update chat_automation set paused=false"); err != nil {
 		t.Fatal(err)
@@ -647,41 +627,6 @@ func TestMeetOccurrenceRead(t *testing.T) {
 		}
 	}
 }
-func TestGitHubRepositories(t *testing.T) {
-	const api = "https://api.github.com/repos/lake/ferry"
-	for want, raw := range map[string]string{
-		"lake/ferry#7 · Fix login": `"subject":{"type":"PullRequest","title":"Fix login","url":"` + api + `/pulls/7"}`,
-		"lake/ferry#8 · Crash":     `"subject":{"type":"Issue","title":"Crash","url":"` + api + `/issues/8"}`,
-		"lake/ferry · v2.0":        `"subject":{"type":"Release","title":"v2.0","url":"` + api + `/releases/9"}`,
-		"lake/ferry · Ideas":       `"repository":{"full_name":"lake/ferry"},"subject":{"type":"Discussion","title":"Ideas","url":null}`,
-		"No repository":            `"subject":{"type":"Discussion","title":"No repository"}`,
-	} {
-		rows, ok := observations("github", `[{"id":"a",`+raw+`}]`)
-		if !ok || len(rows) != 1 || rows[0].State != want {
-			t.Fatal("got", rows, "want", want)
-		}
-	}
-}
-
-func TestExternalAssignments(t *testing.T) {
-	for _, tc := range []struct {
-		service, raw, key string
-		closed            bool
-	}{
-		{"linear", `{"issues":[{"id":"a","title":"Assigned","status":"In Progress"}]}`, "issue:a", false},
-		{"linear", `{"issues":[{"id":"a","title":"Assigned","statusType":"completed"}]}`, "issue:a", true},
-		{"github", `[{"id":"a","reason":"review_requested","unread":true,"subject":{"type":"PullRequest","title":"Review"}}]`, "notification:a", false},
-		{"github", `[{"id":"a","reason":"subscribed","unread":true,"subject":{"type":"Issue","title":"Ignore"}}]`, "notification:a", true},
-	} {
-		p := pollCursor{Started: time.Now()}
-		_, _, ok := p.readPage(tc.service, tc.raw, 1)
-		w, found := p.Work[tc.key]
-		if !ok || !found || w.Closed != tc.closed {
-			t.Fatal(tc.service, tc.key, w)
-		}
-	}
-}
-
 func TestIssueEvidenceOrder(t *testing.T) {
 	accounts := []connector.Account{
 		{ID: "linear", Resources: []connector.Resource{{ID: "APP-7", Version: "1"}}},

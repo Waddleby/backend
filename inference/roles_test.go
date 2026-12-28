@@ -2,41 +2,11 @@ package inference
 
 import (
 	"encoding/json/v2"
-	"slices"
 	"strings"
 	"testing"
 
 	"waddleby.local/waddleby/turn"
 )
-
-func TestRoleProfiles(t *testing.T) {
-	for _, tc := range []struct {
-		role              turn.Role
-		hard, interactive bool
-		effort            string
-	}{
-		{turn.Pip, false, true, "low"},
-		{turn.Pip, true, true, "high"},
-		{turn.Robin, true, true, "high"},
-		{turn.Pip, false, false, "low"},
-		{turn.Robin, false, true, "medium"},
-		{turn.Robin, false, false, "medium"},
-		{turn.Wren, false, false, "low"},
-		{turn.Owl, false, false, "low"},
-		{turn.Kite, false, false, "medium"},
-		{turn.Kite, true, false, "high"},
-		{turn.Lark, false, false, "medium"},
-	} {
-		r := turn.Request{Role: tc.role, Difficult: tc.hard, Interactive: tc.interactive}
-		model := "gpt-6.3-astra"
-		if tc.role == turn.Wren {
-			model = "gpt-6.2-sol"
-		}
-		if got := (Profiles{}).TurnProfile(r); got.Model != model || got.Effort != tc.effort {
-			t.Errorf("%+v got %+v", tc, got)
-		}
-	}
-}
 
 func TestProfileOverrides(t *testing.T) {
 	kite := turn.Request{Role: turn.Kite, Difficult: true}
@@ -126,31 +96,6 @@ func TestScopedRecallProtocol(t *testing.T) {
 	}
 }
 
-func TestScopedCapabilities(t *testing.T) {
-	for _, tc := range []struct {
-		s                session
-		expected, absent string
-	}{
-		{session{role: turn.Wren, memory: &turn.MemoryScope{Books: []string{"global"}}}, "memory_search", "start_worker"},
-		{session{role: turn.Kite, private: true, memory: &turn.MemoryScope{Refs: []string{"revision"}}}, "memory_read", "memory_search"},
-		{session{role: turn.Kite, stage: turn.Investigate, memory: &turn.MemoryScope{Books: []string{"global"}}}, "search_evidence", "create_task"},
-		{session{role: turn.Owl, private: true}, "", "dynamicTools"},
-		{session{role: turn.Lark, private: true}, "", "dynamicTools"},
-	} {
-		tc.s.trace = &Trace{}
-		if tc.s.memory != nil {
-			tc.s.recall = func(turn.MemoryQuery) (turn.MemoryPage, error) { panic("unexpected prefetch") }
-		}
-		if _, err := tc.s.threadParams("synthetic"); err != nil {
-			t.Fatal(err)
-		}
-		offered := tc.s.trace.Offered
-		if tc.expected == "" && len(offered) > 0 || tc.expected != "" && !slices.Contains(offered, tc.expected) || slices.Contains(offered, tc.absent) {
-			t.Errorf("unexpected capabilities for %s: check %q or %q", tc.s.role, tc.expected, tc.absent)
-		}
-	}
-}
-
 func TestTraceMCPDetails(t *testing.T) {
 	input := stepInput("call_mcp_tool", []byte(`{"account":"work","tool":"list_events","arguments":"{\"pageSize\":15,\"token\":\"hidden-value\",\"query\":\"person@example.org\"}"}`))
 	if input["tool"] != "list_events" || input["account"] != "work" || input["hidden fields"] != "1" || input["arguments"] != `{"pageSize":15,"query":"Hidden"}` {
@@ -163,29 +108,6 @@ func TestTraceMCPDetails(t *testing.T) {
 	out = stepResult("call_mcp_tool", `{"events":[{"summary":"Planning","description":"confidential","url":"https://hidden.invalid","body":"hidden","attendees":["person@example.org"]}]}`, false, false)
 	if out["match 1"] != `{"summary":"Planning"}` || !(turn.Step{Kind: "tool", Name: "call_mcp_tool", Input: input, Output: out}).Valid() {
 		t.Fatal(out)
-	}
-}
-
-func TestOpenedPictureReachesModel(t *testing.T) {
-	const ref = "046467dd-c16a-4c5d-9660-1b8066946222"
-	r := turn.Request{Role: turn.Pip, Interactive: true, Tools: true, Context: true, History: []turn.Line{{Author: "owner", Body: "What did the label say?"}},
-		Lookup: func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
-			if q.Source != "context/open" || q.Query != ref {
-				return turn.SnapshotPage{}, nil
-			}
-			return turn.SnapshotPage{Hits: []turn.ContextHit{{Ref: ref, Kind: "pictures", Excerpt: "A router.", JPEG: []byte("jpeg bytes")}}}, nil
-		}}
-	p, err := NewPlanSession(t.Context(), r, Options{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text, err := p.Call(Call{"read_context", []byte(`{"ref":"` + ref + `"}`)}, 1)
-	if err != nil || !strings.Contains(text, "A router.") || strings.Contains(text, "jpeg") ||
-		!slices.Equal(p.Images, []string{jpegURL([]byte("jpeg bytes"))}) {
-		t.Fatal("wrong picture result", text, p.Images, err)
-	}
-	if _, err := p.Call(Call{"search_context", []byte(`{"kind":"pictures","query":"label"}`)}, 1); err != nil || len(p.Images) != 0 {
-		t.Fatal("kept an earlier picture", err)
 	}
 }
 

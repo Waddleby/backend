@@ -17,18 +17,12 @@ func TestLongRequest(t *testing.T) {
 	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
 		t.Skip("run deploy/chat-test.sh")
 	}
-	every, within := aliveEvery, aliveWithin
-	aliveEvery, aliveWithin = 500*time.Millisecond, 4*time.Second
+	// Requests in later tests keep these. Restoring them would mean waiting
+	// for the publish timeout of the agent that is cut off below.
+	aliveEvery, aliveWithin = 200*time.Millisecond, 2*time.Second
 	ctx, stop := context.WithTimeout(t.Context(), 40*time.Second)
 	limit, _ := ctx.Deadline()
-	served := make(chan error, 1)
-	defer func() {
-		stop()
-		if err := <-served; err != nil {
-			t.Log("agent ended:", err) // Expected, its connection was cut.
-		}
-		aliveEvery, aliveWithin = every, within
-	}()
+	defer stop()
 	open := func(role string) *Bus {
 		pw, err := os.ReadFile("/run/secrets/bus_" + role)
 		if err != nil {
@@ -50,7 +44,7 @@ func TestLongRequest(t *testing.T) {
 	ready := make(chan struct{})
 	started, abandoned := make(chan string, 4), make(chan struct{}, 4)
 	go func() {
-		served <- agent.Serve(ctx, 4, func(run context.Context, r turn.Request, _ <-chan turn.Update, _ func(string) error) (turn.Answer, error) {
+		_ = agent.Serve(ctx, 4, func(run context.Context, r turn.Request, _ <-chan turn.Update, _ func(string) error) (turn.Answer, error) {
 			// Only the test's own limit may remain.
 			if at, ok := run.Deadline(); ok && !at.Equal(limit) {
 				t.Error("long request got a time limit")
@@ -59,7 +53,7 @@ func TestLongRequest(t *testing.T) {
 			started <- name
 			if name == "think" {
 				select {
-				case <-time.After(7 * time.Second):
+				case <-time.After(3 * time.Second): // Longer than a dead peer may stay silent.
 					return turn.Answer{Final: "Done thinking."}, nil
 				case <-run.Done():
 					return turn.Answer{}, run.Err()
@@ -166,10 +160,8 @@ func TestBrowserBus(t *testing.T) {
 	if r, ok := turn.ParseBrowserResult(a.Final); !ok || r.Text != "Seen." {
 		t.Fatal(a.Final)
 	}
-	// Research waits for a page while both sides see that the other is there.
 	research := turn.Request{Research: true, Long: true, Browser: true, Role: turn.Kite, History: []turn.Line{{Author: "owner", Body: "Public research brief: June"}},
 		Ask: func(q turn.BrowserTask) (string, error) {
-			time.Sleep(3 * time.Second)
 			return "CHF 240 for " + q.Goal, nil
 		}}
 	if a, err = worker.Turn(ctx, research, nil, nil); err != nil || a.Final != "CHF 240 for Prices in June" {

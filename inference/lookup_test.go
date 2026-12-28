@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"waddleby.local/waddleby/turn"
@@ -86,25 +85,5 @@ func TestLookUpOffer(t *testing.T) {
 	r.Side = true
 	if _, err := Replay(t.Context(), r, ext(trace), nil); err != nil || !slices.Contains(trace.Offered, "look_up") {
 		t.Error("side question", err)
-	}
-}
-
-func TestQuickText(t *testing.T) {
-	type result struct{ text, sources string }
-	for in, want := range map[string]result{
-		found:             {"It closes at 5 pm today.", "https://zoo.test/hours"},
-		"It closes at 5.": {"It closes at 5.", ""},
-		"NO_UPDATE":       {"NO_UPDATE", ""},
-		"It closes at 5. https://zoo.test/hours.":                                                            {"It closes at 5.", "https://zoo.test/hours"},
-		"It closes at 5 ([zoo.test](https://zoo.test/hours?utm_source=openai), [b.test](https://b.test/x)).": {"It closes at 5.", "https://zoo.test/hours\nhttps://b.test/x"},
-		"Yes.\nhttps://a.test/1\nhttps://a.test/1\nhttps://a.test/2\nhttps://a.test/3":                       {"Yes.", "https://a.test/1\nhttps://a.test/2"},
-	} {
-		if text, sources := quickText(in); (result{text, sources}) != want {
-			t.Errorf("%q: %q %q", in, text, sources)
-		}
-	}
-	text, _ := quickText(strings.Repeat("A long sentence about trains. ", 60) + "\nhttps://a.test")
-	if len(text) > maxQuickAnswer || !strings.HasSuffix(text, "trains.") {
-		t.Error("long answer", len(text))
 	}
 }

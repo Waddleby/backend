@@ -15,7 +15,11 @@ import (
 func TestKeepAlive(t *testing.T) {
 	for _, dead := range []bool{false, true} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			c, err := websocket.Accept(w, r, nil)
+			pings := make(chan struct{}, 100)
+			c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OnPingReceived: func(context.Context, []byte) bool {
+				pings <- struct{}{}
+				return true
+			}})
 			if err != nil {
 				return
 			}
@@ -26,19 +30,23 @@ func TestKeepAlive(t *testing.T) {
 				return
 			}
 			read := c.CloseRead(r.Context())
-			select {
-			case <-time.After(300 * time.Millisecond):
-				_ = c.Write(read, websocket.MessageText, []byte("late"))
-			case <-read.Done():
+			// Outlive several checks before answering.
+			for range 5 {
+				select {
+				case <-pings:
+				case <-read.Done():
+					return
+				}
 			}
+			_ = c.Write(read, websocket.MessageText, []byte("late"))
 		}))
 		c, _, err := websocket.Dial(t.Context(), server.URL, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		watch, stop := context.WithCancel(t.Context())
-		go keepAlive(watch, c, 20*time.Millisecond, 100*time.Millisecond)
-		bound, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		go keepAlive(watch, c, 20*time.Millisecond, time.Second)
+		bound, cancel := context.WithTimeout(t.Context(), time.Minute)
 		_, data, err := c.Read(bound)
 		if dead && (err == nil || bound.Err() != nil) || !dead && (err != nil || string(data) != "late") {
 			t.Error("dead peer:", dead, string(data), err)

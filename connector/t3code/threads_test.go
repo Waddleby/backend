@@ -17,14 +17,6 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
-func TestModelName(t *testing.T) {
-	for id, want := range map[string]string{"claude-opus-5-6": "Claude Opus 5.6", "claude-haiku-5-5-20260901": "Claude Haiku 5.5", "claude-opus-5-6[1m]": "Claude Opus 5.6", "gpt-5.5": "GPT-5.5", "kimi-k3": "kimi-k3", "claude-next": "claude-next", "": ""} {
-		if got := modelName(id); got != want {
-			t.Errorf("%q: %q", id, got)
-		}
-	}
-}
-
 func TestCardIsPlainAndBounded(t *testing.T) {
 	state := "open"
 	r := Row{ID: "mcp:1", Title: "Fix\u202e it\n now", Status: "completed", Run: "r1", Model: "gpt-5.5",

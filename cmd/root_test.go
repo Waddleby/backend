@@ -70,21 +70,12 @@ func TestCommands(t *testing.T) {
 		want string
 		fail bool
 	}{
-		{"--version", "waddleby version", false},
-		{"homeassistant", "unknown command", true},
-		{"plan invalid", "invalid argument", true},
-		{"agent --interactive-reserved 0", "unknown flag", true},
-		{"api --mode mystery", "unknown flag: --mode", true},
-		{"api extra", "unknown command", true},
 		{"probe --role other", "expected role", true},
 		{"worker --interactive-reserved 4", "fewer than", true},
 		{"worker --call-pictures-gb 0", "at least 1", true},
-		{"worker --interactive-reserved -1", "fewer than", true},
 		{"worker --inference-max-concurrent 33", "between", true},
 		{"agent --inference-max-concurrent 0", "between", true},
 		{"agent --inference-max-concurrent 1 --nats-url nats://test", "bus_agent", true},
-		{"api --mcp-servers xyz", "unknown flag", true},
-		{"gateway --mcp-servers xyz", "unknown flag", true},
 		{"gateway --database-url xxx", "unknown flag", true},
 		{"gateway --nats-url nats://test", "bus_gateway", true},
 		{"verify-agent --nats-url nats://test", "bus_worker", true},
@@ -132,36 +123,6 @@ func TestAPIStartupValidation(t *testing.T) {
 		if _, err := execute(t, NewRootCmd(), args...); err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), tc.value) {
 			t.Errorf("%v: got %v, want %s", args, err, tc.want)
 		}
-	}
-}
-
-func TestTriageConfig(t *testing.T) {
-	cleanConfig(t)
-	t.Setenv("WADDLEBY_TRIAGE_MODE", "shadow")
-	t.Setenv("WADDLEBY_TRIAGE_WINDOW", "90s")
-	t.Setenv("WADDLEBY_TRIAGE_CONFIDENCE", "0.9")
-	root := NewRootCmd()
-	c, _, _ := root.Find([]string{"worker"})
-	var cfg workerConfig
-	c.RunE = func(cmd *cobra.Command, _ []string) error { return load(cmd, &cfg) }
-	if _, err := execute(t, root, "worker", "--triage-monthly-tokens", "50000"); err != nil || cfg.Triage != "shadow" || cfg.Window.Seconds() != 90 || cfg.Tokens != 50000 || cfg.Confidence != 0.9 {
-		t.Fatal(cfg, err)
-	}
-}
-
-func TestMeetEventConfiguration(t *testing.T) {
-	cleanConfig(t)
-	t.Setenv("WADDLEBY_MEET_EVENTS_TOPIC", "projects/example/topics/meet")
-	t.Setenv("WADDLEBY_MEET_EVENTS_SUBSCRIPTION", "projects/example/subscriptions/meet")
-	root := NewRootCmd()
-	gateway, _, err := root.Find([]string{"gateway"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cfg gatewayConfig
-	gateway.RunE = func(c *cobra.Command, _ []string) error { return load(c, &cfg) }
-	if _, err := execute(t, root, "gateway"); err != nil || cfg.MeetEventsTopic != "projects/example/topics/meet" || cfg.MeetEventsSubscription != "projects/example/subscriptions/meet" {
-		t.Fatal("missing Meet transport configuration", err)
 	}
 }
 

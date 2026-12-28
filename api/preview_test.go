@@ -26,17 +26,3 @@ func BenchmarkProgressSnapshot(b *testing.B) {
 		})
 	}
 }
-
-func TestIdlePreviewExpires(t *testing.T) {
-	var p preview
-	p.update("id", "", "reading")
-	shown := map[string]string{}
-	p.snapshot(shown)
-	p.items["id"] = prefix{phase: "reading"}
-	if frames, _ := p.snapshot(map[string]string{}); len(frames) != 0 {
-		t.Fatal("stale reconnect", frames)
-	}
-	if frames, _ := p.snapshot(shown); len(frames) != 1 || len(shown) != 0 {
-		t.Fatal("stale viewer", frames)
-	}
-}

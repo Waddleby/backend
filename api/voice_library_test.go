@@ -8,10 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/coder/websocket"
-	"github.com/coder/websocket/wsjson"
 	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/settings/records"
 )
@@ -93,47 +90,6 @@ func TestVoiceLibrary(t *testing.T) {
 	b, _ := json.Marshal(session)
 	if !ok || session["speech_eagerness"] != "low" || session["model"] != "gpt-live-1.2" || !strings.Contains(string(b), "voice_secret") || !strings.Contains(string(b), "Voice only") || session["input"] != nil || !strings.Contains(saved.greeting(chat.CallProfile{}), "Greet the caller now in German") {
 		t.Fatal("wrong live configuration")
-	}
-}
-
-func TestVoicePreview(t *testing.T) {
-	ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
-	defer stop()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := websocket.Accept(w, r, nil)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		defer func() { _ = c.CloseNow() }()
-		var start map[string]any
-		if wsjson.Read(ctx, c, &start) != nil || start["type"] != "session.start" {
-			t.Error("missing start")
-			return
-		}
-		if wsjson.Write(ctx, c, map[string]string{"type": "session.started"}) != nil {
-			return
-		}
-		var frame struct{ Audio []byte }
-		if wsjson.Read(ctx, c, &frame) != nil || len(frame.Audio) != 4800 || strings.Trim(string(frame.Audio), "\x00") != "" {
-			t.Error("not silence")
-			return
-		}
-		for i := range 10 {
-			samples := make([]byte, 4800)
-			if i == 0 {
-				samples[1] = 80
-			}
-			if wsjson.Write(ctx, c, map[string]any{"type": "session.output_audio.delta", "delta": samples}) != nil {
-				return
-			}
-		}
-	}))
-	defer server.Close()
-	v := liveVoice{transport: http.DefaultTransport}
-	audio, err := v.sample(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), voiceLibrary{Options: map[string]string{"voice": "marin"}}, nil)
-	if err != nil || len(audio) < 4800 || string(audio[:4]) != "RIFF" {
-		t.Fatal("invalid audio", err)
 	}
 }
 

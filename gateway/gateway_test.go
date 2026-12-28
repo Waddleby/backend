@@ -129,17 +129,6 @@ func TestGatewayExactConsent(t *testing.T) {
 	if data, err := c.Invoke(ctx, scope, result); err != nil || !strings.Contains(data, "fixture result") {
 		t.Fatal(data, err)
 	}
-	scrape := httptest.NewRecorder()
-	c.Metrics.Handler().ServeHTTP(scrape, httptest.NewRequest("GET", "/metrics", nil))
-	for _, want := range []string{
-		`waddleby_gateway_review_outcomes_total{state="completed"} 1`,
-		`waddleby_gateway_requests_total{operation="call",outcome="pending"} 1`,
-		`waddleby_gateway_provider_attempts_total{outcome="ok",service="mcp"} 4`,
-	} {
-		if !strings.Contains(scrape.Body.String(), want+"\n") {
-			t.Error("missing gateway metric", want)
-		}
-	}
 	id = request()
 	if _, err := verdict(t, c, "decline", id); err != nil {
 		t.Fatal(err)

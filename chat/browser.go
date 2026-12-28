@@ -645,7 +645,7 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 	a, runErr := s.track(j, run)(live, req, updates, nil)
 	cancel()
 	<-stopped
-	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	save, stop := saveContext(ctx, 15*time.Second)
 	defer stop()
 	result, ok := turn.ParseBrowserResult(a.Final)
 	handed := false

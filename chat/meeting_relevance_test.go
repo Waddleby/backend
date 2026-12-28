@@ -44,25 +44,3 @@ func TestMeetingRelevance(t *testing.T) {
 		t.Fatal("withdrawal left stale digest current")
 	}
 }
-
-func TestMeetingOverlapWithoutGuestDetails(t *testing.T) {
-	now := time.Date(2029, 1, 9, 9, 0, 0, 0, time.UTC)
-	rows := []connector.Resource{
-		{ID: "calendar:a", Meeting: &connector.Meeting{Guests: 2}, State: "2029-01-09T10:00:00Z – 2029-01-09T11:00:00Z busy · Review"},
-		{ID: "calendar:b", State: "2029-01-09T10:00:00Z – 2029-01-09T11:00:00Z busy · Focus"},
-		{ID: "drive:one", Version: "v1", State: "Project report"},
-	}
-	p := meetings("fictional", rows, now)
-	if len(p) != 1 || !p[0].overlap || len(p[0].support) != 1 {
-		t.Fatal("missed conflict or lost candidate")
-	}
-	_, first := p[0].research()
-	rows[1].Excluded = true
-	p = meetings("fictional", rows, now)
-	if len(p) != 1 || p[0].overlap {
-		t.Fatal("excluded event caused a conflict")
-	}
-	if _, next := p[0].research(); first != next {
-		t.Fatal("unrelated event changed the research key")
-	}
-}

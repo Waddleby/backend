@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -22,9 +21,6 @@ import (
 // Gateway accounts are read on a schedule and never send a heartbeat. Follow
 // real polled observations through screening, routing, evidence and delivery.
 func TestPolledEventsDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	exec := func(query string, args ...any) {
 		t.Helper()
@@ -404,9 +400,6 @@ func TestPolledEventsDatabase(t *testing.T) {
 // The same invitation can appear in two connected calendars. Prepare it once,
 // with evidence from its own account, and stop when the invitation is gone.
 func TestPolledMeetingsDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	exec := func(query string, args ...any) {
 		t.Helper()

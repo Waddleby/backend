@@ -56,8 +56,8 @@ func (c *Client) reported(ctx context.Context, id string) (time.Time, bool) {
 }
 
 // plainPause limits how often a refused request is tried again, since each can
-// count as a failed login. Tests wait less.
-var plainPause = 15 * time.Minute
+// count as a failed login.
+const plainPause = 15 * time.Minute
 
 // plainState asks for one entity outside the socket. A proxy can refuse this
 // while the socket works, so a refusal only pauses these requests.

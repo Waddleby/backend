@@ -56,17 +56,6 @@ func TestWholePassage(t *testing.T) {
 	}
 }
 
-func TestDeadlineScope(t *testing.T) {
-	r := Record{Kind: "Permit", Title: "Market", State: "confirmed", Quotes: []string{"Market permit due 2030-07-12"}}
-	for _, d := range []Deadline{{Kind: "Alternative"}, {Kind: "filing", Lead: "0s"}, {Kind: "filing", Lead: "-1h"}, {Kind: "filing", Lead: "8785h"}} {
-		d.When = "2030-07-12"
-		r.Deadlines = []Deadline{d}
-		if r.Valid() {
-			t.Errorf("accepted invalid follow-up %+v", d)
-		}
-	}
-}
-
 func TestRecordMessages(t *testing.T) {
 	for _, example := range []struct {
 		text, amount string

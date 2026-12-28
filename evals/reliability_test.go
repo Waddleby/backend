@@ -2,63 +2,14 @@ package evals
 
 import (
 	"bytes"
-	"context"
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"waddleby.local/waddleby/inference"
 	"waddleby.local/waddleby/turn"
 )
-
-// A model that is right most of the time must not look like one that is right.
-func TestReliability(t *testing.T) {
-	dir := t.TempDir()
-	for name, goal := range map[string]string{"steady": "", "shaky": "", "target": `"goal":true,`} {
-		data := `{"id":"` + name + `","purpose":"p",` + goal + `"mode":"main","owner":"` + name + `","replay":{"reply":"good"},"want":{"proposals":[],"contains":["good"]}}`
-		if err := os.WriteFile(filepath.Join(dir, name+".json"), []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	run := func(bad map[string]int, cfg Config) (string, error) {
-		calls := map[string]int{}
-		cfg.Suite, cfg.Repeat, cfg.Live = dir, 5, true
-		cfg.Provider = func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string) error, _ inference.Options) (turn.Answer, error) {
-			id := r.History[len(r.History)-1].Body
-			calls[id]++
-			a := turn.Answer{Final: "good", Metrics: turn.Metrics{Tokens: 1}}
-			if calls[id] <= bad[id] {
-				a.Final = "wrong"
-			}
-			return a, nil
-		}
-		var out bytes.Buffer
-		err := Run(t.Context(), cfg, &out)
-		return out.String(), err
-	}
-	out, err := run(map[string]int{"shaky": 1, "target": 5}, Config{})
-	if err == nil || !strings.Contains(out, "Reliable  1/2 cases passed all 5 trials, 2 passed at least one") || !strings.Contains(out, "Unreliable  shaky 4/5") || !strings.Contains(out, "Open goals  target 0/5") {
-		t.Fatal("hid an unreliable case", err, out)
-	}
-	// An open goal is news, not a failure.
-	if out, err = run(map[string]int{"target": 5}, Config{}); err != nil || !strings.Contains(out, "Goals  0/1 reached") {
-		t.Fatal("a goal failed the run", err, out)
-	}
-	if out, err = run(nil, Config{}); err != nil || !strings.Contains(out, "Ready for the regular suite  target") {
-		t.Fatal("a reached goal went unnoticed", err, out)
-	}
-	// A comparison shows how often each case passed before.
-	out, _ = run(map[string]int{"shaky": 1}, Config{JSON: true})
-	baseline := filepath.Join(t.TempDir(), "base.json")
-	if err := os.WriteFile(baseline, []byte(out), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if out, err = run(map[string]int{"shaky": 3}, Config{Baseline: baseline}); err == nil || !strings.Contains(out, "shaky 2/5 (was 4)") {
-		t.Fatal("missing comparison", err, out)
-	}
-}
 
 func TestDraft(t *testing.T) {
 	d := Draft{

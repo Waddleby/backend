@@ -315,7 +315,7 @@ func (s *Store) processSide(ctx context.Context, j *Job, run turn.Runner, publis
 	a, runErr := run(live, r, nil, preview)
 	cancel()
 	<-stopped
-	save, stop := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+	save, stop := saveContext(ctx, 8*time.Second)
 	defer stop()
 	outcome := "failed"
 	err := s.withClock(save, "side_finish", func(tx pgx.Tx) error {

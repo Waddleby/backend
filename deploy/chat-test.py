@@ -30,23 +30,6 @@ def request(path="", command=None, expected=200, authorized=True, tag=None, meth
 
 
 request(authorized=False, expected=401)
-if sys.argv[3:] == ["memory"]:
-    snapshot = request("?limit=1")["memory"]
-    assert [item["body"] for item in snapshot["notes"]] == ["Train"]
-    page = request("")
-    archived = next(t for t in page["workspace"]["topics"] if t["title"] == "Japan")
-    assert archived["archived"]
-    history = request("?scope=" + archived["id"])["messages"]
-    assert history and all(row["topicId"] == archived["id"] for row in history)
-    command = dict(chatId=page["chatId"], mode="codex", commandId=str(uuid4()), action="create_task", title="Fallback")
-    response = request("/work", command)
-    assert response == request("/work", command)
-    task = next(t for t in response["workspace"]["tasks"] if t["id"] == command["commandId"])
-    assert task["state"] == "open"
-    request("/work", dict(command, action="complete", target=task["id"], commandId=str(uuid4()), rev=task["rev"], title=""))
-    print("PASS HTTP fallback, scoped topic history and command retry")
-    print("PASS memory persisted across PostgreSQL and chat service restarts")
-    sys.exit(0)
 # A file is promoted atomically with its message. HTTP retries use the
 # same part numbers as WebSocket and return the same bytes after restart.
 content = b"Please review this itinerary.\n" * 3000
@@ -60,7 +43,13 @@ if Path(output).exists():
     recovered = b"".join(b64decode(request("/files/get", dict(read, part=i))["part"]["data"], validate=True)
                          for i in range((meta["size"] + stride - 1) // stride))
     assert content == recovered and sha256(recovered).hexdigest() == meta["digest"]
-    print("PASS HTTP multipart file retry and download after restart")
+    command = dict(chatId=page["chatId"], mode="codex", commandId=str(uuid4()), action="create_task", title="Fallback")
+    response = request("/work", command)
+    assert response == request("/work", command)
+    task = next(t for t in response["workspace"]["tasks"] if t["id"] == command["commandId"])
+    assert task["state"] == "open"
+    request("/work", dict(command, action="complete", target=task["id"], commandId=str(uuid4()), rev=task["rev"], title=""))
+    print("PASS HTTP multipart file and work command retry after restart")
     sys.exit(0)
 first = request()
 assert first["mode"] == "codex" and first["messages"] == []

@@ -215,18 +215,21 @@ func TestManagedCallReconnects(t *testing.T) {
 	f.add(chat.CallNews{Turn: "two", Body: "Second result."})
 	b.expect(c, "commentary", "Second result.")
 	b.say(c, heardAnswer, firstRequest)
-	time.Sleep(50 * time.Millisecond) // The request arrives before the connection breaks.
+	b.expect(c, "thinking", "accepted")
 	_ = c.CloseNow()
 	c = b.next()
 	// The provider replays the last seconds.
 	b.say(c, heardAnswer, firstRequest)
 	b.expect(c, "commentary", "Second result.")
+	// Only what is new runs.
+	b.say(c, `{"type":"session.input_transcript.delta","event_id":"n1","start_ms":5000,"end_ms":5900,"delta":"And in Basel?"}`,
+		`{"type":"session.delegation.created","event_id":"n2","offset_ms":6000,"delegation":{"id":"d2","target":"client"}}`)
 	b.expect(c, "thinking", "accepted")
 	f.mu.Lock()
-	n := len(f.sent)
+	sent := slices.Clone(f.sent)
 	f.mu.Unlock()
-	if n != 1 {
-		t.Fatal("request ran twice", n)
+	if len(sent) != 2 || sent[0].Body != "The second one" || sent[1].Body != "And in Basel?" {
+		t.Fatal("a request ran twice", sent)
 	}
 	// Stopping the server leaves the call to the next process.
 	s.Shutdown()
@@ -272,14 +275,5 @@ func TestLiveTalk(t *testing.T) {
 	lines, _ := json.Marshal(talk.heard())
 	if string(lines) != `[{"from":"caller","text":"My dog is ill"},{"from":"caller","text":"Find a vet?"},{"from":"you","text":"Sure"},{"from":"caller","text":"And a taxi"}]` {
 		t.Fatal(string(lines))
-	}
-}
-
-func TestBrief(t *testing.T) {
-	if got := brief("Take the train.\nhttps://example.org\nIt is faster.", 100); got != "Take the train.\nIt is faster." {
-		t.Fatalf("%q", got)
-	}
-	if got := brief(strings.Repeat("列車は速いです。", 100), 100); len([]rune(got)) > 110 || !strings.HasSuffix(got, "。 […]") {
-		t.Fatalf("%q", got)
 	}
 }

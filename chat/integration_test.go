@@ -13,8 +13,13 @@ import (
 )
 
 func TestDatabase(t *testing.T) {
-	chat.CheckDatabase(t, func(s *chat.Store, token string) http.Handler { return api.New(s).Handler(token) }, checkWorker)
+	chat.CheckDatabase(t, handler)
 }
+
+func TestUsageDatabase(t *testing.T)  { chat.CheckUsage(t, handler) }
+func TestWorkerDatabase(t *testing.T) { chat.CheckWorker(t, checkWorker) }
+
+func handler(s *chat.Store, token string) http.Handler { return api.New(s).Handler(token) }
 
 func checkWorker(t *testing.T, s, writer *chat.Store) {
 	// Separate instances with no NATS link exercise the recovery clock.
@@ -62,5 +67,5 @@ func checkWorker(t *testing.T, s, writer *chat.Store) {
 }
 
 func TestAgentWeek(t *testing.T) {
-	chat.CheckAgentWeek(t, func(s *chat.Store, token string) http.Handler { return api.New(s).Handler(token) })
+	chat.CheckAgentWeek(t, handler)
 }

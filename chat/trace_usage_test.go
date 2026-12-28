@@ -19,14 +19,7 @@ func TestRoundTrace(t *testing.T) {
 	if roundEstimate("unknown", "default", 1, 0, 1) != "Unavailable" || roundEstimate("gpt-6.3-astra", "default", 300000, 0, 1) != "≈ US$4.800060" {
 		t.Fatal("rate guard")
 	}
-}
-
-func TestMixedServiceTier(t *testing.T) {
-	for _, tier := range []string{"mixed", "unknown"} {
-		m := turn.Metrics{Model: "gpt-6.3-astra", Tier: tier}
-		cleanMetrics(&m)
-		if m.Tier != tier || roundEstimate(m.Model, m.Tier, 100, 0, 100) != "Unavailable" {
-			t.Fatal("unexpected estimate for", tier)
-		}
+	if roundEstimate("gpt-6.3-astra", "mixed", 1000, 500, 100) != "Unavailable" {
+		t.Fatal("priced a mixed tier")
 	}
 }

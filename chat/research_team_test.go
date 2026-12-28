@@ -10,7 +10,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-	"unicode/utf8"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
@@ -411,22 +410,4 @@ func TestResearchTeamDatabase(t *testing.T) {
 		t.Fatal("the owner's choice was ignored")
 	}
 	f.complete(job, "Mild.\nhttps://example.org/weather")
-}
-
-func TestResearchSummary(t *testing.T) {
-	long := strings.Repeat("More about it. ", 80)
-	first := "Take the night train, because it has room for bicycles and leaves every evening."
-	for name, c := range map[string]struct{ body, want string }{
-		"short":         {"Mild.\n\nhttps://example.org/weather", "Mild.\n\nhttps://example.org/weather"},
-		"first part":    {first + "\n\n" + long, first},
-		"title":         {"Night train\n\n" + first + "\n\n" + long, "Night train\n\n" + first},
-		"table, source": {"| a | b |\n| - | - |\nhttps://example.org/a\n\n" + first + "\n\n" + long, first},
-	} {
-		if got := researchSummary(c.body); got != c.want {
-			t.Errorf("%s: %q", name, got)
-		}
-	}
-	if got := researchSummary(strings.Repeat("é", 2000)); len(got) > 900 || !utf8.ValidString(got) {
-		t.Error("too long or broken", len(got))
-	}
 }

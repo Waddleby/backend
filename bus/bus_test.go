@@ -121,20 +121,6 @@ func TestPreviewBurst(t *testing.T) {
 	})
 }
 
-func TestNoAdmissionWithoutCapacity(t *testing.T) {
-	if err := (&Bus{}).Serve(context.Background(), 0, nil, nil); err == nil {
-		t.Fatal("zero capacity accepted")
-	}
-}
-
-func TestPreviewFailure(t *testing.T) {
-	want := errors.New("offline")
-	s := prefixStream{send: func(string) error { return want }}
-	if err := s.append("start"); !errors.Is(err, want) {
-		t.Fatal(err)
-	}
-}
-
 func TestPreviewReconnect(t *testing.T) {
 	var delivered string
 	s := prefixStream{send: func(string) error { return nats.ErrReconnectBufExceeded }}

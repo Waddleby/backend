@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -17,9 +16,6 @@ import (
 // Follow a changed fact and a temporary one from the owner's message to later
 // recall. The model proposes both. The worker decides what each may touch.
 func TestMemoryFreshnessDatabase(t *testing.T) {
-	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
-		t.Skip("deploy/chat-test.sh")
-	}
 	ctx, db := disposableChat(t)
 	zone, err := time.LoadLocation("Europe/Zurich")
 	if err != nil {

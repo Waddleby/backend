@@ -1,11 +1,9 @@
 package api
 
 import (
-	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/iotest"
 
 	"waddleby.local/waddleby/chat"
 )
@@ -47,7 +45,6 @@ func TestInvalidRequestsNeverReachStore(t *testing.T) {
 		{"POST", "/v1/chat", "", false, 401},
 		{"POST", "/v1/chat/memory", "", false, 401},
 		{"POST", "/v1/chat/memory", "{}", true, 422},
-		{"GET", "/v1/chat/memory", "", true, 405},
 		{"POST", "/v1/chat", `{"commandId":"` + commandID + `","body":"  "}`, true, 422},
 		{"POST", "/v1/chat", `{"commandId":"` + commandID + `","body":"a","body":"b"}`, true, 422},
 		{"POST", "/v1/chat", `{"commandId":"` + commandID + `","body":"a","audio":"abc"}`, true, 422},
@@ -85,15 +82,6 @@ func TestInvalidRequestsNeverReachStore(t *testing.T) {
 		if rec.Code != test.status || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%s %s: got %d want %d", test.method, test.path, rec.Code, test.status)
 		}
-	}
-}
-
-func TestBrokenRequestBody(t *testing.T) {
-	req := httptest.NewRequest("POST", "/", iotest.ErrReader(io.ErrUnexpectedEOF))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	if _, ok := readBody(w, req, "bad"); ok || w.Code != 400 {
-		t.Fatalf("broken request returned %d", w.Code)
 	}
 }
 

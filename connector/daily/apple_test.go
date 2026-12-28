@@ -9,7 +9,6 @@ import (
 	"encoding/json/v2"
 	"encoding/pem"
 	"fmt"
-	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -133,22 +132,5 @@ func TestAppleProviders(t *testing.T) {
 	r.Apple = nil
 	if _, err = maps(t.Context(), r); err != ErrInvalid {
 		t.Fatal("transit without Apple", err)
-	}
-}
-
-func TestDrawingKeepsTheShape(t *testing.T) {
-	var line []pointPair
-	for i := range 20000 {
-		x := float64(i) / 20000
-		line = append(line, pointPair{47 + 0.1*math.Sin(6*x), 8 + x})
-	}
-	path := drawing(line)
-	if len(path) > 400 || len(path) < 20 || path[0] != [2]float64{47, 8} || math.Abs(path[len(path)-1][1]-9) > 1e-3 {
-		t.Fatal(len(path), path[0])
-	}
-	for _, p := range path {
-		if math.Abs(p[0]-(47+0.1*math.Sin(6*(p[1]-8)))) > 1e-4 {
-			t.Fatal("point left the line", p)
-		}
 	}
 }

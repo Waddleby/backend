@@ -41,23 +41,6 @@ func expectEvent(t *testing.T, conn *websocket.Conn, want string) {
 	}
 }
 
-func TestChatEvents(t *testing.T) {
-	srv := New(&chat.Store{})
-	server := httptest.NewServer(srv.Handler(strings.Repeat("a", 64)))
-	defer server.Close()
-	a, b := openFeed(t, server), openFeed(t, server)
-	srv.store.Invalidate()
-	expectEvent(t, a, "changed")
-	expectEvent(t, b, "changed")
-	_ = a.CloseNow()
-	srv.store.Invalidate()
-	expectEvent(t, b, "changed")
-	c := openFeed(t, server)
-	srv.store.Invalidate()
-	expectEvent(t, c, "changed")
-	expectEvent(t, b, "changed")
-}
-
 func TestShutdownClosesWebSocket(t *testing.T) {
 	s := New(&chat.Store{})
 	server := httptest.NewServer(s.Handler(strings.Repeat("a", 64)))

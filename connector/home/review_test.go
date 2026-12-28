@@ -287,9 +287,9 @@ func TestRefusedTokenIsNotTriedAgain(t *testing.T) {
 // A proxy can refuse a plain request while the socket and its token are fine.
 // That must not end events, history or control, now or after a reconnect.
 func TestPlainRefusalLeavesTheSocketAlone(t *testing.T) {
-	pause := plainPause
-	plainPause = 300 * time.Millisecond
-	t.Cleanup(func() { plainPause = pause })
+	retry, every := retryAfter, snapshotEvery
+	retryAfter, snapshotEvery = 10*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { retryAfter, snapshotEvery = retry, every })
 	for name, permanent := range map[string]bool{"once": false, "permanent": true} {
 		t.Run(name, func(t *testing.T) {
 			var refusals atomic.Int32
@@ -346,7 +346,7 @@ func TestPlainRefusalLeavesTheSocketAlone(t *testing.T) {
 					return connector.Result{OK: true}, nil
 				})
 			}()
-			for deadline := time.Now().Add(8 * time.Second); h.Sessions.Load() < before+2; time.Sleep(10 * time.Millisecond) {
+			for deadline := time.Now().Add(time.Minute); h.Sessions.Load() < before+2; time.Sleep(10 * time.Millisecond) {
 				select {
 				case err := <-done:
 					t.Fatal("live changes ended for good", err)
@@ -361,10 +361,11 @@ func TestPlainRefusalLeavesTheSocketAlone(t *testing.T) {
 			}
 			select {
 			case <-snapshots:
-			case <-time.After(8 * time.Second):
+			case <-time.After(time.Minute):
 				t.Fatal("no live changes after the reconnect")
 			}
 			works("after a reconnect")
+			c.paused.Add(-int64(plainPause)) // As if the pause had passed.
 			if got := c.reports(t.Context(), []string{"sensor.meter"}); (len(got) == 0) != permanent {
 				t.Fatal("reports after the pause", got)
 			}

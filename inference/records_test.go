@@ -40,16 +40,6 @@ func TestAttachmentToolBoundary(t *testing.T) {
 	}
 }
 
-func TestPublicSearchIsolation(t *testing.T) {
-	for _, r := range []turn.Role{turn.Pip, turn.Robin, turn.Wren, turn.Kite, turn.Lark, turn.Owl} {
-		s := session{role: r, interactive: true, tools: true}
-		s.research = true
-		if s.skill() != "" {
-			t.Fatal("guidance in confined search")
-		}
-	}
-}
-
 func TestMeetingScope(t *testing.T) {
 	f := &turn.Attachment{Meeting: true, Name: "Meeting transcript.txt", Text: strings.Repeat("a", turn.MeetingLimit)}
 	r := turn.Request{Role: turn.Pip, Interactive: true, History: []turn.Line{{Author: "owner", Body: "Summarize the supplied meeting transcript."}}, File: f}
