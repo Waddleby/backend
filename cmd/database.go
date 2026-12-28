@@ -215,7 +215,6 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 
 type workerConfig struct {
 	MetricsAddr    string          `mapstructure:"metrics-addr"`
-	Patterns       string          `mapstructure:"wake-patterns"`
 	Timing         string          `mapstructure:"update-timing"`
 	Connections    map[string]bool `mapstructure:"connections"`
 	Investigations string          `mapstructure:"investigation-mode"`
@@ -223,7 +222,6 @@ type workerConfig struct {
 	SelfHosted     bool            `mapstructure:"triage-self-hosted"`
 	Triage         string          `mapstructure:"triage-mode"`
 	Confidence     float64         `mapstructure:"triage-confidence"`
-	Busy           string          `mapstructure:"busy-updates"`
 	Window         time.Duration   `mapstructure:"triage-window"`
 	Tokens         int             `mapstructure:"triage-monthly-tokens"`
 	Database       databaseConfig  `mapstructure:",squash"`
@@ -246,14 +244,12 @@ func workerCmd() *cobra.Command {
 	for _, id := range []string{"github", "linear", "notion", "homeassistant", "google"} {
 		f.Bool("connections."+id, false, "Monitor the enabled "+id+" connector")
 	}
-	f.String("wake-patterns", "adaptive", "Local Home Assistant patterns: adaptive, observe or off")
 	f.String("update-timing", "observe", "Learned notification threshold: observe (record only), adaptive (apply) or off")
 	f.String("investigation-mode", "sources", "Read-only investigations: off, sources, or history (also search recent Main Chat owner messages)")
 	f.String("booking-mode", "shadow", "Match Google booking references locally (off, shadow or active)")
 	f.Bool("triage-self-hosted", false, "Do not apply the monthly token allowance, for a model on your own server")
 	f.String("triage-mode", "local", "Routine connector screening: local, shadow or filter")
 	f.Float64("triage-confidence", triage.DefaultConfidence, "How likely an event must be to need no attention before filter mode drops it, above 0 and at most 1")
-	f.String("busy-updates", "observe", "Updates that reach a conversation mid-exchange: observe (record only, all wait), adaptive (interrupt, wait or add a quiet note) or off")
 	f.Duration("triage-window", 3*time.Minute, "Maximum wait for routine connector batches")
 	f.Int("triage-monthly-tokens", 50_000_000, "Monthly screening token allowance")
 	f.Int("call-pictures-gb", 4, "Storage for pictures from video calls in GB. The oldest are deleted first")
@@ -294,7 +290,7 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if err := store.ConfigureBookings(cfg.Bookings); err != nil {
 		return err
 	}
-	if err := store.ConfigureTriage(chat.TriageConfig{Patterns: cfg.Patterns, Timing: cfg.Timing, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, Busy: cfg.Busy, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
+	if err := store.ConfigureTriage(chat.TriageConfig{Timing: cfg.Timing, Investigations: cfg.Investigations, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
 		return startupError{err, "check worker triage settings"}
 	}
 	var shared chat.Browser

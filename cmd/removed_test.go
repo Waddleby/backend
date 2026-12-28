@@ -20,6 +20,8 @@ func TestRemovedSettings(t *testing.T) {
 		{"migrate", "WADDLEBY_QUIET_HOURS", "22:00-07:00", false},
 		{"migrate", "WADDLEBY_QUIET_HOURS", "00:00-00:00", true},
 		{"migrate", "WADDLEBY_MCP_SERVERS", `[{"name":"private"}]`, true},
+		{"worker", "WADDLEBY_BUSY_UPDATES", "adaptive", false},
+		{"migrate", "WADDLEBY_BUSY_UPDATES", "off", true},
 		{"migrate", "WADDLEBY_MODELS_KITE_COMPLEX_SPEED", "priority", false},
 		{"migrate", "WADDLEBY_MODELS_PIP_SPEED", "ultrafast", true},
 		{"agent", "WADDLEBY_MODELS_LOOK_UP_MODEL", "gpt-6-luna", true},

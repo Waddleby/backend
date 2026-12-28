@@ -10,7 +10,6 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 | `WADDLEBY_BOOKING_MODE` | `shadow` | Compare explicit reservation references locally and keep evidence revisions. Choose `active` to show conflicts or `off` to stop comparing. |
 | `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. |
 | `WADDLEBY_TRIAGE_CONFIDENCE` | `0.99` | How sure the scorer must be before `filter` drops an event. See [the limit](#choose-the-confidence-limit). |
-| `WADDLEBY_BUSY_UPDATES` | `observe` | What an update may do in the middle of a conversation. See [updates during a conversation](#updates-during-a-conversation). |
 | `WADDLEBY_TRIAGE_WINDOW` | `3m` | Collect routine changes across connectors before screening, from `1s` to `1h`. Changes that waited together and belong to the same area share one check, also from different accounts. A longer wait means fewer model runs and later routine updates. Priority and critical events bypass routine screening. In the Helm chart set `usage.triageWindow`, up to `59m`. |
 | `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
 | `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work, controlled separately. |
@@ -83,14 +82,6 @@ A timely update can arrive while Pip is writing a reply or waiting for an answer
 Everything unclear is queued. So is a report that arrives late. A note also waits while a question is open, so that it does not push the question out of view. Only the model that assessed the update can choose, never the [scorer](connectors.md#optional-decisions-service), and it cannot see the conversation. The running turn gets the summary as data, never as an instruction.
 
 This changes only updates that would otherwise wait. Quiet hours, work hours, delivery rules, preferences and pauses apply first. Urgent and important updates do not wait for the exchange, as before.
-
-Set `WADDLEBY_BUSY_UPDATES` on the worker.
-
-| Value | Effect |
-| --- | --- |
-| `observe` (default) | Record the action. Everything waits. |
-| `adaptive` | Apply it. |
-| `off` | Record nothing. Everything waits. |
 
 The Decision Lab response counts the actions under `busy`. `interruptWrong` counts interruptions you rated as less useful.
 

@@ -6,15 +6,7 @@ Upgrade the database through **076** and deploy the API, worker, agent, enabled 
 
 A connector decides which changes to publish. For Home Assistant, the gateway groups nearby changes of the shared devices, preserves sensor ranges and suppresses ordinary lights that return to their starting state. A priority or critical event does not wait for the pattern learner. A critical event goes directly to assessment. Neither a high priority nor an unusual reading grants permission or forces a notification.
 
-Set `WADDLEBY_WAKE_PATTERNS` on the worker, or choose **Home Assistant patterns** under the advanced screening settings. Keep automatic connector checks enabled when testing.
-
-| Value | Effect |
-| --- | --- |
-| `adaptive` (default) | Learn locally. Handle a familiar eligible reading silently. Forward a deviation or a recheck for assessment. |
-| `observe` | Save predictions for Decision Lab. Keep the configured routing path and its model input unchanged. |
-| `off` | Stop matching and learning. Previously learned summaries expire after 30 days without an update. |
-
-These settings are independent of the optional external scorer. To measure a reference period with full coverage, choose **Compare only** for patterns and **Local rules** for screening. To evaluate a configured scorer, set its behavior to **Compare only**. The live scorer can still incur costs and transmit event data. Opening the lab does neither.
+The worker learns familiar readings locally. It handles a familiar eligible reading silently and forwards a deviation or a recheck for assessment. This is independent of the optional external scorer. To evaluate that one, set its behavior to **Compare only**. The live scorer can still incur costs and transmit event data. Opening the lab does neither.
 
 Only typed Home Assistant temperature (°C or °F), humidity (%), illuminance (lx) and ordinary binary light changes qualify. Each account, entity and six-hour local period has its own history. On and off have separate histories. Mixed units, unsupported telemetry and diagnostic changes cannot train a normal range from prose. The worker uses the full interval, including its high and low readings. It considers unusually frequent changes separately.
 

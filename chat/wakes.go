@@ -364,13 +364,8 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		}
 		if replying || asking {
 			action := d.whileBusy(late, asking)
-			if s.triage.Busy != "off" {
-				if _, err := tx.Exec(ctx, "UPDATE connector_events SET busy_action=$2 WHERE id=$1", id, action); err != nil {
-					return "", err
-				}
-			}
-			if s.triage.Busy != "adaptive" {
-				action = "queue"
+			if _, err := tx.Exec(ctx, "UPDATE connector_events SET busy_action=$2 WHERE id=$1", id, action); err != nil {
+				return "", err
 			}
 			switch action {
 			case "interrupt":
