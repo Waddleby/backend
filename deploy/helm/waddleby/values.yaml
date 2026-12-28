@@ -17,6 +17,9 @@ secretRevision: "1"
 # Stop application writers before a backup or schema upgrade.
 maintenance: false
 timezone: Europe/Zurich
+# Model and reasoning effort per role, for example {wren: {model: gpt-6.3-astra}}.
+# Roles are pip, robin, wren, kite, kite-complex, owl, lark and jay.
+models: {}
 triage: local
 # Leave empty for OpenAI Decisions. Otherwise an OpenAI-compatible chat
 # completions URL, or a base URL that ends in /v1, and the model there.

@@ -177,6 +177,19 @@ def check_scorer():
     assert rules == [{"to": [{"ipBlock": {"cidr": "192.168.1.9/32"}}], "ports": [{"protocol": "TCP", "port": 8000}]}]
 
 
+def check_models():
+    """A misspelled role would otherwise run on the recommended model unnoticed."""
+    def models(values):
+        _, docs = render(values)
+        return {(d["metadata"]["labels"][component], e["name"], e["value"]) for d in docs if d["kind"] == "Deployment"
+                for c in d["spec"]["template"]["spec"]["containers"] for e in c.get("env", []) if e["name"].startswith("WADDLEBY_MODELS_")}
+    assert not models({})
+    assert models({"models": {"wren": {"model": "vendor/model:v2"}, "kite-complex": {"effort": "off"}}}) == {
+        ("agent", "WADDLEBY_MODELS_WREN_MODEL", "vendor/model:v2"), ("agent", "WADDLEBY_MODELS_KITE_COMPLEX_EFFORT", "off")}
+    for bad in ({"kite_complex": {"effort": "off"}}, {"pip": {"effort": "off"}}, {"pip": {"speed": "fast"}}, {"owl": {"model": "two words"}}):
+        render({"models": bad}, invalid=True)
+
+
 subprocess.run(["helm", "lint", "--strict", str(chart)], check=True)
 check_release({})
 check_release({
@@ -190,6 +203,7 @@ check_release({
 }, True)
 check_browser()
 check_scorer()
+check_models()
 # Values of earlier charts render the same release until they are removed.
 https = {"web": {"origin": "https://assistant.example.org"}, "network": {"gatewayHTTPS": True}}
 callbacks = {f"{app}RedirectURI": f"https://assistant.example.org/oauth/{app}/callback" for app in ("google", "slack")}
