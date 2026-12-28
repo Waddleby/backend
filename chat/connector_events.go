@@ -94,7 +94,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	j.events, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (wakeItem, error) {
 		var item wakeItem
 		err := r.Scan(&item.connector, &item.account, &item.Routine, &item.routineTopic, &item.sample, &item.pattern, &item.Rule, &item.Preference, &item.ID, &item.Text, &item.Resource, &item.version, &item.conflicting, &item.Observed, &item.Audience, &item.Earlier, &item.Previous)
-		if s.triage.Patterns == "adaptive" && item.pattern == "unusual" {
+		if item.pattern == "unusual" {
 			item.Pattern = "unusual"
 		}
 		return item, err

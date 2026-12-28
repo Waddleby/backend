@@ -52,6 +52,8 @@ Some settings only had one sensible value or repeated another one. An old value 
 | `WADDLEBY_APNS_TEAM` | Renamed to `WADDLEBY_APPLE_TEAM`, which weather and maps already use. The old name still works in this release. |
 | `WADDLEBY_GOOGLE_REDIRECT_URI`, `WADDLEBY_SLACK_REDIRECT_URI` | The callbacks are `/oauth/google/callback` and `/oauth/slack/callback` below `WADDLEBY_WEB_ORIGIN`. The Caddy overlay sets that address from `WADDLEBY_HOST`, the chart from `web.origin`. Without one it is `http://127.0.0.1:8080`. In this release an old value still counts as the address if no other is set. If both are set and differ, the gateway does not start. |
 | `connectors.googleRedirectURI`, `connectors.slackRedirectURI` in the chart | `connectors.google: true` and `connectors.slack: true`. The chart still accepts the old values if they match `web.origin`. |
+| `WADDLEBY_BUSY_UPDATES` | Always `adaptive`, so an update that matters can [interrupt a reply](findings.md#updates-during-a-conversation) or add a quiet note. The default was `observe`, where every update waited. |
+| `WADDLEBY_WAKE_PATTERNS` | Always `adaptive`, as by default. |
 | `WADDLEBY_QUIET_HOURS` | 22:00 to 07:00 until you choose your own in the app under **Settings → Your Day**. Hours saved there already won over the variable. |
 | `WADDLEBY_MCP_SERVERS` | Add the servers in the [web settings](web.md#tools-keys-and-backup) and allow their tools there. Permissions of the old entries do not carry over. The `mcp_<name>` secrets are no longer read. |
 | `WADDLEBY_MODELS_<ROLE>_SPEED` | Calls and quick web questions always use the priority tier. Only `ultrafast` in a call ever had another effect. |

@@ -132,11 +132,6 @@ func (s *Store) considerPattern(ctx context.Context, tx pgx.Tx, id string) (bool
 	if _, err = tx.Exec(ctx, "UPDATE connector_events SET pattern=$2,examples=$3 WHERE id=$1", id, hint, baseline.Count); err != nil {
 		return false, err
 	}
-	// Observe changes neither the configured scorer path nor the
-	// assessment input. The prediction exists only in the local report.
-	if s.triage.Patterns != "adaptive" {
-		return false, nil
-	}
 	if hint == "familiar" {
 		_, err = tx.Exec(ctx, `UPDATE connector_events SET triage='local',triage_at=now(),state='silent',reason='familiar',body='',finished_at=now(),counted=false,
     explanation='This change fits the recent range for this time of day. Earlier checks needed no update.' WHERE id=$1`, id)

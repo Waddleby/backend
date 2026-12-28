@@ -50,11 +50,8 @@ func TestBusyUpdatesDatabase(t *testing.T) {
 	}
 	s := NewStore(db, policy, nil)
 	f := investigationFixture{workspaceFixture{t, ctx, s, main}}
-	configure := func(mode string) {
-		t.Helper()
-		if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Timing: "off", Busy: mode}); err != nil {
-			t.Fatal(err)
-		}
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Timing: "off"}); err != nil {
+		t.Fatal(err)
 	}
 	account := connector.Account{ID: "linear", User: "fixture", Resources: []connector.Resource{}}
 	assess := func(d decision) string {
@@ -89,15 +86,9 @@ func TestBusyUpdatesDatabase(t *testing.T) {
 	notify := func(busy, text string) decision { return decision{Decision: "notify", Busy: busy, Summary: text} }
 
 	// Nobody is waiting, so the field has no effect.
-	configure("adaptive")
 	check(assess(notify("note", "An idle update.")), "delivered", "timely", "", true)
 
 	question := f.send("", "Which platform does my train leave from?")
-	configure("observe")
-	check(assess(notify("interrupt", "Observed only.")), "deferred", "conversation_busy", "interrupt", false)
-	configure("off")
-	check(assess(notify("interrupt", "Not recorded.")), "deferred", "conversation_busy", "", false)
-	configure("adaptive")
 	check(assess(notify("", "An ordinary update.")), "deferred", "conversation_busy", "queue", false)
 	check(assess(notify("note", "A quiet note.")), "delivered", "noted", "note", false)
 	if heard(question, "A quiet note.") {
@@ -135,7 +126,7 @@ func TestBusyUpdatesDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	page, err := s.DecisionLab(ctx, 7, "")
-	if err != nil || page.Lab.Busy == nil || *page.Lab.Busy != (BusyTrial{Queue: 2, Note: 1, Interrupt: 2, InterruptRight: 1}) {
+	if err != nil || page.Lab.Busy == nil || *page.Lab.Busy != (BusyTrial{Queue: 2, Note: 1, Interrupt: 1, InterruptRight: 1}) {
 		t.Fatal("trial not reported", page.Lab, err)
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/connector"
-	"waddleby.local/waddleby/triage"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -74,14 +73,14 @@ func checkPatterns(f workspaceFixture) {
 		if err := s.db.QueryRow(ctx, "SELECT id::text,state,pattern FROM connector_events WHERE remote_id=$1", id).Scan(&key, &state, &hint); err != nil || hint != expected {
 			t.Fatalf("hint %q expected %q: %v", hint, expected, err)
 		}
-		if expected == "familiar" && s.triage.Patterns == "adaptive" {
+		if expected == "familiar" {
 			if state != "silent" {
 				t.Fatal("expected local admission decision", state)
 			}
 			return key
 		}
 		j := investigationFixture{f}.take(turn.Route)
-		if (expected == "unusual" && s.triage.Patterns == "adaptive") != (j.events[0].Pattern == "unusual") || s.triage.Patterns == "observe" && j.events[0].Pattern != "" {
+		if (expected == "unusual") != (j.events[0].Pattern == "unusual") {
 			t.Fatal("prediction leaked into the wrong prompt")
 		}
 		if j.id != key {
@@ -97,20 +96,6 @@ func checkPatterns(f workspaceFixture) {
 	}
 	at := base.AddDate(0, 0, 4).Add(time.Hour)
 	missed := push(at, 20.1, false, "familiar")
-	called := 0
-	s.triage.Patterns = "observe"
-	s.triage.Mode = "shadow"
-	s.triage.SelfHosted = true
-	s.triage.Decide = func(_ context.Context, b triage.Batch) (triage.Result, error) {
-		called++
-		return triage.Result{Answers: map[string]triage.Answer{triage.Name(0): {Choice: "ignore"}}}, nil
-	}
-	push(at.Add(time.Minute), 20.1, false, "familiar")
-	if called != 0 {
-		t.Fatal("a single reading went through the scorer")
-	}
-	s.triage.Mode = "local"
-	s.triage.Patterns = "adaptive"
 	push(at.Add(2*time.Minute), 30, false, "unusual")
 	push(at.Add(3*time.Minute), 20.1, true, "")
 	before := f.snapshot().Version

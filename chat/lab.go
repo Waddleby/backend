@@ -82,7 +82,7 @@ type LimitTrial struct {
 	Unverified int     `json:"unverified"`
 }
 
-// BusyTrial counts what updates did, or would have done while observing, when
+// BusyTrial counts what updates did when
 // they reached a conversation in the middle of an exchange. Wrong counts
 // interruptions the owner marked as less useful.
 type BusyTrial struct {

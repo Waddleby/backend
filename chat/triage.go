@@ -15,13 +15,11 @@ import (
 )
 
 type TriageConfig struct {
-	Patterns       string
 	Timing         string
 	Investigations string
 	SelfHosted     bool
 	Mode           string
 	Confidence     float64
-	Busy           string
 	Window         time.Duration
 	MonthlyTokens  int
 	Decide         triage.Decide
@@ -37,20 +35,6 @@ func (s *Store) ConfigureTriage(c TriageConfig) error {
 	}
 	if !(c.Confidence > 0 && c.Confidence <= 1) {
 		return errors.New("triage confidence must be above 0 and at most 1")
-	}
-	switch c.Busy {
-	case "":
-		c.Busy = "observe"
-	case "off", "observe", "adaptive":
-	default:
-		return errors.New("invalid busy update policy")
-	}
-	switch c.Patterns {
-	case "":
-		c.Patterns = "adaptive"
-	case "off", "observe", "adaptive":
-	default:
-		return errors.New("invalid wake pattern policy")
 	}
 	switch c.Timing {
 	case "":
@@ -175,27 +159,25 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		if _, err := tx.Exec(ctx, "UPDATE connector_events SET trial=$1 WHERE id=ANY($2::uuid[])", group, ids); err != nil {
 			return false, err
 		}
-		if cfg.Patterns != "off" {
-			kept := 0
-			for i, id := range ids {
-				if sampled[i] {
-					handled, err := s.considerPattern(ctx, tx, id)
-					if err != nil {
-						return false, err
-					}
-					if handled {
-						continue
-					}
+		kept := 0
+		for i, id := range ids {
+			if sampled[i] {
+				handled, err := s.considerPattern(ctx, tx, id)
+				if err != nil {
+					return false, err
 				}
-				ids[kept], input.Items[kept] = id, input.Items[i]
-				kept++
+				if handled {
+					continue
+				}
 			}
-			if kept == 0 {
-				return true, nil
-			}
-			ids = ids[:kept]
-			input.Items = input.Items[:kept]
+			ids[kept], input.Items[kept] = id, input.Items[i]
+			kept++
 		}
+		if kept == 0 {
+			return true, nil
+		}
+		ids = ids[:kept]
+		input.Items = input.Items[:kept]
 		route := "local"
 		// Do not split a mixed group or pay for a second classifier when an
 		// owner's instruction, commitment or explicit watch needs review.
