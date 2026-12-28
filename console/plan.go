@@ -2,6 +2,7 @@ package console
 
 import (
 	"crypto/rand"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
@@ -20,7 +21,18 @@ func (c *Console) planLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		_ = json.MarshalWrite(w, map[string]string{"status": c.Plan(r.Context(), "status")})
+		reply := struct {
+			Status string         `json:"status"`
+			Models jsontext.Value `json:"models,omitempty"`
+		}{Status: c.Plan(r.Context(), "status")}
+		if reply.Status == "connected" {
+			// An older agent or an unreachable provider gives no list. The
+			// sign-in itself still works.
+			if list := jsontext.Value(c.Plan(r.Context(), "models")); list.Kind() == '[' && list.IsValid() {
+				reply.Models = list
+			}
+		}
+		_ = json.MarshalWrite(w, reply)
 		return
 	}
 	host := url.URL{Host: r.Host}
