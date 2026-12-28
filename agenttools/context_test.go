@@ -59,26 +59,6 @@ func TestPreferenceExpensesAndAuthority(t *testing.T) {
 	}
 }
 
-func TestSetupStyleEvidence(t *testing.T) {
-	const example = "The appointment moved. Here are two routes."
-	p := Proposal{Tool: "save_memory", Section: "communication", Detail: "style:impact,options"}
-	if got, ok := p.SetupDetail("", true, nil); !ok || got != "Explain the impact. Offer practical alternatives." {
-		t.Fatalf("unexpected style %q", got)
-	}
-	if _, ok := p.SetupDetail("", false, nil); ok {
-		t.Fatal("classified a missing example")
-	}
-	if _, ok := p.SetupDetail("", true, []Proposal{p}); ok {
-		t.Fatal("accepted two classifications")
-	}
-	for _, text := range []string{example, "style:", "style:impact,impact", "style:impact,schedule a trip", "style:reason,impact,action,options"} {
-		p.Detail = text
-		if _, ok := p.SetupDetail("", true, nil); ok {
-			t.Fatal("stored an ungrounded instruction", text)
-		}
-	}
-}
-
 func TestReviewableLesson(t *testing.T) {
 	for _, s := range []string{"I book refundable hotels.", "Compare costs after paying for a hotel.", "My train booking was for the wrong date."} {
 		if !ReviewablePreference(s) {

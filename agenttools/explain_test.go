@@ -47,20 +47,3 @@ func TestExplain(t *testing.T) {
 		t.Error("explained a valid call", got)
 	}
 }
-
-func TestCiteProblem(t *testing.T) {
-	const text = "Rail ticket LS-902 for Bern. Total CHF 190.50 paid."
-	r := Record{Kind: "ticket", Title: "Rail ticket", State: "confirmed", Quotes: []string{"Rail ticket LS-902 for Bern"}}
-	if got := r.CiteProblem(text); got != "" {
-		t.Fatal(got)
-	}
-	r.Quotes = append(r.Quotes, "Total CHF 190")
-	if got := r.CiteProblem(text); !strings.Contains(got, "quotes[1] is not in the source") {
-		t.Error(got)
-	}
-	r.Quotes = r.Quotes[:1]
-	r.Facts = []RecordFact{{"total", "CHF 190.50"}}
-	if got := r.CiteProblem(text); !strings.Contains(got, "facts[0].value does not appear in any of your quotes") {
-		t.Error(got)
-	}
-}

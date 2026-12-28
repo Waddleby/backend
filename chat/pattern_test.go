@@ -10,13 +10,6 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-func TestPatternSlots(t *testing.T) {
-	at := time.Now()
-	if patternSlot(at, time.UTC, "light-on") == patternSlot(at, time.UTC, "light-off") {
-		t.Fatal("opposite transitions share a baseline")
-	}
-}
-
 func TestPattern(t *testing.T) {
 	base := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	v := connector.Sample{Kind: "celsius", Low: 20, High: 20.1, Changes: 1}

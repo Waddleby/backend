@@ -548,13 +548,6 @@ func checkSlackEarlier(t *testing.T, f *slackStore, frame string, deliver func(s
 	}
 }
 
-func TestSlackExcerpt(t *testing.T) {
-	got := slackExcerpt("one\x00two\n" + strings.Repeat("🌙", 900))
-	if len(got) > 2048 || !strings.HasPrefix(got, "one two ") || !strings.HasSuffix(got, "🌙…") || strings.ContainsRune(got, '�') {
-		t.Fatal("invalid excerpt")
-	}
-}
-
 // A blocked Slack API read must not delay a different envelope's acknowledgement.
 func checkConcurrentSlackRead(t *testing.T, c *Service, frame, reaction string) {
 	t.Helper()

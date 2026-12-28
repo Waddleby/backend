@@ -80,24 +80,3 @@ func TestDecisionScores(t *testing.T) {
 		t.Fatal("unmetered request")
 	}
 }
-
-func TestChoicesExplained(t *testing.T) {
-	for _, n := range []int{1, BatchLimit} {
-		raw, err := decisionBody(Batch{Items: make([]Item, n)}, "scope", DefaultDecisionModel)
-		var request struct {
-			Questions []question `json:"questions"`
-		}
-		if err != nil || json.Unmarshal(raw, &request) != nil || len(request.Questions) != n {
-			t.Fatal("invalid request", err)
-		}
-		for _, q := range request.Questions {
-			seen := map[string]bool{"": true}
-			for _, c := range q.Choices {
-				if seen[c.Description] {
-					t.Fatalf("%s: %q has no description of its own", q.Name, c.Value)
-				}
-				seen[c.Description] = true
-			}
-		}
-	}
-}

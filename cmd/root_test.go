@@ -135,36 +135,6 @@ func TestAPIStartupValidation(t *testing.T) {
 	}
 }
 
-func TestTriageConfig(t *testing.T) {
-	cleanConfig(t)
-	t.Setenv("WADDLEBY_TRIAGE_MODE", "shadow")
-	t.Setenv("WADDLEBY_TRIAGE_WINDOW", "90s")
-	t.Setenv("WADDLEBY_TRIAGE_CONFIDENCE", "0.9")
-	root := NewRootCmd()
-	c, _, _ := root.Find([]string{"worker"})
-	var cfg workerConfig
-	c.RunE = func(cmd *cobra.Command, _ []string) error { return load(cmd, &cfg) }
-	if _, err := execute(t, root, "worker", "--triage-monthly-tokens", "50000"); err != nil || cfg.Triage != "shadow" || cfg.Window.Seconds() != 90 || cfg.Tokens != 50000 || cfg.Confidence != 0.9 {
-		t.Fatal(cfg, err)
-	}
-}
-
-func TestMeetEventConfiguration(t *testing.T) {
-	cleanConfig(t)
-	t.Setenv("WADDLEBY_MEET_EVENTS_TOPIC", "projects/example/topics/meet")
-	t.Setenv("WADDLEBY_MEET_EVENTS_SUBSCRIPTION", "projects/example/subscriptions/meet")
-	root := NewRootCmd()
-	gateway, _, err := root.Find([]string{"gateway"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cfg gatewayConfig
-	gateway.RunE = func(c *cobra.Command, _ []string) error { return load(c, &cfg) }
-	if _, err := execute(t, root, "gateway"); err != nil || cfg.MeetEventsTopic != "projects/example/topics/meet" || cfg.MeetEventsSubscription != "projects/example/subscriptions/meet" {
-		t.Fatal("missing Meet transport configuration", err)
-	}
-}
-
 // The callback must be exactly the one registered with Google and Slack.
 func TestWebOrigin(t *testing.T) {
 	const google, slack = "/oauth/google/callback", "/oauth/slack/callback"

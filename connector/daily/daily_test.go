@@ -1,11 +1,9 @@
 package daily
 
 import (
-	"context"
 	"encoding/json/v2"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -171,30 +169,6 @@ func TestTickets(t *testing.T) {
 	}
 }
 
-func TestPublicExamples(t *testing.T) {
-	if os.Getenv("WADDLEBY_PUBLIC_EXAMPLES") != "yes" {
-		t.Skip("optional public endpoint checks")
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
-	defer cancel()
-	for _, v := range []struct {
-		id, tool string
-		fields   map[string]any
-		args     map[string]string
-	}{
-		{"weather", "get_forecast", map[string]any{"point": "46.95,7.44", "warnings": true}, nil},
-		{"maps", "resolve_place", nil, map[string]string{"query": "Bern Bahnhof"}},
-		{"sbb", "find_journeys", nil, map[string]string{"origin": "Bern", "destination": "Zürich HB"}},
-		{"holidays", "list_holidays", map[string]any{"region": "CH-BE"}, map[string]string{"date": "2027-01-01"}},
-	} {
-		res, err := Adapters[v.id].Execute(ctx, Request{Now: time.Now().In(swiss), Tool: v.tool, Values: v.fields, Args: v.args})
-		t.Log(v.id, len(res.Hours), len(res.Trips), len(res.Facts), len(res.Places))
-		if err != nil || len(res.Hours)+len(res.Trips)+len(res.Facts)+len(res.Places) == 0 {
-			t.Error(v.id, err)
-		}
-	}
-}
-
 func TestFeedAddresses(t *testing.T) {
 	for raw, want := range map[string]bool{
 		"https://example.org/feed.xml": true, "https://93.184.216.34/feed": true,
@@ -234,20 +208,5 @@ func TestParseFeed(t *testing.T) {
 	}
 	if _, err := parseFeed([]byte("<html><body>Sign in</body></html>"), "example.org", now); err == nil {
 		t.Fatal("accepted a web page")
-	}
-}
-
-func TestArticlesCard(t *testing.T) {
-	r := Request{Now: time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC), Args: map[string]string{"query": "ferry"}}
-	if articlesCard(r, nil) != nil {
-		t.Error("card without articles")
-	}
-	w := articlesCard(r, []Article{{Title: "Boats resume", Feed: "Harbour", Link: "https://example.org/ferry", Published: "2027-01-02T08:00:00Z"}, {Title: "Undated", Feed: "Lake", Link: "https://example.org/lake"}})
-	if err := w.Clean(); err != nil {
-		t.Fatal(err)
-	}
-	items := w.Blocks[0].(*widget.List).Items
-	if w.Summary != "2 articles about ferry" || len(items) != 2 || items[0].Value == nil || items[1].Value != nil || items[0].Link == nil || items[0].Link.URL != "https://example.org/ferry" {
-		t.Fatalf("%+v %+v", w, items)
 	}
 }

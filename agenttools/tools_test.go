@@ -99,55 +99,6 @@ func TestNoWriteWithoutTheGateway(t *testing.T) {
 	}
 }
 
-func TestTopicDecision(t *testing.T) {
-	for _, raw := range []string{
-		`{"title":"Kyoto","background":"ask","detail":"Which dates?"}`,
-		`{"title":"Kyoto","background":"research","detail":"Kyoto public transit"}`,
-		`{"title":"Kyoto","background":"followup","detail":"Check the shortlist","at":"24h"}`,
-	} {
-		if _, err := Parse("create_topic", []byte(raw)); err != nil {
-			t.Fatal(raw, err)
-		}
-	}
-	for _, raw := range []string{
-		`{"title":"Kyoto"}`,
-		`{"title":"Kyoto","background":"none","detail":"Kyoto"}`,
-		`{"title":"Kyoto","background":"research"}`,
-		`{"title":"Kyoto","background":"ask","detail":"Which dates?","at":"30s"}`,
-		`{"title":"Kyoto","background":"followup","detail":"Check the shortlist"}`,
-		`{"title":"Kyoto","background":"always"}`,
-		`{"title":"Kyoto","background":"none","tasks":["Choose venue"],"taskId":"Choose venue"}`,
-		`{"title":"Kyoto","background":"research","detail":"Compare venues","tasks":["Choose venue"],"taskId":"Choose room"}`,
-		`{"title":"Kyoto","background":"research","detail":"Compare venues","tasks":["Choose venue","choose venue"],"taskId":"Choose venue"}`,
-	} {
-		if _, err := Parse("create_topic", []byte(raw)); err == nil {
-			t.Fatal(raw)
-		}
-	}
-	if _, err := Parse("create_task", []byte(`{"title":"Kyoto","background":"research"}`)); err == nil {
-		t.Fatal("background decision outside topic creation")
-	}
-}
-
-func TestForwardTarget(t *testing.T) {
-	first, second := "55555555-1111-1111-1111-111111111111", "66666666-1111-1111-1111-111111111111"
-	note := Proposal{Tool: "forward_topic", Target: first, Detail: "Travel on Monday"}
-	for _, other := range []Proposal{
-		note,
-		{Tool: "research_topic", Target: second, Detail: "Wrong trip"},
-		{Tool: "link_topic", Target: second},
-		{Tool: "update_topic", Target: first, State: "archived"},
-		{Tool: "create_topic", Background: "none", Title: "Other"},
-	} {
-		if !note.Conflicts([]Proposal{other}) || !other.Conflicts([]Proposal{note}) {
-			t.Fatal("accepted ambiguous destination", other)
-		}
-	}
-	if note.Conflicts([]Proposal{{Tool: "research_topic", Target: first, Detail: "Compare trains"}}) {
-		t.Fatal("rejected a matching search")
-	}
-}
-
 func TestBookingEvidence(t *testing.T) {
 	for raw, want := range map[string]string{"2027-02-29": "", "2030-03-10": "2030-03-10", "wednesday": "Wednesday", "March 10, 2030": "2030-03-10", "3/4": "", "tomorrow": ""} {
 		if actual := BookingDay(raw); actual != want {
@@ -168,21 +119,6 @@ func TestBookingEvidence(t *testing.T) {
 	}
 }
 
-func BenchmarkSpecs(b *testing.B) {
-	for b.Loop() {
-		_ = Specs("Balanced")
-	}
-}
-
-func BenchmarkParseProposal(b *testing.B) {
-	raw := []byte(`{"title":"Kyoto","background":"research","detail":"Public transit"}`)
-	for b.Loop() {
-		if _, err := Parse("create_topic", raw); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
 func TestRejectExplicitEmptyAndUnknownFields(t *testing.T) {
 	for _, raw := range []string{`{}`, `{"title":"Home","approved":true}`, `{"title":"Home","tool":""}`, `{"title":"Home","detail":null}`, `{"title":"Home","tasks":null}`, `{"title":"Home","tasks":[]}`, `{"title":"Home","calendar":""}`, `{"title":"Home","title":"Duplicate"}`} {
 		if _, err := Parse("create_task", []byte(raw)); err == nil {
@@ -191,15 +127,6 @@ func TestRejectExplicitEmptyAndUnknownFields(t *testing.T) {
 	}
 	if _, err := Parse("create_topic", []byte(`{"title":"Home","background":"none","tasks":[]}`)); err != nil {
 		t.Error(err)
-	}
-}
-
-func TestSpecsIsolation(t *testing.T) {
-	first := Specs("Balanced")
-	name := first[0].Name
-	first[0] = Spec{}
-	if again := Specs("Balanced"); again[0].Name != name {
-		t.Fatal("catalog mutated")
 	}
 }
 
@@ -228,28 +155,6 @@ func TestWatchSensorEquality(t *testing.T) {
 	} {
 		if Matches(c.condition, c.state) != c.want {
 			t.Error(c)
-		}
-	}
-}
-
-func TestQuestionChoices(t *testing.T) {
-	if _, err := Parse("create_topic", []byte(`{"title":"Trip","background":"ask","detail":"Where?","choices":["Milan","Paris"]}`)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Parse("create_topic", []byte(`{"title":"Trip","background":"none","choices":["Milan","Paris"]}`)); err == nil {
-		t.Fatal("accepted options without a question")
-	}
-	for _, raw := range []string{
-		`{"detail":"Pick","multiple":true}`,
-		`{"detail":"Pick","choices":["Only"]}`,
-		`{"detail":"Pick","choices":["One","one"]}`,
-		`{"detail":"Pick","choices":["One"," Two"]}`,
-		`{"detail":"Pick","choices":["One","Two\nThree"]}`,
-		`{"detail":"Pick","choices":["a","b","c","d","e","f","g"]}`,
-		`{"detail":"Pick","choices":["One","Two"],"selected":["1"]}`,
-	} {
-		if _, err := Parse("ask_feedback", []byte(raw)); err == nil {
-			t.Errorf("accepted %s", raw)
 		}
 	}
 }

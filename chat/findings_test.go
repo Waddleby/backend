@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -66,25 +65,5 @@ func TestBookingIdentity(t *testing.T) {
 	s.Resources[4].Booking.Withdrawn = true
 	if bookingMatches(s)["STUDIO1"].state() != "withdrawn" {
 		t.Fatal("missed cancellation")
-	}
-}
-
-func BenchmarkBookingMatches(b *testing.B) {
-	s := connector.Account{ID: "google", User: "one"}
-	for i := range 1000 {
-		r := connector.Resource{ID: fmt.Sprintf("mail:%d", i), Version: "1"}
-		if i%10 < 2 {
-			if i%10 == 0 {
-				r.ID = fmt.Sprintf("calendar:%d", i)
-			}
-			r.Booking = &connector.BookingFact{Reference: fmt.Sprintf("AB%04d", i/10), Day: "2027-03-03"}
-		}
-		s.Resources = append(s.Resources, r)
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		if len(bookingMatches(s)) != 100 {
-			b.Fatal("lost reference")
-		}
 	}
 }

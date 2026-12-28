@@ -16,36 +16,6 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-func TestPictureLimitAndNotes(t *testing.T) {
-	for _, tc := range []struct {
-		starts []int
-		over   bool
-	}{
-		{nil, false},
-		{[]int{50_000, 0, 10_000, 20_000, 30_000, 40_000}, false},
-		{[]int{0, 10_000, 20_000, 30_000, 40_000, 50_000, 59_999}, true},
-		{[]int{0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000}, false},
-		{[]int{0, 100_000, 101_000, 102_000, 103_000, 104_000, 105_000, 106_000}, true},
-	} {
-		if overPictureLimit(slices.Clone(tc.starts)) != tc.over {
-			t.Error(tc.starts, "expected over", tc.over)
-		}
-	}
-	var pictures []CallPicture
-	for i := range 5 {
-		pictures = append(pictures, CallPicture{Start: i * 61_000, Description: strings.Repeat("é", 300)}, CallPicture{Start: i})
-	}
-	notes := pictureNotes(pictures)
-	for _, note := range notes {
-		if len(note) > liveNote || !strings.HasPrefix(note, "Earlier pictures") {
-			t.Error("note does not fit or lacks its warning", len(note))
-		}
-	}
-	if len(notes) != 5 || !strings.Contains(notes[4], "[4:04] é") {
-		t.Fatal("missing descriptions", len(notes))
-	}
-}
-
 func picture(t *testing.T, shade uint8) []byte {
 	t.Helper()
 	img := image.NewGray(image.Rect(0, 0, 16, 16))

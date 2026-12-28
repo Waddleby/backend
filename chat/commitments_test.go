@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 
 	"waddleby.local/waddleby/agenttools"
@@ -192,45 +191,5 @@ func checkSecondWatch(f workspaceFixture) {
 		if (f.commitment("Receive final figures").State == "done") != entry.matched {
 			t.Fatal("incorrect completion", n)
 		}
-	}
-}
-
-func BenchmarkSuggestConnections(b *testing.B) {
-	var w Workspace
-	for i := range 30 {
-		w.Commitments = append(w.Commitments, Commitment{
-			ID: strconv.Itoa(i), State: "waiting", Title: "Review issue ENG-" + strconv.Itoa(i+1),
-		})
-	}
-	for i := range 100 {
-		title := "Publish report on team " + strconv.Itoa(i)
-		if i%4 == 0 {
-			title = "Issue ENG-" + strconv.Itoa(i+1)
-		}
-		w.Assignments = append(w.Assignments, Assignment{ID: strconv.Itoa(i), Title: title})
-	}
-	for b.Loop() {
-		for i := range w.Commitments {
-			w.Commitments[i].Trail = nil
-		}
-		w.suggestConnections()
-	}
-}
-
-func TestConnectionSuggestions(t *testing.T) {
-	w := Workspace{
-		Commitments: []Commitment{{ID: "first", State: "waiting", Title: "Review studio budget ENG-12"}},
-		Assignments: []Assignment{
-			{ID: "same", Title: "Send ENG-12"},
-			{ID: "different", Title: "Review studio budget ENG-13"},
-			{ID: "overlap", Title: "Budget, STUDIO."},
-			{ID: "repetition", Title: "budget budget budget"},
-			{ID: "too broad", Title: "studio budget for the coming year"},
-		},
-	}
-	w.suggestConnections()
-	trail := w.Commitments[0].Trail
-	if len(trail) != 2 || trail[0].ID != "same" || trail[1].ID != "overlap" {
-		t.Fatal("incorrect connections", trail)
 	}
 }

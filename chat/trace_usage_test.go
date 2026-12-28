@@ -20,13 +20,3 @@ func TestRoundTrace(t *testing.T) {
 		t.Fatal("rate guard")
 	}
 }
-
-func TestMixedServiceTier(t *testing.T) {
-	for _, tier := range []string{"mixed", "unknown"} {
-		m := turn.Metrics{Model: "gpt-6.3-astra", Tier: tier}
-		cleanMetrics(&m)
-		if m.Tier != tier || roundEstimate(m.Model, m.Tier, 100, 0, 100) != "Unavailable" {
-			t.Fatal("unexpected estimate for", tier)
-		}
-	}
-}

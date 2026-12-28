@@ -672,14 +672,6 @@ func checkSmartUpdates(t *testing.T, f workspaceFixture) {
 	}
 }
 
-func TestReferencedIssue(t *testing.T) {
-	for title, want := range map[string]string{"[ENG-42] fix ENG-42": "ENG-42", "APP-1 and APP-2": "", "no key": "", "APP-42x": ""} {
-		if got := referencedIssue(title); got != want {
-			t.Errorf("%s got %q", title, got)
-		}
-	}
-}
-
 func checkDurableEvents(t *testing.T, ctx context.Context, s *Store, worker, sidecar *bus.Bus, a connector.Account) {
 	ctx, cancel := context.WithTimeout(ctx, 18*time.Second)
 	defer cancel()

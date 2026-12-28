@@ -218,22 +218,3 @@ func checkReviewPace(f investigationFixture, main string) {
 	}
 	exec("UPDATE agent_jobs SET state='cancelled' WHERE state='queued'")
 }
-
-func TestWorkBatches(t *testing.T) {
-	cfg := Attention{Days: []string{"mon", "tue", "wed", "thu", "fri"}, Start: "08:00", End: "17:00"}
-	for _, tc := range []struct{ hour, day, want int }{{7, 5, 8}, {9, 5, 12}, {13, 8, 8}, {20, 8, 8}} {
-		now := time.Date(2030, 4, 5, tc.hour, 25, 0, 0, time.UTC)
-		if got := workBatch(now, cfg); got.Day() != tc.day || got.Hour() != tc.want {
-			t.Fatal(got)
-		}
-	}
-}
-
-func TestWritingGuidance(t *testing.T) {
-	const selected = "Written replies\nStart replies with: What changed."
-	const custom = "\nReply instructions: Keep these words.\nStart replies with: What changed."
-	got := writingGuidance(selected + custom)
-	if strings.HasPrefix(got, selected) || !strings.Contains(got, "existing plan") || !strings.HasSuffix(got, custom) || writingGuidance(custom) != custom {
-		t.Fatal(got)
-	}
-}

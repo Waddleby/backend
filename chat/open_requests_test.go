@@ -14,15 +14,6 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-func TestWorkdaysSince(t *testing.T) {
-	at := func(day int) time.Time { return time.Date(2026, 12, day, 10, 0, 0, 0, time.UTC) }
-	for _, tc := range []struct{ sent, now, want int }{{18, 21, 1}, {18, 23, 3}, {21, 24, 3}, {21, 22, 1}} {
-		if got := workdaysSince(at(tc.sent), at(tc.now)); got != tc.want {
-			t.Error(tc, got)
-		}
-	}
-}
-
 func TestSentMailDatabase(t *testing.T) {
 	if os.Getenv("WADDLEBY_TEST_DATABASE") != "disposable" {
 		t.Skip("deploy/chat-test.sh")

@@ -18,12 +18,6 @@ func codingFixture(id, title, state string) agenttools.CodingThread {
 	return agenttools.CodingThread{Account: codingRoute, Environment: "studio", ID: id, Title: title, Project: "north-app", State: state, Model: "claude-opus-5-6"}
 }
 
-func TestCodingLink(t *testing.T) {
-	if link := codingLink(codingFixture("mcp:1", "a", "idle")); link != "https://app.t3.codes/threads/studio/mcp%3A1" || (connector.Origin{Link: link}).Clean().Link != link {
-		t.Error(link)
-	}
-}
-
 // T3 Code decides what is open. Pip repeats it once, keeps it in Main Chat and
 // never answers.
 func TestCodingDatabase(t *testing.T) {

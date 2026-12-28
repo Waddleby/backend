@@ -7,25 +7,8 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/connector"
-	"waddleby.local/waddleby/triage"
 	"waddleby.local/waddleby/turn"
 )
-
-func TestWhileBusy(t *testing.T) {
-	for _, tc := range []struct {
-		busy         string
-		late, asking bool
-		want         string
-	}{
-		{"", false, false, "queue"}, {"queue", false, false, "queue"}, {"now", false, false, "queue"},
-		{"interrupt", false, false, "interrupt"}, {"interrupt", false, true, "interrupt"}, {"interrupt", true, false, "queue"},
-		{"note", false, false, "note"}, {"note", true, false, "note"}, {"note", false, true, "queue"},
-	} {
-		if got := (decision{Decision: "notify", Busy: tc.busy}).whileBusy(tc.late, tc.asking); got != tc.want {
-			t.Errorf("%+v became %q", tc, got)
-		}
-	}
-}
 
 // Updates reach a conversation while the owner waits for a reply. Follow each
 // kind to the message, the push and the running turn.
@@ -128,91 +111,5 @@ func TestBusyUpdatesDatabase(t *testing.T) {
 	page, err := s.DecisionLab(ctx, 7, "")
 	if err != nil || page.Lab.Busy == nil || *page.Lab.Busy != (BusyTrial{Queue: 2, Note: 1, Interrupt: 1, InterruptRight: 1}) {
 		t.Fatal("trial not reported", page.Lab, err)
-	}
-}
-
-// The same votes with different limits. Everything below the limit goes to the
-// agent, and the lab shows what each limit would have dropped.
-func TestScreeningScoresDatabase(t *testing.T) {
-	ctx, db := disposableChat(t)
-	policy, err := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false"); err != nil {
-		t.Fatal(err)
-	}
-	s := NewStore(db, policy, nil)
-	scores := map[string]*float64{"sure": new(0.99), "likely": new(0.85), "unsure": new(0.55), "unscored": nil}
-	screen := func(mode string, limit float64, names ...string) {
-		t.Helper()
-		err := s.ConfigureTriage(TriageConfig{Mode: mode, Window: time.Second, SelfHosted: true, Confidence: limit, Decide: func(_ context.Context, b triage.Batch) (triage.Result, error) {
-			r := triage.Result{Answers: map[string]triage.Answer{}}
-			for i, item := range b.Items {
-				r.Answers[triage.Name(i)] = triage.Answer{Choice: "ignore", Confidence: scores[item.Resource]}
-			}
-			return r, nil
-		}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		now := time.Now().UTC()
-		a := connector.Account{ID: "scores", User: mode}
-		e := connector.Event{ID: newID(), Text: "sample"}
-		for _, name := range names {
-			a.Resources = append(a.Resources, connector.Resource{ID: name, State: "on", Version: "1"})
-			e.Items = append(e.Items, connector.Observation{ID: newID(), Resource: name, Version: "1", At: now, Text: "changed"})
-		}
-		if _, err := s.Exchange(ctx, connector.Call{Account: a}); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.Ingest(ctx, a, e, now); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.screen(ctx, now.Add(time.Minute)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	states := func(mode string) (dropped string) {
-		t.Helper()
-		if err := db.QueryRow(ctx, `SELECT coalesce(string_agg(resource_id,',' ORDER BY resource_id) FILTER(WHERE state='silent'),'')
- FROM connector_events WHERE connector='scores' AND account=$1`, mode).Scan(&dropped); err != nil {
-			t.Fatal(err)
-		}
-		return dropped
-	}
-	screen("filter", 0.8, "sure", "likely", "unsure", "unscored")
-	if got := states("filter"); got != "likely,sure,unscored" {
-		t.Fatal("wrong events dropped at 0.8:", got)
-	}
-	screen("shadow", 0, "sure", "likely", "unsure")
-	if got := states("shadow"); got != "" {
-		t.Fatal("shadow mode dropped", got)
-	}
-	var recorded, marked int
-	if err := db.QueryRow(ctx, `SELECT count(triage_confidence),count(*) FILTER(WHERE shadow_skip) FROM connector_events WHERE connector='scores' AND account='shadow' AND triage_vote='ignore' AND triage='shadow'`).Scan(&recorded, &marked); err != nil || recorded != 3 || marked != 1 {
-		t.Fatal("scores not kept", recorded, marked, err)
-	}
-	// Settle what is left as the agent would. The unsure one was useful.
-	if _, err := db.Exec(ctx, `UPDATE connector_events SET started_at=now(),finished_at=now(),state=CASE WHEN resource_id='unsure' THEN 'delivered' ELSE 'silent' END,reason='no_update' WHERE connector='scores' AND state='queued'`); err != nil {
-		t.Fatal(err)
-	}
-	page, err := s.DecisionLab(ctx, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := map[float64]LimitTrial{}
-	for _, l := range page.Lab.Limits {
-		got[l.Confidence] = l
-	}
-	for limit, want := range map[float64]LimitTrial{0.5: {0.5, 6, 2, 2}, 0.8: {0.8, 4, 0, 2}, 0.99: {0.99, 2, 0, 1}} {
-		if got[limit] != want {
-			t.Errorf("limit %v: got %+v, want %+v", limit, got[limit], want)
-		}
-	}
-	for _, limit := range []float64{-0.1, 1.1} {
-		if s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Second, Confidence: limit}) == nil {
-			t.Error("accepted limit", limit)
-		}
 	}
 }

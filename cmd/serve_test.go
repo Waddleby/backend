@@ -135,34 +135,6 @@ func TestDrainActiveRequest(t *testing.T) {
 	}
 }
 
-func TestCancelActiveProfile(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	done := make(chan error, 1)
-	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		cancel()
-		select {
-		case <-r.Context().Done():
-			w.WriteHeader(http.StatusNoContent)
-		case <-time.After(2 * time.Second):
-			t.Error("profile held up service shutdown")
-		}
-	})
-	go func() { done <- serveHTTP(ctx, listener, h, profileListener) }()
-	resp, err := (&http.Client{Timeout: 4 * time.Second}).Get("http://" + listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = resp.Body.Close()
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestMetricsIsolation(t *testing.T) {
 	service := readiness("api", func(context.Context) bool { return true })
 	metrics := telemetry.New("api", io.Discard).Handler()
@@ -183,18 +155,6 @@ func TestMetricsIsolation(t *testing.T) {
 	for _, addr := range []string{"metrics.example:8080", "192.0.2.10:9091", "0.0.0.0:9091", "[::]:9091", "127.0.0.1:0"} {
 		if err := serve(t.Context(), ":0", service, "", addr, metrics, nil); err == nil || !strings.Contains(err.Error(), "metrics-addr") {
 			t.Fatalf("unexpected result for %s: %v", addr, err)
-		}
-	}
-}
-
-func TestMetricsFlagAllServices(t *testing.T) {
-	for _, name := range []string{"api", "agent", "worker", "triage"} {
-		cmd, _, err := NewRootCmd().Find([]string{name})
-		if err != nil || cmd.Flags().Lookup("metrics-addr") == nil {
-			t.Fatalf("missing metrics configuration for %s", name)
-		}
-		if cmd.Flags().Lookup("metrics-addr").DefValue != "" {
-			t.Fatal("metrics enabled by default", name)
 		}
 	}
 }

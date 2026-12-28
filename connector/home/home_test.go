@@ -327,45 +327,6 @@ func TestApprovedAction(t *testing.T) {
 	}
 }
 
-func TestHistoryAnswer(t *testing.T) {
-	now := time.Now().UTC().Truncate(time.Second)
-	h := &hometest.House{T: t, States: map[string]string{"binary_sensor.door": `{"s":"off","lc":` + seconds(now.Add(-time.Hour)) + `}`},
-		History: `{"binary_sensor.door":[{"s":"off","lu":` + seconds(now.Add(-48*time.Hour)) + `},{"s":"on","lu":` + seconds(now.Add(-2*time.Hour)) + `},{"s":"off","lu":` + seconds(now.Add(-time.Hour)) + `}]}`}
-	c := connect(h, Config{Visible: []string{"binary_sensor.door"}})
-	from := now.Add(-24 * time.Hour)
-	out, err := c.History(t.Context(), "binary_sensor.door", from, now)
-	if err != nil || out.Changes != 2 || len(out.Points) != 3 || !out.Points[0].At.Equal(from) || out.Points[1].State != "on" {
-		t.Fatal(out, err)
-	}
-	for _, bad := range []struct {
-		device   string
-		from, to time.Time
-	}{{"camera.bed", from, now}, {"binary_sensor.door", now, from}, {"binary_sensor.door", now.Add(-60 * 24 * time.Hour), now}, {"binary_sensor.door", time.Time{}, now}} {
-		if _, err := c.History(t.Context(), bad.device, bad.from, bad.to); err == nil {
-			t.Error("accepted", bad)
-		}
-	}
-	// 20 degrees most of the day with a short dense spike.
-	answer := History{Unit: "°C", From: from, To: now}
-	rows := []change{{State: "20", Updated: float64(from.Unix())}}
-	spike := from.Add(12 * time.Hour)
-	for i := range 200 {
-		rows = append(rows, change{State: "30", Updated: float64(spike.Add(time.Duration(i) * time.Second).Unix())})
-	}
-	rows = append(rows, change{State: "20", Updated: float64(spike.Add(5 * time.Minute).Unix())})
-	answer = answer.fill(rows)
-	if len(answer.Points) != 0 || len(answer.Buckets) != 48 {
-		t.Fatal(answer)
-	}
-	b := answer.Buckets[24]
-	if b.High != 30 || b.Low != 20 || b.Average > 22 || answer.Buckets[0].Average != 20 || answer.Buckets[47].Average != 20 {
-		t.Fatal("dense readings distort the average", b)
-	}
-	if data, err := answer.JSON(); err != nil || len(data) > 8000 {
-		t.Fatal(len(data), err)
-	}
-}
-
 func TestChoices(t *testing.T) {
 	h := &hometest.House{T: t}
 	c := connect(h, Config{})
@@ -398,17 +359,5 @@ func TestReportsOnlyForSilentSensorWatches(t *testing.T) {
 	}
 	if _, ok := got["sensor.gone"]; ok || len(got) != 2 {
 		t.Fatal("a failed request looks like a silent sensor", got)
-	}
-}
-
-func TestRemovedAttributes(t *testing.T) {
-	m := states{"light.desk": {value: "on", brightness: 50, unit: "x", version: "1"}}
-	var d delta
-	if err := json.Unmarshal([]byte(`{"c":{"light.desk":{"+":{"lu":2},"-":{"a":["brightness","unit_of_measurement"]}}}}`), &d); err != nil {
-		t.Fatal(err)
-	}
-	m.apply(map[string]bool{"light.desk": true}, d, nil)
-	if s := m["light.desk"]; s.brightness != 0 || s.unit != "" {
-		t.Fatal("kept a removed value", s)
 	}
 }

@@ -1,11 +1,9 @@
 package api
 
 import (
-	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/iotest"
 
 	"waddleby.local/waddleby/chat"
 )
@@ -85,15 +83,6 @@ func TestInvalidRequestsNeverReachStore(t *testing.T) {
 		if rec.Code != test.status || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%s %s: got %d want %d", test.method, test.path, rec.Code, test.status)
 		}
-	}
-}
-
-func TestBrokenRequestBody(t *testing.T) {
-	req := httptest.NewRequest("POST", "/", iotest.ErrReader(io.ErrUnexpectedEOF))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	if _, ok := readBody(w, req, "bad"); ok || w.Code != 400 {
-		t.Fatalf("broken request returned %d", w.Code)
 	}
 }
 

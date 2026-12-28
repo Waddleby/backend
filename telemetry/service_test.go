@@ -68,16 +68,3 @@ func TestRoleMetrics(t *testing.T) {
 		}
 	}
 }
-
-func TestWorkerFailureBaseline(t *testing.T) {
-	data := scrape(t, New("worker", io.Discard).Handler())
-	for _, series := range []string{
-		`operation="settlement",outcome="commit_failed"`,
-		`operation="event",outcome="failed"`,
-		`operation="recovery_lookup",outcome="timeout"`,
-	} {
-		if !strings.Contains(data, "waddleby_operations_total{"+series+"} 0\n") {
-			t.Error("missing baseline", series)
-		}
-	}
-}

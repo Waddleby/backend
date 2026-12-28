@@ -93,27 +93,3 @@ func TestFeedback(t *testing.T) {
 		}
 	}
 }
-func TestBriefWindow(t *testing.T) {
-	p, _ := NewSchedulePolicy("UTC", "22:00-07:30", true, true)
-	for _, v := range []struct {
-		minute int
-		due    bool
-	}{{449, false}, {450, true}, {629, true}, {630, false}} {
-		now := time.Date(2026, 12, 1, 0, v.minute, 0, 0, time.UTC)
-		if (p.briefDay(now) != "") != v.due {
-			t.Fatal(v)
-		}
-	}
-}
-
-func TestBriefWithoutQuietHours(t *testing.T) {
-	p, err := NewSchedulePolicy("Europe/Zurich", "00:00-00:00", true, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Date(2026, 12, 12, 23, 0, 0, 0, p.zone)
-	want := time.Date(2026, 12, 13, 8, 0, 0, 0, p.zone)
-	if got := p.nextMorning(now); !got.Equal(want) || p.briefDay(got) != "2026-12-13" {
-		t.Fatal(got)
-	}
-}

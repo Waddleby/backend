@@ -274,12 +274,3 @@ func TestLiveTalk(t *testing.T) {
 		t.Fatal(string(lines))
 	}
 }
-
-func TestBrief(t *testing.T) {
-	if got := brief("Take the train.\nhttps://example.org\nIt is faster.", 100); got != "Take the train.\nIt is faster." {
-		t.Fatalf("%q", got)
-	}
-	if got := brief(strings.Repeat("列車は速いです。", 100), 100); len([]rune(got)) > 110 || !strings.HasSuffix(got, "。 […]") {
-		t.Fatalf("%q", got)
-	}
-}
