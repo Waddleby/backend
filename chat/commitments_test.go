@@ -68,8 +68,8 @@ func checkCommitments(f workspaceFixture) {
 	a.Resources = []connector.Resource{msg}
 	g.publish(a)
 	g.ingest(a, msg)
-	if !filterCalled {
-		t.Fatal("expected optional scorer to run")
+	if filterCalled {
+		t.Fatal("a single update went through the scorer")
 	}
 	job := g.take(turn.Route)
 	if len(job.events[0].Waiting) != 1 || job.events[0].Waiting[0].ID != c.ID || job.events[0].Waiting[0].Goal != c.Goal {

@@ -2,10 +2,10 @@ FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27.5-trixie@sha256:092
 # Directories and certificates that rarely change, with fixed timestamps.
 FROM buildbase AS files
 RUN set -eu; umask 077; \
-  mkdir -p /certs/etc/ssl/certs /agent/home/waddleby /agent/run/waddleby /agent/var/lib/waddleby/plan /data/var/lib/waddleby/critical /data/var/lib/waddleby/content; \
+  mkdir -p /certs/etc/ssl/certs /agent/home/waddleby /agent/run/waddleby /agent/var/lib/waddleby/plan /agent/opt/waddleby/skills /data/var/lib/waddleby/critical /data/var/lib/waddleby/content; \
   for name in mcp access homeassistant github google linear notion slack discord t3code; do mkdir -p "/data/var/lib/waddleby/settings/$name"; done; \
   cp /etc/ssl/certs/ca-certificates.crt /certs/etc/ssl/certs/; \
-  chmod -R a+rX /certs; chmod 0755 /agent/home /agent/home/waddleby /agent/run /agent/run/waddleby /agent/var /agent/var/lib /agent/var/lib/waddleby /data/var /data/var/lib /data/var/lib/waddleby /data/var/lib/waddleby/settings/*; \
+  chmod -R a+rX /certs /agent/opt; chmod 0755 /agent/home /agent/home/waddleby /agent/run /agent/run/waddleby /agent/var /agent/var/lib /agent/var/lib/waddleby /data/var /data/var/lib /data/var/lib/waddleby /data/var/lib/waddleby/settings/*; \
   chown -R 10001:10001 /agent/home/waddleby /agent/run/waddleby /agent/var/lib/waddleby /data/var/lib/waddleby; \
   find /certs /agent /data -exec touch -h -t 197001010000.00 {} +
 
@@ -57,7 +57,8 @@ COPY --link --from=files /certs/ /
 COPY --link --from=files /agent/ /
 COPY --link --from=binaries /$TARGETOS/$TARGETARCH/bin/waddleby /bin/
 COPY --link --from=binaries /$TARGETOS/$TARGETARCH/usr/ /usr/
-ENV HOME=/home/waddleby PATH=/bin
+ENV HOME=/home/waddleby PATH=/bin \
+  WADDLEBY_PLAN_DIR=/var/lib/waddleby/plan WADDLEBY_SKILLS_DIR=/opt/waddleby/skills
 WORKDIR /tmp
 USER 10001:10001
 ENTRYPOINT ["/bin/waddleby"]

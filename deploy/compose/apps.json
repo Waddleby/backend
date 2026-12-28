@@ -24,7 +24,7 @@
     "environment": {
       "WADDLEBY_GOOGLE_REDIRECT_URI": "${WADDLEBY_GOOGLE_REDIRECT_URI:-http://127.0.0.1:8080/oauth/google/callback}"
     },
-    "secrets": {"google_oauth": {"file": "${WADDLEBY_GOOGLE_OAUTH_FILE:-./private/google_oauth.json}"}}
+    "secrets": {"google_oauth": {"file": "./private/google_oauth.json"}}
   },
   "homeassistant": {
     "environment": {
@@ -43,7 +43,7 @@
       "WADDLEBY_MEET_EVENTS_TOPIC": "${WADDLEBY_MEET_EVENTS_TOPIC:?Set the dedicated Meet topic}",
       "WADDLEBY_MEET_EVENTS_SUBSCRIPTION": "${WADDLEBY_MEET_EVENTS_SUBSCRIPTION:?Set the dedicated Meet pull subscription}"
     },
-    "secrets": {"google_pubsub": {"file": "${WADDLEBY_GOOGLE_PUBSUB_FILE:-./private/google_pubsub.json}"}}
+    "secrets": {"google_pubsub": {"file": "./private/google_pubsub.json"}}
   },
   "notion": {
     "environment": {
@@ -55,7 +55,7 @@
     "secrets": {"apns_key": {"file": "./private/apns_key"}},
     "environment": {
       "WADDLEBY_APNS_TOPIC": "${WADDLEBY_APNS_TOPIC:?Set the signed bundle identifier}",
-      "WADDLEBY_APNS_TEAM": "${WADDLEBY_APNS_TEAM:?Set the Apple team ID}",
+      "WADDLEBY_APPLE_TEAM": "${WADDLEBY_APNS_TEAM:-${WADDLEBY_APPLE_TEAM:?Set the Apple team ID}}",
       "WADDLEBY_APNS_KEY_ID": "${WADDLEBY_APNS_KEY_ID:?Set the signing key ID}",
       "WADDLEBY_APNS_SANDBOX": "${WADDLEBY_APNS_SANDBOX:-false}"
     }
@@ -78,8 +78,7 @@
   },
   "voice": {
     "environment": {
-      "WADDLEBY_LIVE_VOICE": "true",
-      "WADDLEBY_LIVE_VOICE_API_KEY": "${WADDLEBY_LIVE_VOICE_API_KEY:-}"
+      "WADDLEBY_LIVE_VOICE_API_KEY": "${WADDLEBY_LIVE_VOICE_API_KEY:?Set the OpenAI key for calls}"
     }
   }
 }

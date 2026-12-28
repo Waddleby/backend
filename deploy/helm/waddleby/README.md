@@ -94,7 +94,7 @@ Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints
 | T3 Code | `connectors.t3code`. [Share projects](../../t3code.md) after signing in | None |
 | Discord, unofficial | `connectors.discord`. Discord may close accounts that use it. Read the [account risk](../../web.md#discord) first | None |
 | Calls | `voice: true` | `live_voice_api_key` |
-| APNs | `push.topic`, `push.team`, `push.keyID`, `push.sandbox` | `apns_key` |
+| APNs | `push.topic`, `push.keyID`, `push.sandbox`, and `push.team` if it differs from `connectors.apple.team` | `apns_key` |
 | Hosted triage | `triage: shadow` or `filter` | `decisions_api_key`, projected only into triage |
 | Triage with [another provider or your own server](../../connectors.md#another-provider-or-your-own-server) | Also `triageProvider.endpoint` and `model`. For a private address also `network.triage.cidr` and `port` | Optionally `triage_api_key`, projected only into triage instead of `decisions_api_key` |
 

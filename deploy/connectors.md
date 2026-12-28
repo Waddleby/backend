@@ -124,7 +124,7 @@ WADDLEBY_TRIAGE_MODEL=your-model
 Chat decisions work without push. APNs requires an Apple developer account, a signed client with the matching push entitlement, an APNs signing key and outbound HTTPS from the chat API. Use the same bundle identifier and APNs environment across the Mac and iOS builds for one deployment. Use an independent sandbox deployment for development.
 
 1. Put the APNs .p8 file at `private/apns_key`. Ensure the container user can read the file and keep the parent directory private. Do not put the key into an environment variable or the generated Compose file.
-2. Set `WADDLEBY_APNS_TOPIC` to the signed bundle ID, `WADDLEBY_APNS_TEAM` to the Apple team ID and `WADDLEBY_APNS_KEY_ID` to the APNs key ID. Set `WADDLEBY_APNS_SANDBOX=true` for development. Production is the default.
+2. Set `WADDLEBY_APNS_TOPIC` to the signed bundle ID, `WADDLEBY_APPLE_TEAM` to the Apple team ID and `WADDLEBY_APNS_KEY_ID` to the APNs key ID. Set `WADDLEBY_APNS_SANDBOX=true` for development. Production is the default.
 3. After upgrading and enabling AI, include `push` in the [app selection](web.md#deploy-connectors). Keep `private/apps.json` in `COMPOSE_FILE`.
 
 ```sh

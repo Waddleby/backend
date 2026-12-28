@@ -41,6 +41,13 @@ if env_path.is_file():
         print(f"{key} is no longer used. You can delete it from .env.")
     if re.search(r"(?m)^[ \t]*(?:export[ \t]+)?(?:COMPOSE_FILE[ \t]*=.*deploy/compose/lan\.yaml|WADDLEBY_LAN_\w+[ \t]*=)", env_path.read_text()):
         raise SystemExit("The LAN overlay is gone. Follow \"The LAN overlay\" in deploy/README.md to use Caddy, then delete the WADDLEBY_LAN_ lines from .env.")
+    for key, value in re.findall(r"(?m)^[ \t]*(?:export[ \t]+)?(WADDLEBY_GOOGLE_(?:OAUTH|PUBSUB)_FILE)[ \t]*=[ \t]*[\"']?([^\"'\s#]*)", env_path.read_text()):
+        path = private / ("google_" + key.split("_")[2].lower() + ".json")
+        if value and (root / value).resolve() != path.resolve():
+            raise SystemExit(f"{key} is no longer supported. Copy that file to private/{path.name}, then delete the old line from .env.")
+        print(f"{key} is no longer used. You can delete it from .env.")
+    if re.search(r"(?m)^[ \t]*(?:export[ \t]+)?WADDLEBY_APNS_TEAM[ \t]*=", env_path.read_text()):
+        print("WADDLEBY_APNS_TEAM is now WADDLEBY_APPLE_TEAM. Rename it in .env.")
 
 ids = set(args.connector)
 ids.update(p.name.removeprefix("bus_connector_") for p in private.glob("bus_connector_*"))

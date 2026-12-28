@@ -106,8 +106,8 @@ func checkPatterns(f workspaceFixture) {
 		return triage.Result{Answers: map[string]triage.Answer{triage.Name(0): {Choice: "ignore"}}}, nil
 	}
 	push(at.Add(time.Minute), 20.1, false, "familiar")
-	if called != 1 {
-		t.Fatal("observe bypassed the scorer")
+	if called != 0 {
+		t.Fatal("a single reading went through the scorer")
 	}
 	s.triage.Mode = "local"
 	s.triage.Patterns = "adaptive"

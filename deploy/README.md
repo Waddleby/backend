@@ -40,6 +40,19 @@ Migration 107 adds display labels for linked accounts. Apply it before starting 
 
 Migration 106 permits the chat role to postpone a brief item while its conversation is busy. Apply it before starting this worker. See [ChatGPT plan setup](plan.md) for the optional provider and API services.
 
+### Removed settings
+
+Some settings only had one sensible value or repeated another one. An old value that matches the new behavior logs a warning. Any other value stops the start, and the message says what to do.
+
+| Setting | Now |
+| --- | --- |
+| `WADDLEBY_WEB` | The API always serves the web client. |
+| `WADDLEBY_LIVE_VOICE` | Calls are on while `WADDLEBY_LIVE_VOICE_API_KEY` is set. |
+| `WADDLEBY_ADAPTIVE_ROUTING` | Always on. With the optional screening model, single events and batches with a protected one go straight to the agent. Compose installations without the plan overlay had this off. |
+| `WADDLEBY_APNS_TEAM` | Renamed to `WADDLEBY_APPLE_TEAM`, which weather and maps already use. The old name still works in this release. |
+| `WADDLEBY_GOOGLE_OAUTH_FILE`, `WADDLEBY_GOOGLE_PUBSUB_FILE` | Always `private/google_oauth.json` and `private/google_pubsub.json`. |
+
+Run `python3 deploy/prepare.py` after updating. It refreshes `private/apps.json` and checks `.env`.
 
 ## Upgrading to 105
 
