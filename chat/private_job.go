@@ -113,29 +113,36 @@ func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
 		}
 		// An expired lease has an uncertain outcome. Never retry it, but
 		// release its waiting parent so the parent can report missing work.
-		rows, err := tx.Query(ctx, `UPDATE agent_jobs SET state='failed',claimed_at=NULL,inputs='{}',result='',
-            fact='',objective='',routing_label='',refs='{}',updated_at=now()
-            WHERE state='running' AND claimed_at<now()-interval '3 minutes' RETURNING CASE WHEN review_part>0 THEN '' ELSE coalesce(parent_id::text,'') END`)
+		// A failed root keeps its description for the notice and the owner's
+		// list, and its grants, so that withdrawing a note withdraws both.
+		type lostWorker struct{ ID, Parent string }
+		rows, err := tx.Query(ctx, `UPDATE agent_jobs SET state='failed',claimed_at=NULL,inputs='{}',result='',fact='',updated_at=now(),
+            objective=CASE WHEN parent_id IS NULL THEN objective ELSE '' END,routing_label=CASE WHEN parent_id IS NULL THEN routing_label ELSE '' END,
+            refs=CASE WHEN parent_id IS NULL THEN refs ELSE '{}' END
+            WHERE state='running' AND claimed_at<now()-interval '3 minutes' RETURNING id::text,CASE WHEN review_part>0 THEN '' ELSE coalesce(parent_id::text,'') END`)
 		if err != nil {
 			return false, err
 		}
-		parents, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		lost, err := pgx.CollectRows(rows, pgx.RowToStructByPos[lostWorker])
 		if err != nil {
 			return false, err
 		}
-		expiredLeases = len(parents)
-		for _, parent := range parents {
-			if parent != "" {
-				if err := signalWorker(ctx, tx, parent, "child", "The subquestion timed out. Do not assume an answer."); err != nil && !errors.Is(err, ErrWorkChanged) {
-					return false, err
-				}
+		expiredLeases = len(lost)
+		for _, w := range lost {
+			if w.Parent != "" {
+				err = signalWorker(ctx, tx, w.Parent, "child", "The subquestion timed out. Do not assume an answer.")
+			} else {
+				err = reportFailure(ctx, tx, w.ID)
+			}
+			if err != nil && !errors.Is(err, ErrWorkChanged) {
+				return false, err
 			}
 		}
 		sent, err := releaseReport(ctx, tx)
 		if err != nil {
 			return false, err
 		}
-		changed := sent || len(expired) > 0 || len(parents) > 0
+		changed := sent || len(expired) > 0 || len(lost) > 0
 		var id string
 		var lease time.Time
 		err = tx.QueryRow(ctx, `UPDATE agent_jobs SET state='running',claimed_at=clock_timestamp(),updated_at=now()
@@ -551,6 +558,11 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 	if _, err = tx.Exec(ctx, `UPDATE agent_jobs SET state=$2,result=$3,claimed_at=NULL,updated_at=now(),
  inputs=CASE WHEN (kind='worker' AND $4) OR version IN ('setup-memory','setup-settings') THEN '{}'::jsonb ELSE inputs END WHERE id=$1`, j.id, state, result, state != "ready" && state != "queued" && (state != "waiting" || result == "")); err != nil {
 		return "", err
+	}
+	if state == "failed" {
+		if err = reportFailure(ctx, tx, j.id); err != nil {
+			return "", err
+		}
 	}
 	outcome := "ok"
 	switch state {

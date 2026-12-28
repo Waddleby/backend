@@ -102,8 +102,10 @@ func (s *Store) expireMemory(ctx context.Context) error {
 	})
 }
 
+// A failed worker still has a notice and a place in the owner's list. Both
+// describe work on the withdrawn note.
 func revokeStaleJobs(ctx context.Context, tx pgx.Tx) error {
-	rows, err := tx.Query(ctx, `SELECT j.id::text FROM agent_jobs j WHERE j.parent_id IS NULL AND j.state NOT IN ('failed','cancelled')
+	rows, err := tx.Query(ctx, `SELECT j.id::text FROM agent_jobs j WHERE j.parent_id IS NULL AND j.state<>'cancelled' AND (j.state<>'failed' OR j.kind='worker')
        AND EXISTS(SELECT FROM unnest(j.refs) r WHERE NOT EXISTS
           (SELECT FROM memory_records m WHERE m.ref=r AND NOT m.disputed AND (m.expires_at IS NULL OR m.expires_at>now())))`)
 	if err != nil {

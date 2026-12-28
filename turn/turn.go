@@ -419,6 +419,10 @@ var ErrOverloaded = errors.New("model server overloaded")
 // ErrFailed signals an acknowledged terminal failure, distinct from losing the response.
 var ErrFailed = errors.New("agent returned an invalid or failed result")
 
+// ErrProvider joins ErrFailed when the provider itself reported the failure. A
+// lost connection or a timeout leaves its outcome unknown and never counts.
+var ErrProvider = errors.New("model provider reported a failure")
+
 // ErrBusy means the request was definitely refused before execution.
 var ErrBusy = errors.New("agent admission refused")
 

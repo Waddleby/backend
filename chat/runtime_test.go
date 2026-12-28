@@ -61,6 +61,12 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 			if fixture == "overloaded" {
 				return turn.Answer{Metrics: turn.Metrics{StoppedAt: turn.Waiting}}, turn.ErrOverloaded
 			}
+			if fixture == "refused" {
+				return turn.Answer{}, turn.ErrProvider
+			}
+			if fixture == "disconnected" {
+				return turn.Answer{}, errors.New("stream ended before completion")
+			}
 			if strings.Contains(fmt.Sprint(r.History), "recovery-private-body") {
 				return turn.Answer{Metrics: turn.Metrics{Tokens: 12}, Final: "Recovered from broker"}, nil
 			}
@@ -132,6 +138,13 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 	refusal, failure := worker.Turn(ctx, turn.Request{Interactive: true, History: []turn.Line{{Author: "owner", Body: "overloaded"}}}, nil, nil)
 	if !errors.Is(failure, turn.ErrOverloaded) || refusal.Metrics.StoppedAt != turn.Waiting {
 		t.Fatal("capacity classification lost", refusal, failure)
+	}
+	// Only the provider's own report may lead to another turn.
+	for fixture, reported := range map[string]bool{"refused": true, "disconnected": false} {
+		_, failure := worker.Turn(ctx, turn.Request{History: []turn.Line{{Author: "owner", Body: fixture}}}, nil, nil)
+		if !errors.Is(failure, turn.ErrFailed) || errors.Is(failure, turn.ErrProvider) != reported {
+			t.Fatal("wrong failure for", fixture, failure)
+		}
 	}
 	lookup := func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
 		if q.Query != "kitchen" || q.Offset != 20 {

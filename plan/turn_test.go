@@ -391,7 +391,7 @@ func TestResearchRefusal(t *testing.T) {
 		_, err := run(t.Context(), r, nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
 			return response{}, problem{Code: tc.code}.fail(tc.status)
 		}, false, "test")
-		if errors.Is(err, turn.ErrOverloaded) != tc.retry {
+		if errors.Is(err, turn.ErrOverloaded) != tc.retry || errors.Is(err, turn.ErrProvider) == tc.retry {
 			t.Fatal(tc, err)
 		}
 	}

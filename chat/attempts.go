@@ -222,7 +222,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		switch {
 		case errors.Is(err, turn.ErrBusy):
 			outcome, disposition = "busy", "discarded"
-		case kind == "chat" && errors.Is(err, turn.ErrOverloaded):
+		case kind == "chat" && (errors.Is(err, turn.ErrOverloaded) || j.callback != "" && errors.Is(err, turn.ErrProvider)):
 			// Keep the durable refusal recoverable until SQL records the
 			// retry or final failure in the same transaction as settlement.
 			outcome = "failed"

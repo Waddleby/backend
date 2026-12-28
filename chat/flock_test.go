@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"net/http/httptest"
 	"slices"
@@ -33,6 +34,7 @@ func checkRoles(t *testing.T, ctx context.Context, parent *Store, main string) {
 	t.Run("private_reply", func(t *testing.T) { f.t = t; f.checkPrivateReply() })
 	t.Run("speaker_steer", func(t *testing.T) { f.t = t; f.checkSpeakerSteer() })
 	t.Run("section", func(t *testing.T) { f.t = t; f.checkSection() })
+	t.Run("worker_failure", func(t *testing.T) { f.t = t; f.checkWorkerFailure() })
 	t.Run("private_recovery", func(t *testing.T) { f.t = t; f.checkPrivateRecovery() })
 	t.Run("reflection", func(t *testing.T) { f.t = t; f.checkReflection() })
 	t.Run("idle", func(t *testing.T) { f.t = t; f.checkIdle() })
@@ -291,6 +293,11 @@ func (f investigationFixture) checkPrivateReply() {
 	if err := s.db.QueryRow(ctx, `SELECT r.id::text FROM chat_requests r JOIN agent_callbacks c ON c.question_id=r.message_id WHERE c.job_id=$1`, k.id).Scan(&card); err != nil {
 		t.Fatal(err)
 	}
+	// The check and its question are one item, and it is the owner's move.
+	open := slices.DeleteFunc(f.snapshot().Work, func(w WorkItem) bool { return w.ID != k.id && w.ID != card })
+	if len(open) != 1 || open[0].ID != k.id || open[0].Group != needsOwner || open[0].Prompt != card {
+		t.Fatalf("open question listed as %+v", open)
+	}
 	f.do(WorkChange{Action: "answer", Target: card, Answer: "Window"}, nil)
 	f.assertJob(k.id, "queued")
 	k = f.private("worker")
@@ -478,6 +485,160 @@ func (f investigationFixture) checkPrivateRecovery() {
 	var purged bool
 	if err = s.db.QueryRow(ctx, `SELECT c.body='' AND r.state='cancelled' FROM agent_callbacks c JOIN chat_requests r ON r.message_id=c.question_id WHERE c.job_id=$1`, k.id).Scan(&purged); err != nil || !purged {
 		t.Fatal("worker expired without retiring pending question", err)
+	}
+}
+
+// A promised check that ends without a result is reported once, and only a
+// failure the provider confirmed gives a callback a second turn.
+func (f investigationFixture) checkWorkerFailure() {
+	t, s, ctx := f.t, f.store, f.ctx
+	refused := errors.Join(turn.ErrFailed, turn.ErrProvider)
+	run := func(j *Job, final string, failure error) {
+		s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+			return turn.Answer{Final: final}, failure
+		}, nil)
+	}
+	exec := func(query, id string) {
+		t.Helper()
+		if _, err := s.db.Exec(ctx, query, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := func(topic WorkTopic, goal string) *Job {
+		t.Helper()
+		j := f.send(topic.ID, "Check "+goal)
+		j.proposals = []agenttools.Proposal{{Tool: "start_worker", Goal: goal, Detail: "Compare " + goal}}
+		f.complete(j, "I’ll check.")
+		return f.private("worker")
+	}
+	idle := func() {
+		t.Helper()
+		if j, err := s.claim(ctx); err != nil || j != nil {
+			t.Fatal("unexpected turn", err)
+		}
+	}
+	// next claims the one callback that waits, past its short pause.
+	next := func(topic WorkTopic, action string) *Job {
+		t.Helper()
+		exec("UPDATE chat_entries SET admit_after=now() WHERE conversation=$1 AND admit_after IS NOT NULL", topic.ID)
+		j, err := s.claim(ctx)
+		if err != nil || j == nil || j.topic != topic.ID || j.callback != action {
+			t.Fatalf("missing %s callback: %v", action, err)
+		}
+		return j
+	}
+	listed := func(id string) *WorkItem {
+		for _, w := range f.snapshot().Work {
+			if w.ID == id {
+				return &w
+			}
+		}
+		return nil
+	}
+	failed := func(k *Job) *WorkItem {
+		t.Helper()
+		f.assertJob(k.id, "failed")
+		w := listed(k.id)
+		if w == nil || w.Group != needsOwner || w.Phase != "failed" || w.Actions.Done == nil {
+			t.Fatalf("failed check missing from the owner's list: %+v", w)
+		}
+		return w
+	}
+
+	// An outage ends several checks. One turn covers them, and one retry.
+	a := f.topic("Outage")
+	fares, rooms, trains := start(a, "fares"), start(a, "rooms"), start(a, "trains")
+	dropped := start(a, "ferries")
+	f.do(WorkChange{Action: "stop_worker", Target: dropped.id, Rev: dropped.private.revision}, nil)
+	run(dropped, "", refused)
+	run(fares, "", refused)
+	run(rooms, "not a report", nil)
+	exec("UPDATE agent_jobs SET claimed_at=now()-interval '4 minutes' WHERE id=$1", trains.id)
+	if j, err := s.NextPrivate(ctx); err != nil || j != nil {
+		t.Fatal("expired check ran again", err)
+	}
+	for range 2 {
+		run(next(a, "wake_parent"), "", refused)
+	}
+	idle()
+	for _, k := range []*Job{fares, rooms, trains} {
+		failed(k)
+	}
+	if listed(dropped.id) != nil {
+		t.Fatal("reported a cancelled check")
+	}
+	// The next failure still gets its own turn, and an owner can close it.
+	buses := start(a, "buses")
+	run(buses, "", context.DeadlineExceeded)
+	f.perform(next(a, "wake_parent"), turn.Robin, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
+		body := r.History[len(r.History)-1].Body
+		if !strings.Contains(body, "could not be completed") || !strings.Contains(body, "buses") || strings.Contains(body, "ferries") {
+			t.Error("wrong failure notice", body)
+		}
+		return turn.Answer{Final: "I couldn’t check the buses."}
+	})
+	idle()
+	w := failed(buses)
+	f.do(WorkChange{Action: w.Actions.Done.Action, Target: w.Actions.Done.Target, Rev: w.Actions.Done.Rev}, nil)
+	if listed(buses.id) != nil {
+		t.Fatal("closed check is still listed")
+	}
+
+	// A child answers to its parent alone.
+	b := f.topic("Findings")
+	parent := start(b, "museums")
+	run(parent, `{"action":"start_worker","detail":"Read the opening hours"}`, nil)
+	run(f.private("worker"), "", refused)
+	idle()
+	f.assertJob(parent.id, "queued")
+	// The worker stops between a confirmed failure and its retry.
+	run(f.private("worker"), `{"action":"wake_parent","detail":"Closed on Monday"}`, nil)
+	j := next(b, "wake_parent")
+	if _, err := s.track(j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{}, refused
+	})(ctx, turn.Request{History: j.history}, nil, nil); err == nil {
+		t.Fatal("lost failure")
+	}
+	recover, err := NewStore(s.db, s.schedule, nil).Recovery(ctx, func(context.Context, string, bool) (turn.Answer, bool, error) {
+		return turn.Answer{}, true, refused
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recover(); err != nil {
+		t.Fatal(err)
+	}
+	// The owner writes before the retry. Their message is never replayed for it.
+	if _, err := s.Send(ctx, Command{TopicID: b.ID, CommandID: newID(), Body: "And on Sunday?"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	run(next(b, "wake_parent"), "", refused)
+	if j, err = s.claim(ctx); err != nil || j == nil || j.owner != "And on Sunday?" || j.callback != "" {
+		t.Fatal("lost the owner's message", err)
+	}
+	f.complete(j, "Open.")
+	idle()
+
+	// A question that never reached the owner cannot wait for an answer.
+	c := f.topic("Questions")
+	for _, end := range []string{"refused", "timeout", "expired"} {
+		k := start(c, "seats")
+		run(k, `{"action":"ask_owner","detail":"Window or aisle?"}`, nil)
+		j := next(c, "ask_owner")
+		switch end {
+		case "refused":
+			run(j, "", refused)
+			f.assertJob(k.id, "waiting")
+			run(next(c, "ask_owner"), "", refused)
+		case "timeout":
+			run(j, "", errors.Join(turn.ErrFailed, context.DeadlineExceeded))
+		case "expired":
+			exec("UPDATE chat_entries SET claimed_at=now()-interval '4 minutes' WHERE message_id=$1", j.id)
+			idle()
+		}
+		failed(k)
+		run(next(c, "wake_parent"), "I couldn’t check the seats.", nil)
+		idle()
 	}
 }
 

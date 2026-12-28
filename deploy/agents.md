@@ -139,6 +139,13 @@ A scheduled start performs work later. A scheduled return delivers an existing f
 
 A parent can delegate a subquestion up to two levels deep. Children share the root deadline and cannot enlarge access. Workers receive no general chat history or ambient connector rights. The default private assignment expires in seven days. PostgreSQL owns jobs, revisions, callbacks and signal order. Core NATS carries admission, steering and bounded lookups. JetStream holds the acknowledged result. A worker restart can reconcile the same attempt without submitting another model turn. A missing steering revision supersedes the result. If an owner message arrives while a restricted worker report is being reviewed, the conversation must answer that input before marking it handled. The private report stays out of later history. An unknown provider outcome is never treated as an admission refusal.
 
+### When a check fails
+
+- **The worker fails.** A provider error, an unusable report or an expired claim ends a private check. In the same transaction the speaker of that conversation gets a private notice that there is no result. The check is not run again. It stays under **Needs you** as "Couldn’t finish" until the owner closes it or the assignment expires. A subquestion reports to its parent and a review to its group. Cancelled work stays silent.
+- **The speaker's turn fails.** A finding, a question or a notice gets one more turn after five seconds, and only if the provider itself reported the error. A lost connection, a timeout or an expired claim leaves the outcome unknown and is never repeated. The allowance is stored with each callback, so a restart can't renew it. Callbacks that share a turn also share its failure. An outage therefore costs two turns for a batch of reports, not two for each.
+- **The owner writes first.** Their message joins the waiting report and may use connected tools, so that turn is not repeated. If it fails, the message follows as its own turn.
+- **A question can't be asked.** If its turns fail, nobody could answer it. The check then counts as failed and is reported like any other. A notice that fails is never reported again. The owner's list still shows the check.
+
 ## Learning and recovery
 
 Migration 117 adds revision-linked learning events, reference-only Dreamer inputs and public research checkpoints. Keep the database and content volume together. Dreamer uses the private Owl queue. A topic agent may call `hint_dreamer` with a verbatim fragment of the current owner input. The server stores a flag on the source turn. It never treats the flag as consent or copies a topic transcript into Main Chat. Only owner statements can support a candidate. Archived topic responses supply context only.

@@ -64,7 +64,8 @@ To do and Closed are folded below. The badge on For You counts the rows in Needs
 `workItems` in [work.go](../../chat/work.go) is a pure function over the workspace snapshot and a few private facts. Tasks, requests, commitments, schedules, monitors, private workers and private reviews become the same `WorkItem`. Home watches stay in Home Routines, and briefs in their own settings.
 
 - A question and the task it belongs to are one item. See [prompts](19-widgets.md#prompts) for everything that waits for the owner.
-- A pending question replaces the state of its task. A task never appears twice.
+- A pending question replaces the state of its task or private check. Neither appears twice.
+- A private check that failed stays under Needs you until the owner closes it. Before, it left the list without a word.
 - Each item carries complete commands for stop, reopen, check, done and start. A client sends one as it is and never learns which engine runs the item.
 - `work.get` reads the page from the same function, so a page cannot offer an action the list does not have.
 - Closed keeps the 30 most recent items.

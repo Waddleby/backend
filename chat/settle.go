@@ -251,14 +251,15 @@ func (c WorkChange) resumeSchedule(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
-// The owner stops a private check by its number, without seeing its report.
+// The owner stops a private check by its number, without seeing its report. For
+// one that failed this closes it.
 func (c WorkChange) stopWorker(ctx context.Context, tx pgx.Tx) error {
 	if !c.projectEdit() {
 		return ErrWorkInvalid
 	}
 	var id string
 	err := tx.QueryRow(ctx, `SELECT id::text FROM agent_jobs WHERE id=$1 AND revision=$2 AND kind='worker' AND parent_id IS NULL
- AND review_part IS NULL AND state NOT IN ('done','cancelled','failed')`, c.Target, c.Rev).Scan(&id)
+ AND review_part IS NULL AND state NOT IN ('done','cancelled')`, c.Target, c.Rev).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}

@@ -421,12 +421,14 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	// A provider capacity refusal is confirmed before any model work.
 	// Reclaim from SQL so corrections and changes to memory are respected.
 	retry := j.retryOverload(runErr) && ctx.Err() == nil
-	if !busy && !retry {
+	j.refused = confirmedFailure(runErr)
+	owed := j.retryCallback() && ctx.Err() == nil
+	if !busy && !retry && !owed {
 		err = s.finish(save, j, a.Final)
 	}
 	// Retrying an oversized batch would keep producing the same truncated prompt.
 	// Leave unmerged corrections queued for their own turn if steering missed them.
-	requeue := retry || busy || errors.Is(err, errNewInput) && !j.scheduled && !overflow
+	requeue := retry || busy || owed || errors.Is(err, errNewInput) && !j.scheduled && !overflow
 	if requeue {
 		if retry {
 			select {
@@ -476,6 +478,31 @@ func (j *Job) retryOverload(err error) bool {
 	return errors.Is(err, turn.ErrOverloaded) && !j.retried && j.interactive && j.task == "" && !j.scheduled
 }
 
+// A lost connection, a timeout and an expired lease leave the outcome unknown.
+func confirmedFailure(err error) bool {
+	return errors.Is(err, turn.ErrOverloaded) || errors.Is(err, turn.ErrProvider)
+}
+
+// The speaker still owes a worker's report to the owner. Its turn had no
+// connected tools and committed nothing, so one more can only repeat its cost.
+// An owner's message lifts these limits, and then follows as its own turn.
+func (j *Job) retryCallback() bool { return j.callback != "" && j.refused && !j.retried }
+
+// callbackPause is short, because later messages in the conversation wait too.
+const callbackPause = 5
+
+// spendCallbacks counts a failed turn for every callback it had merged. Those
+// that had failed before go no further. An outage then costs two turns for a
+// batch of reports, not two for each.
+func (j *Job) spendCallbacks(ctx context.Context, tx pgx.Tx) error {
+	if len(j.accepted) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE chat_entries e SET retried=true,state=CASE WHEN e.retried THEN 'failed' ELSE e.state END
+ WHERE e.conversation=$1 AND e.seq=ANY($2::bigint[]) AND e.state='queued' AND EXISTS(SELECT FROM agent_callbacks c WHERE c.message_id=e.message_id)`, j.lane(), j.accepted)
+	return err
+}
+
 // The caller holds the clock lock and has checked the running lease.
 func (j *Job) requeue(ctx context.Context, tx pgx.Tx, reason error) error {
 	if err := j.settle(ctx, tx, "superseded"); err != nil {
@@ -493,9 +520,15 @@ func (j *Job) requeue(ctx context.Context, tx pgx.Tx, reason error) error {
 		}
 		delay = min(30, max(1, delay*2))
 	}
+	if j.callback != "" && j.refused {
+		delay = callbackPause
+		if err := j.spendCallbacks(ctx, tx); err != nil {
+			return err
+		}
+	}
 	_, err := tx.Exec(ctx, `UPDATE chat_entries SET retried=retried OR $2, busy_delay=$3,
  run_started=CASE WHEN $3::integer>0 THEN run_started END,
  admit_after=CASE WHEN $3::integer>0 THEN clock_timestamp()+make_interval(secs=>$3::integer) END
- WHERE message_id=$1`, j.id, errors.Is(reason, turn.ErrOverloaded), delay)
+ WHERE message_id=$1`, j.id, confirmedFailure(reason), delay)
 	return err
 }
