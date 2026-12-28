@@ -82,6 +82,7 @@ type Job struct {
 	research, noResearch         bool
 	called                       bool // Research that a caller asked for.
 	retried                      bool
+	refused                      bool // The provider itself reported that this turn failed.
 	admissionExpired             bool
 	interactive                  bool
 	scheduled                    bool
@@ -317,6 +318,9 @@ func transition(ctx context.Context, tx pgx.Tx, id, from, to string) error {
 		return err
 	}
 	if to == "failed" {
+		if err := failQuestion(ctx, tx, id); err != nil {
+			return err
+		}
 		if _, err = tx.Exec(ctx, "UPDATE chat_schedule_runs SET outcome='failed' WHERE turn_id=$1 AND outcome='running'", id); err != nil {
 			return err
 		}
@@ -355,6 +359,11 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 	if strings.TrimSpace(body) == "" {
 		if err := transition(ctx, tx, j.id, "running", "failed"); err != nil {
 			return err
+		}
+		if j.refused {
+			if err := j.spendCallbacks(ctx, tx); err != nil {
+				return err
+			}
 		}
 		return j.recordActivity(ctx, tx, false)
 	}

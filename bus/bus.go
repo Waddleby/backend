@@ -408,6 +408,8 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 		return failure, true, turn.ErrOverloaded
 	case "timeout":
 		return failure, true, errors.Join(turn.ErrFailed, context.DeadlineExceeded)
+	case "provider":
+		return failure, true, errors.Join(turn.ErrFailed, turn.ErrProvider)
 	}
 	if decodeErr != nil || len(a.Final) > 32<<10 || strings.TrimSpace(a.Final) == "" || strings.ContainsRune(a.Final, 0) || len(a.Proposals) > agenttools.Limit || (!tools && len(a.Proposals) > 0) {
 		return failure, true, turn.ErrFailed
@@ -670,6 +672,8 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 		failure = "overload"
 	case errors.Is(err, context.DeadlineExceeded):
 		failure = "timeout"
+	case errors.Is(err, turn.ErrProvider):
+		failure = "provider"
 	}
 	raw, err := json.Marshal(a)
 	if err != nil {

@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"waddleby.local/waddleby/turn"
 )
 
 const model = "gpt-6.3-astra"
@@ -66,6 +68,10 @@ type providerFailure struct {
 func (e *providerFailure) Error() string {
 	return fmt.Sprintf("provider %d (%s, %s)", e.status, e.code, e.param)
 }
+
+// Is marks an explicit provider response apart from a broken connection.
+func (e *providerFailure) Is(target error) bool { return target == turn.ErrProvider }
+
 func (p problem) fail(status int) error { return &providerFailure{status, info(p.Code), info(p.Param)} }
 
 // Provider messages may contain request data. Only report fixed categories.

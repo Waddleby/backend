@@ -140,6 +140,11 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 		}
 		result = turnSettlement(a.Final)
 		j.metrics = a.Metrics
+		j.refused = confirmedFailure(readErr)
+		if j.retryCallback() {
+			result = "retry"
+			return j.requeue(ctx, tx, readErr)
+		}
 		if errors.Is(readErr, turn.ErrOverloaded) {
 			if j.retryOverload(readErr) {
 				result = "retry"
