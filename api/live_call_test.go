@@ -334,27 +334,39 @@ func (u unreachable) RoundTrip(*http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
 }
 
-// A call goes on at the provider while it cannot be reached, so signing out
-// keeps trying. Any other call is given up after a minute.
-func TestHangUpWaitsForProvider(t *testing.T) {
-	for _, signedOut := range []bool{true, false} {
-		synctest.Test(t, func(t *testing.T) {
-			f, start := &fakeCalls{closed: make(chan struct{})}, time.Now()
-			m := &managedCall{Session: "live_1", store: f, url: "http://provider.test", voice: &liveVoice{transport: unreachable{start.Add(5 * time.Minute)}}}
-			if signedOut {
-				gone := make(chan struct{})
-				close(gone)
-				m.gone = gone
-			}
-			m.run(t.Context(), nil)
-			if waited := time.Since(start); waited > 5*time.Minute != signedOut {
-				t.Fatal("signed out", signedOut, "gave up after", waited)
-			}
-			// A restart meanwhile finds the call, and ends it only if it must.
-			if time.Since(f.kept) > 30*time.Second || f.ends != signedOut {
-				t.Fatal("signed out", signedOut, "a restart would forget or continue the call", f.kept, f.ends)
-			}
-			<-f.closed
+// A call can go on at the provider while only the server cannot reach it. Then
+// signing out keeps trying to hang up, and a browser session keeps its call up
+// to the hour. Any other call is given up after a minute.
+func TestCallOutlivesOutage(t *testing.T) {
+	gone := make(chan struct{})
+	close(gone)
+	for name, c := range map[string]struct {
+		holder                 holder
+		outage, atLeast, below time.Duration
+		ends                   bool
+	}{
+		"device":             {holder{}, 5 * time.Minute, 0, 2 * time.Minute, false},
+		"signed out":         {holder{gone: gone}, 5 * time.Minute, 5 * time.Minute, 6 * time.Minute, true},
+		"browser":            {holder{heard: func() {}}, 40 * time.Minute, 40 * time.Minute, 41 * time.Minute, false},
+		"browser, no return": {holder{heard: func() {}}, 24 * time.Hour, longestCall + hangUpFor - time.Minute, longestCall + hangUpFor + time.Minute, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f, start := &fakeCalls{closed: make(chan struct{})}, time.Now()
+				m := &managedCall{Session: "live_1", holder: c.holder, store: f, url: "http://provider.test", voice: &liveVoice{transport: unreachable{start.Add(c.outage)}}}
+				if m.heard != nil {
+					m.until = start.Add(longestCall)
+				}
+				m.run(t.Context(), nil)
+				if waited := time.Since(start); waited < c.atLeast || waited > c.below {
+					t.Fatal("gave up after", waited)
+				}
+				// A restart meanwhile finds the call, and ends it only if it must.
+				if time.Since(f.kept) > 30*time.Second || f.ends != c.ends {
+					t.Fatal("a restart would forget or continue the call", f.kept, f.ends)
+				}
+				<-f.closed
+			})
 		})
 	}
 }

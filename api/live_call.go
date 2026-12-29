@@ -194,6 +194,12 @@ func (m *managedCall) run(ctx context.Context, conn *websocket.Conn) {
 		if ctx.Err() != nil {
 			return
 		}
+		// The page can still be talking while only the server lost its way to the
+		// provider. Its session needs this call until the limit, so the time to
+		// give up starts there.
+		if m.heard != nil && !m.finished() {
+			lost = time.Now()
+		}
 		if errors.Is(err, errCallOver) || time.Since(lost) > hangUpFor || time.Since(lost) > rejoinFor && !m.finished() {
 			break
 		}
