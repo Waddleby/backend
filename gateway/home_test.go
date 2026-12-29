@@ -397,9 +397,12 @@ func TestHomeWorkerBoundary(t *testing.T) {
 			t.Error("accepted", name)
 		}
 	}
-	data, _ := json.Marshal(connector.Call{Account: account})
-	if _, err := handler(t.Context(), "home", data); err != nil {
-		t.Fatal(err)
+	// A session that shares all devices starts with a resume.
+	for _, resume := range []bool{false, true} {
+		data, _ := json.Marshal(connector.Call{Account: account, Resume: resume})
+		if _, err := handler(t.Context(), "home", data); err != nil {
+			t.Fatal(resume, err)
+		}
 	}
 }
 

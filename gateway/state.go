@@ -219,7 +219,7 @@ func StateHandler(s Persistence) bus.Handler {
 			return reply(s.Exchange(ctx, in))
 		case "home":
 			var in connector.Call
-			if !decode(&in) || in.Account.ID != home.ID || in.Read != nil || in.Resume ||
+			if !decode(&in) || in.Account.ID != home.ID || in.Read != nil ||
 				slices.ContainsFunc(in.Account.Resources, func(r connector.Resource) bool { return r.Writable || len(r.Actions) > 0 }) {
 				return nil, errDenied
 			}
