@@ -192,8 +192,10 @@ func follow(t *testing.T, c *Client) {
 	ready := make(chan struct{})
 	var once sync.Once
 	go func() {
-		done <- c.Run(ctx, func(context.Context, connector.Call) (connector.Result, error) {
-			once.Do(func() { close(ready) })
+		done <- c.Run(ctx, func(_ context.Context, call connector.Call) (connector.Result, error) {
+			if !call.Resume { // that one comes before the live states
+				once.Do(func() { close(ready) })
+			}
 			return connector.Result{OK: true}, nil
 		})
 	}()
