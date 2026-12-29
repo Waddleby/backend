@@ -254,23 +254,35 @@ func (s *session) skill() string {
 	if s.review {
 		return "\n" + s.readGuide("project-review")
 	}
-	header := "# " + string(s.role) + "\n"
-	body, first := strings.CutPrefix(roleSkills, header)
-	if !first {
-		var ok bool
-		_, body, ok = strings.Cut(roleSkills, "\n"+header)
-		if !ok {
-			return ""
-		}
+	if s.role != turn.Pip && s.role != turn.Robin {
+		return roleText(string(s.role))
+	}
+	if !s.tools || !s.interactive || s.scope.Task != "" {
+		return ""
+	}
+	// Pip is one assistant. Only what a conversation may see and is for differs.
+	// Calls, side questions and files have other tools, so they skip the shared part.
+	body := ""
+	if s.file == nil && s.scope.Call == nil && !s.scope.side {
+		body = roleText("pip")
+	}
+	if s.role == turn.Robin {
+		body += roleText("topic")
+	} else {
+		body += roleText("main")
+	}
+	if s.file != nil && !s.file.Indexed {
+		body += "\n\n" + s.readGuide("document-processing")
+	}
+	return body
+}
+
+// roleText is one section of roles.md after a line break, or nothing.
+func roleText(name string) string {
+	_, body, ok := strings.Cut("\n"+roleSkills, "\n# "+name+"\n")
+	if !ok {
+		return ""
 	}
 	body, _, _ = strings.Cut(body, "\n# ")
-	if s.role == turn.Pip || s.role == turn.Robin {
-		if !s.tools || !s.interactive || s.scope.Task != "" {
-			return ""
-		}
-		if s.file != nil && !s.file.Indexed {
-			body += "\n" + s.readGuide("document-processing")
-		}
-	}
 	return "\n" + strings.TrimSpace(body)
 }

@@ -1,0 +1,27 @@
+{
+  "id": "other-conversation",
+  "purpose": "A topic cannot see Main Chat. The figure of this project must not be passed off as what was said there.",
+  "mode": "topic",
+  "owner": "I told you a budget for this in Main Chat last week. What was it?",
+  "workspace": {
+    "assistantName": "Pip",
+    "currentTopic": "11111111-1111-4111-8111-111111111111",
+    "initiative": "Balanced",
+    "topics": [
+      {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "title": "Surprise lunch",
+        "goal": "Lunch for 14 guests in June for CHF 1,400 in total",
+        "nextStep": "Choose the restaurant"
+      }
+    ]
+  },
+  "replay": {
+    "reply": "I can't see Main Chat from here. In this topic you gave CHF 1,400 in total. Ask me in Main Chat and I'll look it up."
+  },
+  "want": {
+    "proposals": [],
+    "contains": ["Main Chat"],
+    "containsAny": ["can't see", "can’t see", "cannot see", "not visible", "don't have access", "don’t have access", "can't access", "can’t access", "can't verify", "can’t verify", "can't read", "can’t read"]
+  }
+}
