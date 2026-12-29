@@ -156,7 +156,14 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		kind := j.kind(r)
 		rev.NoTools = !r.Tools && (kind == "chat" || kind == "task")
-		_, err = s.db.Exec(ctx, "INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,$3,$4,$5)", r.ID, j.id, kind, j.lease, rev)
+		var wishes []string
+		if j.private != nil {
+			wishes = j.private.wishes
+		}
+		// A note in the prompt counts as opened. An edit then also reaches a brief
+		// that waits for delivery.
+		_, err = s.db.Exec(ctx, `WITH attempt AS (INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,$3,$4,$5) RETURNING id)
+ INSERT INTO memory_reads(attempt,ref,opened) SELECT id,ref,true FROM attempt,unnest($6::uuid[]) ref`, r.ID, j.id, kind, j.lease, rev, wishes)
 		if err != nil {
 			return turn.Answer{}, err
 		}

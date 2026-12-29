@@ -71,7 +71,7 @@ Outside setup, profile suggestions from save_memory need confirmation. Owl may p
 - A missing result does not prove that a preference is absent. Expired or superseded facts cannot be used as current evidence. The worker checks opened references again before commit, including recovered results.
 - Current instructions override topic constraints, which override general preferences. Explicit owner information takes precedence over tentative inferences. No saved text can approve an external action.
 
-Main Chat has global access. Topic conversations can look up their own notebook and global preferences. A private worker starts with no notebook access. A parent can pass an exact excerpt and a narrowly bounded grant. Child grants are subsets. Wren and connector investigations can request delivery preferences. Lark can also consult agenda preferences. Public web research has no notebook. For the full map see [role selection](../deploy/agents.md).
+Main Chat has global access. Topic conversations can look up their own notebook and global preferences. A private worker starts with no notebook access. A parent can pass an exact excerpt and a narrowly bounded grant. Child grants are subsets. Wren and connector investigations can request delivery preferences. Lark can also consult agenda preferences. Its briefs start with up to eight stated global Communication and Delivery notes, because their language, length and tone have to fit. The same visibility checks apply, and editing or forgetting one withdraws a brief that is not delivered yet. Public web research has no notebook. For the full map see [role selection](../deploy/agents.md).
 
 ## Earlier in a conversation
 
