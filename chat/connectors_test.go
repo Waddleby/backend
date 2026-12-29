@@ -572,8 +572,8 @@ func TestHomeAlarmDatabase(t *testing.T) {
 	for range 2 {
 		exchange(connector.Call{Account: home})
 	}
-	var notices int
-	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM notice_decisions WHERE kind='watch'").Scan(&notices); err != nil || f.snapshot().Watches[0].Last == nil || notices != 1 {
-		t.Fatal("watch", notices, err)
+	var fired int
+	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM connector_events WHERE watch_id IS NOT NULL").Scan(&fired); err != nil || f.snapshot().Watches[0].Last == nil || fired != 1 {
+		t.Fatal("the watch fired", fired, "times", err)
 	}
 }

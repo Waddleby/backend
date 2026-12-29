@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"golang.org/x/oauth2"
+	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
@@ -48,6 +49,7 @@ func TestSBBMailboxPermissions(t *testing.T) {
 		}
 	}
 	set(rail, "check_journeys", "allow")
+	set(rail, "list_tickets", "allow")
 	calls := 0
 	prior := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = prior })
@@ -86,6 +88,10 @@ func TestSBBMailboxPermissions(t *testing.T) {
 		}
 	}
 	check(false, 0)
+	// Mail that needs a question first stays unread in a conversation too.
+	if _, err := c.Invoke(t.Context(), turn.Scope{Topic: chat.NewApprovalID()}, turn.ToolQuery{Action: "call_mcp_tool", Account: rail, Tool: "list_tickets", Arguments: "{}"}); err == nil || calls != 0 {
+		t.Fatal("read mail without asking", calls, err)
+	}
 	set(mailID, "get_message", "allow")
 	check(true, 3)
 	set(mailID, "get_message", "blocked")
