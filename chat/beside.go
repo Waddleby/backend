@@ -1,9 +1,12 @@
 package chat
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
-	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -138,7 +141,9 @@ func (s *Store) finishAnswer(ctx context.Context, j *Job, body string) error {
 			return err
 		}
 		if ctx.Err() != nil { // The worker stops. Nobody can wait for the owner now.
-			body += s.unsaved(context.WithoutCancel(ctx), j)
+			name, done := saveContext(ctx, 3*time.Second)
+			body += s.unsaved(name, j)
+			done()
 			j.proposals = nil
 			continue
 		}
@@ -166,8 +171,11 @@ func (s *Store) finishBeside(ctx context.Context, j *Job, body string, err error
 	return nil
 }
 
-// unsavedNames are what an owner would miss. Whatever only shows something in
-// the answer or helps Pip learn is left out.
+// unsavedQuiet only show something in the answer, help Pip learn or change
+// nothing. A test requires every tool in one of the two lists.
+var unsavedQuiet = []string{"present", "show_card", "hint_dreamer", "rate_update", "link_topic", "list_schedules", "settle_task"}
+
+// unsavedNames are what an owner would miss.
 var unsavedNames = map[string]string{
 	"save_memory": "Note", "save_document": "Document", "save_shortlist": "Shortlist", "capture_record": "Record", "record_costs": "Costs",
 	"record_booking": "Booking", "set_constraints": "Limits", "compare_plan": "Plan alternative", "replan_topic": "Decision", "forward_topic": "Note for a topic",
@@ -187,31 +195,101 @@ var unsavedNames = map[string]string{
 func (s *Store) unsaved(ctx context.Context, j *Job) string {
 	var list strings.Builder
 	for _, p := range j.proposals {
-		name := unsavedNames[p.Tool]
-		if name == "" {
-			continue
-		}
 		target := ""
 		if ValidID(p.Target) {
 			// Without the name, "Change to a task: done" would say little.
 			_ = s.db.QueryRow(ctx, `SELECT coalesce((SELECT title FROM chat_tasks WHERE id=$1),(SELECT name FROM topics WHERE id=$1),
- (SELECT detail FROM chat_schedules WHERE id=$1),(SELECT title FROM chat_commitments WHERE id=$1),'')`, p.Target).Scan(&target)
+ (SELECT detail FROM chat_schedules WHERE id=$1),(SELECT title FROM chat_commitments WHERE id=$1),
+ (SELECT title FROM browser_runs WHERE id=$1),(SELECT nullif(routing_label,'') FROM agent_jobs WHERE id=$1),
+ (SELECT proposal->>'detail' FROM chat_requests WHERE id=$1),(SELECT body FROM messages WHERE id=$1 AND author='owner' AND erased_at IS NULL),'')`, p.Target).Scan(&target)
 		}
-		var words []string
-		for _, w := range []string{target, p.Title, p.Detail, p.Status, p.State, p.Next, p.Cadence, s.schedule.told(p.At)} {
-			if w = strings.Join(strings.Fields(w), " "); w != "" && !slices.Contains(words, w) {
-				words = append(words, clipRunes(w, 300))
-			}
+		if line := s.schedule.unsavedLine(p, target); line != "" {
+			list.WriteString("\n- " + line)
 		}
-		if len(p.Tasks) > 0 {
-			words = append(words, "with "+strings.Join(p.Tasks, ", "))
-		}
-		fmt.Fprintf(&list, "\n- %s: %s", name, strings.Join(words, " · "))
 	}
 	if list.Len() == 0 {
 		return ""
 	}
 	return "\n\n**Not saved,** because something newer came up in the meantime:" + list.String() + "\n\nTell me if you still want them."
+}
+
+// unsavedHidden are fields that mean nothing to the owner or repeat a source.
+var unsavedHidden = map[string]bool{"tool": true, "target": true, "id": true, "rev": true, "account": true, "refs": true, "confirm": true, "multiple": true, "quote": true, "quotes": true, "source": true}
+
+var accountID = regexp.MustCompile(`_[0-9a-f]{16}`)
+
+// unsavedLine writes everything the change says. It goes through the fields as
+// they are, so a new one is never left out.
+func (p SchedulePolicy) unsavedLine(c agenttools.Proposal, target string) string {
+	name := unsavedNames[c.Tool]
+	if name == "" {
+		return ""
+	}
+	var words []string
+	add := func(key, value string) {
+		value = strings.Join(strings.Fields(value), " ")
+		if value == "" || value == "none" || unsavedHidden[key] || ValidID(value) || accountID.MatchString(value) {
+			return
+		}
+		if key == "at" {
+			value = p.told(value)
+		}
+		switch key {
+		case "", "title", "detail", "status", "name", "at", "goal", "tasks", "choices":
+		default:
+			value = strings.ToLower(strings.TrimSpace(capitals.ReplaceAllString(key, " $0"))) + " " + value
+		}
+		if value = clipRunes(value, 300); !slices.Contains(words, value) {
+			words = append(words, value)
+		}
+	}
+	add("", target)
+	add("title", c.Title)
+	if steps := agenttools.WorkflowPlan(c.Detail); c.Tool == "propose_workflow" {
+		for _, step := range steps {
+			add("", step.Detail)
+		}
+	} else {
+		add("detail", c.Detail)
+	}
+	c.Title, c.Detail = "", ""
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return ""
+	}
+	fields(jsontext.NewDecoder(bytes.NewReader(raw)), "", add)
+	if len(words) == 0 {
+		return name
+	}
+	return name + ": " + clipRunes(strings.Join(words, " · "), 900)
+}
+
+var capitals = regexp.MustCompile(`[A-Z]`)
+
+// fields calls add for every value, with the name of its field.
+func fields(dec *jsontext.Decoder, key string, add func(key, value string)) {
+	token, err := dec.ReadToken()
+	if err != nil {
+		return
+	}
+	switch token.Kind() {
+	case '{':
+		for dec.PeekKind() != '}' {
+			name, err := dec.ReadToken()
+			if err != nil {
+				return
+			}
+			fields(dec, name.String(), add)
+		}
+		_, _ = dec.ReadToken()
+	case '[':
+		for dec.PeekKind() != ']' && dec.PeekKind() != 0 {
+			fields(dec, key, add)
+		}
+		_, _ = dec.ReadToken()
+	case '"', '0', 't':
+		add(key, token.String())
+	}
 }
 
 // told writes a prepared time the way the owner reads it.

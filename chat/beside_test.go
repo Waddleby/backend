@@ -2,7 +2,9 @@ package chat
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -219,5 +221,65 @@ func TestReplyBesideDatabase(t *testing.T) {
 	m, err := scanMessage(db.QueryRow(ctx, messageBase+" AND m.id=$1", runs[1].job.id))
 	if err != nil || *m.State != "failed" || !m.CanRetry || m.MovedAt == nil {
 		t.Fatal(*m.State, m.CanRetry, m.MovedAt, err)
+	}
+}
+
+// Every kind of change says what it is about, also one that is added later.
+func TestUnsavedLines(t *testing.T) {
+	policy := SchedulePolicy{zone: time.UTC}
+	var fill func(schema map[string]any, name string) any
+	fill = func(schema map[string]any, name string) any {
+		if list, ok := schema["enum"].([]any); ok {
+			return list[0]
+		}
+		switch schema["type"] {
+		case "object":
+			out, properties := map[string]any{}, schema["properties"].(map[string]any)
+			required, _ := schema["required"].([]any)
+			for _, field := range required {
+				out[field.(string)] = fill(properties[field.(string)].(map[string]any), field.(string))
+			}
+			return out
+		case "array":
+			return []any{fill(schema["items"].(map[string]any), name)}
+		case "integer", "number":
+			return 7
+		case "boolean":
+			return true
+		}
+		return "the " + name
+	}
+	seen := 0
+	for _, spec := range agenttools.Specs("Proactive") {
+		raw, err := json.Marshal(spec)
+		var definition struct {
+			InputSchema map[string]any `json:"inputSchema"`
+		}
+		if err != nil || json.Unmarshal(raw, &definition) != nil || definition.InputSchema == nil {
+			t.Fatal(spec.Name, string(raw), err)
+		}
+		if slices.Contains(unsavedQuiet, spec.Name) {
+			continue
+		}
+		seen++
+		args, _ := json.Marshal(fill(definition.InputSchema, ""))
+		p := agenttools.Proposal{Tool: spec.Name}
+		if err := json.Unmarshal(args, &p); err != nil {
+			t.Fatal(spec.Name, string(args), err)
+		}
+		if spec.Name == "propose_workflow" {
+			p.Detail = `[{"account":"mail_0123456789abcdef","tool":"send","detail":"Write the hotel"},{"account":"mail_0123456789abcdef","tool":"send","detail":"Write Lena"}]`
+		}
+		target := ""
+		if p.Target != "" {
+			target = "the target"
+		}
+		name, words, _ := strings.Cut(policy.unsavedLine(p, target), ": ")
+		if t.Log(name + ": " + words); name == "" || len(strings.TrimSpace(words)) < 5 || strings.Contains(words, "0123456789abcdef") {
+			t.Errorf("%s does not say what was not saved: %q", spec.Name, words)
+		}
+	}
+	if seen < 40 {
+		t.Fatal("only a few kinds were checked", seen)
 	}
 }
