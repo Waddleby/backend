@@ -46,34 +46,68 @@ func (c *Service) warn(ctx context.Context, t target, r rule, q turn.ToolQuery, 
 		return nil
 	}
 	text, to, guests := outgoing(t.Service, q.Tool, args, seen)
+	// One line for each rule, so that none pushes out another. The most serious
+	// one comes first, because a list shows only that.
 	var out []integration.PromptWarning
-	add := func(code, text string) { out = append(out, integration.PromptWarning{Code: code, Text: text}) }
-	if len(to) > 0 {
-		// Look-alikes first. They matter most.
-		var odd, unknown []integration.PromptWarning
-		for _, w := range c.strangers(ctx, t, to, seen) {
-			if w.Code == warnLookalike {
-				odd = append(odd, w)
-			} else {
-				unknown = append(unknown, w)
-			}
-		}
-		if out = append(out, odd...); len(unknown) == 1 {
-			out = append(out, unknown[0])
-		} else if len(unknown) > 1 {
-			add(warnRecipient, "You have never written to "+strconv.Itoa(len(unknown))+" of these addresses.")
+	add := func(code, text string) {
+		if text != "" {
+			out = append(out, integration.PromptWarning{Code: code, Text: text})
 		}
 	}
+	var odd, unknown string
+	if len(to) > 0 {
+		odd, unknown = addressed(c.strangers(ctx, t, to, seen))
+	}
+	add(warnLookalike, odd)
 	if found := sensitive(text); len(found) > 0 {
 		add(warnSensitive, "The text contains what looks like "+joined(found)+".")
 	}
 	if text != "" && elsewhere {
 		add(warnElsewhere, "The text repeats a number or an address that Pip read somewhere else, not in this conversation.")
 	}
+	add(warnRecipient, unknown)
 	if guests > manyGuests {
 		add(warnMany, strconv.Itoa(guests)+" people get a message about this.")
 	}
-	return out[:min(len(out), 3)]
+	return out
+}
+
+// stranger is an address the owner never wrote to. Like is the known address it
+// could be taken for. Domain is set if nobody there got mail from the owner.
+type stranger struct{ address, like, domain string }
+
+// addressed puts all look-alikes into one line and all other strangers into
+// another.
+func addressed(found []stranger) (odd, unknown string) {
+	var alike, others []string
+	for _, s := range found {
+		if s.like != "" {
+			odd = s.address + " is almost the same as " + s.like + ", but not the same address. You have never written to it."
+			alike = append(alike, s.address+" (not "+s.like+")")
+			continue
+		}
+		unknown = "You have never written to " + s.address
+		if s.domain != "" {
+			unknown += " or to anyone else at " + s.domain
+		}
+		unknown += "."
+		others = append(others, s.address)
+	}
+	if len(alike) > 1 {
+		odd = strconv.Itoa(len(alike)) + " addresses are almost the same as known ones: " + named(alike) + ". You have never written to them."
+	}
+	if len(others) > 1 {
+		unknown = "You have never written to " + named(others) + "."
+	}
+	return odd, unknown
+}
+
+// named shortens a list of more than four to three and a count.
+func named(words []string) string {
+	if len(words) > 4 {
+		words = append(slices.Clone(words[:3]), strconv.Itoa(len(words)-3)+" more")
+	}
+	return joined(words)
 }
 
 // unusual is what the card shows: what was found when Pip asked, and whether
@@ -97,8 +131,7 @@ func (c *Service) unusual(v *review) []integration.PromptWarning {
 	if last.State == "unconfirmed" || last.Progress == "uncertain" {
 		end = "It could not be confirmed."
 	}
-	// It comes last and beside the limit, so that it never takes the place of
-	// what the rules found.
+	// It comes last, below what the rules found.
 	return slices.Concat(v.Warnings, []integration.PromptWarning{{Code: warnEarlier, Text: "Pip asked for “" + last.Card.Title + "” before this. " + end}})
 }
 
@@ -178,10 +211,10 @@ var plainAddress = regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$`)
 var publicMail = strings.Fields(`gmail.com googlemail.com outlook.com hotmail.com live.com icloud.com me.com yahoo.com
  proton.me protonmail.com gmx.ch gmx.de gmx.net web.de bluewin.ch hispeed.ch sunrise.ch aol.com`)
 
-// strangers warns about addresses the owner never wrote to. The mailbox of
+// strangers finds the addresses the owner never wrote to. The mailbox of
 // the same account knows. Someone who takes part in the conversation is no
 // stranger, but can still pretend to be someone else.
-func (c *Service) strangers(ctx context.Context, t target, to []string, seen *sighting) []integration.PromptWarning {
+func (c *Service) strangers(ctx context.Context, t target, to []string, seen *sighting) []stranger {
 	box, bp, own := c.sentMail(t)
 	if box.ID == "" {
 		return nil
@@ -196,7 +229,7 @@ func (c *Service) strangers(ctx context.Context, t target, to []string, seen *si
 		here = seen.people
 	}
 	recent := sync.OnceValue(func() []string { return g.recipients(ctx, url.Values{"labelIds": {"SENT"}, "maxResults": {"25"}}) })
-	found := make([]integration.PromptWarning, len(to))
+	found := make([]stranger, len(to))
 	group, sub := errgroup.WithContext(ctx)
 	group.SetLimit(4)
 	for i, address := range to {
@@ -224,24 +257,23 @@ func (c *Service) strangers(ctx context.Context, t target, to []string, seen *si
 				}
 			}
 			if like := lookalike(address, known); like != "" {
-				found[i] = integration.PromptWarning{Code: warnLookalike, Text: address + " is almost the same as " + like + ", but not the same address. You have never written to it."}
+				found[i] = stranger{address: address, like: like}
 				return nil
 			}
 			if slices.ContainsFunc(here, same) {
 				return nil
 			}
-			text := "You have never written to " + address
+			found[i].address = address
 			if plain && !slices.Contains(publicMail, domain) {
 				if wrote, err := g.wroteTo(sub, domain); err == nil && !wrote {
-					text += " or to anyone else at " + domain
+					found[i].domain = domain
 				}
 			}
-			found[i] = integration.PromptWarning{Code: warnRecipient, Text: text + "."}
 			return nil
 		})
 	}
 	_ = group.Wait()
-	return slices.DeleteFunc(found, func(w integration.PromptWarning) bool { return w.Code == "" })
+	return slices.DeleteFunc(found, func(s stranger) bool { return s.address == "" })
 }
 
 // sentMail is the mailbox that belongs to an account, if Pip may search it,

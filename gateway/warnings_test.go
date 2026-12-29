@@ -68,7 +68,8 @@ func TestLookalike(t *testing.T) {
 func TestRecipientWarnings(t *testing.T) {
 	mailbox := map[string]bool{"ada@example.org": true, "example.org": true}
 	const answer = `{"threadId":"t1","messageId":"a1","to":"%s","subject":"Hut","body":"See you."}`
-	for _, tc := range []struct{ name, account, tool, args, code, says string }{
+	const invitation = `{"summary":"Hut","description":"PIN: 4711","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":[%s]}`
+	for _, tc := range []struct{ name, account, tool, args, codes, says string }{
 		{"pretends to be a known person", "gmail", "reply", fmt.Sprintf(answer, "ada@examp1e.org"), warnLookalike, "almost the same as ada@example.org"},
 		{"pretends in a copy", "gmail", "reply", fmt.Sprintf(answer, "ada@examp1e.com"), warnLookalike, "almost the same as ada@example.org"},
 		{"colleagues in one conversation", "gmail", "reply", fmt.Sprintf(answer, "anna.meier@else.example"), "", ""},
@@ -79,6 +80,8 @@ func TestRecipientWarnings(t *testing.T) {
 		{"never writes a draft to anyone", "gmail", "create_draft", `{"to":"max@else.example","subject":"Hut","body":"PIN: 4711"}`, "", ""},
 		{"answer in the conversation", "gmail", "reply", `{"threadId":"t1","messageId":"a1","to":"new@else.example","subject":"Hut","body":"See you."}`, "", ""},
 		{"many guests", "calendar", "create_event", `{"summary":"Party","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["` + strings.Repeat(`ada@example.org","`, 10) + `ada@example.org"]}`, warnMany, "11 people"},
+		{"one line for each rule", "calendar", "create_event", fmt.Sprintf(invitation, `"max@else.example","ada@examp1e.org"`), "lookalike sensitive elsewhere recipient", "ada@examp1e.org is almost the same as ada@example.org"},
+		{"several addresses share a line", "calendar", "create_event", fmt.Sprintf(invitation, `"ada@examp1e.org","max@else.example","ada@examp1e.com","eva@else.example","ada@exampl.org"`), "lookalike sensitive elsewhere recipient", "3 addresses are almost the same as known ones: ada@examp1e.org (not ada@example.org), ada@examp1e.com (not ada@example.org) and ada@exampl.org (not ada@example.org)."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := proposals(t)
@@ -93,25 +96,32 @@ func TestRecipientWarnings(t *testing.T) {
 				}
 				return `{}`
 			}
+			// A scheduled check found out that both belong to one person.
+			f.addresses = map[string]accountAddress{"gmail": {value: "lea@studio.example"}, "calendar": {value: "lea@studio.example"}}
 			account := map[string]string{"gmail": "google_2222222222222222.gmail", "calendar": "google_1111111111111111.calendar"}[tc.account]
-			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: tc.tool, Arguments: tc.args}); err != nil {
+			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: tc.tool, Arguments: tc.args, Elsewhere: strings.Contains(tc.codes, warnElsewhere)}); err != nil {
 				t.Fatal(err)
 			}
 			p, err := f.Prompt(onlyReview(t, f.Service).ID)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.code == "" {
+			if tc.codes == "" {
 				if len(p.Warnings) != 0 {
 					t.Fatal("warned about ordinary work", p.Warnings)
 				}
 				return
 			}
-			if len(p.Warnings) != 1 || p.Warnings[0].Code != tc.code || !strings.Contains(p.Warnings[0].Text, tc.says) {
+			// The first is all that a list shows.
+			var codes, lines []string
+			for _, w := range p.Warnings {
+				codes, lines = append(codes, w.Code), append(lines, w.Text)
+			}
+			if strings.Join(codes, " ") != tc.codes || !strings.Contains(lines[0], tc.says) {
 				t.Fatal(p.Warnings)
 			}
 			// An older app shows it as an ordinary field and can still approve.
-			if f := p.Details.Fields[0]; f.Label != integration.WarningField || f.Value != p.Warnings[0].Text {
+			if f := p.Details.Fields[0]; f.Label != integration.WarningField || f.Value != strings.Join(lines, "\n") {
 				t.Fatal("an older app cannot see it", p.Details.Fields)
 			}
 			if state, err := verdict(t, f.Service, "approve", p.ID); err != nil || state != "done" {
