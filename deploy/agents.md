@@ -12,7 +12,7 @@ Waddleby runs seven logical roles on the existing worker and agent processes. No
 | Wren | A routine group that survived connector filtering | GPT-6.2 Sol, low | Event metadata, delivery preferences, topic goals and opt-in worker routing labels |
 | Kite | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
 | Owl | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
-| Lark | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences |
+| Lark | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences, and in briefs the global communication preferences |
 | Jay | A job for the optional [shared browser](browser.md) | GPT-6.3 Astra, medium | That job and the pages of its own signed-out window. No history, notes, accounts or web search. |
 
 The agent sends the configured model and reasoning level as they are. A model the plan lacks fails the turn. Only a [quick web question](#configuration) falls back to another one. To see which models your settings use and which of them the plan has, run [`waddleby plan check`](plan.md#connect) or open **Settings → Account → ChatGPT**. There is no speculative retry at another price.
