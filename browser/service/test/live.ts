@@ -564,9 +564,11 @@ test('a job compares several pages at once, each in its own tab', async () => {
   assert.deepEqual(all.steps!.map((s) => [s.step.kind, s.step.tab, !!s.picture]), [['open', 't1', true], ['open', 't2', true], ['open', 't3', true]], 'each with a picture of its own')
   assert.equal(new Set(all.steps!.map((s) => s.picture)).size, 3)
   await until('the owner to see which tab is used', () => owner.windows.filter((w) => w.run === run(1)).map((w) => !!w.current).join() === 'true,false,false')
-  // An element belongs to its tab, wherever Pip is.
+  // An element belongs to its tab, and Pip has to look at it first.
   const trip = all.pages![2]!.page!, button = ref(trip, 'Search trips')
   assert.match(button, /^t3/)
+  assert.match((await pip({ action: 'type', ref: ref(trip, 'From'), text: 'Bern' })).error, /in tab t3, and you are in t1/)
+  await pip({ action: 'switch', tab: 't3' })
   const typed = await pip({ action: 'type', ref: ref(trip, 'From'), text: 'Bern' })
   assert.deepEqual([typed.status, typed.tabs!.find((t) => t.current)!.tab], [200, 't3'])
   const back = await pip({ action: 'switch', tab: 't1' })
@@ -590,6 +592,7 @@ test('with several tabs, a sign-in still keeps the job on its site', async () =>
   await heard()
   const all = await pip({ action: 'tabs', urls: ['http://other.test/menu', 'http://lago.test/signin', 'http://lago.test/menu'] }), login = all.pages![1]!.page!
   await heard()
+  await pip({ action: 'switch', tab: 't2' })
   const { form: asked } = await pip({ action: 'form', ref: ref(login, 'Sign in', 'button '), fields: [ref(login, 'Password')] })
   assert.equal((await form({ form: asked.id, values: { f1: 'hunter2' } })).state, 'sent')
   assert.match((await pip({ action: 'read' })).page, /Member 4711/)
@@ -607,6 +610,7 @@ test('with several tabs, a sign-in still keeps the job on its site', async () =>
 
 test('another tab changes nothing about what Pip does in this one', async () => {
   const all = await pip({ action: 'tabs', urls: ['http://news.test/ticker', 'http://lago.test/signin'] })
+  await pip({ action: 'switch', tab: 't2' })
   const { form: asked } = await pip({ action: 'form', ref: ref(all.pages![1]!.page!, 'Sign in', 'button '), fields: [ref(all.pages![1]!.page!, 'Password')] })
   assert.equal((await form({ form: asked.id, values: { f1: 'hunter2' } })).state, 'sent')
   const { page } = await pip({ action: 'open', url: 'http://lago.test/contact' })
@@ -631,12 +635,12 @@ test('a page can’t name an element of another tab', async () => {
 })
 
 test('a takeover right after a click began still stops it, and Pip goes on in that tab', async () => {
-  const all = await pip({ action: 'tabs', urls: ['http://lago.test/menu', 'http://lago.test/'] })
+  await pip({ action: 'tabs', urls: ['http://lago.test/menu', 'http://lago.test/'] })
   await until('the tabs', () => owner.windows.filter((w) => w.run === run(1)).length === 2)
   const { id } = owner.windows.filter((w) => w.run === run(1))[1]!
   owner.send({ type: 'watch', window: id })
   await until('steps', () => owner.last('steps')?.window === id)
-  let page = all.pages![1]!.page!
+  let { page } = await pip({ action: 'switch', tab: 't2' })
   for (const wait of [0, 15, 30, 45, 60, 90]) {
     const late = pip({ action: 'click', ref: ref(page, 'Reserve a table') })
     await sleep(wait)
@@ -647,12 +651,16 @@ test('a takeover right after a click began still stops it, and Pip goes on in th
     await pip({ action: 'status' })
     owner.send({ type: 'give' })
     await until('control back', () => owner.window(id)?.driver === 'pip')
-    const next = await pip({ action: 'read' })
-    assert.equal(next.tabs!.find((t) => t.current)!.tab, 't2', 'where the owner was')
-    page = next.page
-    await pip({ action: 'switch', tab: 't1' })
-    owner.send({ type: 'watch', window: id })
+    page = (await pip({ action: 'read' })).page
   }
+  // Pip was elsewhere, and goes on where the owner was.
+  await pip({ action: 'switch', tab: 't1' })
+  owner.send({ type: 'watch', window: id })
+  owner.send({ type: 'take' })
+  await until('control', () => owner.window(id)?.driver === 'you')
+  owner.send({ type: 'give' })
+  await until('control back', () => owner.window(id)?.driver === 'pip')
+  assert.equal((await pip({ action: 'read' })).tabs!.find((t) => t.current)!.tab, 't2')
   await pip({ action: 'end' })
 })
 

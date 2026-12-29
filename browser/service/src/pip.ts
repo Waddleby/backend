@@ -124,6 +124,8 @@ export class Pip {
     // A window of the owner or of another run looks exactly like one that does not exist.
     const name = r.tab ?? /^(t\d+)(?:f\d+)?e/.exec(r.ref ?? '')?.[1], window = r.window ? mine.find((w) => w.id === r.window) : session?.tab(name)
     if (!window) throw new Refused(session && name ? `Tab ${name} is closed. Use one of the open tabs.` : 'No page is open. Open one first.')
+    // The words of one page must not press something on another that Pip doesn't look at.
+    if (r.ref && current && window !== current && !r.window) throw new Refused(`This element is in tab ${window.name}, and you are in ${current.name}. Call switch_tab first and read what is there now.`)
     return this.#turn(window, () => this.#do(window, r))
   }
   /** Opens up to five addresses at the same time, each in a tab of its own. The first one that opens is current. */
