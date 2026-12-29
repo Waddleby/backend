@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/browser/remote"
 	"waddleby.local/waddleby/telemetry"
@@ -309,17 +311,31 @@ func TestBrowserDatabase(t *testing.T) {
 	if state := text("SELECT state FROM browser_runs"); state != "queued" {
 		t.Fatal("reported without the correction", state)
 	}
+	full := "Lago has a table for four at 19:00, inside.\n\n| Time | Where |\n| --- | --- |\n| [19:00](https://www.lago.example/reserve) | Inside |\n\nThe terrace is full."
 	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
 		if !strings.Contains(q.History[0].Body, "Four people") {
 			t.Error("lost the note")
 		}
-		return turn.Answer{Final: turn.BrowserResult{Outcome: "done", Summary: "A table for four is free at 19:00.",
-			Text: "Lago has a table for four at 19:00, inside. The terrace is full.\n\nhttps://www.lago.example/reserve"}.Encode()}, nil
+		return turn.Answer{Final: turn.BrowserResult{Outcome: "done", Text: full}.Encode()}, nil
 	})
-	// The conversation gets the summary, and the result says which job it is from.
-	if h := f.history(""); h[len(h)-1].Body != "A table for four is free at 19:00." || h[len(h)-1].Author != "assistant" ||
-		h[len(h)-1].Browsed == nil || h[len(h)-1].Browsed.ID != card().ID || h[len(h)-1].Browsed.State != "done" {
-		t.Fatal("no report", h[len(h)-1])
+	// The conversation gets all of it, and the message says which job it is from.
+	if m := f.history(""); m[len(m)-1].Body != full || m[len(m)-1].Author != "assistant" || m[len(m)-1].Browsed != nil || m[len(m)-1].Session == nil ||
+		m[len(m)-1].Session.ID != card().ID || m[len(m)-1].Session.State != "done" || !slices.Equal(m[len(m)-1].Session.Sites, []string{"lago.example"}) {
+		t.Fatal("no result", m[len(m)-1])
+	}
+	// A message from before has only a summary. It keeps its old mark, so no client takes it for the whole result.
+	if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+		old := newID()
+		if _, err := appendMessage(ctx, tx, main, old, "A table is free.", nil, nil); err != nil {
+			return false, err
+		}
+		_, err := tx.Exec(ctx, "INSERT INTO browser_messages(run_id,author,body,message_id) VALUES($1,'pip','Lago has one table left. The terrace is full.',$2)", id, old)
+		return true, err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if m := f.history(""); m[len(m)-1].Session != nil || m[len(m)-1].Browsed == nil {
+		t.Fatal("a summary passes as the result", m[len(m)-1])
 	}
 	if c := card(); c.State != "done" || c.Link != "https://www.lago.example/reserve" {
 		t.Fatal("done", c)
@@ -467,5 +483,24 @@ func TestBrowserDatabase(t *testing.T) {
 			}
 			return result("done", "All right."), nil
 		})
+	}
+
+	// Stopped before the owner confirmed, what was found still reaches them, once.
+	propose("Again.", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Try again."})
+	b.open = true
+	prepare()
+	f.do(WorkChange{Action: "stop_browser", Target: id, Rev: item().Actions.Stop.Rev}, nil)
+	last := func() Message { h := f.history(""); return h[len(h)-1] }
+	if m := last(); m.Body != "20:00 is free.\n\nThe job was stopped here." || m.Session == nil || m.Session.State != "stopped" {
+		t.Fatal("lost what a stopped job had found", m)
+	}
+
+	// A long result brings its table, says so and has the rest in a document.
+	long := "Forty tables are free.\n\n" + strings.Repeat("Each was checked by hand. ", 120) + "\n\n| Table | Seats |\n| --- | --- |\n" + strings.Repeat("| [Window](https://www.lago.example/reserve) | 4 |\n", 60) + "\nThe terrace is closed."
+	propose("All of them.", agenttools.Proposal{Tool: "use_browser", Title: "Every table", Detail: "List every table at Lago."})
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) { return result("done", long), nil })
+	m := last()
+	if len(m.Body) > 3700 || !strings.HasPrefix(m.Body, "Forty tables are free.") || !strings.Contains(m.Body, "| --- | --- |\n| [Window]") || !strings.HasSuffix(m.Body, " |\n\n"+longResult) || m.Session == nil || len(m.Documents) != 1 || m.Documents[0].Title != "Every table" {
+		t.Fatal("a long result", len(m.Body), m)
 	}
 }

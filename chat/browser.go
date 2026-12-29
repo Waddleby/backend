@@ -259,13 +259,22 @@ func (s *Store) TellBrowser(ctx context.Context, id string, data []byte) error {
 	})
 }
 
+// stopBrowser ends a job. What it had found for a form or a hand-over goes into
+// the conversation, because nothing else shows it there.
 func stopBrowser(ctx context.Context, tx pgx.Tx, id string) error {
-	tag, err := tx.Exec(ctx, `UPDATE browser_runs SET state='stopped',waits_for='',question=NULL,form=NULL,claimed_at=NULL,step='Stopped',rev=rev+1,updated_at=now()
- WHERE id=$1 AND state IN ('queued','running','waiting')`, id)
-	if err == nil && tag.RowsAffected() == 0 {
+	var topic, asker, found string
+	err := tx.QueryRow(ctx, `SELECT topic_id::text,asker,CASE WHEN waits_for IN ('form','window') THEN coalesce((SELECT body FROM browser_messages WHERE run_id=r.id AND author='pip' AND message_id IS NULL ORDER BY n DESC LIMIT 1),'') ELSE '' END
+ FROM browser_runs r WHERE id=$1 AND state IN ('queued','running','waiting') FOR UPDATE`, id).Scan(&topic, &asker, &found)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE browser_runs SET state='stopped',waits_for='',question=NULL,form=NULL,claimed_at=NULL,step='Stopped',rev=rev+1,updated_at=now() WHERE id=$1`, id); err != nil || found == "" || asker != "" {
+		return err
+	}
+	return tellResult(ctx, tx, id, topic, found+"\n\nThe job was stopped here.", false)
 }
 
 func (c WorkChange) stopBrowser(ctx context.Context, tx pgx.Tx) error {
@@ -445,7 +454,7 @@ func (s *Store) returnedWindows(ctx context.Context, b Browser) error {
 			case state.Open:
 				return true, resumeBrowser(ctx, tx, w.ID, w.For, windowBack)
 			}
-			return true, s.endBrowser(ctx, tx, w.ID, w.Topic, "done", "", "The window is closed, so I stopped there.")
+			return true, s.endBrowser(ctx, tx, w.ID, w.Topic, "done", "The window is closed, so I stopped there.")
 		})
 		if err != nil && !errors.Is(err, ErrWorkChanged) {
 			return err
@@ -529,11 +538,9 @@ func askForm(ctx context.Context, tx pgx.Tx, r *browserRun) error {
 	return err
 }
 
-// endBrowser puts the summary into the conversation. The full report stays with the session.
-func (s *Store) endBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, summary, text string) error {
-	if summary = strings.TrimSpace(summary); summary == "" {
-		summary = opening(text)
-	}
+// endBrowser puts the result into the conversation. The session keeps it as well.
+func (s *Store) endBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, text string) error {
+	text = strings.TrimSpace(text)
 	tag, err := tx.Exec(ctx, `UPDATE browser_runs SET state=$2,waits_for='',question=NULL,form=NULL,claimed_at=NULL,report=$3,rev=rev+1,updated_at=now(),
  step=CASE $2 WHEN 'done' THEN 'Done' ELSE 'Didn’t work' END WHERE id=$1 AND state IN ('running','waiting')`, id, state, text)
 	if err != nil {
@@ -545,34 +552,88 @@ func (s *Store) endBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, sum
 	if other, err := reportBrowser(ctx, tx, id, text); other || err != nil {
 		return err
 	}
-	message := newID()
-	if _, err = appendMessage(ctx, tx, topic, message, summary, nil, nil); err != nil {
+	return tellResult(ctx, tx, id, topic, text, true)
+}
+
+// tellResult makes the result one message. What doesn't fit goes into a document.
+func tellResult(ctx context.Context, tx pgx.Tx, id, topic, text string, alert bool) error {
+	message, body := newID(), chatResult(text)
+	if _, err := appendMessage(ctx, tx, topic, message, body, nil, nil); err != nil {
 		return err
 	}
-	var origin string
-	if err = tx.QueryRow(ctx, "SELECT coalesce(message_id::text,'') FROM browser_runs WHERE id=$1", id).Scan(&origin); err != nil {
+	var origin, title string
+	if err := tx.QueryRow(ctx, "SELECT coalesce(message_id::text,''),title FROM browser_runs WHERE id=$1", id).Scan(&origin, &title); err != nil {
 		return err
 	}
-	if err = inherit(ctx, tx, message, origin); err != nil {
+	if err := inherit(ctx, tx, message, origin); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, "INSERT INTO browser_messages(run_id,author,body,message_id) VALUES($1,'pip',$2,$3)", id, clipBytes(strings.TrimSpace(text), 8192), message); err != nil {
+	if body != text {
+		key, err := putDocument(ctx, tx, title, text)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, "INSERT INTO chat_documents(topic_id,message_id,title,content_key,body_bytes,json_bytes,checked_at) VALUES($1,$2,$3,$5,octet_length($4::text),octet_length(to_jsonb($4::text)::text),now())", topic, message, title, text, key); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO browser_messages(run_id,author,body,message_id) VALUES($1,'pip',$2,$3)", id, clipBytes(text, 8192), message); err != nil {
 		return err
+	}
+	if !alert {
+		return nil
 	}
 	return queueAlert(ctx, tx, message, "update")
 }
 
-// opening is the first paragraph, or as much of it as fits a message.
-func opening(text string) string {
-	text, _, _ = strings.Cut(strings.TrimSpace(text), "\n\n")
-	if len(text) <= 480 {
+const longResult = "This is the first part. The document has the complete result."
+
+// chatResult is the part of a result that a chat message can hold: all of it, or
+// its beginning with the first table.
+func chatResult(text string) string {
+	const limit = 3500
+	if len(text) <= limit {
 		return text
 	}
-	cut := clipBytes(text, 480)
-	if i := strings.LastIndex(cut, ". "); i > 120 {
-		return cut[:i+1]
+	blocks := strings.Split(text, "\n\n")
+	table := slices.IndexFunc(blocks, func(b string) bool { return strings.HasPrefix(b, "|") })
+	left, parts := limit, []string{}
+	for i, block := range blocks {
+		// Leave room for a table that comes later.
+		room := left
+		if i < table {
+			room = min(left, left-limit/2)
+		}
+		part := clipLines(block, room)
+		if part != "" {
+			parts, left = append(parts, part), left-len(part)
+		}
+		if part != block {
+			if i < table {
+				parts = append(parts, clipLines(blocks[table], left))
+			}
+			break
+		}
 	}
-	return cut + "…"
+	return strings.Join(append(parts, longResult), "\n\n")
+}
+
+// clipLines keeps whole lines, so a table stays a table.
+func clipLines(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	var b strings.Builder
+	for line := range strings.Lines(text) {
+		if b.Len()+len(line) > limit {
+			break
+		}
+		b.WriteString(line)
+	}
+	if b.Len() == 0 && limit > 200 && !strings.HasPrefix(text, "|") {
+		return clipBytes(text, limit-3) + "…"
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 // needOwner tells the owner in the job's own thread, and alerts their devices.
@@ -716,22 +777,22 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 			return true, err
 		}
 		if runErr != nil || !ok {
-			return true, s.endBrowser(save, tx, r.id, r.topic, "failed", "", "The browser stopped working on this. Ask me to try again.")
+			return true, s.endBrowser(save, tx, r.id, r.topic, "failed", "The browser stopped working on this. Ask me to try again.")
 		}
 		outcome = "ok"
 		if r.alone() && (result.Outcome == "ask" || result.Outcome == "hand_over") {
-			return true, s.endBrowser(save, tx, r.id, r.topic, "failed", "", strings.TrimSpace(result.Text+"\n\n"+result.Next))
+			return true, s.endBrowser(save, tx, r.id, r.topic, "failed", strings.TrimSpace(result.Text+"\n\n"+result.Next))
 		}
 		switch result.Outcome {
 		case "ask":
 			return true, askBrowser(save, tx, r, result)
 		case "hand_over":
 			if !handed {
-				return true, s.endBrowser(save, tx, r.id, r.topic, "failed", result.Next, strings.TrimSpace(result.Text+"\n\n"+result.Next))
+				return true, s.endBrowser(save, tx, r.id, r.topic, "failed", strings.TrimSpace(result.Text+"\n\n"+result.Next))
 			}
 			return true, handOver(save, tx, r, result)
 		}
-		return true, s.endBrowser(save, tx, r.id, r.topic, result.Outcome, result.Summary, result.Text)
+		return true, s.endBrowser(save, tx, r.id, r.topic, result.Outcome, result.Text)
 	})
 	if runErr != nil && !r.taken && outcome != "discarded" && ctx.Err() == nil {
 		s.Metrics.LogWarning("browser", runErr)
@@ -973,9 +1034,18 @@ const browserCard = `jsonb_strip_nulls(jsonb_build_object('id',b.id,'title',b.ti
 // jobCards are the jobs that stand under a message. A follow-up moves its job down.
 const jobCards = `(SELECT jsonb_agg(` + browserCard + ` ORDER BY b.created_at,b.id) FROM browser_runs b WHERE b.message_id=m.id)`
 
-// browsedCard is the job that a message has the result of.
-const browsedCard = `(SELECT ` + browserCard + `||jsonb_build_object('seconds',extract(epoch FROM x.at-coalesce((SELECT max(at) FROM browser_messages p WHERE p.run_id=b.id AND p.message_id IS NOT NULL AND p.n<x.n),b.created_at))::int)
-  FROM browser_messages x JOIN browser_runs b ON b.id=x.run_id WHERE x.message_id=m.id)`
+// A result begins like the report that the session keeps. An earlier message had
+// a summary of its own instead.
+const wholeResult = "starts_with(x.body,split_part(m.body,E'\n',1))"
+
+const resultCard = browserCard + `||jsonb_build_object('seconds',extract(epoch FROM x.at-coalesce((SELECT max(at) FROM browser_messages p WHERE p.run_id=b.id AND p.message_id IS NOT NULL AND p.n<x.n),b.created_at))::int)`
+
+// browsedCard is the job that a message only has a summary of.
+const browsedCard = `(SELECT ` + resultCard + ` FROM browser_messages x JOIN browser_runs b ON b.id=x.run_id WHERE x.message_id=m.id AND NOT ` + wholeResult + `)`
+
+// sessionCard is the job that a message has the complete result of.
+const sessionCard = `(SELECT ` + resultCard + `||jsonb_build_object('sites',ARRAY(SELECT site FROM browser_steps WHERE run_id=b.id AND site<>'' AND at<=x.at GROUP BY site ORDER BY min(n) LIMIT 12))
+  FROM browser_messages x JOIN browser_runs b ON b.id=x.run_id WHERE x.message_id=m.id AND ` + wholeResult + `)`
 
 // browserCards lets a client update the cards it already shows.
 const browserCards = `(SELECT jsonb_agg(` + browserCard + ` ORDER BY b.updated_at DESC,b.id) FROM (SELECT * FROM browser_runs WHERE updated_at>now()-interval '1 day' ORDER BY updated_at DESC,id LIMIT 20) b)`

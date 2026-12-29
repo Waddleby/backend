@@ -23,7 +23,18 @@ A dedicated agent, Jay, operates the browser. Pip and topic speakers hand it a j
 
 ## A session is one message
 
-A finished session is one message of Pip, as a call is one message of the owner. Jay writes a summary of one to three sentences and a full report. The conversation, its history for the model and the notification get the summary. The report, what was said and the steps stay with the session, and `read_browser` gives them to the agent of that conversation on demand. So a long comparison doesn't fill the context of every later turn.
+A finished session is one message of Pip, as a call is one message of the owner. The message is the complete result, with its table and links, and opens the session.
+
+This changed on 29 December 2026. Until then the message was a summary of one to three sentences, and the result stayed in the session. The owner decided: “The final result of the task should be in the chat with a way to open the browser session.” Someone who asks for a table wants to see the table.
+
+What was good about the first version stays:
+
+- **One message.** The agent writes one result, not a summary and a report that say the same. A job that still runs adds nothing to the conversation.
+- **A short start.** The first sentence is the answer. A result of more than about 3,500 characters brings its beginning and its first table, says so, and has the rest in a document.
+- **Little context.** Later turns only see that the session exists. `read_browser` gives the agent of that conversation the result, what was said and the steps on demand. So a long comparison doesn't fill the context of every later turn.
+- **Nothing in the notification.** It says that there is an update and opens the message. What a website said never goes through Apple.
+
+A failed job says what stopped it and what it found. If the owner stops a job that waits for them, what it had found becomes the message. Messages from before keep their summary, and their report stays in the session.
 
 While a job runs, the conversation's agent sees the last four messages of its thread, so it knows a change that the owner told the job directly. A job that was stopped before anyone wrote in it stays in the list of sessions.
 

@@ -24,7 +24,7 @@ func (p Page) DuringCall(c CallRef) Page {
 			CanRetry: m.CanRetry, Retrying: m.Retrying, SteeredInto: m.SteeredInto, Call: m.Call, CallID: m.CallID, Quote: m.Quote,
 			FromMainChat: m.FromMainChat, ForwardedFrom: m.ForwardedFrom, Destinations: m.Destinations, TopicLinks: m.TopicLinks,
 			Widget: m.Widget, Brief: m.Brief, BriefLinks: m.BriefLinks, File: m.File, MoreImages: m.MoreImages, Documents: m.Documents, Records: m.Records,
-			ScheduleLinks: m.ScheduleLinks, Jobs: m.Jobs, Browsed: m.Browsed, Sources: m.Sources, MemoriesSaved: m.MemoriesSaved, MemoriesSuggested: m.MemoriesSuggested,
+			ScheduleLinks: m.ScheduleLinks, Jobs: m.Jobs, Browsed: m.Browsed, Session: m.Session, Sources: m.Sources, MemoriesSaved: m.MemoriesSaved, MemoriesSuggested: m.MemoriesSuggested,
 			Prompts: promptsDuringCall(m.Prompts, here),
 		})
 	}

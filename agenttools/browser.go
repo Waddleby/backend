@@ -28,6 +28,8 @@ type BrowserWork struct {
 	Yours bool `json:"yours,omitzero"`
 	// Seconds is how long a finished session took. Only its result has it.
 	Seconds int `json:"seconds,omitzero"`
+	// Sites are the websites that a finished session read. Only its result has them.
+	Sites []string `json:"sites,omitempty"`
 }
 type BrowserQuestion struct {
 	ID      string   `json:"id"`

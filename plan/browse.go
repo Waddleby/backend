@@ -49,9 +49,8 @@ var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description"
 		"text":   text("What you found and prepared, with prices, times and conditions, as in a report", 6000)}),
 	browserTool("hand_over", "Give the window to the owner for a step that only they can take there, such as a payment, a passkey or a check that they are human. You continue when they give it back.", []string{"reason"}, obj{"reason": text("What they need to do, in one sentence in the language of the task", 240),
 		"text": text("What you found and prepared, with prices, times and conditions, as in a report", 6000)}),
-	browserTool("report", "End the task with the result for the owner.", []string{"summary", "text"}, obj{
-		"summary": text("The result in one to three plain sentences, as a chat message. It is all that the conversation shows at first", 500),
-		"text":    text("The full report, with everything the owner or their assistant may want to look up later", 6000), "failed": obj{"type": "boolean"}}),
+	browserTool("report", "End the task with the result for the owner. It becomes one message in their chat.", []string{"text"}, obj{
+		"text": text("The complete result. The answer first in one short sentence, then every detail they asked for", 6000), "failed": obj{"type": "boolean"}}),
 }}}
 
 // Research and background work run without the owner. The tools that need them are missing.
@@ -72,9 +71,9 @@ func readingTools() []obj {
 var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form"}
 
 type browserCall struct {
-	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button, Summary string
-	Submit, Failed                                                            bool
-	Choices, Fields                                                           []string
+	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button string
+	Submit, Failed                                                   bool
+	Choices, Fields                                                  []string
 }
 
 // end returns the result if this call finishes the turn.
@@ -82,9 +81,9 @@ func (c browserCall) end(name string) (turn.BrowserResult, bool) {
 	switch name {
 	case "report":
 		if c.Failed {
-			return turn.BrowserResult{Outcome: "failed", Text: c.Text, Summary: c.Summary}, true
+			return turn.BrowserResult{Outcome: "failed", Text: c.Text}, true
 		}
-		return turn.BrowserResult{Outcome: "done", Text: c.Text, Summary: c.Summary}, true
+		return turn.BrowserResult{Outcome: "done", Text: c.Text}, true
 	case "ask_owner":
 		return turn.BrowserResult{Outcome: "ask", Text: c.Question, Choices: c.Choices}, true
 	case "hand_over":

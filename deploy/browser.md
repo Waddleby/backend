@@ -54,7 +54,7 @@ Research, private background checks and tasks can use the browser too, when an a
 
 Up to three jobs run at the same time, each in its own tab with its own cookies, and further ones wait. Set `WADDLEBY_BROWSER_JOBS`, or `browser.jobs` with Helm, to a number from 1 to 6. More jobs use more of your plan and of Chrome’s memory.
 
-What Pip finds on the way, asks or needs confirmed stays with the job. You see and answer it in the browser or on the card. The conversation gets the start and the result. The card is there while the job goes on. Then one message has the summary and opens the whole session. Pip sees only the summary in the conversation as well, and reads the full report when a question needs it.
+What Pip finds on the way, asks or needs confirmed stays with the job. You see and answer it in the browser or on the card. The conversation gets the start and the result. The result is one message with everything you asked for, such as a table with links, and it opens the session with all steps. If it is too long for a message, the message has the beginning and says that a document has the rest. If you stop a job that waits for you, you still get what it had found. Pip’s main agent only sees that there is a session, and opens it when a question needs it.
 
 | Window | Closes |
 | --- | --- |
