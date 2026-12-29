@@ -267,3 +267,54 @@ func TestKnownSenderDatabase(t *testing.T) {
 		t.Fatal("by day", asked, got)
 	}
 }
+
+// An armed alarm that nobody disarms rings, whatever the model thinks of it.
+// Someone who comes home and disarms it is never woken or alarmed.
+func TestBreakInDatabase(t *testing.T) {
+	const window, alarm = "binary_sensor.pantry_window", "alarm_control_panel.house"
+	f := newNight(t)
+	f.states[window] = connector.Resource{ID: window, Name: "Pantry window", State: "off", Version: "1", DeviceClass: "window"}
+	f.states[alarm] = connector.Resource{ID: alarm, State: "armed_night", Version: "1"}
+
+	const garage = "alarm_control_panel.garage" // Disarmed meanwhile, which proves nothing about the house.
+	f.states[garage] = connector.Resource{ID: garage, State: "pending", Version: "1"}
+	f.change(window, "window", "on", 0)
+	f.change(alarm, "", "pending", 0)
+	f.states[garage] = connector.Resource{ID: garage, State: "armed_away", Version: "2"}
+	f.change(garage, "", "pending", 0)
+	f.change(garage, "", "disarmed", 0)
+	f.judge("silent", "", nil)
+	f.rang("during the entry delay", false)
+	// The power is cut, so the alarm never reports that it went off.
+	f.later(entryDelay)
+	f.exec("UPDATE connector_accounts SET seen_at=now()-interval '10 minutes'")
+	f.judge("silent", "", nil)
+	f.rang("break-in", true)
+	if f.messages("Danger from "+alarm) != 1 {
+		t.Fatal("wrong message", f.history(f.chat))
+	}
+
+	// Coming home. The model takes it for a break-in.
+	f.later(13 * time.Hour)
+	f.change(window, "window", "off", 0)
+	f.change(alarm, "", "armed_night", 0)
+	f.judge("silent", "", nil)
+	f.change(window, "window", "on", time.Minute)
+	f.change(alarm, "", "pending", time.Minute)
+	f.change(alarm, "", "disarmed", 30*time.Second)
+	f.judge("urgent", "immediate_safety", nil)
+	f.rang("coming home", false)
+	// The code comes while the check runs.
+	f.change(window, "window", "off", 0)
+	f.change(alarm, "", "armed_night", 0)
+	f.judge("silent", "", nil)
+	f.change(window, "window", "on", 0)
+	f.change(alarm, "", "pending", 0)
+	f.judge("urgent", "immediate_safety", func(string) {
+		f.states[alarm] = connector.Resource{ID: alarm, State: "disarmed", Version: newID()}
+		f.home()
+	})
+	f.later(entryDelay)
+	f.judge("urgent", "immediate_safety", nil)
+	f.rang("coming home during the check", false)
+}
