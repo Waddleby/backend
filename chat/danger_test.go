@@ -198,11 +198,19 @@ func TestDangerDatabase(t *testing.T) {
 	f.tick()
 	f.rang("smoke that comes back", true)
 
-	// Wren leaves the window to Kite. Its battery level changes meanwhile.
-	f.later(13 * time.Hour)
-	f.change("cover.cellar", "", "open", 0)
-	f.judge("investigate", "", func(string) { f.refresh("cover.cellar") })
-	f.rang("window that Kite looked at", true)
+	// Wren leaves the window to Kite. Meanwhile its battery level changes, or
+	// someone cuts the power and Home Assistant goes offline.
+	for what, during := range map[string]func(string){
+		"new battery level": func(string) { f.refresh("cover.cellar") },
+		"no power":          func(string) { f.exec("UPDATE connector_accounts SET seen_at=now()-interval '10 minutes'") },
+	} {
+		f.later(13 * time.Hour)
+		f.change("cover.cellar", "", "open", 0)
+		f.judge("investigate", "", during)
+		f.rang("window that Kite looked at, "+what, true)
+		f.change("cover.cellar", "", "closed", 0)
+		f.judge("silent", "", nil)
+	}
 }
 
 // A mail about a final loss rings at night only if Gmail says that the owner

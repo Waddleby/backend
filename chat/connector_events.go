@@ -484,7 +484,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 		}
 		if d.Decision == "investigate" && !paused {
 			tag, err := tx.Exec(commit, `UPDATE connector_events e SET stage='investigate',state='queued',reason='investigate',busy_delay=0,started_at=NULL,failures=0,conflicting_evidence=$2
-			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND (v.reason='' OR $3 AND v.reason='superseded')`, item.ID, d.Challenge == "conflicting_records", item.measured())
+			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND (v.reason='' OR $3 AND v.reason IN ('superseded','unverified'))`, item.ID, d.Challenge == "conflicting_records", item.measured())
 			if err != nil {
 				return "", err
 			}
