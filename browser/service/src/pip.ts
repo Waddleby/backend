@@ -66,11 +66,16 @@ const ownerSends = 'This could send something or change something for the owner.
 const ownerFills = 'Only the owner fills this in. Name the field in request_form instead.'
 const taken = () => Object.assign(new Refused('The owner controls this window now. Wait until they hand it back.'), { taken: true })
 
+/** A title, an address or a label of a page. No page may write a reference there that Pip could use. */
+const plain = (text: string, entered?: RegExp) => conceal(text, entered).replace(/\[ref=/gi, '[ref ')
+
 const limit = 40_000
 // Enough to choose the next action after each one. The agent reads more when it needs to.
 const glance = 12_000
 // Several pages at once are for choosing, so each shows less.
 const peek = 4_000
+// One page that never answers doesn't hold up the others.
+const patience = 20_000
 // Long enough to see where Pip is going, and only spent while someone watches.
 const notice = 300
 
@@ -78,6 +83,8 @@ export class Pip {
   #chrome: Chrome
   #elements = new WeakMap<Window, Map<string, string>>()
   #queue = new WeakMap<Window, Promise<unknown>>()
+  /** The turn of each tab when its action began. */
+  #began = new WeakMap<Window, number>()
   constructor(chrome: Chrome) { this.#chrome = chrome }
 
   async run(r: Request): Promise<Reply | Status> {
@@ -133,13 +140,14 @@ export class Pip {
         opened.push({ url, problem: stay.forPip })
         continue
       }
-      const window = empty ?? (this.#chrome.crowded(session) ? undefined : await this.#chrome.openTab(session))
+      const window = empty ?? await this.#chrome.openTab(session)
       empty = undefined
       opened.push({ url, window, ...(window ? {} : { problem: `Not opened. ${session.open.size} tabs are open, and no more are free. Close one with close_tab first.` }) })
     }
     await Promise.all(opened.map(async (o) => {
       if (!o.window) return
-      o.reply = await this.#turn(o.window, () => this.#open(o.window!, o.url), false).catch((error) => {
+      const late = new Promise<never>((_, no) => setTimeout(() => no(new Refused('This page didn’t load in time.')), patience).unref())
+      o.reply = await Promise.race([this.#turn(o.window, () => this.#open(o.window!, o.url), false), late]).catch((error) => {
         if (!(error instanceof Refused) || error.taken) throw error
         Object.assign(o, { problem: error.message, step: error.step, picture: error.picture })
         return undefined
@@ -167,7 +175,7 @@ export class Pip {
   }
   #tabs(session: Session): Pick<Reply, 'tabs'> {
     if (session.open.size < 2) return {}
-    return { tabs: [...session.open].map((w) => ({ tab: w.name, url: conceal(w.state.url, session.entered), title: conceal(w.state.title, session.entered).slice(0, 60), ...(w === session.tab() ? { current: true } : {}) })) }
+    return { tabs: [...session.open].map((w) => ({ tab: w.name, url: plain(w.state.url, session.entered), title: plain(w.state.title, session.entered).slice(0, 60), ...(w === session.tab() ? { current: true } : {}) })) }
   }
   /** Fills in what the owner entered and presses the button they confirmed, once. None of it reaches the agent. */
   async send(run: string, id: string, values: unknown): Promise<Sent> {
@@ -195,7 +203,9 @@ export class Pip {
     const given = values as Record<string, string>
     session.enter(form.fields.map((f) => ({ kind: f.kind, value: given[f.id] ?? '' })))
     session.acts = true
-    session.stopped = undefined
+    const before = new Set(session.open)
+    this.#stopped(window)
+    this.#began.set(window, made.turn)
     // Until now the job was free. Where this leads is where the owner is known afterwards.
     const first = !stay.home, entered = form.signIn || !!form.fields.length
     let filled = false, pressed = false
@@ -225,8 +235,9 @@ export class Pip {
         if (form.signIn) await this.#goesBack(window)
       }, submit)
       // What the form contained may not have arrived. Pip looks at the page and hears why.
-      if (session.stopped) return { state: 'unsure', ...result, step: this.#blocked(window, `Blocked ${session.stopped}. ${stay.forOwner}`, '').step! }
-      return { state: 'sent', url: conceal(window.state.url, session.entered), ...result }
+      window.stopped = this.#stopped(window, before)
+      if (window.stopped) return { state: 'unsure', ...result, step: this.#blocked(window, `Blocked ${window.stopped}. ${stay.forOwner}`, '').step! }
+      return { state: 'sent', url: plain(window.state.url, session.entered), ...result }
     } catch (error) {
       // The click may have arrived all the same, so nobody repeats it.
       return { state: 'unsure', ...(error instanceof Refused ? { step: error.step, picture: error.picture } : {}) }
@@ -283,6 +294,7 @@ export class Pip {
     const next = (this.#queue.get(window) ?? Promise.resolve()).then(async () => {
       if (window.driver !== 'pip') throw taken()
       const { turn } = window
+      this.#began.set(window, turn)
       window.form = undefined
       // A tab that a link opened shares its place in Chrome, and one behind another isn't drawn.
       if (window.session.open.size > 1) await window.page.bringToFront().catch(() => {})
@@ -298,17 +310,22 @@ export class Pip {
       session.refused = false
       const note = [missed, result?.note, refused, this.#heard(window)].filter(Boolean).join(' '), end = this.#chrome.windows.get(result?.window ?? window.id)
       if (end && moves) this.#uses(end)
-      return { window: window.id, url: conceal(url, entered), title: conceal(title, entered), ...result, ...this.#tabs(session), ...(session.private ? { private: true } : {}), ...(note ? { note } : {}) }
+      return { window: window.id, url: plain(url, entered), title: plain(title, entered), ...result, ...this.#tabs(session), ...(session.private ? { private: true } : {}), ...(note ? { note } : {}) }
     })
     this.#queue.set(window, next.catch(() => {}))
     return next
   }
 
   /** What was stopped on the way to another site since the last time. */
-  #heard({ session }: Window) {
-    const { stopped } = session
-    session.stopped = undefined
-    return stopped && `The page tried to go to ${stopped}. That was blocked. ${session.stay.forPip}`
+  #heard(window: Window) {
+    const stopped = this.#stopped(window)
+    return stopped && `The page tried to go to ${stopped}. That was blocked. ${window.session.stay.forPip}`
+  }
+  /** The same for this tab and those that came since. Another tab of the job can try all the time. */
+  #stopped(window: Window, before?: Set<Window>) {
+    const tabs = [window, ...before ? [...window.session.open].filter((w) => !before.has(w)) : []], site = tabs.find((w) => w.stopped)?.stopped
+    for (const w of tabs) w.stopped = undefined
+    return site
   }
   /** Pip reads and uses only the site where the owner is signed in. */
   async #here(window: Window) {
@@ -321,13 +338,14 @@ export class Pip {
   /** One line for the owner's record, and the reason for Pip. */
   #blocked(window: Window, label: string, why: string) {
     const refused = new Refused(why)
-    refused.step = window.record({ n: (window.steps.at(-1)?.n ?? 0) + 1, kind: 'block', state: 'done', label: conceal(label, window.session.entered).slice(0, 120) })
+    refused.step = window.record({ n: (window.steps.at(-1)?.n ?? 0) + 1, kind: 'block', state: 'done', label: plain(label, window.session.entered).slice(0, 120) })
     return refused
   }
 
   async #step(window: Window, kind: Step['kind'], label: string, work: () => Promise<unknown>, target?: Locator): Promise<Pick<Reply, 'step' | 'picture'>> {
-    const n = (window.steps.at(-1)?.n ?? 0) + 1, { turn } = window
-    label = conceal(label.replace(/\s+/g, ' ').trim(), window.session.entered).slice(0, 120)
+    // The owner can have taken over since the action began.
+    const n = (window.steps.at(-1)?.n ?? 0) + 1, turn = this.#began.get(window) ?? window.turn
+    label = plain(label.replace(/\s+/g, ' ').trim(), window.session.entered).slice(0, 120)
     const box = (await target?.boundingBox({ timeout: 2000 }).catch(() => null)) ?? undefined
     const record = (state: Step['state']) => window.record({ n, kind, state, label, ...(box ? { box } : {}) })
     record('doing')
@@ -360,19 +378,18 @@ export class Pip {
     window.download = undefined
     const result = await act()
     await this.#chrome.arrived()
-    const { stopped } = session, file = window.download as string | undefined, opened = [...session.open].filter((w) => !before.has(w) && w.opener === window)
+    const stopped = this.#stopped(window, before), file = window.download as string | undefined, opened = [...session.open].filter((w) => !before.has(w) && w.opener === window)
     if (stopped) {
-      session.stopped = undefined
       // A tab that was meant for the other site stays empty.
       await Promise.all(opened.filter((w) => w.page.url() === 'about:blank').map((w) => w.page.close().catch(() => {})))
       throw this.#blocked(window, `Blocked ${stopped}. ${session.stay.forOwner}`, `This leads to ${stopped}. It was blocked. ${session.stay.forPip}`)
     }
-    if (file !== undefined) throw this.#blocked(window, 'Blocked a download' + (/^https?:/.test(file) ? ' from ' + site(file) : ''), 'This is a file, and files can’t be downloaded or opened here. Nothing was saved. Use what the pages say, or report its address: ' + conceal(file.split(/[?#]/)[0]!, session.entered).slice(0, 300))
+    if (file !== undefined) throw this.#blocked(window, 'Blocked a download' + (/^https?:/.test(file) ? ' from ' + site(file) : ''), 'This is a file, and files can’t be downloaded or opened here. Nothing was saved. Use what the pages say, or report its address: ' + plain(file.split(/[?#]/)[0]!, session.entered).slice(0, 300))
     const tab = opened.at(-1)
     if (!tab) return { ...result, ...await this.#look(window) }
     await this.#settle(tab)
     const { url, title } = tab.state
-    return { ...result, window: tab.id, url: conceal(url, session.entered), title: conceal(title, session.entered), ...await this.#look(tab),
+    return { ...result, window: tab.id, url: plain(url, session.entered), title: plain(title, session.entered), ...await this.#look(tab),
       note: 'This opened a new tab, and you are in it now. go_back closes it and returns to the page before.' }
   }
   async #look(window: Window) {
@@ -490,7 +507,7 @@ export class Pip {
           const result = await this.#step(window, 'back', '', () => page.close())
           await opener.page.bringToFront().catch(() => {})
           const { url, title } = opener.state
-          return { ...result, window: opener.id, url: conceal(url, session.entered), title: conceal(title, session.entered), ...await this.#look(opener), note: 'The new tab is closed. This is the page that opened it.' }
+          return { ...result, window: opener.id, url: plain(url, session.entered), title: plain(title, session.entered), ...await this.#look(opener), note: 'The new tab is closed. This is the page that opened it.' }
         }
         if (!to) throw new Refused('There is no page before this one.')
         if (session.stay.home && domain(to) !== session.stay.home) throw new Refused(`The page before this one belongs to ${domain(to)}. ${session.stay.forPip}`)
@@ -540,7 +557,7 @@ export class Pip {
         if (session.open.size < 2) throw new Refused('This is the only tab. Open another page in it instead.')
         const result = await this.#step(window, 'close', site(page.url()), () => page.close()), next = session.tab()!
         const { url, title } = next.state
-        return { ...result, window: next.id, url: conceal(url, session.entered), title: conceal(title, session.entered), note: `Tab ${window.name} is closed. You are in ${next.name} now.` }
+        return { ...result, window: next.id, url: plain(url, session.entered), title: plain(title, session.entered), note: `Tab ${window.name} is closed. You are in ${next.name} now.` }
       }
       // The worker records here what it told the agent about the owner.
       case 'share':
@@ -564,8 +581,8 @@ export class Pip {
     for (const [, role, name, ref] of shown.matchAll(/^\s*- '?([a-z]+)(?: "((?:[^"\\]|\\.)*)")?[^\n]*?\[ref=(\w+)\]/gm))
       elements.set(ref!, name ? name.replaceAll('\\"', '"') : role!)
     this.#elements.set(window, elements)
-    // Two tabs can have the same number, so each one names its tab.
-    return window.name ? shown.replace(/\[ref=((?:f\d+)?e\d+)\]/g, `[ref=${window.name}$1]`) : shown
+    // Two tabs can have the same number, so each one names its tab. A page can't do that itself.
+    return shown.replace(/\[ref=(?!(?:f\d+)?e\d+\])/gi, '[ref ').replace(/\[ref=((?:f\d+)?e\d+)\]/g, `[ref=${window.name}$1]`)
   }
 }
 

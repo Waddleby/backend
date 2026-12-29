@@ -756,6 +756,10 @@ func TestBrowserDatabase(t *testing.T) {
 	save := func(finding string) {
 		t.Helper()
 		run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
+			if v := act(q, turn.BrowserAction{Action: turn.Save, Findings: []string{"Too early"}}); v.Problem == "" {
+				t.Error("saved without knowing the page", v)
+			}
+			act(q, turn.BrowserAction{Action: "read"})
 			act(q, turn.BrowserAction{Action: turn.Save, Findings: []string{finding}})
 			return turn.Answer{}, turn.ErrBusy
 		})
@@ -805,7 +809,7 @@ func TestBrowserDatabase(t *testing.T) {
 	b.form.SignIn = false
 	save("Table on Sunday")
 	limit()
-	if m := last(); m.Body != "Found so far:\n\n- Table on Sunday ([lago.example](https://lago.example/))\n\n"+turn.BrowserLimit {
+	if m := last(); m.Body != "Found so far:\n\n- Table on Sunday"+page+"\n\n"+turn.BrowserLimit {
 		t.Fatal("after a sign-in", m.Body)
 	}
 	// The owner's hands on the page may have changed what it showed.
@@ -823,12 +827,13 @@ func TestBrowserDatabase(t *testing.T) {
 	}
 	save("Sunday, 20:00")
 	limit()
-	if m := last(); m.Body != "Found so far:\n\n- Sunday, 20:00 ([lago.example](https://lago.example/))\n\nBefore you used the page:\n\n- Sunday, 19:00 ([lago.example](https://lago.example/))\n\n"+turn.BrowserLimit {
+	if m := last(); m.Body != "Found so far:\n\n- Sunday, 20:00"+page+"\n\nBefore you used the page:\n\n- Sunday, 19:00"+page+"\n\n"+turn.BrowserLimit {
 		t.Fatal("after the owner used the page", m.Body)
 	}
 	// Another wish makes them outdated for the owner, and the last result covers them for Pip.
 	propose("Only outside.", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Only outside."})
 	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
+		act(q, turn.BrowserAction{Action: "read"})
 		act(q, turn.BrowserAction{Action: turn.Save, Findings: []string{"Pier, 19:00"}})
 		if err := s.TellBrowser(ctx, id, []byte(`{"text":"No, inside."}`)); err != nil {
 			t.Error(err)
@@ -849,17 +854,24 @@ func TestBrowserDatabase(t *testing.T) {
 			Tabs: []turn.BrowserTab{{Tab: "t1", URL: "https://lago.example/", Current: true}, {Tab: "t2", URL: "https://pier.example/"}}}
 		run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
 			act(q, turn.BrowserAction{Action: "tabs", URLs: []string{"https://lago.example/", "https://pier.example/"}})
-			if v := act(q, turn.BrowserAction{Action: turn.Save, Tab: "t7", Findings: []string{"Nowhere"}}); v.Problem == "" {
-				t.Error("saved for a tab that isn’t there", v)
+			for _, tab := range []string{"t7", ""} {
+				if v := act(q, turn.BrowserAction{Action: turn.Save, Tab: tab, Findings: []string{"Nowhere"}}); v.Problem == "" {
+					t.Error("saved for a tab that isn’t there", v)
+				}
 			}
 			act(q, turn.BrowserAction{Action: turn.Save, Tab: "t2", Findings: []string{"Pier, 19:00"}})
+			// Only one is left after this.
+			act(q, turn.BrowserAction{Action: "read"})
+			if v := act(q, turn.BrowserAction{Action: turn.Save, Tab: "t2", Findings: []string{"Closed"}}); v.Problem == "" {
+				t.Error("saved the page of another tab", v)
+			}
 			return result("failed", turn.BrowserLimit), nil
 		})
 		replay, err := s.BrowserReplay(ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := len(replay.Steps); n < 2 || replay.Steps[n-1].Tab != "t1" || replay.Steps[n-2].Tab != "t2" || !strings.HasSuffix(b.actions(), "tabs tidy") {
+		if n := len(replay.Steps); n < 3 || replay.Steps[n-2].Tab != "t1" || replay.Steps[n-3].Tab != "t2" || !strings.HasSuffix(b.actions(), "tabs read tidy") {
 			t.Fatal("tabs", replay.Steps, b.actions())
 		}
 	}, "Found so far:\n\n- Pier, 19:00 ([pier.example](https://pier.example/))\n\nYou declined the last form, so it wasn’t sent.")

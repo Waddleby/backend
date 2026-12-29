@@ -61,7 +61,8 @@ type browserRun struct {
 	// A form that waits for the owner, and what to tell them about it.
 	form  *agenttools.BrowserForm
 	found string
-	// The job had more than one tab. tabs are the addresses of those it has.
+	// The job had more than one tab. tabs are the addresses of those it has. They
+	// are nil until the browser answers in this turn, and empty with one tab.
 	several bool
 	tabs    map[string]string
 	// What the model said the current step is for.
@@ -1084,9 +1085,12 @@ func siteOf(link string) string {
 }
 
 func (s *Store) recordBrowser(ctx context.Context, r *browserRun, out remote.Reply) error {
-	r.several, r.tabs = r.several || len(out.Tabs) > 0, map[string]string{}
-	for _, t := range out.Tabs {
-		r.tabs[t.Tab] = t.URL
+	// A refused action says nothing about the tabs.
+	if out.Refused == "" {
+		r.several, r.tabs = r.several || len(out.Tabs) > 0, map[string]string{}
+		for _, t := range out.Tabs {
+			r.tabs[t.Tab] = t.URL
+		}
 	}
 	// The tab where the job goes on comes last, because the card shows the newest one.
 	for _, here := range []bool{false, true} {

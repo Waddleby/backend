@@ -55,7 +55,7 @@ var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description"
 	browserTool("switch_tab", "Go on in another open tab. Returns its page.", []string{"tab"}, obj{"tab": text("Name of the tab, such as t2", 8), "doing": doing}),
 	browserTool("close_tab", "Close a tab that you don't need any more.", []string{"tab"}, obj{"tab": text("Name of the tab, such as t2", 8)}),
 	browserTool("save_findings", "Keep what you found on the current page. It survives an interruption, and the owner gets it if the task can't be finished. The address of the page is added.", []string{"findings"}, obj{
-		"tab":      text("Name of the tab that shows it, such as t2, if it is not the current one", 8),
+		"tab":      text("Name of the tab that shows it, such as t2. Needed if several are open", 8),
 		"findings": obj{"type": "array", "minItems": 1, "maxItems": 10, "items": text("One thing with its price, times and conditions, exactly as the page shows them", 600)}}),
 	browserTool("ask_fact", "Ask for one detail that the owner has already told their assistant.", []string{"question"}, obj{"question": text("One short question", 200)}),
 	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task, with what the owner needs to decide", 2000),

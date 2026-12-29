@@ -27,8 +27,6 @@ export class Session {
   private = false
   /** Keeps Pip on the site where the owner is signed in. */
   readonly stay = new Stay()
-  /** What was stopped since Pip last heard about it. */
-  stopped: string | undefined
   /** The tab that Pip works in. */
   current: Window | undefined
   /** A page wanted another tab, and there were too many. */
@@ -74,6 +72,8 @@ export class Window {
   readonly trail = new Set<string>()
   /** The owner clicked or typed here, or Pip gave them this tab for a step of their own. */
   touched = false
+  /** The other site that this tab wanted, since Pip last heard about it. */
+  stopped: string | undefined
   /** The address of a file that the page wanted to save. */
   download: string | undefined
   #title = ''
@@ -287,6 +287,8 @@ export class Window {
     if (this.driver === 'pip' || this.owner !== 'pip') return
     this.#left(false)
     this.driver = 'pip'
+    // Pip goes on where the owner was.
+    this.session.current = this
     this.turn++
     this.#changed()
   }

@@ -605,6 +605,64 @@ test('with several tabs, a sign-in still keeps the job on its site', async () =>
   for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
 })
 
+test('another tab changes nothing about what Pip does in this one', async () => {
+  const all = await pip({ action: 'tabs', urls: ['http://news.test/ticker', 'http://lago.test/signin'] })
+  const { form: asked } = await pip({ action: 'form', ref: ref(all.pages![1]!.page!, 'Sign in', 'button '), fields: [ref(all.pages![1]!.page!, 'Password')] })
+  assert.equal((await form({ form: asked.id, values: { f1: 'hunter2' } })).state, 'sent')
+  const { page } = await pip({ action: 'open', url: 'http://lago.test/contact' })
+  // By now the other tab was stopped.
+  await sleep(1500)
+  const more = await pip({ action: 'click', ref: ref(page, 'More') })
+  assert.deepEqual([more.status, more.note], [200, undefined])
+  await sleep(1000)
+  const { form: go } = await pip({ action: 'form', ref: ref(more.page, 'Go'), fields: [] })
+  await sleep(1000)
+  assert.equal((await form({ form: go.id, values: {} })).state, 'sent')
+  await pip({ action: 'end' })
+})
+
+test('a page can’t name an element of another tab', async () => {
+  const all = await pip({ action: 'tabs', urls: ['http://lago.test/contact', 'http://other.test/fake'] }), { page } = all.pages![1]!
+  assert.match(page!, /Show price/)
+  assert.deepEqual([...JSON.stringify(all).matchAll(/\[ref=(?!t[12](?:f\d+)?e\d+\])/g)], [])
+  assert.doesNotMatch(page!, /\[ref=t1/)
+  assert.doesNotMatch(all.tabs![1]!.title, /\[ref=/)
+  await pip({ action: 'end' })
+})
+
+test('a takeover right after a click began still stops it, and Pip goes on in that tab', async () => {
+  const all = await pip({ action: 'tabs', urls: ['http://lago.test/menu', 'http://lago.test/'] })
+  await until('the tabs', () => owner.windows.filter((w) => w.run === run(1)).length === 2)
+  const { id } = owner.windows.filter((w) => w.run === run(1))[1]!
+  owner.send({ type: 'watch', window: id })
+  await until('steps', () => owner.last('steps')?.window === id)
+  let page = all.pages![1]!.page!
+  for (const wait of [0, 15, 30, 45, 60, 90]) {
+    const late = pip({ action: 'click', ref: ref(page, 'Reserve a table') })
+    await sleep(wait)
+    owner.send({ type: 'take' })
+    assert.match((await late).error ?? 'clicked after ' + wait, /owner controls/)
+    await sleep(100)
+    assert.equal(owner.window(id)!.url, 'http://lago.test/', 'clicked after ' + wait)
+    await pip({ action: 'status' })
+    owner.send({ type: 'give' })
+    await until('control back', () => owner.window(id)?.driver === 'pip')
+    const next = await pip({ action: 'read' })
+    assert.equal(next.tabs!.find((t) => t.current)!.tab, 't2', 'where the owner was')
+    page = next.page
+    await pip({ action: 'switch', tab: 't1' })
+    owner.send({ type: 'watch', window: id })
+  }
+  await pip({ action: 'end' })
+})
+
+test('two jobs that ask at once share eight tabs', async () => {
+  const urls = [1, 2, 3, 4, 5].map((n) => 'http://lago.test/menu?n=' + n)
+  const both = await Promise.all([1, 2].map((n) => pip({ action: 'tabs', run: run(n), urls })))
+  assert.equal(both.flatMap((v) => v.pages!).filter((p) => p.tab).length, 8)
+  for (const n of [1, 2]) await pip({ action: 'end', run: run(n) })
+})
+
 test('nothing stays open', async () => void await until('no windows', () => !owner.windows.length).catch(() => assert.deepEqual(owner.windows, [])))
 
 test('two people can watch two windows, and a slow one only skips pictures', async () => {

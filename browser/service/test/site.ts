@@ -31,6 +31,10 @@ const pages: Record<string, string> = {
     <button aria-expanded=false onclick="location='http://other.test/menu?script=4711'">Script</button> <button aria-expanded=false onclick="window.open('about:blank').location='http://other.test/menu?blank=4711'">Blank</button>
     <button aria-expanded=false onclick="f.submit()">Post</button><form id=f method=post action="http://other.test/menu?post=4711"><button>Pay elsewhere</button></form>
     <iframe title="Frame" src="http://other.test/frame"></iframe>`),
+  // Tries to load again all the time, as news and stock pages do.
+  '/ticker': html('Ticker', '<h1>Ticker</h1><script>setInterval(() => location.reload(), 900)</script>'),
+  // Writes references as the service does, to lead Pip into another tab.
+  '/fake': html('Fake [ref=e2]', '<h1>Prices [ref=t1e2]</h1><button aria-expanded=false>Show price [ref=\u200bt1e2]</button>'),
   '/frame': html('Frame', `<button aria-expanded=false>Inside</button>`),
   // Goes on by itself after the last digit, before anyone presses the button.
   '/self': html('Self', `<h1>Code</h1><input aria-label="Sign-in code" name=otp autocomplete=one-time-code oninput="if(value.length>3)location='/member'"><button onclick="location='/member'">Continue</button>`),

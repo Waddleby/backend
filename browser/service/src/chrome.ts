@@ -92,7 +92,8 @@ export class Chrome {
     if (!session?.run || window?.driver === 'you') return true
     const { url } = e.request
     if (session.stay.allows({ url, tab: e.frameId, redirected: !!e.redirectedRequestId, status: e.responseStatusCode })) return true
-    session.stopped = domain(url)
+    // Without a tab to blame it counts for each, so nothing passes as done that wasn't.
+    for (const w of window ? [window] : session.open) w.stopped = domain(url)
     return false
   }
   /** Waits for tabs that a page has just opened. */
@@ -205,10 +206,12 @@ export class Chrome {
   }
   /**
    * Opens another tab of a job, with the same cookies. It gets a window of its own
-   * in Chrome, because a tab behind another one isn't drawn.
+   * in Chrome, because a tab behind another one isn't drawn. Returns nothing if
+   * there are too many, also when two jobs ask at once.
    */
-  openTab(session: Session): Promise<Window> {
+  openTab(session: Session): Promise<Window | undefined> {
     return this.#one(async () => {
+      if (this.crowded(session)) return
       const job = this.#runs.get(session.run)
       if (job?.session !== session) throw Error('This job is over.')
       await this.hold()
@@ -233,7 +236,7 @@ export class Chrome {
     await Promise.all(windows.filter((w) => w.driver === 'pip').map((w) => w.page.close().catch(() => {})))
     this.changed()
   }
-  #one(create: (context: BrowserContext) => Promise<Window>): Promise<Window> {
+  #one<T extends Window | undefined>(create: (context: BrowserContext) => Promise<T>): Promise<T> {
     const next = this.#opening.then(async () => {
       const context = await this.context()
       if (this.windows.size >= 12) throw Error('Close a window first. Twelve are open.')
