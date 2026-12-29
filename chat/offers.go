@@ -20,7 +20,7 @@ var (
 		"calendar.get_event", "gmail.send_message", "gmail.reply", "weather.get_forecast", "calendar.search_events",
 		"calendar.create_event", "calendar.respond_to_event", "calendar.update_event", "drive.search_files", "drive.read_file_content",
 		// The usual first question to every other service.
-		"maps.calculate_route", "sbb.check_journeys", "tasks.list_tasks", "github.search_issues", "github.issue_read",
+		"maps.calculate_route", "sbb.find_journeys", "tasks.list_tasks", "github.search_issues", "github.issue_read",
 		"linear.ListIssues", "notion.notion-search", "notion.notion-fetch", "slack.slack_list_user_channels", "slack.slack_read_channel",
 		"discord.find_channels", "docs.read_document", "sheets.read_range", "t3code.list_threads", "feeds.list_articles",
 		"homeassistant.read_device_history", "maps.resolve_place",
