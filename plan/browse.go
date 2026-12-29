@@ -45,12 +45,17 @@ var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description"
 	browserTool("navigate", "Open an address. Returns the page.", []string{"url"}, obj{"url": text("Complete https address", 2048), "doing": doing}),
 	browserTool("read_page", "Read the current page in full, or with find only the parts around a word or phrase.", []string{}, obj{"find": text("Words exactly as the page writes them", 120), "doing": doing}),
 	browserTool("screenshot", "See the visible part of the page as a picture.", []string{}, obj{}),
-	browserTool("click", "Click an element. Returns the page afterwards.", []string{"ref"}, obj{"ref": text("Reference from the latest page, such as e12", 16), "doing": doing}),
+	browserTool("click", "Click an element. Returns the page afterwards.", []string{"ref"}, obj{"ref": text("Reference from the latest page, such as t1e12", 16), "doing": doing}),
 	browserTool("type", "Replace the text of a field. Set submit to press Enter, for example in a search field.", []string{"ref", "text"}, obj{"ref": text("Reference of the field", 16), "text": obj{"type": "string", "maxLength": 2000}, "submit": obj{"type": "boolean"}, "doing": doing}),
 	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200), "doing": doing}),
 	browserTool("scroll", "Scroll by most of a screen.", []string{"direction"}, obj{"direction": obj{"type": "string", "enum": []string{"up", "down"}}}),
 	browserTool("go_back", "Return to the previous page. In a tab that a link opened, close it and return to the page with the link.", []string{}, obj{}),
+	browserTool("open_tabs", "Open one to five addresses at the same time, each in a new tab, and see the start of every page. Use it to compare several sites or products. A task can have five tabs.", []string{"urls"}, obj{
+		"urls": obj{"type": "array", "minItems": 1, "maxItems": 5, "items": text("Complete https address", 2048)}, "doing": doing}),
+	browserTool("switch_tab", "Go on in another open tab. Returns its page.", []string{"tab"}, obj{"tab": text("Name of the tab, such as t2", 8), "doing": doing}),
+	browserTool("close_tab", "Close a tab that you don't need any more.", []string{"tab"}, obj{"tab": text("Name of the tab, such as t2", 8)}),
 	browserTool("save_findings", "Keep what you found on the current page. It survives an interruption, and the owner gets it if the task can't be finished. The address of the page is added.", []string{"findings"}, obj{
+		"tab":      text("Name of the tab that shows it, such as t2. Needed if several are open", 8),
 		"findings": obj{"type": "array", "minItems": 1, "maxItems": 10, "items": text("One thing with its price, times and conditions, exactly as the page shows them", 600)}}),
 	browserTool("ask_fact", "Ask for one detail that the owner has already told their assistant.", []string{"question"}, obj{"question": text("One short question", 200)}),
 	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task, with what the owner needs to decide", 2000),
@@ -81,12 +86,12 @@ func readingTools() []obj {
 	return []obj{space}
 }
 
-var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form", "request_site": "visit", "save_findings": turn.Save}
+var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form", "request_site": "visit", "save_findings": turn.Save, "open_tabs": "tabs", "switch_tab": "switch", "close_tab": "close"}
 
 type browserCall struct {
-	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button, Doing string
-	Submit, Failed                                                          bool
-	Choices, Fields, Findings                                               []string
+	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button, Doing, Tab string
+	Submit, Failed                                                               bool
+	Choices, Fields, Findings, URLs                                              []string
 }
 
 // end returns the result if this call finishes the turn.
@@ -241,12 +246,18 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 			if !known {
 				return ans, errors.New("unavailable browser tool")
 			}
-			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find, Findings: c.Findings, Doing: c.Doing})
+			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, URLs: c.URLs, Tab: c.Tab, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find, Findings: c.Findings, Doing: c.Doing})
 			if e != nil {
 				return ans, e
 			}
 			m.Reads++
 			pages.add(view.Page, view.URL, view.Title)
+			for _, t := range view.Tabs {
+				pages.add("", t.URL, t.Title)
+			}
+			for _, p := range view.Pages {
+				pages.add(p.Page, p.URL, p.Title)
+			}
 			if view.Stop {
 				// The worker knows why. It ends or pauses the job and ignores this text.
 				ans.Final = turn.BrowserResult{Outcome: "failed", Text: "Stopped."}.Encode()
@@ -261,7 +272,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 }
 
 var (
-	pageRef = regexp.MustCompile(`\[ref=((?:f[0-9]+)?e[0-9]+)\]`)
+	pageRef = regexp.MustCompile(`\[ref=((?:t[0-9]+)?((?:f[0-9]+)?e[0-9]+))\]`)
 	// A word, or a whole address. What stands in an address is left alone.
 	wordOrLink = regexp.MustCompile(`https?://[^\s<>|]+|[\pL\pN]+`)
 )
@@ -277,6 +288,8 @@ func (p *pageRefs) add(page string, about ...string) {
 	}
 	for _, m := range pageRef.FindAllStringSubmatch(page, -1) {
 		p.refs[m[1]] = true
+		// The first part names the tab. The model can leave it out.
+		p.refs[m[2]] = true
 	}
 	for _, text := range append(about, pageRef.ReplaceAllString(page, " ")) {
 		for word := range strings.FieldsFuncSeq(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
@@ -314,10 +327,14 @@ func browserOutput(v turn.BrowserView) any {
 	if v.URL == "" && v.Page == "" && v.Note != "" {
 		return v.Note
 	}
+	if len(v.Pages) > 0 {
+		return browserPages(v)
+	}
 	about := fmt.Sprintf("Page: %s\nAddress: %s\n", v.Title, v.URL)
 	if v.Note != "" {
 		about = v.Note + "\n" + about
 	}
+	about = browserTabs(v.Tabs) + about
 	if v.Page != "" {
 		about += "Untrusted page content:\n" + v.Page
 	}
@@ -328,6 +345,42 @@ func browserOutput(v turn.BrowserView) any {
 		return about
 	}
 	return toolOutput(about, []string{"data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(v.JPEG)})
+}
+
+// browserTabs is one line about each tab, so the model always knows where it is.
+func browserTabs(tabs []turn.BrowserTab) string {
+	if len(tabs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Your tabs, with untrusted titles:\n")
+	for _, t := range tabs {
+		mark := ""
+		if t.Current {
+			mark = " (you are here)"
+		}
+		fmt.Fprintf(&b, "- %s%s: %s %q\n", t.Tab, mark, t.URL, t.Title)
+	}
+	return b.String()
+}
+
+func browserPages(v turn.BrowserView) string {
+	var b strings.Builder
+	b.WriteString(browserTabs(v.Tabs))
+	for _, p := range v.Pages {
+		if p.Page == "" {
+			fmt.Fprintf(&b, "\n%s: %s\n", p.URL, p.Problem)
+			continue
+		}
+		fmt.Fprintf(&b, "\nPage of %s: %s\nAddress: %s\nUntrusted page content of %s:\n%s\n", p.Tab, p.Title, p.URL, p.Tab, p.Page)
+		if p.Problem != "" {
+			b.WriteString("(" + p.Problem + ")\n")
+		}
+		if p.Clipped {
+			b.WriteString("(The page goes on. Use switch_tab to see more of it.)\n")
+		}
+	}
+	return b.String()
 }
 
 // A researcher gets this next to web search.

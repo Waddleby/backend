@@ -84,7 +84,7 @@ func BrowserLink(link string) string {
 
 // BrowserStep says what the browser recorded, in the words of the clients.
 func BrowserStep(kind, label string) string {
-	verb := map[string]string{"open": "Opened", "read": "Read", "look": "Looked at", "click": "Clicked", "type": "Filled in", "choose": "Chose", "scroll": "Scrolled down", "back": "Went back", "share": "Shared", "form": "Prepared", "send": "Sent with"}[kind]
+	verb := map[string]string{"open": "Opened", "read": "Read", "look": "Looked at", "click": "Clicked", "type": "Filled in", "choose": "Chose", "scroll": "Scrolled down", "back": "Went back", "share": "Shared", "form": "Prepared", "send": "Sent with", "switch": "Switched to", "close": "Closed"}[kind]
 	if kind == "scroll" || kind == "back" {
 		return verb
 	}

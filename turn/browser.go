@@ -9,8 +9,12 @@ import (
 // BrowserAction is what the browsing agent asks for. It names neither the run
 // nor a window, so it cannot reach a page that belongs to someone else.
 type BrowserAction struct {
-	Action    string `json:"action"`
-	URL       string `json:"url,omitempty"`
+	Action string `json:"action"`
+	URL    string `json:"url,omitempty"`
+	// URLs open side by side, each in a tab of its own.
+	URLs []string `json:"urls,omitempty"`
+	// Tab is the name of a tab, such as t2. Without it, the last one is meant.
+	Tab       string `json:"tab,omitempty"`
 	Ref       string `json:"ref,omitempty"`
 	Text      string `json:"text,omitempty"`
 	Submit    bool   `json:"submit,omitzero"`
@@ -32,11 +36,33 @@ type BrowserView struct {
 	Page    string `json:"page,omitempty"`
 	Clipped bool   `json:"clipped,omitzero"`
 	// Note is what the browser service says about the action. It is not from the page.
-	Note    string `json:"note,omitempty"`
-	JPEG    []byte `json:"jpeg,omitempty"`
-	Problem string `json:"problem,omitempty"`
+	Note string `json:"note,omitempty"`
+	// Tabs are all tabs of the job, if it has several. Their titles are from the pages.
+	Tabs []BrowserTab `json:"tabs,omitempty"`
+	// Pages are what tabs show that opened together.
+	Pages   []BrowserPage `json:"pages,omitempty"`
+	JPEG    []byte        `json:"jpeg,omitempty"`
+	Problem string        `json:"problem,omitempty"`
 	// Stop ends the job. The owner stopped it or took over.
 	Stop bool `json:"stop,omitzero"`
+}
+
+// BrowserTab is one tab of a job. Its name is never used for another one.
+type BrowserTab struct {
+	Tab     string `json:"tab"`
+	URL     string `json:"url"`
+	Title   string `json:"title"`
+	Current bool   `json:"current,omitzero"`
+}
+
+// BrowserPage is one of several pages that opened at once, or why it didn't open.
+type BrowserPage struct {
+	Tab     string `json:"tab,omitempty"`
+	URL     string `json:"url"`
+	Title   string `json:"title,omitempty"`
+	Page    string `json:"page,omitempty"`
+	Clipped bool   `json:"clipped,omitzero"`
+	Problem string `json:"problem,omitempty"`
 }
 
 // Two actions don't go to the browser. A separate reader answers a fact, and

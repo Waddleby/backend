@@ -602,11 +602,11 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 				return view, json.Unmarshal(msg.Data, &view)
 			}
 			view, err := ask()
-			if err == nil && view.Stop && view.Problem == notBrowsing.Problem && (q.Doing != "" || q.Findings != nil) {
+			if err == nil && view.Stop && view.Problem == notBrowsing.Problem && (q.Doing != "" || q.Findings != nil || q.URLs != nil || q.Tab != "") {
 				// An older worker refuses what it doesn't know before it does anything.
-				// The job can go on without these words. Then it answers a save with
-				// a problem, and the findings go into the report.
-				q.Doing, q.Findings = "", nil
+				// The job can go on without these fields. Then it answers a save or
+				// a tab with a problem, and the job does without them.
+				q.Doing, q.Findings, q.URLs, q.Tab = "", nil, nil, ""
 				view, err = ask()
 			}
 			return view, err

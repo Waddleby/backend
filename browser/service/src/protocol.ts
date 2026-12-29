@@ -15,18 +15,22 @@ export interface WindowState {
   loading: boolean
   /** The job of Pip that opened it. */
   run?: string
+  /** A job can have several tabs, and Pip works in this one. */
+  current?: boolean
 }
 
 /** One thing Pip did. The service writes it from what happened, never the model. */
 export interface Step {
   window: string
   n: number
-  kind: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'send' | 'block'
+  kind: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'send' | 'block' | 'switch' | 'close'
   state: 'doing' | 'done' | 'failed'
   /** Such as "Search" for a button, or the site for a page. */
   label: string
   /** In page pixels, for the cursor and the outline. */
   box?: Box
+  /** The tab of the job, such as t2. */
+  tab?: string
   at: string
 }
 

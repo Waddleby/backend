@@ -69,7 +69,7 @@ You do payments with a card, passkeys and checks for humans on the page itself. 
 
 Research, private background checks and tasks can use the browser too, when an answer needs a date, a filter or a calculator. For research and background checks it only reads. Your own jobs go first.
 
-Up to three jobs run at the same time, each in its own tab with its own cookies, and further ones wait. Set `WADDLEBY_BROWSER_JOBS`, or `browser.jobs` with Helm, to a number from 1 to 6. More jobs use more of your plan and of Chrome’s memory.
+Up to three jobs run at the same time, each with its own cookies, and further ones wait. A job that compares sites can open up to five tabs at once, and all jobs together eight. The browser shows each with its site, and follows Pip to the tab where the job goes on. Set `WADDLEBY_BROWSER_JOBS`, or `browser.jobs` with Helm, to a number from 1 to 6. More jobs use more of your plan and of Chrome’s memory.
 
 What Pip finds on the way, asks or needs confirmed stays with the job. You see and answer it in the browser or on the card. The conversation gets the start and the result. The result is one message with everything you asked for, such as a table with links, and it opens the session with all steps. If it is too long for a message, the message has the beginning and says that a document has the rest. If a job breaks off, you still get what it had found, or that a form was sent. Pip’s main agent only sees that there is a session, and opens it when a question needs it.
 
@@ -86,7 +86,7 @@ Set `WADDLEBY_BROWSER_AGENT=false`, or `browser.agent: false` with Helm, to keep
 
 The `chrome_profile` volume holds cookies and history. Treat it like a password. Backups leave it out. To sign out everywhere, stop the containers and remove that volume. Chrome stops after 30 minutes without use and brings your windows and logins back.
 
-Windows that you open belong to you. A page can’t download files or show notifications, and uploads don’t work yet. If a job needs a file, its steps say that the download was blocked. A link that opens a new tab takes Pip there, and going back closes the tab. Chrome doesn’t offer to save passwords.
+Windows that you open belong to you. A page can’t download files or show notifications, and uploads don’t work yet. If a job needs a file, its steps say that the download was blocked. A link that opens a new tab takes Pip there, and going back closes the tab. If a page wants more tabs than a job can have, they close again. Chrome doesn’t offer to save passwords.
 
 ## Use another browser
 

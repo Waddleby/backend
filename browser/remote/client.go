@@ -43,7 +43,15 @@ type Step struct {
 	State  string    `json:"state"`
 	Label  string    `json:"label"`
 	Box    *Box      `json:"box,omitempty"`
+	Tab    string    `json:"tab"`
 	At     time.Time `json:"at"`
+}
+
+// TabStep is what happened in one of several tabs.
+type TabStep struct {
+	URL     string `json:"url"`
+	Step    *Step  `json:"step"`
+	Picture []byte `json:"picture"`
 }
 
 type Reply struct {
@@ -57,6 +65,10 @@ type Reply struct {
 	Image   []byte `json:"image"`
 	Step    *Step  `json:"step"`
 	Picture []byte `json:"picture"`
+	// Tabs, Pages and Steps are only set if the job has or opened several tabs.
+	Tabs  []turn.BrowserTab  `json:"tabs"`
+	Pages []turn.BrowserPage `json:"pages"`
+	Steps []TabStep          `json:"steps"`
 	// Private means that the pages of this job can show details of the owner.
 	Private bool `json:"private"`
 	// Form waits for the owner now. A status has only its ID, as asks, because

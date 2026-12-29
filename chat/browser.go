@@ -61,6 +61,10 @@ type browserRun struct {
 	// A form that waits for the owner, and what to tell them about it.
 	form  *agenttools.BrowserForm
 	found string
+	// The job had more than one tab. tabs are the addresses of those it has. They
+	// are nil until the browser answers in this turn, and empty with one tab.
+	several bool
+	tabs    map[string]string
 	// What the model said the current step is for.
 	doing string
 	// Who waits for the report if it is not the conversation.
@@ -957,6 +961,9 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 		s.Metrics.LogWarning("browser", runErr)
 	}
 	s.recordSettlement(outcome, err)
+	if r.several && err == nil {
+		s.tidyBrowser(save, b, r.id)
+	}
 	return !errors.Is(runErr, turn.ErrBusy)
 }
 
@@ -966,6 +973,18 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 func (s *Store) restartBrowser(id string) bool {
 	n, _ := s.restarted.LoadOrStore(id, new(atomic.Int32))
 	return n.(*atomic.Int32).Add(1) <= 2
+}
+
+// tidyBrowser closes the other tabs of a job that is over. All jobs share the
+// tabs there are, and one page is enough for a follow-up.
+func (s *Store) tidyBrowser(ctx context.Context, b Browser, id string) {
+	var over bool
+	if err := s.db.QueryRow(ctx, "SELECT state IN ('done','failed') FROM browser_runs WHERE id=$1", id).Scan(&over); err != nil || !over {
+		return
+	}
+	if _, err := b.Do(ctx, id, turn.BrowserAction{Action: "tidy"}); err != nil {
+		s.Metrics.Warn("browser", err)
+	}
 }
 
 // followBrowser keeps the lease, notices a stop and passes on what the owner adds.
@@ -1014,9 +1033,9 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 		return s.browserFact(ctx, b, r, a.Text)
 	}
 	if a.Action == turn.Save {
-		return s.saveFindings(ctx, r, a.Findings)
+		return s.saveFindings(ctx, r, a.Tab, a.Findings)
 	}
-	if !slices.Contains([]string{"open", "read", "look", "click", "type", "choose", "scroll", "back", "form", "visit"}, a.Action) {
+	if !slices.Contains([]string{"open", "read", "look", "click", "type", "choose", "scroll", "back", "form", "visit", "tabs", "switch", "close"}, a.Action) {
 		return turn.BrowserView{Problem: "This action is not available."}
 	}
 	if doing := clipRunes(agenttools.OneLine(a.Doing), 60); doing != "" && doing != r.doing {
@@ -1054,7 +1073,7 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 		r.form, r.found = out.Form, found
 		return turn.BrowserView{Stop: true}
 	}
-	return turn.BrowserView{URL: out.URL, Title: out.Title, Page: out.Page, Clipped: out.Clipped, Note: out.Note, JPEG: out.Image, Problem: out.Refused}
+	return turn.BrowserView{URL: out.URL, Title: out.Title, Page: out.Page, Clipped: out.Clipped, Note: out.Note, JPEG: out.Image, Problem: out.Refused, Tabs: out.Tabs, Pages: out.Pages}
 }
 
 func siteOf(link string) string {
@@ -1066,6 +1085,23 @@ func siteOf(link string) string {
 }
 
 func (s *Store) recordBrowser(ctx context.Context, r *browserRun, out remote.Reply) error {
+	// A refused action says nothing about the tabs.
+	if out.Refused == "" {
+		r.several, r.tabs = r.several || len(out.Tabs) > 0, map[string]string{}
+		for _, t := range out.Tabs {
+			r.tabs[t.Tab] = t.URL
+		}
+	}
+	// The tab where the job goes on comes last, because the card shows the newest one.
+	for _, here := range []bool{false, true} {
+		for _, v := range out.Steps {
+			if (v.URL == out.URL) == here {
+				if err := s.recordStep(ctx, r.id, &r.lease, v.URL, v.Step, v.Picture, out.Private); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	if out.URL != "" {
 		r.link = out.URL
 	}
@@ -1106,8 +1142,8 @@ func (s *Store) recordStep(ctx context.Context, run string, lease *time.Time, li
 		if err != nil || tag.RowsAffected() == 0 {
 			return false, err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO browser_steps(run_id,n,kind,state,label,site,box,picture_key,private)
- VALUES($1,(SELECT coalesce(max(n),0)+1 FROM browser_steps WHERE run_id=$1),$2,$3,$4,$5,$6,$7,$8)`, run, st.Kind, st.State, label, siteOf(link), box, key, private)
+		_, err = tx.Exec(ctx, `INSERT INTO browser_steps(run_id,n,kind,state,label,site,box,picture_key,private,tab)
+ VALUES($1,(SELECT coalesce(max(n),0)+1 FROM browser_steps WHERE run_id=$1),$2,$3,$4,$5,$6,$7,$8,$9)`, run, st.Kind, st.State, label, siteOf(link), box, key, private, clipRunes(st.Tab, 8))
 		return true, err
 	})
 }
@@ -1267,6 +1303,8 @@ type BrowserReplayStep struct {
 	Box     jsontext.Value `json:"box,omitzero"`
 	Picture bool           `json:"picture"`
 	At      time.Time      `json:"at"`
+	// Tab is the tab of the job, such as t2.
+	Tab string `json:"tab,omitempty"`
 }
 
 const visibleRun = "EXISTS(SELECT FROM topics t JOIN messages m ON m.id=r.message_id WHERE t.id=r.topic_id AND (t.is_chat OR t.in_workspace) AND m.erased_at IS NULL)"
@@ -1283,7 +1321,7 @@ func (s *Store) BrowserReplay(ctx context.Context, id string) (BrowserReplay, er
 	if err != nil {
 		return out, err
 	}
-	rows, err := s.db.Query(ctx, "SELECT n,kind,state,label,site,box,picture_key IS NOT NULL,date_trunc('milliseconds',at) FROM browser_steps WHERE run_id=$1 ORDER BY n LIMIT 500", id)
+	rows, err := s.db.Query(ctx, "SELECT n,kind,state,label,site,box,picture_key IS NOT NULL,date_trunc('milliseconds',at),tab FROM browser_steps WHERE run_id=$1 ORDER BY n LIMIT 500", id)
 	if err != nil {
 		return out, err
 	}

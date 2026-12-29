@@ -6,6 +6,9 @@ import { Session, Window } from './window.ts'
 
 export interface ChromeOptions { url: string; token: string; idle: number }
 
+/** So many tabs one job can have, and all jobs together. The first tab of a job always opens. */
+export const tabsPerJob = 5, tabsInAll = 8
+
 /** Chrome draws parts of itself as pages. They are not windows. */
 const internal = (page: Page) => /^(chrome|devtools|chrome-extension|chrome-untrusted):/.test(page.url())
 
@@ -89,7 +92,8 @@ export class Chrome {
     if (!session?.run || window?.driver === 'you') return true
     const { url } = e.request
     if (session.stay.allows({ url, tab: e.frameId, redirected: !!e.redirectedRequestId, status: e.responseStatusCode })) return true
-    session.stopped = domain(url)
+    // Without a tab to blame it counts for each, so nothing passes as done that wasn't.
+    for (const w of window ? [window] : session.open) w.stopped = domain(url)
     return false
   }
   /** Waits for tabs that a page has just opened. */
@@ -137,6 +141,11 @@ export class Chrome {
     if (page.isClosed()) return
     if (!opener && !session.run && page !== this.#anchor) return this.#returned(page)
     const from = [...this.windows.values()].find((w) => w.page === opener)
+    // A page could open tabs without end. While the owner has the job, they decide.
+    if (session.run && from?.driver !== 'you' && this.crowded(session)) {
+      session.refused = true
+      return void await page.close().catch(() => {})
+    }
     const added = await this.#add(page, from?.owner ?? (session.run ? 'pip' : 'you'), session, from).catch(() => undefined)
     if (from && added) {
       if (from.owner === 'pip') added.driver = from.driver
@@ -190,6 +199,31 @@ export class Chrome {
       return window
     })
   }
+  /** Whether a job can't have another tab right now. */
+  crowded(session: Session) {
+    const jobs = [...this.windows.values()].filter((w) => w.run && w.owner === 'pip')
+    return session.open.size >= tabsPerJob || jobs.length >= tabsInAll
+  }
+  /**
+   * Opens another tab of a job, with the same cookies. It gets a window of its own
+   * in Chrome, because a tab behind another one isn't drawn. Returns nothing if
+   * there are too many, also when two jobs ask at once.
+   */
+  openTab(session: Session): Promise<Window | undefined> {
+    return this.#one(async () => {
+      if (this.crowded(session)) return
+      const job = this.#runs.get(session.run)
+      if (job?.session !== session) throw Error('This job is over.')
+      await this.hold()
+      const [page] = await Promise.all([
+        job.context.waitForEvent('page', { timeout: 15_000, predicate: (p) => !internal(p) }),
+        this.#root!.send('Target.createTarget', { url: 'about:blank', newWindow: true, width: 1280, height: 900, browserContextId: job.cookies || undefined }),
+      ])
+      const window = await this.#add(page, 'pip', session)
+      await window.shape()
+      return window
+    })
+  }
   /** Forgets a run with its cookies. A window that the owner took over stays theirs until they close it. */
   async end(run: string) {
     const job = this.#runs.get(run)
@@ -202,7 +236,7 @@ export class Chrome {
     await Promise.all(windows.filter((w) => w.driver === 'pip').map((w) => w.page.close().catch(() => {})))
     this.changed()
   }
-  #one(create: (context: BrowserContext) => Promise<Window>): Promise<Window> {
+  #one<T extends Window | undefined>(create: (context: BrowserContext) => Promise<T>): Promise<T> {
     const next = this.#opening.then(async () => {
       const context = await this.context()
       if (this.windows.size >= 12) throw Error('Close a window first. Twelve are open.')

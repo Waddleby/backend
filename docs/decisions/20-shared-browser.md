@@ -68,6 +68,16 @@ The owner approved this on 29 December 2026 as well. The whole job is one card f
 - **Everyone can use it.** A screen reader hears a new need once and keeps its place. With large text the picture goes first, answers stand below each other, and no line of an approval is cut.
 - **Older apps and servers.** An older app shows its own card with the same answers. A newer app hides what the server doesn't offer.
 
+## Several tabs for one job
+
+A comparison took one page after the other, and each return to a page loaded it again. Now a job can open up to five addresses at the same time.
+
+- **Five for a job, eight for all.** Chrome's memory is the limit. The first tab of a job always opens, so no job waits for another one's comparison. A finished job keeps one tab for a follow-up.
+- **An element names its tab.** A reference such as t2e12 only works in tab 2, so a click can't land on another shop. A page can't write such a reference itself. A closed name is never used again.
+- **One tab at a time acts.** Pages load side by side, but clicks and forms go one after the other. A form that waits for the owner ends as soon as Pip does anything in any tab.
+- **The same protection.** After a sign-in, all tabs of the job stay on that site. Tabs of other sites stay open, but Pip can't read or use them anymore, and no new one opens. What such a tab tries by itself says nothing about the tab where Pip works.
+- **What the owner sees.** One card for the job, with the page where it works. The browser names each tab by its site and follows Pip, unless the owner chose another tab. Taking over one tab pauses the whole job, and Pip goes on in that tab.
+
 ## Research and background work use it too
 
 Some answers only appear after someone chooses a date or a filter, which web search cannot do.
