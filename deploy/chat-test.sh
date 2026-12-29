@@ -100,10 +100,15 @@ SQL
 # The Apple client against this API. Not in CI, which has no Apple checkout.
 # app-apple runs only this part before a release: WADDLEBY_APP_DIR=… ./deploy/chat-test.sh apple
 apple(){
+    # The app keeps its client in a folder of its own and decides what belongs to it. Older versions have it beside their views.
     app="$WADDLEBY_APP_DIR/Sources"
+    if [ -d "$app/Server" ]; then
+        set -- "$app"/Server/*.swift
+    else
+        set -- "$app/ChatAPI.swift" "$app/ServerChat.swift" "$app/ChatModels.swift" "$app/WidgetClock.swift" "$app/ImageMarker.swift" "$app/RecentMessages.swift"
+    fi
     xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
-        "$app/ChatAPI.swift" "$app/ServerChat.swift" "$app/ChatModels.swift" "$app/WidgetClock.swift" "$app/ImageMarker.swift" "$app/RecentMessages.swift" \
-        "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" -o "$tmp/native-chat"
+        "$@" "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" -o "$tmp/native-chat"
     compose stop chat
     admin <<'SQL'
 DROP DATABASE assistant WITH (FORCE);
