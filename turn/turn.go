@@ -443,6 +443,11 @@ var ErrProvider = errors.New("model provider reported a failure")
 // ErrBusy means the request was definitely refused before execution.
 var ErrBusy = errors.New("agent admission refused")
 
+// Spoken is a request from a call to Pip or Robin. The caller waits for it.
+func (r Request) Spoken() bool {
+	return r.Call && r.Difficult && r.Interactive && (r.Role == Pip || r.Role == Robin) && (r.File == nil || !r.File.Meeting)
+}
+
 // Bound applies a time limit unless the request is long research.
 func (r Request) Bound(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
 	if r.Long {

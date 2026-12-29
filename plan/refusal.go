@@ -99,6 +99,9 @@ func (p problem) until(header http.Header, now time.Time) time.Time {
 	if in, ok := p.ResetsIn.(float64); ok && in > 0 && in < 1<<30 {
 		return now.Add(time.Duration(in) * time.Second)
 	}
+	if ms, err := strconv.Atoi(header.Get("Retry-After-Ms")); err == nil && ms > 0 && ms < 1<<40 {
+		return now.Add(time.Duration(ms) * time.Millisecond)
+	}
 	raw := strings.TrimSpace(header.Get("Retry-After"))
 	if seconds, err := strconv.Atoi(raw); err == nil && seconds > 0 && seconds < 1<<30 {
 		return now.Add(time.Duration(seconds) * time.Second)

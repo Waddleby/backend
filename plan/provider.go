@@ -23,6 +23,8 @@ type Provider struct {
 	mu      sync.Mutex
 	idle    []*lane
 	closed  bool
+	// lacking is when the plan last refused the model of calls.
+	lacking time.Time
 }
 
 func New(dir string) *Provider { return &Provider{dir: dir} }
@@ -91,7 +93,40 @@ func (p *Provider) release(l *lane, ok bool) {
 	l.last = time.Now()
 	p.idle = append(p.idle, l)
 }
-func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (ans turn.Answer, err error) {
+
+// Run plays one turn. A call has no model setting, so on a plan without its
+// model it uses the earlier one. Other turns fail and name their setting.
+func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (turn.Answer, error) {
+	if !r.Spoken() {
+		return p.turn(ctx, r, updates, emit, ext)
+	}
+	p.mu.Lock()
+	lacks := time.Since(p.lacking) < lackingFor
+	p.mu.Unlock()
+	if !lacks {
+		a, err := p.turn(ctx, r, updates, emit, ext)
+		if !lacksModel(a, err) {
+			return a, err
+		}
+		p.mu.Lock()
+		p.lacking = time.Now()
+		p.mu.Unlock()
+	}
+	ext.Profiles = ext.Profiles.WithEarlierCallModel()
+	return p.turn(ctx, r, updates, emit, ext)
+}
+
+// lackingFor spares each request of a call the refusal. Another plan or a new
+// sign-in gets the usual model after this time at the latest.
+const lackingFor = time.Hour
+
+// lacksModel is a refusal before any work, because this plan does not offer the model.
+func lacksModel(a turn.Answer, err error) bool {
+	failure, ok := errors.AsType[*providerFailure](err)
+	return ok && a.Metrics.Tokens == 0 && (failure.param == "model" || strings.HasPrefix(failure.code, "model_"))
+}
+
+func (p *Provider) turn(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (ans turn.Answer, err error) {
 	ctx, stop := r.Bound(ctx, 2*time.Minute)
 	defer stop()
 	if ext.LookUp == nil && r.Interactive && r.Tools {
@@ -132,8 +167,7 @@ func (p *Provider) lookUp(r turn.Request, profiles inference.Profiles) inference
 		defer stop()
 		q := inference.LookUpRequest(r, question)
 		a, err := p.Run(ctx, q, nil, nil, inference.Options{Profiles: profiles})
-		// Refused before any work, because this plan does not offer the model.
-		if failure, ok := errors.AsType[*providerFailure](err); ok && a.Metrics.Tokens == 0 && (failure.param == "model" || strings.HasPrefix(failure.code, "model_")) {
+		if lacksModel(a, err) {
 			a, err = p.Run(ctx, q, nil, nil, inference.Options{Profiles: profiles.WithLookUpModel(profiles.TurnProfile(r).Model)})
 		}
 		return a, err

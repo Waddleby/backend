@@ -3,7 +3,6 @@ package inference
 import (
 	"context"
 	"encoding/json/v2"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -29,18 +28,6 @@ func LookUpRequest(r turn.Request, question string) turn.Request {
 // Settled is an answer from the web that needs no further words. Empty if the
 // model still has to write the reply.
 func (p *PlanSession) Settled() string { return p.s.settled }
-
-// WithLookUpModel is the fallback for a plan without the small model.
-func (profiles Profiles) WithLookUpModel(model string) Profiles {
-	next := maps.Clone(profiles)
-	if next == nil {
-		next = Profiles{}
-	}
-	p := next[lookUpProfile]
-	p.Model = model
-	next[lookUpProfile] = p
-	return next
-}
 
 func (s *session) lookUpWith(ctx context.Context, run LookUp) {
 	if run != nil {

@@ -20,7 +20,7 @@ go run ./cmd/waddleby plan login --plan-dir "$WADDLEBY_PLAN_DIR"
 go run ./cmd/waddleby plan check --plan-dir "$WADDLEBY_PLAN_DIR"
 ```
 
-The check lists every model your [role settings](agents.md#configuration) use, the roles that need it and whether the plan has it. It fails if a required model is missing. Only GPT-6.1 Terra for quick web questions is optional, because another model takes over. The check reads the plan’s model list and runs no model. Give it the same `WADDLEBY_MODELS_*` settings as the agent, or run it where they are already set:
+The check lists every model your [role settings](agents.md#configuration) use, the roles that need it and whether the plan has it. It fails if a required model is missing. Models that only calls or quick web questions use are optional, because another one takes over. The check reads the plan’s model list and runs no model. Give it the same `WADDLEBY_MODELS_*` settings as the agent, or run it where they are already set:
 
 ```sh
 docker compose exec agent waddleby plan check
@@ -66,7 +66,7 @@ The plan reuses input that starts exactly like an earlier request. It finds that
 - Reuse ends at the end of a message. Past exchanges are separate messages, and the workspace snapshot with the current time comes last.
 - Partial reuse starts at about 2,000 shared tokens. Shorter private jobs do not benefit.
 - GPT-6.3 Astra still found its entries after nine minutes in three of three trials. After twenty minutes the first request missed in all three.
-- GPT-6.2 Sol, which Wren uses, reused input between turns seconds apart. With five minutes in between it reused none, in 5 test turns and 15 turns of a running installation.
+- GPT-6.2 Sol, which Wren, Jay and calls use, reused input between turns seconds apart. With five minutes in between it reused none, in 5 test turns and 15 turns of a running installation.
 
 Measure a change before keeping it. The command spends quota on invented events and chats and opens a new connection for every turn, as turns minutes apart do.
 

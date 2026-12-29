@@ -405,7 +405,7 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 	failure := turn.Answer{Metrics: a.Metrics, Steps: a.Steps}
 	switch msg.Header.Get("Waddleby-Failure") {
 	case "overload":
-		return failure, true, turn.ErrOverloaded
+		return failure, true, errors.Join(turn.ErrOverloaded, reported(msg.Header))
 	case "timeout":
 		return failure, true, errors.Join(turn.ErrFailed, context.DeadlineExceeded)
 	case "provider":
@@ -703,10 +703,10 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	if failure != "" {
 		msg.Header.Set("Waddleby-Failure", failure)
 	}
-	if failure == "provider" && problem != nil {
+	if (failure == "provider" || failure == "overload") && problem != nil {
 		msg.Header.Set("Waddleby-Problem", string(problem.Problem))
 		if !problem.Until.IsZero() {
-			msg.Header.Set("Waddleby-Until", problem.Until.UTC().Format(time.RFC3339))
+			msg.Header.Set("Waddleby-Until", problem.Until.UTC().Format(time.RFC3339Nano))
 		}
 	}
 	if a.Metrics != (turn.Metrics{}) {

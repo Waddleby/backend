@@ -41,6 +41,10 @@ type ProviderError struct {
 func (e *ProviderError) Error() string        { return "model provider: " + string(e.Problem) }
 func (e *ProviderError) Is(target error) bool { return target == ErrProvider }
 
+// CallPause is the longest wait that the provider can ask for before a request
+// from a call goes out again. The caller hears nothing meanwhile.
+const CallPause = 2 * time.Second
+
 // ErrLost means the connection broke after the request left. The provider may
 // have worked on it.
 var ErrLost = errors.New("model outcome unknown")
@@ -58,6 +62,7 @@ func Trouble(err error) (ProviderError, bool) {
 	case errors.Is(err, ErrNoAgent):
 		return ProviderError{Problem: NoAgent}, true
 	case errors.Is(err, ErrOverloaded):
+		// An agent that names no problem.
 		return ProviderError{Problem: RateLimit}, true
 	case errors.Is(err, ErrProvider):
 		// An agent from before this distinction.

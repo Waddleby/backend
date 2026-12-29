@@ -157,7 +157,7 @@ The workspace summary includes up to 16 recent updates across visible topics, ne
 
 ### Reply speed
 
-Wren uses GPT-6.2 Sol and the other roles GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL` if the account needs a different model. Configure models and reasoning in [the role settings](agents.md#configuration). Reminders post directly without a model turn.
+Wren, Jay and calls use GPT-6.2 Sol, the other roles GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL` and `WADDLEBY_MODELS_JAY_MODEL` if the account needs a different model. Configure models and reasoning in [the role settings](agents.md#configuration). Reminders post directly without a model turn.
 
 ### Task dependencies
 

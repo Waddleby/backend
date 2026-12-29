@@ -1,8 +1,8 @@
 package inference
 
 import (
-	"cmp"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,12 +14,62 @@ import (
 // connector event can set a model ID or reasoning level.
 type Profiles map[string]Preference
 
-// lookUpProfile holds the model for quick lookups on a plan without the usual one.
-const lookUpProfile = "look-up"
-
 type Preference struct {
 	Model  string
 	Effort string
+}
+
+const (
+	astra = "gpt-6.3-astra"
+	sol   = "gpt-6.2-sol"
+)
+
+// Work that differs from the ordinary turns of its role. Each kind was compared
+// on its own, so it can have another model than its role.
+const (
+	spokenWork   = "spoken"
+	meetingWork  = "meeting-notes"
+	longReview   = "long-review"
+	conflictWork = "conflicting-evidence"
+	combineWork  = "combined-research"
+	lookUpWork   = "look-up"
+)
+
+// recommended is what each kind of work runs with until the owner chooses.
+var recommended = map[string]Preference{
+	string(turn.Pip):   {astra, "low"},
+	string(turn.Robin): {astra, "medium"},
+	string(turn.Wren):  {sol, "medium"},
+	string(turn.Kite):  {astra, "medium"},
+	string(turn.Owl):   {astra, "low"},
+	string(turn.Lark):  {astra, "medium"},
+	string(turn.Jay):   {sol, "medium"},
+	spokenWork:         {sol, "medium"},
+	meetingWork:        {astra, "high"},
+	longReview:         {astra, "high"},
+	conflictWork:       {astra, "low"},
+	combineWork:        {astra, "high"},
+	lookUpWork:         {"gpt-6.1-terra", "low"},
+}
+
+// workOf names the kind of work from facts that Go set. No model decides it.
+func workOf(r turn.Request) string {
+	switch {
+	case r.Quick:
+		return lookUpWork
+	case r.Spoken():
+		return spokenWork
+	case !r.Difficult:
+	case r.Interactive && (r.Role == turn.Pip || r.Role == turn.Robin):
+		return meetingWork
+	case r.Role == turn.Robin:
+		return longReview
+	case r.Role == turn.Kite && r.Stage == turn.Investigate:
+		return conflictWork
+	case r.Role == turn.Kite:
+		return combineWork
+	}
+	return string(r.Role)
 }
 
 func ProfileNames() []string {
@@ -60,13 +110,16 @@ var duties = []struct {
 }{
 	{"Pip", "pip", turn.Request{Role: turn.Pip}},
 	{"Robin", "robin", turn.Request{Role: turn.Robin}},
+	{"long project reviews", "robin", turn.Request{Role: turn.Robin, Difficult: true}},
 	{"Wren", "wren", turn.Request{Role: turn.Wren}},
 	{"Kite", "kite", turn.Request{Role: turn.Kite}},
-	{"Complex Kite", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true}},
+	{"contradictory evidence", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true, Stage: turn.Investigate}},
+	{"combined research", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true}},
 	{"Owl", "owl", turn.Request{Role: turn.Owl}},
 	{"Lark", "lark", turn.Request{Role: turn.Lark}},
 	{"Jay", "jay", turn.Request{Role: turn.Jay}},
-	{"calls and meeting notes", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true}},
+	{"calls", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true, Call: true}},
+	{"meeting notes", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true}},
 	{"quick web questions", "", turn.Request{Quick: true}},
 }
 
@@ -88,7 +141,7 @@ func (profiles Profiles) Models() []ModelUse {
 			uses = append(uses, ModelUse{Model: model, Optional: true})
 		}
 		uses[i].For = append(uses[i].For, d.name)
-		uses[i].Optional = uses[i].Optional && d.turn.Quick
+		uses[i].Optional = uses[i].Optional && (d.turn.Quick || d.turn.Spoken())
 	}
 	return uses
 }
@@ -118,39 +171,68 @@ func (profiles Profiles) Validate() error {
 	return nil
 }
 
-// lookUp answers one quick question from the web while someone waits. A small
-// model finds a single fact as well as the large one, and sooner.
-func (profiles Profiles) lookUp() Preference {
-	return Preference{Model: cmp.Or(profiles[lookUpProfile].Model, "gpt-6.1-terra"), Effort: "low"}
+func chosen(v string) bool { return v != "" && v != "auto" }
+
+// TurnProfile resolves the model and effort for one turn.
+func (profiles Profiles) TurnProfile(r turn.Request) Preference {
+	work := workOf(r)
+	best, known := recommended[work]
+	if !known {
+		best = recommended[string(turn.Pip)]
+	}
+	own := profiles[work]
+	switch work {
+	case longReview:
+		own = profiles[string(turn.Robin)]
+		if own.Effort == "medium" {
+			own.Effort = ""
+		}
+	case conflictWork, combineWork:
+		kite, complex := profiles[string(turn.Kite)], profiles["kite-complex"]
+		own = kite
+		if complex.Effort == "off" {
+			best = recommended[string(turn.Kite)]
+			break
+		}
+		if chosen(kite.Model) || chosen(kite.Effort) || chosen(complex.Model) || chosen(complex.Effort) {
+			// Low was only compared with the recommended settings around it. With
+			// any other, both kinds keep the high effort they have always shared.
+			best = recommended[combineWork]
+		}
+		if chosen(complex.Model) {
+			own.Model = complex.Model
+		}
+		own.Effort = complex.Effort
+	}
+	if !chosen(own.Model) {
+		own.Model = best.Model
+	}
+	if own.Model == "default" {
+		own.Model = astra
+	}
+	if !chosen(own.Effort) {
+		own.Effort = best.Effort
+	}
+	return own
 }
 
-func (profiles Profiles) preference(role turn.Role, hard, interactive bool) Preference {
-	if hard && interactive && (role == turn.Pip || role == turn.Robin) {
-		return Preference{Model: "gpt-6.3-astra", Effort: "high"}
+// with sets one kind of work for a single turn. Settings cannot reach these.
+func (profiles Profiles) with(work string, p Preference) Profiles {
+	next := maps.Clone(profiles)
+	if next == nil {
+		next = Profiles{}
 	}
-	pref := profiles[string(role)]
-	if role == turn.Robin && hard && !interactive && (pref.Effort == "" || pref.Effort == "auto" || pref.Effort == "medium") {
-		pref.Effort = "high"
-	}
-	if role == turn.Kite && hard {
-		complex := profiles["kite-complex"]
-		if complex.Effort != "off" {
-			if complex.Model != "" && complex.Model != "auto" {
-				pref.Model = complex.Model
-			}
-			pref.Effort = complex.Effort
-			if pref.Effort == "" || pref.Effort == "auto" {
-				pref.Effort = "high"
-			}
-		}
-	}
-	if pref.Effort == "" || pref.Effort == "auto" {
-		switch role {
-		case turn.Robin, turn.Kite, turn.Lark, turn.Jay:
-			pref.Effort = "medium"
-		default:
-			pref.Effort = "low"
-		}
-	}
-	return pref
+	next[work] = p
+	return next
+}
+
+// WithLookUpModel is the fallback for a plan without the small model.
+func (profiles Profiles) WithLookUpModel(model string) Profiles {
+	return profiles.with(lookUpWork, Preference{Model: model})
+}
+
+// WithEarlierCallModel is the fallback for a plan without Sol. Calls have no
+// setting of their own that could avoid it.
+func (profiles Profiles) WithEarlierCallModel() Profiles {
+	return profiles.with(spokenWork, Preference{Model: astra, Effort: "high"})
 }

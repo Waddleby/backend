@@ -54,7 +54,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 		result <- agent.Serve(agentCtx, 1, func(ctx context.Context, r turn.Request, updates <-chan turn.Update, preview func(string) error) (turn.Answer, error) {
 			fixture := r.History[0].Body
 			if fixture == "overloaded" {
-				return turn.Answer{Metrics: turn.Metrics{StoppedAt: turn.Waiting}}, turn.ErrOverloaded
+				return turn.Answer{Metrics: turn.Metrics{StoppedAt: turn.Waiting}}, errors.Join(turn.ErrOverloaded, &turn.ProviderError{Problem: turn.Outage, Until: time.Unix(2000000000, 5e8)})
 			}
 			if fixture == "refused" {
 				return turn.Answer{}, turn.ErrProvider
@@ -111,6 +111,9 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 	refusal, failure := worker.Turn(ctx, turn.Request{Interactive: true, History: []turn.Line{{Author: "owner", Body: "overloaded"}}}, nil, nil)
 	if !errors.Is(failure, turn.ErrOverloaded) || refusal.Metrics.StoppedAt != turn.Waiting {
 		t.Fatal("capacity classification lost", refusal, failure)
+	}
+	if p, _ := turn.Trouble(failure); p.Problem != turn.Outage || !p.Until.Equal(time.Unix(2000000000, 5e8)) {
+		t.Fatal("an outage looks like a rate limit", failure)
 	}
 	// Only the provider's own report may lead to another turn.
 	for fixture, reported := range map[string]bool{"refused": true, "disconnected": false} {

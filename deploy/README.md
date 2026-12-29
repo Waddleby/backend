@@ -69,6 +69,23 @@ The agent no longer starts with a reasoning level that OpenAI doesn’t offer fo
 
 Run `python3 deploy/prepare.py` after updating. It refreshes `private/apps.json` and checks `.env`.
 
+### Changed models
+
+Four kinds of work have a new recommended model or reasoning level, chosen by comparing models on made-up cases in December 2026. No setting is new or gone, and nothing changes where you have set the value yourself.
+
+| Work | Before | Now | To keep the old one |
+| --- | --- | --- | --- |
+| Requests in a call | GPT-6.3 Astra, high | GPT-6.2 Sol, medium | Not possible. As before, calls have no setting. |
+| Wren, sorting updates | GPT-6.2 Sol, low | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_WREN_EFFORT=low` |
+| Kite, contradictory evidence | GPT-6.3 Astra, high | GPT-6.3 Astra, low | `WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=high` |
+| Jay, the browser | GPT-6.3 Astra, medium | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_JAY_MODEL=gpt-6.3-astra` |
+
+- **You set a model or effort for `KITE` or `KITE_COMPLEX`:** contradictory evidence stays exactly as it was, including `off`. `KITE_COMPLEX` still covers it together with combined research, which has not changed.
+- **You set only a model for Wren:** its reasoning rises from low to medium with that model too. Set the effort to keep it.
+- **You set only an effort for Jay:** it now applies to Sol. Set the model as well to stay on Astra.
+- **Your plan has no Sol:** calls use GPT-6.3 Astra with high effort, as before. Set the models of Wren and Jay, or their work fails. `waddleby plan check` names what is missing.
+- With Helm, use `models.wren.effort`, `models.kite-complex.effort` and `models.jay.model`.
+
 ## Upgrading to 105
 
 Migration 101 moves owner content into the private content volume. Migration 102 allows simultaneous independent public searches. Migration 103 stores new memory counts per reply. Migration 104 links newly saved notes to their assistant reply. Historical counts alone cannot identify which notes were saved, so existing receipts have no retroactive links. Migration 105 adds the global assistant role and isolates the optional welcome message. Existing notes retain their categories. Pull a new profile checkout after upgrading. Stop writers and verify a backup before upgrading. Rebuild the Compose configuration and all services together. See [file layout, backup and recovery](content.md).

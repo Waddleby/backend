@@ -49,7 +49,7 @@ func modelFlags(c *cobra.Command) {
 		c.Flags().String(prefix+"model", "", "Model ID, auto (recommended) or default (account)")
 		effort := "Reasoning level, auto (recommended) or default (account)"
 		if name == "kite-complex" {
-			effort += ". Use off to keep the ordinary Kite profile"
+			effort += " for contradictory evidence and combined research. Use off to keep the ordinary Kite profile"
 		}
 		c.Flags().String(prefix+"effort", "", effort)
 	}
