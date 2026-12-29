@@ -340,3 +340,17 @@ func TestControlCannotInstallUpdates(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Home Assistant lists everything. Only what the owner shares may pass.
+func TestListsHidePrivateDevices(t *testing.T) {
+	f := newFlat()
+	const run = `"state":"stopped","script_execution":"finished","timestamp":{"start":"2026-12-01T10:00:00+00:00"},"domain":"automation"`
+	f.answers["trace/list"] = `[{"run_id":"r1","item_id":"a1",` + run + `},{"run_id":"r2","item_id":"a2",` + run + `}]`
+	f.answers["recorder/list_statistic_ids"] = `[{"statistic_id":"sensor.desk_power","mean_type":0,"has_sum":true},{"statistic_id":"sensor.bed","mean_type":1,"has_sum":false}]`
+	c, _ := connectFlat(t, f, everything)
+	for tool, x := range map[string][2]string{agenttools.HomeTraces: {`"r1"`, `"r2"`}, agenttools.HomeStatistics: {"sensor.desk_power", "sensor.bed"}} {
+		if out, err := c.Read(t.Context(), tool, `{}`, time.UTC); err != nil || !strings.Contains(out, x[0]) || strings.Contains(out, x[1]) {
+			t.Error(tool, out, err)
+		}
+	}
+}

@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json/v2"
 	"io"
 	"net/http/httptest"
 	"slices"
@@ -33,16 +34,17 @@ func checkRoles(t *testing.T, ctx context.Context, parent *Store, main string) {
 	t.Run("on_demand", func(t *testing.T) { f.t = t; f.checkHandoff() })
 	t.Run("private_reply", func(t *testing.T) { f.t = t; f.checkPrivateReply() })
 	t.Run("private_recovery", func(t *testing.T) { f.t = t; f.checkPrivateRecovery() })
+	t.Run("reflection", func(t *testing.T) { f.t = t; f.checkReflection() })
 }
 
-func (f investigationFixture) private() *Job {
+func (f investigationFixture) private(kind string) *Job {
 	f.t.Helper()
 	j, err := f.store.NextPrivate(f.ctx)
 	if err != nil || j == nil || j.private == nil {
-		f.t.Fatal("cannot claim the worker", err)
+		f.t.Fatal("cannot claim", kind, err)
 	}
-	if j.private.kind != "worker" {
-		f.t.Fatal("claimed", j.private.kind)
+	if j.private.kind != kind {
+		f.t.Fatal("claimed", j.private.kind, "want", kind)
 	}
 	return j
 }
@@ -179,7 +181,7 @@ func (f investigationFixture) checkHandoff() {
 	if page, _ := expired(turn.MemoryQuery{Ref: ref}); len(page.Items) > 0 {
 		t.Fatal("expired read")
 	}
-	k := f.private()
+	k := f.private("worker")
 	if k.topic != a.ID {
 		t.Fatal("wrong parent")
 	}
@@ -193,7 +195,7 @@ func (f investigationFixture) checkHandoff() {
 		return turn.Answer{Final: `{"action":"start_worker","detail":"Inspect the transfer","refs":["` + ref + `"]}`}
 	})
 	f.assertJob(k.id, "waiting")
-	sub := f.private()
+	sub := f.private("worker")
 	if sub.private.parent != k.id {
 		t.Error("lost parent")
 	}
@@ -204,7 +206,7 @@ func (f investigationFixture) checkHandoff() {
 		return turn.Answer{Final: `{"action":"report_result","detail":"Station change"}`}
 	})
 	f.assertJob(k.id, "queued")
-	k = f.private()
+	k = f.private("worker")
 	f.perform(k, turn.Kite, func(r turn.Request, u <-chan turn.Update) turn.Answer {
 		if !strings.Contains(r.History[0].Body, "Station change") {
 			t.Fatal("lost silent return")
@@ -267,7 +269,7 @@ func (f investigationFixture) checkPrivateReply() {
 	f.perform(j, turn.Robin, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
 		return turn.Answer{Final: "I will compare them.", Proposals: []agenttools.Proposal{{Tool: "start_worker", Detail: "Compare the options"}}}
 	})
-	k := f.private()
+	k := f.private("worker")
 	f.perform(k, turn.Kite, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
 		return turn.Answer{Final: `{"action":"ask_owner","detail":"Window or aisle?"}`}
 	})
@@ -289,7 +291,7 @@ func (f investigationFixture) checkPrivateReply() {
 	}
 	f.do(WorkChange{Action: "answer", Target: card, Answer: "Window"}, nil)
 	f.assertJob(k.id, "queued")
-	k = f.private()
+	k = f.private("worker")
 	f.perform(k, turn.Kite, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
 		if !strings.Contains(r.History[0].Body, "Window") || !strings.Contains(r.History[0].Body, `"from":"owner"`) {
 			t.Fatal("missing decision")
@@ -332,7 +334,7 @@ func (f investigationFixture) checkPrivateRecovery() {
 	j := f.send("", "Check the alternatives privately.")
 	j.proposals = []agenttools.Proposal{{Tool: "start_worker", Detail: "Evaluate a route"}}
 	f.complete(j, "Checking.")
-	k := f.private()
+	k := f.private("worker")
 	recoverFixture(t, ctx, s, k, turn.Answer{Final: `{"action":"ask_owner","detail":"Do you need a lift?"}`})
 	late := NewStore(s.db, s.schedule, nil)
 	late.Metrics = telemetry.New("worker", io.Discard)
@@ -365,5 +367,39 @@ func (f investigationFixture) checkPrivateRecovery() {
 	var purged bool
 	if err = s.db.QueryRow(ctx, `SELECT c.body='' AND r.state='cancelled' FROM agent_callbacks c JOIN chat_requests r ON r.message_id=c.question_id WHERE c.job_id=$1`, k.id).Scan(&purged); err != nil || !purged {
 		t.Fatal("worker expired without retiring pending question", err)
+	}
+}
+
+// Forgetting a note also removes what was derived from it elsewhere.
+func (f investigationFixture) checkReflection() {
+	topic := f.topic("A finished trip")
+	const fact = "I prefer quiet hotels."
+	m := f.remember(topic.ID, "/remember "+fact)
+	f.do(WorkChange{Action: "archive", Target: topic.ID, Rev: topic.Rev}, nil)
+	owl := f.private("reflection")
+	f.perform(owl, turn.Owl, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
+		if strings.Contains(r.History[0].Body, fact) {
+			f.t.Fatal("unrequested topic note")
+		}
+		ref := m.Notes[0].Ref
+		f.recall(r, turn.MemoryQuery{Ref: ref}, "ok")
+		return turn.Answer{Final: `{"candidates":[{"fact":"` + fact + `","category":"lodging","sources":["` + ref + `"]},{"fact":"I prefer trains.","category":"travel","sources":["` + ref + `"]}]}`}
+	})
+	f.assertJob(owl.id, "done")
+	global, err := readMemory(f.ctx, f.store.db, f.chat)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	i := slices.IndexFunc(global.Notes, func(n Note) bool { return n.SourceTopic == topic.ID })
+	if i < 0 || global.Notes[i].Body != fact || global.Notes[i].Origin == "owner" {
+		f.t.Fatal("lost evidence or invented source")
+	}
+	raw, _ := json.Marshal(MemoryChange{ChatID: f.chat, TopicID: topic.ID, Action: "forget", ID: m.Notes[0].ID, Version: m.Version})
+	if _, err = f.store.ChangeMemory(f.ctx, raw); err != nil {
+		f.t.Fatal(err)
+	}
+	global, err = readMemory(f.ctx, f.store.db, f.chat)
+	if err != nil || slices.ContainsFunc(global.Notes, func(n Note) bool { return n.SourceTopic == topic.ID }) {
+		f.t.Fatal("derived fact survived erasure", err)
 	}
 }

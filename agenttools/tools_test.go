@@ -1,6 +1,9 @@
 package agenttools
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // Monitors and replanned research search the public web.
 func TestPublicBriefsRefuseUnsafeInput(t *testing.T) {
@@ -41,5 +44,17 @@ func TestRejectExplicitEmptyAndUnknownFields(t *testing.T) {
 	}
 	if _, err := Parse("create_topic", []byte(`{"title":"Home","background":"none","tasks":[]}`)); err != nil {
 		t.Error(err)
+	}
+}
+
+// Text in a file can come from anyone. It must not start a search or save a note.
+func TestFileTools(t *testing.T) {
+	var names []string
+	for _, s := range FileSpecs() {
+		names = append(names, s.Name)
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"ask_feedback", "capture_record", "link_topic", "save_document"}) {
+		t.Fatal(names)
 	}
 }

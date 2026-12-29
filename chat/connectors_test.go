@@ -530,3 +530,50 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 		t.Fatal("did not clear completed review", err)
 	}
 }
+
+// An alarm skips the wait for similar changes, whatever else arrives with it.
+// A watch tells the owner once.
+func TestHomeAlarmDatabase(t *testing.T) {
+	f := disposable(t)
+	ctx, s := f.ctx, f.store
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(ctx, "UPDATE chat_automation SET paused=false"); err != nil {
+		t.Fatal(err)
+	}
+	home := connector.Account{ID: "homeassistant", User: "home", Resources: []connector.Resource{{ID: "light.desk", State: "off", Version: "1"}}}
+	exchange := func(c connector.Call) {
+		t.Helper()
+		if _, err := s.Exchange(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exchange(connector.Call{Account: home})
+	now := time.Now()
+	alarm := connector.Observation{ID: newID(), Resource: "binary_sensor.smoke", Version: "1", At: now, Text: "Smoke", Critical: true}
+	exchange(connector.Call{Account: home, Event: &connector.Event{ID: newID(), Text: "two changes", Items: []connector.Observation{
+		{ID: newID(), Resource: "sensor.room", Version: "1", At: now, Text: "21 degrees"}, alarm}}})
+	j, err := s.NextIncident(ctx)
+	if err != nil || j == nil || len(j.events) != 1 || j.events[0].Resource != alarm.Resource {
+		t.Fatal("the alarm waits", err)
+	}
+	s.Process(ctx, j, func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{Final: `{"decision":"urgent","urgency":"immediate_safety","summary":"Smoke in the kitchen."}`}, nil
+	}, nil)
+	if rows := f.history(f.chat); len(rows) != 1 || !strings.Contains(rows[0].Body, "Smoke in the kitchen.") {
+		t.Fatal("the owner did not hear about it", rows)
+	}
+
+	w := f.send("", "Watch the desk light")
+	w.proposals = []agenttools.Proposal{{Tool: "create_watch", Title: "Desk light on", Conditions: []string{"light.desk = on"}}}
+	f.complete(w, "Watch created.")
+	home.Resources = []connector.Resource{{ID: "light.desk", State: "on", Version: "2"}}
+	for range 2 {
+		exchange(connector.Call{Account: home})
+	}
+	var notices int
+	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM notice_decisions WHERE kind='watch'").Scan(&notices); err != nil || f.snapshot().Watches[0].Last == nil || notices != 1 {
+		t.Fatal("watch", notices, err)
+	}
+}

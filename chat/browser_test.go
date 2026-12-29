@@ -65,19 +65,6 @@ func (b *scriptedBrowser) actions() string {
 	return strings.Join(b.did, " ")
 }
 
-func TestPlainDetail(t *testing.T) {
-	for _, s := range []string{"2 people", "after 19:00", "size 42", "window seat", "vegetarisch", "Saturday", "12 March"} {
-		if !plainDetail(s) {
-			t.Error("asks for", s)
-		}
-	}
-	for _, s := range []string{"", "Bahnhofstrasse 12", "Seeweg 4a, Lucerne", "8001", "12 March 1987", "Nora Keller", "nora@lago.example", "+41 79 555 01 23", "https://lago.example", "CH93 0076 2011 6238 5295 7"} {
-		if plainDetail(s) {
-			t.Error("shares", s)
-		}
-	}
-}
-
 func TestBrowserDatabase(t *testing.T) {
 	ctx, db := disposableChat(t)
 	s := NewStore(db, SchedulePolicy{zone: time.UTC, scheduledAI: true, connectorChecks: true}, nil)

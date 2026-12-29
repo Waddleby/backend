@@ -135,4 +135,55 @@ func checkFiles(f workspaceFixture) {
 		t.Fatal("missing clip warning", err)
 	}
 	f.complete(j, "Please verify the extract.")
+	checkSeveralImages(f)
+}
+
+// One message with several pictures is one turn. Each picture keeps its own
+// bytes, order and text through storage, a retry and the handoff.
+func checkSeveralImages(f workspaceFixture) {
+	t, ctx, s := f.t, f.ctx, f.store
+	var previews [][]byte
+	var specs []ChatImage
+	for i, text := range []string{"Museum pass\nTotal CHF 24", "Harbour Hotel\nReference HB-7731\nTotal CHF 410", ""} {
+		var img bytes.Buffer
+		if err := jpeg.Encode(&img, image.NewGray(image.Rect(0, 0, 20+i, 10)), nil); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(img.Bytes())
+		previews = append(previews, img.Bytes())
+		specs = append(specs, ChatImage{ID: newID(), Name: "Photo.jpg", Kind: "image", Size: img.Len(), Digest: hex.EncodeToString(sum[:]), Recognized: text})
+	}
+	stage := func(i int) {
+		t.Helper()
+		for _, preview := range []bool{false, true} {
+			data, _ := json.Marshal(FilePart{ID: specs[i].ID, ChatID: f.chat, Topic: f.chat, Preview: preview, Data: previews[i]})
+			if _, err := s.FilePart(ctx, data, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	cmd := Command{CommandID: specs[0].ID, Body: "File the hotel booking", File: &specs[0].FileSpec, MoreImages: specs[1:]}
+	stage(0)
+	stage(1)
+	if _, err := s.Send(ctx, cmd, ""); !errors.Is(err, ErrConflict) {
+		t.Fatal("sent without the last picture", err)
+	}
+	stage(2)
+	for range 2 {
+		page, err := s.Send(ctx, cmd, "")
+		if err != nil || page.Messages[0].File.ID != cmd.CommandID || len(page.Messages[0].MoreImages) != 2 ||
+			page.Messages[0].MoreImages[0].ID != specs[1].ID || page.Messages[0].MoreImages[1].ID != specs[2].ID {
+			t.Fatal("lost a picture or its order", err)
+		}
+	}
+	j, err := s.claim(ctx)
+	if err != nil || j == nil || j.file == nil || len(j.file.More) != 2 {
+		t.Fatal("handoff lost a picture", err)
+	}
+	for i, v := range j.file.All() {
+		if !bytes.Equal(v.JPEG, previews[i]) || v.Text != specs[i].Recognized {
+			t.Fatal("handoff changed a picture", i)
+		}
+	}
+	f.complete(j, "I filed the booking.")
 }

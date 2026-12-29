@@ -71,6 +71,12 @@ func TestEnrollmentAndDeviceAccess(t *testing.T) {
 		t.Fatal("incorrect credential scope")
 	}
 	invoke("GET", "settings", key, nil, 401)
+	// A device route lets the key through. No gateway answers here.
+	transcript := func(key string, status int) {
+		invoke("POST", "settings/meet", key, map[string]string{}, status)
+	}
+	transcript("wrong", 401)
+	transcript(key, 503)
 	other := login("", password, 200)
 	pending := issue()
 	change := func(key, old, next string, status int) {
@@ -111,6 +117,7 @@ func TestEnrollmentAndDeviceAccess(t *testing.T) {
 	if err := restarted.LoadDevices(); err != nil || restarted.Device(key) != nil {
 		t.Fatal("revoked device restored")
 	}
+	transcript(key, 401)
 }
 
 func TestOneTimeEnrollment(t *testing.T) {

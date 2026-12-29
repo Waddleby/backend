@@ -124,3 +124,89 @@ func TestWorkflowDatabase(t *testing.T) {
 		t.Fatal("late callback revived plan")
 	}
 }
+
+func TestReturnDatabase(t *testing.T) {
+	ctx, db := disposableChat(t)
+	var main string
+	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "UPDATE chat_automation SET paused=false"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
+	s := NewStore(db, cfg, nil)
+	f := workspaceFixture{t, ctx, s, main}
+	j := f.send("", "Decline these two meetings and check another time.")
+	items := []ToolApproval{{ID: newID(), Topic: main, Origin: j.id, Title: "Decline invitation", State: "completed"}, {ID: newID(), Topic: main, Origin: j.id, Title: "Decline invitation", State: "denied"}}
+	if done, err := s.ContinueReviews(ctx, main, j.id, items); done || err != nil {
+		t.Fatal("raced original", err)
+	}
+	f.complete(j, "Both requests need approval.")
+	for range 2 {
+		if done, err := s.ContinueReviews(ctx, main, j.id, items); !done || err != nil {
+			t.Fatal("missing continuation", err)
+		}
+	}
+	next, err := s.NextJob(ctx, false)
+	if err != nil || next == nil || next.resume != j.id {
+		t.Fatal("wrong continuation", err)
+	}
+	s.Gateway = textGateway(func(context.Context, turn.Scope, turn.ToolQuery) (string, error) { return "", nil })
+	called := false
+	s.Process(ctx, next, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		called = true
+		if !r.Resume || !r.MCP || r.Tools || !strings.Contains(r.History[len(r.History)-1].Body, "denied") {
+			t.Fatal("bad resume scope")
+		}
+		return turn.Answer{Final: "One invitation declined. The other was left unchanged."}, nil
+	}, nil)
+	if !called {
+		t.Fatal("no continuation run")
+	}
+	// A recovered approval follow-up must leave subsequent input for its own turn.
+	origin := f.send("", "Check the outcome.")
+	f.complete(origin, "Waiting for review.")
+	item := ToolApproval{ID: newID(), Topic: main, Origin: origin.id, Title: "Update meeting", State: "completed"}
+	if done, err := s.ContinueReviews(ctx, main, origin.id, []ToolApproval{item}); err != nil || !done {
+		t.Fatal("missing follow-up", err)
+	}
+	resume, err := s.NextJob(ctx, false)
+	if err != nil || resume == nil || resume.resume != origin.id {
+		t.Fatal("follow-up claim", err)
+	}
+	later := newID()
+	if _, err := s.Send(ctx, Command{CommandID: later, Body: "A separate question"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	recoverFixture(t, ctx, s, resume, turn.Answer{Final: "The meeting was updated."})
+	separate, err := s.NextJob(ctx, true)
+	if err != nil || separate == nil || separate.id != later {
+		t.Fatal("follow-up consumed or blocked later input", err)
+	}
+	f.complete(separate, "Answered separately.")
+	record := ReviewRecord{ID: newID(), State: "pending", Payload: []byte("fixture"), Expires: time.Now().Add(time.Hour)}
+	if err := s.RecordReviews(ctx, "", []ReviewRecord{record}); err != nil {
+		t.Fatal(err)
+	}
+	record.State = "running"
+	stale := record
+	stale.ID = newID()
+	if err := s.RecordReviews(ctx, "pending", []ReviewRecord{record, stale}); err != ErrWorkChanged {
+		t.Fatal(err)
+	}
+	if rows, err := s.LoadReviews(ctx); err != nil || len(rows) != 1 || rows[0].State != "pending" {
+		t.Fatal("partial reservation", err)
+	}
+	if err := s.RecordReviews(ctx, "pending", []ReviewRecord{record}); err != nil {
+		t.Fatal(err)
+	}
+	// Only one of two gateways may run it.
+	if err := s.RecordReviews(ctx, "pending", []ReviewRecord{record}); err != ErrWorkChanged {
+		t.Fatal("ran an approval twice", err)
+	}
+	var n int
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM messages WHERE reply_to=$1", next.id).Scan(&n); err != nil || n != 1 {
+		t.Fatal("expected one result", n, err)
+	}
+}

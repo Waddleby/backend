@@ -1,8 +1,12 @@
 package chat
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/jpeg"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,8 +130,10 @@ func TestCallContextDatabase(t *testing.T) {
 		t.Fatal("the topic call does not know Main Chat")
 	}
 	f.complete(j, "At 18:30.")
-	if p, err := s.CheckCall(ctx, main, bern); err != nil || strings.Contains(p.Recent, "lantern") {
-		t.Fatal("Main Chat reached the voice provider", err)
+	f.complete(f.send(bern, "Is the hotel quiet?"), "Yes.")
+	f.complete(f.send(bern, "/private Is the rash contagious?"), "See a doctor.")
+	if p, err := s.CheckCall(ctx, main, bern); err != nil || !strings.Contains(p.Recent, "hotel quiet") || strings.Contains(p.Recent, "lantern") || strings.Contains(p.Recent, "rash") || strings.Contains(p.Recent, "doctor") {
+		t.Fatal("Main Chat or a private message reached the voice provider", p.Recent, err)
 	}
 	record.ID, record.TopicID = second, bern
 	if err := s.SaveCall(ctx, record); err != nil {
@@ -136,4 +142,45 @@ func TestCallContextDatabase(t *testing.T) {
 	if rows := f.history(bern); rows[len(rows)-1].ID != second || rows[len(rows)-1].Call == nil {
 		t.Fatal("the recap is not in the topic")
 	}
+}
+
+// Deleting is final, so it must hit the right picture.
+func TestCallPicturesDatabase(t *testing.T) {
+	f := disposable(t)
+	ctx, s := f.ctx, f.store
+	call := newID()
+	var img bytes.Buffer
+	if err := jpeg.Encode(&img, image.NewGray(image.Rect(0, 0, 16, 16)), nil); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for i := range 3 {
+		p := PictureUpload{ID: newID(), Start: i * 1000, Reason: "asked", ChatID: f.chat, Said: "This one.", JPEG: img.Bytes()}
+		if state, err := s.SavePicture(ctx, call, p); err != nil || state != "stored" {
+			t.Fatal(state, err)
+		}
+		ids = append(ids, p.ID)
+	}
+	expect := func(want ...string) {
+		t.Helper()
+		page, err := s.Pictures(ctx, call)
+		var got []string
+		for _, p := range page.Pictures {
+			got = append(got, p.ID)
+		}
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatal(got, want, err)
+		}
+	}
+	expect(ids...)
+	if err := s.DeletePictures(ctx, call, ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	expect(ids[0], ids[2])
+	// A full store gives up its oldest picture first.
+	s.SetPictureLimit(int64(img.Len()))
+	if err := s.maintainPictures(ctx); err != nil {
+		t.Fatal(err)
+	}
+	expect(ids[2])
 }

@@ -185,3 +185,24 @@ func TestDiscordProfileLifecycle(t *testing.T) {
 		t.Fatal("removal failed")
 	}
 }
+
+// Signing out removes the account token from the disk.
+func TestDiscordSignOut(t *testing.T) {
+	c, _ := testServer(t)
+	c.Providers["discord"] = true
+	if err := os.Mkdir(c.accountDir("discord"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const id = "discord_0123456789abcdef"
+	if err := settings.Save(c.accountDir("discord"), "config", settings.File{Entries: []settings.Entry{{ID: id, Name: "Personal"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.saveDiscordSessions(map[string]discordSession{id: {UserID: "100", Token: "fixture-token"}}); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	c.signOutDiscord(w, id)
+	if left := c.readDiscordSessions(); w.Code != 204 || len(left) != 0 {
+		t.Fatal("kept the session", w.Code, len(left))
+	}
+}

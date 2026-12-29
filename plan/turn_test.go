@@ -179,3 +179,39 @@ func TestLookUpRequestIsIsolated(t *testing.T) {
 		t.Fatal(a, err)
 	}
 }
+
+func TestImageBoundary(t *testing.T) {
+	r := example()
+	r.File = &turn.Attachment{Name: "sample.jpg", JPEG: []byte("image"), More: []turn.Attachment{{Name: "second.jpg", JPEG: []byte("other")}}}
+	_, err := run(t.Context(), r, nil, nil, inference.Options{}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		input := string(raw(p["input"]))
+		first, second := strings.Index(input, `\"marker\":\"[Image 1]\"`), strings.Index(input, `\"marker\":\"[Image 2]\"`)
+		if first < strings.Index(input, "sample.jpg") || second < strings.Index(input, "second.jpg") || first > second {
+			t.Fatal("image without its marker")
+		}
+		if strings.Count(input, "data:image/jpeg;base64,") != 2 || strings.Contains(string(raw(p["tools"])), "call_mcp_tool") {
+			t.Fatal("bad file boundary")
+		}
+		return answer("image received"), nil
+	}, true, "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every message of the conversation reaches the model, in order.
+func TestHistoryIsComplete(t *testing.T) {
+	want := []turn.Line{{Author: "owner", Body: "One <b>"}, {Author: "assistant", Body: "Two"}, {Author: "owner", Body: "Three"}, {Author: "assistant", Body: "Four"}}
+	now, ask := turn.Line{Author: "workspace", Body: "09:07"}, turn.Line{Author: "owner", Body: "Five"}
+	var got []turn.Line
+	for _, part := range messages(string(raw(slices.Concat([]turn.Line{now}, want, []turn.Line{ask})))) {
+		var lines []turn.Line
+		if err := json.Unmarshal([]byte(part.(obj)["content"].(string)), &lines); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, lines...)
+	}
+	if !slices.Equal(got, append(want, now, ask)) {
+		t.Fatal(got)
+	}
+}

@@ -1,8 +1,10 @@
 package gateway
 
 import (
+	"encoding/json/v2"
 	"io"
 	"net/http"
+	"net/http/httptest"
 
 	"strings"
 	"sync/atomic"
@@ -331,5 +333,52 @@ func TestGoogleAPIRoutes(t *testing.T) {
 	g.current = func() bool { checks++; return checks == 1 }
 	if _, err := g.google(t.Context(), "drive", "read_file_content", `{"fileId":"doc"}`, ""); err == nil || calls.Load() != before+1 {
 		t.Fatal("reauthorization not checked before export")
+	}
+}
+
+// The model chooses these IDs. None may lead to another endpoint.
+func TestGoogleResourceIDs(t *testing.T) {
+	for _, raw := range []string{`{"fileId":"../foo"}`, `{"fileId":"%2F"}`, `{"fileId":"id?alt=media"}`, `{"fileId":"id","fileId":"other"}`} {
+		if _, err := parseGoogle("drive", "read_file_content", raw); err == nil {
+			t.Error("accepted", raw)
+		}
+	}
+	if _, err := parseGoogle("drive", "read_file_content", `{"fileId":"1aB-c_D"}`); err != nil {
+		t.Error(err)
+	}
+}
+
+// A paired device gets a transcript only after the owner allowed it for good.
+func TestMeetDeviceNeedsPermission(t *testing.T) {
+	c, mux := testServer(t)
+	c.Google = &oauth2.Config{ClientID: "client"}
+	if err := c.PrepareGoogle(); err != nil {
+		t.Fatal(err)
+	}
+	e := settings.Entry{ID: "google_0123456789abcdef", Name: "Work", GrantID: "example", Token: `{"client_id":"client","refresh_token":"fixture","scopes":["https://www.googleapis.com/auth/meetings.space.readonly"]}`}
+	if err := settings.Save(c.accountDir("meet"), "config", settings.File{Entries: []settings.Entry{e}}); err != nil {
+		t.Fatal(err)
+	}
+	c.oauth.items = map[string]*oauth2.Token{e.ID: {AccessToken: "test", RefreshToken: "fixture"}}
+	issue := apiCall(t, mux, "/v1/settings/devices", map[string]string{"action": "issue", "origin": "https://console.example"})
+	device := apiCall(t, mux, "/v1/pair", map[string]string{"platform": "Mac", "code": issue["code"].(string)})
+	asked := 0
+	prev := http.DefaultTransport
+	defer func() { http.DefaultTransport = prev }()
+	http.DefaultTransport = googleTransport(func(*http.Request) (*http.Response, error) {
+		asked++
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("{}")), Header: http.Header{}}, nil
+	})
+	for _, read := range []bool{true, false} {
+		body, _ := json.Marshal(map[string]any{"account": e.ID + ".meet", "meetingCode": "abc-defg-hij", "at": "2026-12-01T11:12:00Z", "read": read})
+		r := httptest.NewRequest("POST", "https://example.org/v1/settings/meet", strings.NewReader(string(body)))
+		r.Header.Set("Authorization", "Bearer "+device["token"].(string))
+		r.Header.Set("X-Waddleby-Contract", "v1")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if read && (w.Code != 403 || asked != 0) || !read && (w.Code != 200 || asked == 0) {
+			t.Fatal(read, w.Code, asked)
+		}
 	}
 }

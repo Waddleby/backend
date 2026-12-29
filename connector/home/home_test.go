@@ -266,3 +266,11 @@ func TestApprovedAction(t *testing.T) {
 		t.Fatal("retried or guessed an uncertain action", r)
 	}
 }
+
+func TestCursorWaitsForDelivery(t *testing.T) {
+	now := time.Now()
+	p := progress{at: now.Add(-7 * time.Hour), urgent: []connector.Event{{Items: []connector.Observation{{At: now.Add(-3 * time.Hour)}}}}}
+	if got := p.advance(now); !got.Before(now.Add(-3 * time.Hour)) {
+		t.Fatal("a restart would lose the alarm", got)
+	}
+}

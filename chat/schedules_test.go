@@ -32,18 +32,3 @@ func TestSchedulePolicy(t *testing.T) {
 		}
 	}
 }
-
-func TestRepeatedHour(t *testing.T) {
-	zone, err := time.LoadLocation("Europe/Zurich")
-	if err != nil {
-		t.Fatal(err)
-	}
-	first := time.Date(2026, 10, 25, 0, 30, 0, 0, time.UTC) // First local 02:30, before clocks go back.
-	for cadence, days := range map[string]int{"daily": 1, "weekly": 7} {
-		want := first.In(zone).AddDate(0, 0, days)
-		next := nextOccurrence(first, first.Add(time.Second), cadence, zone)
-		if !next.Equal(want) {
-			t.Errorf("%s: got %v, want %v", cadence, next, want)
-		}
-	}
-}

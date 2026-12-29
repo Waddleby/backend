@@ -70,7 +70,7 @@ func TestReceiptHidesPrivateDevices(t *testing.T) {
 			ID string `json:"repair"`
 		} `json:"repairs"`
 	}
-	if err != nil || json.Unmarshal([]byte(out), &page) != nil || len(page.Repairs) != 1 {
+	if err != nil || json.Unmarshal([]byte(out), &page) != nil || len(page.Repairs) != 1 || strings.Contains(out, "camera.bed") || strings.Contains(out, "hunter2") {
 		t.Fatal(out, err)
 	}
 	if out, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: agenttools.HomeIgnoreRepair, Arguments: `{"repair":"` + page.Repairs[0].ID + `","ignored":"true"}`}); err != nil || !strings.Contains(out, "pending") {
