@@ -593,10 +593,11 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 				return view, json.Unmarshal(msg.Data, &view)
 			}
 			view, err := ask()
-			if err == nil && view.Stop && view.Problem == notBrowsing.Problem && q.Doing != "" {
+			if err == nil && view.Stop && view.Problem == notBrowsing.Problem && (q.Doing != "" || q.Findings != nil) {
 				// An older worker refuses what it doesn't know before it does anything.
-				// The job can go on without these words.
-				q.Doing = ""
+				// The job can go on without these words. Then it answers a save with
+				// a problem, and the findings go into the report.
+				q.Doing, q.Findings = "", nil
 				view, err = ask()
 			}
 			return view, err

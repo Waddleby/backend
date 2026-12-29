@@ -52,6 +52,8 @@ type browserRun struct {
 	steps                                 []string
 	// What the job told the owner last. A new turn knows nothing else of what it found.
 	said string
+	// What it saved on the way, with the page of each.
+	findings []browserFinding
 	// The fact questions so far. A page could try to ask for many.
 	facts int
 	// The owner controls the window now, so the run waits for it.
@@ -301,23 +303,31 @@ func stopBrowser(ctx context.Context, tx pgx.Tx, id string) error {
 }
 
 // foundBrowser is what still counts when a job breaks off: the last thing it told
-// the owner, unless they answered it, and whether a form was sent since the last
-// result. What it said before the form may no longer be true.
+// the owner, unless they answered it, or else what it saved. A form that they
+// approved since the last result comes first, also if nobody saw it being sent.
+// What was found before it may no longer be true.
 func foundBrowser(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 	var sent, found, step string
-	var unsure bool
-	if err := tx.QueryRow(ctx, `WITH sent AS (SELECT state,at FROM browser_steps WHERE run_id=$1 AND kind='send'
+	if err := tx.QueryRow(ctx, `WITH sent AS (SELECT CASE WHEN decision->'unsure'='true' THEN 'unsure' ELSE 'sent' END AS state,at FROM browser_messages WHERE run_id=$1 AND decision->>'kind'='approve'
   AND at>coalesce((SELECT max(at) FROM browser_messages WHERE run_id=$1 AND message_id IS NOT NULL),'-infinity') ORDER BY n DESC LIMIT 1),
  said AS (SELECT * FROM browser_messages WHERE run_id=$1 ORDER BY n DESC LIMIT 1)
- SELECT coalesce((SELECT state FROM sent),''),waits_for='sending' OR coalesce((SELECT body=$2 FROM browser_notes WHERE run_id=$1 ORDER BY n DESC LIMIT 1),false),step,
-  coalesce((SELECT body FROM said WHERE author='pip' AND message_id IS NULL AND r.waits_for<>'answer' AND decision IS NULL AND at>coalesce((SELECT at FROM sent),'-infinity')),'')
- FROM browser_runs r WHERE id=$1`, id, formUnsure).Scan(&sent, &unsure, &step, &found); err != nil {
+ SELECT CASE waits_for WHEN 'sending' THEN 'unsure' ELSE coalesce((SELECT state FROM sent),'') END,step,
+  coalesce((SELECT body FROM said WHERE author='pip' AND message_id IS NULL AND r.waits_for NOT IN ('answer','sending') AND decision IS NULL AND at>coalesce((SELECT at FROM sent),'-infinity')),'')
+ FROM browser_runs r WHERE id=$1`, id).Scan(&sent, &step, &found); err != nil {
 		return "", err
 	}
 	// What was left to do in the window is no finding.
-	if found = strings.TrimSuffix(found, step); unsure || sent == "failed" {
-		found = "It is unclear whether the form was sent. Check the page for a confirmation."
-	} else if sent != "" {
+	found = strings.TrimSpace(strings.TrimSuffix(found, step))
+	if found == "" {
+		var err error
+		if found, err = savedForOwner(ctx, tx, id); err != nil {
+			return "", err
+		}
+	}
+	switch sent {
+	case "unsure":
+		found = "It is unclear whether the form was sent. Check the page for a confirmation.\n\n" + found
+	case "sent":
 		found = "The form was sent. Check the page for a confirmation.\n\n" + found
 	}
 	return clipBytes(strings.TrimSpace(found), 7900), nil
@@ -423,11 +433,23 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 			return false, err
 		}
 		// The API stopped while it sent a form. Only the page knows what happened.
-		cut, err := tx.Exec(ctx, "WITH r AS (UPDATE browser_runs SET state='queued',waits_for='',question=NULL,form=NULL,step='Continues',rev=rev+1,updated_at=now() WHERE waits_for='sending' AND updated_at<now()-interval '3 minutes' RETURNING id) INSERT INTO browser_notes(run_id,body) SELECT id,$1 FROM r", formUnsure)
+		rows, err := tx.Query(ctx, "SELECT id::text FROM browser_runs WHERE waits_for='sending' AND updated_at<now()-interval '3 minutes' FOR UPDATE")
 		if err != nil {
 			return false, err
 		}
-		return lost.RowsAffected() > 0 || gone.RowsAffected() > 0 || cut.RowsAffected() > 0 || late, nil
+		cut, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return false, err
+		}
+		for _, id := range cut {
+			if _, err := approvedForm(ctx, tx, id, true); err != nil {
+				return false, err
+			}
+			if err := resumeBrowser(ctx, tx, id, "sending", formUnsure); err != nil {
+				return false, err
+			}
+		}
+		return lost.RowsAffected() > 0 || gone.RowsAffected() > 0 || len(cut) > 0 || late, nil
 	})
 	if err != nil {
 		return err
@@ -545,33 +567,42 @@ func (s *Store) FinishForm(ctx context.Context, run string, sent remote.Sent) er
 			_, err := tx.Exec(ctx, "UPDATE browser_runs SET waits_for='form',step=$2,rev=rev+1,updated_at=now() WHERE id=$1 AND waits_for='sending'", run, formStep(nil))
 			return true, err
 		}
-		var form agenttools.BrowserForm
-		err := tx.QueryRow(ctx, "SELECT form FROM browser_runs WHERE id=$1 AND waits_for='sending' FOR UPDATE", run).Scan(&form)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, ErrWorkChanged
+		if note := map[string]string{"changed": formChanged, "gone": formGone}[sent.State]; note != "" {
+			return true, resumeBrowser(ctx, tx, run, "sending", note)
 		}
+		form, err := approvedForm(ctx, tx, run, sent.State != "sent")
 		if err != nil {
 			return false, err
 		}
-		note := map[string]string{"sent": formSent, "changed": formChanged, "gone": formGone}[sent.State]
-		if note == "" {
+		note := formSent
+		switch {
+		case sent.State != "sent":
 			note = formUnsure
-		} else if sent.State == "sent" && form.SignIn {
+		case form.SignIn:
 			note = formSignedIn
-		} else if sent.State == "sent" && form.Opens {
+		case form.Opens:
 			note = siteOpened
-		}
-		if sent.State != "changed" && sent.State != "gone" {
-			if err = decideForm(ctx, tx, run, &form, false, sent.State != "sent"); err != nil {
-				return false, err
-			}
-			// Another site opens without anything from before.
-			if _, err = tx.Exec(ctx, "UPDATE browser_runs SET private=CASE WHEN $2 THEN false ELSE private OR $3 END,tint=CASE WHEN $2 THEN '' ELSE tint END WHERE id=$1", run, form.Opens, form.SignIn || len(form.Fields) > 0); err != nil {
-				return false, err
-			}
 		}
 		return true, resumeBrowser(ctx, tx, run, "sending", note)
 	})
+}
+
+// approvedForm records the form that is being sent as the owner's decision. The
+// page can show their details from now on.
+func approvedForm(ctx context.Context, tx pgx.Tx, id string, unsure bool) (form agenttools.BrowserForm, err error) {
+	err = tx.QueryRow(ctx, "SELECT form FROM browser_runs WHERE id=$1 AND waits_for='sending' FOR UPDATE", id).Scan(&form)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return form, ErrWorkChanged
+	}
+	if err != nil {
+		return form, err
+	}
+	if err = decideForm(ctx, tx, id, &form, false, unsure); err != nil {
+		return form, err
+	}
+	// Another site opens without anything from before.
+	_, err = tx.Exec(ctx, "UPDATE browser_runs SET private=CASE WHEN $2 THEN false ELSE private OR $3 END,tint=CASE WHEN $2 THEN '' ELSE tint END WHERE id=$1", id, form.Opens && !unsure, form.SignIn || len(form.Fields) > 0)
+	return form, err
 }
 
 func formStep(f *agenttools.BrowserForm) string {
@@ -787,6 +818,9 @@ func (s *Store) claimBrowser(ctx context.Context, jobs int) (*browserRun, error)
  FROM browser_steps WHERE run_id=$1 AND kind='share'`, v.id).Scan(&v.facts, &v.said); err != nil {
 			return false, err
 		}
+		if v.findings, err = browserFindings(ctx, tx, v.id); err != nil {
+			return false, err
+		}
 		r = &v
 		return true, nil
 	})
@@ -801,6 +835,9 @@ func (r *browserRun) prompt() string {
 	}
 	if r.said != "" {
 		b.WriteString("\n\nWhat you told the owner last, from pages you read:\n" + clipBytes(r.said, 6000))
+	}
+	if len(r.findings) > 0 {
+		b.WriteString("\n\nWhat you saved so far, from pages you read:\n" + findingLines(r.findings, 8000))
 	}
 	if len(r.steps) > 0 {
 		b.WriteString("\n\nYou already worked on this. Your last steps, newest last:\n- " + strings.Join(r.steps, "\n- ") +
@@ -972,6 +1009,9 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 	if a.Action == turn.AskFact {
 		return s.browserFact(ctx, b, r, a.Text)
 	}
+	if a.Action == turn.Save {
+		return s.saveFindings(ctx, r, a.Findings)
+	}
 	if !slices.Contains([]string{"open", "read", "look", "click", "type", "choose", "scroll", "back", "form", "visit"}, a.Action) {
 		return turn.BrowserView{Problem: "This action is not available."}
 	}
@@ -986,7 +1026,7 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 		r.doing = doing
 	}
 	// These words are for the owner. The browser service doesn't need them.
-	a.Doing = ""
+	a.Doing, a.Findings = "", nil
 	found := a.Text
 	asks := a.Action == "form" || a.Action == "visit"
 	if asks {

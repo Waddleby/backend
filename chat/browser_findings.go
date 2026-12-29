@@ -1,0 +1,119 @@
+package chat
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/turn"
+)
+
+// So many findings are enough for a table that someone reads.
+const browserSaved = 40
+
+// browserFinding is one thing that a job saw on a page. It is a claim of the
+// model. The address is from the browser service.
+type browserFinding struct{ Body, Link string }
+
+// saveFindings keeps what the model found on the current page.
+func (s *Store) saveFindings(ctx context.Context, r *browserRun, bodies []string) turn.BrowserView {
+	link, added := agenttools.BrowserLink(r.link), []browserFinding{}
+	for _, body := range bodies {
+		f := browserFinding{clipBytes(strings.TrimSpace(agenttools.OneLine(body)), 2048), link}
+		if f.Body == "" || len(r.findings)+len(added) >= browserSaved || slices.Contains(r.findings, f) || slices.Contains(added, f) {
+			continue
+		}
+		added = append(added, f)
+	}
+	err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+		for _, f := range added {
+			// A job that was stopped meanwhile keeps what it had.
+			if _, err := tx.Exec(ctx, "INSERT INTO browser_findings(run_id,body,link) SELECT id,$3,$4 FROM browser_runs WHERE id=$1 AND state='running' AND claimed_at=$2", r.id, r.lease, f.Body, f.Link); err != nil {
+				return false, err
+			}
+		}
+		return false, nil
+	})
+	if ctx.Err() != nil {
+		return turn.BrowserView{Stop: true}
+	}
+	if err != nil {
+		s.Metrics.Warn("browser", err)
+		return turn.BrowserView{Problem: "Not saved. Go on, and put it into the report."}
+	}
+	r.findings = append(r.findings, added...)
+	note := fmt.Sprintf("%d saved in all.", len(r.findings))
+	if len(r.findings) >= browserSaved {
+		note += " That is the most this task can keep, so finish with report."
+	}
+	return turn.BrowserView{Note: note}
+}
+
+// browserFindings are those since the last result, for the next turn of the job.
+func browserFindings(ctx context.Context, tx pgx.Tx, id string) ([]browserFinding, error) {
+	rows, err := tx.Query(ctx, `SELECT body,link FROM browser_findings WHERE run_id=$1
+ AND at>coalesce((SELECT max(at) FROM browser_messages WHERE run_id=$1 AND message_id IS NOT NULL),'-infinity') ORDER BY n LIMIT $2`, id, browserSaved)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[browserFinding])
+}
+
+// savedForOwner lists what a job saved, for a message without a result. A new
+// wish, a sent form or a sign-in makes everything before it outdated. After an
+// answer or a no it may still help, so it stands apart from what came later.
+func savedForOwner(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	rows, err := tx.Query(ctx, `WITH said AS (SELECT at,CASE WHEN message_id IS NOT NULL THEN 'result' WHEN author='you' THEN coalesce(decision->>'kind','wish') END AS kind FROM browser_messages WHERE run_id=$1)
+ SELECT body,link,at<=coalesce((SELECT max(at) FROM said WHERE kind IN ('answer','decline','site')),'-infinity') FROM browser_findings
+ WHERE run_id=$1 AND at>coalesce((SELECT max(at) FROM said WHERE kind IN ('result','wish','approve','signIn')),'-infinity') ORDER BY n LIMIT $2`, id, browserSaved)
+	if err != nil {
+		return "", err
+	}
+	type entry struct {
+		browserFinding
+		Earlier bool
+	}
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (e entry, err error) {
+		return e, row.Scan(&e.Body, &e.Link, &e.Earlier)
+	})
+	if err != nil {
+		return "", err
+	}
+	var now, earlier []browserFinding
+	for _, e := range found {
+		if e.Earlier {
+			earlier = append(earlier, e.browserFinding)
+		} else {
+			now = append(now, e.browserFinding)
+		}
+	}
+	text := ""
+	if len(now) > 0 {
+		text = "Found so far:\n\n" + findingLines(now, 5000)
+	}
+	if len(earlier) > 0 {
+		text += "\nBefore your last answer:\n\n" + findingLines(earlier, 7000-len(text))
+	}
+	return strings.TrimSpace(text), nil
+}
+
+// findingLines lists whole findings up to a limit and says how many are missing.
+func findingLines(findings []browserFinding, limit int) string {
+	var b strings.Builder
+	for i, f := range findings {
+		line := "- " + f.Body
+		if f.Link != "" {
+			line += fmt.Sprintf(" ([%s](%s))", siteOf(f.Link), strings.NewReplacer("(", "%28", ")", "%29").Replace(f.Link))
+		}
+		if b.Len()+len(line) > limit {
+			fmt.Fprintf(&b, "\n%d more didn’t fit here.\n", len(findings)-i)
+			break
+		}
+		b.WriteString(line + "\n")
+	}
+	return b.String()
+}

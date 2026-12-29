@@ -18,9 +18,11 @@ type BrowserAction struct {
 	Find      string `json:"find,omitempty"`
 	// Fields of a form that the owner fills in. Ref is the button that sends it.
 	Fields []string `json:"fields,omitempty"`
-	// Doing is what the step is for, in the words of the model. It goes from the
-	// agent to the worker, which keeps it from the browser.
-	Doing string `json:"doing,omitempty"`
+	// Findings are what the job saves, and Doing is what the step is for, in the
+	// words of the model. They go from the agent to the worker, which keeps them
+	// from the browser.
+	Findings []string `json:"findings,omitempty"`
+	Doing    string   `json:"doing,omitempty"`
 }
 
 // BrowserView is the page after an action, or the reason why it was refused.
@@ -37,8 +39,12 @@ type BrowserView struct {
 	Stop bool `json:"stop,omitzero"`
 }
 
-// AskFact is the only action that leaves the browser. A separate reader answers.
-const AskFact = "ask_fact"
+// Two actions don't go to the browser. A separate reader answers a fact, and
+// the job keeps what it saves.
+const (
+	AskFact = "ask_fact"
+	Save    = "save"
+)
 
 // BrowserLimit is the text of a job that used all of its steps.
 const BrowserLimit = "This took too many steps, so I stopped."

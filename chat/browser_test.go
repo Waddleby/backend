@@ -728,6 +728,97 @@ func TestBrowserDatabase(t *testing.T) {
 	halt()
 	id = reserved
 
+	// What a job saved survives an interruption, and the owner gets it without a result.
+	propose("Compare the harbour.", agenttools.Proposal{Tool: "use_browser", Title: "Compare", Detail: "Compare tables."})
+	b.open, b.driver = true, "pip"
+	compared, harbour := text("SELECT id::text FROM browser_runs WHERE title='Compare'"), id
+	id = compared
+	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
+		act(q, turn.BrowserAction{Action: "read"})
+		for range 2 {
+			if v := act(q, turn.BrowserAction{Action: turn.Save, Findings: []string{"Window table, 20:00, CHF 10", "Terrace, 21:00,\nfree", " "}}); v.Note != "2 saved in all." {
+				t.Error("saved", v)
+			}
+		}
+		return turn.Answer{}, turn.ErrBusy
+	})
+	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
+		if !strings.Contains(q.History[0].Body, "- Terrace, 21:00, free ([lago.example](https://www.lago.example/reserve))") {
+			t.Error("lost what it saved", q.History[0].Body)
+		}
+		return result("ask", "Which day?"), nil
+	})
+	tell("Saturday", card().Question.ID, nil)
+	save := func(finding string) {
+		t.Helper()
+		run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
+			act(q, turn.BrowserAction{Action: turn.Save, Findings: []string{finding}})
+			return turn.Answer{}, turn.ErrBusy
+		})
+	}
+	limit := func() {
+		t.Helper()
+		run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
+			return result("failed", turn.BrowserLimit), nil
+		})
+	}
+	save("Corner table, 19:00")
+	limit()
+	// What it saw before an answer may not fit it, so that stands apart.
+	const page = " ([lago.example](https://www.lago.example/reserve))"
+	if m := last(); m.Body != "Found so far:\n\n- Corner table, 19:00"+page+"\n\nBefore your last answer:\n\n- Window table, 20:00, CHF 10"+page+"\n- Terrace, 21:00, free"+page+"\n\n"+turn.BrowserLimit {
+		t.Fatal("a job without a result kept what it had saved to itself", m.Body)
+	}
+	// The API stopped while it sent a form. The owner approved it, so it can be
+	// sent, also after they said something else. Older findings no longer count.
+	propose("The corner.", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "The corner."})
+	b.open, b.driver = true, "pip"
+	save("Corner table, still free")
+	prepare()
+	claim(b.form.ID, nil)
+	sql("UPDATE browser_runs SET updated_at=now()-interval '5 minutes' WHERE id=$1", id)
+	if err := s.settleBrowser(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	if c := card(); !strings.HasPrefix(c.Decided, "You approved ") || !strings.HasSuffix(c.Decided, ", with an unclear result") {
+		t.Fatal("nothing says that the owner approved it", c)
+	}
+	if err := s.TellBrowser(ctx, id, []byte(`{"text":"And parking?"}`)); err != nil {
+		t.Fatal(err)
+	}
+	save("Parking, CHF 5")
+	limit()
+	if m := last(); m.Body != "It is unclear whether the form was sent. Check the page for a confirmation.\n\nFound so far:\n\n- Parking, CHF 5"+page+"\n\n"+turn.BrowserLimit {
+		t.Fatal("after an unclear form", m.Body)
+	}
+	// A sign-in sends nothing that the owner has to check.
+	propose("My bookings.", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "My bookings."})
+	b.open, b.form.SignIn = true, true
+	save("Signed out")
+	prepare()
+	claim(b.form.ID, nil)
+	finish(remote.Sent{State: "sent", URL: "https://lago.example/", Step: &remote.Step{N: 9, Kind: "send", State: "done", Label: "Sign in"}})
+	b.form.SignIn = false
+	save("Table on Sunday")
+	limit()
+	if m := last(); m.Body != "Found so far:\n\n- Table on Sunday ([lago.example](https://lago.example/))\n\n"+turn.BrowserLimit {
+		t.Fatal("after a sign-in", m.Body)
+	}
+	// Another wish makes them outdated for the owner, and the last result covers them for Pip.
+	propose("Only outside.", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Only outside."})
+	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
+		act(q, turn.BrowserAction{Action: turn.Save, Findings: []string{"Pier, 19:00"}})
+		if err := s.TellBrowser(ctx, id, []byte(`{"text":"No, inside."}`)); err != nil {
+			t.Error(err)
+		}
+		return turn.Answer{}, turn.ErrBusy
+	})
+	halt()
+	if m := last(); strings.Contains(m.Body, "Pier") {
+		t.Fatal("told the owner what no longer fits", m.Body)
+	}
+	id = harbour
+
 	// After 90 days the session is gone. The result stays in the conversation.
 	expire("89 days")
 	kept := text("SELECT count(*)::text FROM browser_messages WHERE run_id=$1", id)
@@ -749,6 +840,16 @@ func TestBrowserDatabase(t *testing.T) {
 	h := f.history("")
 	if i := slices.IndexFunc(h, func(m Message) bool { return m.Body == "Reserved." }); i < 0 || h[i].Session != nil {
 		t.Fatal("the result went with its session")
+	}
+}
+
+func TestFindingLines(t *testing.T) {
+	all := []browserFinding{{strings.Repeat("a", 60), "https://www.lago.example/a_(b)"}, {strings.Repeat("b", 60), ""}, {"c", ""}}
+	if got := findingLines(all, 8000); !strings.HasSuffix(got, "- c\n") || !strings.Contains(got, "([lago.example](https://www.lago.example/a_%28b%29))") {
+		t.Fatal(got)
+	}
+	if got := findingLines(all, 130); strings.Contains(got, "b"+"b") || !strings.HasSuffix(got, "\n\n2 more didn’t fit here.\n") {
+		t.Fatal("cut within a finding, or kept quiet about it", got)
 	}
 }
 
