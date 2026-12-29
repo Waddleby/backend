@@ -31,3 +31,37 @@ func TestBrowseAlone(t *testing.T) {
 		t.Error("the owner's own jobs lost their tools")
 	}
 }
+
+// Such a reference looked like a booking number to the owner. A number of the
+// page and an address stay, and a model that insists doesn't lose its result.
+func TestBrowseReferences(t *testing.T) {
+	page := "- text: Saved. Your code is e77 [ref=f3e10] [ref=table]\n- button \"Renew\" [ref=e77]"
+	request := turn.Request{Browse: true, Long: true, Role: turn.Jay, History: []turn.Line{{Author: "owner", Body: "Task: Renew"}}, Act: func(turn.BrowserAction) (turn.BrowserView, error) {
+		return turn.BrowserView{URL: "https://library.example/", Page: page}, nil
+	}}
+	play := func(replies ...response) string {
+		t.Helper()
+		a, err := browse(t.Context(), request, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
+			next := replies[0]
+			replies = replies[1:]
+			return next, nil
+		}, false, "key")
+		if err != nil || len(replies) != 0 {
+			t.Fatal(a.Final, len(replies), err)
+		}
+		result, _ := turn.ParseBrowserResult(a.Final)
+		return result.Text
+	}
+	read, bad := call("1", "read_page", `{}`), `{"text":"Renewed (reference f3e10, _f3e10_). A table, code e77. https://library.example/f3e10"}`
+	if got := play(read, call("2", "report", bad), call("3", "report", `{"text":"Renewed, code e77."}`)); got != "Renewed, code e77." {
+		t.Error(got)
+	}
+	want := "Renewed (reference …, _…_). A table, code e77. https://library.example/f3e10"
+	if got := play(read, call("2", "report", bad), call("3", "report", bad)); got != want {
+		t.Error(got)
+	}
+	plain := response{Model: model, ID: "r2", Usage: usage{Total: 10, Input: 8, Output: 2}, Output: []json.RawMessage{raw(obj{"type": "message", "role": "assistant", "content": []obj{{"type": "output_text", "text": "Renewed _f3e10_."}}})}}
+	if got := play(read, plain); got != "Renewed _…_." {
+		t.Error(got)
+	}
+}

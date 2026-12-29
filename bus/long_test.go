@@ -93,7 +93,7 @@ func TestLongRequest(t *testing.T) {
 	agent.nc.Close()
 	select {
 	case err := <-waiting:
-		if !errors.Is(err, errLostAgent) {
+		if !errors.Is(err, turn.ErrAgentGone) {
 			t.Fatal("unexpected end", err)
 		}
 	case <-time.After(15 * time.Second):

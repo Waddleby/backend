@@ -49,6 +49,10 @@ const CallPause = 2 * time.Second
 // have worked on it.
 var ErrLost = errors.New("model outcome unknown")
 
+// ErrAgentGone means that the agent disappeared in the middle of a turn, such as
+// during an update. What it had done by then is unknown.
+var ErrAgentGone = errors.New("agent stopped responding")
+
 // ErrNoAgent joins ErrBusy when nothing listens for turns at all.
 var ErrNoAgent = errors.New("no agent is running")
 

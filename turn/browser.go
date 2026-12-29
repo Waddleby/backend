@@ -18,8 +18,9 @@ type BrowserAction struct {
 	Find      string `json:"find,omitempty"`
 	// Fields of a form that the owner fills in. Ref is the button that sends it.
 	Fields []string `json:"fields,omitempty"`
-	// Doing is what the step is for, in the words of the model. The browser never gets it.
-	Doing string `json:"-"`
+	// Doing is what the step is for, in the words of the model. It goes from the
+	// agent to the worker, which keeps it from the browser.
+	Doing string `json:"doing,omitempty"`
 }
 
 // BrowserView is the page after an action, or the reason why it was refused.

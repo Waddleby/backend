@@ -72,6 +72,13 @@ func decideForm(ctx context.Context, tx pgx.Tx, id string, f *agenttools.Browser
 	return sayDecision(ctx, tx, id, "you", text, d)
 }
 
+// declinedLast reports whether the owner's no to a form is the last thing that
+// happened to a job. Whatever comes later leaves a newer note.
+func declinedLast(ctx context.Context, tx pgx.Tx, id string) (declined bool, err error) {
+	err = tx.QueryRow(ctx, "SELECT coalesce((SELECT body=$2 FROM browser_notes WHERE run_id=$1 ORDER BY n DESC LIMIT 1),false)", id, formDeclined).Scan(&declined)
+	return declined, err
+}
+
 // plainLine is one line without anything that a page could hide in it.
 func plainLine(s string, n int) string {
 	return clipRunes(strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " "), n)

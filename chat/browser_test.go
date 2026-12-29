@@ -390,14 +390,14 @@ func TestBrowserDatabase(t *testing.T) {
 		t.Helper()
 		b.form.ID = newID()
 		run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
-			if v := act(q, turn.BrowserAction{Action: "form", Ref: "e9", Fields: []string{"e7"}, Text: "20:00 is free."}); !v.Stop {
+			if v := act(q, turn.BrowserAction{Action: "form", Ref: "e9", Fields: []string{"e7"}, Text: "20:00 is free.", Doing: "Preparing"}); !v.Stop {
 				t.Error("went on without the owner", v)
 			}
 			return result("failed", "Stopped."), nil
 		})
 	}
 	prepare()
-	if a := b.asked[0]; a.Text != "" || a.Ref != "e9" || len(a.Fields) != 1 {
+	if a := b.asked[0]; a.Text != "" || a.Doing != "" || a.Ref != "e9" || len(a.Fields) != 1 {
 		t.Fatal("form request", a)
 	}
 	c := card()
@@ -615,8 +615,38 @@ func TestBrowserDatabase(t *testing.T) {
 		if !strings.Contains(q.History[0].Body, formDeclined) {
 			t.Error("the job doesn’t know that the owner declined")
 		}
-		return result("ask", "Another day?"), nil
+		return result("failed", "Nothing was reserved."), nil
 	})
+	if c := card(); c.State != "done" {
+		t.Fatal("what the owner declined didn’t work", c.State)
+	}
+	propose("Another day?", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Another day."})
+	b.open = true
+	prepare()
+	decide(`{"action":"decline","form":"`+b.form.ID+`"}`, nil)
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
+		return turn.Answer{}, errors.New("no model")
+	})
+	if h := f.history(""); card().State != "done" || h[len(h)-1].Body != "You declined the last form, so it wasn’t sent." {
+		t.Fatal("an error after a no", h[len(h)-1].Body)
+	}
+	// A later form counts again, and an agent that disappears doesn't end a job.
+	propose("Another day?", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Another day."})
+	b.open = true
+	prepare()
+	decide(`{"action":"decline","form":"`+b.form.ID+`"}`, nil)
+	prepare()
+	claim(b.form.ID, nil)
+	finish(remote.Sent{State: "changed"})
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) { return turn.Answer{}, turn.ErrAgentGone })
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
+		return result("failed", "The site is down."), nil
+	})
+	if c := card(); c.State != "failed" {
+		t.Fatal("a real failure after an earlier no", c.State)
+	}
+	propose("Another day?", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Another day."})
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) { return result("ask", "Another day?"), nil })
 
 	// Nobody answers. The page closes, and only a new form can be sent.
 	expire := func(after string) {

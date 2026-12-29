@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -40,6 +41,7 @@ type Store struct {
 	pollNow        chan struct{}
 	lanes          chan struct{}
 	lost           atomic.Int32 // Turns in a row whose outcome is unknown.
+	restarted      sync.Map     // How often a browser job lost its agent.
 }
 
 // Tests raise this floor so a starved machine cannot end a healthy save.
