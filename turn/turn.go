@@ -265,6 +265,17 @@ type Request struct {
 // time to work one in. The turn then ends with its reply, and the next one has both.
 const SteerFor = time.Minute
 
+// A long reply of a conversation leaves it after MoveAfter. MostMoved of them
+// run at once in the whole installation, and none longer than LongestTurn.
+const (
+	MoveAfter   = 45 * time.Second
+	MostMoved   = 3
+	LongestTurn = 20 * time.Minute
+)
+
+// Patient is a reply to someone who types. It has no two-minute limit.
+func (r Request) Patient() bool { return r.Long && r.Interactive }
+
 type Update struct {
 	Seq  int64  `json:"seq"`
 	Body string `json:"body"`

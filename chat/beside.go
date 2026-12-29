@@ -1,0 +1,158 @@
+package chat
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/turn"
+)
+
+// A reply that takes long goes on beside its conversation. It stays the same
+// run with the same rights. Only its lane changes, so the conversation is free.
+
+// Tests shorten this.
+var moveAfter = turn.MoveAfter
+
+// patient turns have no two-minute limit. Someone who types waits for them, and
+// they can leave their conversation.
+func (j *Job) patient() bool {
+	return j.interactive && !j.voiceRequest && j.call == "" && j.task == "" && j.callback == "" && j.resume == "" && j.setupRole == "" &&
+		!j.scheduled && j.workflow == nil && !currentOnly(j.owner)
+}
+
+// Release tells the worker that the turn no longer needs an ordinary place.
+func (j *Job) Release(free func()) { j.release = free }
+
+// stepAside moves the turn once it is long enough and everything the owner
+// wrote so far has reached it. cursor is the last input that was passed on.
+func (s *Store) stepAside(ctx context.Context, j *Job, cursor int64) error {
+	if j.beside || j.overflowAt != 0 || time.Since(j.began) < moveAfter || !j.patient() {
+		return nil
+	}
+	moved := false
+	err := s.withClock(ctx, "move", func(tx pgx.Tx) error {
+		if err := j.active(ctx, tx); err != nil {
+			return err
+		}
+		var others int
+		var already bool
+		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER(WHERE message_id<>$1),coalesce(bool_or(message_id=$1),false)
+ FROM chat_entries WHERE state='running' AND conversation=message_id`, j.id).Scan(&others, &already); err != nil {
+			return err
+		}
+		if already { // The last try was saved, and only its confirmation was lost.
+			moved = true
+			return nil
+		}
+		if others >= turn.MostMoved {
+			return nil
+		}
+		rows, err := tx.Query(ctx, inputQuery, j.topic, j.seq, j.seq, j.id)
+		if err != nil {
+			return err
+		}
+		inputs, err := pgx.CollectRows(rows, pgx.RowToStructByPos[turn.Update])
+		if err != nil {
+			return err
+		}
+		// Something is still on its way, or a report waits that only the
+		// conversation may take in.
+		if slices.ContainsFunc(inputs, func(u turn.Update) bool { return u.Note || u.Seq > cursor }) {
+			return nil
+		}
+		taken := []int64{}
+		for _, u := range inputs {
+			taken = append(taken, u.Seq)
+		}
+		if err := j.takeInputs(ctx, tx, j.topic, taken); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO task_inputs(turn_id,message_id) SELECT $1,message_id FROM chat_entries WHERE steered_into=$1 ON CONFLICT DO NOTHING`, j.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE chat_entries SET conversation=message_id,moved_at=now(),renewed_at=now(),reply_seq=(SELECT head+1 FROM sync_clock) WHERE message_id=$1`, j.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "UPDATE messages SET rev=rev+1 WHERE id=$1", j.id); err != nil {
+			return err
+		}
+		if _, err := publish(ctx, tx, j.id, nil); err != nil {
+			return err
+		}
+		moved = true
+		return nil
+	})
+	if err != nil || !moved {
+		return err
+	}
+	j.beside = true
+	if j.release != nil {
+		j.release()
+	}
+	s.Metrics.Count("beside", "moved")
+	s.changes.notify()
+	return nil
+}
+
+// unsaved follows an answer whose changes no longer fit. Doing minutes of work
+// again would cost more than asking.
+const unsaved = "\n\nI didn’t save the changes to your notes and tasks that belong to this, because something changed in the meantime. Tell me if you still want them."
+
+// finishBeside saves the answer without its changes if only those are stale.
+func (s *Store) finishBeside(ctx context.Context, j *Job, body string, err error) error {
+	if !j.beside || body == "" || len(j.proposals) == 0 || !errors.Is(err, errNewInput) && !errors.Is(err, ErrWorkChanged) {
+		return err
+	}
+	kept := j.proposals
+	j.proposals = nil
+	if again := s.finish(ctx, j, body+unsaved); again != nil {
+		j.proposals = kept
+		return again
+	}
+	return nil
+}
+
+// runningWork is what still runs beside a conversation, for the next turn there.
+type runningWork struct {
+	ID    string    `json:"id"`
+	Topic string    `json:"topicId,omitempty"`
+	Asked string    `json:"ownerAsked,omitempty"`
+	Since time.Time `json:"since"`
+}
+
+// Main Chat learns that something runs in a topic, and not what was asked there.
+func (j *Job) loadRunning(ctx context.Context, tx pgx.Tx) ([]runningWork, error) {
+	rows, err := tx.Query(ctx, `SELECT m.id::text,CASE WHEN m.topic_id<>$1 THEN m.topic_id::text ELSE '' END,
+ CASE WHEN m.topic_id=$1 AND NOT e.private_input AND agent_sees(m.id) THEN left(m.body,500) ELSE '' END,date_trunc('second',e.moved_at)
+ FROM chat_entries e JOIN messages m ON m.id=e.message_id
+ WHERE e.state='running' AND e.conversation=e.message_id AND m.erased_at IS NULL AND (m.topic_id=$1 OR $2) ORDER BY e.moved_at`, j.topic, j.main)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[runningWork])
+	for _, w := range list {
+		if w.Topic == "" {
+			j.running = append(j.running, w.ID)
+		}
+	}
+	return list, err
+}
+
+// passOn gives the owner's own words of this turn to work that still runs. If
+// it has just ended, this turn starts again and reads the answer.
+func (j *Job) passOn(ctx context.Context, tx pgx.Tx, id string) error {
+	if !slices.Contains(j.running, id) {
+		return ErrWorkInvalid
+	}
+	tag, err := tx.Exec(ctx, `INSERT INTO task_inputs(turn_id,message_id) SELECT $1,m.id FROM messages m JOIN chat_entries e ON e.message_id=m.id
+ WHERE (m.id=$2 OR e.steered_into=$2) AND m.author='owner' AND m.erased_at IS NULL
+ AND EXISTS(SELECT FROM chat_entries r WHERE r.message_id=$1 AND r.state='running' AND r.conversation=r.message_id) ON CONFLICT DO NOTHING`, id, j.id)
+	if err == nil && tag.RowsAffected() == 0 {
+		return errNewInput
+	}
+	return err
+}

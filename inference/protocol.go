@@ -76,6 +76,8 @@ type session struct {
 	earlyAnswers                    map[string]func() (turn.Answer, error)
 	hold                            bool
 	requests                        []string
+	patient                         bool
+	readBytes                       int
 	connector, research, searched   bool
 	interactive, tools              bool
 	scope                           toolScope

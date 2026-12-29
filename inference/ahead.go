@@ -10,8 +10,14 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-// maxCalls is how many tool calls one message of the owner is worth.
-const maxCalls = 12
+// maxCalls is how many tool calls one message of the owner is worth. A reply
+// that may take longer gets more, as long as what it read still fits.
+func (s *session) maxCalls() int {
+	if s.patient && s.readBytes < 500<<10 {
+		return 40
+	}
+	return 12
+}
 
 // During an update an older worker or gateway refuses a call that runs ahead,
 // at once and without a reason. It then runs alone in its place.
@@ -30,7 +36,7 @@ func (p *PlanSession) Ahead(calls []Call) (wait func()) {
 	// their order and a change never waits for a later read.
 	var reads []chan struct{}
 	accounts := map[string][]chan struct{}{}
-	for _, c := range calls[:min(len(calls), max(0, maxCalls-len(s.calls)))] {
+	for _, c := range calls[:min(len(calls), max(0, s.maxCalls()-len(s.calls)))] {
 		switch c.Tool {
 		case "call_mcp_tool":
 			var q turn.ToolQuery

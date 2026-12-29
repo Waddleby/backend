@@ -214,6 +214,7 @@ type promptView struct {
 	Links            []Link                      `json:"relationships,omitempty"`
 	Documents        []Document                  `json:"documents,omitempty"`
 	Browser          *browserContext             `json:"browser,omitempty"`
+	Running          []runningWork               `json:"runningWork,omitempty"`
 	Rules            []DeliveryRule              `json:"deliveryRules,omitempty"`
 	Commitments      []Commitment                `json:"commitments,omitempty"`
 	Workers          []workerView                `json:"workers,omitempty"`
@@ -368,6 +369,9 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
  WHERE m.topic_id=$1 AND m.erased_at IS NULL AND NOT c.forgotten AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND e.seq<$2 AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
  ORDER BY e.seq DESC LIMIT 3) recent`, j.topic, j.seq).Scan(&view.RecentCalls); err != nil {
+			return "", err
+		}
+		if view.Running, err = j.loadRunning(ctx, tx); err != nil {
 			return "", err
 		}
 		if view.Arrived, err = arrivedUpdates(ctx, tx, j.topic, j.seq); err != nil {
@@ -820,6 +824,11 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 	}
 	for _, p := range j.proposals {
 		switch p.Tool {
+		case "pass_on":
+			if err := j.passOn(ctx, tx, p.Target); err != nil {
+				return false, err
+			}
+			continue
 		case "record_answer":
 			if err := j.answerInConversation(ctx, tx, p.Target); err != nil {
 				return false, err

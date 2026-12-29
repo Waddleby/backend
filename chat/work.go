@@ -89,6 +89,13 @@ type workFacts struct {
 		Rev     int64     `json:"rev"`
 		At      time.Time `json:"at"`
 	} `json:"browser"`
+	Beside []struct {
+		ID    string    `json:"id"`
+		Topic string    `json:"topicId"`
+		Asked string    `json:"asked"`
+		Rev   int64     `json:"rev"`
+		At    time.Time `json:"at"`
+	} `json:"beside"`
 }
 
 const workFactRows = `(SELECT jsonb_strip_nulls(jsonb_build_object(
@@ -108,6 +115,8 @@ const workFactRows = `(SELECT jsonb_strip_nulls(jsonb_build_object(
    'at',date_trunc('second',b.updated_at)) ORDER BY b.created_at)
    FROM browser_runs b JOIN topics t ON t.id=b.topic_id AND t.state='active' WHERE b.state IN ('queued','running','waiting')
    AND (b.asker='' OR b.asker='task' AND b.state='waiting')),
+ 'beside',(SELECT jsonb_agg(jsonb_build_object('id',m.id,'topicId',m.topic_id,'asked',left(regexp_replace(m.body,'\s+',' ','g'),160),'rev',m.rev,'at',date_trunc('second',e.moved_at)) ORDER BY e.moved_at)
+   FROM chat_entries e JOIN messages m ON m.id=e.message_id JOIN topics t ON t.id=m.topic_id AND t.state='active' WHERE e.state='running' AND e.conversation=e.message_id AND m.erased_at IS NULL),
  'workers',(SELECT jsonb_agg(jsonb_build_object('id',j.id,'topicId',j.topic_id,'messageId',j.origin_id,'label',j.routing_label,'rev',j.revision,'promptId',r.id,
    'asking',e.state IN ('queued','running'),'state',CASE WHEN c.question_id IS NULL AND e.state='failed' THEN 'failed' ELSE j.state END,
    'wakeAt',CASE WHEN j.state='queued' AND j.ready_at>now() THEN date_trunc('second',j.ready_at) END,'at',date_trunc('second',j.updated_at)) ORDER BY j.updated_at DESC)
@@ -218,6 +227,12 @@ func workItems(w *Workspace, facts workFacts) []WorkItem {
 			item.Group, item.Phase = needsOwner, "decide"
 		}
 		add(item)
+	}
+	// A long reply that left its conversation. It closes with its answer, so it
+	// is here only while it runs.
+	for _, r := range facts.Beside {
+		add(WorkItem{ID: r.ID, Kind: "reply", Topic: r.Topic, Message: r.ID, Title: r.Asked, Line: "Working on it", Group: inProgress, Phase: "working", at: r.At,
+			Actions: WorkActions{Stop: &WorkAction{"stop_reply", r.ID, r.Rev}, Final: true}})
 	}
 	for _, g := range w.Investigations {
 		if g.State == "completed" || g.State == "failed" || g.Topic == "" {

@@ -539,7 +539,7 @@ func steeringHandler(changes chan<- turn.Update, cancel context.CancelFunc, aliv
 }
 
 func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run Run) {
-	if r.Interactive || r.Tools {
+	if r.Call || r.Tools && !r.Interactive {
 		r.Long = false
 	}
 	ctx, cancel := r.Bound(parent, 125*time.Second)

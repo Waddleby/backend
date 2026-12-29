@@ -19,7 +19,12 @@ import (
 func (j *Job) Interactive() bool { return j.interactive && (!j.voiceRequest || j.call != "") }
 
 // lane is the conversation that this turn has to itself.
-func (j *Job) lane() string { return cmp.Or(j.call, j.topic) }
+func (j *Job) lane() string {
+	if j.beside {
+		return j.id
+	}
+	return cmp.Or(j.call, j.topic)
+}
 
 var errNewInput = errors.New("input arrived during completion")
 
@@ -29,7 +34,8 @@ var errNewInput = errors.New("input arrived during completion")
 // A worker question needs its own reply so the owner's answer can resume
 // the exact worker. Never fold it into another turn or steer past it.
 // The anchor ($4) retains the first memory boundary across edits and retries.
-const inputQuery = `SELECT e.seq,coalesce(cb.body,m.body),n.note_id IS NOT NULL OR cb.job_id IS NOT NULL
+// What was passed on to a turn beside its conversation comes from task_inputs.
+const inputQuery = `SELECT * FROM (SELECT e.seq,coalesce(cb.body,m.body) body,n.note_id IS NOT NULL OR cb.job_id IS NOT NULL note
  FROM chat_entries e JOIN messages m ON m.id=e.message_id
  LEFT JOIN steering_notes n ON n.note_id=m.id
  LEFT JOIN agent_callbacks cb ON cb.message_id=m.id
@@ -49,7 +55,8 @@ const inputQuery = `SELECT e.seq,coalesce(cb.body,m.body),n.note_id IS NOT NULL 
  AND NOT EXISTS (
    SELECT FROM chat_entries anchor WHERE anchor.message_id=$4 AND anchor.steer_until<e.seq
  )
- ORDER BY e.seq`
+ ) typed UNION ALL SELECT e.seq,m.body,false FROM task_inputs i JOIN messages m ON m.id=i.message_id JOIN chat_entries e ON e.message_id=m.id
+ WHERE i.turn_id=$4 AND e.seq>$3 AND m.erased_at IS NULL ORDER BY seq`
 
 // One monitor owns cancellation and ordered steering for this lease. Never
 // forward private text to a scheduled research turn.
@@ -92,6 +99,11 @@ func (s *Store) monitor(ctx context.Context, j *Job, cursor int64, updates chan<
 				continue
 			}
 		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			if err := s.stepAside(ctx, j, cursor); err != nil && ctx.Err() == nil && !errors.Is(err, ErrWorkChanged) {
+				s.Metrics.Warn("beside", err)
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -128,12 +140,6 @@ func (j *Job) completeInputs(ctx context.Context, tx pgx.Tx) error {
 		if j.call != "" && i == len(j.accepted) && !u.Note {
 			break
 		}
-		// After a while a turn takes in nothing more. Its reply still counts if
-		// it changes nothing, and the next turn has both. After a restart nobody
-		// knows how long it took.
-		if !j.began.IsZero() && !j.scheduled && time.Since(j.began) > turn.SteerFor && i == len(j.accepted) && !u.Note && len(j.proposals) == 0 && j.task == "" && j.callback == "" {
-			break
-		}
 		if i >= len(j.accepted) || j.accepted[i] != u.Seq {
 			return errNewInput
 		}
@@ -158,16 +164,23 @@ func (j *Job) completeInputs(ctx context.Context, tx pgx.Tx) error {
 	if i == 0 {
 		return nil
 	}
+	return j.takeInputs(ctx, tx, j.lane(), j.accepted)
+}
 
-	// Record all changed message references in a single sync batch.
-	_, err = tx.Exec(ctx, `WITH merged AS (
+// takeInputs marks what became part of this turn. Record all changed message
+// references in a single sync batch.
+func (j *Job) takeInputs(ctx context.Context, tx pgx.Tx, lane string, seqs []int64) error {
+	if len(seqs) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `WITH merged AS (
  UPDATE chat_entries e SET state='completed',steered_into=$2,reply_seq=(SELECT head+1 FROM sync_clock)
  FROM messages m WHERE e.message_id=m.id AND e.conversation=$1 AND e.seq=ANY($3::bigint[])
  AND e.state='queued' AND (m.author='owner' OR EXISTS(SELECT FROM agent_callbacks c WHERE c.message_id=m.id)) AND NOT e.memory_command RETURNING e.message_id
  ), revised AS (
  UPDATE messages m SET rev=rev+1 FROM merged WHERE m.id=merged.message_id RETURNING m.id,m.rev
  ), tick AS (UPDATE sync_clock SET head=head+1 WHERE EXISTS(SELECT FROM revised) RETURNING head)
- INSERT INTO sync_batches(seq,refs) SELECT head,(SELECT jsonb_agg(jsonb_build_object('kind','message','id',id,'rev',rev::text) ORDER BY id) FROM revised) FROM tick`, j.lane(), j.id, j.accepted)
+ INSERT INTO sync_batches(seq,refs) SELECT head,(SELECT jsonb_agg(jsonb_build_object('kind','message','id',id,'rev',rev::text) ORDER BY id) FROM revised) FROM tick`, lane, j.id, seqs)
 	return err
 }
 
@@ -355,6 +368,12 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 		defer preview("")
 	}
 	live, cancel := context.WithCancel(ctx)
+	if j.patient() {
+		cancel()
+		live, cancel = context.WithTimeout(ctx, turn.LongestTurn)
+		r.Long = true
+		go s.keepLease(live, j)
+	}
 	if j.scheduled && r.Research && !r.Monitor {
 		r.Visit = func(host string) { s.recordResearch(live, j.id, []string{host}, nil) }
 		r.Search = func(q []string) { s.recordResearch(live, j.id, nil, q) }
@@ -434,7 +453,7 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	j.busy = !blocked
 	owed := j.retryCallback() && ctx.Err() == nil
 	if !busy && !retry && !owed {
-		err = s.finish(save, j, a.Final)
+		err = s.finishBeside(save, j, a.Final, s.finish(save, j, a.Final))
 	}
 	// Retrying an oversized batch would keep producing the same truncated prompt.
 	// Leave unmerged corrections queued for their own turn if steering missed them.

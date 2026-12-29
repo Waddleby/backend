@@ -17,6 +17,12 @@ type workTarget struct {
 	ID string `json:"id"`
 }
 
+// topicWork has a topic only if it runs in another conversation.
+type topicWork struct {
+	ID    string `json:"id"`
+	Topic string `json:"topicId"`
+}
+
 type taskTarget struct {
 	Topic string `json:"topicId"`
 	ID    string `json:"id"`
@@ -60,6 +66,7 @@ type toolScope struct {
 	} `json:"attention"`
 	ReplyContext     map[string]string `json:"replyContext"`
 	PendingQuestions []workTarget      `json:"pendingQuestions"`
+	RunningWork      []topicWork       `json:"runningWork"`
 	Budget           struct {
 		People int               `json:"people"`
 		Items  []agenttools.Cost `json:"items"`
@@ -153,6 +160,8 @@ func (scope toolScope) allows(name string) bool {
 	switch name {
 	case "settle_task":
 		return scope.Task != ""
+	case "pass_on":
+		return slices.ContainsFunc(scope.RunningWork, func(w topicWork) bool { return w.Topic == "" }) && scope.owner != "" && scope.Task == "" && scope.callback == ""
 	case "record_answer":
 		return len(scope.PendingQuestions) > 0 && scope.owner != "" && scope.Task == "" && scope.callback == ""
 	case "manage_brief":
@@ -514,7 +523,7 @@ func (s *session) propose(f frame) (resultErr error) {
 	}
 	// A parallel group of searches may cross the execution limit. Refuse
 	// excess calls without throwing away the observations already gathered.
-	if len(s.calls) > maxCalls {
+	if len(s.calls) > s.maxCalls() {
 		return s.toolResult(f, false, "Tool limit reached. Stop calling tools and answer from the available results. Explain any gaps.")
 	}
 	if params.Tool == "memory_search" || params.Tool == "memory_read" {
@@ -709,6 +718,10 @@ func (s *session) propose(f frame) (resultErr error) {
 	case "manage_brief":
 		if err != nil || !s.scope.allows(params.Tool) || s.scope.Current != "Main Chat" && p.Brief.Global() {
 			return s.toolResult(f, false, "Check the briefs skill, local time and sections. Calendar is available only in Main Chat.")
+		}
+	case "pass_on":
+		if err != nil || !slices.Contains(s.scope.RunningWork, topicWork{ID: p.Target}) {
+			return s.toolResult(f, false, "Choose running work of this conversation.")
 		}
 	case "record_answer":
 		if err != nil || !slices.Contains(s.scope.PendingQuestions, workTarget{ID: p.Target}) {
@@ -1313,6 +1326,7 @@ func (s *session) toolResult(f frame, success bool, result string, images ...[]b
 	}
 	s.toolFailed = !success
 	s.toolResponse = result
+	s.readBytes += len(result)
 	if !success && s.trace != nil && len(s.trace.Calls) > 0 {
 		s.trace.Rejected = append(s.trace.Rejected, s.trace.Calls[len(s.trace.Calls)-1])
 		// Only fixed protocol guidance is returned on rejection.

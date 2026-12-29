@@ -1,0 +1,177 @@
+package chat
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/turn"
+)
+
+// besideRun is a long reply that the test holds open.
+type besideRun struct {
+	job     *Job
+	moved   chan struct{}
+	updates <-chan turn.Update
+	finish  chan turn.Answer
+	done    chan struct{}
+	stopped chan struct{}
+}
+
+// A long reply leaves its conversation. No message is lost or answered twice,
+// a correction reaches only the right one, and a stopped one saves nothing.
+func TestReplyBesideDatabase(t *testing.T) {
+	ctx, db := disposableChat(t)
+	moveAfter = 0
+	t.Cleanup(func() { moveAfter = turn.MoveAfter })
+	s := NewStore(db, SchedulePolicy{zone: time.UTC}, nil)
+	var main string
+	if err := db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&main); err != nil {
+		t.Fatal(err)
+	}
+	f := workspaceFixture{t, ctx, s, main}
+	start := func(text string) *besideRun {
+		t.Helper()
+		r := &besideRun{job: f.send("", text), moved: make(chan struct{}), finish: make(chan turn.Answer), done: make(chan struct{}), stopped: make(chan struct{})}
+		r.job.Release(func() { close(r.moved) })
+		started := make(chan struct{})
+		go func() {
+			defer close(r.done)
+			s.Process(ctx, r.job, func(run context.Context, q turn.Request, updates <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+				if !q.Patient() {
+					t.Error("a reply kept its time limit")
+				}
+				r.updates = updates
+				close(started)
+				select {
+				case a := <-r.finish:
+					return a, nil
+				case <-run.Done():
+					close(r.stopped)
+					return turn.Answer{}, run.Err()
+				}
+			}, nil)
+		}()
+		<-started
+		return r
+	}
+	wait := func(what string, c <-chan struct{}) {
+		t.Helper()
+		select {
+		case <-c:
+		case <-ctx.Done():
+			t.Fatal("still waiting: " + what)
+		}
+	}
+	state := func(id string) (state, reply string, here bool) {
+		t.Helper()
+		if err := db.QueryRow(ctx, `SELECT e.state,coalesce((SELECT string_agg(a.body,'|') FROM messages a WHERE a.reply_to=m.id),''),e.conversation=m.topic_id
+ FROM chat_entries e JOIN messages m ON m.id=e.message_id WHERE m.id=$1`, id).Scan(&state, &reply, &here); err != nil {
+			t.Fatal(err)
+		}
+		return state, reply, here
+	}
+
+	hotels := start("Compare hotels in Lucerne")
+	wait("the first move", hotels.moved)
+	trains := start("Compare trains to Lucerne")
+	wait("the second move", trains.moved)
+
+	// The conversation is free. The next turn knows both and passes a correction on.
+	next := f.send("", "Only hotels with a lake view")
+	if text := next.history[0].Body; !strings.Contains(text, hotels.job.id) || !strings.Contains(text, "Compare trains to Lucerne") {
+		t.Fatal("the next turn does not know what runs", text)
+	}
+	next.proposals = []agenttools.Proposal{{Tool: "pass_on", Target: hotels.job.id}}
+	if err := s.finish(ctx, next, "Passed on."); err != nil {
+		t.Fatal(err)
+	}
+	var correction turn.Update
+	select {
+	case correction = <-hotels.updates:
+	case <-ctx.Done():
+		t.Fatal("the correction never arrived")
+	}
+	if correction.Body != "Only hotels with a lake view" || correction.Note || len(trains.updates) != 0 {
+		t.Fatal("wrong correction", correction, len(trains.updates))
+	}
+	hotels.finish <- turn.Answer{Final: "The Seeburg.", Accepted: []int64{correction.Seq}}
+	wait("the first answer", hotels.done)
+	if state, reply, here := state(hotels.job.id); state != "completed" || reply != "The Seeburg." || !here {
+		t.Fatal(state, reply, here)
+	}
+
+	// An answer that has not seen a correction is not sent. The work starts
+	// again in the conversation, with everything.
+	next = f.send("", "And only direct trains")
+	next.proposals = []agenttools.Proposal{{Tool: "pass_on", Target: trains.job.id}}
+	if err := s.finish(ctx, next, "Passed on."); err != nil {
+		t.Fatal(err)
+	}
+	trains.finish <- turn.Answer{Final: "With a change in Olten."}
+	wait("the second run", trains.done)
+	if state, reply, here := state(trains.job.id); state != "queued" || reply != "" || !here {
+		t.Fatal("an answer ignored the correction", state, reply, here)
+	}
+	again, err := s.claim(ctx)
+	if err != nil || again == nil || again.id != trains.job.id {
+		t.Fatal(again, err)
+	}
+	s.prepare(ctx, again)
+	if last := again.history[len(again.history)-1].Body; !strings.Contains(last, "only direct trains") {
+		t.Fatal("the correction was lost", last)
+	}
+	if err := s.finish(ctx, again, "Direct at 10:04."); err != nil {
+		t.Fatal(err)
+	}
+
+	// At most three move. The fourth keeps its conversation and takes messages itself.
+	var runs []*besideRun
+	for _, text := range []string{"One", "Two", "Three"} {
+		r := start(text)
+		wait(text, r.moved)
+		runs = append(runs, r)
+	}
+	fourth := start("Four")
+	if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "Four, again"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	joined := <-fourth.updates
+	fourth.finish <- turn.Answer{Final: "Four.", Accepted: []int64{joined.Seq}}
+	wait("the fourth answer", fourth.done)
+	select {
+	case <-fourth.moved:
+		t.Fatal("a fourth reply moved")
+	default:
+	}
+
+	// Stop ends the run and saves nothing.
+	var rev int64
+	if err := db.QueryRow(ctx, "SELECT rev FROM messages WHERE id=$1", runs[0].job.id).Scan(&rev); err != nil {
+		t.Fatal(err)
+	}
+	f.do(WorkChange{Action: "stop_reply", Target: runs[0].job.id, Rev: rev}, nil)
+	wait("the stop", runs[0].stopped)
+	wait("the stopped run", runs[0].done)
+	if state, reply, here := state(runs[0].job.id); state != "completed" || reply != "Stopped this reply." || !here {
+		t.Fatal(state, reply, here)
+	}
+
+	// A crash fails the run, returns its lane and offers another try, although
+	// the owner has written since.
+	if _, err := db.Exec(ctx, "UPDATE chat_entries SET renewed_at=now()-interval '4 minutes',claimed_at=now()-interval '9 minutes' WHERE message_id=$1", runs[1].job.id); err != nil {
+		t.Fatal(err)
+	}
+	if j, err := s.claim(ctx); err != nil || j != nil {
+		t.Fatal(j, err)
+	}
+	wait("the crashed run", runs[1].done)
+	m, err := scanMessage(db.QueryRow(ctx, messageBase+" AND m.id=$1", runs[1].job.id))
+	if err != nil || *m.State != "failed" || !m.CanRetry || m.MovedAt == nil {
+		t.Fatal(*m.State, m.CanRetry, m.MovedAt, err)
+	}
+	runs[2].finish <- turn.Answer{Final: "Three."}
+	wait("the last answer", runs[2].done)
+}

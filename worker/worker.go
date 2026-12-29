@@ -103,6 +103,9 @@ func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner,
 				// Return the original reservation even if a queued owner input
 				// promotes a private report to a conversation during preparation.
 				reservation := result{j.Interactive(), j.Incident(), slots}
+				var once sync.Once
+				free := func() { once.Do(func() { done <- reservation }) }
+				j.Release(free)
 				group.Go(func() {
 					lane := "background"
 					if reservation.interactive {
@@ -113,7 +116,7 @@ func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner,
 					work := s.Metrics.Begin(lane)
 					s.Process(ctx, j, run, preview)
 					work.End("processed")
-					done <- reservation
+					free()
 				})
 				continue
 			}

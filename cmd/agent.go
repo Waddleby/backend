@@ -88,7 +88,7 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 	ready := readiness("agent", func(context.Context) bool { return subscribed.Load() && b.IsConnected() })
 	return serve(ctx, privateAddr, ready, cfg.Profile, cfg.MetricsAddr, b.Metrics.Handler(), func(ctx context.Context) error {
 		b.Metrics.Slots("capacity", cfg.Total)
-		return b.Serve(ctx, cfg.Total+cfg.Research+cfg.Jobs, agentRunner(cfg, provider, b.Metrics), func() { subscribed.Store(true) })
+		return b.Serve(ctx, cfg.Total+cfg.Research+cfg.Jobs+turn.MostMoved, agentRunner(cfg, provider, b.Metrics), func() { subscribed.Store(true) })
 	})
 }
 

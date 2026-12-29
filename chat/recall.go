@@ -252,6 +252,10 @@ func (j *Job) checkReads(ctx context.Context, tx pgx.Tx) error {
 	} else if forgotten {
 		return errNewInput
 	}
+	if j.beside && len(j.proposals) == 0 {
+		// Minutes of work are not redone because a note was reworded.
+		return nil
+	}
 	if err := j.checkProfile(ctx, tx); err != nil {
 		return err
 	}
