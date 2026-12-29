@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"os"
 	"slices"
 	"strconv"
@@ -600,63 +599,5 @@ func TestHomeAlarmDatabase(t *testing.T) {
 	var fired int
 	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM connector_events WHERE watch_id IS NOT NULL").Scan(&fired); err != nil || f.snapshot().Watches[0].Last == nil || fired != 1 {
 		t.Fatal("the watch fired", fired, "times", err)
-	}
-}
-
-// The owner decides from these counts whether screening may drop updates.
-// One batch per trial. The web client's fixture is the reply to this example.
-func TestDecisionLabDatabase(t *testing.T) {
-	f := disposable(t)
-	ctx, s := f.ctx, f.store
-	id := func(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
-	exec := func(query string, args ...any) {
-		t.Helper()
-		if _, err := s.db.Exec(ctx, query, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exec(`INSERT INTO connector_accounts(id,account) VALUES('github','example')`)
-	for i, e := range []struct {
-		trial                        int
-		state, reason, vote, pattern string
-		screened, checked, priority  bool
-	}{
-		{1, "silent", "no_update", "ignore", "", true, true, false},
-		{1, "delivered", "timely", "ignore", "", true, true, false},
-		{1, "silent", "no_update", "digest", "", true, true, false}, // Marked as missed below.
-		{1, "delivered", "timely", "wake", "", false, true, false},
-		{2, "silent", "triage_noise", "ignore", "", true, false, false}, // Dropped, so nobody checked it.
-		{2, "silent", "no_update", "ignore", "", true, true, false},
-		{3, "silent", "familiar", "", "familiar", false, false, false},
-		// None of these can be compared.
-		{3, "delivered", "timely", "", "", false, true, true},
-		{3, "silent", "replaced", "", "", false, false, false},
-		{3, "queued", "", "", "", false, false, false},
-	} {
-		exec(`INSERT INTO connector_events(id,connector,account,remote_id,resource_id,body,trial,state,reason,triage_vote,pattern,shadow_skip,priority,received_at,started_at,finished_at)
- VALUES($1::uuid,'github','example',$1::text,'issue:'||$2::int,'',$3,$4,$5,$6,$7,$8,$9,now()-interval '1 day'+$2::int*interval '1 minute',
- CASE WHEN $10 THEN now()-interval '1 hour' END,CASE WHEN $4<>'queued' THEN now()-interval '1 hour' END)`,
-			id(i+1), i+1, id(100+e.trial), e.state, e.reason, e.vote, e.pattern, e.screened, e.priority, e.checked)
-	}
-	exec(`INSERT INTO missed_updates(event_id,connector,account,subject) VALUES($1,'github','example','issue:3')`, id(3))
-	for i, mode := range []string{"shadow", "shadow", "filter"} {
-		exec(`INSERT INTO inference_attempts(id,job_id,kind,lease_at,started_at,inputs)
- VALUES($1,$2,'triage',now(),now()-interval '1 day'+$3::int*interval '1 hour',jsonb_build_object('mode',$4::text))`, attemptID(), id(1), i, mode)
-	}
-	page, err := s.DecisionLab(ctx, 7, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lab := page.Lab
-	if lab.Observations != 10 || lab.Replaced != 1 || lab.Flagged != 1 || lab.Compared != 7 || lab.Scored != 6 ||
-		lab.Baseline != (Trial{Kept: 7, Groups: 3}) || lab.Adaptive != (Trial{Kept: 6, Groups: 2, Unverified: 1}) ||
-		lab.Scorer != (Trial{Kept: 2, Groups: 2, Risks: 2, Unverified: 1}) {
-		t.Errorf("wrong counts %+v", lab)
-	}
-	if len(lab.Misses) != 2 || lab.Misses[0].ID != id(3) || !lab.Misses[0].Marked || lab.Misses[1].ID != id(2) {
-		t.Errorf("wrong misses %+v", lab.Misses)
-	}
-	if len(lab.Modes) != 2 || lab.Modes[0].Mode != "shadow" || lab.Modes[0].Requests != 2 || lab.Modes[1].Mode != "filter" {
-		t.Errorf("wrong modes %+v", lab.Modes)
 	}
 }

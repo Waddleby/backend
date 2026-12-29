@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/content"
 	"waddleby.local/waddleby/telemetry"
 
@@ -267,3 +268,18 @@ func TestRolesDatabase(t *testing.T) {
 func TestAttachmentsDatabase(t *testing.T) { checkFiles(disposable(t)) }
 func TestHistoryDatabase(t *testing.T)     { checkHistoryTools(disposable(t)) }
 func TestPromptsDatabase(t *testing.T)     { checkPrompts(disposable(t)) }
+
+// What the records mode of the Apple client in deploy/chat-test.sh works on.
+func TestAppleRecordsDatabase(t *testing.T) {
+	f := disposable(t)
+	j := f.send("", "Ask about the available rooms.")
+	j.proposals = []agenttools.Proposal{{Tool: "ask_feedback", Detail: "Which rooms work?", Choices: []string{"Garden", "Studio", "Loft"}, Multiple: new(true)}}
+	f.complete(j, "Which rooms work?")
+	// The answer above queues a turn, so the message to retry is in a topic. No
+	// worker runs there, and the retry stays queued.
+	topic := newID()
+	f.do(WorkChange{CommandID: topic, Action: "create_topic", Title: "Science Museum"}, nil)
+	if err := f.store.finish(f.ctx, f.send(topic, "What changed in this plan?"), ""); err != nil {
+		t.Fatal(err)
+	}
+}
