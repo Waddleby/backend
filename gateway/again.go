@@ -1,9 +1,12 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"slices"
+	"strings"
+	"time"
 
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/turn"
@@ -14,6 +17,42 @@ import (
 func (v *review) renewable() bool {
 	return !v.Workflow && v.Query.Arguments != "" &&
 		(v.State == "expired" && v.Progress == "" || v.State == "changed" && !slices.Contains([]string{"refused", "repeated", "uncertain"}, v.Progress))
+}
+
+// order is the place of a request among the actions of one decision.
+func (v *review) order() time.Time { return cmp.Or(v.Order, v.Asked) }
+
+// same is a digest of what a request does. The order of its fields, empty ones
+// and space around a value make no difference.
+func same(q turn.ToolQuery) string {
+	var args map[string]any
+	if json.Unmarshal([]byte(q.Arguments), &args) != nil {
+		return digest(q.Account + "\n" + q.Tool + "\n" + q.Arguments)
+	}
+	plain, _ := json.Marshal(trimmed(args), json.Deterministic(true))
+	return digest(q.Account + "\n" + q.Tool + "\n" + string(plain))
+}
+
+func trimmed(value any) any {
+	switch v := value.(type) {
+	case string:
+		return strings.TrimSpace(v)
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = trimmed(x)
+		}
+		return out
+	case map[string]any:
+		out := map[string]any{}
+		for k, x := range v {
+			if x = trimmed(x); x != nil && x != "" {
+				out[k] = x
+			}
+		}
+		return out
+	}
+	return value
 }
 
 // repeated ends the offer to ask again for what an identical, later request
@@ -56,11 +95,14 @@ func (c *Service) saveRepeated(ctx context.Context) {
 	}
 	c.mu.Unlock()
 	for _, v := range rows {
-		c.settleEnded(ctx, v)
+		// The mark already counts here. Without the journal it is found again
+		// after a restart.
+		_ = c.rewrite(ctx, v.State, v)
 	}
 }
 
-// dismiss forgets an ended request before its day is over.
+// dismiss forgets an ended request before its day is over. The text goes first.
+// If that fails, the owner hears it and the card stays.
 func (c *Service) dismiss(ctx context.Context, id string) (integration.PromptOutcome, error) {
 	c.mu.Lock()
 	v := c.reviews[id]
@@ -68,13 +110,20 @@ func (c *Service) dismiss(ctx context.Context, id string) (integration.PromptOut
 		c.mu.Unlock()
 		return integration.PromptOutcome{}, integration.ErrPromptChanged
 	}
+	v.reserving = true
+	ended := *v
+	c.mu.Unlock()
+	err := c.retire(ctx, ended)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	v.reserving = false
+	if err != nil {
+		return integration.PromptOutcome{}, err
+	}
 	// A group without all of its answers still starts nothing else.
 	c.blockResume(v.origin)
-	ended := *v
 	delete(c.reviews, id)
 	c.reviewChanged()
-	c.mu.Unlock()
-	c.retire(ctx, ended)
 	return integration.PromptOutcome{ID: id, State: promptStates[ended.State], Result: "Removed"}, nil
 }
 
@@ -125,25 +174,24 @@ func (c *Service) askAgain(ctx context.Context, id string) (integration.PromptOu
 	delete(c.reviews, id)
 	c.reviewChanged()
 	c.mu.Unlock()
-	c.retire(ctx, ended)
+	// A second one of the old request would lead to the same new one.
+	_ = c.retire(ctx, ended)
 	return integration.PromptOutcome{ID: id, State: state, Next: made.ID}, nil
 }
 
-// retire blanks an ended request in the journal. The caller already took it
-// out of c.reviews and does not hold c.mu. If it fails, the request comes back
-// after a restart until its day is over.
-func (c *Service) retire(ctx context.Context, v review) {
+// retire blanks an ended request in the journal. The caller does not hold c.mu
+// and takes it out of c.reviews. After a failure the request would come back
+// with a restart until its day is over.
+func (c *Service) retire(ctx context.Context, v review) error {
 	from := v.State
 	v.State, v.Expires = "replaced", v.Settled
-	c.rewrite(ctx, from, v)
+	return c.rewrite(ctx, from, v)
 }
 
-// settleEnded blanks the arguments of an ended request that stays visible.
-func (c *Service) settleEnded(ctx context.Context, v review) { c.rewrite(ctx, v.State, v) }
-
-func (c *Service) rewrite(ctx context.Context, from string, v review) {
+// rewrite saves an ended request again. Its new state decides what is kept.
+func (c *Service) rewrite(ctx context.Context, from string, v review) error {
 	if c.journal == nil {
-		return
+		return nil
 	}
 	// The worker may not have noticed the deadline yet.
 	err := c.journal.ClearReviews(ctx)
@@ -153,4 +201,5 @@ func (c *Service) rewrite(ctx context.Context, from string, v review) {
 	if err != nil {
 		c.Metrics.Transport("journal")
 	}
+	return err
 }

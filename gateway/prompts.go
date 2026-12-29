@@ -260,7 +260,7 @@ func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDeci
 // get done stops the rest.
 func (c *Service) run(ctx context.Context, batch []*review) {
 	order := slices.DeleteFunc(slices.Clone(batch), func(v *review) bool { return v.State != "running" })
-	slices.SortStableFunc(order, func(a, b *review) int { return a.Asked.Compare(b.Asked) })
+	slices.SortStableFunc(order, func(a, b *review) int { return a.order().Compare(b.order()) })
 	skip := ""
 	for i, v := range order {
 		if skip != "" && ctx.Err() != nil {

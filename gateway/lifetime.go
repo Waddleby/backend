@@ -168,7 +168,8 @@ func (c *Service) endRevoked(ctx context.Context) {
 		c.blockResume(v.origin)
 		delete(c.reviews, v.ID)
 		c.mu.Unlock()
-		c.retire(ctx, v)
+		// It is gone from the list. The worker blanks it within a day anyway.
+		_ = c.retire(ctx, v)
 		c.mu.Lock()
 	}
 }

@@ -72,6 +72,9 @@ type review struct {
 	// Asked orders the actions of one decision. Pip asks for what comes first
 	// before what depends on it.
 	Asked time.Time `json:"asked,omitzero"`
+	// Order is when the first of these was asked for, if the owner asked again.
+	// What depends on it still comes after it.
+	Order time.Time `json:"order,omitzero"`
 	// Seen is what the gateway read about the subject when Pip asked.
 	Seen *sighting `json:"seen,omitempty"`
 	// Same is a digest of what Pip asked for, before the owner changed a word.
@@ -722,7 +725,10 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 				v.Expires = deadline
 			}
 		}
-		v.Same = digest(q.Account + "\n" + q.Tool + "\n" + q.Arguments)
+		v.Same = same(q)
+		if old := c.reviews[replaces]; old != nil {
+			v.Order, v.Root = old.order(), old.Root
+		}
 		if scope.Resume != "" {
 			v.Root = c.family(scope.Resume)
 		}
