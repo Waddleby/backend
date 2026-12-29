@@ -239,6 +239,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		return "", err
 	}
 	now := s.schedule.now()
+	if d.Decision == "urgent" && d.Urgency != "immediate_safety" && d.Urgency != "irreversible_loss" && item.measured() {
+		d.Urgency = "immediate_safety"
+	}
 	var device homeDevice
 	if d.Urgency == "immediate_safety" || d.Urgency == "irreversible_loss" {
 		if device, err = item.device(ctx, tx, d.Urgency, now); err != nil {

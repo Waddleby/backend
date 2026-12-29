@@ -42,6 +42,8 @@ func TestMailSender(t *testing.T) {
 		"result in a comment":     {airline, []string{`mx.google.com; spf=pass (of a; dkim=pass header.i=@alpenflug.example; dmarc=pass header.from=alpenflug.example) smtp.mailfrom=evil.example`}, false},
 		"proof for another name":  {"Alpenflug <service@alpenf1ug.example>", []string{genuine}, false},
 		"hides its own domain":    {`"service@mail.alpenflug.example · x"@evil.example`, []string{"mx.google.com; " + evil + "dmarc=pass header.from=evil.example"}, false},
+		"forwarded, still proven": {airline, []string{"mx.google.com; dkim=pass header.i=@alpenflug.example; arc=pass (i=2 dkim=pass dmarc=pass); spf=softfail smtp.mailfrom=a@post.example; dmarc=pass header.from=mail.alpenflug.example"}, true},
+		"verdict too early":       {airline, []string{"mx.google.com; dkim=pass header.i=@alpenflug.example; dmarc=pass header.from=mail.alpenflug.example; spf=pass smtp.mailfrom=a@evil.example"}, false},
 		"two senders":             {airline + ", a@evil.example", []string{genuine}, false},
 	} {
 		m := mailHead{headers: []mailHeader{{"From", tc.from}, {"Return-Path", envelope}}}

@@ -112,6 +112,7 @@ func TestDangerDatabase(t *testing.T) {
 	f := newNight(t)
 	f.states["cover.cellar"] = connector.Resource{ID: "cover.cellar", State: "closed", Version: "1"}
 	f.states["lock.cellar"] = connector.Resource{ID: "lock.cellar", State: "locked", Version: "1"}
+	f.states["binary_sensor.back_door"] = connector.Resource{ID: "binary_sensor.back_door", State: "off", Version: "1", DeviceClass: "door"}
 	f.states["sensor.message"] = connector.Resource{ID: "sensor.message", State: "none", Version: "1"}
 	f.states["sensor.unread"] = connector.Resource{ID: "sensor.unread", State: "3", Version: "1"}
 	f.states["sensor.hall_co"] = connector.Resource{ID: "sensor.hall_co", State: "2 ppm", Version: "1", DeviceClass: "carbon_monoxide"}
@@ -155,6 +156,10 @@ func TestDangerDatabase(t *testing.T) {
 	if !slices.Equal(rings, []int{10, 30, 60, 120, 180}) {
 		t.Fatal("the lock rang at minutes", rings)
 	}
+	// An unknown mark on an urgent answer about a device still counts.
+	f.change("binary_sensor.back_door", "door", "on", 0)
+	f.judge("urgent", "claimed", nil)
+	f.rang("back door", true)
 	// Another danger on the same night has its own count.
 	f.change("sensor.hall_co", "carbon_monoxide", "300 ppm", 0)
 	f.judge("notify", safety, nil)

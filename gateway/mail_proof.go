@@ -100,7 +100,12 @@ func (m mailHead) sender() string {
 			}
 			return ""
 		}
-		switch method, result, _ := strings.Cut(r[0], "="); method {
+		method, result, _ := strings.Cut(r[0], "=")
+		// Gmail writes its verdict last. An earlier one is a sender's text.
+		if policies > 0 && (method == "dkim" || method == "arc" || method == "spf") {
+			return ""
+		}
+		switch method {
 		case "dmarc":
 			policies++
 			passed = result == "pass" && sameOrganization(address, value("header.from"))
