@@ -11,11 +11,13 @@ import (
 // The live web search cites inside the text and adds a tracking parameter. A
 // report that uses such an address must still reach the owner, checked.
 func TestTeamReportSources(t *testing.T) {
-	const found = "It opens on Sunday. ([zoo.test](https://zoo.test/hours?utm_source=openai#sunday))\n\nhttps://zoo.test/tickets?utm_source=openai"
+	const found = "It opens on Sunday. ([zoo.test](https://zoo.test/hours?utm_source=openai#sunday)) ([wiki](https://wiki.test/Zoo_(Bern)?utm_source=openai)).\n\nhttps://zoo.test/tickets?utm_source=openai"
 	for _, c := range []struct{ name, source, want string }{
 		{"cited in the text", "https://zoo.test/hours?utm_source=openai#sunday", "Go on Sunday.\nhttps://zoo.test/hours#sunday"},
 		{"listed at the end", "https://zoo.test/tickets", "Go on Sunday.\nhttps://zoo.test/tickets"},
+		{"in a list, with brackets", "- https://wiki.test/Zoo_(Bern)\n- https://zoo.test/tickets?utm_source=openai", "Go on Sunday.\nhttps://wiki.test/Zoo_(Bern)\nhttps://zoo.test/tickets"},
 		{"found by nobody", "https://other.test/hours", "It opens on Sunday."},
+		{"disguised as known", "https://zoo.test/tickets?utm_source=openai@other.test", "It opens on Sunday."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			checked := false

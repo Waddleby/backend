@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -143,7 +144,7 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 		for _, host := range a.Sites {
 			turn.AddSite(&result.Sites, host)
 		}
-		text, c := splitComparison(untracked.Replace(a.Final))
+		text, c := splitComparison(agenttools.Untracked(a.Final))
 		if failed[i] || len(text) > 6000 {
 			missing++
 			continue
@@ -165,7 +166,7 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 	if len(reports) > 1 && len(prompt) <= 16<<10 {
 		summary, err := researchCall(ctx, run, turn.Request{History: []line{{Author: "owner", Body: prompt}}})
 		addUsage(&result.Metrics, summary.Metrics)
-		if text := untracked.Replace(summary.Final); err == nil && supportedSummary(text, result.Final) {
+		if text := sourcedReport(summary.Final, result.Final); err == nil && text != "" {
 			result.Final = text
 		}
 	}
@@ -175,36 +176,47 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 	return result, ctx.Err()
 }
 
-// The provider adds a tracking parameter to the addresses it cites. It adds
-// nothing for the reader, and the same page would count as two sources.
-var untracked = strings.NewReplacer("?utm_source=openai&", "?", "?utm_source=openai", "", "&utm_source=openai", "")
-
 // linkTarget finds the address of a Markdown link. The provider cites inside
 // the text this way, also for pages that a researcher does not list again.
-var linkTarget = regexp.MustCompile(`\]\((https://[^\s)]+)\)`)
+var linkTarget = regexp.MustCompile(`\]\((https://[^\s<>"\x60\[\]]+)`)
 
-// supportedSummary accepts a report only if a researcher gave each address on
-// its source lines, either on a line of its own or as the target of a link.
-func supportedSummary(summary, reports string) bool {
-	if len(summary) > 16000 {
-		return false
+// sourcedReport returns a report whose source lines are plain addresses. It is
+// empty unless a researcher gave every one of them, either on a line of its own
+// or as the target of a link.
+func sourcedReport(report, notes string) string {
+	if len(report) > 16000 {
+		return ""
 	}
 	known := map[string]bool{}
-	for l := range strings.Lines(reports) {
-		known[strings.TrimSpace(l)] = true
+	for l := range strings.Lines(notes) {
+		known[agenttools.Untracked(listed(l))] = true
 	}
-	for _, m := range linkTarget.FindAllStringSubmatch(reports, -1) {
-		known[m[1]] = true
+	for _, m := range linkTarget.FindAllStringSubmatch(notes, -1) {
+		known[agenttools.Untracked(agenttools.Address(m[1]))] = true
 	}
 	found := false
-	for l := range strings.Lines(summary) {
-		l = strings.TrimSpace(l)
-		if strings.Contains(l, "://") {
-			if !strings.HasPrefix(l, "https://") || !known[l] {
-				return false
-			}
-			found = true
+	lines := strings.Split(report, "\n")
+	for i, l := range lines {
+		if !strings.Contains(l, "://") {
+			continue
 		}
+		l = agenttools.Untracked(listed(l))
+		if !strings.HasPrefix(l, "https://") || !known[l] {
+			return ""
+		}
+		lines[i], found = l, true
 	}
-	return found
+	if !found {
+		return ""
+	}
+	return strings.Join(lines, "\n")
+}
+
+// listed is a line without the mark of a list.
+func listed(line string) string {
+	line = strings.TrimSpace(line)
+	for _, mark := range []string{"- ", "* ", "• "} {
+		line = strings.TrimSpace(strings.TrimPrefix(line, mark))
+	}
+	return line
 }

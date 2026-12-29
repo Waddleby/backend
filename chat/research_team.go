@@ -130,7 +130,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 			return "", err
 		}
 		a, err := call(turn.Request{Team: part, History: []line{{Author: "owner", Body: string(data)}}})
-		return strings.TrimSpace(untracked.Replace(a.Final)), err
+		return strings.TrimSpace(agenttools.Untracked(a.Final)), err
 	}
 
 	st := j.saved
@@ -186,7 +186,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 				if ctx.Err() != nil {
 					return
 				}
-				text := strings.TrimSpace(untracked.Replace(a.Final))
+				text := strings.TrimSpace(agenttools.Untracked(a.Final))
 				lock.Lock()
 				defer lock.Unlock()
 				q := &st.Questions[i]
@@ -249,7 +249,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 		return total, ctx.Err()
 	}
 	note := ""
-	if err == nil && supportedSummary(draft, sources) {
+	if draft = sourcedReport(draft, sources); err == nil && draft != "" {
 		total.Final = draft
 		// A separate reader opens the cited pages. Whoever wrote the report
 		// would be too easily convinced by it.
@@ -265,7 +265,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 			if ctx.Err() != nil {
 				return total, ctx.Err()
 			}
-			if err == nil && supportedSummary(fixed, sources) && fixed != draft {
+			if fixed = sourcedReport(fixed, sources); err == nil && fixed != "" && fixed != draft {
 				total.Final = fixed
 			} else {
 				note = "A second check could not confirm these points:\n"
