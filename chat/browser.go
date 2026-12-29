@@ -565,7 +565,7 @@ func (s *Store) FinishForm(ctx context.Context, run string, sent remote.Sent) er
 				return false, err
 			}
 			// Another site opens without anything from before.
-			if _, err = tx.Exec(ctx, "UPDATE browser_runs SET private=CASE WHEN $2 THEN false ELSE private OR $3 END WHERE id=$1", run, form.Opens, form.SignIn || len(form.Fields) > 0); err != nil {
+			if _, err = tx.Exec(ctx, "UPDATE browser_runs SET private=CASE WHEN $2 THEN false ELSE private OR $3 END,tint=CASE WHEN $2 THEN '' ELSE tint END WHERE id=$1", run, form.Opens, form.SignIn || len(form.Fields) > 0); err != nil {
 				return false, err
 			}
 		}

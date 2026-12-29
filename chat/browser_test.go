@@ -682,11 +682,12 @@ func TestBrowserDatabase(t *testing.T) {
 	if c := card(); !c.Private || c.Shot != 0 || c.Tint != "" {
 		t.Fatal("the account is on the card", c)
 	}
+	sql("UPDATE browser_runs SET tint='#123456' WHERE id=$1", id)
 	b.private, b.form.Opens, b.form.Button = false, true, "Open "+strings.Repeat("\x01", 9000)
 	prepare()
 	claim(b.form.ID, nil)
 	finish(remote.Sent{State: "sent", URL: "https://other.example/", Step: &remote.Step{N: 1, Kind: "open", State: "done", Label: "other.example"}})
-	if c := card(); c.Private || c.Shot != 0 {
+	if c := card(); c.Private || c.Shot != 0 || c.Tint != "" {
 		t.Fatal("an old picture of the account came back", c)
 	}
 	read(false)
