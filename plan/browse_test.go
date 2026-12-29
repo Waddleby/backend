@@ -3,6 +3,7 @@ package plan
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -12,6 +13,22 @@ import (
 
 func call(id, name, arguments string) response {
 	return response{Model: model, ID: "r" + id, Usage: usage{Total: 10, Input: 8, Output: 2}, Output: []json.RawMessage{raw(obj{"type": "function_call", "name": name, "call_id": id, "arguments": arguments})}}
+}
+
+// A job that runs out of steps gets the chance to report what it has.
+func TestBrowseClosing(t *testing.T) {
+	request := turn.Request{Browse: true, Long: true, Role: turn.Jay, History: []turn.Line{{Author: "owner", Body: "Task: Compare"}}, Act: func(turn.BrowserAction) (turn.BrowserView, error) { return turn.BrowserView{}, nil }}
+	rounds := 0
+	a, err := browse(t.Context(), request, nil, inference.Options{}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+		rounds++
+		if strings.Contains(string(raw(p["input"])), "Call report now") {
+			return call("last", "report", `{"text":"Two of three shops.","failed":true}`), nil
+		}
+		return call(strconv.Itoa(rounds), "read_page", `{}`), nil
+	}, false, "key")
+	if err != nil || rounds != browseRounds-browseClosing || !strings.Contains(a.Final, "Two of three shops.") {
+		t.Fatal(rounds, a.Final, err)
+	}
 }
 
 func TestBrowseAlone(t *testing.T) {

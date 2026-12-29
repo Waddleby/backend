@@ -21,7 +21,11 @@ import (
 )
 
 // A run ends after this many model rounds. A task that needs more is stuck.
-const browseRounds = 60
+const (
+	browseRounds = 60
+	// So many rounds before the end it has to report what it has.
+	browseClosing = 4
+)
 
 func text(description string, limit int) obj {
 	return obj{"type": "string", "minLength": 1, "maxLength": limit, "description": description}
@@ -46,6 +50,8 @@ var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description"
 	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200), "doing": doing}),
 	browserTool("scroll", "Scroll by most of a screen.", []string{"direction"}, obj{"direction": obj{"type": "string", "enum": []string{"up", "down"}}}),
 	browserTool("go_back", "Return to the previous page. In a tab that a link opened, close it and return to the page with the link.", []string{}, obj{}),
+	browserTool("save_findings", "Keep what you found on the current page. It survives an interruption, and the owner gets it if the task can't be finished. The address of the page is added.", []string{"findings"}, obj{
+		"findings": obj{"type": "array", "minItems": 1, "maxItems": 10, "items": text("One thing with its price, times and conditions, exactly as the page shows them", 600)}}),
 	browserTool("ask_fact", "Ask for one detail that the owner has already told their assistant.", []string{"question"}, obj{"question": text("One short question", 200)}),
 	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task, with what the owner needs to decide", 2000),
 		"choices": obj{"type": "array", "minItems": 2, "maxItems": 6, "items": text("Short answer", 80)}}),
@@ -75,12 +81,12 @@ func readingTools() []obj {
 	return []obj{space}
 }
 
-var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form", "request_site": "visit"}
+var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form", "request_site": "visit", "save_findings": turn.Save}
 
 type browserCall struct {
 	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button, Doing string
 	Submit, Failed                                                          bool
-	Choices, Fields                                                         []string
+	Choices, Fields, Findings                                               []string
 }
 
 // end returns the result if this call finishes the turn.
@@ -150,6 +156,9 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 				waiting = false
 			}
 		}
+		if round == browseRounds-browseClosing {
+			input = append(input, message(fmt.Sprintf("Only %d steps are left. Call report now with everything you found. Set failed if something is missing, and say what.", browseClosing)))
+		}
 		p["input"] = input
 		res, e := send(ctx, p, nil)
 		if m.FirstEventMS == 0 && !res.firstOutput.IsZero() {
@@ -202,15 +211,17 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 				continue
 			}
 			// It looks like a booking number to the owner, so nobody may read it as one.
-			if it.Name != "type" && pages.in(append([]string{c.Text, c.Question, c.Reason}, c.Choices...)...) {
+			if it.Name != "type" && pages.in(slices.Concat([]string{c.Text, c.Question, c.Reason}, c.Choices, c.Findings)...) {
 				if !told {
 					told = true
 					input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": "A word such as e12 or f3e10 in your text is a reference of this browser and means nothing to the owner. Write the text again without it. If you meant a number of the page, copy it exactly as the page shows it."})
 					continue
 				}
 				c.Text, c.Question, c.Reason = pages.without(c.Text), pages.without(c.Question), pages.without(c.Reason)
-				for i, v := range c.Choices {
-					c.Choices[i] = pages.without(v)
+				for _, list := range [][]string{c.Choices, c.Findings} {
+					for i, v := range list {
+						list[i] = pages.without(v)
+					}
 				}
 			}
 			if result, done := c.end(it.Name); done && r.Alone && it.Name != "report" {
@@ -230,7 +241,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 			if !known {
 				return ans, errors.New("unavailable browser tool")
 			}
-			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find, Doing: c.Doing})
+			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find, Findings: c.Findings, Doing: c.Doing})
 			if e != nil {
 				return ans, e
 			}
@@ -299,6 +310,9 @@ func clipText(s string, n int) string {
 func browserOutput(v turn.BrowserView) any {
 	if v.Problem != "" {
 		return v.Problem
+	}
+	if v.URL == "" && v.Page == "" && v.Note != "" {
+		return v.Note
 	}
 	about := fmt.Sprintf("Page: %s\nAddress: %s\n", v.Title, v.URL)
 	if v.Note != "" {
