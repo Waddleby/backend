@@ -804,6 +804,24 @@ func TestBrowserDatabase(t *testing.T) {
 	if m := last(); m.Body != "Found so far:\n\n- Table on Sunday ([lago.example](https://lago.example/))\n\n"+turn.BrowserLimit {
 		t.Fatal("after a sign-in", m.Body)
 	}
+	// The owner's hands on the page may have changed what it showed.
+	propose("Sunday, then.", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Sunday, then."})
+	b.open = true
+	save("Sunday, 19:00")
+	b.driver = "you"
+	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
+		act(q, turn.BrowserAction{Action: "read"})
+		return turn.Answer{}, turn.ErrBusy
+	})
+	b.driver = "pip"
+	if err := s.returnedWindows(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	save("Sunday, 20:00")
+	limit()
+	if m := last(); m.Body != "Found so far:\n\n- Sunday, 20:00 ([lago.example](https://lago.example/))\n\nBefore you used the page:\n\n- Sunday, 19:00 ([lago.example](https://lago.example/))\n\n"+turn.BrowserLimit {
+		t.Fatal("after the owner used the page", m.Body)
+	}
 	// Another wish makes them outdated for the owner, and the last result covers them for Pip.
 	propose("Only outside.", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Only outside."})
 	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
@@ -817,6 +835,24 @@ func TestBrowserDatabase(t *testing.T) {
 	if m := last(); strings.Contains(m.Body, "Pier") {
 		t.Fatal("told the owner what no longer fits", m.Body)
 	}
+	job("Sending with findings", func() {
+		decide(`{"action":"decline","form":"`+b.form.ID+`"}`, nil)
+		save("20:00 is free")
+		prepare()
+		claim(b.form.ID, nil)
+		halt()
+	}, "It is unclear whether the form was sent. Check the page for a confirmation.\n\nThe job was stopped here.")
+	// Before approvals were recorded, only the step told about a form.
+	job("Sent before the update", func() {
+		claim(b.form.ID, nil)
+		if err := s.recordStep(ctx, id, nil, "https://lago.example/done", &remote.Step{N: 9, Kind: "send", State: "done", Label: "Reserve now"}, nil, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) { return true, resumeBrowser(ctx, tx, id, "sending", formSent) }); err != nil {
+			t.Fatal(err)
+		}
+		halt()
+	}, "The form was sent. Check the page for a confirmation.\n\nThe job was stopped here.")
 	id = harbour
 
 	// After 90 days the session is gone. The result stays in the conversation.

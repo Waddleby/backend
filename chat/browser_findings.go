@@ -65,20 +65,23 @@ func browserFindings(ctx context.Context, tx pgx.Tx, id string) ([]browserFindin
 
 // savedForOwner lists what a job saved, for a message without a result. A new
 // wish, a sent form or a sign-in makes everything before it outdated. After an
-// answer or a no it may still help, so it stands apart from what came later.
+// answer, a no or the owner's own hands on the page it may still help, so it
+// stands apart from what came later.
 func savedForOwner(ctx context.Context, tx pgx.Tx, id string) (string, error) {
-	rows, err := tx.Query(ctx, `WITH said AS (SELECT at,CASE WHEN message_id IS NOT NULL THEN 'result' WHEN author='you' THEN coalesce(decision->>'kind','wish') END AS kind FROM browser_messages WHERE run_id=$1)
- SELECT body,link,at<=coalesce((SELECT max(at) FROM said WHERE kind IN ('answer','decline','site')),'-infinity') FROM browser_findings
- WHERE run_id=$1 AND at>coalesce((SELECT max(at) FROM said WHERE kind IN ('result','wish','approve','signIn')),'-infinity') ORDER BY n LIMIT $2`, id, browserSaved)
+	rows, err := tx.Query(ctx, `WITH said AS (SELECT at,CASE WHEN message_id IS NOT NULL THEN 'result' WHEN author='you' THEN coalesce(decision->>'kind','wish') END AS kind FROM browser_messages WHERE run_id=$1),
+ apart AS (SELECT coalesce((SELECT max(at) FROM said WHERE kind IN ('answer','decline','site')),'-infinity') AS answer,
+  CASE WHEN EXISTS(SELECT FROM browser_runs WHERE id=$1 AND waits_for='window') THEN 'infinity' ELSE coalesce((SELECT max(at) FROM browser_notes WHERE run_id=$1 AND body=$3),'-infinity') END AS hands)
+ SELECT body,link,at<=greatest(answer,hands),hands>answer FROM browser_findings,apart
+ WHERE run_id=$1 AND at>coalesce((SELECT max(at) FROM said WHERE kind IN ('result','wish','approve','signIn')),'-infinity') ORDER BY n LIMIT $2`, id, browserSaved, windowBack)
 	if err != nil {
 		return "", err
 	}
 	type entry struct {
 		browserFinding
-		Earlier bool
+		Earlier, Hands bool
 	}
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (e entry, err error) {
-		return e, row.Scan(&e.Body, &e.Link, &e.Earlier)
+		return e, row.Scan(&e.Body, &e.Link, &e.Earlier, &e.Hands)
 	})
 	if err != nil {
 		return "", err
@@ -96,7 +99,11 @@ func savedForOwner(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 		text = "Found so far:\n\n" + findingLines(now, 5000)
 	}
 	if len(earlier) > 0 {
-		text += "\nBefore your last answer:\n\n" + findingLines(earlier, 7000-len(text))
+		before := "Before your last answer"
+		if found[0].Hands {
+			before = "Before you used the page"
+		}
+		text += "\n" + before + ":\n\n" + findingLines(earlier, 7000-len(text))
 	}
 	return strings.TrimSpace(text), nil
 }

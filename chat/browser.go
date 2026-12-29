@@ -305,20 +305,24 @@ func stopBrowser(ctx context.Context, tx pgx.Tx, id string) error {
 // foundBrowser is what still counts when a job breaks off: the last thing it told
 // the owner, unless they answered it, or else what it saved. A form that they
 // approved since the last result comes first, also if nobody saw it being sent.
-// What was found before it may no longer be true.
+// What was found before it may no longer be true. Only its step tells about a form
+// from before approvals were recorded.
 func foundBrowser(ctx context.Context, tx pgx.Tx, id string) (string, error) {
-	var sent, found, step string
-	if err := tx.QueryRow(ctx, `WITH sent AS (SELECT CASE WHEN decision->'unsure'='true' THEN 'unsure' ELSE 'sent' END AS state,at FROM browser_messages WHERE run_id=$1 AND decision->>'kind'='approve'
-  AND at>coalesce((SELECT max(at) FROM browser_messages WHERE run_id=$1 AND message_id IS NOT NULL),'-infinity') ORDER BY n DESC LIMIT 1),
+	var sent, found, step, waits string
+	if err := tx.QueryRow(ctx, `WITH reported AS (SELECT coalesce(max(at),'-infinity') AS at FROM browser_messages WHERE run_id=$1 AND message_id IS NOT NULL),
+ confirmed AS (SELECT decision->>'kind' AS kind,CASE WHEN decision->'unsure'='true' THEN 'unsure' ELSE 'sent' END AS state,at,n FROM browser_messages
+  WHERE run_id=$1 AND decision->>'kind' IN ('approve','signIn') AND at>(SELECT at FROM reported)),
+ sent AS ((SELECT state,at FROM confirmed WHERE kind='approve' ORDER BY n DESC LIMIT 1)
+  UNION ALL (SELECT CASE state WHEN 'failed' THEN 'unsure' ELSE 'sent' END,at FROM browser_steps WHERE run_id=$1 AND kind='send' AND at>(SELECT at FROM reported) AND NOT EXISTS(SELECT FROM confirmed) ORDER BY n DESC LIMIT 1)),
  said AS (SELECT * FROM browser_messages WHERE run_id=$1 ORDER BY n DESC LIMIT 1)
- SELECT CASE waits_for WHEN 'sending' THEN 'unsure' ELSE coalesce((SELECT state FROM sent),'') END,step,
+ SELECT CASE waits_for WHEN 'sending' THEN 'unsure' ELSE coalesce((SELECT state FROM sent),'') END,step,waits_for,
   coalesce((SELECT body FROM said WHERE author='pip' AND message_id IS NULL AND r.waits_for NOT IN ('answer','sending') AND decision IS NULL AND at>coalesce((SELECT at FROM sent),'-infinity')),'')
- FROM browser_runs r WHERE id=$1`, id).Scan(&sent, &step, &found); err != nil {
+ FROM browser_runs r WHERE id=$1`, id).Scan(&sent, &step, &waits, &found); err != nil {
 		return "", err
 	}
 	// What was left to do in the window is no finding.
 	found = strings.TrimSpace(strings.TrimSuffix(found, step))
-	if found == "" {
+	if found == "" && waits != "sending" {
 		var err error
 		if found, err = savedForOwner(ctx, tx, id); err != nil {
 			return "", err
