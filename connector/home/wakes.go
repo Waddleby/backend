@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -202,9 +203,11 @@ func (b *batch) flush(now time.Time) connector.Event {
 	return b.pack(sensors, now)
 }
 
+const grouped = "Grouped Home Assistant updates. Only the latest transition per entity is shown."
+
 func (b *batch) pack(keys []string, now time.Time) connector.Event {
 	var body strings.Builder
-	body.WriteString("Grouped Home Assistant updates. Only the latest transition per entity is shown.")
+	body.WriteString(grouped)
 	sum := sha256.New()
 	var observations []connector.Observation
 	for _, key := range keys {
@@ -247,6 +250,34 @@ func (p *progress) since() time.Time {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.at
+}
+
+// withdraw drops what was waiting for the worker about something that is no
+// longer shared. No session delivers anything at that time.
+func (p *progress) withdraw(shared *scope) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	maps.DeleteFunc(p.batch.pending, func(id string, _ latest) bool { return !shared.visible[id] })
+	for _, list := range []*[]connector.Event{&p.urgent, &p.regular} {
+		var kept []connector.Event
+		for _, e := range *list {
+			items := slices.DeleteFunc(slices.Clone(e.Items), func(o connector.Observation) bool { return !shared.visible[o.Resource] })
+			if len(items) == 0 {
+				continue
+			}
+			if len(items) < len(e.Items) {
+				e.Items, e.Text = items, grouped
+				ids := make([]string, len(items))
+				for i, o := range items {
+					e.Text += "\n" + o.Text
+					ids[i] = o.ID
+				}
+				e.ID = hash(ids...)
+			}
+			kept = append(kept, e)
+		}
+		*list = kept
+	}
 }
 
 // Caller holds mu.
@@ -343,7 +374,7 @@ func (c *Client) collect(ctx context.Context, in <-chan observation) error {
 				c.cfg.Save(at)
 			}
 		case o := <-in:
-			if !o.accepted() || c.echo.own(o.contextID) {
+			if !c.sees(o.entity) || !o.accepted() || c.cfg.All && !o.notable() || c.echo.own(o.contextID) {
 				continue
 			}
 			p.mu.Lock()

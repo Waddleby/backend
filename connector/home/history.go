@@ -1,6 +1,7 @@
 package home
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"math"
@@ -23,8 +24,9 @@ func (s *session) history(ctx context.Context, devices []string, from, to time.T
 
 // Missed rebuilds what happened between the last delivered change and the
 // current snapshot. complete is false if Home Assistant has no record for a
-// device or the gap is too old, so watches must not assume continuity.
-func (s *session) missed(ctx context.Context, since time.Time, now states) (out []observation, complete bool, err error) {
+// device or the gap is too old, so watches must not assume continuity. Only the
+// watched devices count for that, if they are known.
+func (s *session) missed(ctx context.Context, since time.Time, now states, watched map[string][]string) (out []observation, complete bool, err error) {
 	if since.IsZero() {
 		return nil, true, nil // first connection, the snapshot is the baseline
 	}
@@ -52,13 +54,15 @@ func (s *session) missed(ctx context.Context, since time.Time, now states) (out 
 	for _, id := range devices {
 		list := rows[id]
 		if len(list) == 0 {
-			complete = false
+			_, follows := watched[id]
+			complete = complete && watched != nil && !follows
 			continue
 		}
 		// History omits attributes. Keep the unit and class of the live state,
 		// but not a brightness or position that may have changed since.
 		live := now[id]
 		last := state{name: live.name, unit: live.unit, class: live.class, value: list[0].State}
+		recorded := cmp.Or(list[len(list)-1].Changed, list[len(list)-1].Updated)
 		for _, row := range list[1:] {
 			next := last
 			next.merge(change{State: row.State, Changed: row.Changed, Updated: row.Updated}, nil)
@@ -68,6 +72,11 @@ func (s *session) missed(ctx context.Context, since time.Time, now states) (out 
 				}
 			}
 			last = next
+		}
+		// The same value from a later change means that something in between is
+		// missing, such as a door that opened and closed just now.
+		if last.value == live.value && live.changed > recorded && live.at().After(since) {
+			complete = false
 		}
 		// The recorder writes a few seconds late. The snapshot has the end.
 		if last.value != live.value && live.at().After(since) {
@@ -110,7 +119,11 @@ type History struct {
 // History reads what Home Assistant recorded for one shared device.
 func (c *Client) History(ctx context.Context, device string, from, to time.Time) (History, error) {
 	out := History{Device: device, From: from, To: to}
-	if !c.visible[device] {
+	shared, err := c.ready()
+	if err != nil {
+		return out, err
+	}
+	if !shared.visible[device] {
 		return out, ErrDevice
 	}
 	if from.IsZero() || !from.Before(to) || to.After(time.Now().Add(time.Minute)) || to.Sub(from) > 31*24*time.Hour {
@@ -128,6 +141,9 @@ func (c *Client) History(ctx context.Context, device string, from, to time.Time)
 	rows, err := s.history(ctx, []string{device}, from, to)
 	if err != nil {
 		return out, err
+	}
+	if c.shared.Load() != shared {
+		return out, ErrUnavailable
 	}
 	live := m[device]
 	out.Name, out.Unit = live.name, live.unit

@@ -90,9 +90,12 @@ type SnapshotPage struct {
 	Hits    []ContextHit   `json:"hits,omitempty"`
 	// Overview counts the entire snapshot, not just the returned page.
 	Overview map[string]map[string]int `json:"overview,omitempty"`
-	Entities []SnapshotItem            `json:"entities"`
-	Total    int                       `json:"total"`
-	Next     int                       `json:"next,omitempty"`
+	// Technical counts diagnostic, configuration and hidden entities that the
+	// overview and an empty search leave out.
+	Technical int            `json:"technicalNotListed,omitempty"`
+	Entities  []SnapshotItem `json:"entities"`
+	Total     int            `json:"total"`
+	Next      int            `json:"next,omitempty"`
 }
 type Lookup func(SnapshotQuery) (SnapshotPage, error)
 

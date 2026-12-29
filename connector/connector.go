@@ -63,6 +63,9 @@ type Resource struct {
 	Version  string       `json:"version,omitempty"`
 	Actions  []string     `json:"actions,omitempty"`
 	Writable bool         `json:"writable,omitempty"`
+	// Technical marks a detail, such as signal strength, that is only listed
+	// when a search asks for it. These come last in an inventory.
+	Technical bool `json:"technical,omitempty"`
 }
 
 func (r Resource) Valid() bool {
@@ -145,6 +148,10 @@ func (a Account) SearchNamed(q turn.SnapshotQuery, names map[string][]string) (t
 	var key []byte
 	for i := range a.Resources {
 		r := &a.Resources[i]
+		if r.Technical && len(alternatives) == 0 {
+			page.Technical++
+			continue
+		}
 		if page.Overview != nil {
 			countHomeState(page.Overview, *r)
 			if r.DeviceClass != "" && provider == "homeassistant" {
@@ -373,14 +380,22 @@ type Call struct {
 	Resume    bool      `json:"resume,omitempty"`
 	Read      *Read     `json:"read,omitempty"`
 	Heartbeat bool      `json:"heartbeat,omitempty"`
-	Gap       string    `json:"gap,omitempty"`
-	Account   Account   `json:"account"`
-	Event     *Event    `json:"event,omitempty"`
+	// Partial means that Resources only holds what watches need. The stored
+	// inventory stays.
+	Partial bool `json:"partial,omitempty"`
+	// Withdrawn names resources whose waiting events must not be used any
+	// more, because the owner no longer shares them.
+	Withdrawn []string `json:"withdrawn,omitempty"`
+	Gap       string   `json:"gap,omitempty"`
+	Account   Account  `json:"account"`
+	Event     *Event   `json:"event,omitempty"`
 }
 type Result struct {
-	Watched    map[string][]string `json:"watched,omitzero"`
-	Checkpoint *Checkpoint         `json:"checkpoint,omitempty"`
-	OK         bool                `json:"ok"`
+	Watched map[string][]string `json:"watched,omitzero"`
+	// Waiting names the resources with events that no check has used yet.
+	Waiting    []string    `json:"waiting,omitempty"`
+	Checkpoint *Checkpoint `json:"checkpoint,omitempty"`
+	OK         bool        `json:"ok"`
 }
 
 var ErrRetired = errors.New("retired connector account")

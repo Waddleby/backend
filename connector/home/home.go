@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -47,6 +48,12 @@ type Config struct {
 	// Visible devices can be read. Controls is the subset that may be changed
 	// after approval. Both are exact entity IDs, never patterns.
 	Visible, Controls []string
+	// All shares the whole home instead, now and later, except for Except.
+	All    bool
+	Except []Exception
+	// Learn stores the exceptions with what they cover now. If it fails,
+	// nothing is shared. Optional.
+	Learn func([]Exception) error
 	// Access holds the optional features the owner turned on. Anything that is
 	// missing is off.
 	Access map[string]string
@@ -61,8 +68,12 @@ type Client struct {
 	http             *http.Client
 	origin, endpoint string
 	echo             echoes
-	visible, control map[string]bool
 	progress         progress
+	// shared is what Pip may see right now. While a whole home is shared it is
+	// nil until the current session knows which devices to leave out.
+	shared atomic.Pointer[scope]
+	// except is Except with what was learned since. Only Run uses it.
+	except []Exception
 
 	// refused remembers that Home Assistant rejected the token. Each further
 	// try counts as a failed login there and can get this address banned. The
@@ -100,18 +111,26 @@ func New(cfg Config) (*Client, error) {
 	if origin == "" || !secure && !cfg.AllowHTTP || cfg.Token == "" || len(cfg.Visible) > DeviceLimit || !agenttools.ValidHomeAccess(cfg.Access) {
 		return nil, ErrConfig
 	}
-	c := &Client{origin: origin, cfg: cfg, visible: map[string]bool{}, control: map[string]bool{}, echo: echoes{until: map[string]time.Time{}}}
-	for _, id := range cfg.Visible {
-		if !ValidDevice(id) || c.visible[id] {
+	c := &Client{origin: origin, cfg: cfg, except: cfg.Except, echo: echoes{until: map[string]time.Time{}}}
+	if cfg.All {
+		if len(cfg.Visible)+len(cfg.Controls) > 0 || slices.ContainsFunc(cfg.Except, func(e Exception) bool { return !e.Valid() }) {
 			return nil, ErrConfig
 		}
-		c.visible[id] = true
-	}
-	for _, id := range cfg.Controls {
-		if !c.visible[id] || c.control[id] {
-			return nil, ErrConfig
+	} else {
+		picked := &scope{visible: map[string]bool{}, control: map[string]bool{}}
+		for _, id := range cfg.Visible {
+			if !ValidDevice(id) || picked.visible[id] {
+				return nil, ErrConfig
+			}
+			picked.visible[id] = true
 		}
-		c.control[id] = true
+		for _, id := range cfg.Controls {
+			if !picked.visible[id] || picked.control[id] {
+				return nil, ErrConfig
+			}
+			picked.control[id] = true
+		}
+		c.shared.Store(picked)
 	}
 	c.endpoint = "ws" + strings.TrimPrefix(c.origin, "http") + "/api/websocket"
 	c.http = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -130,14 +149,14 @@ func (c *Client) show(m states, labels map[string]label, services catalog) {
 	c.mu.Unlock()
 }
 
-// Run follows the picked devices until ctx ends. It returns early only if the
+// Run follows the shared devices until ctx ends. It returns early only if the
 // token is refused, since repeating that can lock the owner out.
 func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 	if exchange == nil {
 		return ErrConfig
 	}
 	// Home Assistant reads a missing or empty device list as every device.
-	if len(c.visible) == 0 {
+	if !c.cfg.All && len(c.scope().visible) == 0 {
 		<-ctx.Done()
 		return nil
 	}
@@ -146,8 +165,19 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 		start := time.Now()
 		err := c.session(ctx, exchange)
 		c.show(nil, nil, nil)
+		if c.cfg.All {
+			c.shared.Store(nil)
+		}
 		if ctx.Err() != nil {
 			break
+		}
+		if errors.Is(err, errMoved) {
+			// Share nothing until the registry settles and is read again.
+			select {
+			case <-ctx.Done():
+			case <-time.After(settle):
+			}
+			continue
 		}
 		if errors.Is(err, ErrSignIn) || errors.Is(err, connector.ErrRetired) {
 			return err
@@ -166,7 +196,14 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 }
 
 // Tests wait less.
-var retryAfter, snapshotEvery = time.Second, 5 * time.Second
+var (
+	retryAfter, snapshotEvery = time.Second, 5 * time.Second
+	// settle follows a change that can hide something. A device that is only
+	// new can wait for others that arrive with it.
+	settle, newDevices = time.Second, 30 * time.Second
+	// Some integrations, such as weather warnings, add entities all the time.
+	betweenLooks = 5 * time.Minute
+)
 
 // Queued events expire on the server after a day. Older history is noise.
 const historyWindow = 24 * time.Hour
@@ -179,31 +216,40 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 		return err
 	}
 	defer s.close()
-	devices := slices.Sorted(keys(c.visible))
-	labels, err := s.registry(setup)
+	shared, m, err := c.open(setup, s)
 	if err != nil {
 		return err
 	}
 	services := catalog{}
-	if len(c.control) > 0 {
+	if len(shared.control) > 0 {
 		if err := s.call(setup, "get_services", nil, &services); err != nil {
 			return err
 		}
 	}
-	m, err := s.subscribe(setup, devices)
-	if err != nil {
-		return err
+	account := connector.Account{ID: ID, User: s.user}
+	var watches watchBuffer
+	var withdrawn []string
+	past := m
+	if c.cfg.All {
+		// Most of a whole home changes all the time. Only what is watched or can
+		// start a check is worth its history.
+		result, err := exchange(setup, connector.Call{Account: account, Resume: true})
+		if err != nil {
+			return err
+		}
+		watches.watch(result.Watched)
+		withdrawn = shared.hidden(result.Waiting)
+		past = m.notable(watches.predicates)
 	}
 	// Subscribe first, then look back, so nothing falls in between.
 	since := c.progress.since()
-	missed, complete, err := s.missed(setup, since, m)
+	missed, complete, err := s.missed(setup, since, past, watches.predicates)
 	if err != nil {
 		return err
 	}
 	cancel()
-	c.show(m, labels, services)
+	c.show(m, shared.labels, services)
 
-	account := connector.Account{ID: ID, User: s.user}
 	client := connector.Client{Account: account, Exchange: exchange}
 	queue := make(chan observation, 256)
 	group, ctx := errgroup.WithContext(parent)
@@ -211,7 +257,6 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 	group.Go(func() error { return c.publish(ctx, client, queue) })
 
 	mu := &c.mu
-	var watches watchBuffer
 	covered := since
 	var reports map[string]time.Time
 	gap := ""
@@ -224,7 +269,7 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 		}
 	}
 	for i := range missed {
-		missed[i].diagnostic = labels[missed[i].entity].diagnostic
+		missed[i].diagnostic = c.quiet(shared.labels[missed[i].entity])
 		keep(missed[i])
 	}
 	forward := func(list []observation) {
@@ -236,6 +281,7 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 			}
 		}
 	}
+	var inventory pace
 	group.Go(func() error {
 		timer := time.NewTimer(0)
 		defer timer.Stop()
@@ -247,8 +293,19 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 			}
 			timer.Reset(snapshotEvery)
 			mu.Lock()
-			call := connector.Call{Account: account, Captured: time.Now().UTC(), Edges: watches.take(), Gap: gap, Covered: covered, Reports: reports}
-			call.Account.Resources = m.resources(devices, labels)
+			if c.shared.Load() == nil {
+				mu.Unlock()
+				return nil // the session is ending, because something has to be hidden
+			}
+			now := time.Now()
+			call := connector.Call{Account: account, Captured: now.UTC(), Edges: watches.take(), Gap: gap, Covered: covered, Reports: reports}
+			if call.Partial = !inventory.due(now, len(m)); call.Partial {
+				call.Account.Resources = m.resources(watches.devices(shared.visible), shared.labels, c.cfg.All)
+			} else {
+				call.Account.Resources = m.resources(shared.devices, shared.labels, c.cfg.All)
+				call.Withdrawn = withdrawn
+				inventory.changed = false
+			}
 			gap, reports = "", nil
 			mu.Unlock()
 			result, err := exchange(ctx, call)
@@ -257,6 +314,7 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 			}
 			mu.Lock()
 			if err != nil || !result.OK {
+				inventory.changed = true
 				// Send the same changes again. The worker ignores what it has seen.
 				watches.edges = append(call.Edges, watches.edges...)
 				if gap == "" {
@@ -268,11 +326,11 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 				mu.Unlock()
 				continue
 			}
-			covered = time.Time{}
-			watches.predicates = result.Watched
-			if watches.predicates == nil {
-				watches.predicates = map[string][]string{}
+			if !call.Partial {
+				inventory.sent, withdrawn = now, nil
 			}
+			covered = time.Time{}
+			watches.watch(result.Watched)
 			// The watched devices are known now. Whatever no watch covers gets
 			// the normal treatment, including changes from before the connection.
 			var late []observation
@@ -305,26 +363,102 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 			}
 		}
 	})
+	s.frames = make(chan frame)
+	group.Go(func() error { return s.pump(ctx) })
 	group.Go(func() error {
+		// Whatever is new stays aside until the registry says where it belongs.
+		present, aside, waiting := maps.Clone(shared.known), map[string]bool{}, states{}
+		var look <-chan time.Time
+		var looked time.Time
 		for {
-			d, err := s.next(ctx)
+			d, due, err := s.await(ctx, look)
 			if err != nil {
 				return err
 			}
+			if due {
+				look = nil
+				next, offered, err := c.look(ctx, s, shared, present)
+				if err != nil {
+					return err
+				}
+				if looked = time.Now(); next == nil {
+					look = time.After(newDevices) // the registry changed in between
+					continue
+				}
+				mu.Lock()
+				for id := range next.visible {
+					if x, ok := waiting[id]; ok {
+						m[id] = x
+					}
+				}
+				shared, c.labels, c.services = next, next.labels, offered
+				c.shared.Store(next)
+				inventory.changed = true
+				mu.Unlock()
+				aside, waiting = map[string]bool{}, states{}
+				continue
+			}
+			hides, news := shared.outdated(d, len(shared.except) > 0)
+			if hides {
+				c.shared.Store(nil) // at once, even if the rest of the session ends slowly
+				return errMoved
+			}
+			if c.cfg.All {
+				for id := range d.Added {
+					present[id] = true
+					if !shared.known[id] {
+						aside[id] = true
+					}
+				}
+				waiting.apply(aside, d, nil)
+				for _, id := range d.Removed {
+					delete(present, id)
+				}
+			}
+			if news && c.cfg.All && look == nil {
+				look = time.After(max(newDevices, betweenLooks-time.Since(looked)))
+			}
 			var pending []observation
 			mu.Lock()
-			m.apply(c.visible, d, func(o observation) {
-				o.diagnostic = labels[o.entity].diagnostic
+			before := len(m)
+			m.apply(shared.visible, d, func(o observation) {
+				o.diagnostic = c.quiet(shared.labels[o.entity])
+				inventory.changed = inventory.changed || !o.telemetry
+				if o.urgent {
+					inventory.sent = time.Time{} // evidence for the check that follows
+				}
 				keep(o)
 				if !watches.covers(o) {
 					pending = append(pending, o)
 				}
 			})
+			inventory.changed = inventory.changed || len(m) != before
 			mu.Unlock()
 			forward(pending)
 		}
 	})
 	return group.Wait()
+}
+
+// quiet reports what never starts a check on its own.
+func (c *Client) quiet(l label) bool { return l.diagnostic || c.cfg.All && l.technical() }
+
+// A pace keeps a large home from being stored every few seconds. In between
+// the worker only gets what watches need.
+type pace struct {
+	sent    time.Time
+	changed bool
+}
+
+const (
+	smallHome = 256
+	// Readings can be a minute old. Everything else follows within seconds.
+	readingsAge, changesAge = time.Minute, 15 * time.Second
+)
+
+func (p pace) due(now time.Time, devices int) bool {
+	age := now.Sub(p.sent)
+	return devices <= smallHome || age >= readingsAge || p.changed && age >= changesAge
 }
 
 func hash(parts ...string) string {

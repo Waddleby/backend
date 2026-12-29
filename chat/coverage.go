@@ -84,7 +84,7 @@ func advanceCursor(ctx context.Context, tx pgx.Tx, a connector.Account) error {
 // evidence snapshot or move its timestamp, even when the connector restarts.
 func updateInventory(ctx context.Context, tx pgx.Tx, call connector.Call) (bool, error) {
 	a := call.Account
-	if call.Heartbeat {
+	if call.Heartbeat || call.Partial {
 		tag, err := tx.Exec(ctx, `UPDATE connector_accounts SET seen_at=now() WHERE id=$1 AND account=$2`, a.ID, a.User)
 		if err == nil && tag.RowsAffected() == 0 {
 			return false, ErrWorkChanged
@@ -92,7 +92,7 @@ func updateInventory(ctx context.Context, tx pgx.Tx, call connector.Call) (bool,
 		if err == nil && call.Gap != "" {
 			err = gap(ctx, tx, a.ID, call.Gap)
 		}
-		return false, err
+		return call.Partial, err
 	}
 	var old string
 	err := tx.QueryRow(ctx, `SELECT account FROM connector_accounts WHERE id=$1`, a.ID).Scan(&old)

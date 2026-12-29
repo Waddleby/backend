@@ -80,8 +80,26 @@
       }
     },
     "HomeUnattended": {
-      "description":"Optional features that scheduled tasks may read without the owner. Each has to be on in access. The account’s automation has to be on too.",
-      "type":"array","maxItems":6,"uniqueItems":true,"items":{"enum":["statistics","traces","logs","repairs","areas","updates"]}
+      "description":"What scheduled tasks may read without the owner. An optional feature has to be on in access. history is the history of all devices in mode all. The account’s automation has to be on too.",
+      "type":"array","maxItems":7,"uniqueItems":true,"items":{"enum":["statistics","traces","logs","repairs","areas","updates","history"]}
+    },
+    "HomeMode": {
+      "description":"all shares every device for viewing and control, now and later, except for the parts in except. selected shares only what devices lists. Every action still needs its own approval. A save without a mode means selected.",
+      "enum":["all","selected"]
+    },
+    "HomeExceptions": {
+      "description":"Parts of the home that mode all leaves out, with what is in them now and later. The narrowest one counts.",
+      "type":"array","maxItems":1000,"items":{
+        "type":"object","additionalProperties":false,"required":["kind","id","access"],
+        "properties":{
+          "kind":{"enum":["area","device","entity"]},
+          "id":{"type":"string","minLength":1,"maxLength":100,"description":"An area ID, a device ID as in choices, or an entity ID."},
+          "access":{"enum":["none","read"],"description":"none hides it. read allows viewing but no control."},
+          "name":{"type":"string"},
+          "gone":{"type":"boolean","description":"Home Assistant no longer has it. It still counts, since it can come back or be replaced. While an area is gone, everything without an area has the same limit."},
+          "unsure":{"type":"boolean","description":"Only left out because it may belong to something that is, for example a replacement or a new device without an area. Ask the owner."}
+        }
+      }
     },
     "CodingProjects": {
       "type":"object","additionalProperties":false,"required":["rev","projects"],
@@ -116,7 +134,11 @@
       "type":"object","additionalProperties":false,"required":["rev","devices"],
       "properties":{
         "rev":{"type":"string"},
-        "devices":{"$ref":"#/$defs/HomeSelection"},
+        "mode":{"$ref":"#/$defs/HomeMode"},
+        "devices":{"$ref":"#/$defs/HomeSelection","description":"In mode all, the devices that were picked one by one before. They have no effect then."},
+        "except":{"$ref":"#/$defs/HomeExceptions"},
+        "seen":{"type":"number","description":"Send this back with a decision about except. Whatever is newer stays open."},
+        "areas":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name"],"properties":{"id":{"type":"string"},"name":{"type":"string"}}}},
         "access":{"$ref":"#/$defs/HomeAccess"},
         "unattended":{"$ref":"#/$defs/HomeUnattended"},
         "admin":{"type":"boolean","description":"Sent with choices. Tells whether the token belongs to an administrator."},
@@ -124,7 +146,11 @@
           "type":"object","additionalProperties":false,"required":["id"],
           "properties":{
             "id":{"type":"string"},"name":{"type":"string"},"area":{"type":"string"},"class":{"type":"string"},
-            "diagnostic":{"type":"boolean"},"hidden":{"type":"boolean"},"actions":{"type":"boolean"}
+            "diagnostic":{"type":"boolean"},"hidden":{"type":"boolean"},"actions":{"type":"boolean"},
+            "device":{"type":"string","description":"What an exception for the whole device covers. The same for all of its entities, also from another integration."},
+            "deviceName":{"type":"string"},
+            "areaId":{"type":"string"},
+            "access":{"enum":["none","read","control"],"description":"What the exceptions allow for it. Show this instead of working it out."}
           }
         }}
       }
@@ -146,7 +172,10 @@
         "notes": {"type":"string"},
         "hook":{"type":"string"},"signed":{"type":"boolean"},"pending":{"type":"boolean"},
         "accessIssue": {"enum": ["denied","sign_in","service_disabled"]},
-        "devices": {"type":"integer","minimum":0,"description":"Home Assistant devices the owner shared."},
+        "devices": {"type":"integer","minimum":0,"description":"Home Assistant devices the owner picked. Missing while all are shared."},
+        "allDevices": {"type":"boolean","description":"The whole home is shared, except for exceptions."},
+        "exceptions": {"type":"integer","minimum":0,"description":"Areas and devices left out while the whole home is shared."},
+        "review": {"type":"boolean","description":"Something in the home stays hidden until the owner looks at its exceptions and saves."},
         "projects": {"type":"integer","minimum":0,"description":"T3 Code projects the owner shared."},
         "expires": {"type":"string","format":"date-time","description":"When a T3 Code sign-in ends."},
         "id": {

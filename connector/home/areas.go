@@ -3,7 +3,9 @@ package home
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -12,25 +14,36 @@ import (
 )
 
 type registryEntry struct {
-	ID       string `json:"entity_id"`
-	Name     string `json:"name"`
-	Original string `json:"original_name"`
-	Area     string `json:"area_id"`
-	Device   string `json:"device_id"`
-	Platform string `json:"platform"`
-	Unique   string `json:"unique_id"`
+	ID       string  `json:"entity_id"`
+	Name     string  `json:"name"`
+	Original string  `json:"original_name"`
+	Area     string  `json:"area_id"`
+	Device   string  `json:"device_id"`
+	Platform string  `json:"platform"`
+	Unique   string  `json:"unique_id"`
+	Registry string  `json:"id"`
+	Category string  `json:"entity_category"`
+	Hidden   string  `json:"hidden_by"`
+	Created  float64 `json:"created_at"`
 }
 type registryArea struct {
-	ID   string `json:"area_id"`
-	Name string `json:"name"`
+	ID      string         `json:"area_id"`
+	Name    string         `json:"name"`
+	Created jsontext.Value `json:"created_at"`
 }
 type registryDevice struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	UserName string `json:"name_by_user"`
-	Area     string `json:"area_id"`
-	Parent   string `json:"parent_device_id"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	UserName    string  `json:"name_by_user"`
+	Area        string  `json:"area_id"`
+	Parent      string  `json:"parent_device_id"`
+	Connections [][]any `json:"connections"`
+	Identifiers [][]any `json:"identifiers"`
+	Created     float64 `json:"created_at"`
 }
+
+// created tells an area from a later one with the same ID.
+func (a registryArea) created() string { return string(a.Created) }
 
 // main reports the entity that stands for its whole device. Home Assistant
 // refuses an area of its own for it.
@@ -105,7 +118,7 @@ func (r rooms) taken(name, except string) bool {
 func (c *Client) sharedDevices(r rooms) map[string][]string {
 	out := map[string][]string{}
 	for _, e := range r.entities {
-		if e.Device != "" && c.visible[e.ID] {
+		if e.Device != "" && c.sees(e.ID) {
 			out[e.Device] = append(out[e.Device], e.ID)
 		}
 	}
@@ -154,7 +167,7 @@ func (c *Client) listAreas(ctx context.Context, s *session, in arguments, _ *tim
 		}
 	}
 	for _, e := range r.entities {
-		if c.visible[e.ID] && (e.Device == "" || e.Area != "") {
+		if c.sees(e.ID) && (e.Device == "" || e.Area != "") {
 			a, _ := r.area(e.Area)
 			if matches(search, e.ID, e.label(), a.ID, a.Name) {
 				out.Entities = append(out.Entities, entity{e.ID, clip(e.label(), 100), e.Area})
@@ -187,7 +200,7 @@ func (r rooms) parts(d registryDevice) (list []registryDevice) {
 func (c *Client) inside(r rooms, device string, following bool) (list []touched) {
 	for _, e := range r.entities {
 		if e.Device == device && (!following || e.Area == "") {
-			list = append(list, touched{e.ID, c.visible[e.ID]})
+			list = append(list, touched{e.ID, c.sees(e.ID)})
 		}
 	}
 	return list
@@ -212,6 +225,33 @@ func (c *Client) describeDevice(p *plan, r rooms, d registryDevice, following bo
 	}
 	return hash(state...)
 }
+
+// effect says what a change of the areas gives to Pip or takes away, since an
+// area can be left out.
+func (c *Client) effect(p *plan, now, after rooms) {
+	s := c.scope()
+	if len(s.except) == 0 {
+		return
+	}
+	entities := slices.Collect(maps.Keys(s.known))
+	next := after.census()
+	before, then := now.census().resolve(entities, s.except), next.resolve(entities, next.follow(s.except))
+	var gains, loses []touched
+	for _, id := range entities {
+		switch a, b := before.access(id), then.access(id); {
+		case a == b:
+		case b == "control" || a == AccessNone:
+			gains = append(gains, touched{id + ": " + access[b], true})
+		default:
+			loses = append(loses, touched{id + ": " + access[b], true})
+		}
+	}
+	p.add("Pip gets more access", listed(gains))
+	p.add("Pip loses access", listed(loses))
+	p.State = hash(p.State, listed(gains), listed(loses))
+}
+
+var access = map[string]string{AccessNone: "not shared", AccessRead: "view", "control": "view and control"}
 
 // planArea covers the changes to areas and devices. Only an owner's approval
 // ever shows the name of a device that is not shared.
@@ -311,7 +351,7 @@ func (c *Client) planAssignment(r rooms, area registryArea, target string, rerea
 	}
 	if ValidDevice(target) {
 		e, ok := r.entity(target)
-		if !c.visible[target] || !ok {
+		if !c.sees(target) || !ok {
 			return plan{}, ErrDevice
 		}
 		if e.main() {
@@ -337,6 +377,10 @@ func (c *Client) planAssignment(r rooms, area registryArea, target string, rerea
 		p.add("Area now", before)
 		p.add("New area", after)
 		p.State = hash(e.ID, e.label(), e.Area, before, area.ID, area.Name)
+		moved := r
+		moved.entities = slices.Clone(r.entities)
+		moved.entities[slices.IndexFunc(moved.entities, func(x registryEntry) bool { return x.ID == e.ID })].Area = area.ID
+		c.effect(&p, r, moved)
 		p.run = write("config/entity_registry/update", map[string]any{"entity_id": e.ID, "area_id": value}, reread(func(now rooms) (string, bool) {
 			e, ok := now.entity(e.ID)
 			return now.areaName(e.Area), ok && e.Area == area.ID
@@ -359,6 +403,10 @@ func (c *Client) planAssignment(r rooms, area registryArea, target string, rerea
 	p.add("New area", r.areaName(r.located(after)))
 	p.add("ID", d.ID)
 	p.State = hash(c.describeDevice(&p, r, d, true, "Parts that move with it"), area.ID, area.Name)
+	moved := r
+	moved.devices = slices.Clone(r.devices)
+	moved.devices[slices.IndexFunc(moved.devices, func(x registryDevice) bool { return x.ID == d.ID })].Area = area.ID
+	c.effect(&p, r, moved)
 	p.run = write("config/device_registry/update", map[string]any{"device_id": d.ID, "area_id": value}, reread(func(now rooms) (string, bool) {
 		d, ok := now.device(d.ID)
 		return now.areaName(d.Area), ok && d.Area == area.ID
@@ -376,7 +424,7 @@ func (c *Client) planDeletion(ctx context.Context, s *session, r rooms, area reg
 	}
 	for _, e := range r.entities {
 		if e.Area == area.ID {
-			entities = append(entities, touched{e.ID, c.visible[e.ID]})
+			entities = append(entities, touched{e.ID, c.sees(e.ID)})
 		}
 	}
 	// An owner who deletes an area needs to know what stops working.
@@ -385,7 +433,7 @@ func (c *Client) planDeletion(ctx context.Context, s *session, r rooms, area reg
 		return plan{}, err
 	}
 	for _, id := range slices.Concat(related["automation"], related["script"], related["scene"]) {
-		uses = append(uses, touched{id, c.visible[id]})
+		uses = append(uses, touched{id, c.sees(id)})
 	}
 	none := func(list []touched) string { return cmp.Or(listed(list), "None") }
 	p := plan{Title: "Delete area", Destructive: true, Subject: area.Name,
@@ -396,6 +444,18 @@ func (c *Client) planDeletion(ctx context.Context, s *session, r rooms, area reg
 	p.add("Entities that lose their own area", none(entities))
 	p.add("Automations, scripts and scenes connected to it", none(uses))
 	p.State = hash(area.ID, area.Name, fmt.Sprint(devices), fmt.Sprint(entities), fmt.Sprint(uses))
+	left := rooms{areas: slices.DeleteFunc(slices.Clone(r.areas), func(a registryArea) bool { return a.ID == area.ID }), devices: slices.Clone(r.devices), entities: slices.Clone(r.entities)}
+	for i := range left.devices {
+		if left.devices[i].Area == area.ID {
+			left.devices[i].Area = ""
+		}
+	}
+	for i := range left.entities {
+		if left.entities[i].Area == area.ID {
+			left.entities[i].Area = ""
+		}
+	}
+	c.effect(&p, r, left)
 	p.run = write("config/area_registry/delete", map[string]any{"area_id": area.ID}, func(ctx context.Context, s *session) (string, bool, error) {
 		now, err := s.rooms(ctx)
 		_, exists := now.area(area.ID)
