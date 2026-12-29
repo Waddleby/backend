@@ -82,7 +82,8 @@ type Job struct {
 	research, noResearch         bool
 	called                       bool // Research that a caller asked for.
 	retried                      bool
-	refused                      bool // The provider itself reported that this turn failed.
+	lost                         []string // Parts of a finished answer that a check refused.
+	refused                      bool     // The provider itself reported that this turn failed.
 	admissionExpired             bool
 	interactive                  bool
 	scheduled                    bool

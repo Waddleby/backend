@@ -879,6 +879,7 @@ func plainDetail(fact string) bool {
 // conversation. Whatever looks private goes to the owner instead.
 func (s *Store) browserFact(ctx context.Context, b Browser, r *browserRun, question string) turn.BrowserView {
 	unknown := turn.BrowserView{Page: "Not known. Use ask_owner if you cannot go on without it."}
+	question = agenttools.OneLine(question)
 	if !agenttools.Text(question, 200) || r.facts >= browserFacts {
 		return unknown
 	}

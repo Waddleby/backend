@@ -42,6 +42,8 @@ func (m *Metrics) registerService(role string) {
 			m.events.WithLabelValues(op, "failed")
 		}
 		m.events.WithLabelValues("settlement", "commit_failed")
+		m.events.WithLabelValues("answer", "rejected")
+		m.events.WithLabelValues("answer", "discarded")
 	}
 	if role == "agent" {
 		m.tokens = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_model_tokens_total", Help: "Reported provider tokens by role. Cached tokens are part of input. First tokens belong to the first request of a turn and are part of the others."}, []string{"kind", "role"})
@@ -74,7 +76,7 @@ func stage(key string) string {
 	case "result_lookup", "http_chat", "http_auth", "http_files", "http_socket", "http_voice", "http_settings", "http_hooks", "http_other", "http_ready",
 		"socket", "socket_read", "socket_send", "socket_work", "socket_memory", "socket_file", "socket_invalid",
 		"clock_wait", "clock_hold", "chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "push",
-		"reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "agent", "admission", "publish", "plan", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
+		"reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "answer", "agent", "admission", "publish", "plan", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
 		return key
 	default:
 		return "other"
@@ -99,6 +101,23 @@ func (m *Metrics) AddFailures(op string, n int) {
 func (m *Metrics) Count(op, result string) {
 	if m != nil {
 		m.events.WithLabelValues(stage(op), status(result)).Inc()
+	}
+}
+
+// Refused reports finished model output that a check turned down. The part is
+// "answer" if nothing was left, or the one field that was left out.
+func (m *Metrics) Refused(part string) {
+	outcome := "discarded"
+	switch part {
+	case "answer":
+		outcome = "rejected"
+	case "starter", "suggestion", "draft":
+	default:
+		part = "other"
+	}
+	m.Count("answer", outcome)
+	if m != nil {
+		m.warning("service", "answer", part)
 	}
 }
 

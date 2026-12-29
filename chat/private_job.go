@@ -445,11 +445,20 @@ func (s *Store) processPrivate(ctx context.Context, j *Job, run turn.Runner) {
 		s.Metrics.Warn("settlement", err)
 	} else if outcome != "" {
 		s.Metrics.Count("settlement", outcome)
+		s.reportLost(j)
+	}
+}
+
+// reportLost makes model output visible that was refused after it was paid for.
+func (s *Store) reportLost(j *Job) {
+	for _, part := range j.lost {
+		s.Metrics.Refused(part)
 	}
 }
 
 func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Answer, runErr error) (string, error) {
 	p := j.private
+	j.lost = nil
 	var rev int64
 	err := tx.QueryRow(ctx, "SELECT revision FROM agent_jobs WHERE id=$1 AND state='running' AND claimed_at=$2", j.id, j.lease).Scan(&rev)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -534,6 +543,9 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 			disposition = "committed"
 		case errors.Is(err, ErrWorkInvalid), errors.Is(err, ErrWorkChanged):
 			state, result = "failed", ""
+			if errors.Is(err, ErrWorkInvalid) {
+				j.lost = []string{"answer"}
+			}
 		default:
 			return "", err
 		}

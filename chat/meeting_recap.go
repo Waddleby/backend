@@ -31,9 +31,14 @@ type meetingRecap struct {
 func (j *Job) recap(raw string) (string, agenttools.Proposal, error) {
 	var r meetingRecap
 	var none agenttools.Proposal
-	if len(j.proposals) != 0 || len(j.accepted) != 0 || json.Unmarshal([]byte(raw), &r, json.RejectUnknownMembers(true)) != nil ||
-		!agenttools.Text(r.Summary, 600) || r.Decisions == nil || r.Commitments == nil || r.Questions == nil ||
-		len(r.Decisions) > 12 || len(r.Commitments) > 16 || len(r.Questions) > 12 || len(r.Draft) > 3000 {
+	if len(j.proposals) != 0 || len(j.accepted) != 0 || json.Unmarshal([]byte(raw), &r, json.RejectUnknownMembers(true)) != nil {
+		return "", none, ErrWorkInvalid
+	}
+	// One line each, so model text cannot imitate the headings and the quoted
+	// commitments below.
+	r.Summary = agenttools.OneLine(r.Summary)
+	if !agenttools.Text(r.Summary, 600) || r.Decisions == nil || r.Commitments == nil || r.Questions == nil ||
+		len(r.Decisions) > 12 || len(r.Commitments) > 16 || len(r.Questions) > 12 {
 		return "", none, ErrWorkInvalid
 	}
 	lines := j.file.MeetingLines()
@@ -45,6 +50,7 @@ func (j *Job) recap(raw string) (string, agenttools.Proposal, error) {
 		}
 		b.WriteString("\n\n## " + heading)
 		for _, v := range items {
+			v.Text = agenttools.OneLine(v.Text)
 			if v.Line < 1 || v.Line > len(lines) || !agenttools.Text(v.Text, 320) {
 				return false
 			}
@@ -70,7 +76,7 @@ func (j *Job) recap(raw string) (string, agenttools.Proposal, error) {
 		for _, i := range r.Commitments {
 			line := lines[i-1]
 			label, text, ok := strings.Cut(line, " · ")
-			if !ok || !strings.Contains(text, p.Quote) {
+			if !ok || !agenttools.Quotes(text, p.Quote) {
 				continue
 			}
 			_, speaker, ok := strings.Cut(label, "] ")
@@ -86,7 +92,9 @@ func (j *Job) recap(raw string) (string, agenttools.Proposal, error) {
 	if !points("Open questions", r.Questions) {
 		return "", none, ErrWorkInvalid
 	}
-	if draft := strings.TrimSpace(r.Draft); draft != "" {
+	if draft := agenttools.Paragraphs(r.Draft); len(draft) > 3000 || draft != "" && !agenttools.Lines(draft, 3000) {
+		j.lost = append(j.lost, "draft")
+	} else if draft != "" {
 		b.WriteString("\n\n## Follow-up draft · Unsent\n\n" + draft)
 	}
 	title := strings.TrimSpace(j.owner)

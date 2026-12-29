@@ -459,6 +459,9 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	} else if requeue {
 		outcome = "retry"
 	}
+	if err == nil && outcome == "ok" {
+		s.reportLost(j)
+	}
 	s.recordSettlement(outcome, err)
 }
 

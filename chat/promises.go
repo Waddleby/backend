@@ -37,6 +37,7 @@ func groundedPromises(candidates []promise, now time.Time, supports func(promise
 		if len(result) >= 3 {
 			break
 		}
+		p.Title, p.Quote, p.Next = agenttools.OneLine(p.Title), agenttools.OneLine(p.Quote), agenttools.OneLine(p.Next)
 		if p.Who != "owner" && p.Who != "other" || !agenttools.Text(p.Title, 180) || !agenttools.Text(p.Quote, 320) || len(strings.Fields(p.Quote)) < 3 || p.Next != "" && !agenttools.Text(p.Next, 240) || !supports(p) {
 			continue
 		}
@@ -149,7 +150,7 @@ func (c *assistantCheck) meetingPromises(raw string, now time.Time) []pendingPro
 	}
 	return groundedPromises(response.Promises, now, func(p promise) bool {
 		found := false
-		c.notes.Range(func(key, value any) bool { found = strings.Contains(key.(string), p.Quote); return !found })
+		c.notes.Range(func(key, value any) bool { found = agenttools.Quotes(key.(string), p.Quote); return !found })
 		return found
 	})
 }

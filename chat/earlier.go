@@ -231,7 +231,7 @@ func (j *Job) finishSummary(ctx context.Context, tx pgx.Tx, final string) error 
 	}
 	points := []earlierPoint{}
 	for _, p := range out.Points {
-		text := strings.TrimSpace(p.Text)
+		text := strings.TrimSpace(agenttools.OneLine(p.Text))
 		if !agenttools.Text(text, summaryPointMax) || len(p.Sources) == 0 {
 			return ErrWorkInvalid
 		}

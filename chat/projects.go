@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -91,7 +90,7 @@ func projectContext(ctx context.Context, tx pgx.Tx, current string, topics []Wor
 }
 
 func (j *Job) replan(ctx context.Context, tx pgx.Tx, mid string, p agenttools.Proposal, topicRevs map[string]int64, policy SchedulePolicy) error {
-	if p.Reference != "" && (j.main || !strings.Contains(j.owner, p.Reference)) {
+	if p.Reference != "" && (j.main || !agenttools.Quotes(j.owner, p.Reference)) {
 		return ErrWorkInvalid
 	}
 	rev := topicRevs[p.Target]

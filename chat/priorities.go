@@ -29,17 +29,23 @@ type ranking struct {
 	Choices []choiceRank `json:"choices"`
 }
 
-func (p *privateJob) priorityResult(raw string) (string, string, error) {
+func (j *Job) priorityResult(raw string) (string, string, error) {
 	var sources []briefSource
 	var result ranking
-	if json.Unmarshal(p.inputs, &sources) != nil || json.Unmarshal([]byte(raw), &result, json.RejectUnknownMembers(true)) != nil || result.Choices == nil || len(result.Choices) > 5 {
+	if json.Unmarshal(j.private.inputs, &sources) != nil || json.Unmarshal([]byte(raw), &result, json.RejectUnknownMembers(true)) != nil || result.Choices == nil || len(result.Choices) > 5 {
 		return "", "", ErrWorkInvalid
 	}
 	seen := map[string]bool{}
-	for _, v := range result.Choices {
-		if seen[v.Source] || !slices.ContainsFunc(sources, func(x briefSource) bool { return x.ID == v.Source }) || v.Priority < 1 || v.Priority > 5 || v.Suggestion != "" && (!agenttools.Text(v.Suggestion, 200) || strings.ContainsAny(v.Suggestion, "@<>") || strings.Contains(v.Suggestion, "://")) {
+	for i, v := range result.Choices {
+		if seen[v.Source] || !slices.ContainsFunc(sources, func(x briefSource) bool { return x.ID == v.Source }) || v.Priority < 1 || v.Priority > 5 {
 			return "", "", ErrWorkInvalid
 		}
+		// The ranking still counts without the wording of one step.
+		if v.Suggestion = agenttools.OneLine(v.Suggestion); v.Suggestion != "" && !briefText(v.Suggestion, 200) {
+			v.Suggestion = ""
+			j.lost = append(j.lost, "suggestion")
+		}
+		result.Choices[i].Suggestion = v.Suggestion
 		seen[v.Source] = true
 	}
 	b, err := json.Marshal(result)

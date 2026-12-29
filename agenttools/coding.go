@@ -140,17 +140,12 @@ type CodingOption struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-// lines is Text with line breaks.
-func lines(s string, n int) bool {
-	return Text(strings.NewReplacer("\n", " ", "\t", " ").Replace(s), n)
-}
-
 func (q CodingQuestion) Valid() bool {
-	if q.Header != "" && !Text(q.Header, 120) || !lines(q.Prompt, 2000) || len(q.Options) > 12 {
+	if q.Header != "" && !Text(q.Header, 120) || !Lines(q.Prompt, 2000) || len(q.Options) > 12 {
 		return false
 	}
 	for _, o := range q.Options {
-		if !Text(o.Label, 200) || o.Detail != "" && !lines(o.Detail, 600) {
+		if !Text(o.Label, 200) || o.Detail != "" && !Lines(o.Detail, 600) {
 			return false
 		}
 	}

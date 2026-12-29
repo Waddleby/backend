@@ -18,10 +18,10 @@ func (p Proposal) ContextEvidence(owner string, prior []string) bool {
 	if p.Tool != "set_topic_context" || strings.TrimSpace(p.Detail) == "" {
 		return false
 	}
-	if strings.Contains(owner, p.Detail) {
+	if Quotes(owner, p.Detail) {
 		return true
 	}
-	return p.State == "suggest" && slices.ContainsFunc(prior, func(text string) bool { return strings.Contains(text, p.Detail) })
+	return p.State == "suggest" && slices.ContainsFunc(prior, func(text string) bool { return Quotes(text, p.Detail) })
 }
 
 // This conservative allowlist is used only for automatic activation and
@@ -123,7 +123,7 @@ var replyMoves = map[string]string{
 func (p Proposal) SetupDetail(owner string, hasExample bool, previous []Proposal) (string, bool) {
 	if p.Tool == "set_attention" && p.Attention != nil {
 		a := p.Attention
-		if !a.Valid() || (a.Mode != "personal" && a.Mode != "work" && a.Mode != "work_briefs") || !strings.Contains(owner, p.Detail) || !strings.Contains(strings.ToLower(p.Detail), a.Area) || a.Digest != "" {
+		if !a.Valid() || (a.Mode != "personal" && a.Mode != "work" && a.Mode != "work_briefs") || !Quotes(owner, p.Detail) || !strings.Contains(strings.ToLower(p.Detail), a.Area) || a.Digest != "" {
 			return "", false
 		}
 		for _, q := range previous {

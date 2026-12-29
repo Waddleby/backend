@@ -789,7 +789,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			continue
 		case "set_attention":
-			if !j.interactive || j.scheduled || j.callback != "" || j.file != nil || j.task != "" || currentOnly(j.owner) || !strings.Contains(j.owner, p.Detail) || p.Attention == nil || j.attentionRev == 0 {
+			if !j.interactive || j.scheduled || j.callback != "" || j.file != nil || j.task != "" || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) || p.Attention == nil || j.attentionRev == 0 {
 				return false, ErrWorkInvalid
 			}
 			if p.Attention.Account != "" {
@@ -871,7 +871,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			continue
 		case "hint_dreamer":
-			if j.main || !j.interactive || j.scheduled || j.task != "" || j.callback != "" || j.file != nil || currentOnly(j.owner) || !strings.Contains(j.owner, p.Detail) {
+			if j.main || !j.interactive || j.scheduled || j.task != "" || j.callback != "" || j.file != nil || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) {
 				return false, ErrWorkInvalid
 			}
 			if _, err := tx.Exec(ctx, `UPDATE chat_entries SET dream_hint=true WHERE message_id=$1 AND conversation=$2 AND NOT private_input AND NOT memory_command AND (SELECT learn AND NOT paused AND initiative<>'Quiet' FROM attention_settings CROSS JOIN chat_automation)`, j.id, j.lane()); err != nil {
@@ -898,7 +898,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			continue
 		case "prioritize_today":
-			if !j.main || j.day == nil || !j.interactive || j.task != "" || !strings.Contains(j.owner, p.Detail) {
+			if !j.main || j.day == nil || !j.interactive || j.task != "" || !agenttools.Quotes(j.owner, p.Detail) {
 				return false, ErrWorkInvalid
 			}
 			i := slices.IndexFunc(j.day.Items, func(v DayItem) bool { return v.ID == p.Target && v.Kind == "task" })
@@ -922,7 +922,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		case "capture_record", "track_commitment", "link_context", "plan_task", "set_constraints", "record_costs", "compare_plan": // Routed below after all topic links are known.
 			continue
 		case "resolve_commitment", "revise_commitment":
-			if currentOnly(j.owner) || !strings.Contains(j.owner, p.Detail) || !j.interactive || j.task != "" || j.scheduled || j.commitmentRevs[p.Target] == 0 {
+			if currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) || !j.interactive || j.task != "" || j.scheduled || j.commitmentRevs[p.Target] == 0 {
 				return false, ErrWorkInvalid
 			}
 			if p.Tool == "revise_commitment" {

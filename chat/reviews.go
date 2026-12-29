@@ -468,8 +468,11 @@ func savePreparation(ctx context.Context, tx pgx.Tx, schedule, body string, fact
 		Task  string `json:"prepare"`
 		Draft string `json:"draft"`
 	}
-	if json.Unmarshal([]byte(body), &choice, json.RejectUnknownMembers(true)) != nil || !agenttools.Text(strings.ReplaceAll(choice.Draft, "\n", " "), 900) || strings.ContainsAny(choice.Draft, "<>@") || strings.Contains(choice.Draft, "://") ||
-		!slices.ContainsFunc(facts, func(i ReviewItem) bool { return i.Kind == "ready" && i.ID == choice.Task }) {
+	if json.Unmarshal([]byte(body), &choice, json.RejectUnknownMembers(true)) != nil {
+		return false, nil
+	}
+	choice.Draft = agenttools.Paragraphs(choice.Draft)
+	if !briefText(choice.Draft, 900) || !slices.ContainsFunc(facts, func(i ReviewItem) bool { return i.Kind == "ready" && i.ID == choice.Task }) {
 		return false, nil
 	}
 	tag, err := tx.Exec(ctx, `UPDATE project_reviews SET prepared_task=$2,preparation=$3,rev=rev+1 WHERE schedule_id=$1 AND NOT dismissed`, schedule, choice.Task, choice.Draft)
