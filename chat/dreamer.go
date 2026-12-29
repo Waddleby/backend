@@ -387,6 +387,11 @@ func (j *Job) finishReview(ctx context.Context, tx pgx.Tx, final string) error {
 				continue
 			}
 		}
+		if declined, err := declinedBefore(ctx, tx, c.Sources); err != nil {
+			return err
+		} else if declined {
+			continue
+		}
 		if c.Kind == "procedure" {
 			if err := j.dreamProcedure(ctx, tx, c.Title, c.Fact, c.Sources[0]); err != nil {
 				return err

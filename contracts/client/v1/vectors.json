@@ -714,6 +714,21 @@
     }
   },
   {
+    "name": "decline a suggestion",
+    "schema": "websocket.ClientFrame",
+    "valid": true,
+    "value": {
+      "id": "000000dc-1111-4111-8111-0000000000dc",
+      "method": "memory.change",
+      "params": {
+        "chatId": "00000001-1111-4111-8111-000000000001",
+        "id": "00000007-1111-4111-8111-000000000007",
+        "action": "decline",
+        "version": 5
+      }
+    }
+  },
+  {
     "name": "stale note body when forgetting",
     "schema": "websocket.ClientFrame",
     "valid": false,

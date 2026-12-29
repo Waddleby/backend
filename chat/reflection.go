@@ -146,6 +146,11 @@ func (j *Job) reflect(ctx context.Context, tx pgx.Tx, final string) error {
 		if !verified || !local || !exact && !other {
 			continue
 		}
+		if declined, err := declinedBefore(ctx, tx, c.Sources); err != nil {
+			return err
+		} else if declined {
+			continue
+		}
 		// A single statement is tentative and expires. A potentially
 		// contradictory preference is held for the owner to review.
 		collision := slices.ContainsFunc(m.Notes, func(n Note) bool { return n.Category == c.Category })

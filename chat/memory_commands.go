@@ -182,7 +182,7 @@ func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string, forget b
 		}
 	}
 	if forget && len(books) > 0 {
-		if err = dropSuggestions(ctx, tx, book, nil, false); err != nil {
+		if err = dropSuggestions(ctx, tx, book, nil); err != nil {
 			return false, err
 		}
 	}

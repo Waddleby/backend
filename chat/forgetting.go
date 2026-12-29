@@ -69,13 +69,12 @@ func (j *Job) forgottenSince(ctx context.Context, tx pgx.Tx) (forgotten bool, er
 }
 
 // dropSuggestions removes what still waits for the owner's review and rests on
-// hidden messages. One tap on Confirm would write the fact back. Declining a
-// single suggestion takes only those from the same messages along.
-func dropSuggestions(ctx context.Context, tx pgx.Tx, book string, sources []string, declined bool) error {
+// hidden messages. One tap on Confirm would write the fact back.
+func dropSuggestions(ctx context.Context, tx pgx.Tx, book string, sources []string) error {
 	_, err := tx.Exec(ctx, `WITH hidden AS (SELECT id FROM topics WHERE id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)),
- skills AS (DELETE FROM personal_skills p USING messages m WHERE NOT $3 AND p.state='proposed' AND m.id=p.origin AND m.topic_id IN(SELECT id FROM hidden)),
+ skills AS (DELETE FROM personal_skills p USING messages m WHERE p.state='proposed' AND m.id=p.origin AND m.topic_id IN(SELECT id FROM hidden)),
  dropped AS (DELETE FROM memory_records n WHERE n.origin='suggestion' AND (n.sources && $2::uuid[]
-  OR NOT $3 AND EXISTS(SELECT FROM messages m WHERE m.id=ANY(n.sources) AND m.topic_id IN(SELECT id FROM hidden))) RETURNING n.book)
- UPDATE chat_memory SET version=version+1 WHERE chat_id<>$1 AND chat_id IN(SELECT book FROM dropped)`, book, sources, declined)
+  OR EXISTS(SELECT FROM messages m WHERE m.id=ANY(n.sources) AND m.topic_id IN(SELECT id FROM hidden))) RETURNING n.book)
+ UPDATE chat_memory SET version=version+1 WHERE chat_id<>$1 AND chat_id IN(SELECT book FROM dropped)`, book, sources)
 	return err
 }

@@ -191,11 +191,11 @@ func readMemory(ctx context.Context, db interface {
 }
 
 func (c MemoryChange) valid() bool {
-	if c.Area != nil && (*c.Area != "" && !agenttools.AreaName(*c.Area) || c.Action == "forget") || c.TopicID != "" && !ValidID(c.TopicID) || c.Category != "" && !slices.Contains(noteCategories, c.Category) || !ValidID(c.ChatID) || !ValidID(c.ID) || c.Version < 1 {
+	if c.Area != nil && (*c.Area != "" && !agenttools.AreaName(*c.Area) || c.Action != "add" && c.Action != "edit") || c.TopicID != "" && !ValidID(c.TopicID) || c.Category != "" && !slices.Contains(noteCategories, c.Category) || !ValidID(c.ChatID) || !ValidID(c.ID) || c.Version < 1 {
 		return false
 	}
 	switch c.Action {
-	case "forget":
+	case "forget", "forget_source", "decline":
 		return c.Body == ""
 	case "add", "edit":
 		return strings.TrimSpace(c.Body) != "" && len(c.Body) <= maxNoteBytes && utf8.ValidString(c.Body) && !strings.ContainsRune(c.Body, 0)
@@ -215,7 +215,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	if index >= 0 {
 		area = m.Notes[index].Area
 	}
-	if c.Action != "forget" {
+	if c.Action == "add" || c.Action == "edit" {
 		if c.Category == "identity" && !m.global {
 			return ErrMemoryInvalid
 		}
@@ -248,7 +248,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		}
 	}
 	if c.Version != m.Version {
-		if c.Version == m.Version-1 && ((c.Action == "forget" && index < 0) ||
+		if c.Version == m.Version-1 && ((c.Action == "forget" || c.Action == "decline") && index < 0 ||
 			(index >= 0 && m.Notes[index].Area == area && m.Notes[index].Body == c.Body)) {
 			return nil
 		}
@@ -256,6 +256,9 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	}
 	if (c.Action == "add") != (index < 0) {
 		return ErrMemoryStale
+	}
+	if c.Action == "decline" {
+		return m.decline(ctx, tx, m.Notes[index])
 	}
 	for _, n := range m.Notes {
 		if n.ID != c.ID && n.Area == area && strings.EqualFold(n.Body, c.Body) {
@@ -320,8 +323,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 			past.reach = nil
 		}
 		if cut {
-			declined := c.Action == "forget" && m.Notes[index].Origin == "suggestion"
-			if err := dropSuggestions(ctx, tx, c.ChatID, past.sources, declined); err != nil {
+			if err := dropSuggestions(ctx, tx, c.ChatID, past.sources); err != nil {
 				return err
 			}
 		}
@@ -382,6 +384,58 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	}
 	*m = *saved
 	return nil
+}
+
+// unconfirmed reports a guess that the owner has never accepted.
+func (n Note) unconfirmed() bool { return n.Origin == "suggestion" || n.Origin == "inferred" }
+
+// intent separates declining a guess from forgetting a fact. Apps without the
+// decline action send forget for both. Hiding what a suggestion came from
+// needs its own action. A typed /forget never passes here and always hides.
+func (c MemoryChange) intent(notes []Note) string {
+	switch {
+	case c.Action == "forget_source":
+		return "forget"
+	case c.Action == "forget" && slices.ContainsFunc(notes, func(n Note) bool { return n.ID == c.ID && n.unconfirmed() }):
+		return "decline"
+	}
+	return c.Action
+}
+
+// decline removes a guess and what was derived from it. The conversation, its
+// summary and other suggestions stay.
+func (m *MemorySnapshot) decline(ctx context.Context, tx pgx.Tx, n Note) error {
+	if !n.unconfirmed() {
+		return ErrMemoryStale
+	}
+	var head int64
+	// Detach the sources first. Otherwise they would count as withdrawn, and
+	// the summary and a call would lose those messages.
+	if err := tx.QueryRow(ctx, `WITH kept AS (INSERT INTO memory_declined(source) SELECT unnest(sources) FROM memory_records WHERE ref=$1 ON CONFLICT DO NOTHING)
+ SELECT head FROM sync_clock`, n.Ref).Scan(&head); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "UPDATE memory_records SET sources='{}' WHERE ref=$1", n.Ref); err != nil {
+		return err
+	}
+	if _, err := withdraw(ctx, tx, []string{n.Ref}, m.Book, head, false); err != nil {
+		return err
+	}
+	if err := markMemoryChange(ctx, tx, m.Book, head, false); err != nil {
+		return err
+	}
+	saved, err := readMemory(ctx, tx, m.Book)
+	if err == nil {
+		*m = *saved
+	}
+	return err
+}
+
+// declinedBefore reports that the owner already declined a suggestion from
+// each of these sources. A new message can support it again.
+func declinedBefore(ctx context.Context, tx pgx.Tx, sources []string) (declined bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM unnest($1::uuid[]) s(id) WHERE NOT EXISTS(SELECT FROM memory_declined d WHERE d.source=s.id))`, sources).Scan(&declined)
+	return declined, err
 }
 
 // The owner stated that an opened note is no longer true. Stop using it and
@@ -456,6 +510,7 @@ func (s *Store) ChangeMemory(ctx context.Context, data []byte) (Page, error) {
 		if err != nil {
 			return err
 		}
+		c.Action = c.intent((*dest).Notes)
 		if err = (*dest).apply(ctx, tx, c); err != nil {
 			return err
 		}

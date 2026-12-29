@@ -9,6 +9,11 @@ ALTER TABLE memory_records
  ADD COLUMN corrected_at timestamptz,
  ADD COLUMN reach uuid[] NOT NULL DEFAULT '{}';
 
+-- Declining a guess hides nothing. Its sources only stop supporting the same
+-- kind of suggestion. Keep opaque identities, never the declined text.
+CREATE TABLE memory_declined (source uuid PRIMARY KEY);
+GRANT SELECT,INSERT ON memory_declined TO assistant_chat;
+
 -- Work in progress, private workers and spoken lines have a time and no
 -- position in the conversation. Unset until something is forgotten.
 ALTER TABLE chat_memory ADD COLUMN hidden_at timestamptz;

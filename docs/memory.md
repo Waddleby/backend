@@ -68,6 +68,8 @@ Changing a note keeps the conversation. Forgetting it hides the conversation fro
 | Forget a note, or remove a role, a profile detail or written instructions | Hidden. |
 | Clear a field with the owner’s own words in the account or reply style form | Hidden, although the rest of the form stays. |
 | Move a note to another area, with or without new wording | Hidden. |
+| Decline a suggestion that was never confirmed | Pip keeps them, and does not suggest it again from the same messages. |
+| Forget a suggestion together with its source | Hidden. |
 
 **Why.** Until migration 177, rewording a note hid the conversation too, so that its old content could not return through old messages. One corrected address or a shorter reply style then cost Pip the decisions and documents of every topic. On 29 December 2026 the owner chose to keep the conversation, knowing that the old wording can still appear in it. Somebody who wants the content gone forgets the note. That rule did not loosen.
 
@@ -75,7 +77,9 @@ Changing a note keeps the conversation. Forgetting it hides the conversation fro
 
 **Forgetting reaches back.** Rewording a note removes everything derived from it. The new revision remembers which notebooks the earlier wording had reached. Forgetting it later hides the messages there too. Forgetting a global note applies to every topic, including its working documents, meeting notes and relationships. To hide the previous wording as well, forget the note and save it again. `/forget` with an old wording finds no note, so Pip names the changed one instead.
 
-**What happens to work in progress.** A reply that started before starts over. The transcript of a running call loses the lines from before, and the record of a call that spans the moment stays with the owner. The voice itself remembers what it heard until the call ends. Private workers and their reports are cancelled, and a follow-up held for the next brief is dropped. Suggestions that wait for review go too if they rest on hidden messages. Declining a single suggestion removes only those from the same messages.
+**What happens to work in progress.** A reply that started before starts over. The transcript of a running call loses the lines from before, and the record of a call that spans the moment stays with the owner. The voice itself remembers what it heard until the call ends. Private workers and their reports are cancelled, and a follow-up held for the next brief is dropped. Suggestions that wait for review go too if they rest on hidden messages.
+
+**Declining is not forgetting.** The owner decided on 29 December 2026 that declining a guess hides nothing. The server keeps only the IDs of the messages behind it, so that Owl does not offer it again. A new message can support it again. Apps from before this change send `forget` for both, and the server reads that as declining when the note is an unconfirmed suggestion. **Forget the source too** in the apps, or a typed `/forget`, hides the conversation.
 
 **What stays.** The owner decided on 29 December 2026 that tasks, reminders and promises stay, because they were set up on purpose. The same goes for the project page with its goal, status, budget, alternatives and links, for workflows, watches and research that was ordered before, and for data from connected apps. Pip can still read their text.
 
@@ -118,7 +122,7 @@ Dreamer compares two consecutive seven-day periods for the conversation under re
 
 Main Chat can use `search_context` with kind `people` for a specific person named in the owner’s current request. A unique name is required to return a private note and up to six recent facts. The server rechecks that contact before committing, including after a restart. A second matching name, an unlink or a change to the disclosed facts invalidates the result. Merely mentioning a name does not automatically add the private profile to the prompt.
 
-Use the pencil to confirm, revise or forget a suggestion. The app distinguishes inferred and owner notes. Confirmation makes it your own explicit preference. Review the wording before confirming.
+Use the pencil to confirm, revise or decline a suggestion. The app distinguishes inferred and owner notes. Confirmation makes it your own explicit preference. Review the wording before confirming.
 
 ## Design references
 

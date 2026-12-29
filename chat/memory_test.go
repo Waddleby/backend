@@ -354,6 +354,123 @@ func TestForgettingDatabase(t *testing.T) {
 	}
 }
 
+// Declining a guess is not forgetting a fact. It must hide nothing, not come
+// back from the same messages, and leave a separate way to hide the source.
+func TestDeclinedSuggestionDatabase(t *testing.T) {
+	f := investigationFixture{projectFixture(disposable(t))}
+	s, ctx := f.store, f.ctx
+	if _, err := s.db.Exec(ctx, "UPDATE attention_settings SET learn=true"); err != nil {
+		t.Fatal(err)
+	}
+	trip := newID()
+	f.do(WorkChange{CommandID: trip, Action: "create_topic", Title: "Lisbon"}, nil)
+	const said = "I like small hotels with a garden"
+	f.complete(f.send(trip, said), "Noted.")
+	notes := func() []Note {
+		t.Helper()
+		m, err := readMemory(ctx, s.db, trip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Notes
+	}
+	// The review of a finished topic reads every message again.
+	review := func() []Note {
+		t.Helper()
+		if err := s.withClock(ctx, "test", func(tx pgx.Tx) error {
+			_, err := queueDream(ctx, tx, trip, time.Now(), closingReview)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		owl := f.private("reflection")
+		f.perform(owl, turn.Owl, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
+			var in struct{ Evidence []reflectionSource }
+			if err := json.Unmarshal([]byte(r.History[0].Body), &in, json.MatchCaseInsensitiveNames(true)); err != nil {
+				t.Fatal(err)
+			}
+			at := slices.IndexFunc(in.Evidence, func(e reflectionSource) bool { return e.Text == said })
+			if at < 0 {
+				t.Fatal("the review lost the message", in.Evidence)
+			}
+			return turn.Answer{Final: `{"candidates":[{"kind":"preference","fact":"Prefers small hotels with a garden","quote":"` + said + `","category":"lodging","sources":["` + in.Evidence[at].ID + `"]}]}`}
+		})
+		f.assertJob(owl.id, "done")
+		return notes()
+	}
+	change := func(n Note, action string, want error) {
+		t.Helper()
+		m, err := readMemory(ctx, s.db, trip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, _ := json.Marshal(MemoryChange{ChatID: f.chat, TopicID: trip, ID: n.ID, Version: m.Version, Action: action})
+		if _, err := s.ChangeMemory(ctx, data); !errors.Is(err, want) {
+			t.Fatal(action, err)
+		}
+	}
+	visible := func() bool {
+		t.Helper()
+		j := f.send(trip, "Which hotels?")
+		f.complete(j, "Small ones.")
+		var material bool
+		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM summary_material WHERE topic_id=$1 AND body=$2)", trip, said).Scan(&material); err != nil {
+			t.Fatal(err)
+		}
+		inPrompt := slices.ContainsFunc(j.history, func(l line) bool { return l.Body == said })
+		if inPrompt != material {
+			t.Fatal("prompt and summary disagree", inPrompt, material)
+		}
+		return inPrompt
+	}
+	first := review()
+	if len(first) != 1 || first[0].Origin != "suggestion" {
+		t.Fatal("no suggestion to decline", first)
+	}
+	change(first[0], "forget", nil) // What an older app sends.
+	if len(notes()) != 0 || !visible() {
+		t.Fatal("declining a guess hid the conversation")
+	}
+	if again := review(); len(again) != 0 {
+		t.Fatal("a declined suggestion came back from the same message", again)
+	}
+	suggest := func() Note {
+		t.Helper()
+		if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+			m, err := readMemory(ctx, tx, trip)
+			if err != nil {
+				return err
+			}
+			return m.apply(ctx, tx, MemoryChange{ChatID: trip, Version: m.Version, Action: "add", ID: newID(), Body: "Likes gardens", origin: "suggestion", sources: []string{newID()}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return notes()[0]
+	}
+	change(suggest(), "decline", nil)
+	if len(notes()) != 0 || !visible() {
+		t.Fatal("the decline action hid the conversation")
+	}
+	n := suggest()
+	data, _ := json.Marshal(MemoryChange{ChatID: f.chat, TopicID: trip, ID: n.ID, Version: n.Revision, Action: "edit", Body: n.Body})
+	if _, err := s.ChangeMemory(ctx, data); err != nil {
+		t.Fatal(err)
+	}
+	change(n, "decline", ErrMemoryStale)
+	if len(notes()) != 1 {
+		t.Fatal("declined a note that another device had confirmed")
+	}
+	change(n, "forget", nil)
+	if visible() {
+		t.Fatal("forgetting a confirmed note kept the conversation")
+	}
+	f.complete(f.send(trip, said), "Noted.")
+	change(suggest(), "forget_source", nil)
+	if visible() {
+		t.Fatal("the owner could not hide what a suggestion came from")
+	}
+}
+
 func checkMemory(t *testing.T, ctx context.Context, s *Store, server *httptest.Server, chat string) {
 	t.Helper()
 	const savedID = "e1c1070e-d20f-4fda-a5ee-e76939e3ab57"
