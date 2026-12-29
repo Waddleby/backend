@@ -87,7 +87,7 @@ func updateInventory(ctx context.Context, tx pgx.Tx, call connector.Call) (bool,
 	a := call.Account
 	event := call.Event != nil && len(a.Resources) == 0
 	if call.Heartbeat || call.Partial || event {
-		tag, err := tx.Exec(ctx, `UPDATE connector_accounts SET seen_at=now() WHERE id=$1 AND account=$2`, a.ID, a.User)
+		tag, err := tx.Exec(ctx, `UPDATE connector_accounts SET seen_at=now(),display_label=coalesce(nullif($3,''),display_label) WHERE id=$1 AND account=$2`, a.ID, a.User, a.Label)
 		known := err == nil && tag.RowsAffected() > 0
 		if err == nil && !known && !event {
 			return false, ErrWorkChanged
