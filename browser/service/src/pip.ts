@@ -33,6 +33,8 @@ export interface Reply {
   /** What happened besides, such as a new tab. From the service, not from the page. */
   note?: string
   image?: string
+  /** The page can show details of the owner. */
+  private?: boolean
   /** What was done, for the owner's record, with a picture of the page at that moment. */
   step?: Step
   picture?: string
@@ -41,12 +43,13 @@ export interface Reply {
 /** `asks` is the ID of a form that waits for the owner on the page. */
 export interface Status { open: boolean; window?: string; driver?: 'you' | 'pip'; asks?: string }
 /** What became of a form. Only `problem` leaves it open for another try. */
-export interface Sent { state: 'sent' | 'unsure' | 'changed' | 'gone' | 'problem'; message?: string; url?: string; step?: Step; picture?: string }
+export interface Sent { state: 'sent' | 'unsure' | 'changed' | 'gone' | 'problem'; message?: string; url?: string; private?: boolean; step?: Step; picture?: string }
 
 /** A refusal in words the agent can act on. */
 export class Refused extends Error {
   step?: Step
   picture?: string
+  private = false
   /** The owner took the window. The run waits until it is theirs no more. */
   taken = false
 }
@@ -100,7 +103,11 @@ export class Pip {
   async send(run: string, id: string, values: unknown): Promise<Sent> {
     const window = [...this.#chrome.windows.values()].find((w) => w.run === run && w.form?.form.id === id)
     if (!window) return { state: 'gone' }
-    const next = (this.#queue.get(window) ?? Promise.resolve()).then(() => this.#send(window, id, values))
+    const next = (this.#queue.get(window) ?? Promise.resolve()).then(async () => {
+      // An allowed address opens without anything from before.
+      const { session, form } = window, visit = !!form && 'to' in form, sent = await this.#send(window, id, values)
+      return { ...sent, ...(session.private && !visit ? { private: true } : {}) }
+    })
     this.#queue.set(window, next.catch(() => {}))
     return next
   }
@@ -125,7 +132,7 @@ export class Pip {
     if (!first) stay.press(window.target)
     try {
       for (const [i, f] of form.fields.entries()) {
-        filled = true
+        filled = session.private = true
         try {
           await fill(fields[i]!, f.kind, given[f.id] ?? '')
         } catch {
@@ -207,12 +214,16 @@ export class Pip {
       if (window.driver !== 'pip') throw taken()
       const { turn } = window
       window.form = undefined
-      const missed = this.#heard(window), result = await work().catch((error) => { throw window.turn === turn ? error : taken() })
+      const missed = this.#heard(window), result = await work().catch((error) => {
+        const known = window.turn === turn ? error : taken()
+        if (known instanceof Refused) known.private = window.session.private
+        throw known
+      })
       const { url, title } = window.state
       // It can end in another tab. Taking over either of them counts.
       if (result?.window ? this.#chrome.windows.get(result.window)?.driver !== 'pip' : window.turn !== turn) throw taken()
-      const { entered } = window.session, note = [missed, result?.note, this.#heard(window)].filter(Boolean).join(' ')
-      return { window: window.id, url: conceal(url, entered), title: conceal(title, entered), ...result, ...(note ? { note } : {}) }
+      const { session } = window, { entered } = session, note = [missed, result?.note, this.#heard(window)].filter(Boolean).join(' ')
+      return { window: window.id, url: conceal(url, entered), title: conceal(title, entered), ...result, ...(session.private ? { private: true } : {}), ...(note ? { note } : {}) }
     })
     this.#queue.set(window, next.catch(() => {}))
     return next

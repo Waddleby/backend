@@ -30,19 +30,22 @@ func browserTool(name, description string, required []string, properties obj) ob
 		"parameters": obj{"type": "object", "additionalProperties": false, "required": required, "properties": properties}}
 }
 
+// The owner reads this on the card, next to what the step really does.
+var doing = text("What this step is for, in two to four words in the language of the task, such as Checking stock. Keep the same words while the purpose is the same", 60)
+
 // The names follow OpenAI's browser tools, which its models already know.
 // Nothing here runs a script, reads a cookie or reaches the owner's data.
 var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description": "Operate the browser for this task.", "tools": []obj{
-	browserTool("navigate", "Open an address. Returns the page.", []string{"url"}, obj{"url": text("Complete https address", 2048)}),
-	browserTool("read_page", "Read the current page in full, or with find only the parts around a word or phrase.", []string{}, obj{"find": text("Words exactly as the page writes them", 120)}),
+	browserTool("navigate", "Open an address. Returns the page.", []string{"url"}, obj{"url": text("Complete https address", 2048), "doing": doing}),
+	browserTool("read_page", "Read the current page in full, or with find only the parts around a word or phrase.", []string{}, obj{"find": text("Words exactly as the page writes them", 120), "doing": doing}),
 	browserTool("screenshot", "See the visible part of the page as a picture.", []string{}, obj{}),
-	browserTool("click", "Click an element. Returns the page afterwards.", []string{"ref"}, obj{"ref": text("Reference from the latest page, such as e12", 16)}),
-	browserTool("type", "Replace the text of a field. Set submit to press Enter, for example in a search field.", []string{"ref", "text"}, obj{"ref": text("Reference of the field", 16), "text": obj{"type": "string", "maxLength": 2000}, "submit": obj{"type": "boolean"}}),
-	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200)}),
+	browserTool("click", "Click an element. Returns the page afterwards.", []string{"ref"}, obj{"ref": text("Reference from the latest page, such as e12", 16), "doing": doing}),
+	browserTool("type", "Replace the text of a field. Set submit to press Enter, for example in a search field.", []string{"ref", "text"}, obj{"ref": text("Reference of the field", 16), "text": obj{"type": "string", "maxLength": 2000}, "submit": obj{"type": "boolean"}, "doing": doing}),
+	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200), "doing": doing}),
 	browserTool("scroll", "Scroll by most of a screen.", []string{"direction"}, obj{"direction": obj{"type": "string", "enum": []string{"up", "down"}}}),
 	browserTool("go_back", "Return to the previous page. In a tab that a link opened, close it and return to the page with the link.", []string{}, obj{}),
 	browserTool("ask_fact", "Ask for one detail that the owner has already told their assistant.", []string{"question"}, obj{"question": text("One short question", 200)}),
-	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task", 240),
+	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task, with what the owner needs to decide", 2000),
 		"choices": obj{"type": "array", "minItems": 2, "maxItems": 6, "items": text("Short answer", 80)}}),
 	browserTool("request_form", "Ask the owner to confirm the button that sends, books, signs in or changes something. They fill in the named fields themselves and confirm once, then the button is pressed. You never see what they enter. You continue afterwards.", []string{"button"}, obj{"button": text("Reference of the button", 16),
 		"fields": obj{"type": "array", "maxItems": 20, "items": text("Reference of a field", 16), "description": "Fields that only the owner can fill in, in their order on the page. Leave it out if none is left"},
@@ -73,9 +76,9 @@ func readingTools() []obj {
 var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form", "request_site": "visit"}
 
 type browserCall struct {
-	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button string
-	Submit, Failed                                                   bool
-	Choices, Fields                                                  []string
+	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button, Doing string
+	Submit, Failed                                                          bool
+	Choices, Fields                                                         []string
 }
 
 // end returns the result if this call finishes the turn.
@@ -208,7 +211,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 			if !known {
 				return ans, errors.New("unavailable browser tool")
 			}
-			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find})
+			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find, Doing: c.Doing})
 			if e != nil {
 				return ans, e
 			}

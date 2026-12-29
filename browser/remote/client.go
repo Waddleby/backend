@@ -57,6 +57,8 @@ type Reply struct {
 	Image   []byte `json:"image"`
 	Step    *Step  `json:"step"`
 	Picture []byte `json:"picture"`
+	// Private means that the pages of this job can show details of the owner.
+	Private bool `json:"private"`
 	// Form waits for the owner now. A status has only its ID, as asks, because
 	// one field with two shapes makes the whole reply unreadable.
 	Form *agenttools.BrowserForm `json:"form"`
@@ -92,6 +94,7 @@ type Sent struct {
 	State   string `json:"state"`
 	Message string `json:"message"`
 	URL     string `json:"url"`
+	Private bool   `json:"private"`
 	Step    *Step  `json:"step"`
 	Picture []byte `json:"picture"`
 }

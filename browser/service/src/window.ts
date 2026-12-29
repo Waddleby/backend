@@ -23,6 +23,8 @@ export class Session {
   readonly open = new Set<Window>()
   /** The owner signed in, sent something or typed here. From then on a button could act in their name. */
   acts = false
+  /** The owner had a tab of this job or filled in a form. From then on its pages can show their details. */
+  private = false
   /** Keeps Pip on the site where the owner is signed in. */
   readonly stay = new Stay()
   /** What was stopped since Pip last heard about it. */
@@ -262,6 +264,7 @@ export class Window {
   take() {
     if (this.driver === 'you') return
     this.driver = 'you'
+    this.session.private = true
     this.form = undefined
     this.turn++
     this.#changed()

@@ -1069,6 +1069,21 @@
         }
       }
     },
+    "/v1/chat/browser/runs/{id}/decide": {
+      "post": {
+        "operationId": "browserDecide",
+        "summary": "Decline the form of a browser job, or ask again after its request expired.",
+        "description": "Needs the feature browserDecisions. Asking again starts with a new page and a new form. An old form can never be sent.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/BrowserDecision"}}}},
+        "responses": {
+          "200": {"description": "Passed on", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserMessageReceipt"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/v1/chat/browser/runs/{id}/form": {
       "post": {
         "operationId": "browserForm",
