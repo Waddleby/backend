@@ -598,7 +598,7 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 func TestHomeAlarmDatabase(t *testing.T) {
 	f := disposable(t)
 	ctx, s := f.ctx, f.store
-	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec(ctx, "UPDATE chat_automation SET paused=false"); err != nil {

@@ -19,15 +19,14 @@ type TriageConfig struct {
 	SelfHosted    bool
 	Mode          string
 	Confidence    float64
-	Window        time.Duration
 	MonthlyTokens int
 	Decide        triage.Decide
 }
 
 // ConfigureTriage runs once before starting connector subscriptions.
 func (s *Store) ConfigureTriage(c TriageConfig) error {
-	if c.Mode != "local" && c.Mode != "shadow" && c.Mode != "filter" || c.Window < time.Second || c.Window > time.Hour || c.MonthlyTokens < 0 || c.MonthlyTokens > 1_000_000_000 || c.Mode != "local" && c.Decide == nil {
-		return errors.New("invalid triage mode, window or input token budget")
+	if c.Mode != "local" && c.Mode != "shadow" && c.Mode != "filter" || c.MonthlyTokens < 0 || c.MonthlyTokens > 1_000_000_000 || c.Mode != "local" && c.Decide == nil {
+		return errors.New("invalid triage mode or input token budget")
 	}
 	if c.Confidence == 0 {
 		c.Confidence = triage.DefaultConfidence
@@ -80,10 +79,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 	if !s.schedule.connectorChecks {
 		return nil
 	}
-	var due bool
-	err := s.db.QueryRow(ctx, `SELECT NOT (SELECT paused FROM chat_automation) AND (
- EXISTS(SELECT FROM connector_events WHERE state='queued' AND triage='checking' AND triage_at<now()-interval '30 seconds') OR
- (SELECT min(received_at)<=$1 OR count(*)>=$2 FROM (SELECT received_at`+pendingTriage+` ORDER BY received_at LIMIT $2) q) IS TRUE)`, now.Add(-cfg.Window), triage.BatchLimit).Scan(&due)
+	group, due, err := s.dueGroup(ctx, now, triage.BatchLimit)
 	if err != nil || !due {
 		return err
 	}
@@ -110,7 +106,8 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
  (EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) OR e.priority OR e.watch_id IS NOT NULL OR e.resource_id='' OR e.conflicting_evidence OR p.choice<>'' OR `+matchingRule+`<>'' OR `+linkedEvent+` OR `+recentMiss+` OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`))
   FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
   WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND `+keptEvent+`
-  ORDER BY e.received_at,e.id LIMIT $1`, triage.BatchLimit, cfg.Mode == "filter")
+  AND ($3 OR EXISTS(SELECT FROM unnest($4::text[],$5::text[]) d(connector,account) WHERE d.connector=e.connector AND d.account=e.account))
+  ORDER BY e.check_by IS NOT NULL,e.received_at,e.id LIMIT $1`, triage.BatchLimit, cfg.Mode == "filter", group.all, group.connectors, group.accounts)
 		if err != nil {
 			return false, err
 		}
@@ -164,8 +161,8 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		}
 		// Evaluate a batch once under the clock. A handled item has either
 		// been classified locally or released straight to Wren.
-		group := newID()
-		if _, err := tx.Exec(ctx, "UPDATE connector_events SET trial=$1 WHERE id=ANY($2::uuid[])", group, ids); err != nil {
+		trial := newID()
+		if _, err := tx.Exec(ctx, "UPDATE connector_events SET trial=$1 WHERE id=ANY($2::uuid[])", trial, ids); err != nil {
 			return false, err
 		}
 		kept := 0

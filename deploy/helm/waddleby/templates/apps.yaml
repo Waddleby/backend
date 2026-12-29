@@ -142,7 +142,6 @@ spec:
             - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser-control:9400"}
             - {name: WADDLEBY_BROWSER_JOBS, value: {{ $v.browser.jobs | quote }}}
             {{- end }}
-            - {name: WADDLEBY_TRIAGE_WINDOW, value: {{ $v.usage.triageWindow | quote }}}
             - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $v.usage.triageMonthlyTokens | int64 | quote }}}
             - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
             {{- else if eq $role "triage" }}

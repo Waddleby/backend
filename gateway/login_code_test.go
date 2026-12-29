@@ -53,7 +53,7 @@ func TestNewCodeReachesOnlyItsField(t *testing.T) {
 	}
 	for _, mode := range []string{"", "hide", codesShow} {
 		g.codes, full = mode, nil
-		if item, err := g.metadata(t.Context(), "new"); err != nil || item != (turn.GmailItem{ID: "new", Thread: "t", From: "no-reply@example.org", Subject: "Your login code"}) || full != nil {
+		if item, err := g.metadata(t.Context(), "new"); err != nil || item != (turn.GmailItem{ID: "new", Thread: "t", From: "no-reply@example.org", Subject: "Your login code", Automated: true}) || full != nil {
 			t.Errorf("%q: %+v %v", mode, item, err)
 		}
 	}

@@ -106,6 +106,7 @@ func (s *Store) Coding(ctx context.Context, r connector.CodingReport) error {
 		if len(r.Ended) > 0 {
 			for i := range r.Ended {
 				o := &r.Ended[i]
+				o.Later = true
 				for _, t := range r.Threads {
 					if o.Resource == "thread:"+t.ID {
 						o.Origin.Link = codingLink(t)

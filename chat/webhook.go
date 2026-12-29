@@ -76,7 +76,7 @@ func (s *Store) Webhook(ctx context.Context, a connector.Account, delivery, kind
 			text = "Slack " + entity + " · " + kind
 			title = "Slack update"
 		}
-		item := connector.Observation{ID: digest, Resource: service + ":" + entity, Version: digest, At: at, Text: text, Origin: origin.Clean()}
+		item := connector.Observation{ID: digest, Resource: service + ":" + entity, Version: digest, At: at, Text: text, Origin: origin.Clean(), Later: hookCanWait(service, kind, origin)}
 		e := connector.Event{ID: digest, Text: title, Items: []connector.Observation{item}}
 		if !e.Valid() {
 			return false, ErrWorkInvalid

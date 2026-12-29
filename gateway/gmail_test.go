@@ -78,7 +78,7 @@ func TestGmailRESTGrant(t *testing.T) {
 			}
 			return gmailResponse(200, `{"historyId":"130","nextPageToken":"next","history":[{"messagesAdded":[{"message":{"id":"one"}},{"message":{"id":"archived"}},{"message":{"id":"gone"}}]}]}`), nil
 		case "/gmail/v1/users/me/messages/one":
-			if q.Get("format") != "metadata" || strings.Join(q["metadataHeaders"], ",") != "From,Subject" || q.Get("fields") != "id,threadId,labelIds,payload(headers(name,value))" {
+			if q.Get("format") != "metadata" || strings.Join(q["metadataHeaders"], ",") != "From,Subject,List-Id,List-Unsubscribe,Precedence,Auto-Submitted" || q.Get("fields") != "id,threadId,labelIds,payload(headers(name,value))" {
 				t.Error("excess message access")
 			}
 			return gmailResponse(200, `{"id":"one","threadId":"group","labelIds":["INBOX"],"snippet":"not allowed","payload":{"headers":[{"name":"From","value":"Sender <sender@example.org>"},{"name":"subject","value":"New\r\nmessage"}]}}`), nil
@@ -265,4 +265,30 @@ func TestCalendarRESTGrant(t *testing.T) {
 		t.Fatal("guest matching or address leakage", err)
 	}
 
+}
+
+// A person's mail must not wait with the newsletters.
+func TestAutomatedMail(t *testing.T) {
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	for _, tc := range []struct {
+		name, from, extra string
+		want              bool
+	}{
+		{"person", "Mia Keller <mia@example.org>", "", false},
+		{"person whose program says so", "mia@example.org", `,{"name":"Auto-Submitted","value":"no"}`, false},
+		{"person named after a role", "noreen@example.org", "", false},
+		{"newsletter", "Shop <hello@shop.example>", `,{"name":"List-Unsubscribe","value":"<https://shop.example/u>"}`, true},
+		{"mailing list", "mia@example.org", `,{"name":"List-Id","value":"<club.example.org>"}`, true},
+		{"out of office", "mia@example.org", `,{"name":"auto-submitted","value":"auto-replied"}`, true},
+		{"receipt", "Shop <no-reply@shop.example>", "", true},
+	} {
+		http.DefaultTransport = googleTransport(func(*http.Request) (*http.Response, error) {
+			return gmailResponse(200, `{"id":"one","threadId":"t","labelIds":["INBOX"],"payload":{"headers":[{"name":"From","value":"`+tc.from+`"},{"name":"Subject","value":"Hello"}`+tc.extra+`]}}`), nil
+		})
+		item, err := googleReader{token: "t", current: func() bool { return true }}.metadata(t.Context(), "one")
+		if err != nil || item.ID == "" || item.Automated != tc.want {
+			t.Errorf("%s: automated %v, %v", tc.name, item.Automated, err)
+		}
+	}
 }

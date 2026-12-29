@@ -39,6 +39,7 @@ func removedSettings() []removedSetting {
 		{"busy-updates", oneOf("adaptive"), "An update that matters can always interrupt a reply or join the conversation as a quiet note."},
 		{"plan-background", oneOf("true"), "Checks of connected apps, scheduled work, research and memory upkeep now always run on your ChatGPT plan. Set it to true to agree. WADDLEBY_CONNECTOR_CHECKS=false and WADDLEBY_SCHEDULED_AI=false still turn off those two parts, and pausing in the app stops the rest."},
 		{"investigation-mode", oneOf("sources"), "Follow-up checks always search synced records and never your messages. Set WADDLEBY_CONNECTOR_CHECKS=false to turn off automatic checks."},
+		{"triage-window", func(string) bool { return true }, ""}, // Only a wait. No start should fail over it.
 		{"booking-mode", oneOf("shadow"), "Bookings are only compared for the report in Activity. Set WADDLEBY_CONNECTOR_CHECKS=false to turn off automatic checks."},
 		{"quiet-hours", oneOf(quietHours), "Quiet hours are 22:00 to 07:00 until you choose your own in the app under Settings, Your Day."},
 		{"mcp-servers", oneOf("[]"), "Add these servers in the web settings under Connectors after the start, and allow their tools there."},

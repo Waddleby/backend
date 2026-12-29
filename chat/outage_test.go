@@ -67,7 +67,7 @@ func (f outageFixture) arrive(source, version string, critical bool, texts map[s
 func (f outageFixture) pass(d time.Duration) {
 	f.t.Helper()
 	s := d.Seconds()
-	f.exec("UPDATE connector_events SET received_at=received_at-make_interval(secs=>$1),started_at=started_at-make_interval(secs=>$1),retry_at=retry_at-make_interval(secs=>$1),held_at=held_at-make_interval(secs=>$1),notice_at=notice_at-make_interval(secs=>$1)", s)
+	f.exec("UPDATE connector_events SET received_at=received_at-make_interval(secs=>$1),check_by=check_by-make_interval(secs=>$1),started_at=started_at-make_interval(secs=>$1),retry_at=retry_at-make_interval(secs=>$1),held_at=held_at-make_interval(secs=>$1),notice_at=notice_at-make_interval(secs=>$1)", s)
 	f.exec("UPDATE connector_accounts SET seen_at=seen_at-make_interval(secs=>$1),read_at=read_at-make_interval(secs=>$1)", s)
 	f.exec("UPDATE model_outages SET since=since-make_interval(secs=>$1),next_try=next_try-make_interval(secs=>$1),told_at=told_at-make_interval(secs=>$1)", s)
 	f.exec("UPDATE brief_items SET release_at=release_at-make_interval(secs=>$1)", s)
