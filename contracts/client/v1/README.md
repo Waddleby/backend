@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.11.0 · Owner API**
+**Contract 1.12.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -151,7 +151,7 @@ The input schemas define the canonical subset new clients should emit. Server ch
 | Response | Exactly one of `result` or `error` is present. Correlate by ID, never arrival order. Ignore late replies to cancelled local waiters. A lost waiter does not cancel committed work. |
 | `changed` | Mark the local view dirty. Coalesce refreshes and repeat if an invalidation arrived while the read was in flight. The frame carries no durable data. |
 | `heartbeat` | Liveness only. The server sends a heartbeat on a 15-second ticker. Do not advance a cursor. |
-| `chat.preview` | Progress only for `replyTo`. Text is always empty. An absent phase clears progress. Render replies only after commit. |
+| `chat.preview` | Progress only for `replyTo`. Text is always empty. An absent phase clears progress. `activity` names the kind of source the turn looks at, such as `mail` or `calendar`, and never any content. Render replies only after commit. |
 | `chat.preview.clear` | Clear all progress indicators. Also clear them on disconnect or identity change. Never use a preview as a receipt. |
 | Loss or suspension | Keep drafts and unresolved identities. Reconnect with bounded backoff and jitter. Subscribe before reading again, then catch up from durable state. Check the current identity before replaying mutations. |
 
@@ -385,7 +385,7 @@ Use the active web session and POST `current` and `password` to `/v1/settings/pa
 
 ### Reply and notification states
 
-An outgoing message is Sent when queued and Read when running or completed. Keep failure recovery visible. Only a writing phase for a currently running message shows typing dots. No partial assistant text is displayed or persisted as chat.
+An outgoing message is Sent when queued and Read when running or completed. Keep failure recovery visible. While a message is running show typing dots after about a second, with a fixed text for its `activity` such as “Reading your calendar”. Show no dots without a connection, or for a running task, which has its own card. Keep each text for at least a second, so that quick steps do not flicker. No partial assistant text is displayed or persisted as chat.
 
 Setup can save quoted delivery preferences as area rules. Mode `work_briefs` collects routine connector updates at work start and lunch. Important updates are exempt from this batching, subject to quiet hours and explicit rules. Mode `work` holds routine items outside work hours and `personal` holds them during work. Important updates are exempt from both. All of them can be changed with a versioned set_attention command.
 

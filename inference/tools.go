@@ -505,6 +505,7 @@ func (s *session) propose(f frame) (resultErr error) {
 		s.step("tool", name, started, failed, input, output)
 	}()
 	s.progress(turn.Reading)
+	s.looksAt(params.Tool, params.Args)
 	if s.trace != nil {
 		s.trace.Calls = append(s.trace.Calls, params.Tool)
 		if !s.started.IsZero() {

@@ -31,7 +31,7 @@ type session struct {
 	contextLookup                   turn.Lookup
 	fact                            bool
 	started                         time.Time
-	report                          func(turn.Phase)
+	report                          func(turn.Progress)
 	visit                           func(string)
 	search                          func([]string)
 	queries                         []string
@@ -48,6 +48,7 @@ type session struct {
 	toolResponse                    string
 	sites                           []string
 	phase                           turn.Phase
+	activity                        turn.Activity
 	trace                           *Trace
 	checkedRecords                  bool
 	guidance                        Skills
@@ -102,7 +103,25 @@ func (s *session) progress(p turn.Phase) {
 	s.phase = p
 	s.step("phase", string(p), time.Time{}, false, fields{"stage": previous}, fields{"stage": string(p)})
 	if s.report != nil {
-		s.report(p)
+		s.report(turn.Progress{Phase: p, Activity: s.activity})
+	}
+}
+
+// looksAt names what the turn reads now. It stays until the turn reads
+// something else, because the model still works with the result.
+func (s *session) looksAt(tool string, args []byte) {
+	var q struct {
+		Account string `json:"account"`
+		Tool    string `json:"tool"`
+	}
+	_ = json.Unmarshal(args, &q)
+	a := turn.ActivityOf(tool, q.Account, q.Tool)
+	if a == "" || a == s.activity {
+		return
+	}
+	s.activity = a
+	if s.report != nil && s.phase == turn.Reading {
+		s.report(turn.Progress{Phase: s.phase, Activity: a})
 	}
 }
 

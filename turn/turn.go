@@ -211,7 +211,7 @@ type Request struct {
 	// IDs for preview delivery stay with the worker. Only fixed phase codes
 	// cross the attempt channel. Reply text is withheld until commit.
 	PreviewID   string         `json:"-"`
-	Report      func(Phase)    `json:"-"`
+	Report      func(Progress) `json:"-"`
 	Search      func([]string) `json:"-"`
 	Visit       func(string)   `json:"-"` // A completed page action on the private attempt channel.
 	Review      bool           `json:"review,omitzero"`

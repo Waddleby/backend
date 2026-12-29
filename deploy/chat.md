@@ -366,7 +366,7 @@ Use a new lower-case note UUID for `add`, the existing UUID for `edit` or `forge
 The socket also sends progress while a message is running. Each frame replaces the previous phase for its reply. Text stays empty until a completed message is available through history.
 
 ~~~json
-{"event":"chat.preview","replyTo":"61e54451-7ee7-48b4-b3ce-e3ce07d81e7f","text":"","phase":"reading"}
+{"event":"chat.preview","replyTo":"61e54451-7ee7-48b4-b3ce-e3ce07d81e7f","text":"","phase":"reading","activity":"calendar"}
 {"event":"chat.preview","replyTo":"61e54451-7ee7-48b4-b3ce-e3ce07d81e7f","text":"","phase":"writing"}
 {"event":"chat.preview.clear"}
 ~~~
