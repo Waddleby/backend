@@ -1,7 +1,9 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -34,20 +36,22 @@ type fakeSessions struct {
 	touches, heard atomic.Int32
 	call           atomic.Value // Set while only this call keeps the session open.
 	ended          chan struct{}
+	withdrawn      chan struct{}
 }
 
-func (f *fakeSessions) WebSession(key string, touch bool) (bool, string) {
+func (f *fakeSessions) WebSession(key string, touch bool) (bool, chat.CallRef) {
 	if f.locked.Load() || key != f.key {
-		return false, ""
+		return false, chat.CallRef{}
 	}
 	if touch {
 		f.touches.Add(1)
 	}
-	call, _ := f.call.Load().(string)
+	call, _ := f.call.Load().(chat.CallRef)
 	return true, call
 }
-func (f *fakeSessions) Heard(string, string)         { f.heard.Add(1) }
+func (f *fakeSessions) Heard(string, chat.CallRef)   { f.heard.Add(1) }
 func (f *fakeSessions) Ended(string) <-chan struct{} { return f.ended }
+func (f *fakeSessions) Withdrawn() <-chan struct{}   { return f.withdrawn }
 
 func TestWebSessionSocket(t *testing.T) {
 	s := New(&chat.Store{})
@@ -118,7 +122,8 @@ func TestWebSessionSocket(t *testing.T) {
 	// Only a call keeps the session open now. The store is empty, so whatever
 	// gets past the check fails differently.
 	const inCall = "581d61d3-a22b-47e4-9b27-d76e2475ba46"
-	web.call.Store(inCall)
+	running := chat.CallRef{ID: "0b1c5c0e-6f0d-4c35-9d5b-1f2f6c1c8a10", Chat: inCall}
+	web.call.Store(running)
 	for _, method := range []string{"chat.send", "work.change", "memory.change", "file.get", "prompt.get", "records.list", "chat.history"} {
 		if got := request(method); !strings.Contains(got, `"sign_in_again"`) {
 			t.Fatal("an unattended page reached", method, got)
@@ -138,6 +143,25 @@ func TestWebSessionSocket(t *testing.T) {
 		if refused := rec.Code == 401 && strings.Contains(rec.Header().Get("WWW-Authenticate"), "insufficient_user_authentication"); refused == allowed || !allowed && !refused {
 			t.Fatal("unattended page", path, rec.Code, rec.Body)
 		}
+	}
+	// No other call and no other chat takes a transcript.
+	for _, r := range []chat.CallRecord{
+		{ID: inCall, ChatID: inCall}, {ID: running.ID, ChatID: running.ID}, {ID: running.ID, ChatID: inCall, TopicID: running.ID},
+	} {
+		r.Turns = []chat.CallTurn{}
+		body, _ := json.Marshal(r)
+		req := httptest.NewRequest("POST", "/v1/chat/calls", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer test-session")
+		req.Header.Set("X-Waddleby-Contract", "v1")
+		rec := httptest.NewRecorder()
+		s.Handler(strings.Repeat("a", 64)).ServeHTTP(rec, req)
+		if rec.Code != 401 || !strings.Contains(rec.Body.String(), "sign_in_again") {
+			t.Fatal("an unattended page wrote another transcript", rec.Code, r)
+		}
+	}
+	if !running.Owns(chat.CallRecord{ID: running.ID, ChatID: inCall}) {
+		t.Fatal("the transcript of the call itself is refused")
 	}
 	locked.Store(true)
 	s.store.Invalidate()

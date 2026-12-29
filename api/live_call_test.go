@@ -2,12 +2,15 @@ package api
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/coder/websocket"
@@ -273,15 +276,17 @@ func TestCallHoldsSession(t *testing.T) {
 	f, _ := startManaged(t, b, hold(time.Hour))
 	c := b.next()
 	// A muted microphone still sends audio, and the voice may talk to itself.
-	b.say(c, `{"type":"session.input_audio.append","audio":"AAAA"}`, heardQuestion,
-		`{"type":"session.input_transcript.delta","event_id":"dot","start_ms":1000,"end_ms":1100,"delta":"."}`)
+	b.say(c, `{"type":"session.input_audio.append","audio":"AAAA"}`, heardQuestion)
+	for i, sound := range []string{".", "[noise]", " —", "♪", "(soft ", "music)", "…"} {
+		b.say(c, fmt.Sprintf(`{"type":"session.input_transcript.delta","start_ms":%d,"end_ms":%d,"delta":%q}`, 100*i, 100*i+90, sound))
+	}
 	f.add(chat.CallNews{Turn: "one", Body: "Still quiet."})
 	b.expect(c, "commentary", "Still quiet.")
 	if n := web.heard.Load(); n != 0 {
 		t.Fatal("silence kept the session open", n)
 	}
 	// The provider replays words after a reconnect.
-	b.say(c, heardAnswer, heardAnswer, firstRequest)
+	b.say(c, heardAnswer, heardAnswer, strings.Replace(heardAnswer, `"event_id":"b",`, "", 1), firstRequest)
 	b.expect(c, "thinking", "accepted")
 	if n := web.heard.Load(); n != 1 {
 		t.Fatal("speech was not counted once", n)
@@ -292,4 +297,53 @@ func TestCallHoldsSession(t *testing.T) {
 	web.ended = make(chan struct{})
 	f, _ = startManaged(t, b, hold(0))
 	hungUp(f, b.next())
+
+	// After a restart nobody knows the device, and the browser session is gone.
+	web.withdrawn = make(chan struct{})
+	resumed := func(c chat.LiveCall) func(*managedCall) {
+		return func(m *managedCall) {
+			old := s.resume(nil, c)
+			m.holder, m.until = old.holder, old.until
+		}
+	}
+	f, _ = startManaged(t, b, resumed(chat.LiveCall{Started: time.Now(), Browser: true}))
+	hungUp(f, b.next())
+	f, _ = startManaged(t, b, resumed(chat.LiveCall{Started: time.Now().Add(-longestCall)}))
+	hungUp(f, b.next())
+	f, _ = startManaged(t, b, resumed(chat.LiveCall{Started: time.Now()}))
+	c = b.next()
+	b.say(c, heardAnswer, firstRequest)
+	b.expect(c, "thinking", "accepted")
+	close(web.withdrawn)
+	hungUp(f, c)
+}
+
+type unreachable struct{ until time.Time }
+
+func (u unreachable) RoundTrip(*http.Request) (*http.Response, error) {
+	if time.Now().Before(u.until) {
+		return nil, errors.New("no network")
+	}
+	return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
+}
+
+// A call goes on at the provider while it cannot be reached, so signing out
+// keeps trying. Any other call is given up after a minute.
+func TestHangUpWaitsForProvider(t *testing.T) {
+	for _, signedOut := range []bool{true, false} {
+		synctest.Test(t, func(t *testing.T) {
+			f, start := &fakeCalls{closed: make(chan struct{})}, time.Now()
+			m := &managedCall{Session: "live_1", store: f, url: "http://provider.test", voice: &liveVoice{transport: unreachable{start.Add(5 * time.Minute)}}}
+			if signedOut {
+				gone := make(chan struct{})
+				close(gone)
+				m.gone = gone
+			}
+			m.run(t.Context(), nil)
+			if waited := time.Since(start); waited > 5*time.Minute != signedOut {
+				t.Fatal("signed out", signedOut, "gave up after", waited)
+			}
+			<-f.closed
+		})
+	}
 }

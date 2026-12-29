@@ -82,17 +82,29 @@ func (j *Job) spoken(ctx context.Context, tx pgx.Tx) (*callContext, error) {
 	return c, nil
 }
 
-type LiveCall struct{ ID, Topic, Session string }
+type LiveCall struct {
+	ID, Topic, Session string
+	Started            time.Time
+	// Browser calls belong to a session that a restart ends.
+	Browser bool
+}
+
+// fromBrowser marks the session of such a call. Provider IDs have no colon.
+const fromBrowser = "browser:"
 
 // OpenCall records that the server takes part in this call.
 func (s *Store) OpenCall(ctx context.Context, c LiveCall) error {
 	if !ValidID(c.ID) || c.Topic != "" && !ValidID(c.Topic) || c.Session == "" {
 		return ErrWorkInvalid
 	}
+	session := c.Session
+	if c.Browser {
+		session = fromBrowser + session
+	}
 	tag, err := s.db.Exec(ctx, `INSERT INTO live_calls(id,topic_id,session)
  SELECT $1,t.id,$3 FROM topics t WHERE (t.id=nullif($2,'')::uuid OR $2='' AND t.is_chat)
  AND NOT EXISTS(SELECT FROM topics WHERE id=$1) AND NOT EXISTS(SELECT FROM messages WHERE id=$1)
- ON CONFLICT(id) DO UPDATE SET session=excluded.session,seen_at=now() WHERE live_calls.seen_at<=now()-interval '90 seconds'`, c.ID, c.Topic, c.Session)
+ ON CONFLICT(id) DO UPDATE SET session=excluded.session,seen_at=now() WHERE live_calls.seen_at<=now()-interval '90 seconds'`, c.ID, c.Topic, session)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrConflict
 	}
@@ -113,8 +125,9 @@ func (s *Store) CloseCall(ctx context.Context, id string) error {
 
 // OpenCalls returns the calls to join again after a restart.
 func (s *Store) OpenCalls(ctx context.Context) ([]LiveCall, error) {
-	rows, err := s.db.Query(ctx, `SELECT c.id::text,CASE WHEN t.is_chat THEN '' ELSE t.id::text END,c.session
- FROM live_calls c JOIN topics t ON t.id=c.topic_id WHERE c.`+liveCall)
+	rows, err := s.db.Query(ctx, `SELECT c.id::text,CASE WHEN t.is_chat THEN '' ELSE t.id::text END,
+ CASE WHEN starts_with(c.session,$1) THEN substr(c.session,length($1)+1) ELSE c.session END,c.started_at,starts_with(c.session,$1)
+ FROM live_calls c JOIN topics t ON t.id=c.topic_id WHERE c.`+liveCall, fromBrowser)
 	if err != nil {
 		return nil, err
 	}

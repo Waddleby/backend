@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"waddleby.local/waddleby/chat"
 )
 
 const browserProtocol = "waddleby.v1"
@@ -111,7 +113,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	if browser {
 		revoked = s.Web.Ended(session)
 	}
-	call := ""
+	var call chat.CallRef
 	valid := func(touch bool) bool {
 		if !browser {
 			return true
@@ -170,10 +172,13 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			if !valid(req.mutation()) {
 				return
 			}
-			if call != "" && !req.duringCall(call) {
-				frame, err = json.Marshal(socketResponse{ID: req.ID, Error: signInAgain})
-			} else {
+			switch {
+			case call.ID == "":
 				frame, err = s.respond(ctx, req, browser)
+			case req.duringCall(call):
+				frame, err = s.respond(context.WithValue(ctx, callKey{}, call), req, browser)
+			default:
+				frame, err = json.Marshal(socketResponse{ID: req.ID, Error: signInAgain})
 			}
 			if err != nil {
 				return

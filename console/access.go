@@ -20,6 +20,7 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"golang.org/x/crypto/argon2"
+	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/settings"
 )
 
@@ -39,9 +40,9 @@ type device struct {
 // open, but only for what that call needs. Everything else needs the owner's
 // hands on this page within the last half hour.
 type session struct {
-	used  time.Time // The last click, key press or sign-in.
-	heard time.Time // The last words of the caller, as the server heard them.
-	call  string    // The conversation of that call.
+	used  time.Time    // The last click, key press or sign-in.
+	heard time.Time    // The last words of the caller, as the server heard them.
+	call  chat.CallRef // That call.
 	ended chan struct{}
 }
 
@@ -50,14 +51,15 @@ const idle = 30 * time.Minute
 func (s *session) fresh() bool { return time.Since(s.used) < idle }
 
 type access struct {
-	mu       sync.Mutex
-	sessions map[string]*session
-	failures int
-	retry    time.Time
-	code     string
-	expires  time.Time
-	devices  []device
-	revoked  map[string]chan struct{}
+	mu        sync.Mutex
+	sessions  map[string]*session
+	failures  int
+	retry     time.Time
+	code      string
+	expires   time.Time
+	devices   []device
+	revoked   map[string]chan struct{}
+	withdrawn chan struct{} // Closes when a device or the other sessions lose access.
 }
 
 // find returns an open session and forgets one that is over. It needs the lock.
@@ -191,6 +193,7 @@ func (c *Console) changePassword(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	current.used = time.Now()
+	a.withdraw()
 	w.WriteHeader(204)
 }
 
@@ -284,30 +287,30 @@ func (c *Console) issueSession(w http.ResponseWriter, r *http.Request) {
 // WebSession checks the session of a browser chat, which it shares with
 // settings. Passive synchronization must not extend an unattended session, so
 // only a touch does. While nothing but a call keeps the session open, call
-// names its conversation, and no touch counts until the owner signs in again.
-func (c *Console) WebSession(token string, touch bool) (open bool, call string) {
+// names it, and no touch counts until the owner signs in again.
+func (c *Console) WebSession(token string, touch bool) (open bool, call chat.CallRef) {
 	a := &c.access
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	s := a.find(token)
 	switch {
 	case s == nil:
-		return false, ""
+		return false, chat.CallRef{}
 	case !s.fresh():
 		return true, s.call
 	case touch:
 		s.used = time.Now()
 	}
-	return true, ""
+	return true, chat.CallRef{}
 }
 
 // Heard counts the owner's words in a running call as use of the session that
 // started it. It never revives a session that is over.
-func (c *Console) Heard(token, call string) {
+func (c *Console) Heard(token string, call chat.CallRef) {
 	a := &c.access
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if s := a.find(token); s != nil && call != "" {
+	if s := a.find(token); s != nil && call.ID != "" {
 		s.heard, s.call = time.Now(), call
 	}
 }
@@ -323,6 +326,26 @@ func (c *Console) Ended(token string) <-chan struct{} {
 	over := make(chan struct{})
 	close(over)
 	return over
+}
+
+// Withdrawn closes when the owner next removes a device or changes the
+// password. A call from before a restart does not know which device it is on.
+func (c *Console) Withdrawn() <-chan struct{} {
+	a := &c.access
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.withdrawn == nil {
+		a.withdrawn = make(chan struct{})
+	}
+	return a.withdrawn
+}
+
+// withdraw needs the lock.
+func (a *access) withdraw() {
+	if a.withdrawn != nil {
+		close(a.withdrawn)
+		a.withdrawn = nil
+	}
 }
 
 func bearer(r *http.Request) string {
@@ -341,7 +364,7 @@ func (c *Console) signInFirst(r *http.Request) bool {
 		return false
 	}
 	_, call := c.WebSession(bearer(r), false)
-	return call != ""
+	return call.ID != ""
 }
 
 func (c *Console) authorized(r *http.Request, logout bool) bool {
@@ -434,6 +457,7 @@ func (c *Console) accessRoute(w http.ResponseWriter, r *http.Request) {
 			a.devices = next
 			close(a.revoked[d.Digest])
 			delete(a.revoked, d.Digest)
+			a.withdraw()
 			w.WriteHeader(204)
 		default:
 			w.WriteHeader(400)

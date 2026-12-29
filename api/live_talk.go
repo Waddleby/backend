@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"waddleby.local/waddleby/chat"
@@ -44,6 +45,7 @@ type liveTalk struct {
 	fresh   []said // Caller's words that no request contains yet.
 	seen    map[string]bool
 	pending []liveEvent
+	spoke   int // End of the last words that counted as speech.
 	cutoff  int
 }
 
@@ -56,8 +58,8 @@ const (
 
 var closing = regexp.MustCompile(`^[.?!…。？！]+$`)
 
-// receive reports whether the caller said something new. Noise, silence and a
-// muted microphone produce no words.
+// receive reports whether the caller said something new. Silence and a muted
+// microphone produce no words. Noise can arrive as a caption without any.
 func (t *liveTalk) receive(e liveEvent) (spoke bool) {
 	if e.ID != "" && !t.first(e.ID) {
 		return false
@@ -80,13 +82,34 @@ func (t *liveTalk) receive(e liveEvent) (spoke bool) {
 		if len(t.lines) > 200 {
 			t.lines = slices.Clone(t.lines[100:])
 		}
-		return s.owner && strings.TrimSpace(s.text) != ""
+		if !s.owner || s.end <= t.spoke {
+			return false
+		}
+		line := t.lines[len(t.lines)-1].text
+		if words(line) <= words(strings.TrimSuffix(line, s.text)) {
+			return false
+		}
+		t.spoke = s.end
+		return true
 	case "session.delegation.created":
 		if e.Delegation.ID != "" && e.Delegation.Target == "client" && e.Offset != nil && *e.Offset > t.cutoff && t.first("delegation "+e.Delegation.ID) {
 			t.pending = append(t.pending, e)
 		}
 	}
 	return false
+}
+
+// sound is a caption such as [noise] or (music). Its closing bracket can come later.
+var sound = regexp.MustCompile(`\[[^\]]*(\]|$)|\([^)]*(\)|$)|<[^>]*(>|$)|\*[^*]*(\*|$)`)
+
+// words counts the letters and digits that were spoken.
+func words(text string) (n int) {
+	for _, c := range sound.ReplaceAllString(text, "") {
+		if unicode.IsLetter(c) || unicode.IsNumber(c) {
+			n++
+		}
+	}
+	return n
 }
 
 // first is false for an event that the provider repeats after reconnecting.

@@ -114,7 +114,7 @@ func (s *Server) browserLive(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case !open:
 			_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
-		case call != "":
+		case call.ID != "":
 			_ = conn.Close(closeSignIn, "Sign in again")
 		default:
 			return true

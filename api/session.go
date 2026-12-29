@@ -1,25 +1,36 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 
 	"github.com/coder/websocket"
+
+	"waddleby.local/waddleby/chat"
 )
 
 // Sessions are the owner's signed-in browser tabs.
 type Sessions interface {
 	// WebSession checks a session, and a touch counts as use. While only a
-	// call keeps it open, call names the conversation of that call.
-	WebSession(token string, touch bool) (open bool, call string)
+	// call keeps it open, call names that call.
+	WebSession(token string, touch bool) (open bool, call chat.CallRef)
 	// Heard reports the caller's words in a call that this session started.
-	Heard(token, call string)
+	Heard(token string, call chat.CallRef)
 	// Ended closes as soon as the session does.
 	Ended(token string) <-chan struct{}
+	// Withdrawn closes when any device is removed or the password changes.
+	Withdrawn() <-chan struct{}
 }
 
 type sessionKey struct{}
+
+// callKey holds the call that alone keeps the session of a request open.
+type callKey struct{}
+
+func onlyCall(ctx context.Context) (chat.CallRef, bool) {
+	c, ok := ctx.Value(callKey{}).(chat.CallRef)
+	return c, ok
+}
 
 const (
 	signInAgain = "sign_in_again"
@@ -28,8 +39,9 @@ const (
 )
 
 // duringCall is everything a session may do that only a call keeps open: read
-// the conversation of the call and save its transcript.
-func duringCall(r *http.Request, call string) bool {
+// the conversation of the call and save its transcript. What such a read returns
+// is limited in readPage, and which transcript is accepted in saveCall.
+func duringCall(r *http.Request, call chat.CallRef) bool {
 	switch r.Method + " " + r.URL.Path {
 	case "POST /v1/chat/calls":
 		return true
@@ -40,7 +52,7 @@ func duringCall(r *http.Request, call string) bool {
 	return false
 }
 
-func (r socketRequest) duringCall(call string) bool {
+func (r socketRequest) duringCall(call chat.CallRef) bool {
 	if r.Method != "chat.history" {
 		return false
 	}
@@ -48,8 +60,8 @@ func (r socketRequest) duringCall(call string) bool {
 	return err == nil && q.newest(call)
 }
 
-func (q readQuery) newest(call string) bool {
-	return q["scope"] == call && q.only("scope", "workspace", "limit", "workspaceTag")
+func (q readQuery) newest(call chat.CallRef) bool {
+	return q["scope"] == call.Conversation() && q.only("scope", "workspace", "limit")
 }
 
 // touches reports whether a request is something the owner did. A page saves
@@ -73,11 +85,11 @@ type holder struct {
 
 func (s *Server) holder(ctx context.Context, offer voiceOffer) holder {
 	if token, ok := ctx.Value(sessionKey{}).(string); ok {
-		conversation := cmp.Or(offer.TopicID, offer.ChatID)
+		call := chat.CallRef{ID: offer.CallID, Chat: offer.ChatID, Topic: offer.TopicID}
 		return holder{
 			gone:  s.Web.Ended(token),
 			open:  func() bool { open, _ := s.Web.WebSession(token, false); return open },
-			heard: func() { s.Web.Heard(token, conversation) },
+			heard: func() { s.Web.Heard(token, call) },
 		}
 	}
 	revoked, _ := ctx.Value(revocationKey{}).(<-chan struct{})

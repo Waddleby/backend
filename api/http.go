@@ -92,6 +92,10 @@ func (s *Server) Handler(token string) http.Handler {
 			problem(w, 422, "invalid_call")
 			return
 		}
+		if call, ok := onlyCall(r.Context()); ok && !call.Owns(record) {
+			needSignIn(w)
+			return
+		}
 		if err := s.store.SaveCall(r.Context(), record); err != nil {
 			status, reason := statusFor(err)
 			problem(w, status, reason)
@@ -168,9 +172,12 @@ func (s *Server) Handler(token string) http.Handler {
 		authenticated := len(token) == 64 && subtle.ConstantTimeCompare([]byte(key), []byte(token)) == 1
 		if !authenticated && ok && s.Web != nil && socket == nil && r.URL.Path != "/v1/chat/push" {
 			open, call := s.Web.WebSession(key, touches(r))
-			if call != "" && !duringCall(r, call) {
-				needSignIn(w)
-				return
+			if call.ID != "" {
+				if !duringCall(r, call) {
+					needSignIn(w)
+					return
+				}
+				r = r.WithContext(context.WithValue(r.Context(), callKey{}, call))
 			}
 			if open {
 				r = r.WithContext(context.WithValue(r.Context(), sessionKey{}, key))

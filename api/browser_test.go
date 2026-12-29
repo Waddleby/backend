@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"waddleby.local/waddleby/chat"
 )
 
 func TestBrowserSocket(t *testing.T) {
@@ -33,7 +35,8 @@ func TestBrowserSocket(t *testing.T) {
 	defer service.Close()
 	revoked := make(chan struct{})
 	s := New(nil)
-	s.Web = &fakeSessions{key: "session"}
+	web := &fakeSessions{key: "session"}
+	s.Web = web
 	s.Device = func(key string) <-chan struct{} {
 		if key == "device" {
 			return revoked
@@ -87,6 +90,13 @@ func TestBrowserSocket(t *testing.T) {
 	if err := echo(stranger, "guess"); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 		t.Fatal("unknown session", err)
 	}
+	// Its sites are signed in, so a page that only a call keeps open has no part in it.
+	web.call.Store(chat.CallRef{ID: "call"})
+	unattended, _ := dial("")
+	if err := echo(unattended, "session"); websocket.CloseStatus(err) != closeSignIn {
+		t.Fatal("an unattended page uses the browser", err)
+	}
+	web.call.Store(chat.CallRef{})
 	device, _ := dial("device")
 	if err := echo(device, ""); err != nil {
 		t.Fatal(err)

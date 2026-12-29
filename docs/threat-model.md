@@ -6,7 +6,7 @@ Treat messages, provider responses, files and model-generated proposals as untru
 
 | Boundary | What to protect | Where to check |
 | --- | --- | --- |
-| Browser and paired clients | Bootstrap password, sessions, device credentials and drafts. During a live call an unattended page can show the conversation of the call for up to 91 minutes after the last click. Anyone in the room can speak to that call. Approvals, settings and other lists need a new sign-in after 30 minutes | [Enrollment and device access](../console/access_test.go) |
+| Browser and paired clients | Bootstrap password, sessions, device credentials and drafts. During a live call an unattended page can show the conversation of the call for up to 91 minutes after the last click. Anyone in the room can speak to that call and ask it about other chats and connected apps. Approvals, settings and other lists need a new sign-in after 30 minutes | [Enrollment and device access](../console/access_test.go) |
 | API | Owner and device authentication, optional push and voice credentials, authenticated approval decisions, transcripts of running calls. Copies of the call audio arrive with them and are dropped unread | [Web settings](../deploy/web.md) |
 | MCP gateway | Account grants, connector credentials, provider sessions and external writes | [Connector permissions](../deploy/connectors.md) and [consent tests](../gateway/gateway_test.go) |
 | Worker | Conversation history, pending work, database transactions and content references | [Scheduling](../deploy/chat.md#scheduling) and [delivery](../deploy/findings.md) |

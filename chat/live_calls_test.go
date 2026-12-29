@@ -78,6 +78,22 @@ func TestCallContextDatabase(t *testing.T) {
 			t.Fatal("open", id, err)
 		}
 	}
+	web := newID()
+	if err := s.OpenCall(ctx, LiveCall{ID: web, Session: "live_2", Browser: true}); err != nil {
+		t.Fatal(err)
+	}
+	open, err := s.OpenCalls(ctx)
+	if err != nil || len(open) != 2 {
+		t.Fatal("running calls", open, err)
+	}
+	for _, c := range open {
+		if c.Browser != (c.ID == web) || c.Session != map[bool]string{true: "live_2", false: "live_1"}[c.Browser] || c.Started.IsZero() {
+			t.Fatalf("a restart takes one kind of call for the other: %+v", c)
+		}
+	}
+	if err := s.CloseCall(ctx, web); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "Hello", VoiceRequest: true, CallID: main}, ""); !errors.Is(err, ErrWorkInvalid) {
 		t.Fatal("a call took the place of the chat", err)
 	}

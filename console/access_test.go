@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"waddleby.local/waddleby/chat"
 )
 
 func TestEnrollmentAndDeviceAccess(t *testing.T) {
@@ -98,7 +100,7 @@ func TestEnrollmentAndDeviceAccess(t *testing.T) {
 	if err := restarted.LoadDevices(); err != nil {
 		t.Fatal(err)
 	}
-	revoked := restarted.Device(key)
+	revoked, withdrawn := restarted.Device(key), restarted.Withdrawn()
 	if revoked == nil {
 		t.Fatal("device not persisted")
 	}
@@ -110,6 +112,11 @@ func TestEnrollmentAndDeviceAccess(t *testing.T) {
 	case <-revoked:
 	default:
 		t.Fatal("active socket left open")
+	}
+	select {
+	case <-withdrawn:
+	default:
+		t.Fatal("a call from before a restart outlives its device")
 	}
 	if restarted.Device(key) != nil {
 		t.Fatal("revoked device still authorized")
@@ -206,7 +213,7 @@ func TestCallKeepsSession(t *testing.T) {
 	}
 	state := func(key string, open bool, call string) {
 		t.Helper()
-		if gotOpen, gotCall := c.WebSession(key, true); gotOpen != open || gotCall != call {
+		if gotOpen, gotCall := c.WebSession(key, true); gotOpen != open || gotCall.ID != call {
 			t.Fatal("session", gotOpen, gotCall)
 		}
 	}
@@ -227,7 +234,7 @@ func TestCallKeepsSession(t *testing.T) {
 
 	ago(31*time.Minute, time.Hour)
 	s.heard = time.Now().Add(-29 * time.Minute)
-	c.Heard(tab, "call")
+	c.Heard(tab, chat.CallRef{ID: "call"})
 	state(tab, true, "call")
 	state(tab, true, "call") // The touch before changed nothing.
 	for _, path := range []string{"", "/devices", "/gateway", "/passkeys", "/skills"} {
@@ -246,7 +253,7 @@ func TestCallKeepsSession(t *testing.T) {
 	// The usual half hour starts from the last words. Nothing revives it.
 	ended := c.Ended(tab)
 	ago(31*time.Minute, 31*time.Minute)
-	c.Heard(tab, "call")
+	c.Heard(tab, chat.CallRef{ID: "call"})
 	state(tab, false, "")
 	select {
 	case <-ended:
@@ -257,15 +264,21 @@ func TestCallKeepsSession(t *testing.T) {
 	// Another tab changes the password, or this one signs out during a call.
 	one, other := login("", ""), login("", "")
 	ended = c.Ended(other)
+	withdrawn := c.Withdrawn()
 	invoke("POST", "/password", one, `{"current":"a synthetic choice","password":"another choice"}`, 204)
 	select {
 	case <-ended:
 	default:
 		t.Fatal("the call of another session goes on")
 	}
+	select {
+	case <-withdrawn:
+	default:
+		t.Fatal("a call from before a restart outlives a password change")
+	}
 	s, ended = c.access.sessions[one], c.Ended(one)
 	ago(31*time.Minute, 0)
-	c.Heard(one, "call")
+	c.Heard(one, chat.CallRef{ID: "call"})
 	invoke("DELETE", "/devices", one, "", 204)
 	select {
 	case <-ended:

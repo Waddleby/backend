@@ -38,7 +38,7 @@ type callStore interface {
 type managedCall struct {
 	chat.LiveCall
 	holder
-	until time.Time // Only for a call that keeps a browser session open.
+	until time.Time // A call of a browser, or from before a restart, ends then.
 	store callStore
 	voice *liveVoice
 	url   string
@@ -61,6 +61,8 @@ const (
 	joinTimeout = 4 * time.Second
 	// A lost connection usually returns at once. After this the call is gone.
 	rejoinFor = time.Minute
+	// A call that must end is still running at the provider meanwhile.
+	hangUpFor = 15 * time.Minute
 	// The page ends a call after an hour and says why. This is for a page that
 	// does not, because speech keeps its session open.
 	longestCall = 61 * time.Minute
@@ -74,7 +76,11 @@ func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall, h 
 	if c.Session == "" {
 		return false
 	}
-	m := &managedCall{LiveCall: c, holder: h, until: time.Now().Add(longestCall), store: s.store, voice: v, url: s.liveURL()}
+	c.Browser = h.heard != nil
+	m := &managedCall{LiveCall: c, holder: h, store: s.store, voice: v, url: s.liveURL()}
+	if c.Browser {
+		m.until = time.Now().Add(longestCall)
+	}
 	dial, cancel := context.WithTimeout(ctx, joinTimeout)
 	defer cancel()
 	conn, err := m.attach(dial)
@@ -89,6 +95,16 @@ func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall, h 
 	return s.follow(m, conn)
 }
 
+// resume takes over a call of the process before. It belongs to nobody known
+// anymore, so any withdrawn access ends it. A browser session did not survive.
+func (s *Server) resume(v *liveVoice, c chat.LiveCall) *managedCall {
+	m := &managedCall{LiveCall: c, gone: s.Web.Withdrawn(), until: c.Started.Add(longestCall), store: s.store, voice: v, url: s.liveURL()}
+	if c.Browser {
+		m.until = c.Started
+	}
+	return m
+}
+
 // ResumeCalls joins the calls that were running when the server stopped.
 func (s *Server) ResumeCalls(ctx context.Context) error {
 	v := s.currentVoice()
@@ -100,7 +116,7 @@ func (s *Server) ResumeCalls(ctx context.Context) error {
 		return err
 	}
 	for _, c := range calls {
-		m := &managedCall{LiveCall: c, store: s.store, voice: v, url: s.liveURL()}
+		m := s.resume(v, c)
 		if m.talk.earlier, err = s.store.Heard(ctx, c.ID); err != nil {
 			return err
 		}
@@ -178,7 +194,7 @@ func (m *managedCall) run(ctx context.Context, conn *websocket.Conn) {
 		if ctx.Err() != nil {
 			return
 		}
-		if errors.Is(err, errCallOver) || time.Since(lost) > rejoinFor {
+		if errors.Is(err, errCallOver) || time.Since(lost) > hangUpFor || time.Since(lost) > rejoinFor && !m.finished() {
 			break
 		}
 		select {
@@ -233,11 +249,11 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 		settled = time.After(lateMS * time.Millisecond)
 	}
 	var limit <-chan time.Time
-	if m.heard != nil {
+	if !m.until.IsZero() {
 		limit = time.After(time.Until(m.until))
 	}
 	for {
-		if m.over() {
+		if m.finished() {
 			return m.hangUp(ctx, conn, events, failed)
 		}
 		changed := m.store.Watch()
@@ -253,7 +269,6 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 		case <-changed:
 		case <-m.gone:
 		case <-limit:
-			return m.hangUp(ctx, conn, events, failed)
 		case <-alive.C:
 			_ = m.store.KeepCall(ctx, m.ID)
 		case <-settled:
@@ -284,6 +299,11 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 			goto wait
 		}
 	}
+}
+
+// finished reports whether the call must end now.
+func (m *managedCall) finished() bool {
+	return m.over() || !m.until.IsZero() && !time.Now().Before(m.until)
 }
 
 // hangUp ends the call for everyone in it. A page or an app that lost its
@@ -317,7 +337,7 @@ func copiedAudio(data []byte) bool {
 // request hands the caller's words to the owner's agent. The ID follows from
 // the delegation, so a repeated event never starts the work twice.
 func (m *managedCall) request(ctx context.Context, conn *websocket.Conn) error {
-	if m.over() {
+	if m.finished() {
 		return nil
 	}
 	id, words := m.talk.take()
