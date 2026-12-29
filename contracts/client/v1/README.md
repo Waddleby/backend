@@ -199,6 +199,8 @@ Offer **Remove** next to it, with `action` `dismiss`. That forgets the request a
 
 The reply has one outcome for each decision. Approved actions run in the order in which Pip asked, and the first that is not done stops the rest. A stopped one is `changed`, and `result` says so. If the reply is lost, send the same request with the same `commandId`. It returns what happened and never runs anything twice. A receipt is never deleted, so a refused command stays bound to its content too. `running` means it is still on its way. `unknown` means nobody can tell anymore. The same `commandId` with other content is `409 command_conflict`.
 
+A group causes one push. If something others wait for ends soon, one silent reminder follows, about an hour before or shortly before quiet hours. `remindAt` names the time. Do not add reminders of your own.
+
 A push with `promptId` only says where to look. Check the chat ID, refresh and open the current prompt. Never put arguments, provider text or an action in a notification.
 
 Closing a prompt decides nothing. A spoken or typed message can answer a question, never approve.

@@ -93,7 +93,7 @@ func (c *Service) prompt(v *review) integration.Prompt {
 	}
 	switch p.State {
 	case "pending":
-		p.Expires = v.Expires.Truncate(time.Second)
+		p.Expires, p.Remind = v.Expires.Truncate(time.Second), v.Remind.Truncate(time.Second)
 	case "unknown":
 		if home := promptHomes[cmp.Or(v.Via, v.Service)]; home != "" {
 			p.Links = []widget.Link{{Kind: "web", Label: "Open " + v.Provider, URL: home, Own: true}}

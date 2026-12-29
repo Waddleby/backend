@@ -160,6 +160,10 @@ func (c *Service) askAgain(ctx context.Context, id string) (integration.PromptOu
 		c.mu.Unlock()
 		return integration.PromptOutcome{}, integration.ErrPromptChanged
 	}
+	if why := c.crowded(old.origin); why != "" {
+		c.mu.Unlock()
+		return integration.PromptOutcome{ID: id, State: promptStates[old.State], Result: why + " Decide on some of them first."}, nil
+	}
 	old.reserving = true
 	scope, q, state := turn.Scope{Topic: old.topic, Origin: old.origin}, old.Query, promptStates[old.State]
 	c.mu.Unlock()

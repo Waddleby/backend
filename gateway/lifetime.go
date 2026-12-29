@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +26,45 @@ const (
 	aRevision = 12 * time.Hour
 	aDay      = 24 * time.Hour
 )
+
+// More than this is not a list the owner reads, it is a flood. The text says so
+// to Pip and, if they ask again themselves, to the owner.
+const (
+	maxOpen  = 30
+	maxGroup = 12
+	// Ended requests stay for a day. This only bounds memory.
+	maxKept = 400
+)
+
+// crowded says why no other request fits. Follow-ups count with the owner
+// message they go back to. Caller holds c.mu.
+func (c *Service) crowded(origin string) string {
+	open, group, root := 0, 0, c.family(origin)
+	for _, v := range c.reviews {
+		if v.State == "pending" {
+			open++
+			if origin != "" && v.family() == root {
+				group++
+			}
+		}
+	}
+	switch {
+	case open >= maxOpen:
+		return "Already " + strconv.Itoa(open) + " requests wait for a decision."
+	case group >= maxGroup:
+		return "Already " + strconv.Itoa(group) + " requests of this message wait for a decision."
+	}
+	return ""
+}
+
+// reminder is one hour before the deadline of something that others wait for.
+// Whatever is asked for and ends within two hours was announced a moment ago.
+func reminder(now time.Time, v *review) time.Time {
+	if !v.sends() && v.Service != "calendar" || v.Expires.Sub(now) < 2*time.Hour {
+		return time.Time{}
+	}
+	return v.Expires.Add(-time.Hour)
+}
 
 // Tools of remote servers that only add something. An answer belongs to a
 // conversation that goes on, and a pull request publishes what its branch has

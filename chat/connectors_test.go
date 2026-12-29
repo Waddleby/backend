@@ -550,6 +550,31 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 	if sent != 1 {
 		t.Fatal("group alerts", sent)
 	}
+	// One quiet reminder follows an hour before the deadline, and nothing after.
+	remind := func(in time.Duration) (sent []push.Alert) {
+		t.Helper()
+		p := gate.items[first]
+		p.Remind = now.Add(in)
+		gate.items[first] = p
+		for range 3 {
+			if err := (approvalDelivery{}).sendOne(ctx, s, func(_ context.Context, a push.Alert) push.Outcome { sent = append(sent, a); return push.Sent }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return sent
+	}
+	if got := remind(-time.Second); len(got) != 0 {
+		t.Fatal("reminded right after the first alert", got)
+	}
+	if _, err := s.db.Exec(ctx, "UPDATE push_attempts SET started_at=started_at-interval '2 hours' WHERE notice_id=$1", origin); err != nil {
+		t.Fatal(err)
+	}
+	if got := remind(time.Hour); len(got) != 0 {
+		t.Fatal("reminded too early", got)
+	}
+	if got := remind(-time.Second); len(got) != 1 || !got[0].Reminder {
+		t.Fatal("not reminded exactly once", got)
+	}
 	gate.items = nil
 	if err := pending.sendOne(ctx, s, nil); err != nil || len(pending) != 0 {
 		t.Fatal("did not clear completed review", err)

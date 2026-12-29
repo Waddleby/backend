@@ -17,6 +17,9 @@ import (
 type Alert struct {
 	Token, ChatID, MessageID, TopicID, Kind, PromptID string
 	Expires                                           time.Time
+	// Reminder is the second and last alert for an approval. It makes no sound
+	// and takes the place of the first one.
+	Reminder bool
 }
 
 func (a Alert) ID() string {
@@ -84,6 +87,9 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 			return Rejected
 		}
 		title, text = "Approval needed", "Open Waddleby to review a request from a connected app."
+		if a.Reminder {
+			title, text = "Still waiting for you", "A request from a connected app ends soon. Open Waddleby to review it."
+		}
 		payload["promptId"] = a.PromptID
 		payload["topicId"] = a.TopicID
 	} else {
@@ -112,7 +118,11 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 			return Rejected
 		}
 	}
-	payload["aps"] = map[string]any{"alert": map[string]string{"title": title, "body": text}, "sound": "default"}
+	aps := map[string]any{"alert": map[string]string{"title": title, "body": text}}
+	if !a.Reminder {
+		aps["sound"] = "default"
+	}
+	payload["aps"] = aps
 	body, _ := json.Marshal(payload)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+"/3/device/"+a.Token, bytes.NewReader(body))
 	if err != nil {
