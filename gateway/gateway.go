@@ -449,6 +449,10 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		defer c.mu.Unlock()
 		return c.list(scope)
 	}
+	if q.Action == turn.OfferTools {
+		defer c.mu.Unlock()
+		return c.offers(scope, q)
+	}
 	if q.Action == "mcp_result" {
 		defer c.mu.Unlock()
 		if scope.ReadOnly {

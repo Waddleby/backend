@@ -6,11 +6,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -25,6 +28,8 @@ type serviceMetrics struct {
 	firstEvent prometheus.Histogram
 	blocked    *prometheus.GaugeVec
 	waiting    prometheus.Gauge
+	steps      *prometheus.HistogramVec
+	connected  *prometheus.CounterVec
 }
 
 func (m *Metrics) registerService(role string) {
@@ -56,7 +61,9 @@ func (m *Metrics) registerService(role string) {
 		m.tokens = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_model_tokens_total", Help: "Reported provider tokens by role. Cached tokens are part of input. First tokens belong to the first request of a turn and are part of the others."}, []string{"kind", "role"})
 		m.retries = prometheus.NewCounter(prometheus.CounterOpts{Name: "waddleby_model_retries_total", Help: "Reported provider retries."})
 		m.firstEvent = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "waddleby_model_first_event_seconds", Help: "Time to first model event when available.", Buckets: []float64{.1, .25, .5, 1, 2.5, 5, 10, 20, 45, 90, 120}})
-		m.registry.MustRegister(m.tokens, m.retries, m.firstEvent)
+		m.steps = prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "waddleby_model_steps", Help: "Model requests of one completed turn. Waited turns answer a person.", Buckets: []float64{1, 2, 3, 4, 5, 6, 8, 10, 14}}, []string{"waited"})
+		m.connected = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_connected_tools_total", Help: "Calls of connected tools in turns with likely tools. Found is offered, recent or searched."}, []string{"service", "found"})
+		m.registry.MustRegister(m.tokens, m.retries, m.firstEvent, m.steps, m.connected)
 	}
 }
 
@@ -225,6 +232,34 @@ func (m *Metrics) Inference(v turn.Metrics) {
 	}
 	if v.FirstEventMS > 0 {
 		m.firstEvent.Observe(float64(v.FirstEventMS) / 1000)
+	}
+}
+
+// Turn counts the model requests of a completed turn, and how it came to the
+// connected tools it called. Only service names become labels.
+func (m *Metrics) Turn(r turn.Request, a turn.Answer) {
+	if m == nil || m.steps == nil || a.Metrics.ModelRounds == 0 {
+		return
+	}
+	m.steps.WithLabelValues(strconv.FormatBool(r.Waited)).Observe(float64(a.Metrics.ModelRounds))
+	if r.Offers == nil {
+		return
+	}
+	for _, step := range a.Steps {
+		if step.Name != "call_mcp_tool" {
+			continue
+		}
+		key := turn.ToolKey(step.Input["account"], step.Input["tool"])
+		has := func(list []turn.Offer) bool {
+			return slices.ContainsFunc(list, func(o turn.Offer) bool { return o.Key() == key })
+		}
+		found := "searched"
+		if has(r.Offers.Core) {
+			found = "offered"
+		} else if has(r.Offers.Recent) {
+			found = "recent"
+		}
+		m.connected.WithLabelValues(service(agenttools.Service(step.Input["account"])), found).Inc()
 	}
 }
 

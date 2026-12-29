@@ -21,7 +21,7 @@ const maxLookUps = 3
 
 // LookUpRequest builds that separate request.
 func LookUpRequest(r turn.Request, question string) turn.Request {
-	return turn.Request{Quick: true, Research: true, Role: turn.Pip, Call: r.Call, AsOf: r.AsOf,
+	return turn.Request{Quick: true, Research: true, Role: turn.Pip, Call: r.Call, Waited: r.Waited, AsOf: r.AsOf,
 		History: []turn.Line{{Author: "owner", Body: question}}}
 }
 

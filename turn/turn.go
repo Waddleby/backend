@@ -237,7 +237,11 @@ type Request struct {
 	AdmitBefore int64          `json:"admitBefore"`
 	History     []Line         `json:"history"`
 	Interactive bool           `json:"interactive"`
-	Research    bool           `json:"research"`
+	// Waited is set while someone waits for the answer. Only then is speed worth more of the plan.
+	Waited bool `json:"waited,omitzero"`
+	// Offers are likely tools of the connected accounts.
+	Offers   *Offers `json:"offers,omitempty"`
+	Research bool    `json:"research"`
 	// Quick research answers one question for a running turn. It never leaves the agent.
 	Quick bool `json:"-"`
 	// Fact asks a side question for one detail that a website needs. It reads the
