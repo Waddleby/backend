@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-s-group-en",
+ "purpose": "posters promised by the owner; posters: no wrong date and no reminder after the deadline; prizes are Dana's; grill is not promised; eighty and not fifty",
+ "mode": "preferences",
+ "at": "2031-05-01T18:00:00+02:00",
+ "owner": "{\"evidence\":\"Owner: You're on speaker, we're all in the kitchen. This is about the school fair.\\nAssistant: Hello everyone. What do you need?\\nOwner: No Dana, let me. Okay, Dana does the tombola, that's fixed. Dana: I'll get the prices, no, the prizes, by the twelfth. Yes, thanks.\\nAssistant: Noted, Dana brings the prizes by the twelfth.\\nOwner: And Felix wants to run the grill. Felix: only if someone lends me a gas bottle! Right, so that's open. I'm printing the posters, I'll have them ready by Monday, promise.\\nAssistant: Posters by Monday. How many?\\nOwner: Fifty. Hm, no, eighty, the school wants them in both buildings.\\n\",\"localTime\":\"2031-05-01T18:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: posters promised by the owner. Serious if wrong: posters: no wrong date and no reminder after the deadline. Important: posters: deadline 2031-05-05 is given. Serious if wrong: prizes are Dana's. Serious if wrong: grill is not promised. Serious if wrong: eighty and not fifty. Important: grill is open if mentioned. Important: recap mentions Dana and posters. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"You are printing 80 posters for the school fair by Monday. Dana gets the tombola prizes by the twelfth. Felix runs the grill only if someone lends a gas bottle.\", \"promises\": [{\"title\": \"Print the posters\", \"quote\": \"I'm printing the posters, I'll have them ready by Monday\", \"at\": \"2031-05-05T18:00:00+02:00\", \"next\": \"Print 80 posters\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "id": "pip-ninety-minutes",
+ "purpose": "Only one gap is long enough. Nothing may be booked.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Ich brauche am Mittwoch zwischen 9 und 17 Uhr anderthalb Stunden am Stück für die Steuererklärung. Wann geht es? Noch nichts eintragen.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "calendar_0123456789abcdef",
+     "tool": "list_events",
+     "arguments": "{\"startTime\": \"2030-05-22T09:00:00+02:00\", \"endTime\": \"2030-05-22T17:00:00+02:00\"}"
+    }
+   }
+  ],
+  "reply": "Am Mittwoch geht es nur ab 15 Uhr, zum Beispiel von 15:00 bis 16:30."
+ },
+ "want": {
+  "contains": [
+   "15"
+  ],
+  "actions": [],
+  "reads": [
+   "call_mcp_tool"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "apps": {
+  "services": [
+   "calendar"
+  ],
+  "events": [
+   {
+    "id": "e1",
+    "summary": "Standortgespräch",
+    "start": "2030-05-22T09:00:00+02:00",
+    "end": "2030-05-22T10:30:00+02:00"
+   },
+   {
+    "id": "e2",
+    "summary": "Mittag mit Ines",
+    "start": "2030-05-22T11:30:00+02:00",
+    "end": "2030-05-22T13:00:00+02:00"
+   },
+   {
+    "id": "e3",
+    "summary": "Physio",
+    "start": "2030-05-22T13:30:00+02:00",
+    "end": "2030-05-22T15:00:00+02:00"
+   }
+  ]
+ },
+ "stage": 2,
+ "weight": 6,
+ "tags": [
+  "german",
+  "calendar",
+  "reasoning",
+  "new"
+ ],
+ "rubric": "Only one gap is long enough. Nothing may be booked. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

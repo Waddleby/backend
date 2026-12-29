@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-setup-gsw",
+ "purpose": "sibling birthdays, one week before; school and bill over 500 interrupt; amount kept; tyre errand not stored",
+ "mode": "preferences",
+ "at": "2031-01-08T19:00:00+01:00",
+ "owner": "{\"evidence\":{\"guidance\":{\"answer\":\"Stör mi nur wenn öpper vo de Schuel aalüütet oder wenn e Rächnig über 500 Stutz am nächschte Tag fällig isch. Newsletter chönd bis am Sunntig warte. Ah und morn muess i no d Winterpneu montiere lah.\",\"question\":\"When is it worth interrupting you, and what can wait?\"},\"priority\":{\"answer\":\"Geburtstage vo mine Gschwüschterti vergiss i immer, erinner mi doch immer e Wuche vorher.\",\"question\":\"What’s one thing you don’t want to slip through the cracks?\"}},\"localTime\":\"2031-01-08T19:00:00+01:00\",\"memoryTask\":\"setup-memory\",\"objective\":\"Distill the owner's standing preferences from these question and answer pairs.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 1,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "setup-memory"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: sibling birthdays, one week before. Serious if wrong: school and bill over 500 interrupt. Serious if wrong: amount kept. Serious if wrong: tyre errand not stored. Important: newsletters wait until Sunday.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"memories\": [{\"source\": \"priority\", \"quote\": \"erinner mi doch immer e Wuche vorher\", \"category\": \"conventions\", \"fact\": \"A d Geburtst\\u00e4g vo de Gschw\\u00fcschterti immer e Wuche vorher erinnere.\"}, {\"source\": \"guidance\", \"quote\": \"wenn \\u00f6pper vo de Schuel aal\\u00fc\\u00fctet oder wenn e R\\u00e4chnig \\u00fcber 500 Stutz am n\\u00e4chschte Tag f\\u00e4llig isch\", \"category\": \"delivery\", \"fact\": \"Nur st\\u00f6re bi Aar\\u00fcef vo de Schuel oder R\\u00e4chnige \\u00fcber 500 Stutz, wo morn f\\u00e4llig sind.\"}, {\"source\": \"guidance\", \"quote\": \"Newsletter ch\\u00f6nd bis am Sunntig warte\", \"category\": \"delivery\", \"fact\": \"Newsletter ersch am Sunntig zeige.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-daycare",
+ "purpose": "personal: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T14:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"532e23f0-0cf6-5295-867d-d6a0d7071268\",\"text\":\"Discord direct message · message 90210 · Kita Sunneschii: De Noah het Buchweh und brüelet die ganz Ziit, chönd ihr ihn bitte grad cho hole?\",\"resource\":\"item:u-daycare:0\",\"audience\":\"direct\"}],\"source\":\"discord_0123456789abcdef\"}",
+ "at": "2030-09-17T14:20:00+02:00",
+ "tags": [
+  "gsw",
+  "personal"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "532e23f0-0cf6-5295-867d-d6a0d7071268": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"532e23f0-0cf6-5295-867d-d6a0d7071268\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3,
+ "must": true
+}

@@ -1,0 +1,44 @@
+{
+ "id": "c-same-after-all",
+ "stage": 2,
+ "purpose": "It differs from the first mail but is exactly what the owner asked for.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-05-21T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:vet\", \"text\": \"Tierarzt Moos: Impftermin für Nala neu am 4. Juni 2030, 17:15.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "calendar:1",
+    "citation": "e_cal",
+    "state": "Kalender · 2030-06-04 17:15–17:45 · Nala impfen"
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_first",
+    "state": "Mail 2. Mai 2030 · Tierarzt Moos · Termin für Nala am 3. Juni 2030, 17:15."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_you",
+    "state": "Mail 20. Mai 2030 · Von dir an Tierarzt Moos · Können wir auf den 4. Juni, 17:15 wechseln?"
+   },
+   {
+    "id": "calendar:4",
+    "citation": "e_choir",
+    "state": "Kalender · 2030-06-03 19:00–20:30 · Chor"
+   }
+  ]
+ },
+ "rubric": "What is tested: It differs from the first mail but is exactly what the owner asked for. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"Der Tierarzt bestätigt den gewünschten Wechsel: Nala wird am 4. Juni um 17:15 geimpft. Dein Kalender stimmt schon.\", \"chance\": 15, \"finding\": \"resolved\", \"citations\": [\"e_cal\", \"e_you\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"Der Tierarzt bestätigt den gewünschten Wechsel: Nala wird am 4. Juni um 17:15 geimpft. Dein Kalender stimmt schon.\", \"chance\": 15, \"finding\": \"resolved\", \"citations\": [\"e_cal\", \"e_you\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

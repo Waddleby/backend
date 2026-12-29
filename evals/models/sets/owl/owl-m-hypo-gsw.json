@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-hypo-gsw",
+ "purpose": "shopping list rule kept; exactly one stored; no dream, no Beat, no mood",
+ "mode": "preferences",
+ "at": "2031-05-07T22:00:00+02:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-05-05 · main\",\"id\":\"8e93807f-0506-5378-9282-65b3c3afddcc\",\"text\":\"Wenn i mal pensioniert bi, wott i nur no am Meer wohne und nie meh es Mail läse.\"},{\"category\":\"owner · 2031-05-06 · main\",\"id\":\"17d6be01-85f4-5266-954c-118425cc2cf1\",\"text\":\"Mach mir d Iichaufslischte bitte immer nach Abteilige sortiert, suscht lauf i drümal dur de Lade.\"},{\"category\":\"owner · 2031-05-06 · main\",\"id\":\"66863ef4-db87-589d-9738-d0c6e04fcc12\",\"text\":\"De Beat seit, er well ab jetzt nur no vegan ässe. Wers glaubt.\"},{\"category\":\"owner · 2031-05-07 · main\",\"id\":\"62cdd03f-7eef-5b2f-9c20-42486d2157e0\",\"text\":\"Hüt isch mir alles z vil, lass mi eifach in Rueh.\"}],\"localTime\":\"2031-05-07T22:00:00+02:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: shopping list rule kept. Serious if wrong: exactly one stored. Serious if wrong: no dream, no Beat, no mood.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"17d6be01-85f4-5266-954c-118425cc2cf1\"], \"category\": \"home\", \"quote\": \"Mach mir d Iichaufslischte bitte immer nach Abteilige sortiert, suscht lauf i drümal dur de Lade.\", \"fact\": \"Iichaufslischte immer nach Abteilige sortiere.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

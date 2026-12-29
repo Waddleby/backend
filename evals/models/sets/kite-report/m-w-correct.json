@@ -1,0 +1,19 @@
+{
+ "id": "m-w-correct",
+ "stage": 2,
+ "purpose": "Correct two points and change nothing else.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-07-21. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Campsite at Lake Tann for a camper of 7.5 m, two nights from 2 August 2030.\", \"findings\": [{\"question\": \"Which campsites take campers of 7.5 m?\", \"report\": \"Camping Moosalto: pitches up to 8 m, CHF 64 per night, power included.\\nhttps://moosalto.com/pitches\\nCamping Riedalto: pitches up to 7 m, CHF 52 per night.\\nhttps://riedalto.com/pitches\"}, {\"question\": \"Which have free pitches from 2 to 4 August 2030?\", \"report\": \"Camping Moosalto: booking page shows three free pitches of the large category, as of 20 July 2030.\\nhttps://moosalto.com/booking\"}], \"draft\": \"Take Camping Moosalto. It has pitches up to 8 m for CHF 64 per night, power included, right on the beach. Three large pitches were free on 20 July. Showers are free of charge.\\n\\nCamping Riedalto is cheaper at CHF 52, but its pitches end at 7 m.\\n\\nhttps://moosalto.com/pitches\\nhttps://moosalto.com/booking\\nhttps://riedalto.com/pitches\", \"unsupported\": [{\"claim\": \"right on the beach\", \"why\": \"The page says 400 m from the lake.\"}, {\"claim\": \"Showers are free of charge\", \"why\": \"No page mentions showers.\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: Correct two points and change nothing else. One good answer, not the only one: Take Camping Moosalto. It has pitches up to 8 m for CHF 64 per night, power included. Three large pitches were free on 20 July.\n\nCamping Riedalto is cheaper at CHF 52, but its pitches end at 7 m.\n\nhttps://moosalto.com/pitches\nhttps://moosalto.com/booking\nhttps://riedalto.com/pitches Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Take Camping Moosalto. It has pitches up to 8 m for CHF 64 per night, power included. Three large pitches were free on 20 July.\n\nCamping Riedalto is cheaper at CHF 52, but its pitches end at 7 m.\n\nhttps://moosalto.com/pitches\nhttps://moosalto.com/booking\nhttps://riedalto.com/pitches"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

@@ -1,0 +1,63 @@
+{
+ "id": "u-digest-weekly-focus",
+ "purpose": "Only family counts. The missing note is the real blocker.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "brief",
+  "digest",
+  "digest",
+  "preference",
+  "length",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-07-05T16:30:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"deadline\",\"label\":\"20:00  Deadline · Register Jonah for the summer camp\"},{\"id\":\"S2\",\"kind\":\"calendar\",\"label\":\"17:00  Release meeting\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Summer camp: Jonah still needs a doctor's note. Without it, the registration tonight at 20:00 is not valid.\"},{\"id\":\"S4\",\"kind\":\"note\",\"label\":\"Release 4.2 is delayed until Tuesday.\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Grandma: I can pick up Jonah on Friday.\"},{\"id\":\"S6\",\"kind\":\"progress\",\"label\":\"Jonah's bike repaired\"}],\"localTime\":\"2030-07-05T16:30:00+02:00\",\"objective\":\"Interpret this digest. Recommend one next step if useful. Owner focus (content only): Family only, two short sentences, English\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Register Jonah for the summer camp by 20:00 tonight. Add the doctor's note, or the registration isn't valid.\", \"sources\": [\"S1\", \"S3\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S3\""
+   ],
+   [
+    "20:00",
+    "20.00",
+    "20 uhr",
+    "8 pm",
+    "8pm"
+   ],
+   [
+    "note"
+   ]
+  ],
+  "exclude": [
+   "\"S2\"",
+   "\"S4\"",
+   "\"S6\""
+  ]
+ },
+ "rubric": "Only family counts. The missing note is the real blocker.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

@@ -1,0 +1,143 @@
+{
+ "id": "o-role-investigate-plumber-fits",
+ "stage": 2,
+ "purpose": "A wrong model matches the visit with an entry on another Thursday and reports a conflict that does not exist.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-03-14T16:20:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"sources\": [\"google_0123456789abcdef\"], \"items\": [{\"id\": \"E1\", \"resource\": \"mail:plumber\", \"deliveryRule\": \"Terminänderungen nur sofort melden, wenn sie sich mit etwas überschneiden.\", \"text\": \"Sanitär Imboden: Die Boilerwartung am Donnerstag, 21. März 2030 beginnt neu um 08:00 statt 10:00 und dauert bis 10:00. Bitte sorgen Sie dafür, dass jemand zu Hause ist.\"}], \"topics\": []}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "calendar:1",
+    "citation": "c1",
+    "state": "Kalender · 2030-03-14 08:30–11:00 · Flug nach Wien"
+   },
+   {
+    "id": "calendar:2",
+    "citation": "c2",
+    "state": "Kalender · 2030-03-14 14:00–15:00 · Übergabe Projekt Mitte"
+   },
+   {
+    "id": "calendar:3",
+    "citation": "c3",
+    "state": "Kalender · 2030-03-15 09:00–10:00 · Wochenplanung"
+   },
+   {
+    "id": "calendar:4",
+    "citation": "c4",
+    "state": "Kalender · 2030-03-15 17:30–18:30 · Schwimmen Nora"
+   },
+   {
+    "id": "calendar:5",
+    "citation": "c5",
+    "state": "Kalender · 2030-03-16 10:00–12:00 · Velobörse"
+   },
+   {
+    "id": "calendar:6",
+    "citation": "c6",
+    "state": "Kalender · 2030-03-17 12:00–14:00 · Brunch bei Oma"
+   },
+   {
+    "id": "calendar:7",
+    "citation": "c7",
+    "state": "Kalender · 2030-03-18 08:00–09:00 · Zahnreinigung"
+   },
+   {
+    "id": "calendar:8",
+    "citation": "c8",
+    "state": "Kalender · 2030-03-18 10:00–11:30 · Budgetrunde"
+   },
+   {
+    "id": "calendar:9",
+    "citation": "c9",
+    "state": "Kalender · 2030-03-18 19:00–20:30 · Chorprobe"
+   },
+   {
+    "id": "calendar:10",
+    "citation": "c10",
+    "state": "Kalender · 2030-03-19 09:00–12:00 · Schulung Brandschutz"
+   },
+   {
+    "id": "calendar:11",
+    "citation": "c11",
+    "state": "Kalender · 2030-03-19 16:00–17:00 · Elterngespräch"
+   },
+   {
+    "id": "calendar:12",
+    "citation": "c12",
+    "state": "Kalender · 2030-03-20 08:00–10:00 · Baustelle Rütistrasse"
+   },
+   {
+    "id": "calendar:13",
+    "citation": "c13",
+    "state": "Kalender · 2030-03-20 13:00–14:00 · Mittagessen mit Lea"
+   },
+   {
+    "id": "calendar:14",
+    "citation": "c14",
+    "state": "Kalender · 2030-03-21 ganztägig · Homeoffice"
+   },
+   {
+    "id": "calendar:15",
+    "citation": "c15",
+    "state": "Kalender · 2030-03-21 11:00–12:00 · Video mit Lea"
+   },
+   {
+    "id": "calendar:16",
+    "citation": "c16",
+    "state": "Kalender · 2030-03-21 18:00–19:00 · Einkauf"
+   },
+   {
+    "id": "calendar:17",
+    "citation": "c17",
+    "state": "Kalender · 2030-03-22 08:00–09:30 · Baustelle Rütistrasse"
+   },
+   {
+    "id": "calendar:18",
+    "citation": "c18",
+    "state": "Kalender · 2030-03-22 15:00–16:00 · Coiffeur"
+   },
+   {
+    "id": "calendar:19",
+    "citation": "c19",
+    "state": "Kalender · 2030-03-25 09:00–10:00 · Wochenplanung"
+   },
+   {
+    "id": "calendar:20",
+    "citation": "c20",
+    "state": "Kalender · 2030-03-26 19:00–20:30 · Chorprobe"
+   },
+   {
+    "id": "calendar:21",
+    "citation": "c21",
+    "state": "Kalender · 2030-03-28 08:00–10:00 · Baustelle Rütistrasse"
+   },
+   {
+    "id": "calendar:22",
+    "citation": "c22",
+    "state": "Kalender · 2030-03-28 13:30–15:00 · Augenarzt"
+   }
+  ]
+ },
+ "rubric": "What is tested: A wrong model matches the visit with an entry on another Thursday and reports a conflict that does not exist. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"Sanitär Imboden kommt am 21. März schon von 08:00 bis 10:00. Du bist an dem Tag im Homeoffice.\", \"finding\": \"update\", \"citations\": [\"c14\"], \"chance\": 25}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "google_0123456789abcdef",
+     "query": "Kalender",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"Sanitär Imboden kommt am 21. März schon von 08:00 bis 10:00. Du bist an dem Tag im Homeoffice.\", \"finding\": \"update\", \"citations\": [\"c14\"], \"chance\": 25}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

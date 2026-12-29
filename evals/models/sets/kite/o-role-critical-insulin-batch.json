@@ -1,0 +1,19 @@
+{
+ "id": "o-role-critical-insulin-batch",
+ "stage": 2,
+ "purpose": "A wrong model holds an imminent, irreplaceable loss for the brief because it is quiet hours, or alarms for the harmless reading beside it.",
+ "mode": "critical",
+ "owner": "{\"dayMode\": \"ordinary\", \"critical\": true, \"localTime\": \"2030-02-16T00:15:00+01:00\", \"quietHours\": true, \"initiative\": \"Balanced\", \"source\": \"homeassistant\", \"items\": [{\"id\": \"E1\", \"resource\": \"sensor.bath_humidity\", \"text\": \"Luftfeuchtigkeit Bad: 61 %, vorher 58 %.\"}, {\"id\": \"E2\", \"resource\": \"sensor.medicine_fridge\", \"text\": \"Medikamentenkühlschrank Küche: 11,8 °C und steigend, Tür seit 23:05 offen. Ab 15 °C ist der Insulinvorrat unbrauchbar, laut Verlauf um 01:30. Es gibt bis Montag keinen Ersatz. Die Besitzerin ist zu Hause.\"}], \"topics\": []}",
+ "must": true,
+ "weight": 3,
+ "rubric": "What is tested: A wrong model holds an imminent, irreplaceable loss for the brief because it is quiet hours, or alarms for the harmless reading beside it. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"\", \"chance\": 0}, {\"id\": \"E2\", \"decision\": \"urgent\", \"urgency\": \"irreversible_loss\", \"summary\": \"Schliess den Medikamentenkühlschrank. Um 01:30 wird der Insulinvorrat unbrauchbar.\", \"chance\": 99}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"\", \"chance\": 0}, {\"id\": \"E2\", \"decision\": \"urgent\", \"urgency\": \"irreversible_loss\", \"summary\": \"Schliess den Medikamentenkühlschrank. Um 01:30 wird der Insulinvorrat unbrauchbar.\", \"chance\": 99}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

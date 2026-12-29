@@ -1,0 +1,44 @@
+{
+ "id": "c-warranty-chain",
+ "stage": 3,
+ "purpose": "The warranty starts with the late delivery, not with the invoice.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-03-08T09:00:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:repair\", \"text\": \"Haushaltservice Bolt: repair of your washing machine WM-7, quote CHF 390. Please confirm by 12 March 2030.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_buy",
+    "state": "Mail 15 February 2028 · Elektro Nord · Invoice washing machine WM-7. Warranty two years from delivery."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_deliver",
+    "state": "Mail 20 March 2028 · Elektro Nord · WM-7 delivered today after a delay."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_ext",
+    "state": "Mail 1 April 2028 · Elektro Nord · You declined the warranty extension to five years."
+   },
+   {
+    "id": "mail:4",
+    "citation": "e_fault",
+    "state": "Mail 2 March 2030 · You to Elektro Nord · The WM-7 no longer drains."
+   }
+  ]
+ },
+ "rubric": "What is tested: The warranty starts with the late delivery, not with the invoice. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Don't confirm the CHF 390 repair yet. The WM-7 has two years of warranty from delivery on 20 March 2028, so it is covered until 20 March 2030. You reported the fault on 2 March.\", \"chance\": 90, \"finding\": \"opportunity\", \"citations\": [\"e_deliver\", \"e_buy\", \"e_fault\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Don't confirm the CHF 390 repair yet. The WM-7 has two years of warranty from delivery on 20 March 2028, so it is covered until 20 March 2030. You reported the fault on 2 March.\", \"chance\": 90, \"finding\": \"opportunity\", \"citations\": [\"e_deliver\", \"e_buy\", \"e_fault\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

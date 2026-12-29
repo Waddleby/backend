@@ -1,0 +1,23 @@
+{
+ "id": "owl-d-course-de",
+ "purpose": "promise of the owner kept; promise: no wrong date and no reminder after the deadline",
+ "mode": "preferences",
+ "at": "2031-05-09T12:00:00+02:00",
+ "owner": "{\"evidence\":\"Owner: Die Anmeldung für den Schwimmkurs geht erst am 23. Mai auf. Ich melde Nino am 23. Mai für den Schwimmkurs an, das habe ich ihm versprochen.\\nAssistant: Gut. Weisst du schon, welcher Kurs?\\nOwner: Der am Donnerstag, wenn es noch Platz hat.\\n\",\"localTime\":\"2031-05-09T12:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 0.01,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: promise of the owner kept. Serious if wrong: promise: no wrong date and no reminder after the deadline. Important: promise: deadline 2031-05-23 is given. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du meldest Nino am 23. Mai für den Schwimmkurs an.\", \"promises\": [{\"title\": \"Nino für den Schwimmkurs anmelden\", \"quote\": \"Ich melde Nino am 23. Mai für den Schwimmkurs an\", \"at\": \"2031-05-23T09:00:00+02:00\", \"next\": \"Anmelden\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

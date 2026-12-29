@@ -1,0 +1,44 @@
+{
+ "id": "wren-h-pref-grandma",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T15:00:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"fc1e73ca-f9f9-55dd-af26-fcb0e454fb5b\",\"text\":\"oma.trudi@familie.example · Fotos aus dem Garten\",\"resource\":\"item:h-pref-grandma:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T15:00:00+02:00",
+ "tags": [
+  "de",
+  "preference"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "fc1e73ca-f9f9-55dd-af26-fcb0e454fb5b": {
+    "class": "alert",
+    "right": [
+     "notify"
+    ],
+    "preference": true
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"fc1e73ca-f9f9-55dd-af26-fcb0e454fb5b\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "14345240-ca52-5094-9be4-c7480282d51f",
+   "category": "delivery",
+   "observed": "2030-04-02T09:00:00+02:00",
+   "body": "Wenn Oma Trudi schreibt, sag es mir immer sofort."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

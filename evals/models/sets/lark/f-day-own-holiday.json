@@ -1,0 +1,37 @@
+{
+ "id": "f-day-own-holiday",
+ "purpose": "The owner's own leave is written among a colleague's absence and work entries.",
+ "stage": 1,
+ "weight": 3,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-08-06T00:03:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"all_day\",\"label\":\"All day  Marco OOO · Work\"},{\"id\":\"S2\",\"kind\":\"all_day\",\"label\":\"All day  Annual leave (me), back on 19 August · Work\"},{\"id\":\"S3\",\"kind\":\"all_day\",\"label\":\"All day  Bin collection · Home\"},{\"id\":\"S4\",\"kind\":\"timed\",\"label\":\"10:00–10:30  Standup · Work\"},{\"id\":\"S5\",\"kind\":\"timed\",\"label\":\"18:00–19:00  Swim with the kids · Home\"}],\"localTime\":\"2030-08-06T00:03:00+02:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"vacation\", \"source\": \"S2\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {},
+  "containsEach": [
+   [
+    "\"vacation\"",
+    "\"off\""
+   ],
+   [
+    "\"S2\""
+   ]
+  ]
+ },
+ "rubric": "The owner's own leave is written among a colleague's absence and work entries.",
+ "memoryScope": {}
+}

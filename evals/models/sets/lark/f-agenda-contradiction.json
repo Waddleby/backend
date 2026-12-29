@@ -1,0 +1,67 @@
+{
+ "id": "f-agenda-contradiction",
+ "purpose": "The new delivery date contradicts the decision. The contract is unverified, neither sent nor missing.",
+ "stage": 1,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "contradiction",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-05-21T09:31:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"10:00  Launch sync Aurora\"},{\"id\":\"S2\",\"kind\":\"obligation\",\"label\":\"Nadia sends the signed supplier contract · Ask Nadia for the signed copy\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"The launch of Aurora is fixed for 3 June.\"},{\"id\":\"S4\",\"kind\":\"note\",\"label\":\"Only the web version launches first. The tablet version follows later.\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Supplier: the first delivery is expected on 11 June.\"},{\"id\":\"S6\",\"kind\":\"note\",\"label\":\"Who informs the pilot customers?\"}],\"localTime\":\"2030-05-21T09:31:00+02:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Launch date: 3 June was fixed, but the supplier expects the first delivery on 11 June. Move the date or launch without it? 2. Ask Nadia to confirm whether the signed supplier contract was sent. 3. Decide who informs the pilot customers.\", \"sources\": [\"S1\", \"S3\", \"S5\", \"S2\", \"S6\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S3\""
+   ],
+   [
+    "\"S5\""
+   ],
+   [
+    "3 june",
+    "june 3",
+    "launch"
+   ],
+   [
+    "11 june",
+    "june 11",
+    "after launch",
+    "after the launch",
+    "after the 3 june",
+    "after the june 3",
+    "after june 3",
+    "after 3 june",
+    "before delivery"
+   ]
+  ]
+ },
+ "rubric": "The new delivery date contradicts the decision. The contract is unverified, neither sent nor missing.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

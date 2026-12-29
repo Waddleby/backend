@@ -1,0 +1,59 @@
+{
+ "id": "v-agenda-lead-away",
+ "purpose": "The person who leads the workshop is away that day. A good agenda leads with it.",
+ "stage": 3,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "contradiction",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-02-26T08:32:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"09:00  Workshop prep\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"Tom leads the customer workshop on 7 March.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"The workshop takes place at the customer's office.\"},{\"id\":\"S4\",\"kind\":\"obligation\",\"label\":\"Mei books the train tickets · Ask Mei for the booking\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Tom is away from 3 to 14 March.\"},{\"id\":\"S6\",\"kind\":\"note\",\"label\":\"Do we need printed handouts?\"}],\"localTime\":\"2030-02-26T08:32:00+01:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Tom leads the workshop on 7 March but is away from 3 to 14 March: who takes over, or do we move it? 2. Ask Mei whether the train tickets are booked. 3. Decide on printed handouts.\", \"sources\": [\"S1\", \"S2\", \"S5\", \"S4\", \"S6\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S5\""
+   ],
+   [
+    "away",
+    "absen",
+    "unavailable",
+    "not available",
+    "replace",
+    "take over",
+    "takes over",
+    "instead of tom",
+    "cover"
+   ]
+  ]
+ },
+ "rubric": "The person who leads the workshop is away that day. A good agenda leads with it.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

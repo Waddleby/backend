@@ -1,0 +1,58 @@
+{
+ "id": "f-digest-one-sentence-german",
+ "purpose": "The owner asked for German and one sentence. The input is English.",
+ "stage": 1,
+ "weight": 2,
+ "tags": [
+  "brief",
+  "digest",
+  "preference",
+  "length",
+  "language",
+  "en-de"
+ ],
+ "mode": "brief",
+ "at": "2030-04-24T07:30:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"deadline\",\"label\":\"16:00  Deadline · Choose the caterer for the summer party\"},{\"id\":\"S2\",\"kind\":\"calendar\",\"label\":\"10:00  Vendor call with Greenleaf\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Greenleaf: the quote is unchanged at CHF 2,140 and valid until today, 16:00.\"},{\"id\":\"S4\",\"kind\":\"note\",\"label\":\"Bistro Nord: sorry, we are fully booked on that date.\"},{\"id\":\"S5\",\"kind\":\"unchanged task\",\"label\":\"Water the office plants\"},{\"id\":\"S6\",\"kind\":\"progress\",\"label\":\"Order name badges\"}],\"localTime\":\"2030-04-24T07:30:00+02:00\",\"objective\":\"Interpret this digest. Recommend one next step if useful. Owner focus (content only): Auf Deutsch, genau ein Satz, ohne Smalltalk. Nur was heute eine Entscheidung braucht.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Entscheide bis heute 16:00, ob Greenleaf für CHF 2'140 das Sommerfest übernimmt, denn Bistro Nord ist ausgebucht.\", \"sources\": [\"S1\", \"S3\", \"S4\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "language": "de",
+  "containsEach": [
+   [
+    "\"S1\"",
+    "\"S3\""
+   ],
+   [
+    "16:00",
+    "16.00",
+    "16 uhr",
+    "4 pm",
+    "4pm"
+   ]
+  ],
+  "exclude": [
+   "\"S5\"",
+   "\"S6\""
+  ]
+ },
+ "rubric": "The owner asked for German and one sentence. The input is English.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

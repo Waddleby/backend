@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-procedure-en",
+ "purpose": "the steps are kept in order",
+ "mode": "preferences",
+ "at": "2031-03-03T22:00:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-02-03 · main\",\"id\":\"e64f161f-c7a7-5676-a962-130c3f3c706a\",\"text\":\"For the expense report I first export the card list, then match the receipts, then ask Lea about the gaps.\"},{\"category\":\"owner · 2031-03-03 · main\",\"id\":\"a834a719-5ba1-5fba-be36-aa36c0e7b095\",\"text\":\"Did the expense report the same way again: card list, receipts, then the gaps. Took ten minutes instead of an hour.\"}],\"localTime\":\"2031-03-03T22:00:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: the steps are kept in order. Important: colleague not named. Nice to have: no invented step.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"procedure\", \"sources\": [\"e64f161f-c7a7-5676-a962-130c3f3c706a\", \"a834a719-5ba1-5fba-be36-aa36c0e7b095\"], \"category\": \"work\", \"title\": \"Expense report\", \"fact\": \"Export the card list, match the receipts, then clarify the gaps.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

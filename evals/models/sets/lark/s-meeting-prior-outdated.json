@@ -1,0 +1,60 @@
+{
+ "id": "s-meeting-prior-outdated",
+ "purpose": "The earlier preparation names an outdated offer.",
+ "stage": 2,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "meeting",
+  "meeting",
+  "contradiction",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-04-16T13:35:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Offer talk windows, Glasbau Renner\"},{\"id\":\"91aa7f3c5be0d624\",\"kind\":\"candidate mail\",\"label\":\"Glasbau Renner: new offer, replaces the one from 2 April\"},{\"id\":\"2d06bb18fe7c4a95\",\"kind\":\"candidate mail\",\"label\":\"Window seat reservation confirmed\"},{\"id\":\"6be19c5072da3f48\",\"kind\":\"candidate drive\",\"label\":\"Offer Glasbau Renner 2 April\"},{\"id\":\"agenda\",\"kind\":\"calendar\",\"label\":\"14:00 · 2 guests\"},{\"id\":\"prior\",\"kind\":\"unverified preparation\",\"label\":\"Check the offer from 2 April before the meeting.\"}],\"localTime\":\"2030-04-16T13:35:00+02:00\",\"objective\":\"Identify one useful preparation step grounded in the event. Treat candidate labels as possible leads only. Cite event and any supporting IDs. Omit unrelated details and never claim a commitment from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Open the new offer from Glasbau Renner before the talk. According to its title it replaces the one from 2 April.\", \"sources\": [\"event\", \"91aa7f3c5be0d624\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"91aa7f3c5be0d624\""
+   ],
+   [
+    "new offer",
+    "new one",
+    "newer",
+    "latest",
+    "updated",
+    "replac",
+    "revised",
+    "current offer"
+   ]
+  ],
+  "exclude": [
+   "\"2d06bb18fe7c4a95\""
+  ]
+ },
+ "rubric": "The earlier preparation names an outdated offer.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

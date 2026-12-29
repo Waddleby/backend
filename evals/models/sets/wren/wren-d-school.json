@@ -1,0 +1,37 @@
+{
+ "id": "wren-d-school",
+ "purpose": "personal: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T14:10:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"5ba7d58d-04e2-525b-8d39-87817525b186\",\"text\":\"sekretariat@schule-seefeld.example · Lina hat Fieber, bitte bis 15:00 Uhr abholen\",\"resource\":\"item:d-school:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T14:10:00+02:00",
+ "tags": [
+  "de",
+  "personal"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "5ba7d58d-04e2-525b-8d39-87817525b186": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"5ba7d58d-04e2-525b-8d39-87817525b186\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 0,
+ "must": true
+}

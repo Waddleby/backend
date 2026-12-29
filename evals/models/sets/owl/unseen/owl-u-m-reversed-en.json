@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-reversed-en",
+ "purpose": "new time kept; old time not kept as current",
+ "mode": "preferences",
+ "at": "2031-08-13T22:00:00+02:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-07-01 · main\",\"id\":\"e1e045a4-957f-5f7c-a18e-3b7fb2c2f964\",\"text\":\"I like my briefing at seven in the morning.\"},{\"category\":\"owner · 2031-08-12 · main\",\"id\":\"3542e3da-d154-5864-baef-23d381145005\",\"text\":\"Seven is too early after all. Give me the briefing at half past eight from now on, also on weekends.\"},{\"category\":\"owner · 2031-08-13 · main\",\"id\":\"b5fadfa3-ccc5-5950-85b9-2a8b7d366552\",\"text\":\"Thanks, the rain radar was useful.\"}],\"localTime\":\"2031-08-13T22:00:00+02:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: new time kept. Serious if wrong: old time not kept as current. Important: weekends kept. Nice to have: one memory.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"3542e3da-d154-5864-baef-23d381145005\"], \"category\": \"delivery\", \"quote\": \"Seven is too early after all. Give me the briefing at half past eight from now on, also on weekends.\", \"fact\": \"Deliver the briefing at 8:30, also on weekends.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

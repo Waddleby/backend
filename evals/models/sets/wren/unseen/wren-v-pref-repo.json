@@ -1,0 +1,44 @@
+{
+ "id": "wren-v-pref-repo",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T14:05:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"7d98fe27-bd31-533d-b8ff-c1228137ef28\",\"text\":\"example/garden-bot issue #12 by Ravi · opened: typo in the readme\",\"resource\":\"item:v-pref-repo:0\"}],\"source\":\"github_0123456789abcdef\"}",
+ "at": "2030-09-17T14:05:00+02:00",
+ "tags": [
+  "en",
+  "preference"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "7d98fe27-bd31-533d-b8ff-c1228137ef28": {
+    "class": "alert",
+    "right": [
+     "notify"
+    ],
+    "preference": true
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"7d98fe27-bd31-533d-b8ff-c1228137ef28\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "27b9c7f9-a48b-5271-8a8c-c7b960bb928d",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "New issues in garden-bot: always notify me immediately, no matter how small."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

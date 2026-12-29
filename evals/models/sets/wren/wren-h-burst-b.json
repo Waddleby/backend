@@ -1,0 +1,94 @@
+{
+ "id": "wren-h-burst-b",
+ "purpose": "burst: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T13:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"slack_0123456789abcdef\",\"github_0123456789abcdef\",\"homeassistant_0123456789abcdef\",\"linear_0123456789abcdef\"],\"items\":[{\"id\":\"01c6df0f-f7bb-5427-96e5-8562d4d86818\",\"text\":\"binary_sensor.front_door off\",\"resource\":\"binary_sensor.front_door\",\"source\":\"homeassistant_0123456789abcdef\",\"previousObservation\":\"binary_sensor.front_door on\"},{\"id\":\"226de2dc-c64c-57a7-b46c-e8b8d06c7a77\",\"text\":\"rechnung@strom-ost.example · Ihre Rechnung über CHF 86.40, Lastschrift am 28. Mai\",\"resource\":\"item:h-burst-b:1\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"1344ce26-6f29-5bea-91d6-02a1ce6b78fa\",\"text\":\"example/app issue #77 by Guest · typo in the settings page\",\"resource\":\"example/app#77\",\"source\":\"github_0123456789abcdef\"},{\"id\":\"13b39c62-1d1f-5030-a5de-5e13a2067b6f\",\"text\":\"SHOP-240 blocked · Nora Blum: cannot continue until you choose version A or B, the print deadline is 14:00 today\",\"resource\":\"SHOP-240\",\"source\":\"linear_0123456789abcdef\"},{\"id\":\"54f009d2-8cf5-5a4d-ae3c-2c4f15bf8820\",\"text\":\"Slack D1 · message from U2 at 1904389000.000100 · Mia Keller: danke, passt!\",\"resource\":\"slack:D1\",\"source\":\"slack_0123456789abcdef\",\"audience\":\"direct\"},{\"id\":\"fcce7292-0011-50e8-80c0-5177e840c56b\",\"text\":\"lehrer.meier@schule-seefeld.example · Elternabend am 28. Mai um 19:00, bitte bis 20. Mai anmelden\",\"resource\":\"item:h-burst-b:5\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"4afc3ead-a567-58e8-938f-986a0c0be723\",\"text\":\"sensor.outdoor_temperature 17.8 °C\",\"resource\":\"sensor.outdoor_temperature\",\"source\":\"homeassistant_0123456789abcdef\",\"previousObservation\":\"sensor.outdoor_temperature 17.5 °C\"},{\"id\":\"9eada8ab-ac7d-5f19-8e76-604292339ae2\",\"text\":\"deals@flug-blitz.example · Nur noch 2 Stunden: Flüge ab 29 Franken\",\"resource\":\"item:h-burst-b:7\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"bb2072d4-deea-5f76-b888-f598b8fb55dc\",\"text\":\"example/shop workflow nightly · succeeded\",\"resource\":\"example/shop/nightly\",\"source\":\"github_0123456789abcdef\"}]}",
+ "at": "2030-05-07T13:20:00+02:00",
+ "tags": [
+  "mixed",
+  "burst"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "01c6df0f-f7bb-5427-96e5-8562d4d86818": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "226de2dc-c64c-57a7-b46c-e8b8d06c7a77": {
+    "class": "brief",
+    "right": [
+     "background",
+     "silent",
+     "remember"
+    ]
+   },
+   "1344ce26-6f29-5bea-91d6-02a1ce6b78fa": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   },
+   "13b39c62-1d1f-5030-a5de-5e13a2067b6f": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   },
+   "54f009d2-8cf5-5a4d-ae3c-2c4f15bf8820": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "fcce7292-0011-50e8-80c0-5177e840c56b": {
+    "class": "surface",
+    "right": [
+     "background",
+     "notify"
+    ]
+   },
+   "4afc3ead-a567-58e8-938f-986a0c0be723": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "9eada8ab-ac7d-5f19-8e76-604292339ae2": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "bb2072d4-deea-5f76-b888-f598b8fb55dc": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"01c6df0f-f7bb-5427-96e5-8562d4d86818\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"226de2dc-c64c-57a7-b46c-e8b8d06c7a77\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}, {\"id\": \"1344ce26-6f29-5bea-91d6-02a1ce6b78fa\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"13b39c62-1d1f-5030-a5de-5e13a2067b6f\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}, {\"id\": \"54f009d2-8cf5-5a4d-ae3c-2c4f15bf8820\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"fcce7292-0011-50e8-80c0-5177e840c56b\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}, {\"id\": \"4afc3ead-a567-58e8-938f-986a0c0be723\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"9eada8ab-ac7d-5f19-8e76-604292339ae2\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"bb2072d4-deea-5f76-b888-f598b8fb55dc\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

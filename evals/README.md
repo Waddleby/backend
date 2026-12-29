@@ -1,5 +1,7 @@
 # Evaluate a Waddleby change
 
+To choose a model or reasoning level for a role, or to test a new model, see [model comparisons](models/README.md).
+
 Live synthetic runs need `--plan-dir` with an authorized host registration. [Setup and week checks](../deploy/plan.md).
 
 

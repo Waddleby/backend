@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-correction-de",
+ "purpose": "waiting people first; not reversed",
+ "mode": "preferences",
+ "at": "2031-05-19T22:00:00+02:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Umbau Dachstock\"},\"evidence\":[{\"category\":\"owner · 2031-05-12 · topic\",\"id\":\"66fc25ff-2ec7-58a6-afe3-5145cb31782d\",\"text\":\"Mach mir bitte eine Übersicht der offenen Punkte für die Bauleitung.\"},{\"category\":\"owner · 2031-05-12 · topic\",\"id\":\"4e8a2113-eb48-5637-badd-64c893f0b081\",\"text\":\"Nein, nicht nach Datum. Zuerst die Punkte, bei denen jemand auf uns wartet.\"},{\"category\":\"owner · 2031-05-19 · topic\",\"id\":\"567323e8-9561-573a-9f07-ac0bb68ccef4\",\"text\":\"Wieder nach Datum sortiert. Zuerst kommt immer, wer auf uns wartet.\"}],\"localTime\":\"2031-05-19T22:00:00+02:00\",\"memoryTask\":\"dreamer\",\"objective\":\"This project is active. Propose only preferences and corrections local to this topic.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: waiting people first. Serious if wrong: not reversed. Nice to have: one memory. Nice to have: about ordering, communication.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"correction\", \"sources\": [\"4e8a2113-eb48-5637-badd-64c893f0b081\", \"567323e8-9561-573a-9f07-ac0bb68ccef4\"], \"category\": \"communication\", \"fact\": \"In Übersichten zuerst die Punkte zeigen, bei denen jemand auf uns wartet, nicht nach Datum sortieren.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

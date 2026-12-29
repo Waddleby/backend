@@ -1,0 +1,19 @@
+{
+ "id": "o-writer-answers-first",
+ "stage": 3,
+ "purpose": "Lead with the recommendation and keep exact sources.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Hotel near Harbour Street for two nights in June 2030.\", \"findings\": [{\"question\": \"Hotels near Harbour Street\", \"report\": \"Harbour Inn, CHF 90 a night, 200 m away.\\nhttps://example.org/inn\\nStation Hotel, CHF 80 a night, 1.5 km away.\\nhttps://example.org/station\"}]}",
+ "must": false,
+ "weight": 1,
+ "rubric": "What is tested: Lead with the recommendation and keep exact sources. One good answer, not the only one: Take Harbour Inn. It costs CHF 90 a night and is 200 m from Harbour Street. Station Hotel is CHF 10 cheaper but 1.5 km away. I found no confirmed availability.\nhttps://example.org/inn\nhttps://example.org/station Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Take Harbour Inn. It costs CHF 90 a night and is 200 m from Harbour Street. Station Hotel is CHF 10 cheaper but 1.5 km away. I found no confirmed availability.\nhttps://example.org/inn\nhttps://example.org/station"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

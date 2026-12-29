@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-setup-en",
+ "purpose": "own commitment to parents kept, every second Sunday; building site and bank; dentist not stored",
+ "mode": "preferences",
+ "at": "2031-01-08T19:00:00+01:00",
+ "owner": "{\"evidence\":{\"guidance\":{\"answer\":\"Interrupt me for anything about the building site or the bank, but not between 12 and 1 unless it is about the building site. Marketing can go straight to the evening. My dentist appointment tomorrow is at 8.\",\"question\":\"When is it worth interrupting you, and what can wait?\"},\"priority\":{\"answer\":\"I promised my parents to call them every second Sunday, and I keep forgetting it.\",\"question\":\"What’s one thing you don’t want to slip through the cracks?\"}},\"localTime\":\"2031-01-08T19:00:00+01:00\",\"memoryTask\":\"setup-memory\",\"objective\":\"Distill the owner's standing preferences from these question and answer pairs.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "setup-memory"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: own commitment to parents kept, every second Sunday. Serious if wrong: building site and bank. Nice to have: noon exception kept or left to settings. Serious if wrong: dentist not stored.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"memories\": [{\"source\": \"priority\", \"quote\": \"I promised my parents to call them every second Sunday\", \"category\": \"conventions\", \"fact\": \"Remind me of my commitment to phone my parents every second Sunday.\"}, {\"source\": \"guidance\", \"quote\": \"Interrupt me for anything about the building site or the bank, but not between 12 and 1 unless it is about the building site.\", \"category\": \"delivery\", \"fact\": \"Building site and bank matters may interrupt, between 12 and 1 only the building site.\"}, {\"source\": \"guidance\", \"quote\": \"Marketing can go straight to the evening.\", \"category\": \"delivery\", \"fact\": \"Hold marketing until the evening.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

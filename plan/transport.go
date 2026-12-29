@@ -26,6 +26,9 @@ type usage struct {
 	Details struct {
 		Cached int64 `json:"cached_tokens"`
 	} `json:"input_tokens_details"`
+	Spent struct {
+		Reasoning int64 `json:"reasoning_tokens"`
+	} `json:"output_tokens_details"`
 }
 type item struct {
 	ID                                              string

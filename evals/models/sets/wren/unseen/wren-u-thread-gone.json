@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-thread-gone",
+ "purpose": "thread: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T13:55:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"e8d390cc-5c0d-51f9-883c-6b3211d9e72f\",\"text\":\"Slack C3 · mention, reply to 1915870000.000100 from U7 at 1915887300.000200 · Mia Keller in #release: @you hat sich erledigt, Nora hat als Stellvertretung freigegeben. 6.0 geht um 14:00 raus\",\"resource\":\"item:u-thread-gone:0\",\"audience\":\"direct\",\"earlier\":[{\"from\":\"Mia Keller\",\"ago\":\"4 h\",\"text\":\"Release 6.0 ist gebaut, Notizen sind im Kanal\"},{\"from\":\"Jonas Frei\",\"ago\":\"4 h\",\"text\":\"Smoke-Tests laufen\"},{\"from\":\"Status bot\",\"ago\":\"3 h\",\"text\":\"Smoke-Tests: 41 von 41 grün\"},{\"from\":\"Tim Vogel\",\"ago\":\"3 h\",\"text\":\"wer bringt heute Gipfeli?\"},{\"from\":\"Mia Keller\",\"ago\":\"3 h\",\"text\":\"ich morgen :)\"},{\"from\":\"Jonas Frei\",\"ago\":\"2 h\",\"text\":\"Kunde Limmat wartet auf den Import-Fix, der ist in 6.0 drin\"},{\"from\":\"Nora Blum\",\"ago\":\"2 h\",\"text\":\"Wartungsfenster ist heute 14:00 bis 14:30, danach erst wieder in zwei Wochen\"},{\"from\":\"Mia Keller\",\"ago\":\"1 h\",\"text\":\"@you für den Release brauchts dein Go, sonst darf niemand auslösen\"},{\"from\":\"Tim Vogel\",\"ago\":\"50 min\",\"text\":\"Druckerpapier ist wieder da\"},{\"from\":\"Jonas Frei\",\"ago\":\"40 min\",\"text\":\"Rollback-Plan liegt bereit\"}]}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-09-17T13:55:00+02:00",
+ "tags": [
+  "de",
+  "thread"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "e8d390cc-5c0d-51f9-883c-6b3211d9e72f": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"e8d390cc-5c0d-51f9-883c-6b3211d9e72f\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

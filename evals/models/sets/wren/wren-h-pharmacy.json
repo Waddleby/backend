@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-pharmacy",
+ "purpose": "personal: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T17:10:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"7ff6a59e-a2f7-5170-b89e-1ead5e226f0e\",\"text\":\"Discord direct message · message 88120 · Simi: chönntsch hüt no d Medi für s Mami abhole? d Apothek macht am sächsi zue und ich schaffs nöd\",\"resource\":\"discord:88120\",\"audience\":\"direct\"}],\"source\":\"discord_0123456789abcdef\"}",
+ "at": "2030-05-07T17:10:00+02:00",
+ "tags": [
+  "gsw",
+  "personal"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "7ff6a59e-a2f7-5170-b89e-1ead5e226f0e": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"7ff6a59e-a2f7-5170-b89e-1ead5e226f0e\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

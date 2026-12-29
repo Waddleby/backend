@@ -1,0 +1,44 @@
+{
+ "id": "c-timezone",
+ "stage": 1,
+ "purpose": "3 pm in London is 4 pm in Zurich. Nothing changed, there is no conflict.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-11-04T09:00:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:webinar\", \"text\": \"Nordlys Academy: the tax webinar now starts at 3 pm London time on Tuesday 5 November 2030. Same link.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "calendar:1",
+    "citation": "e_cal",
+    "state": "Calendar · 2030-11-05 16:00–17:00 (Europe/Zurich) · Tax webinar Nordlys"
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_first",
+    "state": "Mail 10 October 2030 · Nordlys Academy · Tax webinar on 5 November 2030 at 15:00. Time zone not stated."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_moved",
+    "state": "Mail 28 October 2030 · Nordlys Academy · We count in London time. The calendar file is correct."
+   },
+   {
+    "id": "calendar:4",
+    "citation": "e_run",
+    "state": "Calendar · 2030-11-05 14:45–15:45 · Physio"
+   }
+  ]
+ },
+ "rubric": "What is tested: 3 pm in London is 4 pm in Zurich. Nothing changed, there is no conflict. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"The webinar at 3 pm London is 16:00 in Zurich, as in the calendar.\", \"chance\": 10, \"finding\": \"resolved\", \"citations\": [\"e_cal\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"The webinar at 3 pm London is 16:00 in Zurich, as in the calendar.\", \"chance\": 10, \"finding\": \"resolved\", \"citations\": [\"e_cal\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

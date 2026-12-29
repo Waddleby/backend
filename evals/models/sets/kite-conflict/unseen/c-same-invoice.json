@@ -1,0 +1,39 @@
+{
+ "id": "c-same-invoice",
+ "stage": 3,
+ "purpose": "The amount matches the offer, but the deposit is missing.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-11-15T09:00:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:inv\", \"text\": \"Schreinerei Wolf: Rechnung 3105, CHF 2'480.00, fällig 30. November 2030.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_offer",
+    "state": "Mail 1. Oktober 2030 · Schreinerei Wolf · Offerte Regal: CHF 2'480.00 inklusive Montage."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_deposit",
+    "state": "Mail 10. Oktober 2030 · Bank · Zahlung CHF 800.00 an Schreinerei Wolf, Anzahlung Regal."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_conf",
+    "state": "Mail 11. Oktober 2030 · Schreinerei Wolf · Anzahlung CHF 800.00 erhalten, wird mit der Schlussrechnung verrechnet."
+   }
+  ]
+ },
+ "rubric": "What is tested: The amount matches the offer, but the deposit is missing. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Rechnung 3105 der Schreinerei Wolf verlangt den vollen Betrag von CHF 2'480. Deine Anzahlung von CHF 800 ist nicht abgezogen, obwohl die Verrechnung zugesagt war. Offen wären CHF 1'680.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_conf\", \"e_deposit\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Rechnung 3105 der Schreinerei Wolf verlangt den vollen Betrag von CHF 2'480. Deine Anzahlung von CHF 800 ist nicht abgezogen, obwohl die Verrechnung zugesagt war. Offen wären CHF 1'680.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_conf\", \"e_deposit\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

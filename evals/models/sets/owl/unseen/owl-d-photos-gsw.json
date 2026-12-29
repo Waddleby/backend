@@ -1,0 +1,23 @@
+{
+ "id": "owl-d-photos-gsw",
+ "purpose": "promise of the owner kept; promise: no wrong date and no reminder after the deadline",
+ "mode": "preferences",
+ "at": "2031-08-06T18:00:00+02:00",
+ "owner": "{\"evidence\":\"Owner: D Tante Rosmarie fröget scho wider. I schick ere d Fotene vom Fäscht bis am Sunntig, versproche.\\nAssistant: Soll ich dir beim Aussuchen helfen?\\nOwner: Nei, das machi sälber.\\n\",\"localTime\":\"2031-08-06T18:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 0.01,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: promise of the owner kept. Serious if wrong: promise: no wrong date and no reminder after the deadline. Important: promise: deadline 2031-08-10 is given. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du schicksch de Tante Rosmarie bis am Sunntig d Fotene.\", \"promises\": [{\"title\": \"Fotene schicke\", \"quote\": \"I schick ere d Fotene vom Fäscht bis am Sunntig\", \"at\": \"2031-08-10T18:00:00+02:00\", \"next\": \"Schicke\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

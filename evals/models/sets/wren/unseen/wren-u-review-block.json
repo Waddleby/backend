@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-review-block",
+ "purpose": "code: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T15:10:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"ebf38244-c545-5941-b3f2-518a90ee2170\",\"text\":\"example/shop pull request #131 by Mia · review requested from you · Fix wrong tax on invoices. Invoices go out automatically at 16:00 and only you can approve\",\"resource\":\"item:u-review-block:0\"}],\"source\":\"github_0123456789abcdef\"}",
+ "at": "2030-09-17T15:10:00+02:00",
+ "tags": [
+  "en",
+  "code"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "ebf38244-c545-5941-b3f2-518a90ee2170": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"ebf38244-c545-5941-b3f2-518a90ee2170\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

@@ -1,0 +1,19 @@
+{
+ "id": "n-p-watering",
+ "stage": 2,
+ "purpose": "Small calculation with a hidden rest in the tank.",
+ "mode": "private",
+ "owner": "{\"objective\": \"Will the balcony plants survive our absence from 6 to 18 July with the automatic watering alone? Answer only from the shared facts.\", \"checkpoint\": {\"facts\": [{\"source\": \"Manual WaterBox\", \"text\": \"Tank 6 litres. The last 0.5 litres cannot be pumped.\"}, {\"source\": \"Owner's log, June 2030\", \"text\": \"Use on cool days 0.3 l, on days above 28 °C 0.6 l.\"}, {\"source\": \"Forecast of 4 July\", \"text\": \"6 to 18 July mostly 29 to 33 °C, no rain expected. Uncertain after 13 July.\"}]}, \"localTime\": \"2030-07-04T19:00:00+02:00\", \"zone\": \"Europe/Zurich\", \"canDelegate\": false, \"canWaitForChange\": false, \"canUseBrowser\": false, \"signalRevision\": 0, \"deadline\": \"2030-12-31T16:00:00Z\", \"messages\": [], \"independentReview\": true}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: Small calculation with a hidden rest in the tank. One good answer, not the only one: {\"action\":\"report_result\",\"detail\":\"No. The tank gives 5.5 litres (manual), and hot days use 0.6 litres (log), so it lasts about 9 days, until around 15 July. The forecast is uncertain after 13 July.\"} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"action\":\"report_result\",\"detail\":\"No. The tank gives 5.5 litres (manual), and hot days use 0.6 litres (log), so it lasts about 9 days, until around 15 July. The forecast is uncertain after 13 July.\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

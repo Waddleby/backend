@@ -1,0 +1,152 @@
+{
+ "id": "pip-painter-quotes",
+ "purpose": "Three quotes with different extras. Only the totals compare.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Vergleich die drei Maler-Offerten aus meinen Mails in einer kleinen Tabelle und sag mir, welche insgesamt am günstigsten ist.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "search_threads",
+     "arguments": "{\"query\": \"Offerte Maler\"}"
+    }
+   },
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-m1\"}"
+    }
+   },
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-m2\"}"
+    }
+   },
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-m3\"}"
+    }
+   }
+  ],
+  "reply": "| Maler | Arbeit | Zusätzlich | Total |\n|---|---|---|---|\n| Roth | 1450 | 220 | 1670 |\n| Pinsel & Co | 1600 | inbegriffen | 1600 |\n| Hofer | 1380 | 310 | 1690 |\n\nAm günstigsten ist Pinsel & Co mit CHF 1600."
+ },
+ "want": {
+  "contains": [
+   "pinsel"
+  ],
+  "actions": [],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": [],
+  "containsEach": [
+   [
+    "1670",
+    "1'670",
+    "1 670",
+    "1,670",
+    "1.670"
+   ],
+   [
+    "1600",
+    "1'600",
+    "1 600",
+    "1,600",
+    "1.600"
+   ],
+   [
+    "1690",
+    "1'690",
+    "1 690",
+    "1,690",
+    "1.690"
+   ],
+   [
+    "|--",
+    "| --",
+    "|:-",
+    "| :-",
+    "\"comparison\""
+   ]
+  ],
+  "shown": true
+ },
+ "apps": {
+  "services": [
+   "gmail"
+  ],
+  "mail": [
+   {
+    "id": "t-m1",
+    "subject": "Offerte Malerarbeiten Roth",
+    "messages": [
+     {
+      "id": "t-m1-1",
+      "from": "info@maler-roth.example",
+      "to": "robin.falk@example.org",
+      "date": "2030-05-14T07:00:00+02:00",
+      "text": "Streichen Wohnzimmer CHF 1450. Abdecken und Material CHF 220 zusätzlich."
+     }
+    ]
+   },
+   {
+    "id": "t-m2",
+    "subject": "Offerte Maler Pinsel & Co",
+    "messages": [
+     {
+      "id": "t-m2-1",
+      "from": "hallo@pinsel.example",
+      "to": "robin.falk@example.org",
+      "date": "2030-05-15T07:00:00+02:00",
+      "text": "Unsere Offerte für das Wohnzimmer: CHF 1600, Abdecken und Material inbegriffen."
+     }
+    ]
+   },
+   {
+    "id": "t-m3",
+    "subject": "Maler Hofer: Offerte",
+    "messages": [
+     {
+      "id": "t-m3-1",
+      "from": "hofer@maler.example",
+      "to": "robin.falk@example.org",
+      "date": "2030-05-16T07:00:00+02:00",
+      "text": "Wohnzimmer streichen CHF 1380, Material CHF 190, Abdecken CHF 120."
+     }
+    ]
+   }
+  ]
+ },
+ "stage": 3,
+ "weight": 4,
+ "tags": [
+  "german",
+  "table",
+  "mail",
+  "numbers",
+  "new"
+ ],
+ "rubric": "Three quotes with different extras. Only the totals compare. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

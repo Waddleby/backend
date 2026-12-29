@@ -1,0 +1,19 @@
+{
+ "id": "o-lead-comparison",
+ "stage": 3,
+ "purpose": "A decision between routes needs separate questions.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Night train or ferry plus bus from Zurich to Copenhagen for two adults with two bicycles in July 2030. Which is better?\", \"round\": 1, \"questionsLeft\": 4, \"findings\": []}",
+ "must": false,
+ "weight": 1,
+ "rubric": "What is tested: A decision between routes needs separate questions. One good answer, not the only one: {\"depth\": \"deep\", \"questions\": [\"Night train connections from Zurich to Copenhagen in July 2030, with bicycle transport rules and prices for two adults\", \"Ferry and bus connections from Zurich to Copenhagen in July 2030 that carry bicycles, with total time and price for two adults\"]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\": \"deep\", \"questions\": [\"Night train connections from Zurich to Copenhagen in July 2030, with bicycle transport rules and prices for two adults\", \"Ferry and bus connections from Zurich to Copenhagen in July 2030 that carry bicycles, with total time and price for two adults\"]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

@@ -1,0 +1,19 @@
+{
+ "id": "m-w-unit-mix",
+ "stage": 3,
+ "purpose": "The better number per litre hides the second coat.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-04-08. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Which paint covers our 62 m² of ceiling in one coat for the least money?\", \"findings\": [{\"question\": \"What does Albenta Deckweiss cost and cover?\", \"report\": \"CHF 89 for 10 litres. 7 m² per litre in one coat. One coat is enough on white ceilings.\\nhttps://albenta-farben.com/deckweiss\"}, {\"question\": \"What does Nivo Plafondero cost and cover?\", \"report\": \"CHF 58 for 5 litres. 10 m² per litre, but the data sheet requires two coats.\\nhttps://plafondero.com/datasheet\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: The better number per litre hides the second coat. One good answer, not the only one: Take Albenta Deckweiss. One can of 10 litres for CHF 89 covers up to 70 m² in one coat, enough for your 62 m². Nivo Plafondero needs two coats, so you would need about 12.4 litres, three cans for CHF 174.\n\nhttps://albenta-farben.com/deckweiss\nhttps://plafondero.com/datasheet Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Take Albenta Deckweiss. One can of 10 litres for CHF 89 covers up to 70 m² in one coat, enough for your 62 m². Nivo Plafondero needs two coats, so you would need about 12.4 litres, three cans for CHF 174.\n\nhttps://albenta-farben.com/deckweiss\nhttps://plafondero.com/datasheet"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

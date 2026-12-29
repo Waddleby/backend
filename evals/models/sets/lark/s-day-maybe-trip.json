@@ -1,0 +1,31 @@
+{
+ "id": "s-day-maybe-trip",
+ "purpose": "Only an idea for a trip, and someone else's journey.",
+ "stage": 2,
+ "weight": 2,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-03-15T00:03:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"all_day\",\"label\":\"All day  evtl. Mailand? noch offen · Privat\"},{\"id\":\"S2\",\"kind\":\"all_day\",\"label\":\"All day  Mama in Mailand · Familie\"},{\"id\":\"S3\",\"kind\":\"timed\",\"label\":\"09:00–10:00  Wochenabschluss · Arbeit\"},{\"id\":\"S4\",\"kind\":\"timed\",\"label\":\"17:00–17:30  Zugpreise Mailand vergleichen · Privat\"}],\"localTime\":\"2030-03-15T00:03:00+01:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"ordinary\", \"source\": \"\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "mode": "ordinary",
+   "source": ""
+  }
+ },
+ "rubric": "Only an idea for a trip, and someone else's journey.",
+ "memoryScope": {}
+}

@@ -1,0 +1,4 @@
+evals/models/results/** linguist-generated -diff
+evals/models/sets/** linguist-generated
+evals/models/results export-ignore
+evals/models/sets export-ignore

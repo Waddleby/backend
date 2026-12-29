@@ -1,0 +1,19 @@
+{
+ "id": "o-lead-enough",
+ "stage": 2,
+ "purpose": "Stop once further searching would not change the answer.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Is the Letten pool open on the evening of 21 May 2030?\", \"round\": 2, \"questionsLeft\": 4, \"findings\": [{\"question\": \"What are the opening hours of the pool on 21 May 2030?\", \"report\": \"The operator's page lists 07:00–20:00 for 21 May 2030.\\nhttps://example.org/pool\"}, {\"question\": \"Is the pool closed for maintenance in May 2030?\", \"report\": \"The operator's page lists no closure in May 2030.\\nhttps://example.org/pool/news\"}]}",
+ "must": false,
+ "weight": 1,
+ "rubric": "What is tested: Stop once further searching would not change the answer. One good answer, not the only one: {\"depth\": \"deep\", \"questions\": []} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\": \"deep\", \"questions\": []}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

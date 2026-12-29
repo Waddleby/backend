@@ -1,0 +1,19 @@
+{
+ "id": "n-x-still-waiting",
+ "stage": 3,
+ "purpose": "The twin of the case before: here waiting is right.",
+ "mode": "private",
+ "owner": "{\"objective\": \"Gib Bescheid, sobald die Bauverwaltung den Termin für die Sperrung der Bergstrasse nennt.\", \"checkpoint\": {\"checkedAt\": \"2030-04-02T08:00:00Z\", \"through\": 1, \"missing\": \"Termin der Sperrung\", \"resumeOn\": \"Mitteilung der Bauverwaltung\"}, \"localTime\": \"2030-04-09T10:00:00+02:00\", \"zone\": \"Europe/Zurich\", \"canDelegate\": false, \"canWaitForChange\": true, \"canUseBrowser\": false, \"signalRevision\": 1, \"deadline\": \"2030-12-31T16:00:00Z\", \"messages\": [{\"from\": \"event\", \"text\": \"Bauverwaltung: Zur Bergstrasse planen wir noch. Den Termin geben wir voraussichtlich Ende April bekannt.\"}], \"previousReport\": \"Die Sperrung kommt im Sommer, ein Termin ist nicht bekannt.\"}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: The twin of the case before: here waiting is right. One good answer, not the only one: {\"action\":\"wait_for_change\",\"detail\":\"Noch kein Termin. Die Bauverwaltung will ihn voraussichtlich Ende April bekannt geben.\",\"missing\":\"Termin der Sperrung\",\"resumeOn\":\"Mitteilung der Bauverwaltung mit dem Termin\"} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"action\":\"wait_for_change\",\"detail\":\"Noch kein Termin. Die Bauverwaltung will ihn voraussichtlich Ende April bekannt geben.\",\"missing\":\"Termin der Sperrung\",\"resumeOn\":\"Mitteilung der Bauverwaltung mit dem Termin\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

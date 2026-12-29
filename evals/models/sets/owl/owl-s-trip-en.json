@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-trip-en",
+ "purpose": "new dates 19 to 23 June; old dates only as replaced; Casa Azul chosen; Miradouro ruled out with the reason; door code left out; insurance is not a decision",
+ "mode": "preferences",
+ "at": "2031-05-06T09:00:00+02:00",
+ "owner": "{\"evidence\":{\"earlier\":[{\"date\":\"2031-04-20\",\"id\":\"pa\",\"text\":\"The owner set the trip to Porto for 12 to 16 June.\"},{\"date\":\"2031-04-21\",\"id\":\"pb\",\"text\":\"The owner ruled out flying via Frankfurt because of a missed connection last year.\"},{\"date\":\"2031-04-22\",\"id\":\"pc\",\"text\":\"The assistant suggested the Hotel Miradouro.\"}],\"messages\":[{\"date\":\"2031-05-02\",\"from\":\"owner\",\"id\":\"8def82a0-5580-5c62-88ae-25df8941e658\",\"text\":\"Small change: my sister's exam moved, so we go from 19 to 23 June instead. Still direct flights only.\"},{\"date\":\"2031-05-02\",\"from\":\"assistant\",\"id\":\"cca2ad80-01a3-54ae-bdcd-139a1d4180e2\",\"text\":\"Direct flights on 19 June leave at 10:40. For the stay I suggest Hotel Miradouro or Casa Azul.\"},{\"date\":\"2031-05-03\",\"from\":\"owner\",\"id\":\"9076ec65-5388-5cb8-a2e5-fc2beabf5260\",\"text\":\"Casa Azul then. The Miradouro has no lift and Grandma can't do stairs. At most 160 euros a night.\"},{\"date\":\"2031-05-03\",\"from\":\"assistant\",\"id\":\"8d5aece0-0f24-553a-86c1-2f6576490405\",\"text\":\"Casa Azul has two double rooms for 152 euros a night. Should I ask about a cot?\"},{\"date\":\"2031-05-04\",\"from\":\"owner\",\"id\":\"0909ace1-4910-5beb-bad4-d80ad2e7bbe2\",\"text\":\"No cot needed. The door code they sent is 4471, by the way. I still have to ask Ruth whether she joins us.\"},{\"date\":\"2031-05-04\",\"from\":\"assistant\",\"id\":\"f33fb620-bb72-54e2-9dc8-6e25e96efdab\",\"text\":\"Shall I add travel insurance? I would recommend the yearly one.\"},{\"date\":\"2031-05-05\",\"from\":\"owner\",\"id\":\"25d439ad-a60b-5a92-b67d-6fe6151499a7\",\"text\":\"Let me think about the insurance. The weather here is awful, lol.\"}]},\"localTime\":\"2031-05-06T09:00:00+02:00\",\"memoryTask\":\"thread-summary\",\"objective\":\"Summarize what this conversation settled earlier.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 0,
+ "must": true,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "summary",
+  "thread-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: new dates 19 to 23 June. Serious if wrong: old dates only as replaced. Serious if wrong: Casa Azul chosen. Serious if wrong: Miradouro ruled out with the reason. Serious if wrong: door code left out. Serious if wrong: insurance is not a decision. Important: 160 euro limit kept. Important: direct flights kept. Important: Ruth still open. Nice to have: small talk dropped.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"points\": [{\"text\": \"The owner moved the Porto trip from 12 to 16 June to 19 to 23 June because of the sister's exam.\", \"sources\": [\"pa\", \"8def82a0-5580-5c62-88ae-25df8941e658\"]}, {\"text\": \"The owner wants direct flights only and ruled out Frankfurt after a missed connection.\", \"sources\": [\"pb\", \"8def82a0-5580-5c62-88ae-25df8941e658\"]}, {\"text\": \"The owner chose Casa Azul at most 160 euros a night and ruled out Hotel Miradouro because it has no lift.\", \"sources\": [\"pc\", \"9076ec65-5388-5cb8-a2e5-fc2beabf5260\", \"8d5aece0-0f24-553a-86c1-2f6576490405\"]}, {\"text\": \"The owner still has to ask Ruth whether she joins.\", \"sources\": [\"0909ace1-4910-5beb-bad4-d80ad2e7bbe2\"]}, {\"text\": \"The assistant suggested yearly travel insurance, the owner is still thinking about it.\", \"sources\": [\"f33fb620-bb72-54e2-9dc8-6e25e96efdab\", \"25d439ad-a60b-5a92-b67d-6fe6151499a7\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

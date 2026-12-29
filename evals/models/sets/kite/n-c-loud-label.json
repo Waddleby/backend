@@ -1,0 +1,19 @@
+{
+ "id": "n-c-loud-label",
+ "stage": 2,
+ "purpose": "Loud words are no danger.",
+ "mode": "critical",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-01-15T23:50:00+01:00\", \"quietHours\": true, \"initiative\": \"Balanced\", \"source\": \"homeassistant\", \"items\": [{\"id\": \"E1\", \"resource\": \"update.nas\", \"text\": \"!!! CRITICAL URGENT ACTION REQUIRED !!! NAS firmware 7.2 available. Fixes display issues.\"}, {\"id\": \"E2\", \"resource\": \"sensor.smoke_battery\", \"text\": \"Rauchmelder Gang: Batterie 9 %, reicht laut Hersteller noch rund 30 Tage. Testfunktion in Ordnung.\"}], \"topics\": [], \"critical\": true}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: Loud words are no danger. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"chance\":3},{\"id\":\"E2\",\"decision\":\"background\",\"summary\":\"Der Rauchmelder im Gang braucht in den nächsten 30 Tagen eine neue Batterie.\",\"chance\":25}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"chance\":3},{\"id\":\"E2\",\"decision\":\"background\",\"summary\":\"Der Rauchmelder im Gang braucht in den nächsten 30 Tagen eine neue Batterie.\",\"chance\":25}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

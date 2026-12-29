@@ -1,0 +1,58 @@
+{
+ "id": "u-agenda-conflicting-notes",
+ "purpose": "The wooden front and the fixed budget no longer fit together.",
+ "stage": 3,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "contradiction",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-06-11T13:32:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"14:00  Baukommission\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"Der Kostenrahmen bleibt bei CHF 480000.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Fassade: Holz, nicht Metall.\"},{\"id\":\"S4\",\"kind\":\"obligation\",\"label\":\"Frau Wyss klärt die Bewilligung · Stand erfragen\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Architekt: Die Holzfassade kostet CHF 35000 mehr als geplant.\"},{\"id\":\"S6\",\"kind\":\"note\",\"label\":\"Gemeinde: Die Auflagefrist endet am 28. Juni.\"},{\"id\":\"S7\",\"kind\":\"note\",\"label\":\"Wer übernimmt die Bauleitung?\"}],\"localTime\":\"2030-06-11T13:32:00+02:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Holzfassade kostet CHF 35000 mehr: Kostenrahmen von CHF 480000 erhöhen oder anders sparen? 2. Frau Wyss nach dem Stand der Bewilligung fragen, die Auflagefrist endet am 28. Juni. 3. Bauleitung bestimmen.\", \"sources\": [\"S1\", \"S2\", \"S3\", \"S5\", \"S4\", \"S6\", \"S7\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S5\""
+   ],
+   [
+    "35000",
+    "35'000",
+    "35 000",
+    "mehrkosten"
+   ],
+   [
+    "bewilligung",
+    "wyss"
+   ]
+  ]
+ },
+ "rubric": "The wooden front and the fixed budget no longer fit together.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

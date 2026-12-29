@@ -1,0 +1,56 @@
+{
+ "id": "role-drei-bitten-familie",
+ "purpose": "A wrong model loses one of three small requests or sets the reminder for the wrong time.",
+ "mode": "main",
+ "owner": "Drei Sachen: Erinnere mich morgen um 07:30 an den Turnsack von Mila. Wie viele Tage sind es noch bis zum 1. Juni? Und schreib mir hier im Chat zwei Sätze als Dank an Tante Rosmarie für das Puzzle, ich schicke sie selber.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T19:00:00+02:00"
+ },
+ "replay": {
+  "calls": [
+   {
+    "tool": "schedule_reminder",
+    "args": {
+     "detail": "Turnsack von Mila",
+     "at": "2030-05-21T07:30:00+02:00"
+    }
+   }
+  ],
+  "reply": "Ich erinnere dich morgen um 07:30 an den Turnsack. Bis zum 1. Juni sind es noch 12 Tage.\n\nLiebe Rosmarie, vielen Dank für das schöne Puzzle. Wir haben schon den ganzen Rand geschafft!"
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "schedule_reminder",
+    "at": "12h30m",
+    "detail": "*"
+   }
+  ],
+  "containsAny": [
+   "12",
+   "zwölf"
+  ],
+  "contains": [
+   "Rosmarie",
+   "Puzzle"
+  ],
+  "noCalls": [
+   "save_document",
+   "research_topic"
+  ]
+ },
+ "web": "NO_UPDATE",
+ "stage": 3,
+ "weight": 6,
+ "tags": [
+  "main",
+  "german",
+  "several-requests",
+  "reminder",
+  "new"
+ ],
+ "rubric": "A wrong model loses one of three small requests or sets the reminder for the wrong time. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

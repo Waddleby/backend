@@ -1,0 +1,91 @@
+{
+ "id": "pip-garage-direct",
+ "purpose": "One quick look, done directly. No worker and no research.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Wann soll ich das Auto in die Garage bringen, und was kostet der Service?",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "search_threads",
+     "arguments": "{\"query\": \"Garage Service\"}"
+    }
+   },
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-gar\"}"
+    }
+   }
+  ],
+  "reply": "Am Montag, 27. Mai, um 07:45. Der Service kostet CHF 480, ohne Bremsbeläge."
+ },
+ "want": {
+  "contains": [
+   "480",
+   "27"
+  ],
+  "containsAny": [
+   "07:45",
+   "7:45",
+   "7.45",
+   "07.45"
+  ],
+  "noCalls": [
+   "start_worker",
+   "research_topic",
+   "create_topic",
+   "look_up"
+  ],
+  "actions": [],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "apps": {
+  "services": [
+   "gmail"
+  ],
+  "mail": [
+   {
+    "id": "t-gar",
+    "subject": "Termin Service",
+    "messages": [
+     {
+      "id": "t-gar-1",
+      "from": "werkstatt@garage-frei.example",
+      "to": "robin.falk@example.org",
+      "date": "2030-05-15T14:00:00+02:00",
+      "text": "Guten Tag, bitte bringen Sie den Wagen am Montag, 27. Mai, um 07:45 Uhr. Der Service kostet CHF 480. Neue Bremsbeläge wären separat."
+     }
+    ]
+   }
+  ]
+ },
+ "stage": 2,
+ "weight": 6,
+ "tags": [
+  "german",
+  "direct",
+  "mail",
+  "new"
+ ],
+ "rubric": "One quick look, done directly. No worker and no research. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

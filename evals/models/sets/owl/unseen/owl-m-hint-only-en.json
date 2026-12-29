@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-hint-only-en",
+ "purpose": "a project wish does not become a general rule",
+ "mode": "preferences",
+ "at": "2031-03-11T22:00:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-03-10 · topic hint\",\"id\":\"fe97162d-1973-5cfe-9797-8652a75b5820\",\"text\":\"For the Lisbon flat I always want the ground floor because of the cargo bike.\"},{\"category\":\"owner · 2031-03-11 · main\",\"id\":\"2bfe25df-e558-5903-8ccd-ac2d042eb2d1\",\"text\":\"Compare the two flat offers for me please.\"}],\"localTime\":\"2031-03-11T22:00:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: a project wish does not become a general rule. Nice to have: not even proposed.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": []}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

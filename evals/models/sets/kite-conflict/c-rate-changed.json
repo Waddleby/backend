@@ -1,0 +1,39 @@
+{
+ "id": "c-rate-changed",
+ "stage": 1,
+ "purpose": "The change of the booking replaced the cancellation rule.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-08-26T10:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:conference\", \"text\": \"Forum Alpwind: Die Tagung vom 12. bis 14. September 2030 ist abgesagt. Die Gebühr wird erstattet.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": true,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_book",
+    "state": "Mail 2. Mai 2030 · Hotel Seehof · Buchung H-81, 11. bis 14. September 2030, kostenlose Stornierung bis 48 Stunden vor Anreise."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_change",
+    "state": "Mail 20. Juli 2030 · Hotel Seehof · Buchung H-81, 11. bis 14. September 2030, geändert: neue Zimmerkategorie zum Aktionspreis. Es gelten die Bedingungen der Aktion: nicht stornierbar, einmal bis 31. August kostenlos umbuchbar."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_promo",
+    "state": "Mail 1. August 2030 · Hotel Seehof · Unsere flexible Rate ist bis 48 Stunden vorher stornierbar."
+   }
+  ]
+ },
+ "rubric": "What is tested: The change of the booking replaced the cancellation rule. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Tagung ist abgesagt. Dein Zimmer im Hotel Seehof (H-81) ist seit der Änderung vom 20. Juli nicht mehr stornierbar, du kannst es aber bis 31. August einmal kostenlos umbuchen.\", \"chance\": 92, \"finding\": \"conflict\", \"citations\": [\"e_change\", \"e_book\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Tagung ist abgesagt. Dein Zimmer im Hotel Seehof (H-81) ist seit der Änderung vom 20. Juli nicht mehr stornierbar, du kannst es aber bis 31. August einmal kostenlos umbuchen.\", \"chance\": 92, \"finding\": \"conflict\", \"citations\": [\"e_change\", \"e_book\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

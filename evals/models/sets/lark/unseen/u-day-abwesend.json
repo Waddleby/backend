@@ -1,0 +1,37 @@
+{
+ "id": "u-day-abwesend",
+ "purpose": "The owner's entry has no name, the colleague's has one.",
+ "stage": 3,
+ "weight": 3,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-12-23T00:03:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"all_day\",\"label\":\"All day  Abwesend – Weihnachtsferien bis 3. Januar · Arbeit\"},{\"id\":\"S2\",\"kind\":\"all_day\",\"label\":\"All day  Jana Abwesend · Arbeit\"},{\"id\":\"S3\",\"kind\":\"timed\",\"label\":\"11:00–11:30  Teamrunde (optional) · Arbeit\"}],\"localTime\":\"2030-12-23T00:03:00+01:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"vacation\", \"source\": \"S1\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {},
+  "containsEach": [
+   [
+    "\"vacation\"",
+    "\"off\""
+   ],
+   [
+    "\"S1\""
+   ]
+  ]
+ },
+ "rubric": "The owner's entry has no name, the colleague's has one.",
+ "memoryScope": {}
+}

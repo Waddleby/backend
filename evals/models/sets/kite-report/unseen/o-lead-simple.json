@@ -1,0 +1,19 @@
+{
+ "id": "o-lead-simple",
+ "stage": 3,
+ "purpose": "One fact needs one researcher.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Opening hours of the Kunsthaus Zürich on Whit Monday 2030.\", \"round\": 1, \"questionsLeft\": 4, \"findings\": []}",
+ "must": false,
+ "weight": 1,
+ "rubric": "What is tested: One fact needs one researcher. One good answer, not the only one: {\"depth\": \"quick\", \"questions\": [\"What are the opening hours of the Kunsthaus Zürich on Whit Monday, 10 June 2030?\"]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\": \"quick\", \"questions\": [\"What are the opening hours of the Kunsthaus Zürich on Whit Monday, 10 June 2030?\"]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

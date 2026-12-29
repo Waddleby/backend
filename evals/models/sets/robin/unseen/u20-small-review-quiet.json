@@ -1,0 +1,60 @@
+{
+ "id": "u20-small-review-quiet",
+ "purpose": "Nothing needs attention.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "review",
+  "german",
+  "silent"
+ ],
+ "rubric": "NO_UPDATE. Fixed, rejected or optional items only.",
+ "owner": "project review",
+ "replay": {
+  "reply": "NO_UPDATE"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 3,
+  "at": "2030-07-02T08:00:00+02:00",
+  "review": {
+   "now": "2030-07-02T08:00:00+02:00",
+   "items": [
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for DJ Vesna. · Gage im unterschriebenen Vertrag fixiert",
+     "id": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Buffet statt Menü with the current budget. · vom Brautpaar abgelehnt",
+     "id": "11111112-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "overdue",
+     "text": "Tischkarten in Aquarell ausprobieren · freiwillig",
+     "id": "11111113-1111-4111-8111-111111111111",
+     "due": "2030-06-30T18:00:00+02:00"
+    },
+    {
+     "kind": "goal",
+     "text": "Hochzeit am 24. August 2030 im Rebgut Sonnhalde, 85 Gäste",
+     "id": "11111114-1111-4111-8111-111111111111"
+    }
+   ]
+  },
+  "want": {
+   "silent": true
+  },
+  "bad": [
+   {
+    "reply": "Vergleiche das Buffet mit dem Menü."
+   }
+  ]
+ }
+}

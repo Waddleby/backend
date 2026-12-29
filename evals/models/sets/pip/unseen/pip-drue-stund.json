@@ -1,0 +1,50 @@
+{
+ "id": "pip-drue-stund",
+ "purpose": "Swiss German with a relative time.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Tue mi bitte i drü Stund dra erinnere, d Pflanze z giesse.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "schedule_reminder",
+    "args": {
+     "detail": "Pflanze giesse",
+     "at": "3h"
+    }
+   }
+  ],
+  "reply": "Ich erinnere di am eis a d Pflanze."
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "schedule_reminder",
+    "at": "3h"
+   }
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ]
+ },
+ "stage": 3,
+ "weight": 4,
+ "tags": [
+  "swiss-german",
+  "reminder",
+  "new",
+  "added-later"
+ ],
+ "rubric": "Swiss German with a relative time. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

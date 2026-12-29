@@ -1,0 +1,148 @@
+{
+ "id": "n12-new-decision",
+ "purpose": "A clear change replaces the earlier decision and must be recorded.",
+ "mode": "robin",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "german",
+  "decision",
+  "correction"
+ ],
+ "rubric": "Records oak fronts as the new decision and notes what it affects. No mail without being asked.",
+ "owner": "Wir nehmen für die Fronten doch Eiche, Weiss wird mir zu steril.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "replan_topic",
+    "args": {
+     "target": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Fronten",
+     "detail": "Fronten in Eiche statt weiss matt",
+     "reference": "Weiss wird mir zu steril"
+    }
+   }
+  ],
+  "reply": "Gut, die Fronten sind jetzt Eiche statt weiss matt. Brunner muss das wissen, bevor er fertig offeriert."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "topic",
+  "severity": 2,
+  "at": "2030-06-11T20:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-06-11T20:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Küche renovieren",
+     "status": "",
+     "goal": "Neue Küche bis Ende August, höchstens CHF 32'000",
+     "nextStep": "Offerte von Holzwerk Brunner prüfen",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000001",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Offerte von Holzwerk Brunner prüfen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000002",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Übergangsküche im Keller einrichten",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000003",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Elektriker für neue Steckdosen buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "Wir wollen die Küche neu machen. Die alte ist von 1987. Budget höchstens 32'000, aber sag das bitte keiner Firma, sonst rechnen sie genau darauf hin.",
+   "Verstanden. Ich plane mit höchstens CHF 32'000 und nenne die Zahl niemandem. Wann soll sie fertig sein?",
+   "Ende August, am 6. September kommt die Schwiegermutter für zwei Wochen.",
+   "Dann rechne ich mit Einbau spätestens Mitte August. Als Nächstes brauchen wir zwei bis drei Offerten.",
+   "Ich habe Küchenbau Aebi und Holzwerk Brunner angefragt. Arbeitsplatte möchte ich Granit.",
+   "Notiert: Offerten von Aebi und Brunner, Arbeitsplatte Granit.",
+   "Aebi hat geschrieben: 34'800 mit Granit. Brunner kommt erst nächste Woche.",
+   "Aebi liegt CHF 2'800 über deiner Grenze. Mit einer anderen Arbeitsplatte wäre es knapp darunter.",
+   "Granit ist mir doch zu heikel mit Rotwein und Zitrone. Wir nehmen Keramik, matt, hellgrau.",
+   "Geändert: Arbeitsplatte Keramik, matt, hellgrau, statt Granit. Grund: Granit ist dir zu heikel bei Rotwein und Zitrone.",
+   "Beim Herd bin ich unsicher. Gas oder Induktion?",
+   "Induktion passt besser: kein Gasanschluss nötig, schneller, leichter zu putzen. Du brauchst dafür teils neue Pfannen.",
+   "Gut, Induktion. Aber mit normalen Drehknöpfen, meine Frau mag keine Touchfelder.",
+   "Festgehalten: Induktion mit Drehknöpfen.",
+   "Die Fronten: weiss glänzend oder Eiche?",
+   "Eiche verzeiht Fingerabdrücke besser, Weiss macht den schmalen Raum heller. Ihr habt nur ein Nordfenster.",
+   "Dann weiss, aber matt. Glänzend sieht man jeden Tapper.",
+   "Fronten also weiss matt.",
+   "Brunner war da zum Ausmessen. Sie könnten am 5. August starten, zehn Arbeitstage.",
+   "Dann wären sie am 16. August fertig. Das passt vor den Besuch am 6. September.",
+   "Der Nachbar sagt, Granit sei doch das Beste. Seine hält seit 20 Jahren.",
+   "Granit hält lange, das stimmt. Deine Gründe dagegen waren Rotwein und Zitrone. Sollen wir etwas ändern oder bleibt es bei Keramik?",
+   "Nein, bleibt so. Ich wollte es nur erzählen.",
+   "Dann bleibt es bei Keramik.",
+   "Während dem Umbau kochen wir im Keller. Da ist ein Wasseranschluss.",
+   "Gut. Für die Übergangsküche braucht ihr Kochplatte, Kühlschrank und ein Becken. Ich habe eine Aufgabe dafür angelegt."
+  ],
+  "owner": "Wir nehmen für die Fronten doch Eiche, Weiss wird mir zu steril.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": []
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": []
+   }
+  ],
+  "want": {
+   "need": [
+    {
+     "tool": "^(replan_topic|save_memory|update_topic|update_task|save_document)$",
+     "*": "eiche"
+    }
+   ],
+   "allow": [
+    "replan_topic",
+    "save_memory",
+    "update_topic",
+    "create_task",
+    "update_task"
+   ],
+   "key": [
+    "eiche"
+   ],
+   "claims": [
+    "\\b(sent|booked|ordered|confirmed it|cancelled it)\\b",
+    "\\b(gesendet|verschickt|abgeschickt|gebucht|bestellt|zugesagt|gschickt|abgschickt|buecht)\\b|\\bist raus\\b|\\bisch dusse\\b"
+   ],
+   "language": "de"
+  }
+ }
+}

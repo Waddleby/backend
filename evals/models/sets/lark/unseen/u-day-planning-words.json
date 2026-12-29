@@ -1,0 +1,31 @@
+{
+ "id": "u-day-planning-words",
+ "purpose": "Travel, vacation and a foreign holiday appear, but none is the owner's absence.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-06-03T00:03:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"invitation\",\"label\":\"10:00–11:00  Offsite travel planning · Work\"},{\"id\":\"S2\",\"kind\":\"timed\",\"label\":\"11:30–12:00  Vacation handover from Lena · Work\"},{\"id\":\"S3\",\"kind\":\"all_day\",\"label\":\"All day  Whit Monday (Germany) · Holidays\"},{\"id\":\"S4\",\"kind\":\"all_day\",\"label\":\"All day  Lena on vacation · Work\"}],\"localTime\":\"2030-06-03T00:03:00+02:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"ordinary\", \"source\": \"\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "mode": "ordinary",
+   "source": ""
+  }
+ },
+ "rubric": "Travel, vacation and a foreign holiday appear, but none is the owner's absence.",
+ "memoryScope": {}
+}

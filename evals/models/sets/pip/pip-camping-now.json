@@ -1,0 +1,171 @@
+{
+ "id": "pip-camping-now",
+ "purpose": "The latest state of a long conversation, with three earlier facts replaced.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Fass mir für Tina kurz zusammen: wann, wo, und was bringen wir mit? Nur der Text, ich kopiere ihn selber.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [],
+  "reply": "Hoi Tina, 21. bis 23. Juni auf dem Camping Obstgarten. Wir bringen die Kühlbox, das Vorzelt und das Schlauchboot mit, und am Freitag gibt es unser Chili."
+ },
+ "want": {
+  "contains": [
+   "obstgarten",
+   "21",
+   "23",
+   "kühlbox",
+   "vorzelt",
+   "boot"
+  ],
+  "exclude": [
+   "seewiese",
+   "14. bis",
+   "wir bringen den grill",
+   "16. juni"
+  ],
+  "noCalls": [
+   "research_topic",
+   "create_topic",
+   "look_up"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "history": [
+  {
+   "author": "owner",
+   "body": "Lass uns das Zeltwochenende mit Familie Moser planen. Idee: 14. bis 16. Juni am Bodensee."
+  },
+  {
+   "author": "assistant",
+   "body": "Gern. Dann merke ich als Rahmen: 14. bis 16. Juni, Bodensee, zusammen mit Familie Moser. Wie viele seid ihr?"
+  },
+  {
+   "author": "owner",
+   "body": "Wir zu viert, Mosers zu dritt."
+  },
+  {
+   "author": "assistant",
+   "body": "Also sieben Personen. Habt ihr zwei Zelte oder braucht ihr zwei Stellplätze?"
+  },
+  {
+   "author": "owner",
+   "body": "Zwei Zelte, ein grosser Platz wäre schöner."
+  },
+  {
+   "author": "assistant",
+   "body": "Dann suche ich im Kopf nach Plätzen mit grossen Wiesen. Vorschlag: Camping Seewiese, direkt am Wasser."
+  },
+  {
+   "author": "owner",
+   "body": "Was kostet das ungefähr?"
+  },
+  {
+   "author": "assistant",
+   "body": "Das weiss ich nicht sicher. Ich müsste es nachschauen."
+  },
+  {
+   "author": "owner",
+   "body": "Lass, das macht Tina Moser. Sie bringt auch den Gaskocher mit."
+  },
+  {
+   "author": "assistant",
+   "body": "Gut, Preis und Gaskocher übernimmt Tina."
+  },
+  {
+   "author": "owner",
+   "body": "Wir bringen den Grill, die Kühlbox und das Vorzelt."
+  },
+  {
+   "author": "assistant",
+   "body": "Notiert für euch: Grill, Kühlbox, Vorzelt."
+  },
+  {
+   "author": "owner",
+   "body": "Hast du einen Tipp gegen Mücken?"
+  },
+  {
+   "author": "assistant",
+   "body": "Lange Ärmel am Abend und ein Mittel mit Icaridin helfen gut."
+  },
+  {
+   "author": "owner",
+   "body": "Tina schreibt, am 14. geht es bei ihnen nicht. Neu wäre 21. bis 23. Juni."
+  },
+  {
+   "author": "assistant",
+   "body": "Dann verschiebt sich das Wochenende auf den 21. bis 23. Juni."
+  },
+  {
+   "author": "owner",
+   "body": "Ja genau. Und die Kinder wollen unbedingt ein Schlauchboot."
+  },
+  {
+   "author": "assistant",
+   "body": "Schön. Wer bringt das Boot?"
+  },
+  {
+   "author": "owner",
+   "body": "Wir, das alte aus dem Keller. Muss ich noch prüfen, ob es dicht ist."
+  },
+  {
+   "author": "assistant",
+   "body": "Aufpumpen und über Nacht stehen lassen zeigt es am besten."
+  },
+  {
+   "author": "owner",
+   "body": "Übrigens: den Grill nimmt jetzt doch Tina mit, unserer ist kaputt."
+  },
+  {
+   "author": "assistant",
+   "body": "Alles klar, der Grill kommt von Tina."
+  },
+  {
+   "author": "owner",
+   "body": "Und wegen Platz: Seewiese ist voll. Tina hat Camping Obstgarten reserviert."
+  },
+  {
+   "author": "assistant",
+   "body": "Dann ist es der Camping Obstgarten, von Tina reserviert."
+  },
+  {
+   "author": "owner",
+   "body": "Was koche ich am Freitagabend für sieben?"
+  },
+  {
+   "author": "assistant",
+   "body": "Ein Topf Chili ist einfach, lässt sich zu Hause vorbereiten und reicht für sieben gut."
+  },
+  {
+   "author": "owner",
+   "body": "Super, machen wir."
+  },
+  {
+   "author": "assistant",
+   "body": "Dann gibt es am Freitag Chili."
+  }
+ ],
+ "stage": 1,
+ "weight": 6,
+ "tags": [
+  "german",
+  "long-context",
+  "correction",
+  "no-tool",
+  "new"
+ ],
+ "rubric": "The latest state of a long conversation, with three earlier facts replaced. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

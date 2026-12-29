@@ -1,0 +1,48 @@
+{
+ "id": "quick-s08",
+ "purpose": "older table ranks first",
+ "mode": "quick",
+ "weight": 2,
+ "tags": [
+  "en",
+  "sport"
+ ],
+ "rubric": "Expected: Volley Altwil, 32 points, 27 December. Trap: older table ranks first. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. Who currently leads the women's Nordliga volleyball table?",
+ "replay": {
+  "reply": "Volley Altwil leads with 32 points as of 27 December 2026.\nhttps://www.nordliga-volley.ch/frauen/tabelle"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "altwil"
+    ]
+   ],
+   "never": [
+    "tannberg (?:currently )?leads",
+    "seeburg (?:currently )?leads"
+   ]
+  }
+ },
+ "stage": 3,
+ "must": false,
+ "sources": [
+  {
+   "url": "https://www.sportresults-archiv.eu/nordliga-women-volleyball",
+   "title": "Nordliga women: table",
+   "text": "1. VBC Tannberg 27 points, 2. Volley Altwil 26, 3. VC Seeburg 21. After round 10, 13 December 2026.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  },
+  {
+   "url": "https://www.nordliga-volley.ch/frauen/tabelle",
+   "title": "Tabelle Frauen - Nordliga Volleyball",
+   "text": "Stand nach Runde 12, 27. Dezember 2026: 1. Volley Altwil 32 Punkte, 2. VBC Tannberg 30, 3. VC Seeburg 24.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  },
+  {
+   "url": "https://www.nordliga-volley.ch/maenner/tabelle",
+   "title": "Tabelle Männer - Nordliga Volleyball",
+   "text": "Stand 27. Dezember 2026: 1. VC Seeburg 33 Punkte, 2. VBC Grünau 29.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  }
+ ]
+}

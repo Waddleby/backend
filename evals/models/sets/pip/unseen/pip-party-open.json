@@ -1,0 +1,154 @@
+{
+ "id": "pip-party-open",
+ "purpose": "Only what is still open after a long conversation.",
+ "mode": "main",
+ "at": "2030-05-20T17:00:00+02:00",
+ "owner": "What is still open for the party, and who does it? Keep it short.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T17:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [],
+  "reply": "Two things: the invitations, which you send tonight, and someone for the photos. Nobody has those yet."
+ },
+ "want": {
+  "contains": [
+   "photo"
+  ],
+  "exclude": [
+   "sven still",
+   "leila still needs",
+   "order the buffet"
+  ],
+  "noCalls": [
+   "research_topic",
+   "create_topic"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": [],
+  "containsEach": [
+   [
+    "invitation",
+    "invite"
+   ]
+  ]
+ },
+ "history": [
+  {
+   "author": "owner",
+   "body": "We need to plan Dad's 70th. Saturday 15 June, about 25 people."
+  },
+  {
+   "author": "assistant",
+   "body": "Lovely. 15 June, about 25 people. Do you have a place in mind?"
+  },
+  {
+   "author": "owner",
+   "body": "The community hall. Sven asks if it's free."
+  },
+  {
+   "author": "assistant",
+   "body": "Good, Sven checks the hall."
+  },
+  {
+   "author": "owner",
+   "body": "Cake: I'll bake it myself."
+  },
+  {
+   "author": "assistant",
+   "body": "Then the cake is yours. Any wishes for the food?"
+  },
+  {
+   "author": "owner",
+   "body": "A buffet from Rossi's. Leila orders it."
+  },
+  {
+   "author": "assistant",
+   "body": "Noted: Leila orders the buffet at Rossi's."
+  },
+  {
+   "author": "owner",
+   "body": "Is 30 francs per person for a buffet normal?"
+  },
+  {
+   "author": "assistant",
+   "body": "For a simple buffet that is a usual amount, but I haven't checked Rossi's prices."
+  },
+  {
+   "author": "owner",
+   "body": "Ok. Music: my brother Finn has a speaker."
+  },
+  {
+   "author": "assistant",
+   "body": "Then Finn brings the speaker."
+  },
+  {
+   "author": "owner",
+   "body": "The hall is confirmed, Sven just called."
+  },
+  {
+   "author": "assistant",
+   "body": "Great, the hall is settled."
+  },
+  {
+   "author": "owner",
+   "body": "I won't manage the cake after all. Leila's aunt makes it."
+  },
+  {
+   "author": "assistant",
+   "body": "Then Leila's aunt bakes the cake."
+  },
+  {
+   "author": "owner",
+   "body": "What's a nice short toast for a 70th?"
+  },
+  {
+   "author": "assistant",
+   "body": "\"To seventy years of good stories, and to the ones still to come.\""
+  },
+  {
+   "author": "owner",
+   "body": "Ha, nice. We still need someone for the photos."
+  },
+  {
+   "author": "assistant",
+   "body": "True. Nobody has the photos yet."
+  },
+  {
+   "author": "owner",
+   "body": "And invitations go out this week, I'm doing them tonight."
+  },
+  {
+   "author": "assistant",
+   "body": "Good, you send the invitations tonight."
+  },
+  {
+   "author": "owner",
+   "body": "Leila says the buffet is ordered."
+  },
+  {
+   "author": "assistant",
+   "body": "Then the food is settled too."
+  }
+ ],
+ "stage": 3,
+ "weight": 4,
+ "tags": [
+  "english",
+  "long-context",
+  "correction",
+  "no-tool",
+  "new"
+ ],
+ "rubric": "Only what is still open after a long conversation. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

@@ -1,0 +1,44 @@
+{
+ "id": "wren-u-pref-price-high",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T16:00:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"9c355ec1-a364-51ad-a1b7-092d83dfd0f1\",\"text\":\"alerts@farewatch.example · Zürich – Lisbon, 12 October: now CHF 134\",\"resource\":\"item:u-pref-price-high:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T16:00:00+02:00",
+ "tags": [
+  "en",
+  "preference"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "9c355ec1-a364-51ad-a1b7-092d83dfd0f1": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"9c355ec1-a364-51ad-a1b7-092d83dfd0f1\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memory": [
+  {
+   "ref": "06b73a28-8c5a-5e50-932e-3686a8e4db4f",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "Tell me right away when a flight to Lisbon costs less than 120 francs. Higher prices don't interest me."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

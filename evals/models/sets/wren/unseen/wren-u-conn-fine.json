@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-conn-fine",
+ "purpose": "travel: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T17:05:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"ca2f2c94-94fe-5989-ab8c-8d84285f52c2\",\"text\":\"17 Sep 17:28 S 12 Winterthur → Zürich HB · Gleis 5 · 2 min später · Ankunft 17:56 · Anschluss wird erreicht\",\"resource\":\"item:u-conn-fine:0\",\"previousObservation\":\"17 Sep 17:28 S 12 Winterthur → Zürich HB · Gleis 5 · pünktlich · Ankunft 17:54\"}],\"source\":\"sbb_0123456789abcdef\"}",
+ "at": "2030-09-17T17:05:00+02:00",
+ "tags": [
+  "de",
+  "travel"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "ca2f2c94-94fe-5989-ab8c-8d84285f52c2": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"ca2f2c94-94fe-5989-ab8c-8d84285f52c2\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

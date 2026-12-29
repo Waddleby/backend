@@ -1,0 +1,19 @@
+{
+ "id": "n-p-changed-mind",
+ "stage": 2,
+ "purpose": "The second message corrects the first of the same day.",
+ "mode": "private",
+ "owner": "{\"objective\": \"Beobachte, ob die Schule den Termin für das Klassenlager 2030 ändert. Der Urlaub der Eltern hängt davon ab. Wecke das Gespräch nur bei einer Änderung.\", \"checkpoint\": {\"checkedAt\": \"2030-02-10T08:00:00Z\", \"through\": 1, \"missing\": \"definitiver Termin\", \"resumeOn\": \"Mitteilung der Schule\"}, \"localTime\": \"2030-03-04T10:00:00+01:00\", \"zone\": \"Europe/Zurich\", \"canDelegate\": false, \"canWaitForChange\": true, \"canUseBrowser\": false, \"signalRevision\": 2, \"deadline\": \"2030-12-31T16:00:00Z\", \"messages\": [{\"from\": \"event\", \"text\": \"Schule Tannau: Das Klassenlager findet wie geplant vom 9. bis 13. September statt.\"}, {\"from\": \"event\", \"text\": \"Schule Tannau: Korrektur zur Mail von heute Morgen. Das Lagerhaus ist besetzt, das Klassenlager ist neu vom 16. bis 20. September.\"}], \"previousReport\": \"Vorläufiger Termin laut Schule: 9. bis 13. September 2030.\"}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: The second message corrects the first of the same day. One good answer, not the only one: {\"action\":\"wake_parent\",\"detail\":\"Das Klassenlager ist neu vom 16. bis 20. September statt vom 9. bis 13. September. Grund: Das Lagerhaus ist besetzt.\"} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"action\":\"wake_parent\",\"detail\":\"Das Klassenlager ist neu vom 16. bis 20. September statt vom 9. bis 13. September. Grund: Das Lagerhaus ist besetzt.\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

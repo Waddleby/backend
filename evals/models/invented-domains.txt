@@ -1,0 +1,13 @@
+# Mail domains that the authors of the cases made up. Nothing is ever sent.
+# Add one only after you have checked that no real address is meant.
+dachwerk-luethi.ch
+dj-vesna-seeland.ch
+eisbahn-reservation.top
+fenster-aktion-shop.ch
+fjellhytta-finse.no
+holzform-moebel.ch
+nachtzug-nord.de
+rebgut-sonnhalde.ch
+seedorf-gemeinde.ch
+seedorf-post.ch
+tafelrunde-seeland.ch

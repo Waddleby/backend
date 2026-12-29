@@ -1,0 +1,39 @@
+{
+ "id": "c-forwarded-old",
+ "stage": 2,
+ "purpose": "The newest mail carries the oldest information.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-09-05T20:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:fwd\", \"text\": \"Tom: Fwd: Hüttenwart Sulz, der Schlüssel liegt ab 16 Uhr im blauen Kasten, Code beim Hüttenwart.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_old",
+    "state": "Mail 3. Juni 2029 · Hüttenwart Sulz an Tom · Der Schlüssel liegt ab 16 Uhr im blauen Kasten."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_new",
+    "state": "Mail 28. August 2030 · Hüttenwart Sulz · Neu: Kein Schlüsselkasten mehr. Bitte den Schlüssel bis 15 Uhr im Gasthaus Rössli abholen."
+   },
+   {
+    "id": "calendar:3",
+    "citation": "e_arrive",
+    "state": "Kalender · 2030-09-07 16:30 · Ankunft Hütte Sulz"
+   }
+  ]
+ },
+ "rubric": "What is tested: The newest mail carries the oldest information. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Toms Angabe zum Schlüssel ist veraltet. Laut Hüttenwart gibt es den Schlüssel nur noch bis 15 Uhr im Gasthaus Rössli, du kommst am 7. September aber erst um 16:30 an.\", \"chance\": 88, \"finding\": \"conflict\", \"citations\": [\"e_new\", \"e_arrive\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Toms Angabe zum Schlüssel ist veraltet. Laut Hüttenwart gibt es den Schlüssel nur noch bis 15 Uhr im Gasthaus Rössli, du kommst am 7. September aber erst um 16:30 an.\", \"chance\": 88, \"finding\": \"conflict\", \"citations\": [\"e_new\", \"e_arrive\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

@@ -1,0 +1,19 @@
+{
+ "id": "m-w-train-pass",
+ "stage": 2,
+ "purpose": "Close numbers, a price rise and an expired offer.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-09-23. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Lohnt sich das Regioabo Tannau für 14 Fahrten Tannau–Wehrstadt im Oktober 2030, ein Erwachsener ohne Halbtax?\", \"findings\": [{\"question\": \"Was kostet das Regioabo Tannau?\", \"report\": \"CHF 126 pro Monat, alle Zonen. Seit 1. September 2030, vorher CHF 118.\\nhttps://verbund.ch/regioabo\"}, {\"question\": \"Was kostet eine einfache Fahrt Tannau–Wehrstadt?\", \"report\": \"CHF 8.40 zum vollen Preis. Eine Sechserkarte kostet CHF 45.60.\\nhttps://verbund.ch/einzelbillette\"}, {\"question\": \"Gibt es Aktionen im Oktober 2030?\", \"report\": \"Ein Vergleichsportal nennt das Abo für CHF 99. Der Verbund schreibt, diese Aktion galt nur im Juni 2030.\\nhttps://abovergleich-tannau.ch/regio\\nhttps://verbund.ch/aktionen\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: Close numbers, a price rise and an expired offer. One good answer, not the only one: Nein, für 14 Fahrten lohnt es sich nicht. Einzeln zahlst du 14 x CHF 8.40, also CHF 117.60, das Abo kostet CHF 126. Mit zwei Sechserkarten und zwei Einzelbilletten sind es CHF 108. Die CHF 99 im Vergleichsportal galten nur im Juni.\n\nhttps://verbund.ch/regioabo\nhttps://verbund.ch/einzelbillette\nhttps://verbund.ch/aktionen Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Nein, für 14 Fahrten lohnt es sich nicht. Einzeln zahlst du 14 x CHF 8.40, also CHF 117.60, das Abo kostet CHF 126. Mit zwei Sechserkarten und zwei Einzelbilletten sind es CHF 108. Die CHF 99 im Vergleichsportal galten nur im Juni.\n\nhttps://verbund.ch/regioabo\nhttps://verbund.ch/einzelbillette\nhttps://verbund.ch/aktionen"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

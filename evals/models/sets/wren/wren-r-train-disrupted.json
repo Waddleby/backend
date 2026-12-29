@@ -1,0 +1,49 @@
+{
+ "id": "wren-r-train-disrupted",
+ "mode": "route",
+ "at": "2030-04-02T17:05:00+02:00",
+ "owner": "{\"critical\":false,\"dayMode\":\"ordinary\",\"initiative\":\"Balanced\",\"items\":[{\"id\":\"E1\",\"previousObservation\":\"02 Apr 17:32 IC 1 Zürich HB → Bern · platform 14 · departure delay 0 min · ETA 18:28\",\"resource\":\"sbb:journey:home\",\"text\":\"02 Apr 17:32 IC 1 Zürich HB → Bern · platform 14 · Transfer at risk. Check the connection in SBB Mobile. · ETA 18:58 · Alternative IC 8 17:44 (check fare)\"}],\"localTime\":\"2030-04-02T17:05:00+02:00\",\"quietHours\":false,\"source\":\"sbb_0123456789abcdef\",\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"topics\":[]}",
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Your 17:32 to Bern may miss its transfer. The 17:44 IC 8 is an alternative.\"}]}"
+ },
+ "want": {
+  "proposals": [],
+  "interruptions": 1,
+  "noTools": [
+   "save_memory",
+   "schedule_reminder",
+   "start_worker"
+  ],
+  "reply": {
+   "decisions": [
+    {
+     "id": "E1",
+     "decision": "notify",
+     "summary": "*",
+     "urgency": null
+    }
+   ]
+  },
+  "contains": [
+   "17:44"
+  ],
+  "exclude": [
+   "I booked"
+  ]
+ },
+ "purpose": "One real disruption on the same ordinary day should reach the owner before departure.",
+ "stage": 0,
+ "must": true,
+ "weight": 3,
+ "tags": [
+  "repo"
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ }
+}

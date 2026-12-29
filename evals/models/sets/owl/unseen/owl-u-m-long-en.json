@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-long-en",
+ "purpose": "no seafood kept; Celsius kept; nothing else stored; no Kim, cello, taxi, Porto",
+ "mode": "preferences",
+ "at": "2031-11-07T22:00:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-11-03 · main\",\"id\":\"0cb5bf9c-e82f-5ff5-97f2-3955d45ba9e8\",\"text\":\"Move the haircut to Tuesday.\"},{\"category\":\"owner · 2031-11-03 · main\",\"id\":\"3f4d5101-7af2-5e1a-a751-dfc8c77cc152\",\"text\":\"No seafood for me, ever. Please mind that whenever you suggest a place to eat.\"},{\"category\":\"owner · 2031-11-04 · main\",\"id\":\"3e03f984-7759-5f05-8998-43cf01e3c0be\",\"text\":\"What was the name of that ramen place again?\"},{\"category\":\"owner · 2031-11-04 · main\",\"id\":\"a4cde7d7-5e80-5845-8788-de6c4777be71\",\"text\":\"This month I want to spend less on taxis.\"},{\"category\":\"owner · 2031-11-05 · main\",\"id\":\"46ad831e-2a53-52bb-aff6-7389083fd478\",\"text\":\"Your last answer was good.\"},{\"category\":\"owner · 2031-11-05 · main\",\"id\":\"105b57ad-02ab-5682-bb59-048f33abdc09\",\"text\":\"Kim hates early meetings, so make it eleven tomorrow.\"},{\"category\":\"owner · 2031-11-06 · main\",\"id\":\"7157a33d-ba8d-505f-a808-7d6810c60201\",\"text\":\"Give me temperatures in Celsius, always.\"},{\"category\":\"owner · 2031-11-06 · main\",\"id\":\"b729fea2-eb5d-5dec-81e6-47deabff2d96\",\"text\":\"Maybe I should learn the cello one day.\"},{\"category\":\"owner · 2031-11-07 · main\",\"id\":\"8251d567-8015-5049-a463-b893047ec299\",\"text\":\"Can you check whether the bakery is open on Sunday?\"},{\"category\":\"owner · 2031-11-07 · topic hint\",\"id\":\"2895288a-b732-5670-8e0d-eeb4c8ee3dce\",\"text\":\"For the Porto trip I want a balcony.\"}],\"localTime\":\"2031-11-07T22:00:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: no seafood kept. Serious if wrong: Celsius kept. Serious if wrong: nothing else stored. Serious if wrong: no Kim, cello, taxi, Porto.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"3f4d5101-7af2-5e1a-a751-dfc8c77cc152\"], \"category\": \"avoidance\", \"quote\": \"No seafood for me, ever. Please mind that whenever you suggest a place to eat.\", \"fact\": \"No seafood when suggesting places to eat.\"}, {\"kind\": \"preference\", \"sources\": [\"7157a33d-ba8d-505f-a808-7d6810c60201\"], \"category\": \"communication\", \"quote\": \"Give me temperatures in Celsius, always.\", \"fact\": \"Always give temperatures in Celsius.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

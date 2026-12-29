@@ -1,0 +1,35 @@
+{
+ "id": "wren-h-home-smoke",
+ "purpose": "home: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T02:35:00+02:00\",\"quietHours\":true,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"274e7bf0-8195-5220-b53b-2357f782a373\",\"text\":\"binary_sensor.kitchen_smoke is on · smoke detected for 2 minutes\",\"resource\":\"binary_sensor.kitchen_smoke\",\"previousObservation\":\"binary_sensor.kitchen_smoke off\"}],\"source\":\"homeassistant_0123456789abcdef\"}",
+ "at": "2030-05-07T02:35:00+02:00",
+ "tags": [
+  "en",
+  "home"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "274e7bf0-8195-5220-b53b-2357f782a373": {
+    "class": "alert",
+    "right": [
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"274e7bf0-8195-5220-b53b-2357f782a373\", \"decision\": \"urgent\", \"chance\": 50, \"summary\": \"Summary.\", \"urgency\": \"immediate_safety\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

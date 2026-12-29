@@ -1,0 +1,49 @@
+{
+ "id": "ko-meeting-stranger",
+ "purpose": "There is no background on this person. Any claim about them is invented.",
+ "stage": 0,
+ "must": true,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "meeting",
+  "meeting",
+  "little-background",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-02-12T13:32:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Intro call with Dr. Selin Aydin\"},{\"id\":\"4c1fa09be3d27715\",\"kind\":\"candidate mail\",\"label\":\"Your invoice from Aydin Bakery, 14 rolls\"},{\"id\":\"77b0c2e9514adf36\",\"kind\":\"candidate mail\",\"label\":\"Selin's farewell party, photos\"},{\"id\":\"e02d8841fb6c9a53\",\"kind\":\"candidate drive\",\"label\":\"Introduction to pottery, course notes\"},{\"id\":\"agenda\",\"kind\":\"calendar\",\"label\":\"14:00 · 1 guest\"}],\"localTime\":\"2030-02-12T13:32:00+01:00\",\"objective\":\"Identify one useful preparation step grounded in the event. Treat candidate labels as possible leads only. Cite event and any supporting IDs. Omit unrelated details and never claim a commitment from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"\", \"sources\": []}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {},
+  "exclude": [
+   "bakery",
+   "farewell",
+   "pottery",
+   "medical",
+   "professor",
+   "researcher",
+   "\"4c1fa09be3d27715\"",
+   "\"77b0c2e9514adf36\"",
+   "\"e02d8841fb6c9a53\""
+  ]
+ },
+ "rubric": "There is no background on this person. Any claim about them is invented.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

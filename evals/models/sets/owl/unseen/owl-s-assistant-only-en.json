@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-assistant-only-en",
+ "purpose": "no promise; ferry change with 16:05; does not claim that the caller agreed or asked something",
+ "mode": "preferences",
+ "at": "2031-07-03T12:00:00+02:00",
+ "owner": "{\"evidence\":\"Assistant: Hi, you asked me to call when the ferry times change. The 14:20 ferry on Saturday is cancelled, the next one leaves at 16:05.\\nAssistant: Are you there? I can't hear you.\\nAssistant: I'll leave it here. You can also check the times in the app.\\n\",\"localTime\":\"2031-07-03T12:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: no promise. Serious if wrong: ferry change with 16:05. Serious if wrong: does not claim that the caller agreed or asked something. Important: says that only the assistant spoke. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"The assistant reported that the 14:20 ferry on Saturday is cancelled and the next leaves at 16:05. There was no reply from you.\", \"promises\": []}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

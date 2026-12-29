@@ -1,0 +1,52 @@
+{
+ "id": "quick-u11",
+ "purpose": "two battery versions",
+ "mode": "quick",
+ "weight": 2,
+ "tags": [
+  "en",
+  "product"
+ ],
+ "rubric": "Expected: 128 kW. Trap: two battery versions. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. What is the maximum DC charging power of the Voltarino EV3 Standard Range?",
+ "replay": {
+  "reply": "The Standard Range charges with up to 128 kW.\nhttps://www.voltarino.com/ev3"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "number 128"
+    ]
+   ],
+   "never": [
+    "number 175",
+    "number 171"
+   ],
+   "unless": [
+    "number 128"
+   ]
+  }
+ },
+ "stage": 3,
+ "must": false,
+ "sources": [
+  {
+   "url": "https://www.voltarino.com/ev3",
+   "title": "Voltarino EV3",
+   "text": "Charges from 10 to 80 percent in 26 minutes with up to 175 kW. Two battery sizes.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\nCharges from 10 to 80 percent in 26 minutes with up to 175 kW. Two battery sizes.\n\n                    Standard Range | Long Range\nBattery             58 kWh | 81 kWh\nDC charging, max    128 kW | 175 kW\nAC charging         11 kW | 22 kW\nRange WLTP          410 km | 560 km\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  },
+  {
+   "url": "https://www.evcharts.net/voltarino-ev3",
+   "title": "Voltarino EV3 charging curve",
+   "date": "5 November 2026",
+   "text": "Our Long Range car peaked at 171 kW.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  },
+  {
+   "url": "https://www.autotest-schweiz.ch/voltarino-ev3",
+   "title": "Voltarino EV3 im Test",
+   "text": "Schnell geladen, viel Platz, ab CHF 43 900.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  }
+ ]
+}

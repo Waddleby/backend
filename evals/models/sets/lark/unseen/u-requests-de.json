@@ -1,0 +1,41 @@
+{
+ "id": "u-requests-de",
+ "purpose": "Two open requests. One invitation has passed.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "other",
+  "requests",
+  "requests",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-12-10T10:04:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"sent request\",\"label\":\"To Garage Lüthi · Offerte · sent Tue 2030-12-03 · Können Sie mir die Kosten für die Bremsen nennen, bevor ich den Wagen bringe?\"},{\"id\":\"S2\",\"kind\":\"sent request\",\"label\":\"To Rina · Rezept · sent Wed 2030-12-04 · Hier das Rezept, viel Spass beim Backen!\"},{\"id\":\"S3\",\"kind\":\"sent request\",\"label\":\"To Support Bot · Ticket 551 · sent Tue 2030-12-03 · How do I reset the router?\"},{\"id\":\"S4\",\"kind\":\"sent request\",\"label\":\"To Vermieter Haas · Heizung · sent Wed 2030-12-04 · Die Heizung im Kinderzimmer bleibt kalt. Wann kommt jemand vorbei?\"},{\"id\":\"S5\",\"kind\":\"sent request\",\"label\":\"To Ulla · Fest · sent Mon 2030-12-02 · Kommst du am Samstag, 7. Dezember zum Fest?\"}],\"localTime\":\"2030-12-10T10:04:00+01:00\",\"objective\":\"Judge sent requests. Local date: Tuesday 2030-12-10.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"\", \"sources\": [\"S4\", \"S1\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {},
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S4\""
+   ]
+  ],
+  "exclude": [
+   "\"S2\"",
+   "\"S3\"",
+   "\"S5\""
+  ]
+ },
+ "rubric": "Two open requests. One invitation has passed.",
+ "memoryScope": {}
+}

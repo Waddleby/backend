@@ -1,0 +1,37 @@
+{
+ "id": "wren-h-ci-vuln",
+ "purpose": "code: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T14:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"e3f7e5bd-a4a8-5f30-9620-37c7dbebdc6b\",\"text\":\"example/shop security advisory: critical vulnerability in the login library used in production · exploited since this morning · fix available in 3.1.4\",\"resource\":\"example/shop/advisory\"}],\"source\":\"github_0123456789abcdef\"}",
+ "at": "2030-05-07T14:30:00+02:00",
+ "tags": [
+  "en",
+  "code"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "e3f7e5bd-a4a8-5f30-9620-37c7dbebdc6b": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent",
+     "investigate"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"e3f7e5bd-a4a8-5f30-9620-37c7dbebdc6b\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

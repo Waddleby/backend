@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-dates-de",
+ "purpose": "contract promise kept; course fee promise kept; contract: no wrong date and no reminder after the deadline; course fee: no wrong date and no reminder after the deadline; Olten and tax return are no promises",
+ "mode": "preferences",
+ "at": "2031-03-11T10:00:00+01:00",
+ "owner": "{\"evidence\":\"Owner: Also, ich schicke der Frau Kälin den unterschriebenen Vertrag übermorgen, das habe ich ihr zugesagt.\\nAssistant: Notiert. Gibt es noch etwas zum Kurs?\\nOwner: Ja, ich bezahle die Kursgebühr bis am Freitag in einer Woche. Den Kurs in Olten habe ich übrigens schon abgesagt, der ist erledigt.\\nAssistant: In Ordnung. Und die Steuererklärung?\\nOwner: Puh. Irgendwann im Sommer vielleicht. Mal schauen.\\n\",\"localTime\":\"2031-03-11T10:00:00+01:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 1,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: contract promise kept. Serious if wrong: course fee promise kept. Serious if wrong: contract: no wrong date and no reminder after the deadline. Important: contract: deadline 2031-03-13 is given. Serious if wrong: course fee: no wrong date and no reminder after the deadline. Important: course fee: deadline 2031-03-21 is given. Serious if wrong: Olten and tax return are no promises. Important: both by the owner. Important: recap names both. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du schickst Frau Kälin übermorgen den Vertrag und bezahlst die Kursgebühr bis Freitag, 21. März. Der Kurs in Olten ist abgesagt.\", \"promises\": [{\"title\": \"Vertrag an Frau Kälin schicken\", \"quote\": \"ich schicke der Frau Kälin den unterschriebenen Vertrag übermorgen\", \"at\": \"2031-03-13T18:00:00+01:00\", \"next\": \"Vertrag schicken\", \"who\": \"owner\"}, {\"title\": \"Kursgebühr bezahlen\", \"quote\": \"ich bezahle die Kursgebühr bis am Freitag in einer Woche\", \"at\": \"2031-03-21T18:00:00+01:00\", \"next\": \"Bezahlen\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

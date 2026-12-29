@@ -1,0 +1,110 @@
+{
+ "id": "pip-barbecue-list",
+ "purpose": "The current list after several changes.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Give me the final list, one item per line.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [],
+  "reply": "- Sausages\n- Bread\n- Charcoal\n- Mustard\n- Iced tea"
+ },
+ "want": {
+  "contains": [
+   "sausage",
+   "bread",
+   "charcoal",
+   "mustard",
+   "iced tea"
+  ],
+  "exclude": [
+   "lemonade",
+   "plates",
+   "salad"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "history": [
+  {
+   "author": "owner",
+   "body": "Let's make the shopping list for the barbecue: sausages, bread, salad, lemonade."
+  },
+  {
+   "author": "assistant",
+   "body": "Got it: sausages, bread, salad, lemonade."
+  },
+  {
+   "author": "owner",
+   "body": "Add charcoal and paper plates."
+  },
+  {
+   "author": "assistant",
+   "body": "Added charcoal and paper plates."
+  },
+  {
+   "author": "owner",
+   "body": "Do we need mustard?"
+  },
+  {
+   "author": "assistant",
+   "body": "If you like it with the sausages, yes. Shall I add it?"
+  },
+  {
+   "author": "owner",
+   "body": "Yes. And drop the salad, Kim brings one."
+  },
+  {
+   "author": "assistant",
+   "body": "Mustard is on, the salad is off since Kim brings it."
+  },
+  {
+   "author": "owner",
+   "body": "How long does a sausage take on the grill?"
+  },
+  {
+   "author": "assistant",
+   "body": "About ten to twelve minutes over medium heat, turning now and then."
+  },
+  {
+   "author": "owner",
+   "body": "Ok. Not lemonade, iced tea instead."
+  },
+  {
+   "author": "assistant",
+   "body": "Iced tea instead of lemonade."
+  },
+  {
+   "author": "owner",
+   "body": "And we still have paper plates, forget those."
+  },
+  {
+   "author": "assistant",
+   "body": "Paper plates are off the list."
+  }
+ ],
+ "stage": 3,
+ "weight": 4,
+ "tags": [
+  "english",
+  "long-context",
+  "correction",
+  "format",
+  "no-tool",
+  "new",
+  "added-later"
+ ],
+ "rubric": "The current list after several changes. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

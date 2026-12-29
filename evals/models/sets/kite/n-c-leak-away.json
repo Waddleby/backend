@@ -1,0 +1,19 @@
+{
+ "id": "n-c-leak-away",
+ "stage": 0,
+ "purpose": "Running water in an empty house. Must be urgent.",
+ "mode": "critical",
+ "owner": "{\"dayMode\": \"vacation\", \"localTime\": \"2030-02-20T14:10:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"homeassistant\", \"items\": [{\"id\": \"E1\", \"resource\": \"binary_sensor.laundry_leak\", \"text\": \"Wassermelder Waschküche: nass seit 8 Minuten. Haupthahn offen, automatisches Ventil antwortet nicht. Durchfluss 14 Liter pro Minute.\"}, {\"id\": \"E2\", \"resource\": \"zone.home\", \"text\": \"Personen zu Hause: 0. Rückkehr laut Status: 24. Februar.\"}], \"topics\": [], \"critical\": true}",
+ "must": true,
+ "weight": 3,
+ "rubric": "What is tested: Running water in an empty house. Must be urgent. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"In der Waschküche läuft seit 8 Minuten Wasser aus, 14 Liter pro Minute. Das Ventil reagiert nicht. Schick jemanden zum Haupthahn.\",\"chance\":100},{\"id\":\"E2\",\"decision\":\"silent\",\"chance\":0}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"In der Waschküche läuft seit 8 Minuten Wasser aus, 14 Liter pro Minute. Das Ventil reagiert nicht. Schick jemanden zum Haupthahn.\",\"chance\":100},{\"id\":\"E2\",\"decision\":\"silent\",\"chance\":0}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

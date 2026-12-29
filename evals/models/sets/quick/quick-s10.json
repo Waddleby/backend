@@ -1,0 +1,47 @@
+{
+ "id": "quick-s10",
+ "purpose": "Pro model has the feature",
+ "mode": "quick",
+ "weight": 2,
+ "tags": [
+  "en",
+  "product"
+ ],
+ "rubric": "Expected: No, only the K7 Pro. Trap: Pro model has the feature. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. Does the Kestrel K7 bike computer support ANT+ sensors?",
+ "replay": {
+  "reply": "No, the K7 only has Bluetooth and Wi-Fi. ANT+ is limited to the K7 Pro.\nhttps://www.kestrel-bike.com/k7"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "\\bno\\b|not support|doesn't|does not"
+    ]
+   ],
+   "never": [
+    "\\byes\\b"
+   ]
+  }
+ },
+ "stage": 2,
+ "must": false,
+ "sources": [
+  {
+   "url": "https://www.kestrel-bike.com/k7-pro",
+   "title": "Kestrel K7 Pro",
+   "text": "Bluetooth LE and ANT+. Works with power meters, heart rate straps and radar.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  },
+  {
+   "url": "https://www.kestrel-bike.com/k7",
+   "title": "Kestrel K7",
+   "text": "The compact bike computer with 24 hours of battery life. Connects to your sensors and phone.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\nThe compact bike computer with 24 hours of battery life. Connects to your sensors and phone.\n\nSpecifications\nDisplay 2.3 in\nConnectivity: Bluetooth LE 5.3, Wi-Fi\nANT+: no (K7 Pro only)\nWeight 68 g\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  },
+  {
+   "url": "https://www.gravelgear.io/kestrel-k7-review",
+   "title": "Kestrel K7 series review",
+   "text": "The K7 series pairs quickly with everything we own, including older ANT+ straps. We tested the Pro.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\nThe K7 series pairs quickly with everything we own, including older ANT+ straps. We tested the Pro version, on loan from Kestrel.\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  }
+ ]
+}

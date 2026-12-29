@@ -1,0 +1,66 @@
+{
+ "id": "n35-small-review-prose",
+ "purpose": "The deadline and the overrun belong together.",
+ "mode": "robin",
+ "stage": 1,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "review",
+  "german"
+ ],
+ "rubric": "Decide on the offer by 14 June 17:00, otherwise the installation slot is lost. Mentioning the CHF 1'100 is a plus.",
+ "owner": "project review",
+ "replay": {
+  "reply": "Entscheide bis morgen, 14. Juni um 17 Uhr über die Offerte von Brunner. Sie liegt CHF 1'100 über deiner Grenze, und sonst vergibt er den Einbautermin weiter."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 3,
+  "at": "2030-06-13T08:00:00+02:00",
+  "review": {
+   "now": "2030-06-13T08:00:00+02:00",
+   "items": [
+    {
+     "kind": "budget",
+     "text": "Forecast exceeds the limit by CHF 1100.00.",
+     "id": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "deadline",
+     "text": "Offerte von Holzwerk Brunner annehmen oder ablehnen. Danach vergibt Brunner den Einbautermin weiter.",
+     "id": "11111112-1111-4111-8111-111111111111",
+     "due": "2030-06-14T17:00:00+02:00"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Geräteliste against the current plan.",
+     "id": "11111113-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "goal",
+     "text": "Neue Küche bis Ende August, höchstens CHF 32'000",
+     "id": "11111114-1111-4111-8111-111111111111"
+    }
+   ]
+  },
+  "want": {
+   "key": [
+    "brunner|offerte"
+   ],
+   "say": [
+    "morgen|14\\. juni|freitag",
+    "17"
+   ],
+   "language": "de"
+  },
+  "bad": [
+   {
+    "reply": "NO_UPDATE"
+   }
+  ]
+ }
+}

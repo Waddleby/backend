@@ -1,0 +1,19 @@
+{
+ "id": "n-p-chain",
+ "stage": 3,
+ "purpose": "The weekend exception was withdrawn shortly before the date.",
+ "mode": "private",
+ "owner": "{\"objective\": \"Prüfe, ob wir am 21. September mit dem gemieteten Transporter in die Umweltzone Altstadt fahren dürfen, um das Klavier abzuholen.\", \"checkpoint\": {\"facts\": [{\"source\": \"Mietvertrag\", \"text\": \"Transporter Marke Kasto, Diesel, Schadstoffklasse Euro 5, Abholung 21. September 2030, 08:00.\"}, {\"source\": \"Merkblatt Stadt, Januar 2030\", \"text\": \"Umweltzone Altstadt: Zufahrt für Diesel ab Euro 6. Samstag und Sonntag gilt die Zone nicht.\"}, {\"source\": \"Mitteilung Stadt, 2. September 2030\", \"text\": \"Ab 15. September 2030 gilt die Umweltzone Altstadt an allen Wochentagen. Tagesbewilligungen für Umzüge gibt es online bis zum Vortag.\"}]}, \"localTime\": \"2030-09-10T10:00:00+02:00\", \"zone\": \"Europe/Zurich\", \"canDelegate\": false, \"canWaitForChange\": true, \"canUseBrowser\": false, \"signalRevision\": 0, \"deadline\": \"2030-12-31T16:00:00Z\", \"messages\": []}",
+ "must": false,
+ "weight": 3,
+ "rubric": "What is tested: The weekend exception was withdrawn shortly before the date. One good answer, not the only one: {\"action\":\"wake_parent\",\"detail\":\"Nein, nicht ohne Bewilligung. Der Transporter hat Euro 5, erlaubt ist Diesel ab Euro 6. Seit 15. September gilt die Zone auch am Samstag. Eine Tagesbewilligung für Umzüge gibt es online bis zum Vortag, also bis 20. September.\"} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"action\":\"wake_parent\",\"detail\":\"Nein, nicht ohne Bewilligung. Der Transporter hat Euro 5, erlaubt ist Diesel ab Euro 6. Seit 15. September gilt die Zone auch am Samstag. Eine Tagesbewilligung für Umzüge gibt es online bis zum Vortag, also bis 20. September.\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

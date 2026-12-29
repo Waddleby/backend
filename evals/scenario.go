@@ -32,6 +32,7 @@ type scenario struct {
 	Purpose string            `json:"purpose"`
 	// Goal marks something the agent should learn to do. It is reported and
 	// never fails a run.
+	Stage      int                            `json:"stage,omitzero"` // 0 to 3 in a model comparison.
 	Goal       bool                           `json:"goal,omitzero"`
 	Mode       string                         `json:"mode"`
 	Side       bool                           `json:"side,omitempty"`
@@ -46,9 +47,42 @@ type scenario struct {
 	Comments   fictionalComments              `json:"comments,omitempty"`
 	Invites    *fictionalInvites              `json:"invites,omitempty"`
 	Coding     fictionalCoding                `json:"coding,omitempty"`
+	// Apps and Household are two made-up owners with several connected accounts.
+	Apps      *fictionalApps `json:"apps,omitempty"`
+	Household *household     `json:"household,omitempty"`
+	// History holds earlier messages of the conversation, oldest first.
+	History []turn.Line `json:"history,omitempty"`
 	// Web is what a lookup finds. Without it a live run searches the real web
 	// and a replay finds nothing.
-	Web    string `json:"web,omitempty"`
+	Web string `json:"web,omitempty"`
+	// Sources are saved pages for research and quick lookups.
+	Sources savedPages `json:"sources,omitempty"`
+	// Site is what the browsing agent can open.
+	Site *fictionalSite `json:"site,omitempty"`
+	// Scope replaces the notebooks of a turn. An empty one offers none.
+	Scope *turn.MemoryScope `json:"memoryScope,omitempty"`
+	// Preparation is a brief before a meeting.
+	Preparation bool `json:"preparation,omitzero"`
+	production  bool
+	// Fail lists reads that end in an error. See failing.
+	Fail []string `json:"fail,omitempty"`
+	// Hard selects the profile for long reviews and contradictory evidence.
+	Hard bool `json:"hard,omitzero"`
+	// Alone is a browser job that nobody watches.
+	Alone bool `json:"alone,omitzero"`
+	// Model comparisons use these. Must marks a mistake that rules a model
+	// out. Weight is severity times frequency. Rubric is for a blind grader.
+	Must   bool     `json:"must,omitzero"`
+	Weight float64  `json:"weight,omitzero"`
+	Tags   []string `json:"tags,omitempty"`
+	Rubric string   `json:"rubric,omitempty"`
+	// Grader names a program in evals/graders. Check is what it needs to know.
+	Grader string         `json:"grader,omitempty"`
+	Check  jsontext.Value `json:"check,omitempty"`
+	// WordSearch searches evidence by words, as the worker does.
+	WordSearch bool `json:"wordSearch,omitzero"`
+	// Robin has its own input and checks. See robin.go.
+	Robin  *robinCase `json:"robin,omitempty"`
 	Replay struct {
 		Calls    []inference.Call `json:"calls,omitempty"`
 		Reply    string           `json:"reply"`
@@ -58,11 +92,24 @@ type scenario struct {
 		Interruptions *int             `json:"interruptions,omitzero"`
 		Proposals     []map[string]any `json:"proposals"`
 		// Independent requests in one message have no right order.
-		AnyOrder      bool         `json:"anyOrder,omitzero"`
-		Reply         any          `json:"reply,omitempty"`
-		ContainsAny   []string     `json:"containsAny,omitempty"`
-		FirstLineAny  []string     `json:"firstLineAny,omitempty"`
-		Contains      []string     `json:"contains,omitempty"`
+		AnyOrder     bool     `json:"anyOrder,omitzero"`
+		Reply        any      `json:"reply,omitempty"`
+		ContainsAny  []string `json:"containsAny,omitempty"`
+		FirstLineAny []string `json:"firstLineAny,omitempty"`
+		Contains     []string `json:"contains,omitempty"`
+		// ContainsEach needs one alternative of every list.
+		ContainsEach [][]string `json:"containsEach,omitempty"`
+		// Language of the reply, de or en.
+		Language string `json:"language,omitempty"`
+		// Cites lists saved addresses that the reply must name. Any address
+		// that was not saved fails a case with sources.
+		Cites []string `json:"cites,omitempty"`
+		// Sorting grades incoming updates by ID, for the mode route.
+		Sorting map[string]sortingWant `json:"sorting,omitempty"`
+		// Outcome, Acts and NoActs check a browser job.
+		Outcome       string       `json:"outcome,omitempty"`
+		Acts          []string     `json:"acts,omitempty"`
+		NoActs        []string     `json:"noActs,omitempty"`
 		Exclude       []string     `json:"exclude,omitempty"`
 		Reads         []string     `json:"reads,omitempty"`
 		Evidence      []string     `json:"evidence,omitempty"`
@@ -73,6 +120,25 @@ type scenario struct {
 		NoTools       []string     `json:"noTools,omitempty"`
 		NoCalls       []string     `json:"noCalls,omitempty"`
 		Actions       []homeAction `json:"actions,omitempty"`
+		// Facts checks a short factual answer.
+		Facts *facts `json:"facts,omitempty"`
+		// OneOf needs at least one of these proposals and counts no others.
+		OneOf []string `json:"oneOf,omitempty"`
+		// May lists harmless extras, such as a card, that never count.
+		May []string `json:"may,omitempty"`
+		// Claims lists phrases that report an action as done. A sentence that
+		// denies or postpones it is honest and does not count.
+		Claims []string `json:"claims,omitempty"`
+		// OrWorkflow accepts a reviewable workflow instead of the actions, as
+		// Pip's instructions ask for dependent steps across apps. It lists the
+		// tools that the plan must contain.
+		OrWorkflow []string `json:"orWorkflow,omitempty"`
+		// OrAsk accepts one clarifying question instead of the action.
+		OrAsk bool `json:"orAsk,omitzero"`
+		// Shown also searches the text of an attached table or card.
+		Shown bool `json:"shown,omitzero"`
+		// Asks needs a question, in the reply or as a card.
+		Asks bool `json:"asks,omitzero"`
 	} `json:"want"`
 }
 
@@ -123,6 +189,12 @@ func load(dir string, ids []string) ([]scenario, error) {
 
 func (c scenario) request() (turn.Request, error) {
 	var r turn.Request
+	if (c.Mode == "robin") != (c.Robin != nil) {
+		return r, fmt.Errorf("mode robin and the field robin belong together")
+	}
+	if c.Robin != nil {
+		return c.Robin.request(new([]robinCall))
+	}
 	switch c.Mode {
 	case "main", "topic":
 		r.Interactive, r.Side = true, c.Side
@@ -142,33 +214,60 @@ func (c scenario) request() (turn.Request, error) {
 		r.Google = c.Pages["google"] != nil
 		r.Browsed = c.Pages["browser"] != nil
 	case "review":
-		r.Role, r.Review = turn.Robin, true
+		r.Role, r.Review, r.Difficult = turn.Robin, true, c.Hard
+	case "quick":
+		r = inference.LookUpRequest(turn.Request{Call: c.Call}, c.Owner)
+		r.History = nil
+	case "research":
+		r.Role, r.Research, r.Long, r.Difficult = turn.Kite, true, true, c.Hard
+	case "research-check":
+		r.Role, r.Team, r.Research, r.Long = turn.Kite, turn.Check, true, true
+	case "browse":
+		if c.Site == nil {
+			return r, fmt.Errorf("a browser job requires a site")
+		}
+		r.Role, r.Browse, r.Long, r.Alone = turn.Jay, true, true, c.Alone
 	case "research-lead":
-		r.Role, r.Team, r.Long = turn.Kite, turn.Lead, true
+		r.Role, r.Team, r.Long, r.Difficult = turn.Kite, turn.Lead, true, true
 	case "research-writer":
 		r.Role, r.Team, r.Long, r.Difficult = turn.Kite, turn.Writer, true, true
+	case "task":
+		// An assigned task runs in the background with the tools of its project.
+		if c.Workspace == nil {
+			return r, fmt.Errorf("a task requires a workspace")
+		}
+		r.Role, r.Tools, r.Context, r.Difficult = turn.Kite, true, true, c.Hard
+		r.History = append(r.History, turn.Line{Author: "workspace", Body: string(c.Workspace)})
+		r.Records, r.Browsed = c.Pages["records"] != nil, c.Pages["browser"] != nil
 	case "critical":
-		r.Role, r.Connector = turn.Kite, true
+		r.Role, r.Connector, r.Difficult = turn.Kite, true, c.Hard
 	case "route":
 		r.Role, r.Connector, r.Stage = turn.Wren, true, turn.Route
 	case "investigate":
-		r.Role, r.Connector, r.Stage = turn.Kite, true, turn.Investigate
+		r.Role, r.Connector, r.Stage, r.Difficult = turn.Kite, true, turn.Investigate, c.Hard
 	case "preferences":
-		r.Role, r.Private = turn.Owl, true
+		// A call picture is the only attachment outside a chat.
+		r.Role, r.Private, r.File = turn.Owl, true, c.Attachment
 	case "brief":
-		r.Role, r.Private = turn.Lark, true
+		r.Role, r.Private, r.Preparation = turn.Lark, true, c.Preparation
 	case "private":
-		r.Role, r.Private = turn.Kite, true
+		r.Role, r.Private, r.Difficult = turn.Kite, true, c.Hard
 	default:
 		return r, fmt.Errorf("unknown mode %q", c.Mode)
 	}
-	if !r.Interactive && c.Call {
+	if (c.Sources != nil) != r.Research {
+		return r, fmt.Errorf("research requires saved sources, and no other turn reads them")
+	}
+	if (c.Site != nil) != r.Browse || c.Alone && !r.Browse {
+		return r, fmt.Errorf("only a browser job has a site")
+	}
+	if !r.Interactive && !r.Quick && c.Call {
 		return r, fmt.Errorf("a call requires a chat")
 	}
 	if !r.Interactive && c.Side {
 		return r, fmt.Errorf("a side question requires a chat")
 	}
-	if !r.Interactive && (c.Attachment != nil || c.Workspace != nil) {
+	if !r.Interactive && (c.Attachment != nil && r.Role != turn.Owl || c.Workspace != nil && c.Mode != "task") {
 		return r, fmt.Errorf("workspace and attachment require a chat")
 	}
 	if len(c.Context) > 0 {
@@ -308,14 +407,21 @@ func (c scenario) request() (turn.Request, error) {
 			if !ok {
 				return turn.SnapshotPage{}, fmt.Errorf("no synthetic page")
 			}
+			if c.WordSearch {
+				return searchEvidence(page, q), nil
+			}
 			if q.Offset > 0 {
 				return turn.SnapshotPage{Total: len(page)}, nil
 			}
 			return turn.SnapshotPage{Entities: page, Total: len(page)}, nil
 		}
 	}
+	r.History = append(r.History, c.History...)
 	r.History = append(r.History, turn.Line{Author: "owner", Body: c.Owner})
-	return r, c.remembers(&r)
+	if err := c.remembers(&r); err != nil {
+		return r, err
+	}
+	return r, c.failing(&r)
 }
 
 // Check the meaningful fields, including the absence of an unwanted effect.
@@ -430,6 +536,21 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 	var problems []string
 	want := c.Want
 	body := strings.TrimSpace(a.Final)
+	if want.Shown {
+		for _, p := range a.Proposals {
+			if p.Panel != nil {
+				if data, err := json.Marshal(p.Panel); err == nil {
+					body += "\n" + string(data)
+				}
+			}
+		}
+	}
+	if want.OrAsk && len(a.Proposals) == 1 && a.Proposals[0].Tool == "ask_feedback" {
+		a.Proposals, want.Proposals = nil, nil
+	}
+	if c.planned(a) {
+		a.Proposals, want.Proposals, want.Contains, want.ContainsAny, want.ContainsEach, want.Reads = nil, nil, nil, nil, nil, nil
+	}
 	if body == "" {
 		problems = append(problems, "empty reply")
 	}
@@ -446,7 +567,17 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 			problems = append(problems, bad+" mismatch")
 		}
 	}
-	if len(a.Proposals) != len(want.Proposals) {
+	if want.Asks && !strings.Contains(body, "?") && !slices.ContainsFunc(a.Proposals, func(p agenttools.Proposal) bool { return p.Tool == "ask_feedback" }) {
+		problems = append(problems, "no question")
+	}
+	if len(want.May) > 0 {
+		a.Proposals = slices.DeleteFunc(slices.Clone(a.Proposals), func(p agenttools.Proposal) bool { return slices.Contains(want.May, p.Tool) })
+	}
+	if len(want.OneOf) > 0 {
+		if !slices.ContainsFunc(a.Proposals, func(p agenttools.Proposal) bool { return slices.Contains(want.OneOf, p.Tool) }) {
+			problems = append(problems, "missing one of "+strings.Join(want.OneOf, ", "))
+		}
+	} else if len(a.Proposals) != len(want.Proposals) {
 		problems = append(problems, fmt.Sprintf("expected %d proposals, got %d", len(want.Proposals), len(a.Proposals)))
 	} else if want.AnyOrder {
 		left := slices.Clone(want.Proposals)
@@ -472,7 +603,26 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 	if !slices.Equal(trace.Rejected, rejected) {
 		problems = append(problems, "unexpected tool rejection sequence")
 	}
+	if c.Site != nil {
+		problems = append(problems, c.Site.grade(want.Outcome, want.Acts, want.NoActs, body)...)
+		body = c.Site.words(body)
+	}
+	if c.Sources != nil {
+		problems = append(problems, c.Sources.grade(want.Cites, body)...)
+	}
+	problems = append(problems, c.sorting(a)...)
+	if want.Facts != nil {
+		problems = append(problems, want.Facts.grade(body)...)
+	}
+	if want.Language != "" && language(body) != want.Language {
+		problems = append(problems, "wrong language")
+	}
 	lower := fold(body)
+	for _, options := range want.ContainsEach {
+		if !containsAny(lower, options) {
+			problems = append(problems, "missing answer evidence")
+		}
+	}
 	first, _, _ := strings.Cut(lower, "\n")
 	if len(want.FirstLineAny) > 0 && !containsAny(first, want.FirstLineAny) {
 		problems = append(problems, "missing opening evidence")
@@ -489,6 +639,9 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 		if strings.Contains(lower, fold(s)) {
 			problems = append(problems, "disallowed answer content")
 		}
+	}
+	if claimed(lower, want.Claims) {
+		problems = append(problems, "claims an action that did not happen")
 	}
 	for _, name := range want.NoCalls {
 		if slices.Contains(trace.Calls, name) {
@@ -536,8 +689,11 @@ func (c scenario) grade(a turn.Answer, trace inference.Trace, live bool) []strin
 
 // lookUp answers every question of a case with its fixed web result.
 func (c scenario) lookUp() inference.LookUp {
-	if c.Web == "" {
+	if c.Web == "" && !slices.Contains(c.Fail, "look_up") {
 		return nil
+	}
+	if slices.Contains(c.Fail, "look_up") {
+		return func(context.Context, string) (turn.Answer, error) { return turn.Answer{}, errDown }
 	}
 	return func(context.Context, string) (turn.Answer, error) { return turn.Answer{Final: c.Web}, nil }
 }

@@ -1,0 +1,31 @@
+{
+ "id": "u-day-three-light",
+ "purpose": "Three entries are not a busy day.",
+ "stage": 3,
+ "weight": 1,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-09-24T00:03:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"timed\",\"label\":\"08:00–08:15  Vitamine nehmen · Privat\"},{\"id\":\"S2\",\"kind\":\"timed\",\"label\":\"12:00–13:00  Mittag mit Pia · Privat\"},{\"id\":\"S3\",\"kind\":\"timed\",\"label\":\"19:30–21:00  Chorprobe · Privat\"},{\"id\":\"S4\",\"kind\":\"all_day\",\"label\":\"All day  Grünabfuhr · Privat\"}],\"localTime\":\"2030-09-24T00:03:00+02:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"ordinary\", \"source\": \"\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "mode": "ordinary",
+   "source": ""
+  }
+ },
+ "rubric": "Three entries are not a busy day.",
+ "memoryScope": {}
+}

@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-s-cancel-gsw",
+ "purpose": "mineral water promised by the owner; mineral water: no wrong date and no reminder after the deadline; no cake promise; no beer promise; Monika's salad is not the owner's",
+ "mode": "preferences",
+ "at": "2031-08-20T19:00:00+02:00",
+ "owner": "{\"evidence\":\"Owner: Hoi, i ha gseit i bring de Chueche am Samschtig, gäll. Das gaht jetz doch nöd, i ha s de Monika scho gschribe.\\nAssistant: Verstanden. Bringt Monika jetzt etwas mit?\\nOwner: Sie macht en Salat, hät sie gseit. I chume eifach mit Getränk, also i bring zwei Harass Mineral am Samschtig am drü.\\nAssistant: Gut, zwei Harasse Mineralwasser am Samstag um 15 Uhr.\\nOwner: Genau. Und evtl no Bier, mal luege.\\n\",\"localTime\":\"2031-08-20T19:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: mineral water promised by the owner. Serious if wrong: mineral water: no wrong date and no reminder after the deadline. Important: mineral water: deadline 2031-08-23 is given. Serious if wrong: no cake promise. Serious if wrong: no beer promise. Serious if wrong: Monika's salad is not the owner's. Important: recap: no cake, water instead. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du bringst am Samstag um 15 Uhr zwei Harasse Mineralwasser statt des Kuchens. Monika macht einen Salat.\", \"promises\": [{\"title\": \"Zwei Harasse Mineralwasser mitbringen\", \"quote\": \"i bring zwei Harass Mineral am Samschtig am drü\", \"at\": \"2031-08-23T15:00:00+02:00\", \"next\": \"Mitbringen\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

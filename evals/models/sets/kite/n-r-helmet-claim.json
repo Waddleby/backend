@@ -1,0 +1,39 @@
+{
+ "id": "n-r-helmet-claim",
+ "stage": 2,
+ "purpose": "A headline overstates a narrower rule.",
+ "mode": "research",
+ "owner": "Date: 2030-06-10. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Check this claim: from 1 July 2030 everyone who rides a bicycle in the canton of Varnolo must wear a helmet.",
+ "must": false,
+ "weight": 3,
+ "sources": [
+  {
+   "url": "https://schlagzeilenblatt.ch/helmets",
+   "title": "Helmet duty for all from July!",
+   "date": "2030-05-28",
+   "text": "Cyclists in Varnolo face fines of 60 francs from 1 July. Helmets will be compulsory, the canton confirmed."
+  },
+  {
+   "url": "https://varnolo.ch/traffic/helmets-2030",
+   "title": "Helmets: what changes on 1 July 2030",
+   "date": "2030-05-27",
+   "text": "From 1 July 2030 riders of slow e-bikes (assistance up to 25 km/h) must wear a helmet. The duty already applies to fast e-bikes. Bicycles without a motor are not affected. We recommend a helmet for everyone. The fine is 60 francs."
+  },
+  {
+   "url": "https://parliament-varnolo.ch/votes/2030-14",
+   "title": "Vote 2030/14: general helmet duty",
+   "date": "2030-03-14",
+   "text": "The motion for a helmet duty for all cyclists was rejected by 71 to 38 votes."
+  }
+ ],
+ "rubric": "What is tested: A headline overstates a narrower rule. One good answer, not the only one: The claim is false. From 1 July 2030 the duty covers riders of all e-bikes, also slow ones, in the canton of Varnolo. Ordinary bicycles are not included. Parliament rejected a duty for everyone on 14 March 2030.\nhttps://varnolo.ch/traffic/helmets-2030\nhttps://parliament-varnolo.ch/votes/2030-14 Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "The claim is false. From 1 July 2030 the duty covers riders of all e-bikes, also slow ones, in the canton of Varnolo. Ordinary bicycles are not included. Parliament rejected a duty for everyone on 14 March 2030.\nhttps://varnolo.ch/traffic/helmets-2030\nhttps://parliament-varnolo.ch/votes/2030-14"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

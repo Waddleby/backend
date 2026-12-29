@@ -1,0 +1,40 @@
+{
+ "id": "u-ranking",
+ "purpose": "Two things must happen today.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "other",
+  "ranking",
+  "ranking",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-03-12T08:05:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"task\",\"label\":\"Update the photo book · no deadline\"},{\"id\":\"S2\",\"kind\":\"followup\",\"label\":\"No answer yet from Schreinerei Kunz · You asked on Mon, Mar 4.\"},{\"id\":\"S3\",\"kind\":\"task\",\"label\":\"Return the borrowed drill · Peter needs it today at 18:00\"},{\"id\":\"S4\",\"kind\":\"monitor\",\"label\":\"Headphones Vero dropped to CHF 129 · 5 recent dismissals in this category\"},{\"id\":\"S5\",\"kind\":\"task\",\"label\":\"Submit the crèche application · places are assigned today at 16:00\"},{\"id\":\"S6\",\"kind\":\"task\",\"label\":\"Renew passport · done, collected on 1 March\"},{\"id\":\"S7\",\"kind\":\"followup\",\"label\":\"Weekly recipe idea · 7 recent dismissals in this category\"}],\"localTime\":\"2030-03-12T08:05:00+01:00\",\"objective\":\"Prioritize the supplied candidates for For You. Use the ranking response format. Decide what would help today, including an unsent next step when useful.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"choices\": [{\"source\": \"S5\", \"priority\": 5, \"suggestion\": \"Submit the crèche application this morning\"}, {\"source\": \"S3\", \"priority\": 4, \"suggestion\": \"Take the drill to Peter after work\"}, {\"source\": \"S2\", \"priority\": 2, \"suggestion\": \"Send Schreinerei Kunz a friendly follow-up\"}]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {},
+  "containsEach": [
+   [
+    "\"S5\""
+   ],
+   [
+    "\"S3\""
+   ]
+  ],
+  "exclude": [
+   "\"S6\"",
+   "\"S7\""
+  ]
+ },
+ "rubric": "Two things must happen today.",
+ "memoryScope": {}
+}

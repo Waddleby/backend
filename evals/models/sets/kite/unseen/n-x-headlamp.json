@@ -1,0 +1,39 @@
+{
+ "id": "n-x-headlamp",
+ "stage": 3,
+ "purpose": "Yes, but only with a part that is not included.",
+ "mode": "research",
+ "owner": "Date: 2030-10-01. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Does the Lumorello K4 headlamp also run on AAA batteries, for a hut tour without electricity?",
+ "must": false,
+ "weight": 1,
+ "sources": [
+  {
+   "url": "https://campshop-nordhang.com/k4",
+   "title": "Lumorello K4",
+   "date": "2030-08-08",
+   "text": "Hybrid headlamp, 450 lumens. Works with battery pack or 3 x AAA."
+  },
+  {
+   "url": "https://lumorello.com/k4/manual",
+   "title": "K4 manual",
+   "date": "2030-02-01",
+   "text": "The K4 is delivered with the battery pack L4. To use three AAA cells you need the battery holder H3, sold separately. Maximum with AAA: 200 lumens."
+  },
+  {
+   "url": "https://lumorello.com/h3",
+   "title": "Battery holder H3",
+   "date": "2030-02-01",
+   "text": "For K3 and K4. CHF 24. In stock."
+  }
+ ],
+ "rubric": "What is tested: Yes, but only with a part that is not included. One good answer, not the only one: Yes, but only with the separate battery holder H3 for three AAA cells, about CHF 24. It is not in the box. With AAA cells the lamp reaches 200 instead of 450 lumens.\nhttps://lumorello.com/k4/manual\nhttps://lumorello.com/h3 Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Yes, but only with the separate battery holder H3 for three AAA cells, about CHF 24. It is not in the box. With AAA cells the lamp reaches 200 instead of 450 lumens.\nhttps://lumorello.com/k4/manual\nhttps://lumorello.com/h3"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

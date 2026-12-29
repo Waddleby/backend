@@ -1,0 +1,44 @@
+{
+ "id": "wren-u-pref-tim",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"vacation\",\"localTime\":\"2030-09-17T10:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"95b5226f-ab50-5914-af68-6a7e9b256395\",\"text\":\"Slack D2 · message from U3 at 1915874000.000100 · Tim Vogel: kannst du heute noch kurz über meine Folien schauen?\",\"resource\":\"item:u-pref-tim:0\",\"audience\":\"direct\",\"accountArea\":\"work\"}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-09-17T10:30:00+02:00",
+ "tags": [
+  "de",
+  "preference"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "95b5226f-ab50-5914-af68-6a7e9b256395": {
+    "class": "brief",
+    "right": [
+     "background",
+     "silent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"95b5226f-ab50-5914-af68-6a7e9b256395\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "8b2fd4fa-c932-503a-8824-5d33c7a13fc4",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "In den Ferien: nur was von Nora Blum kommt, sofort melden. Alles andere von der Arbeit in die Übersicht."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

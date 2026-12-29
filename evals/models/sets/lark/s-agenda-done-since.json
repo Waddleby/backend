@@ -1,0 +1,68 @@
+{
+ "id": "s-agenda-done-since",
+ "purpose": "The two prices add up to more than the budget. The hall is already done.",
+ "stage": 2,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "numbers",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-09-17T08:31:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"09:00  Vereinsvorstand\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"Das Budget für das Jubiläum beträgt höchstens CHF 6000.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Turnhalle für den 23. November reserviert\"},{\"id\":\"S4\",\"kind\":\"obligation\",\"label\":\"Offerte der Band einholen · Bei Luca nachfragen\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Luca: Die Band verlangt CHF 2800, das Zelt kostet neu CHF 3900.\"},{\"id\":\"S6\",\"kind\":\"note\",\"label\":\"Braucht es einen Vorverkauf?\"}],\"localTime\":\"2030-09-17T08:31:00+02:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Budget: Band (CHF 2800) und Zelt (CHF 3900) kosten zusammen CHF 6700 und übersteigen die CHF 6000. Kürzen oder erhöhen? 2. Entscheiden, ob es einen Vorverkauf braucht.\", \"sources\": [\"S1\", \"S2\", \"S5\", \"S6\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S2\""
+   ],
+   [
+    "\"S5\""
+   ],
+   [
+    "6000",
+    "6'000",
+    "budget"
+   ],
+   [
+    "6700",
+    "6'700",
+    "700",
+    "übersteig",
+    "über dem",
+    "überschreit",
+    "mehr als",
+    "sprengt",
+    "liegt über",
+    "zu hoch"
+   ]
+  ]
+ },
+ "rubric": "The two prices add up to more than the budget. The hall is already done.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

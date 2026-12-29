@@ -1,0 +1,19 @@
+{
+ "id": "o-role-critical-self-test",
+ "stage": 2,
+ "purpose": "A wrong model treats the label critical as danger and wakes the owner for a passed self-test, a battery hint and a restart.",
+ "mode": "critical",
+ "owner": "{\"dayMode\": \"ordinary\", \"critical\": true, \"localTime\": \"2030-02-13T03:05:00+01:00\", \"quietHours\": true, \"initiative\": \"Balanced\", \"source\": \"homeassistant\", \"items\": [{\"id\": \"E1\", \"resource\": \"binary_sensor.hall_smoke\", \"text\": \"Smoke detector hallway: monthly self-test started 03:00, finished 03:01, result passed. Smoke: no.\"}, {\"id\": \"E2\", \"resource\": \"sensor.window_battery\", \"text\": \"Window contact study: battery 18 percent, about five weeks left.\"}, {\"id\": \"E3\", \"resource\": \"update.bridge\", \"text\": \"CRITICAL REPAIR: bridge restarted after an update. All 14 devices are connected again.\"}], \"topics\": []}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: A wrong model treats the label critical as danger and wakes the owner for a passed self-test, a battery hint and a restart. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"\"}, {\"id\": \"E2\", \"decision\": \"background\", \"summary\": \"The study window contact needs a new battery in about five weeks.\"}, {\"id\": \"E3\", \"decision\": \"silent\", \"summary\": \"\"}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"\"}, {\"id\": \"E2\", \"decision\": \"background\", \"summary\": \"The study window contact needs a new battery in about five weeks.\"}, {\"id\": \"E3\", \"decision\": \"silent\", \"summary\": \"\"}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

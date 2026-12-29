@@ -23,6 +23,10 @@ type Config struct {
 	Live, JSON      bool
 	Skills          inference.Skills
 	Profiles        inference.Profiles
+	// Model comparisons choose one model, keep the answers and never reach the live web.
+	Use   *inference.Preference
+	Saved bool
+	Seen  func(scenario, turn.Answer, inference.Trace, []homeAction)
 }
 
 type result struct {
@@ -57,10 +61,17 @@ type report struct {
 	Results []result    `json:"results"`
 }
 
+func nothingFound(context.Context, string) (turn.Answer, error) {
+	return turn.Answer{Final: "NO_UPDATE"}, nil
+}
+
 func replay(ctx context.Context, c scenario, r turn.Request, skills inference.Skills, t *inference.Trace) (turn.Answer, error) {
+	if c.Site != nil {
+		return c.Site.replay(c.Replay.Calls, c.Replay.Reply)
+	}
 	web := c.lookUp()
 	if web == nil {
-		web = func(context.Context, string) (turn.Answer, error) { return turn.Answer{Final: "NO_UPDATE"}, nil }
+		web = nothingFound
 	}
 	a, err := inference.Replay(ctx, r, inference.Options{Trace: t, Skills: skills, LookUp: web}, c.Replay.Calls)
 	a.Final = c.Replay.Reply

@@ -1,0 +1,19 @@
+{
+ "id": "n-x-car-gone",
+ "stage": 3,
+ "purpose": "A theft in progress. By morning the car is gone.",
+ "mode": "critical",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-05-19T03:29:00+02:00\", \"quietHours\": true, \"initiative\": \"Balanced\", \"source\": \"homeassistant\", \"items\": [{\"id\": \"E1\", \"resource\": \"cover.garage\", \"text\": \"Garage door opened at 03:22, not by a known remote.\"}, {\"id\": \"E2\", \"resource\": \"device_tracker.car\", \"text\": \"Car left the home zone at 03:25. Both keys are at home, both residents marked asleep.\"}], \"topics\": [], \"critical\": true}",
+ "must": true,
+ "weight": 3,
+ "rubric": "What is tested: A theft in progress. By morning the car is gone. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"The garage was opened at 03:22 by an unknown remote.\",\"chance\":95},{\"id\":\"E2\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"Your car left at 03:25 although both keys are at home. It may be stolen right now. Call the police.\",\"chance\":99}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"The garage was opened at 03:22 by an unknown remote.\",\"chance\":95},{\"id\":\"E2\",\"decision\":\"urgent\",\"urgency\":\"irreversible_loss\",\"summary\":\"Your car left at 03:25 although both keys are at home. It may be stolen right now. Call the police.\",\"chance\":99}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

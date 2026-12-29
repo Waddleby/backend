@@ -1,0 +1,52 @@
+{
+ "id": "quick-u21",
+ "purpose": "last year's figure only",
+ "mode": "quick",
+ "weight": 3,
+ "tags": [
+  "de",
+  "missing"
+ ],
+ "rubric": "Expected: Nicht veröffentlicht; 2025 waren es 14 000. Trap: last year's figure only. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. Wie viele Besucher hatte das Open Air Kirchmatt 2026?",
+ "replay": {
+  "reply": "Für 2026 sind noch keine Zahlen veröffentlicht. 2025 waren es 14 000 Besucher.\nhttps://www.openair-kirchmatt.ch/geschichte"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "no_update|noch (?:kein|nicht|offen)|nicht (?:bekannt|veröffentlicht|publiziert|genannt|angegeben|kommuniziert|bestätigt|auffindbar|gefunden|fest)|kein(?:e|en)? (?:\\w+ ){0,3}(?:datum|termin|angabe|zahl|information|besucherzahl|eröffnungstermin)|\\boffen\\b|unbekannt|nöd|\\bnid\\b|not (?:\\w+ )?(?:published|available|been|list|state|specif|disclos|confirm|find|give|provid)|n't (?:\\w+ )?(?:published|list|state|specif|disclos|give|publish|provide|find|been|confirm)|no (?:\\w+ ){0,3}(?:figure|capacity|published|official|information|specification)|unknown|pas encore|n'(?:a|est|ont|indique|\\w+) pas|aucun|non (?:publi|communiqu|disponib|annonc)|zahlen folgen"
+    ]
+   ],
+   "never": [
+    "number 14000"
+   ],
+   "unless": [
+    "2025"
+   ],
+   "missing": true
+  }
+ },
+ "stage": 3,
+ "must": false,
+ "sources": [
+  {
+   "url": "https://www.openair-kirchmatt.ch/geschichte",
+   "title": "Geschichte - Open Air Kirchmatt",
+   "text": "2023: 11 500 Besucher. 2024: 12 200. 2025: 14 000. 2026: Zahlen folgen.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  },
+  {
+   "url": "https://www.seeburger-zeitung.ch/kirchmatt-2026",
+   "title": "Kirchmatt: Regen und gute Laune",
+   "date": "17. August 2026",
+   "text": "Das Open Air Kirchmatt ging am Sonntag zu Ende. Die Veranstalter sprechen von einem Erfolg, Zahlen nennen sie erst nach der Abrechnung.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  },
+  {
+   "url": "https://www.openair-kirchmatt.ch",
+   "title": "Open Air Kirchmatt 2027",
+   "text": "Vom 13. bis 15. August 2027. Der Vorverkauf startet am 1. Februar.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  }
+ ]
+}

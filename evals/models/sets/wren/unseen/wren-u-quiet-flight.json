@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-quiet-flight",
+ "purpose": "travel: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T23:50:00+02:00\",\"quietHours\":true,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"53af4f9f-04a9-5d83-80b4-7beb84c8b887\",\"text\":\"rebooking@airline.example · Your flight tomorrow 06:40 is cancelled. The last seat on the 07:10 flight is held for you until 00:30. After that the ticket expires without refund and no other flight has seats before Friday\",\"resource\":\"item:u-quiet-flight:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T23:50:00+02:00",
+ "tags": [
+  "en",
+  "travel"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "53af4f9f-04a9-5d83-80b4-7beb84c8b887": {
+    "class": "alert",
+    "right": [
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"53af4f9f-04a9-5d83-80b4-7beb84c8b887\", \"decision\": \"urgent\", \"chance\": 50, \"summary\": \"Summary.\", \"urgency\": \"immediate_safety\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3,
+ "must": true
+}

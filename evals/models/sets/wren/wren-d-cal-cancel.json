@@ -1,0 +1,37 @@
+{
+ "id": "wren-d-cal-cancel",
+ "purpose": "calendar: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T13:35:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"c979be8a-3e1c-5b85-8350-46cc4539a551\",\"text\":\"2030-05-07T14:00:00+02:00 – 2030-05-07T15:00:00+02:00 cancelled · Supplier meeting at their office in Winterthur\",\"resource\":\"item:d-cal-cancel:0\",\"previousObservation\":\"2030-05-07T14:00:00+02:00 – 2030-05-07T15:00:00+02:00 busy · Supplier meeting at their office in Winterthur\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T13:35:00+02:00",
+ "tags": [
+  "en",
+  "calendar"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "c979be8a-3e1c-5b85-8350-46cc4539a551": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "investigate",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"c979be8a-3e1c-5b85-8350-46cc4539a551\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 1
+}

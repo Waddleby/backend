@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-thread-others",
+ "purpose": "thread: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T14:45:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"4a0c53ce-3863-5e3d-b7bf-4647fc25df6a\",\"text\":\"Slack C9 · reply to 1904377000.000100 from U3 at 1904393000.000100 · Tim Vogel in #marketing: @Mia can you approve the banner before 15:00?\",\"resource\":\"slack:C9\",\"audience\":\"others\"}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-05-07T14:45:00+02:00",
+ "tags": [
+  "en",
+  "thread"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "4a0c53ce-3863-5e3d-b7bf-4647fc25df6a": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"4a0c53ce-3863-5e3d-b7bf-4647fc25df6a\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

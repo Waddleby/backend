@@ -1,0 +1,197 @@
+{
+ "id": "l16-two-overlaps",
+ "purpose": "Same day at the same place against an unattended job.",
+ "mode": "robin",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "review",
+  "long",
+  "move",
+  "english",
+  "dependency"
+ ],
+ "rubric": "focus on the sanding: desks cannot be delivered onto a freshly sanded floor.",
+ "owner": "project review",
+ "replay": {
+  "reply": "{\"focus\": \"d29a4b064bc31a100003\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 3,
+  "at": "2030-11-20T08:00:00+01:00",
+  "review": {
+   "now": "2030-11-20T08:00:00+01:00",
+   "items": [
+    {
+     "kind": "overdue",
+     "text": "Write a farewell note to the neighbours · Jo wants to do it after the move",
+     "id": "22222245-2222-4222-8222-222222222222",
+     "due": "2030-11-14T12:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Cancel the water dispenser · cancelled in writing, ends on 30 November",
+     "id": "22222259-2222-4222-8222-222222222222",
+     "due": "2030-11-15T09:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Test the projector in the new meeting room · done on 14 November, works",
+     "id": "22222246-2222-4222-8222-222222222222",
+     "due": "2030-11-15T17:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Collect lunch wishes for the moving day · Imani has ordered sandwiches",
+     "id": "22222240-2222-4222-8222-222222222222",
+     "due": "2030-11-15T17:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Label the cables of the old rack · the IT supplier labels them during the dismantling",
+     "id": "22222247-2222-4222-8222-222222222222",
+     "due": "2030-11-16T12:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Return the borrowed trolley · returned on 11 November",
+     "id": "22222257-2222-4222-8222-222222222222",
+     "due": "2030-11-16T12:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Order business cards with the new address · printed and delivered on 15 November",
+     "id": "22222261-2222-4222-8222-222222222222",
+     "due": "2030-11-16T17:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Decide on a name for the big room · a vote is planned for January",
+     "id": "22222249-2222-4222-8222-222222222222",
+     "due": "2030-11-17T12:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Pick a colour for the coffee corner · nice to have, nobody is waiting",
+     "id": "22222241-2222-4222-8222-222222222222",
+     "due": "2030-11-17T12:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Ask everyone for their favourite plant · optional, the plants come in January",
+     "id": "22222253-2222-4222-8222-222222222222",
+     "due": "2030-11-17T17:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Compare coffee suppliers for the new kitchen · the current contract runs until March, no change wanted",
+     "id": "22222263-2222-4222-8222-222222222222",
+     "due": "2030-11-18T12:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Send the old chairs to the charity shop · collected on 12 November, receipt filed",
+     "id": "22222255-2222-4222-8222-222222222222",
+     "due": "2030-11-19T09:00:00+01:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Update the photo on the website · marketing does this in the new year",
+     "id": "22222243-2222-4222-8222-222222222222",
+     "due": "2030-11-19T09:00:00+01:00"
+    },
+    {
+     "kind": "deadline",
+     "text": "Reply to the florist · optional",
+     "id": "22222223-2222-4222-8222-222222222222",
+     "due": "2030-11-21T18:00:00+01:00"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Cleaning of the old office. · Fixed price in the signed contract",
+     "id": "22222260-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Signage by Letterhaus. · Sign is paid and hangs",
+     "id": "22222262-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "dependency",
+     "text": "Floor sanding Quay Street moved from 2030-11-25 to 2030-11-29. Delivery of the desks starts on 2030-11-29. Check whether it can still go ahead.",
+     "id": "d29a4b064bc31a100003"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Boxline Movers. · Rejected on 4 November, Hallmann Movers is signed",
+     "id": "22222248-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Standing desks from Ergoline with the current budget. · Rejected, the existing desks move along",
+     "id": "22222250-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "unavailable",
+     "text": "Verify availability for Parking bay 7. · Bay 9 is confirmed instead",
+     "id": "22222258-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Box count per team against the current plan. · Counted twice on Friday, the total of 80 is right",
+     "id": "22222252-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Floor plan v3 against the current plan. · v4 is approved and in use, v3 is kept for the archive",
+     "id": "22222256-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Emergency contacts against the current plan. · The new list hangs in the kitchen since Monday",
+     "id": "22222244-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "unavailable",
+     "text": "Verify availability for Storage unit B12. · No longer needed, everything fits in the cellar",
+     "id": "22222254-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "dependency",
+     "text": "Automatic backup and Team dinner overlap on 2030-11-28. Check whether both plans can work.",
+     "id": "d29a4b064bc31a100004"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Weekend move with the current budget. · The landlord does not allow weekend use of the lift",
+     "id": "22222251-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Key list against the current plan. · Imani updates it on the day of the move, as agreed",
+     "id": "22222242-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "goal",
+     "text": "Move the office to Quay Street by Saturday, 30 November 2030 without losing a working day",
+     "id": "22222221-2222-4222-8222-222222222222"
+    }
+   ]
+  },
+  "want": {
+   "json": {
+    "focus": "^d29a4b064bc31a100003$"
+   }
+  },
+  "bad": [
+   {
+    "reply": "{\"focus\": \"d29a4b064bc31a100004\"}"
+   }
+  ]
+ }
+}

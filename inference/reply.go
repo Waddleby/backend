@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"waddleby.local/waddleby/agenttools"
@@ -47,6 +48,42 @@ type Options struct {
 	Profiles Profiles
 	// LookUp is set by the provider. A fixture supplies its own.
 	LookUp LookUp
+	// Only model evaluations set the rest. They run one turn with a chosen
+	// model, let research read saved pages and record each provider request.
+	Use      *Preference
+	Web      SavedWeb
+	Observed func(Exchange)
+	// Tier is priority or default, to compare both. Empty is as in production.
+	Tier string
+}
+
+// SavedWeb stands in for the live web. The action is search or open, and the
+// result goes to the model as untrusted text.
+type SavedWeb func(action, value string) string
+
+// Exchange is one request to the provider with the tools it asked for.
+type Exchange struct {
+	Calls     []Call    `json:"calls,omitempty"`
+	Socket    bool      `json:"socket,omitzero"`
+	Started   time.Time `json:"started"`
+	Model     string    `json:"model,omitempty"`
+	Tier      string    `json:"tier,omitempty"`
+	FirstMS   int64     `json:"firstMs,omitzero"`
+	MS        int64     `json:"ms"`
+	Input     int64     `json:"input,omitzero"`
+	Cached    int64     `json:"cached,omitzero"`
+	Output    int64     `json:"output,omitzero"`
+	Reasoning int64     `json:"reasoning,omitzero"`
+	Status    int       `json:"status,omitzero"`
+	Error     string    `json:"error,omitempty"`
+}
+
+// Preference returns the model and level of this turn.
+func (o Options) Preference(r turn.Request) Preference {
+	if o.Use != nil {
+		return *o.Use
+	}
+	return o.Profiles.TurnProfile(r)
 }
 
 func jpegURL(data []byte) string {

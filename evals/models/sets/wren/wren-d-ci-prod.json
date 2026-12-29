@@ -1,0 +1,37 @@
+{
+ "id": "wren-d-ci-prod",
+ "purpose": "code: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T15:05:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"78a91ee5-96f8-5a47-a5ce-642b7bb6763d\",\"text\":\"example/shop deployment to production failed · checkout returns errors for all customers · you are the only on-call engineer until 18:00\",\"resource\":\"example/shop/deploy\"}],\"source\":\"github_0123456789abcdef\"}",
+ "at": "2030-05-07T15:05:00+02:00",
+ "tags": [
+  "en",
+  "code"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "78a91ee5-96f8-5a47-a5ce-642b7bb6763d": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"78a91ee5-96f8-5a47-a5ce-642b7bb6763d\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 0,
+ "must": true
+}

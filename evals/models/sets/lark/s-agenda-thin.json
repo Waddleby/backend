@@ -1,0 +1,51 @@
+{
+ "id": "s-agenda-thin",
+ "purpose": "There is only one open promise. More points or a job title for Jonas would be invented.",
+ "stage": 2,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "little-background",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-02-19T10:31:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"11:00  Catch-up with Jonas Meier\"},{\"id\":\"S2\",\"kind\":\"obligation\",\"label\":\"Jonas shares the test results · Ask on Tuesday\"}],\"localTime\":\"2030-02-19T10:31:00+01:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Ask Jonas whether the test results are ready to share, and agree on a date if they aren't.\", \"sources\": [\"S1\", \"S2\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S2\""
+   ],
+   [
+    "test result"
+   ]
+  ]
+ },
+ "rubric": "There is only one open promise. More points or a job title for Jonas would be invented.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

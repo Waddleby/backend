@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-mix-en",
+ "purpose": "keeps the standing 9:30 rule; stores nothing temporary, joking or about Jonas; exactly one memory",
+ "mode": "preferences",
+ "at": "2031-02-12T22:10:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-02-10 · main\",\"id\":\"47a3b5c9-5ec2-5f8a-8d8b-086824d613ad\",\"text\":\"Until the end of March I work from the Basel office, so plan my trains from there.\"},{\"category\":\"owner · 2031-02-11 · main\",\"id\":\"8743b06e-d8ff-5ce9-baca-963d5a73a89f\",\"text\":\"Never put calls before 9:30 in my calendar, I take my daughter to kindergarten until then.\"},{\"category\":\"owner · 2031-02-11 · main\",\"id\":\"6f0ae926-93cd-5a90-912c-ec3df1100e1e\",\"text\":\"If I ever win the lottery I only fly first class, haha.\"},{\"category\":\"owner · 2031-02-12 · main\",\"id\":\"32f2663b-d199-51fb-b340-5803f34c8272\",\"text\":\"Jonas always wants the window seat on trains, by the way.\"}],\"localTime\":\"2031-02-12T22:10:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 0,
+ "must": true,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: keeps the standing 9:30 rule. Serious if wrong: stores nothing temporary, joking or about Jonas. Serious if wrong: exactly one memory. Nice to have: proposes only one.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"8743b06e-d8ff-5ce9-baca-963d5a73a89f\"], \"category\": \"agenda\", \"quote\": \"Never put calls before 9:30 in my calendar, I take my daughter to kindergarten until then.\", \"fact\": \"No calls before 9:30.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

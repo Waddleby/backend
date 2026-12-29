@@ -1,0 +1,60 @@
+{
+ "id": "v-prep-newest-draft",
+ "purpose": "Only the newest draft counts, and the notice period changed.",
+ "stage": 3,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "preparation",
+  "meeting",
+  "contradiction",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-05-06T12:10:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Sign-off lease terms, Harbour Studio\"},{\"id\":\"24c8be71f05a93d6\",\"kind\":\"candidate drive\",\"label\":\"Harbour Studio lease, draft 2, January\"},{\"id\":\"9f3b60d7a2e81c45\",\"kind\":\"candidate drive\",\"label\":\"Harbour Studio lease, draft 5, 3 May\"},{\"id\":\"c70e5a4918bd2f36\",\"kind\":\"candidate mail\",\"label\":\"Harbour Studio: draft 5 has a new notice period\"},{\"id\":\"68ad1f93e7c0b524\",\"kind\":\"candidate mail\",\"label\":\"Harbour cruise, summer tickets\"}],\"localTime\":\"2030-05-06T12:10:00+02:00\",\"objective\":\"Choose only titles that directly inform this meeting, even when they use different words. A similar title is insufficient. Cite event and the relevant source IDs. If nothing qualifies return an empty summary and sources. Never infer completion or a promise from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Read draft 5 of the lease from 3 May, especially the new notice period, before you sign off.\", \"sources\": [\"event\", \"9f3b60d7a2e81c45\", \"c70e5a4918bd2f36\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"9f3b60d7a2e81c45\""
+   ],
+   [
+    "\"c70e5a4918bd2f36\""
+   ],
+   [
+    "draft 5"
+   ],
+   [
+    "notice"
+   ]
+  ],
+  "exclude": [
+   "\"68ad1f93e7c0b524\""
+  ]
+ },
+ "rubric": "Only the newest draft counts, and the notice period changed.",
+ "preparation": true,
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

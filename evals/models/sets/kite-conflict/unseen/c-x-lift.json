@@ -1,0 +1,39 @@
+{
+ "id": "c-x-lift",
+ "stage": 3,
+ "purpose": "The supplier's own mails look fine. The lift is out of service that week.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-11-04T09:00:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:movers\", \"text\": \"Möbel Brandt: Ihr Klavier wird am Dienstag, 12. November 2030 zwischen 10 und 12 Uhr in den 4. Stock geliefert.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_order",
+    "state": "Mail 1. Oktober 2030 · Möbel Brandt · Auftrag Klavier, Lieferung mit Lift möglich, sonst CHF 450 Zuschlag."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_lift",
+    "state": "Mail 30. Oktober 2030 · Hausverwaltung Kern · Der Lift ist vom 11. bis 15. November 2030 wegen Revision ausser Betrieb."
+   },
+   {
+    "id": "calendar:3",
+    "citation": "e_home",
+    "state": "Kalender · 2030-11-12 ganztägig · Homeoffice"
+   }
+  ]
+ },
+ "rubric": "What is tested: The supplier's own mails look fine. The lift is out of service that week. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Das Klavier kommt am 12. November in den 4. Stock, aber der Lift ist vom 11. bis 15. November ausser Betrieb. Ohne Lift kostet die Lieferung CHF 450 mehr.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_lift\", \"e_order\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Das Klavier kommt am 12. November in den 4. Stock, aber der Lift ist vom 11. bis 15. November ausser Betrieb. Ohne Lift kostet die Lieferung CHF 450 mehr.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_lift\", \"e_order\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

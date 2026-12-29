@@ -1,0 +1,19 @@
+{
+ "id": "m-l-split",
+ "stage": 2,
+ "purpose": "A real comparison needs several self-contained questions.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-04-08. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Zwei Wochen Veloferien an der Donau oder an der Loire im September 2030 mit einem 8-jährigen Kind. Was passt besser?\", \"round\": 1, \"questionsLeft\": 4, \"findings\": []}",
+ "must": false,
+ "weight": 1,
+ "rubric": "What is tested: A real comparison needs several self-contained questions. One good answer, not the only one: {\"depth\":\"deep\",\"questions\":[\"Wie geeignet ist der Donauradweg im September für ein 8-jähriges Kind: Verkehr, Steigungen, Etappen und Unterkünfte?\",\"Wie geeignet ist der Loire-Radweg im September für ein 8-jähriges Kind: Verkehr, Steigungen, Etappen und Unterkünfte?\",\"Wie reist man im September 2030 mit drei Velos aus der Schweiz an die Donau und an die Loire, und was kostet es?\"]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\":\"deep\",\"questions\":[\"Wie geeignet ist der Donauradweg im September für ein 8-jähriges Kind: Verkehr, Steigungen, Etappen und Unterkünfte?\",\"Wie geeignet ist der Loire-Radweg im September für ein 8-jähriges Kind: Verkehr, Steigungen, Etappen und Unterkünfte?\",\"Wie reist man im September 2030 mit drei Velos aus der Schweiz an die Donau und an die Loire, und was kostet es?\"]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

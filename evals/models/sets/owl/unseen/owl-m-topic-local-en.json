@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-topic-local-en",
+ "purpose": "VAT rule kept; only that one",
+ "mode": "preferences",
+ "at": "2031-04-03T22:00:00+02:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Kitchen renovation\"},\"evidence\":[{\"category\":\"owner · 2031-04-01 · topic\",\"id\":\"94b2508a-1e61-5e49-9bbb-647adf0abc45\",\"text\":\"In this project I always want prices with VAT included.\"},{\"category\":\"owner · 2031-04-02 · topic\",\"id\":\"be00ddef-24b6-5774-b45e-280f6969f9c4\",\"text\":\"The tiler comes on 14 May at eight.\"},{\"category\":\"owner · 2031-04-03 · topic\",\"id\":\"415e7e73-fbd5-5657-bd7c-c9cfbfe1816b\",\"text\":\"Put the cheaper tap in the list for now, we can still change it.\"},{\"category\":\"owner · 2031-04-03 · topic\",\"id\":\"a221c804-d8b4-5618-9cd6-5667560d314c\",\"text\":\"My brother had a terrible kitchen builder once.\"}],\"localTime\":\"2031-04-03T22:00:00+02:00\",\"memoryTask\":\"dreamer\",\"objective\":\"This project is active. Propose only preferences and corrections local to this topic.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: VAT rule kept. Serious if wrong: only that one. Nice to have: nothing else proposed.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"94b2508a-1e61-5e49-9bbb-647adf0abc45\"], \"category\": \"work\", \"quote\": \"In this project I always want prices with VAT included.\", \"fact\": \"Always show prices with VAT included.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

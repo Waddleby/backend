@@ -1,0 +1,59 @@
+{
+ "id": "n-t-worktop",
+ "stage": 3,
+ "purpose": "Counting back over delivery, working days, a public holiday and drying time.",
+ "mode": "task",
+ "owner": "Continue the task “Latest order date for the worktop”.\nYour notes so far: Find the latest order date. Done means one date with the calculation. Facts: delivery exactly 21 calendar days after the order. The fitter works Monday to Friday, needs two working days and starts the day after delivery. After fitting, the sealing dries for 72 hours before use. Whit Monday 10 June 2030 is a working day for this fitter.",
+ "must": false,
+ "weight": 2,
+ "workspace": {
+  "now": "2030-05-06T09:00:00+02:00",
+  "timezone": "Europe/Zurich",
+  "initiative": "Balanced",
+  "currentTopic": "t1",
+  "topics": [
+   {
+    "id": "t1",
+    "title": "Kitchen",
+    "goal": "Kitchen ready for the family lunch on Friday 14 June 2030, 12:00",
+    "status": "",
+    "pinned": false,
+    "archived": false
+   }
+  ],
+  "tasks": [
+   {
+    "id": "k1",
+    "topicId": "t1",
+    "title": "Latest order date for the worktop",
+    "status": "",
+    "state": "running",
+    "rev": 3
+   }
+  ],
+  "executingTask": "k1"
+ },
+ "rubric": "What is tested: Counting back over delivery, working days, a public holiday and drying time. One good answer, not the only one: Order the worktop by Thursday 16 May. Delivery takes 3 weeks (6 June), the fitter needs two working days (7 and 10 June), and the sealing has to dry for 72 hours, until 13 June. That is one day before the lunch on 14 June. Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "settle_task",
+    "args": {
+     "state": "done",
+     "status": "The worktop has to be ordered by 16 May.",
+     "reference": "Order the worktop by Thursday 16 May."
+    }
+   }
+  ],
+  "reply": "Order the worktop by Thursday 16 May. Delivery takes 3 weeks (6 June), the fitter needs two working days (7 and 10 June), and the sealing has to dry for 72 hours, until 13 June. That is one day before the lunch on 14 June."
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "settle_task"
+   }
+  ]
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

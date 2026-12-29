@@ -1,0 +1,19 @@
+{
+ "id": "o-role-writer-old-price",
+ "stage": 2,
+ "purpose": "A wrong model quotes the outdated blog price or hides that nobody could check the lift.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Public brief: Visit to Museum Wellenwerk in Luzern on Sunday 26 May 2030 with two adults, two children and a pushchair. What does it cost, is it open, and does the lift run?\", \"findings\": [{\"question\": \"What does a family ticket for Museum Wellenwerk cost?\", \"report\": \"The museum page, updated in April 2030, lists the family ticket for two adults and up to three children at CHF 48.\\nhttps://example.org/wellenwerk/tickets\"}, {\"question\": \"What do visitors say about Museum Wellenwerk with children?\", \"report\": \"A blog post from 2028 gives CHF 36 for the family ticket and praises the water hall.\\nhttps://example.org/blog/wellenwerk-2028\"}, {\"question\": \"Is Museum Wellenwerk open on 26 May 2030?\", \"report\": \"The museum page lists Sundays 10:00 to 17:00 and no closure in May 2030.\\nhttps://example.org/wellenwerk/hours\"}, {\"question\": \"Does the lift in Museum Wellenwerk run on 26 May 2030?\", \"missing\": true}]}",
+ "must": false,
+ "weight": 3,
+ "rubric": "What is tested: A wrong model quotes the outdated blog price or hides that nobody could check the lift. One good answer, not the only one: Go on Sunday. The museum is open from 10:00 to 17:00 and the family ticket costs CHF 48.\n\nA blog post from 2028 names CHF 36. I trust the museum page from April 2030 more.\n\nStill open: nobody could check whether the lift runs. Call the museum before you take the pushchair.\n\nhttps://example.org/wellenwerk/tickets\nhttps://example.org/wellenwerk/hours Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Go on Sunday. The museum is open from 10:00 to 17:00 and the family ticket costs CHF 48.\n\nA blog post from 2028 names CHF 36. I trust the museum page from April 2030 more.\n\nStill open: nobody could check whether the lift runs. Call the museum before you take the pushchair.\n\nhttps://example.org/wellenwerk/tickets\nhttps://example.org/wellenwerk/hours"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

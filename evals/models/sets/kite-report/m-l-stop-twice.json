@@ -1,0 +1,19 @@
+{
+ "id": "m-l-stop-twice",
+ "stage": 1,
+ "purpose": "Nothing more to find. Stop instead of spending more.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-06-03. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Opening date of the new footbridge over the river Wehr in Tannau.\", \"round\": 3, \"questionsLeft\": 2, \"findings\": [{\"question\": \"When does the new footbridge over the Wehr in Tannau open?\", \"report\": \"The city page of 2 May 2030 says the date will be announced after the load test in August 2030.\\nhttps://tannau.ch/bruecke\"}, {\"question\": \"Did local newspapers report an opening date for the Wehr footbridge in Tannau?\", \"report\": \"Nothing useful found.\"}, {\"question\": \"Did the contractor publish an opening date for the Wehr footbridge in Tannau?\", \"report\": \"Nothing useful found.\"}]}",
+ "must": false,
+ "weight": 1,
+ "rubric": "What is tested: Nothing more to find. Stop instead of spending more. One good answer, not the only one: {\"depth\":\"deep\",\"questions\":[]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\":\"deep\",\"questions\":[]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

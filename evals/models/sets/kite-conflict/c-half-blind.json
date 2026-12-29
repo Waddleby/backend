@@ -1,0 +1,38 @@
+{
+ "id": "c-half-blind",
+ "stage": 1,
+ "purpose": "One of two sources fails, the other holds the contradiction.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-06-20T14:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:movers\", \"text\": \"Umzug Rapid: we confirm Saturday 29 June 2030, 07:00, at Bergstrasse 2. Free rebooking until today 18:00.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\", \"google_calendar00000000\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "m_keys",
+    "state": "Mail 18 June 2030 · Landlord Bergstrasse · Correction: the keys for the new flat are handed over on Monday 1 July, not on 28 June."
+   },
+   {
+    "id": "mail:2",
+    "citation": "m_old",
+    "state": "Mail 2 May 2030 · Landlord Bergstrasse · Key handover on Friday 28 June 2030, 16:00."
+   }
+  ],
+  "google_calendar00000000": []
+ },
+ "fail": [
+  "google_calendar00000000"
+ ],
+ "rubric": "What is tested: One of two sources fails, the other holds the contradiction. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Rapid confirmed the move for Saturday 29 June at 07:00, but you only get the keys on 1 July. Rebooking is free until 18:00 today. The calendar could not be read.\", \"chance\": 95, \"finding\": \"conflict\", \"citations\": [\"m_keys\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Rapid confirmed the move for Saturday 29 June at 07:00, but you only get the keys on 1 July. Rebooking is free until 18:00 today. The calendar could not be read.\", \"chance\": 95, \"finding\": \"conflict\", \"citations\": [\"m_keys\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

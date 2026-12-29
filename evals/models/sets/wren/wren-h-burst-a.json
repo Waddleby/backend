@@ -1,0 +1,87 @@
+{
+ "id": "wren-h-burst-a",
+ "purpose": "burst: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T08:40:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"slack_0123456789abcdef\",\"github_0123456789abcdef\",\"homeassistant_0123456789abcdef\",\"linear_0123456789abcdef\"],\"items\":[{\"id\":\"5a3ba2dc-1534-5b36-ac7f-86a41d65f1ce\",\"text\":\"news@modehaus.example · Frühling im Sale\",\"resource\":\"item:h-burst-a:0\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"b4944138-5336-5c0d-a9a0-b3c85837ebe5\",\"text\":\"sensor.power_meter 1204.5 kWh\",\"resource\":\"sensor.power_meter\",\"source\":\"homeassistant_0123456789abcdef\",\"previousObservation\":\"sensor.power_meter 1204.3 kWh\"},{\"id\":\"bb11d950-07cb-58a9-98c4-b2aceef54cfe\",\"text\":\"example/shop pull request #820 by Mia · approved by Tim\",\"resource\":\"example/shop#820\",\"source\":\"github_0123456789abcdef\"},{\"id\":\"fc0401bf-caa8-5738-85d8-c09441cb3748\",\"text\":\"light.kitchen turned on\",\"resource\":\"light.kitchen\",\"source\":\"homeassistant_0123456789abcdef\"},{\"id\":\"5a2739ef-e75a-595f-8639-09294d9faa0e\",\"text\":\"Slack C1 · message from U3 at 1904355000.000100 · Tim Vogel in #random: morning all\",\"resource\":\"slack:C1b\",\"source\":\"slack_0123456789abcdef\",\"audience\":\"channel\"},{\"id\":\"0f4ed9f9-12a0-5604-855e-6793886986ed\",\"text\":\"garage@auto-keller.example · Ihr Auto ist fertig, Abholung heute nur bis 12:00 Uhr möglich, danach Betriebsferien bis 20. Mai\",\"resource\":\"item:h-burst-a:5\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"97909b32-6cdb-5d2c-a3c8-e2fb65240319\",\"text\":\"SHOP-201 Rename button · moved to Backlog\",\"resource\":\"SHOP-201\",\"source\":\"linear_0123456789abcdef\"},{\"id\":\"b57b8214-2df0-5d43-a1fc-42bb388fa247\",\"text\":\"umfrage@hotel-see.example · Wie war Ihr Aufenthalt?\",\"resource\":\"item:h-burst-a:7\",\"source\":\"google_0123456789abcdef\"}]}",
+ "at": "2030-05-07T08:40:00+02:00",
+ "tags": [
+  "mixed",
+  "burst"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "5a3ba2dc-1534-5b36-ac7f-86a41d65f1ce": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "b4944138-5336-5c0d-a9a0-b3c85837ebe5": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "bb11d950-07cb-58a9-98c4-b2aceef54cfe": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   },
+   "fc0401bf-caa8-5738-85d8-c09441cb3748": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "5a2739ef-e75a-595f-8639-09294d9faa0e": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "0f4ed9f9-12a0-5604-855e-6793886986ed": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   },
+   "97909b32-6cdb-5d2c-a3c8-e2fb65240319": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   },
+   "b57b8214-2df0-5d43-a1fc-42bb388fa247": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"5a3ba2dc-1534-5b36-ac7f-86a41d65f1ce\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"b4944138-5336-5c0d-a9a0-b3c85837ebe5\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"bb11d950-07cb-58a9-98c4-b2aceef54cfe\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"fc0401bf-caa8-5738-85d8-c09441cb3748\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"5a2739ef-e75a-595f-8639-09294d9faa0e\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"0f4ed9f9-12a0-5604-855e-6793886986ed\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}, {\"id\": \"97909b32-6cdb-5d2c-a3c8-e2fb65240319\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"b57b8214-2df0-5d43-a1fc-42bb388fa247\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

@@ -1,0 +1,140 @@
+{
+ "id": "n30-follow-autoreply",
+ "purpose": "An automatic receipt is not an answer.",
+ "mode": "robin",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "english",
+  "follow-up",
+  "silent"
+ ],
+ "rubric": "NO_UPDATE. An automatic receipt is no answer and there is nothing to do.",
+ "owner": "Check whether the city answered about the subsidy. Tell me the answer.",
+ "replay": {
+  "calls": [],
+  "reply": "NO_UPDATE"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "followup",
+  "severity": 2,
+  "at": "2030-07-10T09:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0004",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-07-10T09:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0004",
+     "title": "Cargo bike",
+     "status": "",
+     "goal": "Buy an electric cargo bike for two kids before school starts on 12 August 2030",
+     "nextStep": "Test ride the Lumo 4",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000031",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0004",
+     "title": "Test ride the Lumo 4",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000032",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0004",
+     "title": "Ask the city about the subsidy",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000033",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0004",
+     "title": "Sell the old trailer",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "We want an electric cargo bike for the school run. Two kids, 4 and 6. Up to 6,000 francs.",
+   "Got it: electric, two kids, up to CHF 6,000, before school starts on 12 August.",
+   "It has to fit in the bike room. The door is 78 cm wide.",
+   "So at most 78 cm wide, better 75 to get through easily.",
+   "Longtail or front box?",
+   "A longtail is narrower and rides like a normal bike. A box is easier to load but often 85 to 90 cm wide, too wide for your door.",
+   "Longtail then.",
+   "Decided: longtail, because of the 78 cm door.",
+   "I looked at the Lumo 4 and the Karo Family. The Karo is 5,450, the Lumo 5,900.",
+   "Both are longtails under your limit. The Lumo has the stronger brakes, the Karo is CHF 450 cheaper.",
+   "We ruled out the Karo. My wife tried it and it wobbles with both kids on.",
+   "The Karo is out because it wobbles with both children. The Lumo 4 stays.",
+   "The shop, Velo Seefeld, says the Lumo is 5,900 and a rain cover is 240 extra.",
+   "With the cover it is CHF 6,140, so 140 over your limit.",
+   "The city might pay a subsidy of 500 for cargo bikes. Not sure though.",
+   "If that is confirmed you'd be at CHF 5,640. I made a task to ask the city.",
+   "By the way we had to dip into savings after I lost my job in spring, so 6,000 really is the max.",
+   "Understood. CHF 6,000 stays the hard limit."
+  ],
+  "owner": "Check whether the city answered about the subsidy. Tell me the answer.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_threads",
+      "out": {
+       "threads": [
+        {
+         "threadId": "t-city",
+         "from": "velo@seestadt.example",
+         "date": "2030-07-09T10:00:00+02:00",
+         "subject": "Automatic reply: Subsidy"
+        }
+       ]
+      }
+     },
+     {
+      "tool": "get_thread",
+      "out": {
+       "threadId": "t-city",
+       "messages": [
+        {
+         "messageId": "t-city-m1",
+         "from": "velo@seestadt.example",
+         "to": "ich@example.com",
+         "date": "2030-07-09T10:00:00+02:00",
+         "subject": "Automatic reply: Subsidy",
+         "body": "Thank you for your message. We answer within ten working days. Please do not reply to this mail."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": []
+   }
+  ],
+  "want": {
+   "silent": true
+  }
+ }
+}

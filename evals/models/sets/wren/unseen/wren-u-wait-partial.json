@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-wait-partial",
+ "purpose": "waiting: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T10:50:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"3a55116a-0d4a-5caa-96be-d83785321f3e\",\"text\":\"retouren@schuhhaus.example · Ihre Rücksendung ist bei uns eingetroffen. Die Gutschrift wird in den nächsten Tagen geprüft\",\"resource\":\"item:u-wait-partial:0\",\"waitingFor\":[{\"id\":\"r1\",\"title\":\"Refund from Schuhhaus\",\"proofRequired\":\"Schuhhaus pays the refund\"}]}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T10:50:00+02:00",
+ "tags": [
+  "de",
+  "waiting"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "3a55116a-0d4a-5caa-96be-d83785321f3e": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"3a55116a-0d4a-5caa-96be-d83785321f3e\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

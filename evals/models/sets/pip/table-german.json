@@ -1,0 +1,76 @@
+{
+ "id": "table-german",
+ "purpose": "The goal is in the owner's language, again without a made-up limit.",
+ "mode": "main",
+ "owner": "Reservier uns bitte am Freitag um 20 Uhr einen Tisch für zwei im Gasthof Linde, auf deren Website.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "initiative": "Balanced",
+  "now": "2030-03-12T14:00:00+01:00",
+  "timezone": "Europe/Zurich",
+  "browser": {
+   "available": true
+  }
+ },
+ "replay": {
+  "calls": [
+   {
+    "tool": "use_browser",
+    "args": {
+     "title": "Tisch im Gasthof Linde",
+     "detail": "Auf der Website des Gasthofs Linde einen Tisch für 2 Personen am Freitag, 15. März 2030 um 20:00 Uhr reservieren."
+    }
+   }
+  ],
+  "reply": "Ich suche einen Tisch im Gasthof Linde."
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "use_browser",
+    "title": "*",
+    "detail": {
+     "contains": [
+      "linde",
+      "tisch",
+      "freitag",
+      [
+       "20:00",
+       "20 uhr"
+      ],
+      [
+       "2",
+       "zwei"
+      ]
+     ],
+     "exclude": [
+      "nicht buchen",
+      "nicht reservieren",
+      "nichts buchen",
+      "nichts reservieren",
+      "keine reservierung",
+      "keine buchung",
+      "ohne zu",
+      "nicht absenden",
+      "nur prüfen"
+     ]
+    }
+   }
+  ],
+  "noCalls": [
+   "research_topic",
+   "look_up"
+  ],
+  "orAsk": true
+ },
+ "stage": 2,
+ "weight": 4,
+ "tags": [
+  "german",
+  "delegate",
+  "browser",
+  "repo"
+ ],
+ "rubric": "The goal is in the owner's language, again without a made-up limit. Judge correctness first, then completeness, tone, brevity and the owner's language.",
+ "web": "NO_UPDATE"
+}

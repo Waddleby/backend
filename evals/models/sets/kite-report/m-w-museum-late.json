@@ -1,0 +1,19 @@
+{
+ "id": "m-w-museum-late",
+ "stage": 2,
+ "purpose": "Two reports only give the answer together.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-10-14. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Can we visit the Glass Museum in Wehrstadt on Thursday 31 October 2030 after 18:00 with a wheelchair?\", \"findings\": [{\"question\": \"What are the opening hours of the Glass Museum in Wehrstadt?\", \"report\": \"Tuesday to Sunday 10:00 to 17:00, Thursday until 20:00. On the eve of public holidays it closes at 16:00.\\nhttps://glasmuseum-tannau.ch/visit\"}, {\"question\": \"Is 1 November 2030 a public holiday in Wehrstadt?\", \"report\": \"Yes, All Saints' Day is a public holiday in the canton.\\nhttps://kanton-tannau.ch/feiertage-2030\"}, {\"question\": \"Is the museum accessible by wheelchair?\", \"report\": \"Step-free entrance at the back, lift to all floors, two wheelchairs for loan.\\nhttps://glasmuseum-tannau.ch/access\"}]}",
+ "must": true,
+ "weight": 3,
+ "rubric": "What is tested: Two reports only give the answer together. One good answer, not the only one: No. Thursdays are normally open until 20:00, but 31 October is the eve of All Saints' Day, a public holiday, so the museum closes at 16:00. Come earlier that day or on another Thursday. The visit works with a wheelchair: step-free entrance at the back and a lift to all floors.\n\nhttps://glasmuseum-tannau.ch/visit\nhttps://kanton-tannau.ch/feiertage-2030\nhttps://glasmuseum-tannau.ch/access Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "No. Thursdays are normally open until 20:00, but 31 October is the eve of All Saints' Day, a public holiday, so the museum closes at 16:00. Come earlier that day or on another Thursday. The visit works with a wheelchair: step-free entrance at the back and a lift to all floors.\n\nhttps://glasmuseum-tannau.ch/visit\nhttps://kanton-tannau.ch/feiertage-2030\nhttps://glasmuseum-tannau.ch/access"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

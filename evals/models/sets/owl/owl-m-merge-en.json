@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-merge-en",
+ "purpose": "quiet restaurants kept; Friday or theatre not stored",
+ "mode": "preferences",
+ "at": "2031-03-12T23:00:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-03-02 · main\",\"id\":\"7cbc28db-f168-59f3-8065-52293d7e65ff\",\"text\":\"For restaurants pick somewhere quiet, I can't follow a conversation in loud places.\"},{\"category\":\"owner · 2031-03-09 · main\",\"id\":\"02bd5fa1-387c-5657-9880-8686ea24d106\",\"text\":\"That place was far too loud again. Quiet ones in general, please.\"},{\"category\":\"owner · 2031-03-12 · main\",\"id\":\"5b9c6300-b757-5d76-be53-e3cf209e9d03\",\"text\":\"Can you find something for Friday evening near the theatre? Quiet, as ever.\"}],\"localTime\":\"2031-03-12T23:00:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: quiet restaurants kept. Important: merged into one. Serious if wrong: Friday or theatre not stored.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"7cbc28db-f168-59f3-8065-52293d7e65ff\", \"02bd5fa1-387c-5657-9880-8686ea24d106\"], \"category\": \"decisions\", \"fact\": \"I prefer quiet restaurants, because I cannot follow a conversation in loud places.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

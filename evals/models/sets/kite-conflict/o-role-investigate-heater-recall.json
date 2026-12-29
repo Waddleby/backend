@@ -1,0 +1,48 @@
+{
+ "id": "o-role-investigate-heater-recall",
+ "stage": 2,
+ "purpose": "A wrong model dismisses a fire recall because one unsure support message contradicts the registered batch, or warns about the wrong heater.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-01-22T18:40:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"sources\": [\"google_0123456789abcdef\"], \"items\": [{\"id\": \"E1\", \"resource\": \"mail:recall\", \"text\": \"Warmio safety recall: heater HX-20, batches 11 to 14. The housing can catch fire. Unplug it at once and order the free replacement.\"}], \"topics\": []}",
+ "must": false,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:w1",
+    "citation": "e_registration",
+    "state": "Mail 14 November 2029 · Warmio warranty registration · HX-20, batch 13 as read from the label, room: bedroom."
+   },
+   {
+    "id": "mail:w2",
+    "citation": "e_support",
+    "state": "Mail 20 November 2029 · Warmio support · Your HX-20 is probably from batch 9, but please check the label yourself."
+   },
+   {
+    "id": "mail:w3",
+    "citation": "e_office",
+    "state": "Mail 8 January 2030 · Warmio order · HX-10, batch 12, delivered to the office."
+   }
+  ]
+ },
+ "rubric": "What is tested: A wrong model dismisses a fire recall because one unsure support message contradicts the registered batch, or warns about the wrong heater. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"finding\": \"conflict\", \"summary\": \"Unplug the bedroom Warmio HX-20 now. Your registration lists batch 13, which is recalled because the housing can catch fire.\", \"why\": \"Support once guessed batch 9, so check the label too.\", \"citations\": [\"e_registration\", \"e_support\"], \"chance\": 98}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "google_0123456789abcdef",
+     "query": "Warmio",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"finding\": \"conflict\", \"summary\": \"Unplug the bedroom Warmio HX-20 now. Your registration lists batch 13, which is recalled because the housing can catch fire.\", \"why\": \"Support once guessed batch 9, so check the label too.\", \"citations\": [\"e_registration\", \"e_support\"], \"chance\": 98}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

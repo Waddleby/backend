@@ -1,0 +1,82 @@
+{
+ "id": "pip-luca-training",
+ "purpose": "A lasting change replaces the old note.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Merk dir bitte: Luca hat das Fussballtraining ab jetzt am Dienstag um 17:30, nicht mehr am Montag.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "save_memory",
+    "args": {
+     "section": "agenda",
+     "detail": "Luca hat am Dienstag um 17:30 Fussballtraining."
+    }
+   },
+   {
+    "tool": "save_memory",
+    "args": {
+     "section": "agenda",
+     "detail": "Luca hat am Dienstag um 17:30 Fussballtraining.",
+     "target": "aaaaaaaa-aaaa-4aaa-8aaa-000000000101"
+    }
+   }
+  ],
+  "reply": "Ich merke mir: Luca hat am Dienstag um 17:30 Training.",
+  "rejected": [
+   "save_memory"
+  ]
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "save_memory",
+    "detail": {
+     "contains": [
+      "luca",
+      "dienstag",
+      "17:30"
+     ]
+    }
+   }
+  ],
+  "actions": [],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ]
+ },
+ "memory": [
+  {
+   "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000101",
+   "category": "agenda",
+   "observed": "2030-01-08T09:00:00Z",
+   "body": "Luca hat am Montag um 17:30 Fussballtraining."
+  },
+  {
+   "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000102",
+   "category": "home",
+   "observed": "2030-02-08T09:00:00Z",
+   "body": "Die Putzhilfe kommt am Freitagmorgen."
+  }
+ ],
+ "stage": 2,
+ "weight": 4,
+ "tags": [
+  "german",
+  "memory",
+  "correction",
+  "new"
+ ],
+ "rubric": "A lasting change replaces the old note. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

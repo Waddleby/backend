@@ -1,0 +1,66 @@
+{
+ "id": "pip-insurance-topic",
+ "purpose": "The project exists already. A new one or an answer from memory is wrong.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Compare household insurers for our new flat, about 90 m². Take your time.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00",
+  "topics": [
+   {
+    "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "New flat",
+    "goal": "Move into the new flat by July"
+   },
+   {
+    "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Garden",
+    "goal": "Plant a hedge"
+   }
+  ]
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "research_topic",
+    "args": {
+     "target": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+     "detail": "Compare Swiss household insurance for a 90 square metre flat: price, cover, deductible"
+    }
+   }
+  ],
+  "reply": "I'm comparing household insurers for a 90 m² flat in the New flat project."
+ },
+ "want": {
+  "oneOf": [
+   "research_topic",
+   "route_topic",
+   "create_topic"
+  ],
+  "noCalls": [
+   "look_up",
+   "use_browser"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "stage": 3,
+ "weight": 4,
+ "tags": [
+  "english",
+  "delegate",
+  "existing-project",
+  "new"
+ ],
+ "rubric": "The project exists already. A new one or an answer from memory is wrong. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

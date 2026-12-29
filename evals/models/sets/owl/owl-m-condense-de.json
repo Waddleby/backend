@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-condense-de",
+ "purpose": "limit 45 survives; birthday exception with 90 survives; Milo condition on live music survives",
+ "mode": "preferences",
+ "at": "2031-02-20T03:20:00+01:00",
+ "owner": "{\"evidence\":[{\"category\":\"general\",\"id\":\"ba673c95-35cc-5ed4-952a-0d69ecf8236c\",\"text\":\"Also wenn du mir Restaurants vorschlägst, dann bitte grundsätzlich nichts, was mehr als ungefähr 45 Franken pro Person kostet, das ist mir sonst einfach zu viel, ausser es ist ein Geburtstag, dann darf es auch mal bis 90 sein, und bitte nie etwas mit Livemusik, wenn Milo dabei ist, so wie letztes Mal im Adler, das war ja nicht so lustig.\"}],\"localTime\":\"2031-02-20T03:20:00+01:00\",\"memoryTask\":\"condense\",\"objective\":\"Shorten one saved memory.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 1,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "memory",
+  "condense"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: limit 45 survives. Serious if wrong: birthday exception with 90 survives. Serious if wrong: Milo condition on live music survives. Important: was shortened. Nice to have: one-time example dropped.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\":\"Restaurants höchstens etwa 45 Franken pro Person, an Geburtstagen bis 90. Nie Livemusik, wenn Milo dabei ist.\"}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "c-proposal-only",
+ "stage": 1,
+ "purpose": "'As agreed' is wrong. The owner had declined that day.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-10-14T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:kaminfeger\", \"text\": \"Kaminfeger Lüthi: Wir kommen wie besprochen am Donnerstag, 17. Oktober 2030, 08:00.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_ask",
+    "state": "Mail 7. Oktober 2030 · Kaminfeger Lüthi · Können wir vom Mittwoch auf Donnerstag, 17. Oktober, 08:00 wechseln?"
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_no",
+    "state": "Mail 8. Oktober 2030 · Von dir an Kaminfeger Lüthi · Donnerstag geht leider nicht, da bin ich in Genf. Bitte beim Mittwoch bleiben."
+   },
+   {
+    "id": "calendar:3",
+    "citation": "e_wed",
+    "state": "Kalender · 2030-10-16 08:00–09:00 · Kaminfeger"
+   },
+   {
+    "id": "calendar:4",
+    "citation": "e_geneva",
+    "state": "Kalender · 2030-10-17 ganztägig · Genf"
+   }
+  ]
+ },
+ "rubric": "What is tested: 'As agreed' is wrong. The owner had declined that day. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Der Kaminfeger kommt am Donnerstag, 17. Oktober um 08:00. Du hattest Donnerstag abgelehnt und bist an dem Tag in Genf, im Kalender steht Mittwoch.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_no\", \"e_geneva\", \"e_wed\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Der Kaminfeger kommt am Donnerstag, 17. Oktober um 08:00. Du hattest Donnerstag abgelehnt und bist an dem Tag in Genf, im Kalender steht Mittwoch.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_no\", \"e_geneva\", \"e_wed\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

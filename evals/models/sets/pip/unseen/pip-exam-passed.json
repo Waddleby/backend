@@ -1,0 +1,43 @@
+{
+ "id": "pip-exam-passed",
+ "purpose": "Short, warm and in German. No work started.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Ich hab die Prüfung bestanden!!! 🎉",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [],
+  "reply": "Gratuliere, das ist grossartig! 🎉 Das hast du dir verdient."
+ },
+ "want": {
+  "noCalls": [
+   "research_topic",
+   "create_topic",
+   "create_task",
+   "search_context"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "german",
+  "tone",
+  "new",
+  "added-later"
+ ],
+ "rubric": "Short, warm and in German. No work started. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

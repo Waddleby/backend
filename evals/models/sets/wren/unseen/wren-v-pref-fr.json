@@ -1,0 +1,44 @@
+{
+ "id": "wren-v-pref-fr",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T16:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"9b31f900-09c9-576e-b267-f1cbfbfcceb0\",\"text\":\"club@photo-romande.example · Compte rendu de la sortie de dimanche\",\"resource\":\"item:v-pref-fr:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T16:20:00+02:00",
+ "tags": [
+  "fr",
+  "preference"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "9b31f900-09c9-576e-b267-f1cbfbfcceb0": {
+    "class": "alert",
+    "right": [
+     "notify"
+    ],
+    "preference": true
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"9b31f900-09c9-576e-b267-f1cbfbfcceb0\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "e20e2c2d-30b0-5185-b47b-02a776c56158",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "Dis-moi tout de suite quand le club photo écrit."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

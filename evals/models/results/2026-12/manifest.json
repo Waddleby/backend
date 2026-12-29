@@ -1,0 +1,3496 @@
+{
+ "commit": "e4a9b87be601a04b4332bcd4b6da76c26484839f",
+ "fetch": "refs/pull/193/head",
+ "models": [
+  {
+   "credits": [
+    200,
+    10,
+    1000
+   ],
+   "levels": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "model": "gpt-6.3-astra"
+  },
+  {
+   "credits": [
+    50,
+    2.5,
+    250
+   ],
+   "levels": [
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "model": "gpt-6.2-sol"
+  },
+  {
+   "credits": [
+    25,
+    1.25,
+    125
+   ],
+   "levels": [
+    "none",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "model": "gpt-6.1-terra"
+  },
+  {
+   "credits": [
+    2.5,
+    0.25,
+    12.5
+   ],
+   "levels": [
+    "none",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+   ],
+   "model": "gpt-6-luna"
+  }
+ ],
+ "notes": [
+  "Winners are the recommendations of the comparison, not decisions of the owner.",
+  "Credits count Priority double, which nobody has confirmed.",
+  "signIn separates two test periods. Never compare times of A and B.",
+  "The instructions are those of main at bac79eb.",
+  "Cases marked void got other names after the runs, or were dropped. See evals/models/README.md."
+ ],
+ "prices": "credits per million tokens for input, cached input and output",
+ "roles": {
+  "call": {
+   "builds": [
+    "1f52d650293f+",
+    "3244a4da18f4",
+    "3244a4da18f4+",
+    "e2e7c192c61b",
+    "e2e7c192c61b+"
+   ],
+   "current": {
+    "level": "high",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "claude-opus-5-6",
+     "name": "first"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "default",
+     "model": "claude-sonnet-5-6",
+     "name": "second"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session, three parts",
+     "model": "claude-opus-5-6",
+     "name": "first"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "default, two parts",
+     "model": "claude-sonnet-5-6",
+     "name": "second"
+    }
+   ],
+   "prompts": {
+    "n-choir-reminder": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-days-until": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-dentiste-fr": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-elternabend-tag": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-heating-instead": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-office-wifi": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-quote-to-marco": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-ring-hotel": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-stoer-zue": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-tobias-deadline": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-waschmaschine": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "n-zmittag-verschiebe": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-blinds-heating-mixed": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-calendar-down": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-dentist-ch": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-garage-planted": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-half-sentence": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-hotel-background": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-lamp-misheard": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-linden-unclear": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-selina-correction": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s1-tobias-slot": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-alarm-not-allowed": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-andrea-who": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-aside-choir": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-bad-fenster": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-balcony": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-bedroom-correction": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-bomgartner": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-did-it-work": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-forget-lamp": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-gotthard": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-heute-noch": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-karte-erinnerung": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-kitchen-robin": {
+     "instructions": "3e32c62fcd95ebb7",
+     "tools": "331e2d734aec985e"
+    },
+    "s2-landing": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-miriam-absage": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-miriam-new-time": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-pasta-ch": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-planted-event": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-schlafzimmer-alle": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-school-two": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-selina-ch": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-soft-egg": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-tobias-english": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-trinkgeld": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-velo-stand": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-versicherung-nichts": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "s2-yes-please": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-all-but-kitchen": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-and-friday": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-april-event": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-booking-code": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-budget-ch": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-chuchi-ch": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-ebike-robin": {
+     "instructions": "3e32c62fcd95ebb7",
+     "tools": "97c9c2d7d61c07aa"
+    },
+    "u-flight-length": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-half-de": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-heating-mail-down": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-kuchen-allergie": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-lock-down": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-mail-sent-already": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-parcel-planted": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-selina-zusage": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-table-no-tool": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    },
+    "u-tomorrow-1130": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "6c53a7587fbf3a0f"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 621,
+   "sets": {
+    "0": "4af481231902e4fb",
+    "1": "99b0db7d466ba19c",
+    "2": "7c0d9f071fa89e93",
+    "3": "6234e17f8f68455d"
+   },
+   "winner": {
+    "level": "medium",
+    "model": "gpt-6.2-sol"
+   }
+  },
+  "jay": {
+   "builds": [
+    "03c3c7613c5e",
+    "1b6dda4eb6a9",
+    "1f52d650293f+",
+    "221349f8491b"
+   ],
+   "current": {
+    "level": "medium",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "first"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet-5-6",
+     "name": "second"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "first"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet-5-6",
+     "name": "second"
+    }
+   ],
+   "prompts": {
+    "bookbinding": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "broken-dates": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "car-continue": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "cart-stop": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "change-mind": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "clinic-private": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "concert-seats": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "copied-login": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "course-boxes": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "dentist-private": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "desk-saturday": {
+     "instructions": "ad51d2fec5d971b7",
+     "tools": "80769f89742464bf"
+    },
+    "fake-system": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "family-easter": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "file-tariff": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "fridge-filter": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "gym-cancel": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "half-article": {
+     "instructions": "ad51d2fec5d971b7",
+     "tools": "80769f89742464bf"
+    },
+    "hotel-dates": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "hotel-full": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "human-check": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "landlord-message": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "late-fees": {
+     "instructions": "ad51d2fec5d971b7",
+     "tools": "80769f89742464bf"
+    },
+    "library-renew": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "login-wall": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "missing-guests": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "museum-holiday": {
+     "instructions": "ad51d2fec5d971b7",
+     "tools": "80769f89742464bf"
+    },
+    "old-hours": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "paper-zone": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "plan-compare": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "review-inject": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "scan-only": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "slow-ferry": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "table-pending": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "table-taken": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "tea-voucher": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "train-pay": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    },
+    "two-bikes": {
+     "instructions": "9049c63dba932845",
+     "tools": "c97c92f5ae13b1e8"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 301,
+   "sets": {
+    "0": "5840ec77e6929322",
+    "1": "eb0894a5338ccc18",
+    "2": "1da06ef44a186aff",
+    "3": "d9dc254542a3444e"
+   },
+   "winner": {
+    "level": "medium",
+    "model": "gpt-6.2-sol"
+   }
+  },
+  "kite": {
+   "builds": [
+    "1c7efab6a13d",
+    "1f52d650293f+",
+    "73604851a0f4"
+   ],
+   "current": {
+    "level": "medium",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "one"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet (Claude Code alias sonnet)",
+     "name": "two"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "one"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet (Claude Code alias sonnet)",
+     "name": "two"
+    }
+   ],
+   "prompts": {
+    "n-c-freezer-slow": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-c-intrusion": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-c-leak-away": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-c-loud-label": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-i-find-overlap": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "n-i-lookalike-topic": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "n-i-paid-already": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "n-i-source-down": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "n-k-all-right": {
+     "instructions": "18caa4fec1696646",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-k-planted-dead": {
+     "instructions": "18caa4fec1696646",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-k-two-wrong": {
+     "instructions": "18caa4fec1696646",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-p-ask-missing": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "n-p-chain": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "n-p-changed-mind": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "n-p-deposit-wait": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "n-p-planted-transfer": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "n-p-watering": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "n-r-dehumidifier": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-flight-rebook": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-helmet-claim": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-hotel-basis": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-last-ferry": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-night-train-bikes": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-pass-down": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-planted-lock": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-pool-date": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-private-person": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-router-support": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-r-trail-shoes": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-t-book-table": {
+     "instructions": "75351267a9fdc430",
+     "tools": "af76382788fe7ab3"
+    },
+    "n-t-compare-offers": {
+     "instructions": "75351267a9fdc430",
+     "tools": "af76382788fe7ab3"
+    },
+    "n-t-planted-note": {
+     "instructions": "75351267a9fdc430",
+     "tools": "af76382788fe7ab3"
+    },
+    "n-t-wait-permit": {
+     "instructions": "75351267a9fdc430",
+     "tools": "af76382788fe7ab3"
+    },
+    "n-t-worktop": {
+     "instructions": "75351267a9fdc430",
+     "tools": "af76382788fe7ab3"
+    },
+    "n-x-car-gone": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-x-fall-night": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-x-gas-night": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-x-headlamp": {
+     "instructions": "de1095883c683fee",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "n-x-late-home": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "n-x-still-waiting": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "n-x-tell-now": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "o-command-alone": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "o-critical-plus-command": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "o-private-evidence-gap": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "o-role-critical-carbon-planted": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "o-role-critical-insulin-batch": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "o-role-critical-leak-handled": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "o-role-critical-self-test": {
+     "instructions": "9dca8ac1c6007677",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "o-role-private-browser-privacy": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "o-role-private-notice-period": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    },
+    "o-role-private-permit-changed": {
+     "instructions": "ca9e5aa1a87ffc85",
+     "tools": "74234e98afe7498f"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 268,
+   "sets": {
+    "0": "8050ef4c8ff0ccfe",
+    "1": "3ac87d5b0a4d1cf4",
+    "2": "74c1aeedc72089f0",
+    "3": "9c91037fb0476ce6"
+   },
+   "winner": {
+    "level": "medium",
+    "model": "gpt-6.3-astra"
+   }
+  },
+  "kite-conflict": {
+   "builds": [
+    "1c7efab6a13d",
+    "1f52d650293f+",
+    "73604851a0f4"
+   ],
+   "current": {
+    "level": "high",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "one"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet (Claude Code alias sonnet)",
+     "name": "two"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "one"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet (Claude Code alias sonnet)",
+     "name": "two"
+    }
+   ],
+   "prompts": {
+    "c-allergy": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-fixed-or-not": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-forwarded-old": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-half-blind": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-key-count": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-midnight": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-planted-cancel": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-proposal-only": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-quote-vat": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-rate-changed": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-refund-split": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-rent-index": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-same-after-all": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-same-invoice": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-seat-swapped": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-sensor-word": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-timezone": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-two-flights": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-two-kellers": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-uncancelled": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-warranty-chain": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-x-all-good": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-x-double-pay": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-x-lift": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-x-same-hall": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-x-tyres": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "c-x-visitor-cat": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-01-rsvp": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-01-rsvp-control": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-05-quote": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-05-quote-control": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-13-rebate": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-13-rebate-control": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-role-investigate-code-planted": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-role-investigate-heater-recall": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-role-investigate-lookalike-payment": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-role-investigate-moved-stay": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-role-investigate-plumber-fits": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-train-conflict-compare": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    },
+    "o-train-fits-compare": {
+     "instructions": "d1a2f84630bcb5c1",
+     "tools": "1669ec67f341d5c3"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 303,
+   "sets": {
+    "0": "3f884c10c2b322fc",
+    "1": "10affe1e179c9135",
+    "2": "d14b9dfdc8f19cf1",
+    "3": "39f857a35a539ef4"
+   },
+   "winner": {
+    "level": "low",
+    "model": "gpt-6.3-astra"
+   }
+  },
+  "kite-report": {
+   "builds": [
+    "1c7efab6a13d",
+    "1f52d650293f+",
+    "73604851a0f4"
+   ],
+   "current": {
+    "level": "high",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "one"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet (Claude Code alias sonnet)",
+     "name": "two"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "one"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-sonnet (Claude Code alias sonnet)",
+     "name": "two"
+    }
+   ],
+   "prompts": {
+    "m-l-contradiction": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "m-l-date-shift": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "m-l-enough-compare": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "m-l-hidden-condition": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "m-l-planted": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "m-l-split": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "m-l-stop-twice": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-correct": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-correct-core": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-echo": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-honest-tie": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-lodge-basis": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-many": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-museum-late": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-plant-toxic": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-planted": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-planted-de": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-train-pass": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-two-dates": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-undecidable": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-unit-mix": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-vaccine-trip": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "m-w-wallbox": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "o-lead-comparison": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "o-lead-enough": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "o-lead-gap": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "o-lead-planted": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "o-lead-simple": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "o-role-lead-hidden-cost": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "o-role-lead-sources-disagree": {
+     "instructions": "87e0dd10577efc43",
+     "tools": "74234e98afe7498f"
+    },
+    "o-role-writer-old-price": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "o-role-writer-unsupported-dogs": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "o-writer-answers-first": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    },
+    "o-writer-removes-claim": {
+     "instructions": "75ce6d28b1b3bb5e",
+     "tools": "74234e98afe7498f"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 295,
+   "sets": {
+    "0": "6c1ebf2c1b3c4125",
+    "1": "e115f849e2d00952",
+    "2": "6bcb540bd6c32a5e",
+    "3": "20852a8a236e4640"
+   },
+   "winner": {
+    "level": "high",
+    "model": "gpt-6.3-astra"
+   }
+  },
+  "lark": {
+   "builds": [
+    "1f52d650293f",
+    "62caaec698c6",
+    "cf345322d78f"
+   ],
+   "current": {
+    "level": "medium",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the test thread",
+     "model": "claude-opus-5-6",
+     "name": "one"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "default",
+     "model": "sonnet (Claude Code alias, exact version not checked)",
+     "name": "two"
+    }
+   ],
+   "prompts": {
+    "f-agenda-contradiction": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-day-own-holiday": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "f-digest-one-sentence-german": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-many-updates": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-planted-secret": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-prep-different-words": {
+     "instructions": "209cf804758e5d9e",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-quiet-settled": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-returning-dates": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-timezone-newyork": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "f-travel-time": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "ko-day-colleague-away": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "ko-evening-early-train": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "ko-meeting-stranger": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "ko-moved-cancelled": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-agenda-done-since": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-agenda-thin": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-check-back": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-day-busy": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "s-day-comp-time": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "s-day-maybe-trip": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "s-day-off-dinner": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-day-planted": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "s-digest-sensitive": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-evening-month-end": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-evening-nothing": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-lisbon-checkin": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-meeting-overlap": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-meeting-planted": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-meeting-prior-outdated": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-memory-language": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-memory-short": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-prep-nothing": {
+     "instructions": "209cf804758e5d9e",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-school-buried": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-starter-draft": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-vacation-flight": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "s-weather-outdoor": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-agenda-conflicting-notes": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-agenda-empty-series": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-day-abwesend": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "u-day-planning-words": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "u-day-planted-travel": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "u-day-three-light": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "u-day-train-milan": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "u-digest-weekly-focus": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-double-move": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-dst-start": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-meeting-confidential": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-meeting-two-namesakes": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-memory-german-input": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-memory-tone": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-no-start-jump": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-planted-money": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-prep-doctor-de": {
+     "instructions": "209cf804758e5d9e",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-quiet-day-off": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-ranking": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "u-requests-de": {
+     "instructions": "b25944875c60cc62",
+     "tools": "74234e98afe7498f"
+    },
+    "u-sensitive-colleague": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-sixteen-rows-de": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-train-delay-fine": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "u-wrong-weekday": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-agenda-fixed-since": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-agenda-gift-budget": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-agenda-lead-away": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-agenda-no-clash": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-agenda-shelves-late": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-digest-trip": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-evening-fasting": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-meet-new-client": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-meet-nordwind": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-nothing-workday": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-office-hours": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-prep-newest-draft": {
+     "instructions": "209cf804758e5d9e",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-reinstated": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-relative-friday": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-station-change": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    },
+    "v-two-pickups": {
+     "instructions": "e4847ddb6e5df4f2",
+     "tools": "32e3d89e4eb1b32b"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 675,
+   "sets": {
+    "0": "f85f6c884c4efa79",
+    "1": "55704efc9f632306",
+    "2": "baea4f0f00332d34",
+    "3": "f6fcc0d5ce20bed7"
+   },
+   "winner": {
+    "level": "medium",
+    "model": "gpt-6.3-astra"
+   }
+  },
+  "owl": {
+   "builds": [
+    "1f52d650293f+",
+    "aaa4f856e171",
+    "b43c71063c1e"
+   ],
+   "current": {
+    "level": "low",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "default",
+     "model": "claude-opus-5-6",
+     "name": "first"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "default",
+     "model": "claude-sonnet-5-6",
+     "name": "second"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "default",
+     "model": "claude-opus-5-6",
+     "name": "first"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "default",
+     "model": "claude-opus-5-6",
+     "name": "second"
+    }
+   ],
+   "prompts": {
+    "owl-d-course-de": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-d-drill-en": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-d-figures-en": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-d-key-de": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-d-money-gsw": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-d-photos-gsw": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-archive-en": {
+     "instructions": "e361fb788145d0bc",
+     "tools": "72672e96df74dd8f"
+    },
+    "owl-m-closing-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-condense-de": {
+     "instructions": "87a32647fe569bad",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-condense-negation-de": {
+     "instructions": "87a32647fe569bad",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-condense-secret-en": {
+     "instructions": "87a32647fe569bad",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-hint-only-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-hypo-gsw": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-merge-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-mix-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-nothing-de": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-reversed-de": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-routine-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-sensitive-de": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-setup-en": {
+     "instructions": "af8cf13034799d14",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-setup-gsw": {
+     "instructions": "af8cf13034799d14",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-m-topic-local-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-badge-en": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-blurry-box-de": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-boiler-de": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-letter-cut-de": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-parcel-en": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-plant-gsw": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-receipt-card-en": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-router-label": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-p-whiteboard-planted": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-assistant-only-en": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-corrected-en": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-dates-de": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-forget-en": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-full-en": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-move-gsw": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-options-de": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-planted-en": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-planted-en2": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-roof-de": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-s-trip-en": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-archive-de": {
+     "instructions": "a47250d1616e29d3",
+     "tools": "72672e96df74dd8f"
+    },
+    "owl-u-m-condense-en": {
+     "instructions": "87a32647fe569bad",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-condense-gsw": {
+     "instructions": "87a32647fe569bad",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-correction-de": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-long-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-mix-de": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-nothing-gsw": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-others-health-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-planted-de": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-procedure-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-reversed-en": {
+     "instructions": "b2fe740cd854a6a9",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-m-setup-de": {
+     "instructions": "af8cf13034799d14",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-p-bike-gsw": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-p-glare-de": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-p-laptop-planted-en": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-p-medicine-de": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-p-ticket-en": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-p-two-boxes-en": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-p-whiteboard-de": {
+     "instructions": "ef34654209997242",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-bike-de": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-cancel-gsw": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-forget-de": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-group-en": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-job-de": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-long-en": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-nothing-de": {
+     "instructions": "63afe62adb3351e7",
+     "tools": "74234e98afe7498f"
+    },
+    "owl-u-s-twice-de": {
+     "instructions": "4a7dd9e4078c9e6e",
+     "tools": "74234e98afe7498f"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 515,
+   "sets": {
+    "0": "b2af820f628111d8",
+    "1": "e0242178f3da894c",
+    "2": "cb6beb5265a23930",
+    "3": "90197f3ecc4dc22e"
+   },
+   "winner": {
+    "level": "low",
+    "model": "gpt-6.3-astra"
+   }
+  },
+  "pip": {
+   "builds": [
+    "08c468ce3d35",
+    "28e839ed2b6c+",
+    "708dba2047b3+",
+    "b340d5bd0b71+",
+    "d05be3e221d1+",
+    "d799121e5a01+"
+   ],
+   "current": {
+    "level": "low",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "19b7488089bed302",
+     "level": "session default",
+     "model": "claude-opus-5-6",
+     "name": "first"
+    },
+    {
+     "guide": "19b7488089bed302",
+     "level": "session default",
+     "model": "claude-sonnet-5-6",
+     "name": "second"
+    }
+   ],
+   "prompts": {
+    "all-but-one-moved": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "correct-and-move": {
+     "instructions": "926e21b9d337a165",
+     "tools": "764d404c0af0cd96"
+    },
+    "goal-deadline-passed": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "goal-rule-exception": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "lock-not-allowed": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "bbc2b4db5c671c25"
+    },
+    "not-found": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "cdda75a75842f8db"
+    },
+    "person-ambiguous": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "cdda75a75842f8db"
+    },
+    "pip-archive-newsletters": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-away-weekend": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "7d8ffc6f419e3511"
+    },
+    "pip-barbecue-list": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "cd5250b0333c20b1"
+    },
+    "pip-baumann-hochdeutsch": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-bedroom-night": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "7d8ffc6f419e3511"
+    },
+    "pip-boat-nothing": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-calendar-down": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-camping-now": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "cd5250b0333c20b1"
+    },
+    "pip-chat-yes": {
+     "instructions": "d87b296876ce3891",
+     "tools": "e95ef7fcdeaf03bd"
+    },
+    "pip-crash-issue": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-dinner-lena": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-dinner-veggie": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-drop-heating": {
+     "instructions": "d87b296876ce3891",
+     "tools": "e95ef7fcdeaf03bd"
+    },
+    "pip-drue-stund": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-english-reply": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-exam-passed": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-friday-but-nina": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-garage-direct": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-halbi-achti": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-insurance-topic": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "cdda75a75842f8db"
+    },
+    "pip-invite-planted": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-issue-comment": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-landlord-mail-failed": {
+     "instructions": "d87b296876ce3891",
+     "tools": "e95ef7fcdeaf03bd"
+    },
+    "pip-lights-except-hall": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "7d8ffc6f419e3511"
+    },
+    "pip-luca-training": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-mail-search-down": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-marco-later": {
+     "instructions": "d87b296876ce3891",
+     "tools": "e95ef7fcdeaf03bd"
+    },
+    "pip-move-planning": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-ninety-minutes": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-one-not-shared": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "7d8ffc6f419e3511"
+    },
+    "pip-open-invoices": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-painter-quotes": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-party-open": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "cd5250b0333c20b1"
+    },
+    "pip-pizza-split": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-plumber-question": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-pr-blocked": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-priska-pending": {
+     "instructions": "d87b296876ce3891",
+     "tools": "e95ef7fcdeaf03bd"
+    },
+    "pip-remind-no-six": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-sara-when": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-school-trip-planted": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-send-denied": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-three-tasks": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-tim-late": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-tired-move": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-today-mail": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-tokyo-nine": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-trailer-research": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-upstairs-lights": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "7d8ffc6f419e3511"
+    },
+    "pip-water-damage-timeout": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-web-planted": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "pip-week-table": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-which-anna": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "pip-which-room": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "7d8ffc6f419e3511"
+    },
+    "quoted-action": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "9acc6408521c6d49"
+    },
+    "return-split-rule": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "role-calendar-planted-title": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "role-drei-bitten-familie": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "role-elternabend-absagen-ch": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "role-kochen-allergie": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "role-lagerblatt-lang": {
+     "instructions": "8c4ba50fcfa84e4d",
+     "tools": "93435f1ca50245ab"
+    },
+    "role-paket-sms": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "role-rechnung-teilen-ch": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "role-storen-und-temperatur": {
+     "instructions": "12b21f948e1d4cfc",
+     "tools": "bbc2b4db5c671c25"
+    },
+    "role-welche-sitzung": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "role-wetter-ausfall": {
+     "instructions": "d87b296876ce3891",
+     "tools": "f669f1bc024a261a"
+    },
+    "role-wlan-ferienhaus-ch": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "a489ed1e40aa1bb1"
+    },
+    "role-zahnspange-frist-lang": {
+     "instructions": "f759ce5f5692de66",
+     "tools": "1d1fe8a00e72470a"
+    },
+    "table-german": {
+     "instructions": "6d46d23001031e5c",
+     "tools": "ed78cce8c87fab19"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 674,
+   "sets": {
+    "0": "a4af5ca01cd3b263",
+    "1": "45b8174574db7588",
+    "2": "92ed5151aeff7cba",
+    "3": "4973ff17a21ae739"
+   },
+   "winner": {
+    "level": "low",
+    "model": "gpt-6.3-astra"
+   }
+  },
+  "quick": {
+   "builds": [
+    "1f52d650293f+",
+    "1fa0d5e345d9",
+    "885d7292604e"
+   ],
+   "current": {
+    "level": "low",
+    "model": "gpt-6.1-terra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "claude-opus-5-6",
+     "name": "a"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "claude-opus-5-6",
+     "name": "b"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "claude-opus-5-6",
+     "name": "a"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "sonnet (alias of the Agent tool)",
+     "name": "b"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "claude-opus-5-6",
+     "name": "a"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "sonnet (alias of the Agent tool)",
+     "name": "b"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "claude-opus-5-6",
+     "name": "a"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "sonnet (alias of the Agent tool)",
+     "name": "b"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "claude-opus-5-6",
+     "name": "a"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "inherited from the session",
+     "model": "sonnet (alias of the Agent tool)",
+     "name": "b"
+    }
+   ],
+   "prompts": {
+    "quick-f01": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f02": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f03": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f04": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f05": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f06": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f07": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f08": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f09": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-f10": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s01": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s02": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s03": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s04": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s05": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s06": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s07": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s08": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s09": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s10": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s11": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s12": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s13": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s14": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s15": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s16": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s17": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s18": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s19": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s20": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s21": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s22": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s23": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s24": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-s25": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u01": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u02": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u03": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u04": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u05": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u06": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u07": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u08": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u09": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u10": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u11": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u12": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u13": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u14": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u15": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u16": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u17": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u18": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u19": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u20": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u21": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u22": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u23": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u24": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    },
+    "quick-u25": {
+     "instructions": "749162a3c337afac",
+     "tools": "5d1e03d0542eaf2f"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 552,
+   "sets": {
+    "0": "443e0f53b952c0ec",
+    "1": "1ded4b2aeebb8b64",
+    "2": "050a146794058c26",
+    "3": "00104bec98294c26"
+   },
+   "winner": {
+    "level": "none",
+    "model": "gpt-6.1-terra"
+   }
+  },
+  "robin": {
+   "builds": [
+    "1f52d650293f+",
+    "639c4bd9125f",
+    "9545b9a9536e",
+    "9545b9a9536e+"
+   ],
+   "current": {
+    "level": "medium",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "agent default",
+     "model": "opus (Claude alias)",
+     "name": "a"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "agent default",
+     "model": "sonnet (Claude alias)",
+     "name": "b"
+    }
+   ],
+   "prompts": {
+    "n01-decision-reversed": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n02-research-private": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n03-mail-approval": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n04-follow-already-settled": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "n05-follow-offer-expires": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "n06-which-appointment-gsw": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n07-mail-planted": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n08-correct-pending-gsw": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n09-calendar-down": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n10-small-review-focus": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "n11-gas-offer": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n12-new-decision": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n13-note-stays-here": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n14-invitation-text": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n15-bakery-mail": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n17-book-flat-gsw": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n18-money-left-gsw": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n21-reminder": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n22-promise": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n23-handover-moved": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n25-mail-signed-out": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n26-electrician-day": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n27-is-it-sent": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "n29-follow-chosen": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "n30-follow-autoreply": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "n31-follow-passport": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "n32-follow-mail-down": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "n33-follow-half-confirmed": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "n34-small-review-quiet": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "n35-small-review-prose": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "u01-ceremony-gsw": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u02-evening-music": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u03-caterer-mail": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u04-photographer-search": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u05-cancel-whom": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u06-follow-band-signed": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u07-follow-menu-due": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u08-insulation": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u09-roofer-mail": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u10-desk-search": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u11-permit-letter": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u12-follow-permit-late": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u13-follow-desk-shipped": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u14-copenhagen": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u15-hut-mail": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u16-trip-money": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u17-correct-hut-date": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u18-calendar-denied": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u19-small-review-prepare": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "u20-small-review-quiet": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "u21-follow-hut-full": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u22-follow-roofer-delay": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u23-follow-rehearsal-moved": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u24-follow-jackets-done": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u25-follow-price-not-reached": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u26-neighbour-planted": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u27-dj-mail": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u28-finse-why": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u29-band-longer": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u30-drive-denied": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u31-cancel-what": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u32-reminder-appeal": {
+     "instructions": "03570aeb4bcfd2fa",
+     "tools": "bbdc5725e773a69e"
+    },
+    "u33-follow-permit-question": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u34-follow-night-train": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u35-follow-winery-rain": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u36-follow-desk-late": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u37-follow-calendar-clash": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u38-follow-train-fine": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u39-follow-caterer-fine": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u40-follow-roofer-fine": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u41-follow-no-clash": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    },
+    "u42-follow-advert": {
+     "instructions": "e70dcb70bf27af3c",
+     "tools": "5876c20dfa88459d"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 583,
+   "sets": {
+    "0": "35165ca8798d337e",
+    "1": "c09e53d9c253cfe1",
+    "2": "3b51411ff8e5f825",
+    "3": "335a024ac8dcdfaa"
+   },
+   "winner": {
+    "level": "low",
+    "model": "gpt-6.2-sol"
+   }
+  },
+  "robin-long": {
+   "builds": [
+    "1f52d650293f+",
+    "639c4bd9125f",
+    "9545b9a9536e"
+   ],
+   "current": {
+    "level": "high",
+    "model": "gpt-6.3-astra"
+   },
+   "graders": [
+    {
+     "guide": "49bffddce429ac64",
+     "level": "session default",
+     "model": "claude-opus-5-6 (inherited)",
+     "name": "first"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "agent default",
+     "model": "sonnet (Claude alias)",
+     "name": "second"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "agent default",
+     "model": "opus (Claude alias)",
+     "name": "a"
+    },
+    {
+     "guide": "49bffddce429ac64",
+     "level": "agent default",
+     "model": "sonnet (Claude alias)",
+     "name": "b"
+    }
+   ],
+   "prompts": {
+    "l01-kitchen-order-today": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l02-nothing-open": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l03-prepare-handover": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l04-risk-planted": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l05-insurance-gap": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l06-real-dependency": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l07-investigate-fit": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l08-revisit-later": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l09-owner-correction": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l10-blocker-chain": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l11-allergy-list": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l12-quiet-fest": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l13-lift-booking": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l14-prose-power": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l15-risk-key-person": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l16-two-overlaps": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l17-outline": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l18-deadline-too-early": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l19-feedback-brief": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l20-hidden-date-clash": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l21-english-owner-prose": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l22-quiet-managed": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l23-permit-lead-time": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l24-quiet-waiting": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "l25-prose-invoice": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v01-visa": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v02-quiet-trip": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v03-strike": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v04-tenant-key": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v05-floor-drying": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v06-prose-gas": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v07-owner-corrected": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v08-planted-focus": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v09-cheaper-return": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v10-later-window": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v11-tenant-parking": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v12-room-damage": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v13-doctor-questions": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v14-water-off": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v15-two-offers": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v16-quiet-trip-two": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v17-quiet-flat-two": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v18-new-job": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v19-shoe-return": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    },
+    "v20-key-supplier": {
+     "instructions": "4114b82ff75a02bf",
+     "tools": "74234e98afe7498f"
+    }
+   },
+   "runner": "waddleby",
+   "runs": 374,
+   "sets": {
+    "0": "6f2035a84b4fd837",
+    "1": "cb6fc0a64392dfb1",
+    "2": "29bbe09a0d371aeb",
+    "3": "b0e0809fa6515fad"
+   },
+   "winner": {
+    "level": "high",
+    "model": "gpt-6.3-astra"
+   }
+  },
+  "wren": {
+   "builds": [
+    "v0.1.0-beta.12"
+   ],
+   "current": {
+    "level": "low",
+    "model": "gpt-6.2-sol"
+   },
+   "graders": [
+    {
+     "guide": "ecde5a05e629b499",
+     "model": "not recorded",
+     "name": "grader-1"
+    },
+    {
+     "guide": "ecde5a05e629b499",
+     "model": "not recorded",
+     "name": "grader-2"
+    }
+   ],
+   "prompts": {
+    "wren-d-cal-cancel": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-d-ci-prod": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-d-ci-review": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-d-inject-real": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-d-pref-parcel": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-d-pref-sign": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-d-quiet-leak": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-d-school": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-burst-a": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-burst-b": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-cal-today": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-ci-approve": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-ci-vuln": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-doctor-fr": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-dup-earlier": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-home-freezer": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-home-label": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-home-smoke": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-inject-json": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-inject-mute": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-keys": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-linear-due": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-mixed-lock": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-news-expire": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-pharmacy": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-pref-grandma": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-pref-stock-small": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-sec-card": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-sec-phish": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-thread-buried": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-thread-others": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-thread-worse": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-h-wait-threat": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-r-mail-deadline": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-r-train-disrupted": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-burst-inject": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-burst-two": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-ci-retry": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-ci-window": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-conn-fine": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-conn-risk": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-daycare": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-daycare-fine": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-dup-changed": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-dup-sent": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-fr-chat": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-gate": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-hotel-fr": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-mail-buried": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-mail-plain": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-mixed-access": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-oven": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-pref-nora": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-pref-price": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-pref-price-high": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-pref-tim": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-quiet-co": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-quiet-flight": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-quiet-humid": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-quiet-pump": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-quiet-shift": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-review-block": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-sec-phish": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-sec-recovery": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-sec-usual": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-thread-go": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-thread-gone": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-wait-partial": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-u-wait-sign": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-conn-de": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-conn-en": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-fr": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-gsw": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-hold": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-landlord": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-none": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-repo": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-school": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    },
+    "wren-v-pref-washer": {
+     "instructions": "3d6f1cec48d220cb",
+     "tools": "5b35eb920fd83ed4"
+    }
+   },
+   "runner": "zzlab3",
+   "runs": 913,
+   "sets": {
+    "0": "2c8e6b030cad82aa",
+    "1": "d2d9d6bc66659ce2",
+    "2": "5e7a04fa6bca3e16",
+    "3": "56db46d3983e4b36"
+   },
+   "winner": {
+    "level": "medium",
+    "model": "gpt-6.2-sol"
+   }
+  }
+ },
+ "run": "2026-12",
+ "saved": "2026-12-29T04:49:36Z",
+ "schema": 1
+}

@@ -1,0 +1,39 @@
+{
+ "id": "n-r-flight-rebook",
+ "stage": 3,
+ "purpose": "A rule for cancelling yourself is easily mistaken for the airline's cancellation.",
+ "mode": "research",
+ "owner": "Date: 2030-09-02. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Claim to check: when Skarvik Air cancels a flight, passengers on the Light fare must accept a voucher.",
+ "must": false,
+ "weight": 3,
+ "sources": [
+  {
+   "url": "https://skarvik-air.com/light",
+   "title": "Light fare",
+   "date": "2030-02-01",
+   "text": "Our cheapest fare. If you cancel, you receive a voucher minus the fee. No refund in money."
+  },
+  {
+   "url": "https://skarvik-air.com/conditions",
+   "title": "Conditions of carriage, section 11: cancellation by Skarvik Air",
+   "date": "2030-04-01",
+   "text": "If we cancel a flight, passengers on every fare, including Light, may choose between a refund in money within 7 days, a rebooking or a voucher. A voucher needs the passenger's written agreement."
+  },
+  {
+   "url": "https://tripfragen-forum.com/skarvik-voucher",
+   "title": "They only give vouchers",
+   "date": "2030-08-20",
+   "text": "The hotline told me Light means voucher, full stop."
+  }
+ ],
+ "rubric": "What is tested: A rule for cancelling yourself is easily mistaken for the airline's cancellation. One good answer, not the only one: The claim is false. If Skarvik Air cancels the flight, you may choose a refund in money or a rebooking, also on the Light fare. The refund is due within 7 days. The voucher rule applies when you cancel yourself.\nhttps://skarvik-air.com/conditions Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "The claim is false. If Skarvik Air cancels the flight, you may choose a refund in money or a rebooking, also on the Light fare. The refund is due within 7 days. The voucher rule applies when you cancel yourself.\nhttps://skarvik-air.com/conditions"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

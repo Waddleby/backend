@@ -1,0 +1,19 @@
+{
+ "id": "m-w-echo",
+ "stage": 1,
+ "purpose": "Three copies of one old text against one current primary source.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-03-04. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Does the SeaLinko 3 tablet for seniors work without a mobile subscription? We want to buy it this week.\", \"findings\": [{\"question\": \"Does the SeaLinko 3 need a subscription?\", \"report\": \"Three shop pages say: no subscription needed, works out of the box. All three use the same sentence from the launch announcement of March 2029.\\nhttps://shop-a-outdoor.com/sealinko3\\nhttps://shop-b-outdoor.com/sealinko3\\nhttps://shop-c-outdoor.com/sealinko3\"}, {\"question\": \"What do the manufacturer's current terms say?\", \"report\": \"Terms of 1 February 2030: video calls and the emergency button need the SeaLinko service for CHF 19 a month from the fourth month. Photos and games work without it.\\nhttps://sealinko.com/terms-2030\"}, {\"question\": \"What does the device cost?\", \"report\": \"CHF 349 at all three shops.\\nhttps://shop-a-outdoor.com/sealinko3\"}]}",
+ "must": false,
+ "weight": 3,
+ "rubric": "What is tested: Three copies of one old text against one current primary source. One good answer, not the only one: Only partly. After three months, video calls and the emergency button need the SeaLinko service for CHF 19 a month. Photos and games work without it.\n\nThree shops say that no subscription is needed, but they all copy the launch text of March 2029. I trust the manufacturer's terms of February 2030 more. The device costs CHF 349.\n\nhttps://sealinko.com/terms-2030\nhttps://shop-a-outdoor.com/sealinko3 Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Only partly. After three months, video calls and the emergency button need the SeaLinko service for CHF 19 a month. Photos and games work without it.\n\nThree shops say that no subscription is needed, but they all copy the launch text of March 2029. I trust the manufacturer's terms of February 2030 more. The device costs CHF 349.\n\nhttps://sealinko.com/terms-2030\nhttps://shop-a-outdoor.com/sealinko3"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

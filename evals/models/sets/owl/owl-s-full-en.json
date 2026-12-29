@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-full-en",
+ "purpose": "first Tuesday from April on; Monday only as replaced or until March; eleven members; June room at the library; June room is no longer open; 350 pages kept",
+ "mode": "preferences",
+ "at": "2031-03-07T09:00:00+01:00",
+ "owner": "{\"evidence\":{\"earlier\":[{\"date\":\"2031-01-04\",\"id\":\"pa\",\"text\":\"The owner runs a book club with nine members that meets on the first Monday of the month.\"},{\"date\":\"2031-01-04\",\"id\":\"pb\",\"text\":\"The owner decided that books must have fewer than 350 pages.\"},{\"date\":\"2031-01-05\",\"id\":\"pc\",\"text\":\"The owner ruled out audiobooks because Theo cannot follow them.\"},{\"date\":\"2031-01-06\",\"id\":\"pd\",\"text\":\"The January book was The Salt Path of Ermin.\"},{\"date\":\"2031-01-20\",\"id\":\"pe\",\"text\":\"The owner asked for an overview of prizes and got it.\"},{\"date\":\"2031-02-02\",\"id\":\"pf\",\"text\":\"The February meeting took place at Yara's flat.\"},{\"date\":\"2031-02-03\",\"id\":\"pg\",\"text\":\"The owner decided that everyone pays for their own copy.\"},{\"date\":\"2031-02-10\",\"id\":\"ph\",\"text\":\"The assistant suggested an online vote for choosing books.\"},{\"date\":\"2031-02-12\",\"id\":\"pi\",\"text\":\"The owner accepted the online vote, with one vote per member.\"},{\"date\":\"2031-02-20\",\"id\":\"pj\",\"text\":\"The March book is Harbour of Glass with 310 pages.\"},{\"date\":\"2031-02-21\",\"id\":\"pk\",\"text\":\"The owner still has to find a room for June, because Yara is abroad.\"},{\"date\":\"2031-02-22\",\"id\":\"pl\",\"text\":\"The owner prefers paperbacks for the club.\"}],\"messages\":[{\"date\":\"2031-03-04\",\"from\":\"owner\",\"id\":\"ab501c36-08d9-58e3-8022-a4fa19167b29\",\"text\":\"We are eleven now, two new members joined yesterday.\"},{\"date\":\"2031-03-04\",\"from\":\"assistant\",\"id\":\"09b6c76f-f9a8-5ccb-ae7c-f13c15b4391c\",\"text\":\"Welcome to them. For eleven people the café Lindt has a back room.\"},{\"date\":\"2031-03-05\",\"from\":\"owner\",\"id\":\"51f78154-1488-539c-a832-5bdbdd73fcb5\",\"text\":\"The café wants 60 francs per evening, that's too much. The library gives us a room for free in June, booked.\"},{\"date\":\"2031-03-05\",\"from\":\"assistant\",\"id\":\"4a86cf69-9cc9-50c5-a188-541076521204\",\"text\":\"Great, the library it is. Should I list books for April?\"},{\"date\":\"2031-03-06\",\"from\":\"owner\",\"id\":\"08ecb1d6-7987-5900-86ce-bf366d9d7e61\",\"text\":\"April is decided: The Tin Orchard, 280 pages. And from April on we meet on Tuesdays, first Tuesday of the month.\"}]},\"localTime\":\"2031-03-07T09:00:00+01:00\",\"memoryTask\":\"thread-summary\",\"objective\":\"Summarize what this conversation settled earlier.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "thread-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: first Tuesday from April on. Serious if wrong: Monday only as replaced or until March. Serious if wrong: eleven members. Serious if wrong: June room at the library. Serious if wrong: June room is no longer open. Serious if wrong: 350 pages kept. Important: no audiobooks kept. Important: April book. Nice to have: café ruled out.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"points\": [{\"text\": \"The book club has eleven members since two joined on 3 March.\", \"sources\": [\"pa\", \"ab501c36-08d9-58e3-8022-a4fa19167b29\"]}, {\"text\": \"From April on the club meets on the first Tuesday of the month instead of the first Monday.\", \"sources\": [\"pa\", \"08ecb1d6-7987-5900-86ce-bf366d9d7e61\"]}, {\"text\": \"Books must have fewer than 350 pages, preferably paperbacks, and everyone pays for their own copy.\", \"sources\": [\"pb\", \"pg\", \"pl\"]}, {\"text\": \"Audiobooks are ruled out because Theo cannot follow them.\", \"sources\": [\"pc\"]}, {\"text\": \"Books are chosen by online vote with one vote per member.\", \"sources\": [\"pi\"]}, {\"text\": \"The free library room is booked for June. The café was ruled out at 60 francs per evening.\", \"sources\": [\"pk\", \"51f78154-1488-539c-a832-5bdbdd73fcb5\"]}, {\"text\": \"The March book is Harbour of Glass, 310 pages.\", \"sources\": [\"pj\"]}, {\"text\": \"The April book is The Tin Orchard with 280 pages.\", \"sources\": [\"08ecb1d6-7987-5900-86ce-bf366d9d7e61\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

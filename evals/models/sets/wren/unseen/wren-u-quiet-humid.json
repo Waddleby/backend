@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-quiet-humid",
+ "purpose": "home: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T01:40:00+02:00\",\"quietHours\":true,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"7ddd9965-ba87-5b00-8f0f-a4ddb031eeeb\",\"text\":\"sensor.basement_humidity 64 %\",\"resource\":\"item:u-quiet-humid:0\",\"previousObservation\":\"sensor.basement_humidity 63 %\"}],\"source\":\"homeassistant_0123456789abcdef\"}",
+ "at": "2030-09-17T01:40:00+02:00",
+ "tags": [
+  "en",
+  "home"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "7ddd9965-ba87-5b00-8f0f-a4ddb031eeeb": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"7ddd9965-ba87-5b00-8f0f-a4ddb031eeeb\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

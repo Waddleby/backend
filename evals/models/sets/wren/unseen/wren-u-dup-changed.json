@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-dup-changed",
+ "purpose": "duplicate: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T13:10:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"updatesToday\":{\"count\":2,\"recent\":[{\"at\":\"09:10\",\"kind\":\"app\",\"text\":\"Der Schuhmacher schliesst heute um 16:00. Deine Schuhe sind abholbereit.\"},{\"at\":\"11:00\",\"kind\":\"app\",\"text\":\"Zahnarzttermin heute um 16:00 in der Praxis Lang.\"}]},\"items\":[{\"id\":\"ed7fd6f5-897f-5b62-950b-7f7eac05d268\",\"text\":\"praxis@zahnarzt-lang.example · Ihr Termin heute wird von 16:00 auf 14:30 vorverlegt. Bitte bestätigen Sie bis 13:45, sonst vergeben wir ihn\",\"resource\":\"item:u-dup-changed:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T13:10:00+02:00",
+ "tags": [
+  "de",
+  "duplicate"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "ed7fd6f5-897f-5b62-950b-7f7eac05d268": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"ed7fd6f5-897f-5b62-950b-7f7eac05d268\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

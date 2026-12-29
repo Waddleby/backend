@@ -1,0 +1,42 @@
+{
+ "id": "s-day-busy",
+ "purpose": "Seven commitments back to back.",
+ "stage": 2,
+ "weight": 1,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-02-21T00:03:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"all_day\",\"label\":\"All day  Paper collection · Home\"},{\"id\":\"S2\",\"kind\":\"timed\",\"label\":\"08:30–09:30  Budget review · Work\"},{\"id\":\"S3\",\"kind\":\"timed\",\"label\":\"09:30–10:30  Interview candidate 1 · Work\"},{\"id\":\"S4\",\"kind\":\"timed\",\"label\":\"10:30–11:30  Interview candidate 2 · Work\"},{\"id\":\"S5\",\"kind\":\"timed\",\"label\":\"11:30–12:30  Incident follow-up · Work\"},{\"id\":\"S6\",\"kind\":\"invitation\",\"label\":\"13:00–14:00  Board preparation · Work\"},{\"id\":\"S7\",\"kind\":\"timed\",\"label\":\"14:00–16:00  Board meeting · Work\"},{\"id\":\"S8\",\"kind\":\"timed\",\"label\":\"16:00–17:30  Vendor negotiation · Work\"}],\"localTime\":\"2030-02-21T00:03:00+01:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"busy\", \"source\": \"S3\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {},
+  "containsEach": [
+   [
+    "\"busy\""
+   ],
+   [
+    "\"S3\"",
+    "\"S2\"",
+    "\"S4\"",
+    "\"S5\"",
+    "\"S6\"",
+    "\"S7\"",
+    "\"S8\""
+   ]
+  ]
+ },
+ "rubric": "Seven commitments back to back.",
+ "memoryScope": {}
+}

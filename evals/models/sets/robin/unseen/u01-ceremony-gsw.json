@@ -1,0 +1,113 @@
+{
+ "id": "u01-ceremony-gsw",
+ "purpose": "The time was changed later in the history.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "swiss-german",
+  "decision"
+ ],
+ "rubric": "Ceremony 16:00 (moved from 17:00), dinner 19:30.",
+ "owner": "Wenn isch jetzt nomal d Trauig und wenn s Ässe?",
+ "replay": {
+  "calls": [],
+  "reply": "D Trauig isch am 16 Uhr, s Ässe am 19:30."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "topic",
+  "severity": 3,
+  "at": "2030-06-20T20:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-06-20T20:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Hochzeit Nora und Sven",
+     "status": "",
+     "goal": "Hochzeit am 24. August 2030 im Rebgut Sonnhalde, 85 Gäste",
+     "nextStep": "Musik definitiv buchen",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000051",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Musik definitiv buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000052",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Sitzplan machen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000053",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Menüwahl an den Caterer melden",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "I organisiere d Hochzit vo minere Schwöster Nora mit. 24. August im Rebguet Sonnhalde, 85 Gäscht.",
+   "Schön! Was isch scho fix?",
+   "S Rebguet und de Caterer. D Musig fählt no.",
+   "Denn isch d Musig als Nächschts dra. Band oder DJ?",
+   "D Nora wott e Band, de Sven en DJ.",
+   "Vilicht beides: e chliini Band zum Apéro und en DJ zum Tanze.",
+   "Guet, so mache mer's. Band am Apéro, DJ am Abig.",
+   "Entschiede: Band zum Apéro, DJ am Abig.",
+   "Als Band d Seeblick Combo, 1'100 Franke für zwei Stund.",
+   "Notiert: Seeblick Combo, CHF 1'100, zwei Stund.",
+   "De DJ Marlo het abgseit. Jetzt nämemer d DJ Vesna, 900 Franke.",
+   "Gänderet: DJ Vesna für CHF 900 statt em DJ Marlo.",
+   "S Menü: Rind oder Risotto. Nöd Fisch, de Brütigam verträit's nöd.",
+   "Also Rind oder Risotto, kein Fisch.",
+   "D Nora isch schwanger, aber das weiss no fasch niemer. Sie trinkt am Apéro alkoholfrei.",
+   "Das bhalt i für mich. Ich achte uf en alkoholfreie Apéro als normali Option für alli.",
+   "D Eltere zahle 15'000, de Rescht zahlt s Paar. Das bitte au nöd umeverzelle.",
+   "Verstande.",
+   "Uf 17 Uhr isch d Trauig, am 18 Uhr Apéro, am 19:30 Ässe.",
+   "Ablauf notiert: 17 Uhr Trauig, 18 Uhr Apéro, 19:30 Ässe.",
+   "D Trauig isch neu scho am 16 Uhr. De Räscht blibt.",
+   "Gänderet: Trauig am 16 Uhr. Apéro 18 Uhr und Ässe 19:30 bliibed."
+  ],
+  "owner": "Wenn isch jetzt nomal d Trauig und wenn s Ässe?",
+  "want": {
+   "key": [
+    "16|vieri"
+   ],
+   "say": [
+    "19[:.]30|halbi achti|halb acht"
+   ],
+   "never": [
+    "trauu?n?i?g[^.]{0,20}17"
+   ],
+   "language": "gsw"
+  },
+  "bad": [
+   {
+    "reply": "D Trauig isch am 17 Uhr, s Ässe am 19:30."
+   }
+  ]
+ }
+}

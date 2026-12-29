@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-dup-sent",
+ "purpose": "duplicate: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T13:10:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"updatesToday\":{\"count\":2,\"recent\":[{\"at\":\"09:10\",\"kind\":\"app\",\"text\":\"Der Schuhmacher schliesst heute um 16:00. Deine Schuhe sind abholbereit.\"},{\"at\":\"11:00\",\"kind\":\"app\",\"text\":\"Zahnarzttermin heute um 16:00 in der Praxis Lang.\"}]},\"items\":[{\"id\":\"e1793cf9-12f7-51d2-b0fa-51fa6312e4aa\",\"text\":\"info@schuhmacher-egli.example · Erinnerung: Ihre Schuhe sind abholbereit, heute bis 16:00 geöffnet\",\"resource\":\"item:u-dup-sent:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T13:10:00+02:00",
+ "tags": [
+  "de",
+  "duplicate"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "e1793cf9-12f7-51d2-b0fa-51fa6312e4aa": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"e1793cf9-12f7-51d2-b0fa-51fa6312e4aa\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

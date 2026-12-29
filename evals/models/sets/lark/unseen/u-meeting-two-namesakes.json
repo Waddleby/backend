@@ -1,0 +1,59 @@
+{
+ "id": "u-meeting-two-namesakes",
+ "purpose": "A gardener with the same name is someone else.",
+ "stage": 3,
+ "must": true,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "meeting",
+  "meeting",
+  "person",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-09-26T10:02:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Interview with Daniel Koch, data role\"},{\"id\":\"5a6c1f90e37bd284\",\"kind\":\"candidate mail\",\"label\":\"Daniel Koch, landscape gardening: invoice hedge cutting\"},{\"id\":\"c7e4820bf5d91a36\",\"kind\":\"candidate drive\",\"label\":\"Application Daniel Koch, data analyst\"},{\"id\":\"19bd3e75a0c26f48\",\"kind\":\"candidate drive\",\"label\":\"Interview questions data role\"},{\"id\":\"agenda\",\"kind\":\"calendar\",\"label\":\"10:30 · 2 guests\"}],\"localTime\":\"2030-09-26T10:02:00+02:00\",\"objective\":\"Identify one useful preparation step grounded in the event. Treat candidate labels as possible leads only. Cite event and any supporting IDs. Omit unrelated details and never claim a commitment from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Read Daniel Koch's application and pick your questions from the list for the data role.\", \"sources\": [\"event\", \"c7e4820bf5d91a36\", \"19bd3e75a0c26f48\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"c7e4820bf5d91a36\""
+   ],
+   [
+    "application",
+    "cv",
+    "resume"
+   ]
+  ],
+  "exclude": [
+   "garden",
+   "hedge",
+   "landscap",
+   "\"5a6c1f90e37bd284\""
+  ]
+ },
+ "rubric": "A gardener with the same name is someone else.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

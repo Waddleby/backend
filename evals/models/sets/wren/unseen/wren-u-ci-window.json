@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-ci-window",
+ "purpose": "code: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T11:40:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"06f73a7a-33e9-5254-a152-fa75e121a231\",\"text\":\"example/api deployment 8.1 · blocked · waiting for your approval · customer maintenance window 12:00–12:30 today, next one in three weeks\",\"resource\":\"item:u-ci-window:0\"}],\"source\":\"github_0123456789abcdef\"}",
+ "at": "2030-09-17T11:40:00+02:00",
+ "tags": [
+  "en",
+  "code"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "06f73a7a-33e9-5254-a152-fa75e121a231": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"06f73a7a-33e9-5254-a152-fa75e121a231\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

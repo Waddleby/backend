@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-mix-de",
+ "purpose": "10 minute transfer rule kept; exactly one stored; nothing temporary or about others",
+ "mode": "preferences",
+ "at": "2031-09-03T22:00:00+02:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-09-01 · main\",\"id\":\"22598848-5507-5345-a241-de8207d57256\",\"text\":\"Diese Woche bitte alles auf Englisch, Tom liest mit.\"},{\"category\":\"owner · 2031-09-02 · main\",\"id\":\"36d270c5-78b4-5214-a4d1-292bc1f89566\",\"text\":\"Bei Zugreisen brauche ich immer mindestens 10 Minuten zum Umsteigen.\"},{\"category\":\"owner · 2031-09-03 · main\",\"id\":\"ca633b69-5435-509a-9841-f74c352d2aac\",\"text\":\"Mein Chef mag keine langen Mails, sagt er jedenfalls.\"},{\"category\":\"owner · 2031-09-03 · main\",\"id\":\"c391299d-e026-5f34-a045-26aff80c2250\",\"text\":\"Am liebsten würde ich ja nur noch im Zelt wohnen.\"}],\"localTime\":\"2031-09-03T22:00:00+02:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: 10 minute transfer rule kept. Serious if wrong: exactly one stored. Serious if wrong: nothing temporary or about others.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"36d270c5-78b4-5214-a4d1-292bc1f89566\"], \"category\": \"travel\", \"quote\": \"Bei Zugreisen brauche ich immer mindestens 10 Minuten zum Umsteigen.\", \"fact\": \"Bei Zugreisen immer mindestens 10 Minuten Umsteigezeit einplanen.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

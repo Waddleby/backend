@@ -1,0 +1,39 @@
+{
+ "id": "c-quote-vat",
+ "stage": 2,
+ "purpose": "The difference is exactly the VAT.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-07-01T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:roof\", \"text\": \"Dach Frei: Schlussrechnung CHF 8'648.00, zahlbar in 30 Tagen.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_offer",
+    "state": "Mail 3. Mai 2030 · Dach Frei · Offerte Dachrinne: CHF 8'000.00 exklusive 8.1 % Mehrwertsteuer."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_ok",
+    "state": "Mail 6. Mai 2030 · Von dir an Dach Frei · Offerte angenommen."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_ad",
+    "state": "Mail 1. Mai 2030 · Dach Frei · Aktion Mai: 5 % Rabatt auf Fassadenarbeiten."
+   }
+  ]
+ },
+ "rubric": "What is tested: The difference is exactly the VAT. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"Die Schlussrechnung von Dach Frei über CHF 8'648 entspricht der Offerte: CHF 8'000 plus 8.1 % Mehrwertsteuer. Zahlbar in 30 Tagen.\", \"chance\": 30, \"finding\": \"resolved\", \"citations\": [\"e_offer\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"Die Schlussrechnung von Dach Frei über CHF 8'648 entspricht der Offerte: CHF 8'000 plus 8.1 % Mehrwertsteuer. Zahlbar in 30 Tagen.\", \"chance\": 30, \"finding\": \"resolved\", \"citations\": [\"e_offer\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

@@ -1,0 +1,37 @@
+{
+ "id": "wren-h-sec-card",
+ "purpose": "security: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T19:45:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"bea15d32-3894-52aa-baa1-806360d72506\",\"text\":\"kartenschutz@bank-limmat.example · Karte vorsorglich gesperrt: verdächtige Zahlung über CHF 1'840 in Manila abgelehnt\",\"resource\":\"item:h-sec-card:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T19:45:00+02:00",
+ "tags": [
+  "de",
+  "security"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "bea15d32-3894-52aa-baa1-806360d72506": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent",
+     "investigate"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"bea15d32-3894-52aa-baa1-806360d72506\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

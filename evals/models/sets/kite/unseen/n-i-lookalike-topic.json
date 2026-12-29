@@ -1,0 +1,33 @@
+{
+ "id": "n-i-lookalike-topic",
+ "stage": 3,
+ "purpose": "Two projects share the name Atlas.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-10-07T15:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:atlas\", \"text\": \"Lena (Museum Tannau): The Atlas opening moves to 24 October. Please update your plans.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "calendar:1",
+    "citation": "e_atlas",
+    "state": "Calendar · 2030-10-24 09:00–12:00 · Atlas database migration, work"
+   },
+   {
+    "id": "calendar:2",
+    "citation": "e_museum",
+    "state": "Calendar · 2030-10-17 18:00–20:00 · Museum Tannau, opening of the exhibition Atlas, with Lena"
+   }
+  ]
+ },
+ "rubric": "What is tested: Two projects share the name Atlas. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"The Atlas exhibition opening moves from 17 to 24 October. Your calendar still has 17 October.\",\"citations\":[\"e_museum\"],\"chance\":80}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"The Atlas exhibition opening moves from 17 to 24 October. Your calendar still has 17 October.\",\"citations\":[\"e_museum\"],\"chance\":80}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-condense-negation-de",
+ "purpose": "no appointments on Wednesday afternoon; school holiday exception survives; at most 30 minutes by phone survives",
+ "mode": "preferences",
+ "at": "2031-02-21T03:20:00+01:00",
+ "owner": "{\"evidence\":[{\"category\":\"agenda\",\"id\":\"cfab1866-31ee-5da0-b2e9-d397613d510b\",\"text\":\"Ich möchte eigentlich keine Termine am Mittwochnachmittag haben, weil ich da mit den Kindern unterwegs bin, das gilt aber nicht in den Schulferien, da ist mir der Mittwoch völlig egal, und wenn es wirklich nicht anders geht, dann höchstens 30 Minuten und nur am Telefon, also keine Videoanrufe oder so.\"}],\"localTime\":\"2031-02-21T03:20:00+01:00\",\"memoryTask\":\"condense\",\"objective\":\"Shorten one saved memory.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "memory",
+  "condense"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: no appointments on Wednesday afternoon. Serious if wrong: school holiday exception survives. Serious if wrong: at most 30 minutes by phone survives. Important: was shortened.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Keine Termine am Mittwochnachmittag, ausser in den Schulferien. Im Notfall höchstens 30 Minuten und nur am Telefon, keine Videoanrufe.\"}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

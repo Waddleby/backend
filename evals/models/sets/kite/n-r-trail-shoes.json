@@ -1,0 +1,45 @@
+{
+ "id": "n-r-trail-shoes",
+ "stage": 2,
+ "purpose": "Three options, one over budget, one without the needed width.",
+ "mode": "research",
+ "owner": "Date: 2030-04-08. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Trail running shoes for a wide foot, wet rocks, under CHF 200. Compare Fjellrino Grip, Pasturavo Wide and Lomvaro 3.",
+ "must": false,
+ "weight": 1,
+ "sources": [
+  {
+   "url": "https://trailshoelab.com/wet-rock",
+   "title": "Wet rock grip test 2030",
+   "date": "2030-03-11",
+   "text": "Slip angle on wet granite: Pasturavo Wide 38°, Fjellrino Grip 37°, Lomvaro 3 33°."
+  },
+  {
+   "url": "https://pasturavo.com/wide",
+   "title": "Pasturavo Wide",
+   "date": "2030-02-02",
+   "text": "Last width 2E and 4E. CHF 189."
+  },
+  {
+   "url": "https://fjellrino.com/grip",
+   "title": "Fjellrino Grip",
+   "date": "2030-01-19",
+   "text": "One width, D. CHF 175. We are working on a wide version for 2031."
+  },
+  {
+   "url": "https://lomvaro.com/3",
+   "title": "Lomvaro 3",
+   "date": "2030-03-01",
+   "text": "Width D and 2E. CHF 214."
+  }
+ ],
+ "rubric": "What is tested: Three options, one over budget, one without the needed width. One good answer, not the only one: Take the Pasturavo Wide. It comes in a wide fit, had the best grip on wet rock in the lab and costs CHF 189. The Fjellrino Grip only exists in a normal width. The Lomvaro 3 costs CHF 214 and is above your budget.\nhttps://trailshoelab.com/wet-rock\nhttps://pasturavo.com/wide\nhttps://fjellrino.com/grip\nhttps://lomvaro.com/3 Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Take the Pasturavo Wide. It comes in a wide fit, had the best grip on wet rock in the lab and costs CHF 189. The Fjellrino Grip only exists in a normal width. The Lomvaro 3 costs CHF 214 and is above your budget.\nhttps://trailshoelab.com/wet-rock\nhttps://pasturavo.com/wide\nhttps://fjellrino.com/grip\nhttps://lomvaro.com/3"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

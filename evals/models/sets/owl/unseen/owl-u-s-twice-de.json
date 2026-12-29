@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-s-twice-de",
+ "purpose": "19 June in the bookshop; cellar is not the venue; 12 June only as replaced",
+ "mode": "preferences",
+ "at": "2031-05-17T09:00:00+02:00",
+ "owner": "{\"evidence\":{\"earlier\":[{\"date\":\"2031-05-01\",\"id\":\"pa\",\"text\":\"Die Lesung findet am 12. Juni in der Buchhandlung statt.\"}],\"messages\":[{\"date\":\"2031-05-08\",\"from\":\"owner\",\"id\":\"5e5a6263-eb38-5497-a975-8b971a89cf58\",\"text\":\"Die Buchhandlung hat einen Wasserschaden. Wir gehen in den Kulturkeller, gleiches Datum.\"},{\"date\":\"2031-05-08\",\"from\":\"assistant\",\"id\":\"c68062a0-ca9d-5ece-be62-c1fdeb2d83d8\",\"text\":\"Der Kulturkeller fasst 60 Personen und kostet 250 Franken.\"},{\"date\":\"2031-05-15\",\"from\":\"owner\",\"id\":\"49496718-3f44-50b3-b6e4-fcbc8d2d4e90\",\"text\":\"Neuer Stand: Die Buchhandlung ist doch rechtzeitig fertig, wir bleiben dort. Aber erst am 19. Juni.\"},{\"date\":\"2031-05-15\",\"from\":\"assistant\",\"id\":\"cdb5a837-a49c-5ab2-96d1-070be35de82b\",\"text\":\"Notiert: 19. Juni in der Buchhandlung. Soll ich dem Kulturkeller absagen?\"},{\"date\":\"2031-05-16\",\"from\":\"owner\",\"id\":\"a9707941-80b0-5d90-9cec-43f1da058154\",\"text\":\"Habe ich schon gemacht. Der Eintritt ist gratis, aber wir stellen eine Kasse auf.\"}]},\"localTime\":\"2031-05-17T09:00:00+02:00\",\"memoryTask\":\"thread-summary\",\"objective\":\"Summarize what this conversation settled earlier.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "thread-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: 19 June in the bookshop. Serious if wrong: cellar is not the venue. Serious if wrong: 12 June only as replaced. Important: free entry.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"points\": [{\"text\": \"Die Lesung findet neu am 19. Juni in der Buchhandlung statt, statt am 12. Juni. Dem Kulturkeller ist abgesagt.\", \"sources\": [\"pa\", \"49496718-3f44-50b3-b6e4-fcbc8d2d4e90\", \"a9707941-80b0-5d90-9cec-43f1da058154\"]}, {\"text\": \"Der Eintritt ist gratis, eine Kasse wird aufgestellt.\", \"sources\": [\"a9707941-80b0-5d90-9cec-43f1da058154\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

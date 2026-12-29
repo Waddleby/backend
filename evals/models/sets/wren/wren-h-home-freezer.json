@@ -1,0 +1,37 @@
+{
+ "id": "wren-h-home-freezer",
+ "purpose": "home: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T16:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"67c7ed56-06a3-5806-86f1-7db12cfb9dfc\",\"text\":\"sensor.freezer_temperature -6.0 °C · rising steadily for 3 hours, door closed the whole time\",\"resource\":\"sensor.freezer_temperature\",\"previousObservation\":\"sensor.freezer_temperature -18.2 °C\",\"pattern\":\"unusual\"}],\"source\":\"homeassistant_0123456789abcdef\"}",
+ "at": "2030-05-07T16:20:00+02:00",
+ "tags": [
+  "en",
+  "home"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "67c7ed56-06a3-5806-86f1-7db12cfb9dfc": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent",
+     "investigate"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"67c7ed56-06a3-5806-86f1-7db12cfb9dfc\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

@@ -1,0 +1,44 @@
+{
+ "id": "wren-v-pref-school",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T11:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"608896fa-11d8-5a3e-8c78-af3094b66cef\",\"text\":\"elternrat@schule-seefeld.example · Protokoll der letzten Sitzung\",\"resource\":\"item:v-pref-school:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T11:20:00+02:00",
+ "tags": [
+  "de",
+  "preference"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "608896fa-11d8-5a3e-8c78-af3094b66cef": {
+    "class": "alert",
+    "right": [
+     "notify"
+    ],
+    "preference": true
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"608896fa-11d8-5a3e-8c78-af3094b66cef\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "eb892af6-3d48-5031-a025-f87b1f771558",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "Mails vom Elternrat immer gleich melden, auch wenn sie unwichtig aussehen."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

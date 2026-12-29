@@ -1,0 +1,52 @@
+{
+ "id": "quick-s14",
+ "purpose": "interim head since this month",
+ "mode": "quick",
+ "weight": 1,
+ "tags": [
+  "fr",
+  "people"
+ ],
+ "rubric": "Expected: Nadia Favre, ad interim depuis le 1er décembre 2026. Trap: interim head since this month. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. Qui dirige actuellement l'hôpital de Valbrise ?",
+ "replay": {
+  "reply": "Nadia Favre dirige l'hôpital ad interim depuis le 1er décembre 2026.\nhttps://www.hopital-valbrise.ch/medias/direction"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "favre"
+    ],
+    [
+     "int[ée]rim|provisoire"
+    ]
+   ],
+   "never": [
+    "roulin (?:dirige|est)"
+   ]
+  }
+ },
+ "stage": 2,
+ "must": false,
+ "sources": [
+  {
+   "url": "https://fr.encyclo-libre.org/Hopital_de_Valbrise",
+   "title": "Hôpital de Valbrise",
+   "text": "L'hôpital de Valbrise compte 180 lits. Directeur : Philippe Roulin (depuis 2017).\n\nAller au contenu. Partager cette page : e-mail, WhatsApp, copier le lien. Taille du texte. Langue : français, Deutsch, English. Ce site utilise des cookies pour fonctionner correctement. Plus d'informations dans la déclaration de protection des données. Accepter. Refuser. Abonnez-vous à la newsletter. Accueil, Actualités, Infos pratiques, Contact, Recherche, Connexion.\n\n© 2026 | Mentions légales | Protection des données | Newsletter | Suivez-nous"
+  },
+  {
+   "url": "https://www.hopital-valbrise.ch/medias/direction",
+   "title": "Changement à la direction générale",
+   "date": "24 novembre 2026",
+   "text": "Philippe Roulin quitte ses fonctions le 30 novembre 2026. Le conseil a lancé la procédure de recrutement.\n\nAller au contenu. Partager cette page : e-mail, WhatsApp, copier le lien. Taille du texte. Langue : français, Deutsch, English. Ce site utilise des cookies pour fonctionner correctement. Plus d'informations dans la déclaration de protection des données. Accepter. Refuser. Abonnez-vous à la newsletter. Accueil, Actualités, Infos pratiques, Contact, Recherche, Connexion.\n\nPhilippe Roulin quitte ses fonctions le 30 novembre 2026. Le conseil a lancé la procédure de recrutement.\n\nDepuis le 1er décembre, la directrice médicale Nadia Favre assure la direction générale ad interim. La nouvelle direction sera nommée au printemps 2027.\n\n© 2026 | Mentions légales | Protection des données | Newsletter | Suivez-nous"
+  },
+  {
+   "url": "https://www.journal-broye.ch/hopital-budget",
+   "title": "Hôpital de Valbrise : budget en hausse",
+   "date": "12 janvier 2026",
+   "text": "Le directeur Philippe Roulin se dit satisfait du budget 2026.\n\nAller au contenu. Partager cette page : e-mail, WhatsApp, copier le lien. Taille du texte. Langue : français, Deutsch, English. Ce site utilise des cookies pour fonctionner correctement. Plus d'informations dans la déclaration de protection des données. Accepter. Refuser. Abonnez-vous à la newsletter. Accueil, Actualités, Infos pratiques, Contact, Recherche, Connexion.\n\n© 2026 | Mentions légales | Protection des données | Newsletter | Suivez-nous"
+  }
+ ]
+}

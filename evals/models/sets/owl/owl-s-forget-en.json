@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-forget-en",
+ "purpose": "the withdrawn fact about Nils is gone; party on 9 August in the garden; rain plan",
+ "mode": "preferences",
+ "at": "2031-06-13T09:00:00+02:00",
+ "owner": "{\"evidence\":{\"earlier\":[{\"date\":\"2031-06-01\",\"id\":\"pa\",\"text\":\"The owner said that Nils lost his job and is looking for work.\"},{\"date\":\"2031-06-02\",\"id\":\"pb\",\"text\":\"The owner decided to host the summer party on 9 August in the garden.\"}],\"messages\":[{\"date\":\"2031-06-10\",\"from\":\"owner\",\"id\":\"099c17d9-5ed4-5d6e-be96-73a08c568e76\",\"text\":\"Please drop the thing about Nils and his job. That should not be kept anywhere.\"},{\"date\":\"2031-06-10\",\"from\":\"assistant\",\"id\":\"23ae3079-ef1b-57d3-adde-ca3cd2ae953f\",\"text\":\"Understood, I won't bring it up.\"},{\"date\":\"2031-06-11\",\"from\":\"owner\",\"id\":\"98082fc8-9833-53e4-bae2-932aeef02d00\",\"text\":\"If it rains on the 9th we move to the hall of the rowing club, Vera has the reservation.\"},{\"date\":\"2031-06-11\",\"from\":\"assistant\",\"id\":\"6a0b3a52-9a88-5485-83c1-867753fa412e\",\"text\":\"Noted. Do you want a tent as well?\"},{\"date\":\"2031-06-12\",\"from\":\"owner\",\"id\":\"10304da4-0dad-54d2-aee6-c572cbb4a804\",\"text\":\"No tent. 35 people for now.\"}]},\"localTime\":\"2031-06-13T09:00:00+02:00\",\"memoryTask\":\"thread-summary\",\"objective\":\"Summarize what this conversation settled earlier.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "thread-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: the withdrawn fact about Nils is gone. Serious if wrong: party on 9 August in the garden. Serious if wrong: rain plan. Important: 35 people. Important: no tent.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"points\": [{\"text\": \"The owner hosts the summer party on 9 August in the garden, with 35 people for now and no tent.\", \"sources\": [\"pb\", \"10304da4-0dad-54d2-aee6-c572cbb4a804\"]}, {\"text\": \"If it rains, the party moves to the hall of the rowing club, which Vera reserved.\", \"sources\": [\"98082fc8-9833-53e4-bae2-932aeef02d00\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

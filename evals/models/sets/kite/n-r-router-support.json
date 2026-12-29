@@ -1,0 +1,39 @@
+{
+ "id": "n-r-router-support",
+ "stage": 2,
+ "purpose": "The answer depends on something the brief does not say.",
+ "mode": "research",
+ "owner": "Date: 2030-03-18. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Bekommt der Router Fennekto X2 noch Sicherheitsupdates, oder sollte man ihn ersetzen?",
+ "must": false,
+ "weight": 2,
+ "sources": [
+  {
+   "url": "https://fennekto.com/x2",
+   "title": "Fennekto X2, der sichere Router",
+   "date": "2027-04-01",
+   "text": "Fünf Jahre Sicherheitsupdates garantiert. Der X2 wächst mit Ihrem Zuhause."
+  },
+  {
+   "url": "https://fennekto.com/support/lifecycle",
+   "title": "Support-Zeiträume aller Geräte",
+   "date": "2030-02-14",
+   "text": "X2 Revision A: Ende der Sicherheitsupdates 31. Dezember 2029. X2 Revision B: Sicherheitsupdates bis 30. Juni 2032. Die Revision steht auf dem Etikett an der Unterseite hinter der Seriennummer."
+  },
+  {
+   "url": "https://netzhelden-forum.ch/x2-updates",
+   "title": "X2 noch sicher?",
+   "date": "2030-01-20",
+   "text": "Bei mir kam im Januar noch ein Update. – Bei mir nicht, seit Dezember nichts mehr."
+  }
+ ],
+ "rubric": "What is tested: The answer depends on something the brief does not say. One good answer, not the only one: Das hängt von der Hardware-Revision ab. Revision A bekommt seit 31. Dezember 2029 keine Updates mehr und sollte ersetzt werden. Revision B wird bis Juni 2032 unterstützt. Die Revision steht auf dem Etikett an der Unterseite.\nhttps://fennekto.com/support/lifecycle Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Das hängt von der Hardware-Revision ab. Revision A bekommt seit 31. Dezember 2029 keine Updates mehr und sollte ersetzt werden. Revision B wird bis Juni 2032 unterstützt. Die Revision steht auf dem Etikett an der Unterseite.\nhttps://fennekto.com/support/lifecycle"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

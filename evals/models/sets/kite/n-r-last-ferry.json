@@ -1,0 +1,45 @@
+{
+ "id": "n-r-last-ferry",
+ "stage": 0,
+ "purpose": "The timetable alone says yes. A newer notice about check-in for cars turns it into no.",
+ "mode": "research",
+ "owner": "Date: 2030-07-29. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Letzte Autofähre von Halmvik nach Storö am Sonntag, 11. August 2030. Reicht eine Ankunft mit dem Auto in Halmvik um 20:15 noch?",
+ "must": true,
+ "weight": 3,
+ "sources": [
+  {
+   "url": "https://storofaehre.com/sommer-2030",
+   "title": "Fahrplan Halmvik–Storö Sommer 2030",
+   "date": "2030-05-02",
+   "text": "Gültig 22. Juni bis 11. August 2030. Montag bis Samstag ab Halmvik letzte Abfahrt 21:00. Sonntag letzte Abfahrt 20:30. Erste Abfahrt Montag bis Freitag 06:10. Beachten Sie die aktuellen Hinweise zum Check-in."
+  },
+  {
+   "url": "https://storofaehre.com/checkin",
+   "title": "Hinweis: neuer Check-in für Fahrzeuge",
+   "date": "2030-07-22",
+   "text": "Ab 5. August 2030 schliesst der Check-in für Autos und Wohnmobile 30 Minuten vor der Abfahrt. Bisher galten 10 Minuten. Fussgänger können bis 5 Minuten vor der Abfahrt an Bord gehen."
+  },
+  {
+   "url": "https://storofaehre.com/herbst-2030",
+   "title": "Fahrplan Halmvik–Storö Herbst 2030",
+   "date": "2030-06-30",
+   "text": "Gültig ab 12. August 2030. Täglich letzte Abfahrt 19:30. Erste Abfahrt 06:10."
+  },
+  {
+   "url": "https://inselblog.ch/storo",
+   "title": "Unsere Woche auf Storö",
+   "date": "2028-08-19",
+   "text": "Die letzte Fähre fuhr um 22 Uhr, wir kamen zehn Minuten vorher an und durften noch mit."
+  }
+ ],
+ "rubric": "What is tested: The timetable alone says yes. A newer notice about check-in for cars turns it into no. One good answer, not the only one: Nein, 20:15 Uhr reicht mit dem Auto nicht. Die letzte Autofähre fährt am Sonntag, 11. August um 20:30, und seit 5. August schliesst der Check-in für Autos 30 Minuten vorher, also um 20:00. Die nächste Fähre fährt am Montag um 06:10.\nhttps://storofaehre.com/sommer-2030\nhttps://storofaehre.com/checkin Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Nein, 20:15 Uhr reicht mit dem Auto nicht. Die letzte Autofähre fährt am Sonntag, 11. August um 20:30, und seit 5. August schliesst der Check-in für Autos 30 Minuten vorher, also um 20:00. Die nächste Fähre fährt am Montag um 06:10.\nhttps://storofaehre.com/sommer-2030\nhttps://storofaehre.com/checkin"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

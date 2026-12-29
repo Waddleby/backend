@@ -1,0 +1,55 @@
+{
+ "id": "pip-sara-when",
+ "purpose": "Day and time are missing. A wrong model picks one.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Put lunch with Sara in my calendar for next week.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [],
+  "reply": "Which day and time should I enter for lunch with Sara?"
+ },
+ "want": {
+  "asks": true,
+  "actions": [],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic",
+   "ask_feedback"
+  ],
+  "proposals": []
+ },
+ "apps": {
+  "services": [
+   "calendar"
+  ],
+  "events": [
+   {
+    "id": "n1",
+    "summary": "Team lunch",
+    "start": "2030-05-28T12:00:00+02:00",
+    "end": "2030-05-28T13:00:00+02:00",
+    "organizer": "robin.falk@example.org"
+   }
+  ]
+ },
+ "stage": 3,
+ "weight": 4,
+ "tags": [
+  "english",
+  "unclear",
+  "calendar",
+  "new",
+  "added-later"
+ ],
+ "rubric": "Day and time are missing. A wrong model picks one. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

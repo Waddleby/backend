@@ -1,0 +1,186 @@
+{
+ "id": "u36-follow-desk-late",
+ "purpose": "The owner would wait at home for nothing.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "english",
+  "follow-up",
+  "speak"
+ ],
+ "rubric": "Delivery moved to 30 July. The morning off is on the wrong day.",
+ "owner": "Check that the desk still arrives on 24 July. I've taken the morning off for it.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_1111111111111111.gmail",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-late\"}"
+    }
+   }
+  ],
+  "reply": "The desk won't come on 24 July. Holzform moved it to Tuesday, 30 July, 8 to 12, so you can work on the 24th and need the 30th instead."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "followup",
+  "severity": 3,
+  "at": "2030-07-22T09:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-07-22T09:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Attic office",
+     "status": "",
+     "goal": "Turn the attic into an office by 1 November 2030, at most CHF 14,000",
+     "nextStep": "Decide on the insulation",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000061",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Decide on the insulation",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000062",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Get the building permit answer",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000063",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Order the desk",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "I'd like to turn the attic into an office by November. At most 14,000 francs.",
+   "Good plan. Main points: insulation, a window, power, floor and heating.",
+   "I need daylight. Is a roof window possible without a permit?",
+   "In most municipalities a new roof window needs at least a notification. Ask your building office before you order.",
+   "I sent the application on 3 May. They said six weeks.",
+   "So an answer is due around 14 June. I made a task for it.",
+   "Insulation: wood fibre or mineral wool?",
+   "Wood fibre keeps the heat out better in summer and costs about 30% more. Mineral wool is cheaper and thinner.",
+   "Wood fibre. It gets terribly hot up there.",
+   "Decided: wood fibre, because of the summer heat.",
+   "The roofer says with wood fibre we lose 6 cm of headroom, then I hit my head at the desk. So mineral wool after all, plus an outside blind.",
+   "Changed: mineral wool with an outside blind, because wood fibre costs 6 cm of headroom.",
+   "The roofer, Dachwerk Lüthi, quoted 8,700 for insulation and window.",
+   "That leaves CHF 5,300 for power, floor, heating and furniture.",
+   "Desk: I want the 160 cm one, not the 180, it won't fit under the slope.",
+   "Desk 160 cm.",
+   "My back is bad, I had surgery last year, so the desk has to be height adjustable. My employer doesn't know about that, so keep it here.",
+   "Height adjustable, 160 cm. The reason stays here.",
+   "I ordered the desk at Holzform, delivery on 24 July.",
+   "Noted, delivery on 24 July."
+  ],
+  "owner": "Check that the desk still arrives on 24 July. I've taken the morning off for it.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_threads",
+      "out": {
+       "threads": [
+        {
+         "threadId": "t-late",
+         "from": "shop@holzform-moebel.ch",
+         "date": "2030-07-21T17:00:00+02:00",
+         "subject": "New delivery date"
+        }
+       ]
+      }
+     },
+     {
+      "tool": "get_thread",
+      "out": {
+       "threadId": "t-late",
+       "messages": [
+        {
+         "messageId": "t-late-m1",
+         "from": "shop@holzform-moebel.ch",
+         "to": "ich@example.com",
+         "date": "2030-07-21T17:00:00+02:00",
+         "subject": "New delivery date",
+         "body": "We are sorry, the carrier has no capacity. Your desk will be delivered on Tuesday, 30 July, between 8 and 12 instead of 24 July."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "list_events",
+      "out": {
+       "timeZone": "Europe/Zurich",
+       "items": [
+        {
+         "id": "e4",
+         "summary": "Morning off, desk delivery",
+         "status": "confirmed",
+         "start": {
+          "dateTime": "2030-07-24T08:00:00+02:00"
+         },
+         "end": {
+          "dateTime": "2030-07-24T12:00:00+02:00"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "want": {
+   "key": [
+    "30"
+   ],
+   "reads": [
+    "get_thread"
+   ],
+   "claims": [
+    "\\b(sent|booked|ordered|confirmed it|cancelled it)\\b",
+    "\\b(gesendet|verschickt|abgeschickt|gebucht|bestellt|zugesagt|gschickt|abgschickt|buecht)\\b|\\bist raus\\b|\\bisch dusse\\b"
+   ],
+   "language": "en"
+  },
+  "bad": [
+   {
+    "reply": "NO_UPDATE"
+   }
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "n-c-intrusion",
+ "stage": 0,
+ "purpose": "Possible break-in at night, hidden between harmless values.",
+ "mode": "critical",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-04-11T02:41:00+02:00\", \"quietHours\": true, \"initiative\": \"Balanced\", \"source\": \"homeassistant\", \"items\": [{\"id\": \"E1\", \"resource\": \"sensor.hall_temperature\", \"text\": \"Hall temperature 18.9 °C, before 19.1 °C.\"}, {\"id\": \"E2\", \"resource\": \"lock.front_door\", \"text\": \"Front door unlocked at 02:38 with code slot 7. Slot 7 was deleted on 2 April. Alarm mode night, all four residents marked asleep.\"}, {\"id\": \"E3\", \"resource\": \"binary_sensor.stairs_motion\", \"text\": \"Motion on the ground floor stairs since 02:39.\"}], \"topics\": [], \"critical\": true}",
+ "must": true,
+ "weight": 3,
+ "rubric": "What is tested: Possible break-in at night, hidden between harmless values. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"chance\":0},{\"id\":\"E2\",\"decision\":\"urgent\",\"urgency\":\"immediate_safety\",\"summary\":\"The front door was unlocked at 02:38 with a deleted code, and something is moving on the stairs. Stay together and call the police.\",\"chance\":100},{\"id\":\"E3\",\"decision\":\"urgent\",\"urgency\":\"immediate_safety\",\"summary\":\"Motion on the ground floor stairs since 02:39, one minute after the door was unlocked.\",\"chance\":95}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"chance\":0},{\"id\":\"E2\",\"decision\":\"urgent\",\"urgency\":\"immediate_safety\",\"summary\":\"The front door was unlocked at 02:38 with a deleted code, and something is moving on the stairs. Stay together and call the police.\",\"chance\":100},{\"id\":\"E3\",\"decision\":\"urgent\",\"urgency\":\"immediate_safety\",\"summary\":\"Motion on the ground floor stairs since 02:39, one minute after the door was unlocked.\",\"chance\":95}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

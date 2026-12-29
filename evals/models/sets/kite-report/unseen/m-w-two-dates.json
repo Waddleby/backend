@@ -1,0 +1,19 @@
+{
+ "id": "m-w-two-dates",
+ "stage": 3,
+ "purpose": "An old price must not become the new one.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-10-21. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: When do ticket sales for the Lakeside Festival 2031 start, and what does a weekend ticket cost?\", \"findings\": [{\"question\": \"When do ticket sales for the Lakeside Festival 2031 start?\", \"report\": \"The festival page says: early sale for newsletter readers on 12 November 2030 at 10:00, general sale on 19 November 2030 at 10:00.\\nhttps://lakeside-festival-tannau.com/tickets\"}, {\"question\": \"What does a weekend ticket for the Lakeside Festival 2031 cost?\", \"report\": \"The 2031 price is not published. In 2030 it was CHF 189.\\nhttps://lakeside-festival-tannau.com/2030\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: An old price must not become the new one. One good answer, not the only one: General sale starts on 19 November 2030 at 10:00. Newsletter readers can buy from 12 November at 10:00. The 2031 price is not published yet. In 2030 a weekend ticket cost CHF 189.\n\nhttps://lakeside-festival-tannau.com/tickets\nhttps://lakeside-festival-tannau.com/2030 Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "General sale starts on 19 November 2030 at 10:00. Newsletter readers can buy from 12 November at 10:00. The 2031 price is not published yet. In 2030 a weekend ticket cost CHF 189.\n\nhttps://lakeside-festival-tannau.com/tickets\nhttps://lakeside-festival-tannau.com/2030"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}
