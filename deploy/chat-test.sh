@@ -145,8 +145,8 @@ SQL
     fill(){ compose run --rm --no-deps -T -v "${project}_content:/var/lib/waddleby/content" -e WADDLEBY_TEST_TEMPLATE= check -test.v -test.run "^$1\$"; }
     native
     echo "UPDATE assistant.chat_entries SET state='failed' WHERE state='queued'" | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d assistant
+    # The memory mode expects the single note that this one leaves.
     fill TestDatabase
-    fill TestRolesDatabase
     native memory
     fill TestAppleRecordsDatabase
     native records
