@@ -48,6 +48,8 @@ type sighting struct {
 	head  string
 	event eventContext
 	file  string
+	// Who already takes part, for the warnings.
+	people []string
 	// read means that the gateway saw what the request is about, not only the
 	// account it uses. Without that nobody would notice a change.
 	read bool
@@ -201,11 +203,12 @@ func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string,
 				At string `json:"internalDate"`
 			} `json:"messages"`
 		}
-		err = g.get(ctx, "threads/"+a.str("threadId"), url.Values{"format": {"metadata"}, "metadataHeaders": {"From"}, "fields": {"messages(id,labelIds,internalDate,payload(headers))"}}, &thread)
+		err = g.get(ctx, "threads/"+a.str("threadId"), url.Values{"format": {"metadata"}, "metadataHeaders": {"From", "To", "Cc", "Reply-To"}, "fields": {"messages(id,labelIds,internalDate,payload(headers))"}}, &thread)
 		for _, m := range thread.Messages {
 			if slices.Contains(m.Labels, "DRAFT") || slices.Contains(own, m.ID) {
 				continue
 			}
+			s.people = append(s.people, m.people()...)
 			who := "Someone"
 			if from, e := mail.ParseAddress(m.envelope(false)["from"]); e == nil {
 				who = cmp.Or(from.Name, from.Address)

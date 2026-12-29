@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -38,8 +39,10 @@ type fakeGoogle struct {
 	sent       []string
 	answered   int
 	// hook runs before each answer and can take the provider down.
-	hook  func(path string) bool
-	scope turn.Scope
+	hook func(path string) bool
+	// search answers a search in the mailbox. Without it everyone is known.
+	search func(url.Values) string
+	scope  turn.Scope
 }
 
 func proposals(t *testing.T) *fakeGoogle {
@@ -70,6 +73,18 @@ func proposals(t *testing.T) *fakeGoogle {
 		switch {
 		case account == "gmail" && path == "GET /gmail/v1/users/me/threads/t1":
 			return gmailResponse(200, f.thread), nil
+		case account == "gmail" && path == "GET /gmail/v1/users/me/messages":
+			if f.search == nil {
+				return gmailResponse(200, `{"messages":[{"id":"s1"}]}`), nil
+			}
+			return gmailResponse(200, f.search(r.URL.Query())), nil
+		case account == "gmail" && path == "GET /gmail/v1/users/me/messages/s1":
+			return gmailResponse(200, `{"payload":{"headers":[{"name":"To","value":"Ada Bell <ada@example.org>"}]}}`), nil
+		case account == "calendar" && strings.HasPrefix(path, "POST "):
+			f.answered++
+			return gmailResponse(200, `{"id":"x"}`), nil
+		case account == "calendar" && path == "GET /calendar/v3/users/me/calendarList/primary":
+			return gmailResponse(200, `{"id":"lea@studio.example"}`), nil
 		case account == "gmail" && path == "GET /gmail/v1/users/me/messages/a1":
 			return gmailResponse(200, `{"id":"a1","threadId":"t1","payload":{"headers":[{"name":"Message-ID","value":"<a1@example.org>"}]}}`), nil
 		case account == "calendar" && strings.HasPrefix(path, "PATCH "):

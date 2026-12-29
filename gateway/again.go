@@ -166,6 +166,8 @@ func (c *Service) askAgain(ctx context.Context, id string) (integration.PromptOu
 	}
 	old.reserving = true
 	scope, q, state := turn.Scope{Topic: old.topic, Origin: old.origin}, old.Query, promptStates[old.State]
+	// Only the turn that wrote the text could find this one.
+	q.Elsewhere = slices.ContainsFunc(old.Warnings, func(w integration.PromptWarning) bool { return w.Code == warnElsewhere })
 	c.mu.Unlock()
 	text, err := c.invoke(ctx, scope, q, id)
 	var made struct {

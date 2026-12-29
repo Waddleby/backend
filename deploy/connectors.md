@@ -186,6 +186,21 @@ An expired card says that nothing was done and offers **Ask again** for another 
 
 At most 12 requests of one message, with everything that follows from it, and 30 in total can wait at the same time. Pip is told to stop there and to say which ones are missing.
 
+### Warnings on a card
+
+A card can start with **Check first**. Fixed rules in the gateway and the agent process find what is unusual. No model is involved. A warning blocks nothing, and at most three are shown. They cover what other people get: mail, chat messages, comments, invitations and shared files. A draft has none.
+
+| Warning | When | Expected false alarms |
+| --- | --- | --- |
+| Never written to | Gmail has no sent mail to the address, and it does not take part in the conversation. The card adds if nobody at that domain got mail from you either | Every honest first contact. It states a fact, so it is only as rare as new people are |
+| Almost the same as | You never wrote to the address, and it differs from a known one by one letter, by a letter that looks the same, or by the ending of the domain. This also covers people who wrote in the conversation or are in Cc | Two people with nearly the same name at one company, or a company with both `.ch` and `.com`. Well under one in a hundred cards |
+| Looks like a password, key, code, bank, card or identity number | A word such as “password” right before a value with a digit, a known key format, or a number with a valid checksum | Your own bank number on an invoice, a door PIN for a guest. Passwords without a digit are missed, and so are bank numbers of countries the list does not have |
+| Repeats a number or address from somewhere else | An email address, a street with its number, or a number of eight digits or more that Pip read in this turn, but not in the conversation it answers and not in your words | Passing on a phone number, a meeting ID or an order number on purpose. It sees neither other wording nor earlier turns |
+| Many people | More than ten guests hear about it | Large regular meetings |
+| Pip asked for something before this, and it was not done or could not be confirmed | An earlier request of the same message expired, changed, was declined or has an unknown outcome, and this one sends something. The gateway knows the order, not whether one depends on the other | Two requests that have nothing to do with each other |
+
+These rates are estimates. Compare them with your own cards for a few weeks. If more than one card in ten has a warning, a rule is too eager. The first two need permission to search the mailbox without reading it. For invitations and shared files the mailbox of the same Google account is used. If a lookup fails, the card says nothing about it.
+
 ### The check before it runs
 
 Before an approved change runs, the gateway reads its subject again and compares it with what it read when Pip asked. If something differs, nothing runs and the card says what changed. If the gateway cannot look, nothing runs either. The account, its permission and the tool must still be the ones of the request.

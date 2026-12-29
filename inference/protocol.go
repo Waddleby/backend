@@ -39,6 +39,7 @@ type session struct {
 	toolFailed                      bool
 	problem                         string
 	exposed, stated, projects       string
+	sources                         []source
 	workspace                       string
 	lookUp                          func(string) (turn.Answer, error)
 	lookUps                         int
