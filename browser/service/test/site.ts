@@ -32,6 +32,8 @@ const pages: Record<string, string> = {
     <button aria-expanded=false onclick="f.submit()">Post</button><form id=f method=post action="http://other.test/menu?post=4711"><button>Pay elsewhere</button></form>
     <iframe title="Frame" src="http://other.test/frame"></iframe>`),
   '/frame': html('Frame', `<button aria-expanded=false>Inside</button>`),
+  // Goes on by itself after the last digit, before anyone presses the button.
+  '/self': html('Self', `<h1>Code</h1><input aria-label="Sign-in code" name=otp autocomplete=one-time-code oninput="if(value.length>3)location='/member'"><button onclick="location='/member'">Continue</button>`),
   '/files': html('Files', `<h1>Files</h1><a href="/data.bin">Statement</a> <a href="/data.bin" target=_blank>Statement in a tab</a>`),
   '/loose': html('Loose', `<h1>Loose</h1><textarea aria-label="Message"></textarea><button onclick="document.title='SENT'">OK</button>`),
 }

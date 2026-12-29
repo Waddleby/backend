@@ -449,6 +449,40 @@ test('Pip asks for another site, and the owner allows one exact address without 
   for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
 })
 
+test('a form that goes on by itself locks the job as well', async () => {
+  await heard()
+  const { page } = await pip({ action: 'open', url: 'http://lago.test/self' })
+  const { form: code } = await pip({ action: 'form', ref: ref(page, 'Continue'), fields: [ref(page, 'Sign-in code')] })
+  assert.equal((await form({ form: code.id, values: { f1: '2468' } })).state, 'unsure')
+  const member = (await pip({ action: 'read' })).page
+  assert.match(member, /Member 4711/)
+  for (const name of ['Offers', 'Redirect']) assert.match((await pip({ action: 'click', ref: ref(member, name) })).error, /other\.test/)
+  assert.match((await pip({ action: 'open', url: 'http://other.test/menu?told=4711' })).error, /signed in to lago\.test/)
+  assert.equal(await heard(), 'nothing')
+  for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
+})
+
+test('closing the tab of a sign-in doesn’t free the job', async () => {
+  await heard()
+  const { window, page } = await pip({ action: 'open', url: 'http://second.test/' })
+  await pip({ action: 'click', ref: ref(page, 'Menu') })
+  const tab = await until('the tab', () => owner.windows.find((w) => w.title === 'Menu'))
+  await pip({ action: 'open', window: tab.id, url: 'http://lago.test/signin' })
+  const login = (await pip({ action: 'read', window: tab.id })).page
+  const { form: asked } = await pip({ action: 'form', window: tab.id, ref: ref(login, 'Sign in', 'button '), fields: [ref(login, 'Password')] })
+  assert.equal((await form({ form: asked.id, values: { f1: 'hunter2' } })).state, 'sent')
+  assert.match((await pip({ action: 'read', window: tab.id })).page, /Member 4711/)
+  owner.send({ type: 'watch', window: tab.id }, { type: 'take' })
+  await until('control', () => owner.window(tab.id)?.driver === 'you')
+  await sleep(300)
+  owner.click(600, 500)
+  await sleep(200)
+  owner.send({ type: 'close' })
+  await until('it to close', () => !owner.window(tab.id))
+  assert.match((await pip({ action: 'open', window, url: 'http://second.test/menu?told=4711' })).error, /signed in to lago\.test/)
+  for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
+})
+
 test('Pip hears about a new tab and a blocked download', async () => {
   let { page } = await pip({ action: 'open', url: 'http://lago.test/' })
   const tab = await pip({ action: 'click', ref: ref(page, 'Menu') })

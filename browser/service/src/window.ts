@@ -164,6 +164,11 @@ export class Window {
     const { session } = this, url = this.page.url(), here = /^https?:/.test(url) ? domain(url) : ''
     if (!this.run || this.driver !== 'you') return
     if (!this.touched && (closed || !session.stay.home || !here || here === session.stay.home)) return
+    // The page behind a closed tab is not where the owner was. The site that knows them stays.
+    if (closed && session.stay.home) {
+      this.touched = false
+      return
+    }
     // A pop-up for a sign-in closes by itself. The page behind it is where that counts.
     const next = closed ? [this.opener, ...session.open].find((w) => w && w !== this && session.open.has(w)) : undefined
     if (next?.driver === 'you') next.touched = true

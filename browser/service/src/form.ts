@@ -177,13 +177,13 @@ export async function fill(field: Locator, kind: FieldKind, value: string) {
   if (kind === 'check') return field.setChecked(value === 'yes', { timeout: 5000 })
   if (kind === 'choice') return void (value && await field.selectOption({ label: value }, { timeout: 5000 }))
   // Codes often have one box for each digit, and typing moves on by itself.
-  if (kind === 'code' && await field.getAttribute('maxlength') === '1') {
+  if (kind === 'code' && await field.getAttribute('maxlength', { timeout: 5000 }) === '1') {
     await field.focus({ timeout: 5000 })
     return field.page().keyboard.type(value.replace(/\s/g, ''), { delay: 30 })
   }
   await field.fill(value, { timeout: 5000 })
-  // Some fields format what is typed and drop what is set.
-  if (value && !await field.inputValue()) await field.pressSequentially(value, { delay: 20, timeout: 10_000 })
+  // Some fields format what is typed and drop what is set. A page can also be gone after the last digit.
+  if (value && !await field.inputValue({ timeout: 1000 })) await field.pressSequentially(value, { delay: 20, timeout: 10_000 })
 }
 
 // What the owner entered stays out of everything the agent gets.

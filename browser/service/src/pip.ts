@@ -117,22 +117,30 @@ export class Pip {
     const given = values as Record<string, string>
     session.enter(form.fields.map((f) => ({ kind: f.kind, value: given[f.id] ?? '' })))
     session.acts = true
-    for (const [i, f] of form.fields.entries()) {
-      try {
-        await fill(fields[i]!, f.kind, given[f.id] ?? '')
-      } catch {
-        return { state: 'problem', message: `The page doesn’t accept “${f.label}”. Check it, or fill it in on the page.` }
-      }
-    }
-    for (let i = 0; i < 20 && await submit.isDisabled().catch(() => false); i++) await new Promise((done) => setTimeout(done, 100))
-    if (await submit.isDisabled().catch(() => true)) return { state: 'problem', message: 'The page doesn’t accept this yet. Check what you entered.' }
-    if (window.driver !== 'pip' || window.turn !== made.turn) return { state: 'gone' }
-    window.form = undefined
     session.stopped = undefined
     // Until now the job was free. Where this leads is where the owner is known afterwards.
     const first = !stay.home, entered = form.signIn || !!form.fields.length
+    let filled = false, pressed = false
     if (!first) stay.press(window.target)
     try {
+      for (const [i, f] of form.fields.entries()) {
+        filled = true
+        try {
+          await fill(fields[i]!, f.kind, given[f.id] ?? '')
+        } catch {
+          if (await left()) break
+          return { state: 'problem', message: `The page doesn’t accept “${f.label}”. Check it, or fill it in on the page.` }
+        }
+      }
+      // Some pages go on by themselves after the last digit. Nobody can say what arrived.
+      if (filled) await window.quiet(200, 3000)
+      if (filled && await left()) return { state: 'unsure' }
+      const disabled = (unknown: boolean) => submit.isDisabled({ timeout: 1000 }).catch(() => unknown)
+      for (let i = 0; i < 20 && await disabled(false); i++) await new Promise((done) => setTimeout(done, 100))
+      if (await disabled(true)) return { state: 'problem', message: 'The page doesn’t accept this yet. Check what you entered.' }
+      if (window.driver !== 'pip' || window.turn !== made.turn) return { state: 'gone' }
+      window.form = undefined
+      pressed = true
       const result = await this.#step(window, 'send', form.button, async () => {
         await submit.click({ timeout: 5000 })
         await this.#settle(window)
@@ -145,12 +153,23 @@ export class Pip {
       // The click may have arrived all the same, so nobody repeats it.
       return { state: 'unsure', ...(error instanceof Refused ? { step: error.step, picture: error.picture } : {}) }
     } finally {
+      // Whatever ended this: from the first field on, the site can know the owner.
+      if (filled && !pressed) {
+        await this.#settle(window)
+        if (form.signIn) await this.#goesBack(window)
+      }
       stay.released()
       const at = this.#rest(window), site = at && await at.site()
-      if (first && entered) stay.fix(site || domain(made.before.origin), form.signIn ? 'signedIn' : 'filled', window.trail)
+      if (first && entered && (filled || pressed)) stay.fix(site || domain(made.before.origin), form.signIn ? 'signedIn' : 'filled', window.trail)
       else if (!first && site) stay.at(site, false)
       // A sign-in can take more steps. Any other button is done now.
       if (!entered) stay.settle()
+    }
+    /** The button is gone, so the page moved on without it. */
+    async function left() {
+      if (await submit.isVisible().catch(() => false)) return false
+      window.form = undefined
+      return true
     }
   }
   /** The tab where a job goes on if a pop-up closed by itself. */
