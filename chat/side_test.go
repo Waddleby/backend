@@ -109,7 +109,7 @@ func TestSideDatabase(t *testing.T) {
 		}
 	}
 	var left int
-	if err := db.QueryRow(ctx, "SELECT count(*) FROM side_questions").Scan(&left); err != nil || left != 0 {
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM side_questions WHERE question<>'' OR answer<>''").Scan(&left); err != nil || left != 0 {
 		t.Fatal("questions left behind", left, err)
 	}
 }

@@ -542,7 +542,7 @@ func TestHomeAlarmDatabase(t *testing.T) {
 	if _, err := s.db.Exec(ctx, "UPDATE chat_automation SET paused=false"); err != nil {
 		t.Fatal(err)
 	}
-	home := connector.Account{ID: "homeassistant", User: "home", Resources: []connector.Resource{{ID: "light.desk", State: "off", Version: "1"}}}
+	home := connector.Account{ID: "homeassistant", User: "home", Resources: []connector.Resource{{ID: "light.desk", State: "off", Version: "1"}, {ID: "binary_sensor.smoke", State: "on", Version: "1"}}}
 	exchange := func(c connector.Call) {
 		t.Helper()
 		if _, err := s.Exchange(ctx, c); err != nil {
