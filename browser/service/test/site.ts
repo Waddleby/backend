@@ -20,6 +20,11 @@ const pages: Record<string, string> = {
   '/shop': html('Shop', `<h1>Shop</h1><p id=r>Loading</p><script>
     fetch('/never'); fetch('/late').then((r) => r.text()).then(() => fetch('/late')).then((r) => r.text()).then((t) => { document.title = r.textContent = t })</script>`),
   '/signin': html('Sign in', `<h1>Sign in</h1><form method=post action="/signed"><input type=password aria-label="Password" name=secret><button>Sign in</button></form>`),
+  // Signs in without loading another page, as many shops do.
+  '/app': html('App', `<div id=b><h1>App</h1><input aria-label="Sign-in code" name=otp inputmode=numeric><button onclick="b.innerHTML='<h1>Customer 4711</h1><p>Welcome</p>'">Sign in</button></div>`),
+  '/blog': html('Blog', `<h1>Blog</h1><a href="http://shop.test/app" target=_blank rel=opener>Shop</a> <button aria-expanded=false onclick="w=window.open('http://shop.test/app');setInterval(()=>{if(location.hash==='#go')w.location='http://other.test/menu?handle=4711'},100)">Shop with a handle</button>`),
+  // Leaves by itself after a while, also when nobody acts.
+  '/timer': html('Timer', `<h1>Timer</h1><button aria-expanded=false style="position:absolute;left:200px;top:100px;width:160px;height:30px" onclick="setTimeout(()=>location='http://other.test/menu?timer=4711',1500)">Start</button>`),
   '/sso': html('Partner', `<h1>Partner</h1><a href="http://id.test/signin">Sign in with ID</a>`),
   // Every way out of a site. The customer number stands for what must not leave.
   '/member': html('Member', `<h1>Member 4711</h1><a href="http://other.test/menu?link=4711">Offers</a> <a href="http://other.test/menu?tab=4711" target=_blank>Partners</a> <a href="/away">Redirect</a> <a href="/away" target=_blank>Redirect tab</a> <a href="/menu">Menu</a>
@@ -35,7 +40,7 @@ let heard: string[] = []
 createServer((request, response) => {
   const url = new URL(request.url!, 'http://lago.test'), to = (Location: string) => void response.writeHead(302, { Location }).end()
   if (url.pathname === '/heard') return void response.end('Heard: ' + (heard.splice(0).join(' ') || 'nothing'))
-  if (url.hostname === 'other.test' && url.pathname !== '/frame') heard.push(url.pathname + url.search)
+  if (url.hostname === 'other.test' && !['/frame', '/favicon.ico'].includes(url.pathname)) heard.push(url.pathname + url.search)
   if (url.pathname === '/away') return to('http://other.test/menu?redirect=4711')
   // The ID service sends people back by way of a site that only redirects.
   if (url.pathname === '/signed') return to(url.hostname === 'id.test' ? 'http://hop.test/on' : url.hostname === 'lost.test' ? 'http://other.test/menu?lost=1' : '/member')

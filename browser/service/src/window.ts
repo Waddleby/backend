@@ -1,6 +1,6 @@
 import type { CDPSession, Dialog, ElementHandle, Page } from 'patchright-core'
 import { address, page as webPage } from './address.ts'
-import { traces, type FieldKind, type Prepared } from './form.ts'
+import { traces, type FieldKind, type Prepared, type Visit } from './form.ts'
 import { keyEvent } from './keys.ts'
 import { secretFields } from './secret.ts'
 import { domain, Stay } from './stay.ts'
@@ -25,8 +25,6 @@ export class Session {
   acts = false
   /** Keeps Pip on the site where the owner is signed in. */
   readonly stay = new Stay()
-  /** The owner typed in a tab they control. That can be a sign-in, so the job stays where they leave it. */
-  typed = false
   /** What was stopped since Pip last heard about it. */
   stopped: string | undefined
   #entered: { kind: FieldKind; value: string }[] = []
@@ -53,7 +51,7 @@ export class Window {
   /** Grows when control changes, which cancels whatever Pip was doing. */
   turn = 0
   /** A form that waits for the owner. Any other action voids it. */
-  form: Prepared | undefined
+  form: Prepared | Visit | undefined
   /** Chrome's names for this tab and for the cookies it uses. */
   target = ''
   cookies = ''
@@ -61,6 +59,8 @@ export class Window {
   opener: Window | undefined
   /** The sites that led here since Pip last opened an address. */
   readonly trail = new Set<string>()
+  /** The owner clicked or typed here, or Pip gave them this tab for a step of their own. */
+  touched = false
   /** The address of a file that the page wanted to save. */
   download: string | undefined
   #title = ''
@@ -156,13 +156,23 @@ export class Window {
     const origin = await this.page.evaluate(() => self.origin).catch(() => '')
     return /^https?:/.test(origin) ? domain(origin) : ''
   }
-  /** The owner leaves this tab after they typed in it. */
-  #left() {
-    if (!this.run || this.driver !== 'you' || !this.session.typed) return
-    const url = this.page.url()
-    if (!/^https?:/.test(url)) return
-    this.session.typed = false
-    this.session.stay.signIn(url, this.trail)
+  /**
+   * The owner is done with this tab. What they did can be a sign-in, also without
+   * a password, so the job stays on the site where they leave it.
+   */
+  #left(closed: boolean) {
+    const { session } = this, url = this.page.url(), here = /^https?:/.test(url) ? domain(url) : ''
+    if (!this.run || this.driver !== 'you') return
+    if (!this.touched && (closed || !session.stay.home || !here || here === session.stay.home)) return
+    // A pop-up for a sign-in closes by itself. The page behind it is where that counts.
+    const next = closed ? [this.opener, ...session.open].find((w) => w && w !== this && session.open.has(w)) : undefined
+    if (next?.driver === 'you') next.touched = true
+    else {
+      const to = next?.page.url() ?? url
+      if (!/^https?:/.test(to)) return
+      session.stay.fix(domain(to), 'used')
+    }
+    this.touched = false
   }
   #load(loading: boolean) {
     this.#loading = loading
@@ -176,7 +186,7 @@ export class Window {
   tell(message: FromService) { for (const v of this.viewers) v.tell(message) }
   followed(next: Window) { this.tell({ type: 'opened', window: next.id }) }
   gone() {
-    this.#left()
+    this.#left(true)
     this.#closed = true
     this.session.open.delete(this)
     this.form = undefined
@@ -254,7 +264,7 @@ export class Window {
   /** Hands a window back to Pip. Windows of the owner hold their logins and are never handed over. */
   give() {
     if (this.driver === 'pip' || this.owner !== 'pip') return
-    this.#left()
+    this.#left(false)
     this.driver = 'pip'
     this.turn++
     this.#changed()
@@ -303,7 +313,7 @@ export class Window {
 
   #noticeTyping() {
     if (!this.run) return
-    this.session.acts = this.session.typed = true
+    this.session.acts = this.touched = true
   }
 
   /** Does what the owner asked. Messages for a window that Pip controls are dropped. */
@@ -322,6 +332,7 @@ export class Window {
       case 'reload': return void await page.reload({ waitUntil: 'commit' }).catch(() => {})
       case 'close': return void await page.close()
       case 'pointer': {
+        if (m.event === 'down') this.touched = true
         if (m.event === 'down' && await this.#dropdown(m.x, m.y)) return
         const held = m.event !== 'move'
         return this.#input('Input.dispatchMouseEvent', {

@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import type { Locator } from 'patchright-core'
 import { page as webPage, site } from './address.ts'
 import type { Chrome } from './chrome.ts'
 import type { Step } from './protocol.ts'
-import { check, conceal, covers, fill, prepare, unchanged, type Form } from './form.ts'
+import { check, conceal, covers, fill, prepare, unchanged, type Form, type Visit } from './form.ts'
 import { isPersonal, onlyShows, sends } from './guard.ts'
 import { isSecret, mask, secretValues } from './secret.ts'
 import { domain } from './stay.ts'
@@ -10,7 +11,7 @@ import type { Window } from './window.ts'
 
 /** What the browsing agent may ask for. There is no way to run a script or to read a cookie. */
 export interface Request {
-  action: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'status' | 'hand' | 'end'
+  action: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'visit' | 'status' | 'hand' | 'end'
   /** Everything one run opens shares cookies, and nothing else does. */
   run: string
   window?: string
@@ -50,7 +51,6 @@ export class Refused extends Error {
 }
 const ownerSends = 'This could send something or change something for the owner. Use request_form with this button, so they can confirm it.'
 const ownerFills = 'Only the owner fills this in. Name the field in request_form instead.'
-const stays = (home: string) => `The owner is signed in to ${home}, so stay there. If they have to go on somewhere else, use hand_over.`
 const taken = () => Object.assign(new Refused('The owner controls this window now. Wait until they hand it back.'), { taken: true })
 
 const limit = 40_000
@@ -68,7 +68,12 @@ export class Pip {
   async run(r: Request): Promise<Reply | Status> {
     if (!/^[0-9a-f-]{36}$/.test(r.run ?? '')) throw new Refused('This run is unknown.')
     const mine = [...this.#chrome.windows.values()].filter((w) => w.run === r.run && w.owner === 'pip')
-    if (r.action === 'hand') mine.at(-1)?.take()
+    if (r.action === 'hand') {
+      const w = mine.at(-1)
+      w?.take()
+      // They may sign in without a click, such as with a phone and a QR code.
+      if (w) w.touched = true
+    }
     if (r.action === 'status' || r.action === 'hand') {
       const w = mine.find((v) => v.driver === 'you') ?? mine.at(-1)
       return w ? { open: true, window: w.id, driver: w.driver, ...(w.form ? { form: w.form.form.id } : {}) } : { open: false }
@@ -77,6 +82,8 @@ export class Pip {
       await this.#chrome.end(r.run)
       return { open: false }
     }
+    // The job waits while the owner has any of its tabs.
+    if (mine.some((w) => w.driver === 'you')) throw taken()
     if (r.action === 'open' && !r.window) {
       const to = webPage(r.url ?? '')
       if (!to) throw new Refused('Open a complete https address.')
@@ -99,17 +106,14 @@ export class Pip {
   async #send(window: Window, id: string, values: unknown): Promise<Sent> {
     const made = window.form, { session } = window
     if (!made || made.form.id !== id || window.driver !== 'pip' || window.turn !== made.turn) return { state: 'gone' }
-    const { form, fields, submit } = made
+    if ('to' in made) return this.#visit(window, made)
+    const { form, fields, submit } = made, { stay } = session
     const problem = check(form, values)
     if (problem) return { state: 'problem', message: problem }
     if (!await unchanged(made)) {
       window.form = undefined
       return { state: 'changed' }
     }
-    // From here on the job stays on this site. The sign-in itself may still go back to where it came from.
-    if (form.signIn) session.stay.signIn(made.before.origin, window.trail)
-    if (session.stay.home) await this.#chrome.hold()
-    session.stopped = undefined
     const given = values as Record<string, string>
     session.enter(form.fields.map((f) => ({ kind: f.kind, value: given[f.id] ?? '' })))
     session.acts = true
@@ -124,20 +128,57 @@ export class Pip {
     if (await submit.isDisabled().catch(() => true)) return { state: 'problem', message: 'The page doesn’t accept this yet. Check what you entered.' }
     if (window.driver !== 'pip' || window.turn !== made.turn) return { state: 'gone' }
     window.form = undefined
-    session.stay.passing = form.signIn
+    session.stopped = undefined
+    // Until now the job was free. Where this leads is where the owner is known afterwards.
+    const first = !stay.home, entered = form.signIn || !!form.fields.length
+    if (!first) stay.press(window.target)
     try {
       const result = await this.#step(window, 'send', form.button, async () => {
         await submit.click({ timeout: 5000 })
         await this.#settle(window)
+        if (form.signIn) await this.#goesBack(window)
       }, submit)
       // What the form contained may not have arrived. Pip looks at the page and hears why.
-      if (session.stopped) return { state: 'unsure', ...result }
+      if (session.stopped) return { state: 'unsure', ...result, step: this.#blocked(window, `Blocked ${session.stopped}. ${stay.forOwner}`, '').step! }
       return { state: 'sent', url: conceal(window.state.url, session.entered), ...result }
     } catch (error) {
       // The click may have arrived all the same, so nobody repeats it.
       return { state: 'unsure', ...(error instanceof Refused ? { step: error.step, picture: error.picture } : {}) }
     } finally {
-      session.stay.passing = false
+      stay.released()
+      const at = this.#rest(window), site = at && await at.site()
+      if (first && entered) stay.fix(site || domain(made.before.origin), form.signIn ? 'signedIn' : 'filled', window.trail)
+      else if (!first && site) stay.at(site, false)
+      // A sign-in can take more steps. Any other button is done now.
+      if (!entered) stay.settle()
+    }
+  }
+  /** The tab where a job goes on if a pop-up closed by itself. */
+  #rest(window: Window) {
+    const { open } = window.session
+    return open.has(window) ? window : window.opener && open.has(window.opener) ? window.opener : [...open].at(-1)
+  }
+  /** Some sign-in services show a page for a moment before they go back. */
+  async #goesBack(window: Window) {
+    const { page, session } = window, from = await window.site()
+    if (![...window.trail].some((s) => s !== from)) return
+    for (const end = Date.now() + 2000; Date.now() < end && session.open.has(window) && page.url().startsWith('http') && domain(page.url()) === from;) await new Promise((done) => setTimeout(done, 100))
+    if (session.open.has(window)) await this.#settle(window)
+  }
+  /** Opens the address that the owner allowed, without any tab or login from before. */
+  async #visit(window: Window, { to }: Visit): Promise<Sent> {
+    const watching = [...window.viewers]
+    const next = await this.#chrome.openRun(window.run, true)
+    next.session.stay.fix(domain(to), 'allowed')
+    for (const v of watching) v.tell({ type: 'opened', window: next.id })
+    try {
+      const result = await this.#step(next, 'open', site(to), async () => {
+        await next.go(to)
+        await this.#settle(next)
+      })
+      return { state: 'sent', url: next.state.url, ...result }
+    } catch (error) {
+      return { state: 'unsure', ...(error instanceof Refused ? { step: error.step, picture: error.picture } : {}) }
     }
   }
   /** One action at a time. A takeover in between also hides the result. */
@@ -146,12 +187,11 @@ export class Pip {
       if (window.driver !== 'pip') throw taken()
       const { turn } = window
       window.form = undefined
-      if (window.session.stay.home) await this.#chrome.hold()
-      const result = await work().catch((error) => { throw window.turn === turn ? error : taken() })
+      const missed = this.#heard(window), result = await work().catch((error) => { throw window.turn === turn ? error : taken() })
       const { url, title } = window.state
       // It can end in another tab. Taking over either of them counts.
       if (result?.window ? this.#chrome.windows.get(result.window)?.driver !== 'pip' : window.turn !== turn) throw taken()
-      const { entered } = window.session, note = [result?.note, this.#heard(window)].filter(Boolean).join(' ')
+      const { entered } = window.session, note = [missed, result?.note, this.#heard(window)].filter(Boolean).join(' ')
       return { window: window.id, url: conceal(url, entered), title: conceal(title, entered), ...result, ...(note ? { note } : {}) }
     })
     this.#queue.set(window, next.catch(() => {}))
@@ -162,7 +202,7 @@ export class Pip {
   #heard({ session }: Window) {
     const { stopped } = session
     session.stopped = undefined
-    return stopped && `The page tried to go to ${stopped}. That was blocked. ${stays(session.stay.home!)}`
+    return stopped && `The page tried to go to ${stopped}. That was blocked. ${session.stay.forPip}`
   }
   /** Pip reads and uses only the site where the owner is signed in. */
   async #here(window: Window) {
@@ -170,7 +210,7 @@ export class Pip {
     if (!stay.home) return
     const site = await window.site()
     const others = await Promise.all([...open].filter((w) => w !== window).map((w) => w.site()))
-    if (!stay.at(site, others.includes(stay.home))) throw new Refused(`This tab shows ${site || 'a page without an address'}. ${stays(stay.home)}`)
+    if (!stay.at(site, others.includes(stay.home))) throw new Refused(`This tab shows ${site || 'a page without an address'}. ${stay.forPip}`)
   }
   /** One line for the owner's record, and the reason for Pip. */
   #blocked(window: Window, label: string, why: string) {
@@ -211,7 +251,7 @@ export class Pip {
   /** An action that may change the page, followed by a look at the result. */
   async #act(window: Window, act: () => Promise<Pick<Reply, 'step' | 'picture'>>): Promise<Partial<Reply>> {
     const { session } = window, before = new Set(session.open)
-    window.download = session.stopped = undefined
+    window.download = undefined
     const result = await act()
     await this.#chrome.arrived()
     const { stopped } = session, file = window.download as string | undefined, opened = [...session.open].filter((w) => !before.has(w))
@@ -219,9 +259,9 @@ export class Pip {
       session.stopped = undefined
       // A tab that was meant for the other site stays empty.
       await Promise.all(opened.filter((w) => w.page.url() === 'about:blank').map((w) => w.page.close().catch(() => {})))
-      throw this.#blocked(window, `Blocked ${stopped}. You’re signed in to ${session.stay.home}`, `This leads to ${stopped}. It was blocked. ${stays(session.stay.home!)}`)
+      throw this.#blocked(window, `Blocked ${stopped}. ${session.stay.forOwner}`, `This leads to ${stopped}. It was blocked. ${session.stay.forPip}`)
     }
-    if (file !== undefined) throw this.#blocked(window, 'Blocked a download' + (/^https?:/.test(file) ? ' from ' + site(file) : ''), 'This is a file, and files can’t be downloaded or opened here. Nothing was saved. Use what the pages say, or report its address: ' + conceal(file, session.entered).slice(0, 300))
+    if (file !== undefined) throw this.#blocked(window, 'Blocked a download' + (/^https?:/.test(file) ? ' from ' + site(file) : ''), 'This is a file, and files can’t be downloaded or opened here. Nothing was saved. Use what the pages say, or report its address: ' + conceal(file.split(/[?#]/)[0]!, session.entered).slice(0, 300))
     const tab = opened.at(-1)
     if (!tab) return { ...result, ...await this.#look(window) }
     await this.#settle(tab)
@@ -235,7 +275,7 @@ export class Pip {
   }
   #open(window: Window, to: string) {
     const { stay } = window.session
-    if (stay.home && stay.home !== domain(to)) throw new Refused(stays(stay.home))
+    if (stay.home && stay.home !== domain(to)) throw new Refused(stay.forPip)
     stay.settle()
     window.trail.clear()
     return this.#act(window, () => this.#step(window, 'open', site(to), async () => {
@@ -265,8 +305,8 @@ export class Pip {
       const link = e.closest<HTMLAnchorElement>('a[href]')
       return { origin: self.origin, to: link && /^https?:$/.test(link.protocol) ? link.href : '' }
     })
-    if (!/^https?:/.test(origin) || domain(origin) !== stay.home) throw new Refused('This part of the page belongs to another site. ' + stays(stay.home))
-    if (to && !stay.leads(to)) throw this.#blocked(window, `Blocked ${domain(to)}. You’re signed in to ${stay.home}`, `This link leads to ${domain(to)}. It was not opened. ${stays(stay.home)}`)
+    if (!/^https?:/.test(origin) || domain(origin) !== stay.home) throw new Refused('This part of the page belongs to another site. ' + stay.forPip)
+    if (to && !stay.leads(to)) throw this.#blocked(window, `Blocked ${domain(to)}. ${stay.forOwner}`, `This link leads to ${domain(to)}. It was not opened. ${stay.forPip}`)
     stay.settle()
   }
   async #do(window: Window, r: Request): Promise<Partial<Reply> | void> {
@@ -293,6 +333,7 @@ export class Pip {
           image = await this.#picture(window)
           if (!image) throw new Refused('No picture of this page is available. Use read.')
         })
+        window.session.stay.settle()
         return { ...result, image: image! }
       }
       case 'click': {
@@ -335,13 +376,16 @@ export class Pip {
       case 'back': {
         const to = await window.previous(), { opener, session } = window
         if (!to && opener && session.open.has(opener) && opener.driver === 'pip') {
+          session.stay.settle()
+          const behind = await opener.site()
+          if (session.stay.home && behind !== session.stay.home) throw new Refused(`The page behind this tab belongs to ${behind || 'another site'}. ${session.stay.forPip}`)
           const result = await this.#step(window, 'back', '', () => page.close())
           await opener.page.bringToFront().catch(() => {})
           const { url, title } = opener.state
           return { ...result, window: opener.id, url: conceal(url, session.entered), title: conceal(title, session.entered), ...await this.#look(opener), note: 'The new tab is closed. This is the page that opened it.' }
         }
         if (!to) throw new Refused('There is no page before this one.')
-        if (session.stay.home && domain(to) !== session.stay.home) throw new Refused(`The page before this one belongs to ${domain(to)}. ${stays(session.stay.home)}`)
+        if (session.stay.home && domain(to) !== session.stay.home) throw new Refused(`The page before this one belongs to ${domain(to)}. ${session.stay.forPip}`)
         session.stay.settle()
         return this.#act(window, () => this.#step(window, 'back', '', async () => {
           await page.goBack({ waitUntil: 'commit', timeout: 10_000 })
@@ -357,15 +401,29 @@ export class Pip {
           const to = button.hasAttribute('formaction') ? button.formAction : form?.getAttribute('action') ?? e.closest('a[href]')?.getAttribute('href') ?? ''
           return { origin: self.origin, to: URL.canParse(to, document.baseURI) ? new URL(to, document.baseURI).href : '' }
         })
-        if (stay.home && (!/^https?:/.test(origin) || !stay.asks(domain(origin)))) throw new Refused('This part of the page belongs to another site. ' + stays(stay.home))
-        if (!stay.allows({ url: to })) throw this.#blocked(window, `Blocked ${domain(to)}. You’re signed in to ${stay.home}`, `This button leads to ${domain(to)}. ${stays(stay.home!)}`)
+        if (stay.home && (!/^https?:/.test(origin) || !stay.asks(domain(origin)))) throw new Refused('This part of the page belongs to another site. ' + stay.forPip)
+        if (/^https?:/.test(to) && !stay.leads(to) && !stay.back.includes(domain(to))) throw this.#blocked(window, `Blocked ${domain(to)}. ${stay.forOwner}`, `This button leads to ${domain(to)}. ${stay.forPip}`)
         const fields = []
         for (const ref of r.fields ?? []) fields.push((await this.#target(window, ref)).element)
         const made = await prepare(element, fields, window.turn).catch(() => 'These parts don’t belong to one form. Read the page again.')
         if (typeof made === 'string') throw new Refused(made)
+        // A sign-in may go back to where it came from, and the owner decides about that as well.
+        const back = stay.home ? stay.back : made.form.signIn ? [...window.trail].filter((s) => s !== domain(origin)) : []
+        if (back.length) made.form.summary = [...made.form.summary.slice(0, 5), 'Can go back to ' + back.slice(0, 6).join(', ')]
         const result = await this.#step(window, 'form', made.form.button, async () => {}, element)
         window.form = made
         return { ...result, form: made.form }
+      }
+      case 'visit': {
+        const to = webPage(r.url ?? ''), { stay } = window.session
+        if (!to || to.length > 2048) throw new Refused('Name a complete https address.')
+        if (stay.leads(to)) throw new Refused('You can open this address yourself with navigate.')
+        const { host, protocol } = new URL(to), result = await this.#step(window, 'form', 'opening ' + domain(to), async () => {})
+        window.form = { to, turn: window.turn, form: {
+          id: randomUUID(), site: host.replace(/^www\./, ''), secure: protocol === 'https:', button: 'Open this address', signIn: false, opens: true, fields: [], details: [{ label: 'Address', value: to }],
+          summary: [`This leaves ${stay.home}. The job closes its tabs there and forgets the login.`, `What was read on ${stay.home} could be used on the new site.`],
+        } }
+        return { ...result, form: window.form.form }
       }
       // The worker records here what it told the agent about the owner.
       case 'share':
@@ -380,6 +438,8 @@ export class Pip {
     const after = await secretValues(page)
     // The page can have moved on meanwhile.
     await this.#here(window)
+    // Pip knows what stands here from now on, so nothing moves to another site by itself.
+    window.session.stay.settle()
     if (!before || !after) throw new Refused('Part of this page can’t be read safely. Try again when it has loaded.')
     // What the owner entered can stand in any field or sentence.
     const shown = conceal(mask(text, [...before, ...after]), window.session.entered)

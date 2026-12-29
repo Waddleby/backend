@@ -48,15 +48,22 @@ When a form is ready to send, the card asks you to fill in what is left and to c
 
 Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. The login is forgotten with the job’s window.
 
-#### After a sign-in the job stays on that site
+#### The job stays on a site that knows you
 
-What Pip reads in your account must not leave with the next address it goes to. So the service stops every page of another site before its request leaves, in all tabs of the job. That covers links, forms, scripts, redirects and new tabs. Pip can’t go back to an earlier page of another site either.
+What Pip reads in your account must not leave with the next address it goes to. So from a certain moment the job stays on one site. The service stops every page of another site before its request leaves, in all tabs of the job. That covers links, forms, scripts, redirects and new tabs. Pip can’t go back to an earlier page of another site either.
+
+| From this moment | The job stays on |
+| --- | --- |
+| You sign in, or fill in any field of a form | The site where that leads |
+| You click or type in the page yourself, or Pip hands it to you | The site where you hand it back |
+| You allow the address of another site | That site |
 
 - **A site** is a registered domain with its subdomains, such as `shop.example` with `login.shop.example`. Customers of a shared host, such as `a.github.io` and `b.github.io`, are separate sites.
-- **Sign-in services** still work. When you sign in with one, it can go back to the site that sent you there. Sites in between may only redirect. If one of them has to show a page, take over.
-- **You see it** as a step, such as “Blocked other.example. You’re signed in to shop.example”. The page stays as it was. Pip then goes on without it or asks you to take over.
-- **While you control the window** you can go anywhere. If you typed something, the job stays on the site where you hand it back. That also counts without a password, because the service can’t tell every sign-in.
-- **Not covered:** what a site itself loads or sends in the background, such as pictures, frames and statistics. Pip can’t use a frame of another site.
+- **Sign-in services** still work. A sign-in can go back to the site that sent you there, and the confirmation names it. Sites in between may only redirect. If one of them has to show a page, take over. Once Pip has read a page, the way back is closed until you confirm the next button.
+- **Another site** needs your word. Pip asks once, with the full address that would be sent. If you allow it, it opens in a new tab, and the tabs and the login from before are gone. What Pip read before could be used there, so look at the address.
+- **You see it** as a step, such as “Blocked other.example. You’re signed in to shop.example”. The page stays as it was.
+- **While you control a tab** you can go anywhere, and the job waits.
+- **Not covered:** what a site itself loads or sends in the background, such as pictures, frames, statistics, prefetched pages and WebSockets. Pip can’t use a frame of another site. The service also can’t tell if you sign in with another device, such as with a QR code, while you only watch. Take over for that.
 
 You do payments with a card, passkeys and checks for humans on the page itself. The web client and the Mac, iPhone and iPad apps all show jobs, the live page and the form.
 

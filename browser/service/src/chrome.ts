@@ -88,7 +88,7 @@ export class Chrome {
     }
     if (!session?.run || window?.driver === 'you') return true
     const { url } = e.request
-    if (session.stay.allows({ url, redirected: !!e.redirectedRequestId, status: e.responseStatusCode })) return true
+    if (session.stay.allows({ url, tab: e.frameId, redirected: !!e.redirectedRequestId, status: e.responseStatusCode })) return true
     session.stopped = domain(url)
     return false
   }
@@ -171,9 +171,11 @@ export class Chrome {
     })
   }
   /** Opens a window for one run of Pip. It starts signed out everywhere. */
-  openRun(run: string): Promise<Window> {
+  openRun(run: string, fresh = false): Promise<Window> {
     return this.#one(async () => {
-      if (this.#runs.get(run)?.session.stay.home) await this.end(run)
+      if (fresh || this.#runs.get(run)?.session.stay.home) await this.end(run)
+      // From the first page on, because the owner can take over at any time.
+      await this.hold()
       let job = this.#runs.get(run)
       if (!job) {
         // A worker that a site left behind answers for it before anything here is asked.

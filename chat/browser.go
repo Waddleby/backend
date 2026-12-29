@@ -44,6 +44,8 @@ type browserRun struct {
 	lease                                 time.Time
 	notes                                 []browserNote
 	steps                                 []string
+	// What the job told the owner last. A new turn knows nothing else of what it found.
+	said string
 	// The fact questions so far. A page could try to ask for many.
 	facts int
 	// The owner controls the window now, so the run waits for it.
@@ -445,6 +447,7 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 const (
 	windowBack   = "The owner used the window and gave it back. Read the page to see what is different now, then go on or report."
 	formSent     = "The owner filled in and confirmed the form, and the button was pressed once. Read the page. If it confirms the result, report it with its reference. If it shows a mistake, call request_form again and say which field the page rejects. If it asks for a code or another confirmation, call request_form for that. [hidden] stands for what the owner entered. Never ask for it."
+	siteOpened   = "The owner allowed the address and it is open now, in a new tab without the earlier login or tabs. Read the page. You can use only this site from now on."
 	formSignedIn = "The owner signed in with the form. Read the page and go on with the task. If the site asks for a code, call request_form for it. You see their account now, so report only what the task needs. [hidden] stands for what the owner entered. Never ask for it."
 	formChanged  = "The page changed before the owner's form was sent, so nothing was sent. Read the page, check that everything still fits the task, and call request_form again. Say what is different."
 	formUnsure   = "It is unclear whether the owner's form was sent. Read the page to find out. Never send it again without asking the owner first."
@@ -529,8 +532,8 @@ func (s *Store) FinishForm(ctx context.Context, run string, sent remote.Sent) er
 			_, err := tx.Exec(ctx, "UPDATE browser_runs SET waits_for='form',step=$2,rev=rev+1,updated_at=now() WHERE id=$1 AND waits_for='sending'", run, formStep(nil))
 			return true, err
 		}
-		var signIn bool
-		if err := tx.QueryRow(ctx, "SELECT coalesce((form->>'signIn')::boolean,false) FROM browser_runs WHERE id=$1", run).Scan(&signIn); err != nil {
+		var signIn, opens bool
+		if err := tx.QueryRow(ctx, "SELECT coalesce((form->>'signIn')::boolean,false),coalesce((form->>'opens')::boolean,false) FROM browser_runs WHERE id=$1", run).Scan(&signIn, &opens); err != nil {
 			return false, err
 		}
 		note := map[string]string{"sent": formSent, "changed": formChanged, "gone": formGone}[sent.State]
@@ -538,6 +541,8 @@ func (s *Store) FinishForm(ctx context.Context, run string, sent remote.Sent) er
 			note = formUnsure
 		} else if sent.State == "sent" && signIn {
 			note = formSignedIn
+		} else if sent.State == "sent" && opens {
+			note = siteOpened
 		}
 		return true, resumeBrowser(ctx, tx, run, "sending", note)
 	})
@@ -735,7 +740,8 @@ func (s *Store) claimBrowser(ctx context.Context, jobs int) (*browserRun, error)
  FROM browser_steps WHERE run_id=$1 ORDER BY n DESC LIMIT 20) x`, v.id).Scan(&v.steps); err != nil {
 			return false, err
 		}
-		if err = tx.QueryRow(ctx, "SELECT count(*) FROM browser_steps WHERE run_id=$1 AND kind='share'", v.id).Scan(&v.facts); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT count(*),coalesce((SELECT body FROM browser_messages WHERE run_id=$1 AND author='pip' ORDER BY n DESC LIMIT 1),'')
+ FROM browser_steps WHERE run_id=$1 AND kind='share'`, v.id).Scan(&v.facts, &v.said); err != nil {
 			return false, err
 		}
 		r = &v
@@ -749,6 +755,9 @@ func (r *browserRun) prompt() string {
 	b.WriteString("Task: " + r.goal)
 	for _, n := range r.notes {
 		b.WriteString("\n\nAdded later:\n" + n.Body)
+	}
+	if r.said != "" {
+		b.WriteString("\n\nWhat you told the owner last, from pages you read:\n" + clipBytes(r.said, 6000))
 	}
 	if len(r.steps) > 0 {
 		b.WriteString("\n\nYou already worked on this. Your last steps, newest last:\n- " + strings.Join(r.steps, "\n- ") +
@@ -906,17 +915,18 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 	if ctx.Err() != nil {
 		return turn.BrowserView{Stop: true}
 	}
-	if r.alone() && (a.Action == turn.AskFact || a.Action == "form") {
+	if r.alone() && (a.Action == turn.AskFact || a.Action == "form" || a.Action == "visit") {
 		return turn.BrowserView{Problem: "This action is not available."}
 	}
 	if a.Action == turn.AskFact {
 		return s.browserFact(ctx, b, r, a.Text)
 	}
-	if !slices.Contains([]string{"open", "read", "look", "click", "type", "choose", "scroll", "back", "form"}, a.Action) {
+	if !slices.Contains([]string{"open", "read", "look", "click", "type", "choose", "scroll", "back", "form", "visit"}, a.Action) {
 		return turn.BrowserView{Problem: "This action is not available."}
 	}
 	found := a.Text
-	if a.Action == "form" {
+	asks := a.Action == "form" || a.Action == "visit"
+	if asks {
 		a.Text = ""
 	}
 	out, err := b.Do(ctx, r.id, a)
@@ -933,7 +943,7 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 		r.taken = true
 		return turn.BrowserView{Stop: true}
 	}
-	if a.Action == "form" && out.Form != nil {
+	if asks && out.Form != nil {
 		r.form, r.found = out.Form, found
 		return turn.BrowserView{Stop: true}
 	}

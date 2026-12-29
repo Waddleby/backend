@@ -18,6 +18,8 @@ export interface Form {
   details: { label: string; value: string }[]
   /** Lines of the page with a date, time or price, next to the form. */
   summary: string[]
+  /** Nothing on the page is pressed. Confirming opens the address in the details. */
+  opens?: boolean
 }
 interface Seen {
   origin: string; button: string; pressable: boolean; disabled: boolean
@@ -29,6 +31,8 @@ interface Seen {
   lines: string[]
   buttons: string[]
 }
+/** An address of another site that the owner may allow. It opens apart from everything before. */
+export interface Visit { form: Form; to: string; turn: number }
 export interface Prepared { form: Form; submit: Locator; fields: Locator[]; turn: number; before: Seen; stable: string[] }
 
 // Tokens a client may use for its own autofill. A site can't ask for anything else this way.
