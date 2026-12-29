@@ -141,6 +141,14 @@ type ReplyChange struct {
 	MovedAt *time.Time `json:"movedAt,omitempty"`
 }
 
+// Contract is the version of contracts/client/v1. Clients built for
+// OldestClient or later work with this server. Raise it with every removal, and
+// never above what the last two web releases were built for.
+const (
+	Contract     = "1.16.0"
+	OldestClient = "1.11.0"
+)
+
 // ClientCapabilities describes wire support. It never grants permission or
 // implies that a provider is connected. Each request still carries its kind.
 type ClientCapabilities struct {
@@ -345,7 +353,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: "1.15.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "browserDecisions", "presence", "longReplies", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: Contract, Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "browserDecisions", "presence", "longReplies", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Prompts: integration.PromptKinds(),
 	}
 	p.Workspace, err = readWorkspace(ctx, tx)

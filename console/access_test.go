@@ -4,11 +4,14 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/settings"
 )
 
 func TestEnrollmentAndDeviceAccess(t *testing.T) {
@@ -285,4 +288,104 @@ func TestCallKeepsSession(t *testing.T) {
 	default:
 		t.Fatal("signing out left the call open")
 	}
+}
+
+// The web app compares these before it shows anything else, and clients are
+// generated from the published file.
+func TestSignInNamesTheContract(t *testing.T) {
+	_, mux := testServer(t)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/v1/settings/login", nil))
+	var reply struct {
+		Contract     string `json:"contract"`
+		OldestClient string `json:"oldestClient"`
+	}
+	var published struct {
+		Info struct {
+			Version string `json:"version"`
+			Oldest  string `json:"x-oldest-client"`
+		} `json:"info"`
+	}
+	raw, err := os.ReadFile("../contracts/client/v1/openapi.json")
+	if err != nil || json.Unmarshal(raw, &published) != nil || json.Unmarshal(w.Body.Bytes(), &reply) != nil {
+		t.Fatal(err, w.Body)
+	}
+	if reply.Contract != published.Info.Version || reply.OldestClient != published.Info.Oldest {
+		t.Fatal("the server and openapi.json name different versions", reply, published)
+	}
+}
+
+// What a tab keeps during an update must open nothing a second time, later, or
+// after the owner locked the session or changed the password.
+func TestHandover(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c, mux := testServer(t)
+		salt := secret(16)
+		if err := settings.Save(c.authDir(), "password", verifier{salt, passwordHash("old password", salt)}); err != nil {
+			t.Fatal(err)
+		}
+		call := func(method, path, session string, in map[string]string, want int) map[string]string {
+			t.Helper()
+			body, _ := json.Marshal(in)
+			r := httptest.NewRequest(method, "/v1/settings/"+path, strings.NewReader(string(body)))
+			r.Header.Set("Content-Type", "application/json")
+			if session != "" {
+				r.Header.Set("Authorization", "Bearer "+session)
+			}
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, r)
+			if w.Code != want {
+				t.Fatalf("%s got %d, want %d", path, w.Code, want)
+			}
+			var out map[string]string
+			if want == 200 && json.Unmarshal(w.Body.Bytes(), &out) != nil {
+				t.Fatal(w.Body)
+			}
+			return out
+		}
+		unsent := map[string]string{"text": strings.Repeat("unsent ", 5000)}
+		begin := func(session string) map[string]string {
+			t.Helper()
+			return map[string]string{"code": call("POST", "handover", session, unsent, 200)["code"]}
+		}
+		call("POST", "handover", "", unsent, 401)
+		code := begin("fixture-session")
+		claimed := call("POST", "handover/claim", "", code, 200)
+		session := claimed["session"]
+		if claimed["text"] != unsent["text"] || session == "fixture-session" {
+			t.Fatal("the session was not replaced or the text changed")
+		}
+		call("POST", "handover/claim", "", code, 401)            // Once.
+		call("POST", "handover", "fixture-session", unsent, 401) // The old session ended.
+		late := begin(session)
+		time.Sleep(handoverTime)
+		synctest.Wait()
+		if len(c.access.handovers) != 0 {
+			t.Fatal("expired text stays in memory")
+		}
+		call("POST", "handover/claim", "", late, 401)
+		changed := begin(session)
+		call("POST", "password", session, map[string]string{"current": "old password", "password": "new password"}, 204)
+		call("POST", "handover/claim", "", changed, 401)
+		// Words in a call keep a session open for the call, not for a new page.
+		talking := begin(session)
+		s, ended := c.access.sessions[session], c.Ended(session)
+		used := s.used
+		c.Heard(session, chat.CallRef{ID: "call"})
+		s.used = time.Now().Add(-idle)
+		call("POST", "handover", session, unsent, 401)
+		call("POST", "handover/claim", "", talking, 401)
+		select {
+		case <-ended:
+			t.Fatal("a refused claim ended the call")
+		default:
+		}
+		s.used = used
+		locked := begin(session) // The owner keeps this session after a new password.
+		call("DELETE", "devices", session, nil, 204)
+		if len(c.access.handovers) != 0 {
+			t.Fatal("a locked session leaves its text behind")
+		}
+		call("POST", "handover/claim", "", locked, 401)
+	})
 }

@@ -80,7 +80,15 @@ type revocationKey struct{}
 
 func (s *Server) Handler(token string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	s.Mount(mux, token)
+	return mux
+}
+
+// Mount adds the chat API to a router that other packages share.
+func (s *Server) Mount(mux interface {
+	Handle(pattern string, handler http.Handler)
+}, token string) {
+	mux.Handle("GET /healthz", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	routes := http.NewServeMux()
 	routes.HandleFunc("POST /v1/chat/calls", func(w http.ResponseWriter, r *http.Request) {
 		body, ok := readLimited(w, r, "invalid_call", 1<<20)
@@ -165,7 +173,7 @@ func (s *Server) Handler(token string) http.Handler {
 	routes.HandleFunc("POST /v1/chat/prompts", s.decide)
 	routes.HandleFunc("POST /v1/chat/work", change("invalid_work", s.store.ChangeWork))
 	routes.HandleFunc("POST /v1/chat/memory", change("invalid_memory", s.store.ChangeMemory))
-	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/v1/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		socket := map[string]http.HandlerFunc{"/v1/chat/socket": s.events, browserSocket: s.browserLive}[r.URL.Path]
@@ -205,8 +213,7 @@ func (s *Server) Handler(token string) http.Handler {
 			return
 		}
 		routes.ServeHTTP(w, r)
-	})
-	return mux
+	}))
 }
 
 func writePage(w http.ResponseWriter, page chat.Page, err error) {

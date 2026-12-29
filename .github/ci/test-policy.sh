@@ -71,12 +71,19 @@ for version in "sha-$GITHUB_SHA" v1.2.3 v1.2.3-beta.1; do
 done
 
 export GITHUB_REPOSITORY=Waddleby/backend RUNNER_TEMP="$temp" GITHUB_OUTPUT="$temp/output"
-export CHAT_DIGEST="sha256:$(printf '%064d' 1)" AGENT_DIGEST="sha256:$(printf '%064d' 2)"
+export CHAT_DIGEST="sha256:$(printf '%064d' 1)" AGENT_DIGEST="sha256:$(printf '%064d' 2)" WEB_DIGEST="sha256:$(printf '%064d' 4)"
 export GITHUB_REF=refs/heads/main GITHUB_REF_PROTECTED=true GITHUB_EVENT_NAME=push
 export HEAD_SHA="$GITHUB_SHA" APPROVED_COMMIT="$GITHUB_SHA" VERSION=main
 cat >gh <<'EOF'
 #!/usr/bin/env bash
+if [[ "$1 $2" == 'attestation verify' ]]; then
+    [[ $3 == "oci://ghcr.io/waddleby/web@$WEB_DIGEST" && $* == *'--repo Waddleby/app-web'*'--source-ref refs/tags/v0.20.0' && -z ${UNSIGNED:-} ]]
+    exit
+fi
 case "$2" in
+    # The older one is from before the web app had a container.
+    repos/Waddleby/app-web/releases*) printf '%s\n' ${WEB_TAGS:-v0.20.0 v0.19.0} ;;
+    repos/Waddleby/app-web/contents/e2e/server.mjs\?ref=v0.20.0) echo 'page test' ;;
     repos/Waddleby/backend/commits/main) echo "$HEAD_SHA" ;;
     repos/Waddleby/backend/releases) printf '%s\n' v1.9.0 v1.10.0 v1.8.2 ;;
     *) exit 1 ;;
@@ -105,6 +112,10 @@ case "$1 $2 ${3:-}" in
             echo '{"spdxVersion":"SPDX-2.3","packages":[{"name":"waddleby","versionInfo":"1.0.0"}]}'
             exit
         fi
+        if [[ $4 == ghcr.io/waddleby/web:* ]]; then
+            [[ $4 == *:0.20.0 ]] && echo "$WEB_DIGEST"
+            exit
+        fi
         [[ $4 == ghcr.io/waddleby/backend:* ]] && digest=$CHAT_DIGEST || digest=$AGENT_DIGEST
         printf '{"digest":"%s"}\n' "${ACTUAL_DIGEST:-$digest}" ;;
     *) exit 1 ;;
@@ -121,6 +132,7 @@ GITHUB_EVENT_NAME=workflow_dispatch reject bash "$ci/publish.sh"
 # Run a release whose first chart upload and first read are lost by the registry.
 cat >python <<'EOF'
 #!/usr/bin/env bash
+[[ $5 == "$WEB_DIGEST" ]] || exit 1
 mkdir release
 echo bundle > "release/waddleby-$2.tar.gz"
 echo chart > "release/waddleby-${2#v}.tgz"
@@ -151,6 +163,17 @@ grep -Fxq "chart=sha256:$(printf '%064d' 3)" output
 if HELM_WORKS_ON=9 release; then exit 1; fi
 [[ $(grep -c push helm-calls) == 4 ]]
 if HELM_READS_ON=9 release; then exit 1; fi
+# A web app without a signature, one that cannot be read and an empty list stop
+# the release and the test of the web apps, instead of testing less.
+[[ $(bash "$ci/web-images.sh") == "ghcr.io/waddleby/web@$WEB_DIGEST "*/web-v0.20.0.mjs ]]
+for broken in UNSIGNED=1 WEB_TAGS=v0.21.0 WEB_TAGS=v0.19.0; do
+    reject env "$broken" bash "$ci/web-images.sh"
+done
+if UNSIGNED=1 release; then exit 1; fi
+
+# A new path has to reach the packaging checks.
+git clone --quiet "$ci/../.." scoped
+(cd scoped && base=$(git rev-parse HEAD) && echo ' ' >> deploy/routes.json && git -c user.name=Fixture -c user.email=test@example.invalid -c commit.gpgsign=false commit -qam 'feat: path' && BASE_SHA=$base GITHUB_OUTPUT=scope bash .github/ci/scope.sh && grep -Fxq chart=true scope)
 
 promote() { bash "$ci/promote-images.sh" "$@"; }
 expect_pair() {

@@ -41,7 +41,7 @@ helm lint --strict "$chart" -f my-values.yaml
 helm install pip "$chart" -n waddleby -f my-values.yaml --wait --wait-for-jobs --timeout 20m
 kubectl -n waddleby get pods,jobs,pvc,networkpolicies
 kubectl -n waddleby logs deployment/wb-pip-api
-kubectl -n waddleby port-forward --address 127.0.0.1 service/wb-pip-api 8080:8080
+kubectl -n waddleby port-forward --address 127.0.0.1 service/wb-pip-entry 8080:8080
 ```
 
 Open http://127.0.0.1:8080 and replace the temporary password. Use the same loopback address for ChatGPT plan login. The plan covers chats and background work, such as scheduled work, connected events and research. [Usage settings](#usage-settings) turn parts of it off. If an earlier chart had background work off, the upgrade stops until you set `planBackground: true` to agree. Delete the value afterwards. The agent keeps credentials on its own claim. `provider` is deprecated and only accepts `plan`.
@@ -55,6 +55,8 @@ Every release starts with ingress and egress denied. Matching policies grant onl
 | Source | Destinations |
 | --- | --- |
 | API | PostgreSQL, NATS and DNS. Optional public HTTPS |
+| Web app | Nothing |
+| Entry | API, web app and DNS |
 | Gateway | NATS and DNS. Optional public HTTPS for connectors and one private Home Assistant address |
 | Worker | PostgreSQL, NATS and DNS |
 | Migrator | PostgreSQL and DNS |
@@ -64,7 +66,7 @@ Every release starts with ingress and egress denied. Matching policies grant onl
 
 The DNS rule selects CoreDNS by namespace and pod labels. For node-local caching set `network.dnsCIDR` to the resolver's IPv4 /32. Public HTTPS excludes private, loopback, link-local, shared carrier and other special ranges. Add publicly routed cluster and organization ranges to `network.excludeCIDRs`. Standard policies cannot restrict HTTPS by hostname. For tighter controls, enforce domain restrictions in your CNI or egress gateway. Check how your CNI handles translated addresses and node traffic. Other policies granting access are additive.
 
-Use an existing **private** TLS proxy for LAN or VPN access. Forward the original host and WebSocket upgrades to `wb-pip-api:8080` in the release namespace. Block public sources and the loopback-only `/auth/` callback at the proxy. Enable scraping only for a trusted collector. Example overrides follow.
+Use an existing **private** TLS proxy for LAN or VPN access. Forward the original host and WebSocket upgrades to `wb-pip-entry:8080` in the release namespace. With the Gateway API set `web.parentRefs` together with `web.proxyNamespace` and `web.proxyLabels`, which name the pods of the gateway for the network policies, and the chart adds a route that sends the paths of the backend to `wb-pip-api` and the rest to `wb-pip-entry`, which passes them to the web app or explains that it is down. Block public sources and the loopback-only `/auth/` callback at the proxy. The route leaves that callback out. Cilium’s own gateway has no pods to name. Write the route yourself there and allow the `ingress` entity to `api` and `entry` in a CiliumNetworkPolicy. Enable scraping only for a trusted collector. Example overrides follow.
 
 ```yaml
 web:

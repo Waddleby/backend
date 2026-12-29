@@ -18,7 +18,7 @@ Protect `main` with signed commits, linear history, resolved review threads, a s
 - Every database scenario gets its own copy of a clean migrated database and its content files. The scenarios are listed by the test binary and run in parallel. A bus test or scenario that skips fails this job. In `race` and in a local `go test ./...` they all skip, because they need PostgreSQL and NATS.
 - The `cache` job fills the module, compiler and linter caches on main, once a day and after a dependency change. GitHub shows a cache to other branches only if the default branch saved it. Pull requests and the queue read these caches and save none. A key covers the Go version and `go.sum`. Go and the linter check the content of every file they reuse, so an old cache costs time and cannot hide a failure. Release builds read none of them. A run without any cache takes less than three minutes.
 - Two builds in different directories must give the same binaries. **Publish backend** checks that for each tag, build rehearsal and release.
-- The [web client](https://github.com/Waddleby/app-web) runs its own browser tests. `TestWebClient` checks that a pinned bundle is complete and needs no newer API than this server. An update to it runs the full suite.
+- The [web app](https://github.com/Waddleby/app-web) has its own tests, container and releases. `window.mjs` refuses a contract that would break the last two releases, and `install` opens the last two web apps on this server. A new route fails `TestRoutesReachTheBackend` until it is in [routes.json](../deploy/routes.json), which Caddy, the chart and the proxy examples are made from.
 - Required workflows have no trigger-level path exclusions. The scope script can skip expensive steps for prose and chart-only changes. It includes deletions and falls back to full checks if the event base is unavailable.
 - `./deploy/check.sh` runs the same checks locally, apart from the Helm and Kotlin parts.
 
@@ -46,7 +46,18 @@ Main publication requires `WADDLEBY_MERGE_QUEUE=true`. It does not create Git ta
 
 GitHub stores signed image attestations. BuildKit includes SBOMs and provenance in the image indexes. Existing `sha256-…` registry entries are signing metadata. Verify a main build with `gh attestation verify oci://ghcr.io/waddleby/backend@sha256:… --repo Waddleby/backend --signer-workflow Waddleby/backend/.github/workflows/release.yml --source-ref refs/heads/main --source-digest COMMIT`.
 
+## The first release with a separate web app
+
+This order is needed once. Delete this section afterwards.
+
+1. Merge app-web and release it with `npm run release`. Make the package `ghcr.io/waddleby/web` public and pull it without signing in. Until then the `install` job of the backend cannot pass.
+2. Merge the backend through the queue and release it with `deploy/release.sh`.
+3. Merge the website change right after the release, so both go live together. Its scheduled build fails in between, because the old generator refuses the new layout. The published site stays as it is.
+4. Update installations. A proxy that points at `chat` or `wb-…-api` changes in the same step, see [releases](../deploy/releases.md#the-first-release-with-a-separate-web-app).
+
 ## Publishing a backend release
+
+`deploy/release.sh 0.1.0-beta.16 notes.txt` does steps 2 and 3 with one confirmation. It releases the current main. The downloads and the chart name the newest web app by digest, which an installation can change on its own.
 
 1. Restrict creation of `v*` tags to administrators and block updates and deletion for everyone. Keep immutable releases enabled. Restrict the `release` environment to version tags. Keep trusted public SSH keys in the repository Actions variable `RELEASE_SIGNERS` in OpenSSH allowed-signers format, one line per key, for example `maintainer namespaces="git" ssh-ed25519 AAAA…`. Keep private keys off the runner.
 2. Use **Publish backend** on main with an empty input for a build rehearsal. To prepare a release, choose a reviewed commit on main and sign an annotated tag with an allowed SSH key. Put highlights and upgrade steps in the message body, which becomes the top of the release notes. Use `git tag -s vX.Y.Z COMMIT -F notes.txt --cleanup=verbatim` with `Waddleby vX.Y.Z` as the first line and push only that tag. Prereleases accept `-alpha.N`, `-beta.N` and `-rc.N`. A tag push verifies the signature, signed name and direct target and builds both platforms without publishing.

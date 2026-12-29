@@ -61,7 +61,7 @@ def check_release(values, extended=False):
             assert container_env["WADDLEBY_CONNECTOR_CHECKS"] == str(not extended).lower()
         if role == "worker":
             assert container_env["WADDLEBY_TRIAGE_MONTHLY_TOKENS"] == ("0" if extended else "50000000")
-        state = {v.get("subPath") for v in spec["containers"][0]["volumeMounts"] if v["name"] == "state"}
+        state = {v.get("subPath") for v in spec["containers"][0].get("volumeMounts", []) if v["name"] == "state"}
         if role == "api":
             assert state == {"access"}
             assert "WADDLEBY_GOOGLE_REDIRECT_URI" not in container_env
@@ -75,6 +75,13 @@ def check_release(values, extended=False):
             assert container_env["WADDLEBY_CONNECTIONS_DISCORD"] == str(extended).lower()
         rules = policies[role]
         assert rules["spec"]["podSelector"]["matchLabels"] == pod["metadata"]["labels"]
+        if role in ("web", "entry"):
+            # The pages come from a container without secrets, storage or a way out.
+            assert not mounts[role] and not any("persistentVolumeClaim" in v for v in spec["volumes"])
+            reach = {("UDP", 53), ("TCP", 53), ("TCP", 8080)} if role == "entry" else set()
+            assert ports(rules, "egress") == reach
+            assert ports(rules, "ingress") == ({("TCP", 8080)} if role == "web" or extended else set())
+            continue
         if role in ("postgres", "nats"):
             assert not ports(rules, "egress")
             rule, = rules["spec"]["ingress"]
@@ -104,7 +111,7 @@ def check_release(values, extended=False):
             elif port != 53:
                 target = "postgres" if port == 5432 else "nats"
                 assert peer == {"podSelector": policies[target]["spec"]["podSelector"]}
-        incoming = set()
+        incoming = {("TCP", 8080)} if role == "api" else set()
         if extended and role != "migrate":
             incoming.add(("TCP", 9090))
             if role == "api":
@@ -112,6 +119,9 @@ def check_release(values, extended=False):
         assert ports(rules, "ingress") == incoming
         for rule in rules["spec"].get("ingress", []):
             peer, = rule["from"]
+            if "namespaceSelector" not in peer:
+                assert peer["podSelector"]["matchLabels"][component] == "entry" and rule["ports"][0]["port"] == 8080
+                continue
             expected = "proxy" if rule["ports"][0]["port"] == 8080 else "monitor"
             assert peer["namespaceSelector"]["matchLabels"] == {namespace: expected}
             assert peer["podSelector"]["matchLabels"] == {"app": expected}
@@ -124,6 +134,23 @@ def check_release(values, extended=False):
     assert ("triage" in mounts) == extended
     if extended:
         assert mounts["triage"] == {"bus_triage"}
+
+
+def check_route():
+    """The public address leaves out the callback that only works on 127.0.0.1."""
+    gateway = {"proxyNamespace": "gateways", "proxyLabels": {"app": "gateway"}}
+    policies, docs = render({"web": {"origin": "https://pip.example.org:8443", "parentRefs": [{"name": "private", "namespace": "gateways"}], **gateway}})
+    route, = [d for d in docs if d["kind"] == "HTTPRoute"]
+    assert route["spec"]["hostnames"] == ["pip.example.org"]
+    api, web = route["spec"]["rules"]
+    assert {m["path"]["value"] for m in api["matches"]} == {"/v1", "/oauth", "/avatar", "/healthz", "/readyz"}
+    assert api["backendRefs"][0]["name"] == "wb-test-api" and web["backendRefs"][0]["name"] == "wb-test-entry"
+    # Both services behind the route have to accept the gateway.
+    for role in ("api", "entry"):
+        assert any(peer.get("podSelector", {}).get("matchLabels") == gateway["proxyLabels"] and "namespaceSelector" in peer
+                   for rule in policies[role]["spec"]["ingress"] for peer in rule["from"]), role
+    render({"web": {"parentRefs": [{"name": "private"}], **gateway}}, invalid=True)
+    render({"web": {"origin": "https://pip.example.org", "parentRefs": [{"name": "private"}]}}, invalid=True)
 
 
 def check_browser():
@@ -201,6 +228,7 @@ check_release({
     "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"discord":True,"google":True,
                   "meetTopic":"topic","meetSubscription":"subscription","slack":True}
 }, True)
+check_route()
 check_browser()
 check_scorer()
 check_models()
@@ -210,7 +238,8 @@ callbacks = {f"{app}RedirectURI": f"https://assistant.example.org/oauth/{app}/ca
 assert render({**https, "connectors": callbacks}) == render({**https, "connectors": {"google": True, "slack": True}})
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})
 assert not any(d["kind"] == "Job" for d in paused)
-assert all(d["spec"]["replicas"] == 0 for d in paused if d["kind"] == "Deployment")
+# The web app and its proxy write nothing.
+assert {d["metadata"]["labels"][component] for d in paused if d["kind"] == "Deployment" and d["spec"]["replicas"]} == {"web", "entry"}
 assert not any(d["metadata"]["name"] == "wb-test-content" for d in paused)
 for bad in [
     {"usage":{"dailyAIRuns":8}}, {"usage":{"connectorChecks":"false"}},

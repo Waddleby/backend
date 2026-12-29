@@ -59,11 +59,6 @@ func TestDiscordProfileLifecycle(t *testing.T) {
 	if form.Icon != service || form.Description == "" {
 		t.Fatal("missing Discord branding")
 	}
-	mark := httptest.NewRecorder()
-	mux.ServeHTTP(mark, httptest.NewRequest("GET", "/icons/"+form.Icon+".svg", nil))
-	if mark.Code != 200 || mark.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(mark.Body.String(), "<svg") {
-		t.Fatal("declared Discord icon is unavailable")
-	}
 	risk := form.Fields[0]
 	if risk.Key != "acknowledge" || risk.Type != "toggle" || risk.DefaultOn || !risk.Required || risk.Advanced {
 		t.Fatal("the warning must be followed by an unchecked, required acknowledgement")

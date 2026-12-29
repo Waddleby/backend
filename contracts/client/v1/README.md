@@ -1,12 +1,12 @@
 # Waddleby client API · v1
 
-**Contract 1.15.0 · Owner API**
+**Contract 1.16.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
 The owner API carries the same operations over two transports. Make HTTP sufficient for every core action. Add the WebSocket for low-latency commands, synchronization hints and previews. Ship a versioned contract bundle with each server release. A client can be built and tested without Swift, Go, PostgreSQL or NATS.
 
-**Versions.** A client accepts any server with its own major version and at least the minor version it needs. The first Apple client to do so accepts 1.4 and later. So a new minor version may add operations, optional fields and enum values a client can ignore. Removing or renaming something a released client reads, or sending it something it cannot handle, needs a new major version. Earlier Apple clients required the exact version.
+**Versions.** The contract stays at v1. A client accepts any server with at least the minor version it needs, and the server names the oldest client it works with as `oldestClient` in the reply of `GET /v1/settings/login`. A new minor version may add operations, optional fields and enum values a client can ignore. A removal raises `oldestClient` too, and only after two releases of the server and the web app have worked without the field. Outside this window a client says which side to update. Send a new request field only if the server lists its feature, because the server refuses fields it does not know. A changed default that an older client would show wrongly stays off until the client asks for it. See [decision 22](../../../docs/decisions/22-web-container.md#versions).
 
 This release corresponds to migration 112. Use the authenticated handshake to discover features. Never gate a client feature on an operator’s database version.
 
@@ -29,6 +29,10 @@ A browser session ends 30 minutes after its last use. Requests that change somet
 Once only a call keeps a session open, it can follow the socket, save the record of this call and read the newest messages of the conversation the call started in (`chat.history` with its `scope`, without `before` and `workspaceTag`). That reply is shorter. It has the messages without login codes, the capabilities, the prompts of this conversation without recipient (`line`) and `account`, and a workspace with only the identity, this topic and its schedules. `memory` is empty. Everything else answers 401 with `sign_in_again` and `WWW-Authenticate: Bearer error="insufficient_user_authentication"`, on the socket `sign_in_again` alone. The browser socket closes with 3003. Nothing ran. Keep the page and the call open, and sign in with the current session in `Authorization`. That renews the same session. Do not repeat the refused request by yourself, because someone else may have started it. Any other 401 ends the session.
 
 On an explicitly configured HTTPS origin the login response indicates passkey availability. Begin with passkey register or login. Use the returned publicKey options with the browser credential API, then submit the JSON result with X-Waddleby-Challenge set to the returned id. Registration and removal require a settings session. Each ceremony is single use, verifies the owner locally and expires after two minutes. List registered passkeys with `GET /v1/settings/passkeys` and remove one by its `id` with passkey revoke. `remove` still clears all of them. These routes are additive, so a server without them answers 404.
+
+## Keeping a browser signed in over an update
+
+Before the web app reloads into another version, it sends its unsent text to `POST /v1/settings/handover` and gets a one-time code. The tab stores only that code. The new version removes it first and then calls `POST /v1/settings/handover/claim`. The reply has a new session and the text, and the old session ends. A code works once and for 20 seconds. Locking or a new password ends it. A server before 1.16 answers 404, so the owner signs in again.
 
 ## Side questions
 

@@ -222,12 +222,6 @@ func TestGoogleBrowserBinding(t *testing.T) {
 		icon := setup.Groups[service].Form.Icon
 		if icon != service {
 			t.Errorf("%s setup card has icon %q", service, icon)
-			continue
-		}
-		mark := httptest.NewRecorder()
-		mux.ServeHTTP(mark, httptest.NewRequest("GET", "/icons/"+icon+".svg", nil))
-		if mark.Code != http.StatusOK || !strings.HasPrefix(mark.Header().Get("Content-Type"), "image/svg+xml") || !strings.Contains(mark.Body.String(), "<svg") {
-			t.Errorf("no SVG for %s", service)
 		}
 	}
 	res := send(t, mux, "fixture-session", &change{Service: "gmail", Entry: settings.Values{"name": "Work", "write": true}}, 200)

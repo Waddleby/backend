@@ -1,0 +1,4 @@
+{
+  "backend": ["/v1/*", "/oauth/*", "/auth/*", "/avatar/*", "/healthz", "/readyz"],
+  "loopbackOnly": ["/auth/*"]
+}

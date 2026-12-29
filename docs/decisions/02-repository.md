@@ -5,12 +5,12 @@
 | Repository | Owns |
 | --- | --- |
 | [backend](https://github.com/Waddleby/backend) | Go services, connectors, migrations, deployment manifests, runbooks and versioned contracts |
-| [app-web](https://github.com/Waddleby/app-web) | Browser client and the bundle the backend embeds |
+| [app-web](https://github.com/Waddleby/app-web) | Web app and its container |
 | app-apple | macOS and iOS clients |
 | meet-extension | Optional Chromium companion |
 | [website](https://github.com/Waddleby/website) | Landing page, guides and the browser configuration generator at [waddleby.app](https://waddleby.app/) |
 
-The backend pins app-web in `go.mod` like any other module, so the checksum database covers the bundle and an installation keeps one address. Dependabot proposes each release, and the merge queue tests the pair. For a change that spans both, merge a backward-compatible API change here first, then release the client. To try them together, run `npm run build` in app-web and `go work init . ../app-web` here. Git and Docker ignore `go.work`.
+The web app has its own container and releases, see [decision 22](22-web-container.md). Neither repository pins the other. A change that spans both can merge in any order, because each side works with the last two releases of the other. To try them together, run `npm run dev` in app-web against a local server, or set `WADDLEBY_WEB_IMAGE` to a local build.
 
 Connectors stay in the backend for now. They share the gateway's permission checks and event journal.
 

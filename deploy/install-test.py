@@ -1,5 +1,7 @@
 """Run the real installer in an isolated Compose project without provider sign-in."""
 import argparse
+import hashlib
+import io
 from http.client import HTTPConnection
 import json
 import os
@@ -8,14 +10,54 @@ import re
 import secrets
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
+
+
+def web_versions(request, compose, env, directory, password):
+    """Each supported release of the web app on this server, while the server keeps running."""
+    if "WADDLEBY_WEB_IMAGES" not in os.environ:
+        return
+    versions = [line.split() for line in os.environ["WADDLEBY_WEB_IMAGES"].splitlines()]
+    assert versions, "No web app to test"
+    # A named assistant skips the setup, which needs a real ChatGPT plan.
+    body = "Name: Pip\nColor: #7A5CFF\n".encode()
+    key = f"identity/{hashlib.sha256(body).hexdigest()}.md"
+    archive = io.BytesIO()
+    with tarfile.open(fileobj=archive, mode="w") as tar:
+        info = tarfile.TarInfo(key)
+        info.size, info.uid, info.gid = len(body), 10001, 10001
+        tar.addfile(info, io.BytesIO(body))
+    subprocess.run(["docker", "compose", "run", "--rm", "-T", "--no-deps", "archive", "-xf", "-"],
+                   cwd=directory, env=env, input=archive.getvalue(), check=True)
+    compose("exec", "-T", "postgres", "psql", "-qX", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "assistant",
+            "-c", f"UPDATE assistant.chat_automation SET identity_key='{key}',identity_rev=1")
+    before = compose("ps", "-q", "chat", "caddy")
+    # Below node_modules, so the test of each release finds its browser library.
+    script = Path(__file__).resolve().parents[1] / "node_modules/.cache/web-test.mjs"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    for image, test in versions:
+        script.write_bytes(Path(test).read_bytes())
+        env["WADDLEBY_WEB_IMAGE"] = image
+        compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "60", "web")
+        address = "http://" + compose("port", "caddy", "8080")
+        # The script comes from another repository, so it gets no token. The password
+        # is not an argument, because a failure prints the command.
+        needed = {key: os.environ[key] for key in ("PATH", "HOME", "CI") if key in os.environ}
+        result = subprocess.run(["node", script, address], env={**needed, "WADDLEBY_TEST_PASSWORD": password},
+                                stdout=subprocess.PIPE, text=True, check=True)
+        assert "PASS web" in result.stdout, "The page test of the web app did not run"
+        print(result.stdout.strip())
+    assert before == compose("ps", "-q", "chat", "caddy"), "Updating the web app restarted something else"
 
 
 def exercise(directory, soak_minutes=0):
     # Ignore operator .env files, overrides, project names and provider settings.
     env = {key: os.environ[key] for key in ("HOME", "PATH", "DOCKER_CONFIG", "DOCKER_HOST", "DOCKER_CONTEXT") if key in os.environ}
     env.update(COMPOSE_PROJECT_NAME="wbinstall" + secrets.token_hex(8), WADDLEBY_PORT="0")
+    if web := os.environ.get("WADDLEBY_WEB_IMAGES", "").split():
+        env["WADDLEBY_WEB_IMAGE"] = web[0]
 
     def run(*args, **kwargs):
         return subprocess.run(args, cwd=directory, env=env, check=True, text=True, **kwargs)
@@ -28,7 +70,7 @@ def exercise(directory, soak_minutes=0):
             raise
 
     def request(path, payload=None, *, session="", expected=200):
-        address = compose("port", "chat", "8080")
+        address = compose("port", "caddy", "8080")
         assert address.startswith("127.0.0.1:")
         conn = HTTPConnection(address, timeout=10)
         try:
@@ -68,6 +110,11 @@ def exercise(directory, soak_minutes=0):
         assert {item["source"] for item in gateway["secrets"]} == {"bus_gateway", "google_oauth"}
         assert not any(item["source"] == "google_oauth" for item in config["services"]["chat"]["secrets"])
         assert "db" not in gateway["networks"] and not gateway.get("ports")
+        # Compose merges networks with the same name, also those of an overlay.
+        merged = json.loads(compose("-f", "compose.yaml", "-f", "deploy/compose/browser.yaml",
+                                    "config", "--no-interpolate", "--format", "json"))
+        assert merged["networks"]["pages"]["internal"]
+        assert {name for name, service in merged["services"].items() if "pages" in service.get("networks", {})} == {"web", "caddy"}
         # The fictional account has no tool grants or automatic checks.
         run(sys.executable, "deploy/prepare.py", "--apps", "github")
         compose("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "90", "gateway")
@@ -105,10 +152,11 @@ def exercise(directory, soak_minutes=0):
             assert "Existing database volume" in error.stderr
         else:
             raise AssertionError("Installer accepted an existing database")
+        web_versions(request, compose, env, directory, password)
         print("PASS first sign-in, persisted owner, readiness and reinstall refusal")
         if soak_minutes:
             ids = compose("ps", "-q").splitlines()
-            assert len(ids) == 6
+            assert len(ids) == 8
             start = time.monotonic()
             for sample in range(4 * soak_minutes + 1):
                 time.sleep(max(0, start + 15 * sample - time.monotonic()))
@@ -132,7 +180,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.soak_minutes < 0:
         parser.error("duration must be nonnegative")
+    # As in a shell that just made a backup. The containers run as other users.
+    os.umask(0o077)
     with tempfile.TemporaryDirectory() as work:
         subprocess.run(["git", "checkout-index", "--all", "--prefix=" + work + "/"],
                        check=True, cwd=Path(__file__).resolve().parents[1])
+        skill = Path(work, "skills/exhibition/SKILL.md")
+        skill.parent.mkdir()
+        skill.write_text("---\nname: exhibition\ndescription: Plan a visit\n---\nCheck the opening hours.\n")
         exercise(work, args.soak_minutes)

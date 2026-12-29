@@ -35,6 +35,8 @@ jobs:
       - &scope
         id: scope
         run: bash .github/ci/scope.sh
+      - name: Caddy, the chart and the guide have the paths of the backend
+        run: python3 deploy/routes.py --check
       - name: Check release signing and commit policies
         if: steps.scope.outputs.chart == 'true'
         run: bash .github/ci/test-policy.sh
@@ -51,7 +53,7 @@ jobs:
           for arch in amd64 arm64; do
             docker buildx bake -f deploy/release.hcl --set "*.platform=linux/$arch" --check
           done
-          python deploy/package.py "$VERSION" "sha256:$(printf '%064d' 1)" "sha256:$(printf '%064d' 2)" "$RUNNER_TEMP/bundle"
+          python deploy/package.py "$VERSION" "sha256:$(printf '%064d' 1)" "sha256:$(printf '%064d' 2)" "sha256:$(printf '%064d' 3)" "$RUNNER_TEMP/bundle"
           (cd "$RUNNER_TEMP/bundle" && sha256sum --check SHA256SUMS)
       - &go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -110,6 +112,7 @@ jobs:
           npm install --global --ignore-scripts --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"
           pnpm install --frozen-lockfile --ignore-scripts
           node contracts/client/v1/check.mjs
+          node contracts/client/v1/window.mjs
           node contracts/verify.mjs
 
   database:
@@ -153,9 +156,14 @@ jobs:
       - name: Migration, backup and restore
         if: steps.scope.outputs.full == 'true'
         run: ./deploy/smoke.sh
-      - name: Fresh installation and enrollment
+      - name: Fresh installation and enrollment, with the last two web apps
         if: steps.scope.outputs.full == 'true'
-        run: python3 deploy/install-test.py
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          WADDLEBY_WEB_IMAGES=$(bash .github/ci/web-images.sh)
+          export WADDLEBY_WEB_IMAGES
+          python3 deploy/install-test.py
 
   # The two checks that the main branch rules require.
   test:

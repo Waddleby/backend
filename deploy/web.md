@@ -1,6 +1,6 @@
 # Web setup and settings
 
-Use Docker Compose v2.24.4 or newer, Python 3 and the matching backend checkout. The examples use `https://pip.example.com`. Replace it with your own DNS name. Only Caddy publishes a host port. The public documentation site never needs your credentials.
+Use Docker Compose v2.24.4 or newer, Python 3 and the matching backend checkout. Docker 28 or newer is recommended, because older versions let other devices in the same network reach ports on `127.0.0.1`. The examples use `https://pip.example.com`. Replace it with your own DNS name. Only the included Caddy publishes a host port. The public documentation site never needs your credentials.
 
 ## First install
 
@@ -25,7 +25,10 @@ Name the egg to start setup. Each answer adds a crack. During the hatch, two sho
 
 ### HTTPS with Caddy
 
-[The Caddy overlay](compose/caddy.yaml) mounts [deploy/Caddyfile](Caddyfile) and proxies the original host, WebSocket upgrades, health endpoint and connector callbacks to `chat:8080` on the ingress network. Use the HTTPS hostname for the browser, passkeys, Apple pairing and OAuth. The proxy rejects public client IPs and blocks the separate plan callback under `/auth/`. Keep the host firewall restricted to trusted clients. Container bridges or upstream proxies can hide client addresses. Never expose the owner console by forwarding public requests through a trusted private address.
+The included Caddy is the one address of an installation. It sends the paths in [routes.json](routes.json) to `chat` and everything else to `web`, the container with the web app. Without a domain it listens on `127.0.0.1:8080` only. [The HTTPS overlay](compose/caddy.yaml) adds your domain and keeps the local port, which the ChatGPT sign-in needs. Use the HTTPS hostname for the browser, passkeys, Apple pairing and OAuth. This address refuses public clients and the ChatGPT callback under `/auth/`. Keep the host firewall restricted to trusted clients. Never forward public requests through a trusted private address.
+
+- **Port in use.** Set `WADDLEBY_PORT` for the local port or `WADDLEBY_HTTPS_PORT` for HTTPS in `.env`. The HTTPS port becomes part of your address, so register passkeys and OAuth callbacks with it. Automatic public certificates need port 443.
+- **Caddy behind another proxy.** Set `WADDLEBY_TRUSTED_PROXIES` to the address or range of that proxy. Until then Caddy refuses forwarded requests, because every visitor would seem to come from the private address of the proxy. The proxy has to send `X-Forwarded-For`. `X-Real-IP` or `Forwarded` alone is refused.
 
 - **Publicly trusted certificate.** Point DNS at the server. Caddy must be able to reach the issuer, and the issuer must reach TCP 443 for [TLS-ALPN validation](https://caddyserver.com/docs/automatic-https). Use private DNS for owner access over the LAN or VPN. If you cannot expose 443 for validation, choose the private CA.
 - **Private certificate.** Set `WADDLEBY_CADDY_TLS="tls internal"` in the source deployment’s `.env`, or select **Use Caddy’s private CA** in the generator. Set up DNS on every client network. After startup copy the public root using the command below. Verify its fingerprint through a trusted channel and trust that root on the Mac, phone and other clients. Never distribute the signing key. Back up `caddy_data` securely along with the account volumes.
@@ -37,6 +40,61 @@ curl --cacert ./Waddleby-root.crt -i https://pip.example.com/readyz
 ```
 
 For public certificates use `curl -i https://pip.example.com/readyz`. Expect HTTP 204. For generated files use `docker compose -f compose.waddleby.yaml` and include the selected HTTPS port if different from 443. Keep `caddy_config` and `caddy_data` across restarts. Do not combine the bundled Caddy service with another listener on the same port. To listen on one address only, set `ports: !override ["192.168.1.10:443:443"]` for `caddy` in an overlay of your own after it. For the ChatGPT plan provider, use the [host-side login](plan.md#connect).
+
+### Your own proxy
+
+If you already run a proxy, choose one of two ways. In both, keep the original host and WebSocket upgrades, allow request bodies of 4 MB and answers that take up to 100 seconds. The containers send their own security headers, so add none and remove none.
+
+**Keep the included Caddy.** Point your proxy at `127.0.0.1:8080` on the host, or at `caddy:8080` on the network `ingress`. Nothing else changes, also when a later release adds paths. A proxy that used `127.0.0.1:8080` before needs no change.
+
+**Split the paths yourself.** Connect your proxy to the networks `ingress` and `pages`. Leave the included Caddy running on `127.0.0.1:8080`, because [connecting ChatGPT](plan.md#connect) only works there. Compare the paths with [routes.json](routes.json) at each update. A page titled “Your proxy needs one change” means that everything still goes to the backend.
+
+Traefik, as an override file after the others:
+
+```yaml
+services:
+  chat:
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${COMPOSE_PROJECT_NAME}_ingress
+      # routes.json: traefik
+      traefik.http.routers.waddleby-api.rule: Host(`pip.example.com`) && (PathPrefix(`/v1/`) || PathPrefix(`/oauth/`) || PathPrefix(`/avatar/`) || Path(`/healthz`) || Path(`/readyz`))
+      traefik.http.routers.waddleby-api.priority: "100"
+      traefik.http.routers.waddleby-api.entrypoints: websecure
+      traefik.http.routers.waddleby-api.tls: "true"
+      traefik.http.services.waddleby-api.loadbalancer.server.port: "8080"
+  web:
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${COMPOSE_PROJECT_NAME}_pages
+      traefik.http.routers.waddleby-web.rule: Host(`pip.example.com`)
+      traefik.http.routers.waddleby-web.priority: "1"
+      traefik.http.routers.waddleby-web.entrypoints: websecure
+      traefik.http.routers.waddleby-web.tls: "true"
+      traefik.http.services.waddleby-web.loadbalancer.server.port: "8080"
+```
+
+nginx, with `map $http_upgrade $connection_upgrade { default upgrade; "" ""; }` in the `http` block and this in the `server` block of your address:
+
+```nginx
+client_max_body_size 4m;
+proxy_http_version 1.1;
+proxy_set_header Host $http_host;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection $connection_upgrade;
+proxy_read_timeout 120s;
+resolver 127.0.0.11 valid=10s;
+
+# routes.json: nginx
+location ~ ^/((v1|oauth|avatar)/|(healthz|readyz)$) {
+    set $api chat:8080;
+    proxy_pass http://$api;
+}
+location / {
+    set $web web:8080;
+    proxy_pass http://$web;
+}
+```
 
 ### First review and meeting handoffs
 

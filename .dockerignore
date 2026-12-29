@@ -51,6 +51,9 @@
 !NOTICE
 !deploy/licenses.sh
 !deploy/build.sh
+!deploy/routes.go
+!deploy/routes.json
+!console/pip.svg
 !browser/*.go
 !browser/remote/*.go
 !browser/chrome/policy.json

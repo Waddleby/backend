@@ -1,0 +1,130 @@
+{{- $name := include "wb.name" . }}
+{{- $v := .Values }}
+{{- $roles := list "web" }}
+{{- if $v.web.entry }}{{ $roles = append $roles "entry" }}{{ end }}
+{{- range $role := $roles }}
+{{- $web := eq $role "web" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-{{ $role }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $role }}
+spec:
+  # It has no state, so it can keep running during maintenance and overlap in an update.
+  replicas: 1
+  # The gateway learns about a new pod and forgets the old one within this time.
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      {{- include "wb.labels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $role }}
+  template:
+    metadata:
+      labels:
+        {{- include "wb.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $role }}
+      {{- if not $web }}
+      annotations:
+        waddleby.app/routes: {{ $.Files.Get "files/Caddyfile" | sha256sum | quote }}
+      {{- end }}
+    spec:
+      {{- include "wb.pod" (dict "root" $ "uid" 10001) | nindent 6 }}
+      containers:
+        - name: {{ $role }}
+          image: {{ ternary $v.images.web $v.images.caddy $web | quote }}
+          imagePullPolicy: {{ ternary $v.images.pullPolicy "IfNotPresent" $web }}
+          {{- if $web }}
+          env:
+            - {name: WADDLEBY_DRAIN, value: 8s}
+          {{- else }}
+          # The binary in the image may bind low ports, which a pod without
+          # capabilities cannot start. A copy has no such permission.
+          command: ["/bin/sh", "-ec", "cp /usr/bin/caddy /tmp/server && exec /tmp/server run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+          env:
+            - {name: WADDLEBY_API, value: "{{ $name }}-api:8080"}
+            - {name: WADDLEBY_WEB, value: "{{ $name }}-web:8080"}
+            - {name: XDG_DATA_HOME, value: /tmp}
+            - {name: XDG_CONFIG_HOME, value: /tmp}
+          {{- end }}
+          {{- include "wb.harden" $ | nindent 10 }}
+          resources:
+            {{- index $v.resources $role | toYaml | nindent 12 }}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            {{- if $web }}
+            httpGet: {path: /version.json, port: http}
+            {{- else }}
+            tcpSocket: {port: http}
+            {{- end }}
+            periodSeconds: 5
+          {{- if not $web }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/caddy, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: {{ $name }}-entry}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+          {{- else }}
+      volumes: []
+          {{- end }}
+{{- end }}
+{{- if $v.web.entry }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-entry
+  labels:
+    {{- include "wb.labels" . | nindent 4 }}
+data:
+  Caddyfile: |
+    {{- .Files.Get "files/Caddyfile" | nindent 4 }}
+{{- end }}
+{{- with $v.web.parentRefs }}
+---
+# The paths come from deploy/routes.json in the backend repository.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "wb.labels" $ | nindent 4 }}
+  {{- with $v.web.routeAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- toYaml . | nindent 4 }}
+  hostnames:
+    - {{ (urlParse $v.web.origin).host | splitList ":" | first | quote }}
+  rules:
+    - matches:
+        {{- $routes := $.Files.Get "files/routes.json" | fromJson }}
+        {{- range $routes.backend }}
+        {{- if has . $routes.loopbackOnly }}
+        {{- else if hasSuffix "/*" . }}
+        - path: {type: PathPrefix, value: {{ trimSuffix "/*" . | quote }}}
+        {{- else }}
+        - path: {type: Exact, value: {{ . | quote }}}
+        {{- end }}
+        {{- end }}
+      # The chat stays connected over a WebSocket.
+      timeouts: {request: 0s}
+      backendRefs:
+        - {name: {{ $name }}-api, port: 8080}
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      backendRefs:
+        # Through the entry, which explains it if the web app is down.
+        - {name: {{ $name }}-{{ ternary "entry" "web" $v.web.entry }}, port: 8080}
+{{- end }}

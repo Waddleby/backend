@@ -15,7 +15,7 @@ import yaml
 # Never glob the deployment root. Operators keep overrides and secrets there.
 files = [
     "LICENSE", "NOTICE", "skills/README.md",
-    "deploy/prepare.py", "deploy/install.py", "deploy/Caddyfile",
+    "deploy/prepare.py", "deploy/install.py", "deploy/Caddyfile", "deploy/https.caddy", "deploy/routes.json", "deploy/web.py",
     "deploy/slack-manifest.py", "gateway/slack-manifest.json", "deploy/releases.md", "deploy/plan.md",
     "deploy/readiness.md", "deploy/content.md", "deploy/web.md", "deploy/README.md",
     "deploy/helm/waddleby/README.md", "deploy/helm/waddleby/values.yaml",
@@ -40,6 +40,9 @@ def compose(root, images):
         for service in config["services"].values():
             if build := service.pop("build", None):
                 service["image"] = images[build["target"]]
+        if web := config["services"].get("web"):
+            # .env can name another release of the web app without a new backend.
+            web["image"] = "${WADDLEBY_WEB_IMAGE:-" + images["web"] + "}"
         dest.write_text(yaml.safe_dump(config, sort_keys=False, width=4096))
 
     # Check the final Compose model, including Caddy's !reset and both triage choices.
@@ -57,7 +60,9 @@ def compose(root, images):
             expected = images["agent" if role == "agent" else "chat"]
             if "build" in services[role] or services[role].get("image") != expected:
                 raise ValueError(f"Unexpected build or image for {role}")
-        if services["chat"].get("ports"):
+        if services["web"].get("image") != images["web"]:
+            raise ValueError("Unexpected image for web")
+        if [role for role in services if services[role].get("ports")] != ["caddy"]:
             raise ValueError("Only Caddy should publish a port")
 
 
@@ -89,16 +94,18 @@ def main():
     parser.add_argument("version")
     parser.add_argument("chat_digest")
     parser.add_argument("agent_digest")
+    parser.add_argument("web_digest")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     number = r"(?:0|[1-9][0-9]*)"
     if not re.fullmatch(rf"v{number}\.{number}\.{number}(-(alpha|beta|rc)\.{number})?", args.version):
         parser.error("Expected vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N")
-    for digest in (args.chat_digest, args.agent_digest):
+    for digest in (args.chat_digest, args.agent_digest, args.web_digest):
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             parser.error("Expected an immutable sha256 image digest")
     images = {"chat": "ghcr.io/waddleby/backend@" + args.chat_digest,
-              "agent": "ghcr.io/waddleby/agent@" + args.agent_digest}
+              "agent": "ghcr.io/waddleby/agent@" + args.agent_digest,
+              "web": "ghcr.io/waddleby/web@" + args.web_digest}
 
     out = args.output
     out.mkdir()

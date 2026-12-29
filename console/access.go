@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json/v2"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -53,6 +54,7 @@ func (s *session) fresh() bool { return time.Since(s.used) < idle }
 type access struct {
 	mu        sync.Mutex
 	sessions  map[string]*session
+	handovers map[string]handover // By the digest of their code.
 	failures  int
 	retry     time.Time
 	code      string
@@ -77,6 +79,7 @@ func (a *access) end(token string) {
 	if s := a.sessions[token]; s != nil {
 		close(s.ended)
 		delete(a.sessions, token)
+		maps.DeleteFunc(a.handovers, func(_ string, h handover) bool { return h.session == token })
 	}
 }
 
@@ -192,6 +195,7 @@ func (c *Console) changePassword(w http.ResponseWriter, r *http.Request) {
 			a.end(other)
 		}
 	}
+	clear(a.handovers)
 	current.used = time.Now()
 	a.withdraw()
 	w.WriteHeader(204)
@@ -215,7 +219,7 @@ func (c *Console) login(w http.ResponseWriter, r *http.Request) {
 			// A failed artwork lookup must never block authentication.
 			hatched, _ = c.Store.Hatched(ctx)
 		}
-		_ = json.MarshalWrite(w, map[string]any{"create": create, "hatched": hatched, "passkey": c.passkeyStatus(r)})
+		_ = json.MarshalWrite(w, map[string]any{"create": create, "hatched": hatched, "passkey": c.passkeyStatus(r), "contract": chat.Contract, "oldestClient": chat.OldestClient})
 		return
 	}
 	var input struct {

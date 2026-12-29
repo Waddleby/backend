@@ -26,7 +26,10 @@ agent=$(jq -er '.agent["containerimage.digest"]' "$meta")
 printf 'chat=%s\nagent=%s\n' "$chat" "$agent" >> "$GITHUB_OUTPUT"
 if [[ $GITHUB_REF == refs/heads/main ]]; then exit 0; fi
 
-python deploy/package.py "$VERSION" "$chat" "$agent" release
+# The newest web app that this commit was tested with. Installations can change it on their own.
+web=$(bash "$(dirname "${BASH_SOURCE[0]}")/web-images.sh")
+web=${web%% *}
+python deploy/package.py "$VERSION" "$chat" "$agent" "${web#*@}" release
 
 # Read from the immutable index, even if someone moves a registry tag mid-run.
 for image in "backend@$chat" "agent@$agent"; do
@@ -63,6 +66,7 @@ Both pin the Linux AMD64 and ARM64 image indexes. Each platform has an SPDX inve
 ~~~
 ghcr.io/waddleby/backend@$chat
 ghcr.io/waddleby/agent@$agent
+$web
 oci://ghcr.io/waddleby/charts/waddleby@$chart
 ~~~
 NOTES

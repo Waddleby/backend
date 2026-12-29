@@ -26,11 +26,11 @@ Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind yo
   <a href="docs/images/ferry-iphone.png"><img src="docs/images/ferry-iphone.png" width="24%" alt="For You on iPhone, asking whether to send an email that holds six ferry seats"></a>
 </p>
 
-*Fictional trip in the private Apple previews. The web client ships with the server and works on its own.*
+*Fictional trip in the private Apple previews. The web app runs next to the server.*
 
 ## Run your own server
 
-For Linux AMD64 or ARM64, start with the [v0.1.0-beta.15 downloads](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.15) and [verify the signed checksums](deploy/releases.md#verify-the-downloads). The Compose bundle and Helm chart use the same prebuilt images. For a fresh Compose install, run `python3 deploy/install.py` in the extracted directory.
+For Linux AMD64 or ARM64, start with the [newest downloads](https://github.com/Waddleby/backend/releases) and [verify the signed checksums](deploy/releases.md#verify-the-downloads). The Compose bundle and Helm chart use the same prebuilt images. For a fresh Compose install, run `python3 deploy/install.py` in the extracted directory.
 
 To build from source instead, use Git, Python 3 and Docker Compose v2.24.4 or newer. Run the following in a fresh directory on the Docker host.
 
@@ -93,7 +93,7 @@ The `waddleby` binary routes commands through Cobra. Each role decodes its own V
 | `inference`, `agenttools` and `mcpclient` | Prompts, tool validation and permitted MCP reads |
 | `evals` | Synthetic cases, replay, live comparison and grading without an executor |
 | `triage` | [Routine batching and optional scoring by OpenAI Decisions or a model you choose](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
-| `console` and `push` | Sign-in, device pairing, serving the [web client](https://github.com/Waddleby/app-web) and Apple notifications |
+| `console` and `push` | Sign-in, device pairing and Apple notifications |
 | `browser` | [Optional shared browser](deploy/browser.md): the proxy and relay around Chrome, the Node service that operates it and the client of the worker |
 | `gateway` and `connector` | Account permissions, approval checks, provider sessions, tools and events |
 | `telemetry` | Bounded operational metrics and structured logs |
@@ -139,4 +139,4 @@ The optional [contract checks](contracts/README.md) use Node 26 and pnpm 12.29.0
 
 Original backend code is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party materials and attribution.
 
-The license does not cover our artwork: Pip, the app icons, the logo, and our own pictures and screenshots, here everything in [docs/images](docs/images). All rights to it are reserved. You may use it unchanged to build, run, contribute to and pass on Waddleby itself, including its container images. You may not use it for another product, or to make a changed version look like the official Waddleby.
+The license does not cover our artwork: Pip, the app icons, the logo, and our own pictures and screenshots, here everything in [docs/images](docs/images) and Pip in `console/pip.svg`. All rights to it are reserved. You may use it unchanged to build, run, contribute to and pass on Waddleby itself, including its container images. You may not use it for another product, or to make a changed version look like the official Waddleby.

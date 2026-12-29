@@ -49,6 +49,8 @@ secrets:
 services:
   postgres:
     cpus: 0
+  chat:
+    ports: ["127.0.0.1::8080"]
   check:
     volumes: [/var/lib/waddleby/content, "${WADDLEBY_TEST_BUS}/../seed:/seed:ro"]
     build: {context: ., target: database-test}

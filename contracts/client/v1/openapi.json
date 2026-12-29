@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Waddleby client API",
-    "version": "1.15.0",
+    "version": "1.16.0",
+    "x-oldest-client": "1.11.0",
     "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
   },
   "security": [{"owner": [], "contract": []}],
@@ -214,6 +215,30 @@
           "200": {"description": "Installed and personal skills", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/SkillLibrary"}}}},
           "401": {"description": "Unlock settings"},
           "503": {"description": "Skills unavailable"}
+        }
+      }
+    },
+    "/v1/settings/handover": {
+      "post": {
+        "operationId": "settingsHandover",
+        "security": [{"settingsSession": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/StartHandover"}}}},
+        "responses": {
+          "200": {"description": "Handover", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/Handover"}}}},
+          "401": {"description": "Sign in again"},
+          "413": {"description": "Too much text. Nothing was kept"},
+          "429": {"description": "Wait a few seconds"}
+        }
+      }
+    },
+    "/v1/settings/handover/claim": {
+      "post": {
+        "operationId": "settingsHandoverClaim",
+        "security": [],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/ClaimHandover"}}}},
+        "responses": {
+          "200": {"description": "ClaimedHandover", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/ClaimedHandover"}}}},
+          "401": {"description": "Used, expired, or the session ended meanwhile. Sign in again"}
         }
       }
     },
