@@ -31,7 +31,7 @@ To choose a model for a role, see [Configuration](#configuration). Rebuild the w
 
 ## Turn startup
 
-Turns share no conversation state with the provider. Each one sends its complete input. Its own tool calls continue over the same connection. The agent keeps up to eight idle connections for 50 seconds and reuses one only for the same role. A turn after a longer pause opens a new connection and still finds its [prompt cache](plan.md#prompt-cache).
+Turns share no conversation state with the provider. Each one sends its complete input. Its own tool calls continue over the same connection. The agent keeps up to eight idle connections for 50 seconds and reuses one only for the same role. A turn after a longer pause opens a new connection. GPT-6.3 Astra then still finds its [prompt cache](plan.md#prompt-cache) for some minutes.
 
 ## Related reads
 
