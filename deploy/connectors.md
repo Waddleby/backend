@@ -197,6 +197,7 @@ A card can start with **Check first**. Fixed rules in the gateway and the agent 
 | Looks like a password, key, code, bank, card or identity number | A word such as “password” right before a value with a digit, a known key format, or a number with a valid checksum | Your own bank number on an invoice, a door PIN for a guest. Passwords without a digit are missed, and so are bank numbers of countries the list does not have |
 | Repeats a number or address from somewhere else | An email address, a street with its number, or a number of eight digits or more that Pip read in this turn, but not in the conversation it answers and not in your words | Passing on a phone number, a meeting ID or an order number on purpose. It sees neither other wording nor earlier turns |
 | Many people | More than ten guests hear about it | Large regular meetings |
+| Pip asked for something before this, and it was not done or could not be confirmed | An earlier request of the same message expired, changed, was declined or has an unknown outcome, and this one sends something. The gateway knows the order, not whether one depends on the other | Two requests that have nothing to do with each other |
 
 These rates are estimates. Compare them with your own cards for a few weeks. If more than one card in ten has a warning, a rule is too eager. The first two need permission to search the mailbox without reading it. For invitations and shared files the mailbox of the same Google account is used. If a lookup fails, the card says nothing about it.
 

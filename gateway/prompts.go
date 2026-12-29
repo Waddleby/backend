@@ -93,7 +93,7 @@ func (c *Service) prompt(v *review) integration.Prompt {
 	}
 	switch p.State {
 	case "pending":
-		for _, w := range v.Warnings {
+		for _, w := range c.unusual(v) {
 			p.Warnings = append(p.Warnings, integration.PromptWarning{Code: w.Code, Text: integration.Visible(w.Text)})
 		}
 		p.Expires, p.Remind = v.Expires.Truncate(time.Second), v.Remind.Truncate(time.Second)
@@ -210,9 +210,9 @@ func (c *Service) details(v *review) *integration.PromptDetails {
 	if v.EditField != "" && json.Unmarshal([]byte(v.Query.Arguments), &args) == nil {
 		text, _ = args[v.EditField].(string)
 	}
-	if len(v.Warnings) > 0 {
+	if found := c.unusual(v); len(found) > 0 {
 		var lines []string
-		for _, w := range v.Warnings {
+		for _, w := range found {
 			lines = append(lines, integration.Visible(w.Text))
 		}
 		d.Fields = append(d.Fields, integration.PromptField{Label: integration.WarningField, Value: strings.Join(lines, "\n")})

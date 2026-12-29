@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/turn"
@@ -118,6 +119,68 @@ func TestRecipientWarnings(t *testing.T) {
 			}
 			if slices.ContainsFunc(f.Prompts(), func(p integration.Prompt) bool { return len(p.Warnings) > 0 }) {
 				t.Fatal("still warns after the decision")
+			}
+		})
+	}
+}
+
+// "I moved our meeting" can still be approved after the move did not happen.
+// The card says so, and nothing more.
+func TestEarlierRequestMissed(t *testing.T) {
+	for _, tc := range []struct {
+		name, tool, args string
+		end              func(*testing.T, *fakeGoogle, string)
+		says             string
+	}{
+		{"still open", "reply", "", func(*testing.T, *fakeGoogle, string) {}, ""},
+		{"expired", "reply", "", func(_ *testing.T, f *fakeGoogle, id string) { f.reviews[id].Expires = time.Now().Add(-time.Second) }, "Pip asked for “Update event” before this. It was not done."},
+		{"declined", "reply", "", func(t *testing.T, f *fakeGoogle, id string) { _, _ = verdict(t, f.Service, "decline", id) }, "Pip asked for “Update event” before this. It was not done."},
+		{"nobody knows", "reply", "", func(t *testing.T, f *fakeGoogle, id string) {
+			f.hook = func(path string) bool { return strings.HasPrefix(path, "GET ") }
+			_, _ = verdict(t, f.Service, "approve", id)
+			f.hook = nil
+		}, "Pip asked for “Update event” before this. It could not be confirmed."},
+		{"done", "reply", "", func(t *testing.T, f *fakeGoogle, id string) { _, _ = verdict(t, f.Service, "approve", id) }, ""},
+		{"taken back by Pip", "reply", "", func(t *testing.T, f *fakeGoogle, id string) {
+			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: turn.Withdraw, Tool: id}); err != nil {
+				t.Fatal(err)
+			}
+		}, ""},
+		{"a draft reaches nobody", "create_draft", `{"to":"ada@example.org","subject":"Hut","body":"I moved it."}`, func(_ *testing.T, f *fakeGoogle, id string) { f.reviews[id].Expires = time.Now().Add(-time.Second) }, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := proposals(t)
+			f.thread = mailThread
+			move := f.ask(t, "update_event", `{"eventId":"review_20310304T150000Z","location":"Hut"}`)["reviewId"]
+			args := tc.args
+			if args == "" {
+				args = `{"threadId":"t1","messageId":"a1","to":"ada@example.org","subject":"Re: Hut","body":"I moved our meeting."}`
+			}
+			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: "google_2222222222222222.gmail", Tool: tc.tool, Arguments: args}); err != nil {
+				t.Fatal(err)
+			}
+			var mail string
+			for _, p := range f.Prompts() {
+				if p.ID != move {
+					mail = p.ID
+				}
+			}
+			tc.end(t, f, move)
+			p, err := f.Prompt(mail)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.says == "" {
+				if len(p.Warnings) != 0 {
+					t.Fatal("a hint without a reason", p.Warnings)
+				}
+				return
+			}
+			if len(p.Warnings) != 1 || p.Warnings[0].Text != tc.says || p.Details.Fields[0].Value != tc.says {
+				t.Fatal(p.Warnings, p.Details.Fields[0])
+			}
+			if state, err := verdict(t, f.Service, "approve", mail); err != nil || state != "done" {
+				t.Fatal("the hint blocked it", state, err)
 			}
 		})
 	}

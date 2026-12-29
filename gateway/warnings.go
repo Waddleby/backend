@@ -29,6 +29,7 @@ const (
 	warnMany      = "many"
 	warnSensitive = "sensitive"
 	warnElsewhere = "elsewhere"
+	warnEarlier   = "earlier"
 )
 
 // manyGuests is more than a usual meeting.
@@ -72,6 +73,31 @@ func (c *Service) warn(ctx context.Context, t target, r rule, q turn.ToolQuery, 
 	if guests > manyGuests {
 		add(warnMany, strconv.Itoa(guests)+" people get a message about this.")
 	}
+	return out[:min(len(out), 3)]
+}
+
+// unusual is what the card shows: what was found when Pip asked, and whether
+// something it asked for before did not happen. A mail could say that it did.
+// The gateway knows only the order, so it states only that. Caller holds c.mu.
+func (c *Service) unusual(v *review) []integration.PromptWarning {
+	if !v.sends() || v.origin == "" {
+		return v.Warnings
+	}
+	var last *review
+	for _, o := range c.reviews {
+		missed := slices.Contains([]string{"expired", "changed", "denied", "unconfirmed"}, o.State) && o.Progress != "withdrawn" && o.Progress != "repeated"
+		if missed && o.origin == v.origin && o.order().Before(v.order()) && (last == nil || last.order().Before(o.order())) {
+			last = o
+		}
+	}
+	if last == nil {
+		return v.Warnings
+	}
+	end := "It was not done."
+	if last.State == "unconfirmed" || last.Progress == "uncertain" {
+		end = "It could not be confirmed."
+	}
+	out := append([]integration.PromptWarning{{Code: warnEarlier, Text: "Pip asked for “" + last.Card.Title + "” before this. " + end}}, v.Warnings...)
 	return out[:min(len(out), 3)]
 }
 
