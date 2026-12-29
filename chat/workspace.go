@@ -371,9 +371,6 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
  ORDER BY e.seq DESC LIMIT 3) recent`, j.topic, j.seq).Scan(&view.RecentCalls); err != nil {
 			return "", err
 		}
-		if view.Running, err = j.loadRunning(ctx, tx); err != nil {
-			return "", err
-		}
 		if view.Arrived, err = arrivedUpdates(ctx, tx, j.topic, j.seq); err != nil {
 			return "", err
 		}
@@ -381,6 +378,12 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			return "", err
 		}
 		if err := tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('id',id,'name',title,'helpful',rating='helpful') ORDER BY id) FROM personal_skills WHERE topic_id=$1 AND state='enabled'`, j.topic).Scan(&view.Skills); err != nil {
+			return "", err
+		}
+	}
+	// Also with a picture or document, so that Pip can say it cannot join that work.
+	if j.interactive && j.task == "" && !j.scheduled && j.callback == "" && !currentOnly(j.owner) {
+		if view.Running, err = j.loadRunning(ctx, tx); err != nil {
 			return "", err
 		}
 	}
