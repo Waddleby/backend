@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -88,7 +89,9 @@ func TestRecipientWarnings(t *testing.T) {
 		{"answer in the conversation", "gmail", "reply", `{"threadId":"t1","messageId":"a1","to":"new@else.example","subject":"Hut","body":"See you."}`, "", ""},
 		{"many guests", "calendar", "create_event", `{"summary":"Party","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["` + strings.Join(team, `","`) + `"]}`, warnMany, "11 people"},
 		{"one line for each rule", "calendar", "create_event", fmt.Sprintf(invitation, `"max@else.example","ada@examp1e.org"`), "lookalike sensitive elsewhere recipient", "ada@examp1e.org is almost the same as ada@example.org"},
-		{"cannot check the guests", "calendar, mailbox down", "create_event", fmt.Sprintf(invitation, `"lea@studio.example","max@else.example","ada@examp1e.org"`), "sensitive recipient", "a password"},
+		{"cannot check the address", "gmail, down", "send_message", `{"to":"max@else.example","subject":"Hut","body":"See you."}`, warnRecipient, "Could not check whether you know max@else.example."},
+		{"has no mailbox to check", "calendar, alone", "create_event", fmt.Sprintf(invitation, `"max@else.example","ada@examp1e.org"`), "sensitive", "a password"},
+		{"cannot check the guests", "calendar, down", "create_event", fmt.Sprintf(invitation, `"lea@studio.example","max@else.example","ada@examp1e.org"`), "sensitive recipient", "a password"},
 		{"several addresses share a line", "calendar", "create_event", fmt.Sprintf(invitation, `"ada@examp1e.org","max@else.example","ada@examp1e.com","eva@else.example","ada@exampl.org","Ada@examp1e.org"`), "lookalike sensitive elsewhere recipient", "3 addresses are almost the same as known ones: ada@examp1e.org (not ada@example.org), ada@examp1e.com (not ada@example.org) and ada@exampl.org (not ada@example.org)."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -109,10 +112,17 @@ func TestRecipientWarnings(t *testing.T) {
 			if len(f.addresses) != 0 {
 				t.Fatal("already knows the addresses")
 			}
-			f.hook = func(path string) bool {
-				return tc.account != "calendar, mailbox down" || path != "GET /gmail/v1/users/me/profile"
+			service, mailbox, _ := strings.Cut(tc.account, ", ")
+			account := map[string]string{"gmail": "google_2222222222222222.gmail", "calendar": "google_1111111111111111.calendar"}[service]
+			switch mailbox {
+			case "alone":
+				if err := settings.Save(f.accountDir("gmail"), "config", settings.File{}); err != nil {
+					t.Fatal(err)
+				}
+			case "down":
+				read := map[string]string{"gmail": "messages", "calendar": "profile"}[service]
+				f.hook = func(path string) bool { return path != "GET /gmail/v1/users/me/"+read }
 			}
-			account := map[string]string{"gmail": "google_2222222222222222.gmail", "calendar": "google_1111111111111111.calendar", "calendar, mailbox down": "google_1111111111111111.calendar"}[tc.account]
 			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: tc.tool, Arguments: tc.args, Elsewhere: strings.Contains(tc.codes, warnElsewhere)}); err != nil {
 				t.Fatal(err)
 			}
@@ -131,7 +141,7 @@ func TestRecipientWarnings(t *testing.T) {
 			for _, w := range p.Warnings {
 				codes, lines = append(codes, w.Code), append(lines, w.Text)
 			}
-			if strings.Join(codes, " ") != tc.codes || !strings.Contains(lines[0], tc.says) || strings.HasSuffix(tc.account, "down") && lines[1] != "Could not check whether you know max@else.example and ada@examp1e.org." {
+			if strings.Join(codes, " ") != tc.codes || !strings.Contains(lines[0], tc.says) || tc.account == "calendar, down" && lines[1] != "Could not check whether you know max@else.example and ada@examp1e.org." {
 				t.Fatal(p.Warnings)
 			}
 			// An older app shows it as an ordinary field and can still approve.

@@ -36,9 +36,9 @@ const (
 // manyGuests is more than a usual meeting.
 const manyGuests = 10
 
-// warn runs before the owner sees the request. Invitations and shared files
-// depend on a second account, so their card says when the addresses could not
-// be checked. Caller must not hold c.mu.
+// warn runs before the owner sees the request. It says when a mailbox did not
+// answer, but not when there is none to ask, because a line on every card would
+// soon be ignored. Caller must not hold c.mu.
 func (c *Service) warn(ctx context.Context, t target, r rule, q turn.ToolQuery, seen *sighting, elsewhere bool) []integration.PromptWarning {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
@@ -58,9 +58,6 @@ func (c *Service) warn(ctx context.Context, t target, r rule, q turn.ToolQuery, 
 	var odd, unknown string
 	if len(to) > 0 {
 		found, compared := c.strangers(ctx, t, to, seen)
-		if t.Service == "gmail" {
-			found, compared = slices.DeleteFunc(found, func(s stranger) bool { return s.unchecked }), true
-		}
 		odd, unknown = addressed(found)
 		if !compared {
 			unknown = strings.TrimSpace(unknown + " Not every address could be compared with the ones you know.")
@@ -250,7 +247,10 @@ func (c *Service) strangers(ctx context.Context, t target, to []string, seen *si
 	if t.Service != "gmail" {
 		c.learnAddresses(ctx, t)
 	}
-	box, bp, own := c.sentMail(t)
+	box, bp, own, unsure := c.sentMail(t)
+	if box.ID == "" && !unsure {
+		return nil, true
+	}
 	has := func(list []string, address string) bool {
 		return slices.ContainsFunc(list, func(k string) bool { return strings.EqualFold(k, address) })
 	}
@@ -351,33 +351,38 @@ func (c *Service) learnAddresses(ctx context.Context, t target) {
 }
 
 // sentMail is the mailbox that belongs to an account, if Pip may search it,
-// and every address of the owner.
-func (c *Service) sentMail(t target) (target, policy, []string) {
+// and every address of the owner. Unsure means that none was found because a
+// lookup failed, so there may be one.
+func (c *Service) sentMail(t target) (box target, bp policy, own []string, unsure bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	targets, err := c.targets()
 	if err != nil {
-		return target{}, policy{}, nil
+		return target{}, policy{}, nil, true
 	}
-	var own []string
 	for _, a := range c.addresses {
 		if a.value != "" {
 			own = append(own, a.value)
 		}
 	}
 	mine := c.addresses[t.Entry.GrantID].value
-	var box target
-	var bp policy
 	for _, x := range targets {
-		if x.Service != "gmail" || t.Service == "gmail" && x.ID != t.ID || t.Service != "gmail" && (mine == "" || !strings.EqualFold(c.addresses[x.Entry.GrantID].value, mine)) {
+		if x.Service != "gmail" || t.Service == "gmail" && x.ID != t.ID {
 			continue
 		}
 		xp, err := c.policy(x)
-		if look, _ := readableBy(x, xp, "search_threads"); err == nil && look {
+		if look, _ := readableBy(x, xp, "search_threads"); err == nil && !look {
+			continue
+		}
+		its := c.addresses[x.Entry.GrantID].value
+		switch {
+		case err != nil || t.Service != "gmail" && (mine == "" || its == ""):
+			unsure = true
+		case t.Service == "gmail" || strings.EqualFold(its, mine):
 			box, bp = x, xp
 		}
 	}
-	return box, bp, own
+	return box, bp, own, unsure
 }
 
 // sentTo is the Gmail search for mail to any of these. Each must be plain.
