@@ -33,7 +33,7 @@ func (c *Client) statistics(ctx context.Context, s *session) ([]statistic, error
 	if err := s.call(ctx, "recorder/list_statistic_ids", nil, &all); err != nil {
 		return nil, err
 	}
-	all = slices.DeleteFunc(all, func(x statistic) bool { return !c.visible[x.ID] || x.kind() == "" })
+	all = slices.DeleteFunc(all, func(x statistic) bool { return !c.sees(x.ID) || x.kind() == "" })
 	slices.SortFunc(all, func(a, b statistic) int { return strings.Compare(a.ID, b.ID) })
 	return all, nil
 }
@@ -116,7 +116,7 @@ type statisticRow struct {
 }
 
 func (c *Client) readStatistics(ctx context.Context, s *session, in arguments, zone *time.Location) (any, error) {
-	if !c.visible[in["device"]] {
+	if !c.sees(in["device"]) {
 		return nil, ErrDevice
 	}
 	from, err := time.Parse(time.RFC3339, in["from"])

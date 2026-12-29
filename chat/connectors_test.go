@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -129,6 +130,29 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 		r, err := reader.Exchange(ctx, connector.Call{Account: a, Resume: true})
 		if err != nil || r.Checkpoint == nil || len(r.Checkpoint.Resources) != 5000 || r.Checkpoint.Resources[4999].ID != "item:4999" {
 			t.Fatal("incomplete account checkpoint", err)
+		}
+	})
+	t.Run("a device that is no longer shared", func(t *testing.T) {
+		at := time.Now()
+		o := connector.Observation{ID: newID(), Resource: "lock.front", Version: "1", At: at, Text: "The front door was unlocked."}
+		if _, err := s.Exchange(ctx, connector.Call{Account: account, Event: &connector.Event{ID: o.ID, Text: o.Text, Items: []connector.Observation{o}}}); err != nil {
+			t.Fatal(err)
+		}
+		waits, err := s.Exchange(ctx, connector.Call{Account: account, Resume: true})
+		if err != nil || !slices.Contains(waits.Waiting, "lock.front") {
+			t.Fatal("does not know what waits", waits, err)
+		}
+		if _, err := s.Exchange(ctx, connector.Call{Account: account, Captured: at, Withdrawn: []string{"lock.front"}}); err != nil {
+			t.Fatal(err)
+		}
+		// Only what watches need. The inventory has to stay.
+		if _, err := s.Exchange(ctx, connector.Call{Account: connector.Account{ID: account.ID, User: account.User}, Partial: true, Captured: at.Add(time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+		var body, state string
+		var devices int
+		if err := s.db.QueryRow(ctx, `SELECT e.body,e.state,jsonb_array_length(a.resources) FROM connector_events e JOIN connector_accounts a ON a.id=e.connector WHERE e.remote_id=$1`, o.ID).Scan(&body, &state, &devices); err != nil || body != "" || state != "silent" || devices != 1 {
+			t.Fatal("kept the event or lost the inventory", body, state, devices, err)
 		}
 	})
 }

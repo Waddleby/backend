@@ -44,11 +44,15 @@ type delta struct {
 		} `json:"-,omitzero"` //nolint:staticcheck // This names the key "-". TestRemovedAttributes covers it.
 	} `json:"c"`
 	Removed []string `json:"r"`
+	// moved is a change of the registry instead.
+	moved *movement
 }
 type state struct {
 	name, value, unit, contextID, version, class, latest string
 	brightness                                           int
 	position, speed, temperature, current, volume        string
+	// changed is when the value itself last changed, in Unix seconds.
+	changed float64
 }
 
 // Preserve zero as a reading distinct from a missing or cleared value.
@@ -67,6 +71,9 @@ func mergeNumber(dst *string, raw jsontext.Value, removed []string, key string) 
 func (s *state) merge(d change, removed []string) {
 	if d.State != "" {
 		s.value = d.State
+	}
+	if d.Changed > 0 {
+		s.changed = d.Changed
 	}
 	if d.Changed > 0 || d.Updated > 0 {
 		s.version = strconv.FormatFloat(max(d.Changed, d.Updated), 'f', -1, 64)
@@ -200,6 +207,17 @@ func (m states) apply(visible map[string]bool, d delta, emit func(observation)) 
 	}
 }
 
+// notable returns the devices whose past matters to a watch or a check.
+func (m states) notable(watched map[string][]string) states {
+	out := states{}
+	for id, s := range m {
+		if _, ok := watched[id]; ok || telling(id, s.class) {
+			out[id] = s
+		}
+	}
+	return out
+}
+
 // The version doubles as the time of the change in Unix seconds.
 func (s state) at() time.Time {
 	seconds, err := strconv.ParseFloat(s.version, 64)
@@ -257,14 +275,15 @@ func available(s string) bool { return s != "" && s != "unavailable" && s != "un
 
 // Resources is the live snapshot for the worker. It never offers a write.
 // Changes go through the gateway's own approval.
-func (m states) resources(devices []string, labels map[string]label) []connector.Resource {
+// marked tells the worker which entities are only details of a device.
+func (m states) resources(devices []string, labels map[string]label, marked bool) []connector.Resource {
 	var out []connector.Resource
 	for _, id := range devices {
 		s, ok := m[id]
 		if !ok || s.version == "" {
 			continue
 		}
-		r := connector.Resource{ID: id, Name: s.label(labels[id]), State: s.display(id), Version: s.version}
+		r := connector.Resource{ID: id, Name: s.label(labels[id]), State: s.display(id), Version: s.version, Technical: marked && labels[id].technical()}
 		if (strings.HasPrefix(id, "sensor.") || strings.HasPrefix(id, "binary_sensor.")) && connector.ValidName(s.class) {
 			r.DeviceClass = s.class
 		}

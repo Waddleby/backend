@@ -1,6 +1,7 @@
 package home
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -13,6 +14,19 @@ import (
 type watchBuffer struct {
 	predicates map[string][]string
 	edges      []connector.WatchEdge
+}
+
+// watch takes the devices the worker follows and the conditions for each.
+func (w *watchBuffer) watch(predicates map[string][]string) {
+	w.predicates = predicates
+	if predicates == nil {
+		w.predicates = map[string][]string{}
+	}
+}
+
+// devices lists those of the watched devices that are shared.
+func (w *watchBuffer) devices(visible map[string]bool) []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(w.predicates)), func(id string) bool { return !visible[id] })
 }
 
 // Add keeps an edge for a watched device. Until the worker has named the

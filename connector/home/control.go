@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"encoding/json/v2"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,7 +12,7 @@ import (
 )
 
 func (c *Client) parse(raw string) (agenttools.HomeAction, map[string]any, error) {
-	return agenttools.ParseHomeAction(raw, func(id string) bool { return c.control[id] })
+	return agenttools.ParseHomeAction(raw, func(id string) bool { return c.controls(id) })
 }
 
 // Device describes the current state for an approval card.
@@ -19,6 +20,9 @@ type Device struct{ ID, Name, State, Class string }
 
 // Propose checks an action against the live device before the owner sees it.
 func (c *Client) Propose(raw string) (Device, error) {
+	if _, err := c.ready(); err != nil {
+		return Device{}, err
+	}
 	a, data, err := c.parse(raw)
 	if err != nil {
 		return Device{}, err
@@ -97,7 +101,7 @@ func (c *Client) Control(ctx context.Context, raw, state string, permit func() b
 		}
 	}
 	defer unlock()
-	if ctx.Err() != nil || permit == nil || !permit() {
+	if ctx.Err() != nil || permit == nil || !permit() || !c.controls(a.Device) {
 		return failed("unavailable")
 	}
 	id, err := s.request(ctx, "call_service", map[string]any{"domain": domain, "service": a.Action, "target": map[string]string{"entity_id": a.Device}, "service_data": data})
@@ -153,23 +157,71 @@ type Choice struct {
 	Hidden     bool   `json:"hidden,omitzero"`
 	// Actions is true if Home Assistant offers actions for this device.
 	Actions bool `json:"actions,omitzero"`
+	// Device is the hardware an exception would cover, under one ID even if
+	// several integrations know it.
+	Device     string `json:"device,omitempty"`
+	DeviceName string `json:"deviceName,omitempty"`
+	AreaID     string `json:"areaId,omitempty"`
+	// Access is what the exceptions allow: none, read or control.
+	Access string `json:"access,omitempty"`
 }
 
-// Choices lists every device the token can see, for the owner's picker. admin
-// tells whether the token belongs to an administrator.
-func (c *Client) Choices(ctx context.Context) (list []Choice, admin bool, err error) {
+// Area is one room of the home.
+type Area struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Home is what the owner chooses from.
+type Home struct {
+	Choices []Choice
+	Areas   []Area
+	// Admin tells whether the token belongs to an administrator.
+	Admin bool
+	// Limits are the exceptions as they apply now, and Seen says how much of
+	// the home they were made for.
+	Limits []Limit
+	Seen   float64
+}
+
+// Decide prepares the owner's decision. The result turns it into exceptions,
+// given those from before. seen comes from the list the owner looked at.
+func (c *Client) Decide(ctx context.Context, limits []Limit, seen float64) (func(before []Exception) []Exception, error) {
 	s, err := c.dial(ctx)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	defer s.close()
-	labels, err := s.registry(ctx)
+	r, err := s.rooms(ctx)
 	if err != nil {
-		return nil, false, err
+		return nil, err
+	}
+	now := r.census()
+	return func(before []Exception) []Exception { return now.remember(limits, before, seen) }, nil
+}
+
+// Choices lists every device the token can see, for the owner's picker, with
+// what the exceptions allow. try shows another decision without saving it.
+func (c *Client) Choices(ctx context.Context, try []Limit, seen float64) (Home, error) {
+	s, err := c.dial(ctx)
+	if err != nil {
+		return Home{}, err
+	}
+	defer s.close()
+	r, err := s.rooms(ctx)
+	if optional(err) != nil {
+		return Home{}, err
+	}
+	home := r.census()
+	labels, names := home.labels(), map[string]string{}
+	for _, d := range r.devices {
+		if group := home.hardware[d.ID]; names[group] == "" || group == d.ID {
+			names[group] = d.label()
+		}
 	}
 	services := catalog{}
 	if err := optional(s.call(ctx, "get_services", nil, &services)); err != nil {
-		return nil, false, err
+		return Home{}, err
 	}
 	var current []struct {
 		ID         string `json:"entity_id"`
@@ -179,7 +231,7 @@ func (c *Client) Choices(ctx context.Context) (list []Choice, admin bool, err er
 		} `json:"attributes"`
 	}
 	if err := s.call(ctx, "get_states", nil, &current); err != nil {
-		return nil, false, err
+		return Home{}, err
 	}
 	actions := map[string]bool{}
 	for domain := range services {
@@ -196,9 +248,27 @@ func (c *Client) Choices(ctx context.Context) (list []Choice, admin bool, err er
 			name = l.name
 		}
 		domain, _, _ := strings.Cut(e.ID, ".")
-		out = append(out, Choice{ID: e.ID, Name: short(name), Area: short(l.area), Class: short(e.Attributes.Class), Diagnostic: l.category != "", Hidden: l.hidden, Actions: actions[domain]})
+		at := home.of(e.ID)
+		out = append(out, Choice{ID: e.ID, Name: short(name), Area: short(l.area), Class: short(e.Attributes.Class), Diagnostic: l.category != "", Hidden: l.hidden, Actions: actions[domain],
+			Device: at.device, DeviceName: short(names[at.device]), AreaID: at.area})
 	}
-	return out, s.admin, nil
+	except := home.follow(c.cfg.Except)
+	if try != nil {
+		except = home.follow(home.remember(try, c.cfg.Except, seen))
+	}
+	entities := make([]string, len(out))
+	for i := range out {
+		entities[i] = out[i].ID
+	}
+	allowed := home.resolve(slices.Clone(entities), except)
+	for i := range out {
+		out[i].Access = allowed.access(out[i].ID)
+	}
+	h := Home{Choices: out, Admin: s.admin, Limits: home.limits(entities, except), Seen: home.newest}
+	for _, a := range r.areas {
+		h.Areas = append(h.Areas, Area{a.ID, short(a.Name)})
+	}
+	return h, nil
 }
 
 func short(s string) string {

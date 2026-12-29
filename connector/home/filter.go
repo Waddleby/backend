@@ -40,3 +40,26 @@ func (o observation) accepted() bool {
 	}
 	return false
 }
+
+// telling picks what can start a check when the owner shares the whole home.
+// There, nobody chose the busy sensors, lamps and players one by one. Questions
+// and watches still see them.
+func telling(id, class string) bool {
+	domain, _, _ := strings.Cut(id, ".")
+	switch domain {
+	case "lock", "cover", "valve", "alarm_control_panel", "alert", "siren":
+		return true
+	case "binary_sensor":
+		switch class {
+		case "door", "garage_door", "window", "opening", "lock",
+			"smoke", "gas", "carbon_monoxide", "moisture", "safety", "tamper", "problem":
+			return true
+		}
+	}
+	return false
+}
+
+// notable also leaves out devices that only come or go.
+func (o observation) notable() bool {
+	return o.urgent || telling(o.entity, o.class) && !o.telemetry && available(o.before) && available(o.after)
+}

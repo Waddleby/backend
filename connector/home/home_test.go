@@ -172,6 +172,10 @@ func TestHistoryFillsAGap(t *testing.T) {
 	if _, gaps, covered, _ = run(`{`+leak+`}`, func(int, int) bool { return true }); gaps[0] != "reconnect" || !covered[0].IsZero() {
 		t.Fatal("hid a gap", gaps)
 	}
+	// The door closed and opened again after the last record.
+	if _, gaps, covered, _ = run(`{`+leak+`,"binary_sensor.door":[{"s":"on","lu":`+at(60)+`}]}`, func(int, int) bool { return true }); gaps[0] != "reconnect" || !covered[0].IsZero() {
+		t.Fatal("hid that the door moved", gaps)
+	}
 }
 
 // Follow keeps a session open until the test ends.

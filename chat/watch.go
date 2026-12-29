@@ -92,15 +92,50 @@ func (w *watch) advance(now time.Time, states map[string]string) bool {
 	return true
 }
 
+func activeWatches(ctx context.Context, tx pgx.Tx, account string) ([]watch, error) {
+	rows, err := tx.Query(ctx, `SELECT w.id::text,topic_id::text,title,conditions,hold_seconds,cooldown,since,checked,last_fire,fired,w.routine,w.timers,w.current_event::text
+ FROM home_watches w JOIN topics t ON t.id=w.topic_id WHERE t.state='active' AND account=$1 AND NOT w.paused AND (expires IS NULL OR expires>now()) AND NOT (SELECT paused FROM chat_automation)`, account)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[watch])
+}
+
+// follow adds the devices a watch needs. Only a simple watch lists its
+// condition, because it alone can replace a separate check of a change.
+func (w *watch) follow(watched map[string][]string) {
+	for _, expr := range w.Routine.Expressions(w.Conditions) {
+		key := agenttools.WatchEntity(expr)
+		exprs := watched[key]
+		if len(w.Conditions) == 1 && !w.Routine.Configured() {
+			exprs = append(exprs, expr)
+		}
+		watched[key] = exprs
+	}
+}
+
+// watched tells a new session what to look up before its first snapshot.
+func (s *Store) watched(ctx context.Context, a connector.Account) (result connector.Result, err error) {
+	result.Watched = map[string][]string{}
+	err = pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		watches, err := activeWatches(ctx, tx, a.User)
+		for _, w := range watches {
+			w.follow(result.Watched)
+		}
+		if err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT coalesce(array_agg(DISTINCT resource_id),'{}') FROM connector_events
+ WHERE connector=$1 AND account=$2 AND state='queued' AND resource_id<>''`, a.ID, a.User).Scan(&result.Waiting)
+	})
+	result.OK = err == nil
+	return result, err
+}
+
 // The same clock lock covers the incoming snapshot, edge latch and publication.
 func (s *Store) checkWatches(ctx context.Context, tx pgx.Tx, call connector.Call, result *connector.Result) (bool, error) {
 	a := call.Account
-	rows, err := tx.Query(ctx, `SELECT w.id::text,topic_id::text,title,conditions,hold_seconds,cooldown,since,checked,last_fire,fired,w.routine,w.timers,w.current_event::text
- FROM home_watches w JOIN topics t ON t.id=w.topic_id WHERE t.state='active' AND account=$1 AND NOT w.paused AND (expires IS NULL OR expires>now()) AND NOT (SELECT paused FROM chat_automation)`, a.User)
-	if err != nil {
-		return false, err
-	}
-	watches, err := pgx.CollectRows(rows, pgx.RowToStructByPos[watch])
+	watches, err := activeWatches(ctx, tx, a.User)
 	result.Watched = map[string][]string{}
 	if err != nil || len(watches) == 0 {
 		return false, err
@@ -117,14 +152,7 @@ func (s *Store) checkWatches(ctx context.Context, tx pgx.Tx, call connector.Call
 	for _, w := range watches {
 		w.zone = s.schedule.zone
 		w.current = w.Event
-		for _, expr := range w.Routine.Expressions(w.Conditions) {
-			key := agenttools.WatchEntity(expr)
-			exprs := result.Watched[key]
-			if len(w.Conditions) == 1 && !w.Routine.Configured() {
-				exprs = append(exprs, expr)
-			}
-			result.Watched[key] = exprs
-		}
+		w.follow(result.Watched)
 		var trigger bool
 		var report string
 		if len(w.Conditions) == 1 && agenttools.StaleAfter(w.Conditions[0]) > 0 {

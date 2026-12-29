@@ -31,6 +31,8 @@ type House struct {
 	Call func(ctx context.Context, c *websocket.Conn, id int, msg map[string]any)
 	// Live runs after a subscription.
 	Live func(ctx context.Context, send func(string), id int)
+	// Whole allows a client that shares the whole home to follow everything.
+	Whole bool
 	// Admin makes the token one of an administrator.
 	Admin bool
 	// Answer handles the commands of optional features. It returns the result
@@ -39,6 +41,27 @@ type House struct {
 	Sessions atomic.Int32
 	mu       sync.Mutex
 	asked    []string
+	news     map[string]func(event string)
+}
+
+// Announce sends an update to the subscriber of this event type, such as
+// entity_registry_updated, or of the states if kind is empty.
+func (h *House) Announce(kind, event string) {
+	h.mu.Lock()
+	send := h.news[kind]
+	h.mu.Unlock()
+	if send != nil {
+		send(event)
+	}
+}
+
+func (h *House) subscribed(kind string, send func(event string)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.news == nil {
+		h.news = map[string]func(string){}
+	}
+	h.news[kind] = send
 }
 
 func (h *House) record(s string) { h.mu.Lock(); h.asked = append(h.asked, s); h.mu.Unlock() }
@@ -109,7 +132,7 @@ func (h *House) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.record(kind)
 		if kind == "subscribe_entities" || kind == "history/history_during_period" {
 			list, _ := msg["entity_ids"].([]any)
-			if len(list) == 0 {
+			if len(list) == 0 && (!h.Whole || kind != "subscribe_entities") {
 				h.T.Error("asked for every device")
 			}
 			for _, v := range list {
@@ -143,6 +166,13 @@ func (h *House) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(id, `{"id":"owner","is_admin":`+admin+`}`)
 		case "config/entity_registry/list_for_display":
 			reply(id, `{"entity_categories":{"0":"config","1":"diagnostic"},"entities":[{"ei":"sensor.signal","ec":1,"di":"d1"},{"ei":"light.desk","di":"d1"}]}`)
+		case "config/entity_registry/list":
+			reply(id, `[{"entity_id":"sensor.signal","entity_category":"diagnostic","device_id":"d1"},{"entity_id":"light.desk","device_id":"d1"}]`)
+		case "subscribe_events":
+			data, _ := json.Marshal(id)
+			event, _ := msg["event_type"].(string)
+			h.subscribed(event, func(event string) { send(`{"id":` + string(data) + `,"type":"event","event":` + event + `}`) })
+			reply(id, `null`)
 		case "config/area_registry/list":
 			reply(id, `[{"area_id":"study","name":"Study"}]`)
 		case "config/device_registry/list":
@@ -153,6 +183,8 @@ func (h *House) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(id, `[{"entity_id":"light.desk","state":"off","attributes":{"friendly_name":"Desk lamp"}},{"entity_id":"camera.bed","state":"idle","attributes":{}}]`)
 		case "subscribe_entities":
 			reply(id, `null`)
+			number, _ := json.Marshal(id)
+			h.subscribed("", func(event string) { send(`{"id":` + string(number) + `,"type":"event","event":` + event + `}`) })
 			var added []string
 			// Home Assistant should filter. Send everything to prove we do too.
 			for _, name := range slices.Sorted(func(yield func(string) bool) {

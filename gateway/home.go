@@ -42,7 +42,7 @@ func homePolicy(t target, saved policy, s homeSelection) policy {
 	p := fixedPolicy(t, saved, specs)
 	for i, r := range p.Tools {
 		tool, _ := agenttools.FindHomeTool(r.Name)
-		p.Tools[i].attended = tool.Feature != "" && !slices.Contains(s.Unattended, tool.Feature)
+		p.Tools[i].attended = tool.Feature != "" && !slices.Contains(s.Unattended, tool.Feature) || s.All && tool.Name == agenttools.HomeHistory && !s.History
 	}
 	if saved.Rev == "" {
 		return p
@@ -71,7 +71,26 @@ type homeSelection struct {
 	// general consent for scheduled tasks is needed as well and never enough,
 	// because it can be older than a feature.
 	Unattended []string `json:"-"`
+	homeScope  `json:"-"`
 }
+
+// homeScope shares the whole home except for what the owner left out. It
+// counts only together with the selection of the same revision, which then
+// lists no devices. So a failed save, an older gateway and a restored backup
+// all share nothing instead of too much.
+type homeScope struct {
+	Rev    string           `json:"rev"`
+	All    bool             `json:"all"`
+	Except []home.Exception `json:"except,omitempty"`
+	// Picked keeps the devices the owner chose one by one before.
+	Picked map[string]string `json:"picked,omitempty"`
+	// History lets scheduled tasks read the history of all these devices. An
+	// earlier consent was for the few devices shared at that time.
+	History bool `json:"history,omitzero"`
+}
+
+// homeHistory names that consent next to the optional features.
+const homeHistory = "history"
 
 // homeAccess counts only together with the selection of the same revision.
 // The selection is written last, so a failure in between turns features off.
@@ -139,14 +158,55 @@ func (c *Service) homeSelection(e settings.Entry) (homeSelection, error) {
 	if s.Rev != "" && a.Rev == s.Rev && agenttools.ValidHomeAccess(a.Access) && validUnattended(a.Access, a.Unattended) {
 		s.Access, s.Unattended = a.Access, a.Unattended
 	}
+	all, err := settings.Read[homeScope](c.policyDir(), "home-scope-"+e.ID)
+	if err != nil {
+		return homeSelection{}, err
+	}
+	if s.Rev != "" && all.All && all.Rev == s.Rev && len(s.Devices) == 0 {
+		s.homeScope = all
+	}
 	return s, nil
 }
 
-func (s homeSelection) shared() map[string]string {
-	if s.Devices == nil {
-		return map[string]string{}
+// page answers the owner's settings.
+func (s homeSelection) page() homePage {
+	p := homePage{Rev: s.Rev, Mode: "selected", Devices: s.Devices, Access: s.features(), Unattended: slices.Clone(s.Unattended), Except: []home.Limit{}}
+	if s.All {
+		p.Mode, p.Devices = "all", s.Picked
+		if s.History {
+			p.Unattended = append(p.Unattended, homeHistory)
+		}
+		for _, e := range s.Except {
+			p.Except = append(p.Except, home.Limit{Kind: e.Kind, ID: e.ID, Access: e.Access, Name: e.Name, Unsure: e.Unsure})
+		}
 	}
-	return s.Devices
+	if p.Devices == nil {
+		p.Devices = map[string]string{}
+	}
+	return p
+}
+
+// write saves the selection last. Both other files name its revision, so a
+// failure in between turns features off and shares nothing extra.
+func (c *Service) writeHome(id string, s homeSelection) error {
+	if err := settings.Save(c.policyDir(), "home-access-"+id, homeAccess{s.Rev, s.Access, s.Unattended}); err != nil {
+		return err
+	}
+	if s.All {
+		s.homeScope.Rev, s.Devices = s.Rev, nil
+	} else {
+		s.homeScope = homeScope{}
+	}
+	if err := settings.Save(c.policyDir(), "home-scope-"+id, s.homeScope); err != nil {
+		return err
+	}
+	return settings.Save(c.policyDir(), "home-"+id, s)
+}
+
+// shareHome gives a new connection the whole home. An account from before
+// never gets here, so it keeps exactly what its owner chose.
+func (c *Service) shareHome(e settings.Entry) error {
+	return c.writeHome(e.ID, homeSelection{Rev: rand.Text(), URL: home.Origin(e.URL), All: true})
 }
 
 func (s homeSelection) features() map[string]string {
@@ -254,7 +314,7 @@ func (c *Service) reconcileHome(ctx context.Context, jobs *sync.WaitGroup) {
 		c.homeStatus = map[string]string{}
 	}
 	delete(c.homeStatus, e.ID)
-	if len(selection.Devices) == 0 && len(selection.Access) == 0 {
+	if len(selection.Devices) == 0 && len(selection.Access) == 0 && !selection.All {
 		return
 	}
 	link := &homeLink{id: e.ID, key: key, done: make(chan struct{})}
@@ -263,7 +323,17 @@ func (c *Service) reconcileHome(ctx context.Context, jobs *sync.WaitGroup) {
 		cursor = homeCursor{}
 	}
 	visible, controls := selection.lists()
-	client, err := home.New(home.Config{URL: e.URL, Token: e.Token, AllowHTTP: e.AllowHTTP, Visible: visible, Controls: controls, Access: selection.Access, Cursor: cursor.At,
+	client, err := home.New(home.Config{URL: e.URL, Token: e.Token, AllowHTTP: e.AllowHTTP, Visible: visible, Controls: controls, All: selection.All, Except: selection.Except, Access: selection.Access, Cursor: cursor.At,
+		Learn: func(except []home.Exception) error {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.homeLink != link {
+				return errDenied
+			}
+			now := selection.homeScope
+			now.Except = except
+			return settings.Save(c.policyDir(), "home-scope-"+e.ID, now)
+		},
 		Save: func(at time.Time) {
 			c.mu.Lock()
 			defer c.mu.Unlock()
@@ -508,6 +578,9 @@ func homeApproval(card *connector.ApprovalCard, d home.Device, values connector.
 	}
 	values.Take("device")
 	domain, _, _ := strings.Cut(d.ID, ".")
+	if slices.Contains([]string{"scene", "script", "automation", "group"}, domain) {
+		card.Effect = "Home Assistant runs this action. It can also change devices that you don’t share with Pip."
+	}
 	card.Destructive = slices.Contains([]string{"lock", "alarm_control_panel", "valve", "cover", "siren"}, domain)
 	if domain == "button" && d.Class == "update" {
 		card.Destructive = true
@@ -516,10 +589,17 @@ func homeApproval(card *connector.ApprovalCard, d home.Device, values connector.
 }
 
 type homeRequest struct {
-	Action  string            `json:"action"`
-	ID      string            `json:"id"`
-	Rev     string            `json:"rev,omitempty"`
+	Action string `json:"action"`
+	ID     string `json:"id"`
+	Rev    string `json:"rev,omitempty"`
+	// Mode is all or selected. A client that does not know the whole home
+	// leaves it out and shares exactly the devices it lists.
+	Mode    string            `json:"mode,omitempty"`
 	Devices map[string]string `json:"devices,omitempty"`
+	Except  []home.Limit      `json:"except,omitempty"`
+	// Seen returns the value of the list the owner decided on. Without it,
+	// whatever could be new to them stays out.
+	Seen float64 `json:"seen,omitzero"`
 	// A client that does not know the features leaves Access out and keeps it.
 	Access map[string]string `json:"access,omitzero"`
 	// Unattended lists the features scheduled tasks may read. Left out, those
@@ -528,26 +608,37 @@ type homeRequest struct {
 }
 type homePage struct {
 	Rev     string            `json:"rev"`
+	Mode    string            `json:"mode"`
 	Devices map[string]string `json:"devices"`
+	Except  []home.Limit      `json:"except"`
+	Seen    float64           `json:"seen,omitzero"`
 	Access  map[string]string `json:"access"`
 	// Unattended lists the features scheduled tasks may read.
 	Unattended []string      `json:"unattended"`
 	Choices    []home.Choice `json:"choices,omitempty"`
+	Areas      []home.Area   `json:"areas,omitempty"`
 	// Admin tells whether the token belongs to an administrator.
 	Admin *bool `json:"admin,omitempty"`
 }
+
+// homeBody fits as many devices and exceptions as a choice can hold.
+const homeBody = 256 << 10
 
 // Only the signed-in owner reaches this route. It is the one place that lists
 // devices outside the selection.
 func (c *Service) homeRoute(w http.ResponseWriter, r *http.Request) {
 	var in homeRequest
-	if r.Header.Get("Content-Type") != "application/json" || json.UnmarshalRead(http.MaxBytesReader(w, r.Body, 96<<10), &in, json.RejectUnknownMembers(true)) != nil {
+	if r.Header.Get("Content-Type") != "application/json" || json.UnmarshalRead(http.MaxBytesReader(w, r.Body, homeBody), &in, json.RejectUnknownMembers(true)) != nil {
 		w.WriteHeader(400)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	switch in.Action {
 	case "list":
+		if !validLimits(in.Mode, in.Except) {
+			w.WriteHeader(422)
+			return
+		}
 		c.mu.Lock()
 		e, err := c.homeEntry(in.ID)
 		var s homeSelection
@@ -559,45 +650,94 @@ func (c *Service) homeRoute(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(404)
 			return
 		}
-		client, err := home.New(home.Config{URL: e.URL, Token: e.Token, AllowHTTP: e.AllowHTTP})
+		client, err := home.New(home.Config{URL: e.URL, Token: e.Token, AllowHTTP: e.AllowHTTP, All: true, Except: s.Except})
 		if err != nil {
 			w.WriteHeader(422)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		choices, admin, err := client.Choices(ctx)
-		if errors.Is(err, home.ErrSignIn) {
-			w.WriteHeader(http.StatusFailedDependency)
-			return
+		// With exceptions, the list shows what they would do. Nothing is saved.
+		var try []home.Limit
+		if in.Mode == "all" {
+			try = append([]home.Limit{}, in.Except...)
 		}
+		now, err := client.Choices(ctx, try, in.Seen)
 		if err != nil {
-			w.WriteHeader(http.StatusBadGateway)
+			w.WriteHeader(homeStatus(err))
 			return
 		}
-		_ = json.MarshalWrite(w, homePage{Rev: s.Rev, Devices: s.shared(), Access: s.features(), Unattended: s.Unattended, Choices: choices, Admin: &admin})
+		page := s.page()
+		page.Except, page.Seen, page.Choices, page.Areas, page.Admin = now.Limits, now.Seen, now.Choices, now.Areas, &now.Admin
+		_ = json.MarshalWrite(w, page)
 	case "save":
 		saved, err := c.saveHome(r.Context(), in)
 		switch {
 		case errors.Is(err, settings.ErrConflict):
 			w.WriteHeader(409)
+		case errors.Is(err, home.ErrSignIn), errors.Is(err, home.ErrUnavailable):
+			w.WriteHeader(homeStatus(err))
 		case err != nil:
 			w.WriteHeader(422)
 		default:
-			_ = json.MarshalWrite(w, homePage{Rev: saved.Rev, Devices: saved.shared(), Access: saved.features(), Unattended: saved.Unattended})
+			_ = json.MarshalWrite(w, saved.page())
 		}
 	default:
 		w.WriteHeader(400)
 	}
 }
 
+func homeStatus(err error) int {
+	if errors.Is(err, home.ErrSignIn) {
+		return http.StatusFailedDependency
+	}
+	return http.StatusBadGateway
+}
+
+// validLimits checks what a client sent for a whole home.
+func validLimits(mode string, limits []home.Limit) bool {
+	if len(limits) > home.DeviceLimit || mode != "all" && len(limits) > 0 {
+		return false
+	}
+	return !slices.ContainsFunc(limits, func(l home.Limit) bool { return !(home.Exception{Kind: l.Kind, ID: l.ID, Access: l.Access}).Valid() })
+}
+
+// decideHome asks Home Assistant what the exceptions stand for, so they still
+// hold after it renames or replaces something. Caller must not hold c.mu.
+func (c *Service) decideHome(ctx context.Context, in homeRequest) (func([]home.Exception) []home.Exception, error) {
+	if len(in.Except) == 0 {
+		return func([]home.Exception) []home.Exception { return nil }, nil
+	}
+	c.mu.Lock()
+	e, err := c.homeEntry(in.ID)
+	c.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	client, err := home.New(home.Config{URL: e.URL, Token: e.Token, AllowHTTP: e.AllowHTTP, All: true})
+	if err != nil {
+		return nil, settings.ErrInvalid
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	return client.Decide(ctx, in.Except, in.Seen)
+}
+
 func (c *Service) saveHome(ctx context.Context, in homeRequest) (homeSelection, error) {
-	if len(in.Devices) > home.DeviceLimit || !agenttools.ValidHomeAccess(in.Access) {
+	all := in.Mode == "all"
+	if len(in.Devices) > home.DeviceLimit || !validLimits(in.Mode, in.Except) || !agenttools.ValidHomeAccess(in.Access) || !all && in.Mode != "" && in.Mode != "selected" {
 		return homeSelection{}, settings.ErrInvalid
 	}
 	for id, mode := range in.Devices {
 		if !home.ValidDevice(id) || mode != "read" && mode != "control" {
 			return homeSelection{}, settings.ErrInvalid
+		}
+	}
+	var decide func([]home.Exception) []home.Exception
+	if all {
+		var err error
+		if decide, err = c.decideHome(ctx, in); err != nil {
+			return homeSelection{}, err
 		}
 	}
 	c.grants.Lock()
@@ -615,39 +755,54 @@ func (c *Service) saveHome(ctx context.Context, in homeRequest) (homeSelection, 
 	if old.Rev != in.Rev {
 		return homeSelection{}, settings.ErrConflict
 	}
-	removed := false
-	for id := range old.Devices {
-		removed = removed || in.Devices[id] == ""
-	}
 	next := homeSelection{Rev: rand.Text(), URL: home.Origin(e.URL), Devices: in.Devices, Access: in.Access}
 	if in.Access == nil {
 		next.Access = old.Access
 	}
-	next.Unattended = in.Unattended
+	history := slices.Contains(in.Unattended, homeHistory)
+	next.Unattended = slices.DeleteFunc(slices.Clone(in.Unattended), func(feature string) bool { return feature == homeHistory })
 	if in.Unattended == nil {
+		history = old.History
 		next.Unattended = slices.DeleteFunc(slices.Clone(old.Unattended), func(feature string) bool { return next.Access[feature] == "" })
 	}
 	if !validUnattended(next.Access, next.Unattended) {
 		return homeSelection{}, settings.ErrInvalid
+	}
+	if all {
+		next.homeScope = homeScope{All: true, Except: decide(old.Except), Picked: in.Devices, History: history}
+		next.Devices = nil
 	}
 	// Stop first. A device the owner removed must not be reported again, and
 	// its stored state and waiting changes go too. The next session starts
 	// only after the new selection is saved.
 	c.dropHome()
 	defer c.wakeHome()
-	if removed && c.Store != nil {
+	if old.loses(next) && c.Store != nil {
 		if err := c.withdrawLocked(ctx, e.ID); err != nil {
 			return homeSelection{}, err
 		}
 	}
-	if err := settings.Save(c.policyDir(), "home-access-"+e.ID, homeAccess{next.Rev, next.Access, next.Unattended}); err != nil {
-		return homeSelection{}, err
-	}
-	if err := settings.Save(c.policyDir(), "home-"+e.ID, next); err != nil {
-		// The earlier choice stays valid. If this fails too, features are off.
-		_ = settings.Save(c.policyDir(), "home-access-"+e.ID, homeAccess{old.Rev, old.Access, old.Unattended})
+	if err := c.writeHome(e.ID, next); err != nil {
+		// The earlier choice stays valid. If this fails too, nothing but the
+		// devices picked one by one is shared.
+		_ = c.writeHome(e.ID, old)
 		return homeSelection{}, err
 	}
 	c.reviewChanged()
 	return next, nil
+}
+
+// loses reports whether next can hide something that was shared.
+func (s homeSelection) loses(next homeSelection) bool {
+	if s.All {
+		return !next.All || !slices.EqualFunc(s.Except, next.Except, func(a, b home.Exception) bool {
+			return a.Kind == b.Kind && a.ID == b.ID && a.Access == b.Access
+		})
+	}
+	for id := range s.Devices {
+		if !next.All && next.Devices[id] == "" {
+			return true
+		}
+	}
+	return len(s.Devices) > 0 && len(next.Except) > 0
 }

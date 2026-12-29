@@ -62,11 +62,15 @@
         "action":{"enum":["list","save"]},
         "id":{"type":"string","minLength":1},
         "rev":{"type":"string"},
+        "mode":{"$ref":"responses.schema.json#/$defs/HomeMode"},
         "devices":{"$ref":"responses.schema.json#/$defs/HomeSelection"},
+        "except":{"$ref":"responses.schema.json#/$defs/HomeExceptions"},
+        "seen":{"type":"number","description":"From the list the owner decided on. Without it, whatever could be new to them stays out."},
         "access":{"$ref":"responses.schema.json#/$defs/HomeAccess"},
         "unattended":{"$ref":"responses.schema.json#/$defs/HomeUnattended"}
       },
-      "allOf":[{"if":{"properties":{"action":{"const":"save"}}},"then":{"required":["rev","devices"]}}]
+      "allOf":[{"if":{"properties":{"action":{"const":"save"}}},"then":{"required":["rev","devices"]}},
+        {"if":{"required":["except"]},"then":{"required":["mode"],"properties":{"mode":{"const":"all"}}}}]
     },
     "PeopleEdit": {
       "type":"object","additionalProperties":false,"required":["action","book"],

@@ -33,8 +33,11 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 		}
 	}
 	if call.Resume {
-		if call.Event != nil || call.Heartbeat || call.Read != nil || call.Gap != "" || agenttools.Provider(a.ID) == "homeassistant" {
+		if call.Event != nil || call.Heartbeat || call.Partial || call.Read != nil || call.Gap != "" {
 			return result, ErrWorkInvalid
+		}
+		if a.ID == "homeassistant" {
+			return s.watched(ctx, a)
 		}
 		return s.resume(ctx, a)
 	}
@@ -42,6 +45,12 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 		return result, ErrWorkInvalid
 	}
 	if call.Gap != "" && call.Gap != "reconnect" && call.Gap != "overflow" && call.Gap != "read_failed" && call.Gap != "truncated" {
+		return result, ErrWorkInvalid
+	}
+	if call.Partial && (a.ID != "homeassistant" || call.Captured.IsZero()) {
+		return result, ErrWorkInvalid
+	}
+	if len(call.Withdrawn) > 0 && (a.ID != "homeassistant" || call.Partial || call.Event != nil) {
 		return result, ErrWorkInvalid
 	}
 	if a.Resources == nil {
@@ -58,6 +67,14 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 			if err != nil {
 				return err
 			}
+		}
+		if len(call.Withdrawn) > 0 {
+			tag, err := tx.Exec(ctx, `UPDATE connector_events SET state='silent',reason='withdrawn',body='',finished_at=now()
+ WHERE connector=$1 AND account=$2 AND state='queued' AND resource_id=ANY($3)`, a.ID, a.User, call.Withdrawn)
+			if err != nil {
+				return err
+			}
+			changed = changed || tag.RowsAffected() > 0
 		}
 		if a.ID == "google" && call.Read != nil {
 			changed, err = s.reconcileBookings(ctx, tx, a)

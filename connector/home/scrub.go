@@ -60,7 +60,7 @@ func (c *Client) scrubber(ctx context.Context, s *session) (scrubber, []registry
 	for _, e := range current {
 		known[e.ID] = true
 	}
-	return scrubber{known, c.visible}, entries, nil
+	return scrubber{known, c.scope().visible}, entries, nil
 }
 
 func (r scrubber) text(s string, limit int) string {

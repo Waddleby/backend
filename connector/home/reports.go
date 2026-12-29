@@ -33,7 +33,7 @@ func (w *watchBuffer) silent() []string {
 func (c *Client) reports(ctx context.Context, devices []string) map[string]time.Time {
 	out := map[string]time.Time{}
 	for _, id := range devices {
-		if !c.visible[id] {
+		if !c.sees(id) {
 			continue
 		}
 		at, ok := c.reported(ctx, id)
