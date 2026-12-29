@@ -111,4 +111,17 @@ func TestDetailsFromElsewhere(t *testing.T) {
 			t.Errorf("%q: %v", body, got)
 		}
 	}
+	// A page on Notion has its text deep inside.
+	for text, want := range map[string]bool{"Ada, Lindenweg 12": true, "Next steps": false} {
+		args, err := json.Marshal(map[string]any{"pages": []any{map[string]any{"content": []any{map[string]string{"text": text}}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.elsewhere(turn.ToolQuery{Arguments: string(args)}); got != want {
+			t.Errorf("nested %q: %v", text, got)
+		}
+	}
+	if s.elsewhere(turn.ToolQuery{Arguments: `{"summary":"Lunch","attendeeEmails":["ada@example.org"]}`}) {
+		t.Error("an invited guest is no leak")
+	}
 }

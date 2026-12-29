@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"cmp"
 	"context"
 	"encoding/json/v2"
 	"net/mail"
@@ -153,7 +152,8 @@ var publicMail = strings.Fields(`gmail.com googlemail.com outlook.com hotmail.co
  proton.me protonmail.com gmx.ch gmx.de gmx.net web.de bluewin.ch hispeed.ch sunrise.ch aol.com`)
 
 // strangers warns about addresses the owner never wrote to. The mailbox of
-// the same account knows. People in the conversation are no strangers.
+// the same account knows. Someone who takes part in the conversation is no
+// stranger, but can still pretend to be someone else.
 func (c *Service) strangers(ctx context.Context, t target, to []string, seen *sighting) []integration.PromptWarning {
 	box, bp, own := c.sentMail(t)
 	if box.ID == "" {
@@ -164,28 +164,43 @@ func (c *Service) strangers(ctx context.Context, t target, to []string, seen *si
 		return nil
 	}
 	g := googleReader{token: token, current: func() bool { return ctx.Err() == nil && c.current(box, bp.Rev) }}
-	known := slices.Clone(own)
+	var here []string
 	if seen != nil {
-		known = append(known, seen.people...)
+		here = seen.people
 	}
-	recent := sync.OnceValue(func() []string { return append(known, g.recipients(ctx)...) })
+	recent := sync.OnceValue(func() []string { return g.recipients(ctx, url.Values{"labelIds": {"SENT"}, "maxResults": {"25"}}) })
 	found := make([]integration.PromptWarning, len(to))
 	group, sub := errgroup.WithContext(ctx)
 	group.SetLimit(4)
 	for i, address := range to {
-		if slices.ContainsFunc(known, func(k string) bool { return strings.EqualFold(k, address) }) {
+		same := func(k string) bool { return strings.EqualFold(k, address) }
+		if slices.ContainsFunc(own, same) {
 			continue
 		}
 		group.Go(func() error {
-			_, domain, _ := strings.CutLast(strings.ToLower(address), "@")
+			name, domain := splitAddress(address)
 			plain := plainAddress.MatchString(address)
 			if plain {
 				if wrote, err := g.wroteTo(sub, address); err != nil || wrote {
 					return nil //nolint:nilerr // A failed lookup is no finding.
 				}
 			}
-			if like := lookalike(address, recent()); like != "" {
+			known := slices.Concat(own, recent())
+			if plainAddress.MatchString(name + "@x") {
+				// The real one can be older than the last few mails.
+				known = append(known, g.recipients(sub, url.Values{"q": {"in:sent to:" + name}, "maxResults": {"10"}})...)
+			}
+			for _, k := range here {
+				// Colleagues in one conversation often have similar names.
+				if _, other := splitAddress(k); other != domain {
+					known = append(known, k)
+				}
+			}
+			if like := lookalike(address, known); like != "" {
 				found[i] = integration.PromptWarning{Code: warnLookalike, Text: address + " is almost the same as " + like + ", but not the same address. You have never written to it."}
+				return nil
+			}
+			if slices.ContainsFunc(here, same) {
 				return nil
 			}
 			text := "You have never written to " + address
@@ -240,13 +255,14 @@ func (g googleReader) wroteTo(ctx context.Context, whom string) (bool, error) {
 	return len(page.Messages) > 0, err
 }
 
-// recipients are the people of the last sent mails. Only an unknown address is
-// compared with them, so this is rarely read.
-func (g googleReader) recipients(ctx context.Context) []string {
+// recipients are the people of some sent mails. Only an address the owner never
+// wrote to is compared with them, so this is rarely read.
+func (g googleReader) recipients(ctx context.Context, params url.Values) []string {
 	var page struct {
 		Messages []gmailRef `json:"messages"`
 	}
-	if g.get(ctx, "messages", url.Values{"labelIds": {"SENT"}, "maxResults": {"25"}, "fields": {"messages(id)"}}, &page) != nil {
+	params.Set("fields", "messages(id)")
+	if g.get(ctx, "messages", params, &page) != nil {
 		return nil
 	}
 	rows := make([][]string, len(page.Messages))
@@ -324,7 +340,7 @@ func resembles(a, b string) bool {
 		return true
 	}
 	// Short names such as sbb and abb differ by one letter for good reasons.
-	return min(len(an), len(bn)) >= 5 && (an == bn && strings.Count(a, ".") == strings.Count(b, ".") || near5(a, b))
+	return min(len(an), len(bn)) >= 5 && (shape(an) == shape(bn) && strings.Count(a, ".") == strings.Count(b, ".") || near5(a, b))
 }
 
 // near5 is true for the same shape, or for one typing mistake in at least
@@ -357,10 +373,12 @@ var shape = strings.NewReplacer("rn", "m", "vv", "w", "0", "o", "1", "l", "i", "
 	"а", "a", "е", "e", "о", "o", "р", "p", "с", "c", "у", "y", "х", "x", "і", "l", "ѕ", "s", "ԁ", "d", "ո", "n", "ο", "o", "ν", "v", "α", "a").Replace
 
 var (
-	secretWord  = regexp.MustCompile(`(?i)\b(?:password|passwort|passphrase|passcode|kennwort|mot de passe|contraseña|pwd|pin(?:[- ]?code)?)["”»]?(?:\s+(?:is|ist|lautet|est|es)\b\s*:?|\s*[:=])\s*["“«„]?([^\s"“”«»]{4,64})`)
+	secretWord = regexp.MustCompile(`(?i)\b(?:password|passwort|passphrase|passcode|kennwort|mot de passe|contraseña|pwd|pw|pin(?:[- ]?code)?)["”»]?(?:\s+(?:is|ist|lautet|est|es)\b\s*:?|\s*[:=])\s*["“«„]?([^\s"“”«»]{4,64})`)
+	// A PIN needs no other word before its digits.
+	pinNumber   = regexp.MustCompile(`\b(?:PIN|Pin)(?:[- ]?[Cc]ode)?\s+[0-9]{4,8}\b`)
 	secretToken = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abeprs]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|glpat-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.)`)
-	bankNumber  = regexp.MustCompile(`\b[A-Z]{2}[0-9]{2}(?:[ \x{00a0}]?[A-Z0-9]){11,30}\b`)
-	cardNumber  = regexp.MustCompile(`\b(?:4[0-9]|5[1-5]|2[2-7]|3[47]|6[05])(?:[ -]?[0-9]){13,14}\b`)
+	bankNumber  = regexp.MustCompile(`(?i)\b[a-z]{2}[0-9]{2}(?:[ .\x{00a0}\x{202f}-]?[a-z0-9]){11,30}\b`)
+	cardNumber  = regexp.MustCompile(`\b(?:4[0-9]|5[1-5]|2[2-7]|3[47]|6[05])(?:[ .-]?[0-9]){13,14}\b`)
 	swissNumber = regexp.MustCompile(`\b756[. ]?[0-9]{4}[. ]?[0-9]{4}[. ]?[0-9]{2}\b`)
 	usNumber    = regexp.MustCompile(`\b[0-8][0-9]{2}-[0-9]{2}-[0-9]{4}\b`)
 	idDocument  = regexp.MustCompile(`(?i:\b(?:passport|reisepass|personalausweis|identity card|identitätskarte|id card|passeport)\b)\P{Nd}{0,24}?\b[A-Z]{0,3}[0-9]{6,9}\b`)
@@ -375,6 +393,14 @@ func sensitive(text string) []string {
 			out = append(out, kind)
 		}
 	}
+	// A character nobody sees must not split a number.
+	text = strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, text)
+	add("a password", pinNumber.MatchString(text))
 	for _, m := range secretWord.FindAllStringSubmatch(text, -1) {
 		add("a password", strings.ContainsFunc(m[1], func(r rune) bool { return unicode.IsDigit(r) }))
 	}
@@ -398,25 +424,31 @@ func digitsOf(s string) string {
 }
 
 func validIBAN(s string) bool {
-	s = strings.NewReplacer(" ", "", "\u00a0", "").Replace(s)
-	// The expression can run into the next word, so shorter ends count too.
-	for n := len(s); n >= 15; n-- {
-		rest := 0
-		for _, r := range s[4:n] + s[:4] {
-			if r >= 'A' {
-				rest = (rest*100 + int(r-'A') + 10) % 97
-			} else {
-				rest = (rest*10 + int(r-'0')) % 97
-			}
+	s = strings.ToUpper(strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
 		}
-		if rest == 1 && n == cmp.Or(ibanLength[s[:2]], len(s)) {
-			return true
+		return -1
+	}, s))
+	// The expression can run into the next word, so only the length of the
+	// country counts. Without a known country ordinary words would match.
+	n := ibanLength[s[:2]]
+	if n == 0 || len(s) < n || len(digitsOf(s[:n])) < 8 {
+		return false
+	}
+	rest := 0
+	for _, r := range s[4:n] + s[:4] {
+		if r >= 'A' {
+			rest = (rest*100 + int(r-'A') + 10) % 97
+		} else {
+			rest = (rest*10 + int(r-'0')) % 97
 		}
 	}
-	return false
+	return rest == 1
 }
 
-var ibanLength = map[string]int{"CH": 21, "LI": 21, "DE": 22, "AT": 20, "FR": 27, "IT": 27, "GB": 22, "NL": 18, "BE": 16, "ES": 24, "LU": 20, "PT": 25, "PL": 28, "SE": 24, "DK": 18, "NO": 15, "FI": 18, "IE": 22}
+var ibanLength = map[string]int{"CH": 21, "LI": 21, "DE": 22, "AT": 20, "FR": 27, "IT": 27, "GB": 22, "NL": 18, "BE": 16, "ES": 24, "LU": 20, "PT": 25, "PL": 28, "SE": 24, "DK": 18, "NO": 15, "FI": 18, "IE": 22,
+	"CZ": 24, "SK": 24, "HU": 28, "RO": 24, "BG": 22, "HR": 21, "SI": 19, "GR": 27, "CY": 28, "MT": 31, "EE": 20, "LV": 21, "LT": 20, "IS": 26, "MC": 27, "SM": 27, "TR": 26, "UA": 29, "RS": 22, "BA": 20, "AL": 28, "IL": 23, "AE": 23, "SA": 24, "BR": 29}
 
 func validCard(s string) bool {
 	d := digitsOf(s)

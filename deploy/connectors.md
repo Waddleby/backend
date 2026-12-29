@@ -192,9 +192,9 @@ A card can start with **Check first**. Fixed rules in the gateway and the agent 
 
 | Warning | When | Expected false alarms |
 | --- | --- | --- |
-| Never written to | Gmail has no sent mail to the address, and it is not in the conversation. The card adds if nobody at that domain got mail from you either | Every honest first contact. It states a fact, so it is only as rare as new people are |
-| Almost the same as | The address was never written to and differs from a known one by one letter, by a letter that looks the same, or by the ending of the domain | Two people with nearly the same name at one company, or a company with both `.ch` and `.com`. Well under one in a hundred cards |
-| Looks like a password, key, code, bank, card or identity number | A word such as “password” right before a value with a digit, a known key format, or a number with a valid checksum | Your own bank number on an invoice, a door PIN for a guest. Passwords without a digit are missed |
+| Never written to | Gmail has no sent mail to the address, and it does not take part in the conversation. The card adds if nobody at that domain got mail from you either | Every honest first contact. It states a fact, so it is only as rare as new people are |
+| Almost the same as | You never wrote to the address, and it differs from a known one by one letter, by a letter that looks the same, or by the ending of the domain. This also covers people who wrote in the conversation or are in Cc | Two people with nearly the same name at one company, or a company with both `.ch` and `.com`. Well under one in a hundred cards |
+| Looks like a password, key, code, bank, card or identity number | A word such as “password” right before a value with a digit, a known key format, or a number with a valid checksum | Your own bank number on an invoice, a door PIN for a guest. Passwords without a digit are missed, and so are bank numbers of countries the list does not have |
 | Repeats a number or address from somewhere else | An email address, a street with its number, or a number of eight digits or more that Pip read in this turn, but not in the conversation it answers and not in your words | Passing on a phone number, a meeting ID or an order number on purpose. It sees neither other wording nor earlier turns |
 | Many people | More than ten guests hear about it | Large regular meetings |
 

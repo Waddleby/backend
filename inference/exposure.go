@@ -104,6 +104,25 @@ func details(text string) []string {
 	return out
 }
 
+// written collects the text of a request at any depth, without its recipient
+// and the IDs that say where it goes.
+func written(out *strings.Builder, key string, value any) {
+	switch v := value.(type) {
+	case string:
+		if key != "to" && !strings.HasSuffix(strings.ToLower(key), "id") && !strings.HasSuffix(key, "_ts") {
+			out.WriteString(v + "\n")
+		}
+	case []any:
+		for _, x := range v {
+			written(out, key, x)
+		}
+	case map[string]any:
+		for k, x := range v {
+			written(out, k, x)
+		}
+	}
+}
+
 // elsewhere reports whether a request repeats a detail from another
 // conversation than its own. What the owner said themselves does not count,
 // and neither does a recipient. The comparison is literal and covers only
@@ -114,14 +133,17 @@ func (s *session) elsewhere(q turn.ToolQuery) bool {
 		return false
 	}
 	var text strings.Builder
-	for key, value := range args {
-		if v, ok := value.(string); ok && key != "to" && !strings.HasSuffix(strings.ToLower(key), "id") && !strings.HasSuffix(key, "_ts") {
-			text.WriteString(v + "\n")
-		}
-	}
+	written(&text, "", args)
 	about, said := conversations(q.Arguments), details(s.ownerText())
 	if to, ok := args["to"].(string); ok {
 		said = append(said, strings.ToLower(to))
+	}
+	if guests, ok := args["attendeeEmails"].([]any); ok {
+		for _, g := range guests {
+			if to, ok := g.(string); ok {
+				said = append(said, strings.ToLower(to))
+			}
+		}
 	}
 	for _, d := range details(text.String()) {
 		if slices.Contains(said, d) {

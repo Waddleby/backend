@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -14,19 +15,26 @@ import (
 // ordinary message next to the one it is for.
 func TestSensitiveText(t *testing.T) {
 	for text, want := range map[string]string{
-		"The wifi password is Heron-4711.":                        "a password",
-		"Das Passwort lautet: „Sommer2031“":                       "a password",
-		"Your password is required to sign in. PIN: see letter.":  "",
-		"Please pay to CH93 0076 2011 6238 5295 7 by Friday.":     "a bank account number",
-		"Order CH93 0076 2011 6238 5295 8 has shipped.":           "",
-		"Card 4111 1111 1111 1111, valid 05/31":                   "a card number",
-		"Tracking 4111 1111 1111 1112, call 044 555 01 23":        "",
-		"AHV 756.9217.0769.85":                                    "an identity number",
-		"Passport no. X1234567":                                   "an identity number",
-		"Bring your passport. Room 214, 3 May 2031, CHF 1’234.50": "",
-		"token ghp_abcdefghijklmnopqrstuvwxyz0123456789":          "an access key",
-		"Your verification code is 482913":                        "a login code",
-		"Invoice 20310503 for 3 nights, see you at 14:30":         "",
+		"The wifi password is Heron-4711.":                         "a password",
+		"Das Passwort lautet: „Sommer2031“":                        "a password",
+		"Your password is required to sign in. PIN: see letter.":   "",
+		"Please pay to CH93 0076 2011 6238 5295 7 by Friday.":      "a bank account number",
+		"iban ch93-0076-2011-6238-5295-7":                          "a bank account number",
+		"CH93 0076\u200b 2011 6238 5295 7":                         "a bank account number",
+		"Meet at 10 and then be12 people walk to the old mill":     "",
+		"4111.1111.1111.1111":                                      "a card number",
+		"pw: hunter2x":                                             "a password",
+		"PIN 4711":                                                 "a password",
+		"Please pin 3 notes to the board, and pin 2031 ones later": "",
+		"Order CH93 0076 2011 6238 5295 8 has shipped.":            "",
+		"Card 4111 1111 1111 1111, valid 05/31":                    "a card number",
+		"Tracking 4111 1111 1111 1112, call 044 555 01 23":         "",
+		"AHV 756.9217.0769.85":                                     "an identity number",
+		"Passport no. X1234567":                                    "an identity number",
+		"Bring your passport. Room 214, 3 May 2031, CHF 1’234.50":  "",
+		"token ghp_abcdefghijklmnopqrstuvwxyz0123456789":           "an access key",
+		"Your verification code is 482913":                         "a login code",
+		"Invoice 20310503 for 3 nights, see you at 14:30":          "",
 	} {
 		if got := strings.Join(sensitive(text), ","); got != want {
 			t.Errorf("%q: %q", text, got)
@@ -58,7 +66,11 @@ func TestLookalike(t *testing.T) {
 
 func TestRecipientWarnings(t *testing.T) {
 	mailbox := map[string]bool{"ada@example.org": true, "example.org": true}
+	const answer = `{"threadId":"t1","messageId":"a1","to":"%s","subject":"Hut","body":"See you."}`
 	for _, tc := range []struct{ name, account, tool, args, code, says string }{
+		{"pretends to be a known person", "gmail", "reply", fmt.Sprintf(answer, "ada@examp1e.org"), warnLookalike, "almost the same as ada@example.org"},
+		{"pretends in a copy", "gmail", "reply", fmt.Sprintf(answer, "ada@examp1e.com"), warnLookalike, "almost the same as ada@example.org"},
+		{"colleagues in one conversation", "gmail", "reply", fmt.Sprintf(answer, "anna.meier@else.example"), "", ""},
 		{"written before", "gmail", "send_message", `{"to":"ada@example.org","subject":"Hut","body":"See you."}`, "", ""},
 		{"new address at a known company", "gmail", "send_message", `{"to":"max@example.org","subject":"Hut","body":"See you."}`, warnRecipient, "You have never written to max@example.org."},
 		{"new address at a new company", "gmail", "send_message", `{"to":"max@else.example","subject":"Hut","body":"See you."}`, warnRecipient, "or to anyone else at else.example."},
@@ -69,7 +81,7 @@ func TestRecipientWarnings(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := proposals(t)
-			f.thread = strings.Replace(mailThread, "ada@example.org", "new@else.example", 1)
+			f.thread = strings.Replace(mailThread, `"value":"Ada Bell <ada@example.org>"}`, `"value":"new@else.example"},{"name":"To","value":"anna.meier@else.example, hanna.meier@else.example, ada@examp1e.org"},{"name":"Cc","value":"ada@examp1e.com"}`, 1)
 			f.search = func(q url.Values) string {
 				if q.Get("labelIds") == "SENT" {
 					return `{"messages":[{"id":"s1"}]}`
