@@ -38,7 +38,8 @@ export interface Reply {
   picture?: string
   form?: Form
 }
-export interface Status { open: boolean; window?: string; driver?: 'you' | 'pip'; form?: string }
+/** `asks` is the ID of a form that waits for the owner on the page. */
+export interface Status { open: boolean; window?: string; driver?: 'you' | 'pip'; asks?: string }
 /** What became of a form. Only `problem` leaves it open for another try. */
 export interface Sent { state: 'sent' | 'unsure' | 'changed' | 'gone' | 'problem'; message?: string; url?: string; step?: Step; picture?: string }
 
@@ -76,7 +77,7 @@ export class Pip {
     }
     if (r.action === 'status' || r.action === 'hand') {
       const w = mine.find((v) => v.driver === 'you') ?? mine.at(-1)
-      return w ? { open: true, window: w.id, driver: w.driver, ...(w.form ? { form: w.form.form.id } : {}) } : { open: false }
+      return w ? { open: true, window: w.id, driver: w.driver, ...(w.form ? { asks: w.form.form.id } : {}) } : { open: false }
     }
     if (r.action === 'end') {
       await this.#chrome.end(r.run)

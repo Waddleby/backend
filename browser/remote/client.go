@@ -57,8 +57,10 @@ type Reply struct {
 	Image   []byte `json:"image"`
 	Step    *Step  `json:"step"`
 	Picture []byte `json:"picture"`
-	// Form waits for the owner now.
+	// Form waits for the owner now. A status has only its ID, as asks, because
+	// one field with two shapes makes the whole reply unreadable.
 	Form *agenttools.BrowserForm `json:"form"`
+	Asks string                  `json:"asks"`
 	// Only for a status request.
 	Open   bool   `json:"open"`
 	Driver string `json:"driver"`
