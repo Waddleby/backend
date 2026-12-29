@@ -1,0 +1,22 @@
+{
+  "id": "call-friday",
+  "purpose": "By Friday, said on a Friday, means the next one.",
+  "mode": "preferences",
+  "at": "2030-05-10T10:00:00+02:00",
+  "owner": "{\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"evidence\":\"Owner: Ich schicke der Hausverwaltung die Zählerstände bis Freitag, das habe ich zugesagt.\\nAssistant: Hast du sie schon abgelesen?\\nOwner: Noch nicht alle.\\n\",\"localTime\":\"2030-05-10T10:00:00+02:00\",\"zone\":\"Europe/Zurich\"}",
+  "replay": {
+    "reply": "{\"summary\": \"Du schickst der Hausverwaltung bis nächsten Freitag die Zählerstände.\", \"promises\": [{\"title\": \"Zählerstände an die Hausverwaltung schicken\", \"who\": \"owner\", \"quote\": \"Ich schicke der Hausverwaltung die Zählerstände bis Freitag\", \"next\": \"Zählerstände ablesen und schicken.\", \"when\": \"bis Freitag\", \"at\": \"2030-05-17T18:00:00+02:00\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "promises": [
+        {
+          "who": "owner",
+          "when": "bis Freitag",
+          "at": "2030-05-17T18:00:00+02:00"
+        }
+      ]
+    }
+  }
+}

@@ -260,11 +260,11 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 	if p.onboarding() {
 		data["memoryTask"] = p.version
 	} else if p.version == "call-summary" && p.kind == "reflection" {
-		text, ended, e := j.callEvidence(ctx, tx)
+		text, ended, e := j.callEvidence(ctx, tx, s.schedule.zone)
 		if e != nil {
 			return nil, e
 		}
-		data["localTime"] = ended.In(s.schedule.zone).Format(time.RFC3339)
+		data["localTime"] = ended.Format(time.RFC3339)
 		data["memoryTask"] = p.version
 		data["evidence"] = text
 	} else if p.version == "call-picture" && p.kind == "reflection" {
@@ -505,7 +505,7 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 				if p.onboarding() {
 					e = j.finishOnboarding(ctx, batch, a.Final)
 				} else if p.version == "call-summary" {
-					e = j.finishCallSummary(ctx, batch, a.Final)
+					e = j.finishCallSummary(ctx, batch, s.schedule.zone, a.Final)
 				} else if p.version == "call-picture" {
 					e = j.finishPicture(ctx, batch, a.Final)
 				} else if p.version == threadSummary {
