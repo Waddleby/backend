@@ -302,7 +302,7 @@ func (j *Job) scheduledHistory(ctx context.Context, tx pgx.Tx, loc *time.Locatio
 		}
 	}
 	now, zone := j.asOf, j.zone
-	prompt := "Scheduled check at " + now.In(loc).Format(time.RFC3339) + " (" + zone + "). Complete this work using available context and explicitly permitted MCP reads if needed. Never claim a check you did not perform. If already resolved or there is no useful update, reply exactly NO_UPDATE. Otherwise give the useful follow-up directly. Task: " + detail
+	prompt := "Scheduled check at " + now.In(loc).Format(time.RFC3339) + " (" + zone + "). Complete this work from this conversation and permitted account reads. First decide where the current answer would be. If it can arrive or change outside this conversation, such as a reply, booking, delivery or appointment, open the matching mail, calendar or other account before you answer or stay silent. Earlier messages and open tasks only show the last known state and never replace that lookup. If it fails or no listed account fits, say what you could not check, unless an earlier scheduled check here already said so. Skip accounts only if the owner already reported the result this task asks about, or the task needs nothing from outside. Never claim a check you did not perform. If already resolved, a condition for telling the owner is not met, or there is no useful update, reply exactly NO_UPDATE. Otherwise give the useful follow-up directly. Task: " + detail
 	if j.research {
 		if err := j.priceHistory(ctx, tx, loc); err != nil || j.priceCheck != nil {
 			return err
