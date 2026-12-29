@@ -216,7 +216,11 @@ func (v *review) settle() {
 // Call with c.mu held. A workflow always asks, including for a read
 // that would normally run immediately. permitted verifies the read policy.
 func (c *Service) reviewAccess(v *review) (target, policy, rule, bool) {
-	t, p, err := c.lookup(v.Query.Account)
+	return v.access(c.lookup)
+}
+
+func (v *review) access(lookup func(string) (target, policy, error)) (target, policy, rule, bool) {
+	t, p, err := lookup(v.Query.Account)
 	r, ok := permitted(t, p, v.Query, false)
 	return t, p, r, err == nil && v.rev == p.Rev && ok && (r.Mode == "ask" || v.Workflow) && time.Now().Before(v.Expires)
 }
@@ -259,6 +263,9 @@ func (c *Service) dispatchReview(ctx context.Context, v *review, skip string) st
 		finished.State, finished.Progress = "changed", "interrupted"
 	case !ready:
 		finished.State = "expired"
+		if time.Now().Before(v.Expires) {
+			finished.Progress = "access"
+		}
 	case unchecked != nil:
 		finished.State, finished.Progress = "changed", "unchecked"
 	case changes != "":

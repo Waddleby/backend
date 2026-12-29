@@ -168,6 +168,15 @@ func TestDiscordProfileLifecycle(t *testing.T) {
 		t.Fatal("replayed approval")
 	}
 	second := ask()
+	// A restart or a reconnect starts another session of the same user.
+	c.detachDiscord(id)
+	if link, _, err = c.bindDiscord(ctx, id, file.Rev, "100"); err != nil {
+		t.Fatal(err)
+	}
+	link.client = fake
+	if _, _, _, ok := c.reviewAccess(c.reviews[second]); !ok {
+		t.Fatal("a reconnect ended an open approval")
+	}
 	in.Entry["id"] = id
 	in.Entry["events"] = false
 	in.Rev = file.Rev

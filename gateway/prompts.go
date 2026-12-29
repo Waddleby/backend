@@ -23,8 +23,9 @@ func (c *Service) Prompts() []integration.Prompt {
 	defer c.mu.Unlock()
 	c.prune()
 	out := []integration.Prompt{}
+	lookup := c.linkLookup()
 	for _, v := range c.reviews {
-		if c.visible(v) {
+		if v.visible(lookup) {
 			out = append(out, c.prompt(v))
 		}
 	}
@@ -40,7 +41,7 @@ func (c *Service) Prompt(id string) (integration.Prompt, error) {
 	defer c.mu.Unlock()
 	c.prune()
 	v := c.reviews[id]
-	if v == nil || !c.visible(v) {
+	if v == nil || !v.visible(c.lookup) {
 		return integration.Prompt{}, integration.ErrPromptGone
 	}
 	p := c.prompt(v)
@@ -50,14 +51,14 @@ func (c *Service) Prompt(id string) (integration.Prompt, error) {
 	return p, nil
 }
 
-func (c *Service) visible(v *review) bool {
+func (v *review) visible(lookup func(string) (target, policy, error)) bool {
 	if v.creating || !integration.ValidID(v.topic) {
 		return false
 	}
 	if v.State != "pending" {
 		return true
 	}
-	_, _, _, ok := c.reviewAccess(v)
+	_, _, _, ok := v.access(lookup)
 	return ok
 }
 
@@ -158,6 +159,9 @@ func (v *review) outcome(zone *time.Location) string {
 		}
 		return word("Not sent", "Not done")
 	case "expired":
+		if v.Progress == "access" {
+			return at("Ended") + word(". Nothing was sent.", ". Nothing was changed.") + " The account or its permission is not the same anymore."
+		}
 		return at("Expired") + word(". Nothing was sent.", ". Nothing was changed.")
 	case "changed":
 		if v.Progress == "refused" {

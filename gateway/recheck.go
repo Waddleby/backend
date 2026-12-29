@@ -37,6 +37,7 @@ type sighting struct {
 	gone    bool
 	// etag closes the gap between the second look and the write.
 	etag string
+	ends time.Time
 	// from and to are the time of an event as Google has it.
 	From time.Time `json:"from,omitzero"`
 	To   time.Time `json:"to,omitzero"`
@@ -236,6 +237,9 @@ func (c *Service) lookEvent(ctx context.Context, t target, p policy, q turn.Tool
 			return &sighting{gone: true, note: "The meeting changed, so this proposal no longer fits."}, nil
 		}
 		return &sighting{Card: true, Facts: d.card.Fields, Version: d.version, note: "The meeting was updated."}, err
+	case "create_event":
+		times, _, err := calendarTimes(a, c.Zone)
+		return &sighting{ends: times["start"]}, err
 	case "update_event", "respond_to_event", "delete_event":
 	default:
 		return nil, nil
@@ -264,7 +268,11 @@ func (c *Service) lookEvent(ctx context.Context, t target, p policy, q turn.Tool
 	if err != nil {
 		return nil, err
 	}
-	s := &sighting{etag: e.ETag}
+	times, _, err := calendarTimes(a, c.Zone)
+	if err != nil {
+		return nil, err
+	}
+	s := &sighting{etag: e.ETag, ends: e.ends(q.Tool, time.Now(), times["start"], c.zone())}
 	s.From, s.To = e.span(c.zone())
 	if tell {
 		s.event = e.eventContext

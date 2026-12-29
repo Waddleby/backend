@@ -597,7 +597,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	var seen *sighting
 	switch {
 	case draft.version != "":
-		seen = &sighting{Card: true, Version: draft.version}
+		seen = &sighting{Card: true, Version: draft.version, ends: earliest(time.Now(), draft.to, draft.start)}
 	case change.State != "":
 		seen = &sighting{Card: true, Version: change.State}
 	case !r.Read && (r.Mode == "ask" || scope.StepRevision != ""):
@@ -664,7 +664,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if !integration.ValidID(origin) {
 			origin = ""
 		}
-		v := &review{Asked: time.Now().UTC(), Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
+		v := &review{Asked: time.Now().UTC(), Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: deadline(time.Now(), lifetime(t, r, scope.StepRevision != "", seen), seen), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
 		if t.Service == "calendar" && !r.Read {
 			calendar, _ := args["calendarId"].(string)
 			event, _ := args["eventId"].(string)

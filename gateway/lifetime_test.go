@@ -1,0 +1,122 @@
+package gateway
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/bus"
+	"waddleby.local/waddleby/connector/home"
+	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/settings"
+	"waddleby.local/waddleby/turn"
+)
+
+// What the gateway cannot check again must not wait for a day.
+func TestLifetime(t *testing.T) {
+	for _, tc := range []struct {
+		service, tool string
+		workflow      bool
+		seen          *sighting
+		want          time.Duration
+	}{
+		{home.ID, agenttools.HomeControl, false, &sighting{}, aMoment},
+		{"gmail", "send_message", false, &sighting{}, aDay},
+		{"gmail", "send_message", true, &sighting{}, aMoment},
+		{"gmail", "reply", false, nil, aMoment},
+		{"gmail", "trash_thread", false, nil, aMoment},
+		{"calendar", "respond_to_event", false, nil, aMoment},
+		{"slack", "slack_send_message", false, nil, aChat},
+		{"discord", "send_message", false, &sighting{}, aChat},
+		{"docs", "replace_document_text", false, nil, aRevision},
+		{"github", "add_issue_comment", false, nil, aDay},
+		{"github", "merge_pull_request", false, nil, aMoment},
+		{"mcp", "create_anything", false, nil, aMoment},
+	} {
+		if got := lifetime(target{Service: tc.service}, rule{Name: tc.tool}, tc.workflow, tc.seen); got != tc.want {
+			t.Error(tc.service, tc.tool, got)
+		}
+	}
+}
+
+func TestEndsWithTheMeeting(t *testing.T) {
+	f := proposals(t)
+	start := time.Now().Add(35 * time.Minute).UTC().Truncate(time.Second)
+	f.event = strings.NewReplacer("2031-03-05T10:00:00-05:00", start.Format(time.RFC3339), "2031-03-05T10:45:00-05:00", start.Add(time.Hour).Format(time.RFC3339)).Replace(movedReview)
+	f.ask(t, "respond_to_event", `{"eventId":"review_20310304T150000Z","responseStatus":"declined"}`)
+	if v := onlyReview(t, f.Service); !v.Expires.Equal(start) {
+		t.Fatal("an answer can wait past the start", v.Expires, start)
+	}
+}
+
+// A restart loses everything in memory. The request, its deadline and what it
+// has to be compared with must come back.
+func TestApprovalSurvivesRestart(t *testing.T) {
+	f := proposals(t)
+	f.thread = mailThread
+	journal := testJournal{}
+	restart := func() {
+		t.Helper()
+		f.eventPreviews, f.addresses = nil, nil
+		if err := f.RestoreReviews(t.Context(), Worker{Bus: localCall{bus.State, StateHandler(journalStore{testJournal: journal})}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restart()
+	reply := turn.ToolQuery{Action: "call_mcp_tool", Account: "google_2222222222222222.gmail", Tool: "reply", Arguments: `{"threadId":"t1","messageId":"a1","to":"ada@example.org","subject":"Re: Hut","body":"Sounds good."}`}
+	if _, err := f.Invoke(t.Context(), f.scope, reply); err != nil {
+		t.Fatal(err)
+	}
+	sending := onlyReview(t, f.Service)
+	decline := f.ask(t, "respond_to_event", `{"eventId":"review_20310304T150000Z","responseStatus":"declined"}`)["reviewId"]
+	if left := time.Until(sending.Expires); left < 23*time.Hour || left > 24*time.Hour {
+		t.Fatal("a reply does not wait for a day", left)
+	}
+	restart()
+	if v := f.reviews[sending.ID]; v == nil || !v.Expires.Equal(sending.Expires) {
+		t.Fatal("lost the deadline")
+	}
+	f.event = strings.ReplaceAll(f.event, "T10:", "T11:")
+	if state, err := verdict(t, f.Service, "approve", decline); err != nil || state != "changed" || f.answered != 0 {
+		t.Fatal("answered a meeting that moved", state, err)
+	}
+	if state, err := verdict(t, f.Service, "approve", sending.ID); err != nil || state != "done" || len(f.sent) != 1 {
+		t.Fatal(state, err)
+	}
+	restart()
+	if _, err := verdict(t, f.Service, "approve", sending.ID); err == nil || len(f.sent) != 1 {
+		t.Fatal("sent again after a restart")
+	}
+}
+
+// With a day to wait, a withdrawn permission must end the request at once.
+func TestRevokedPermissionEndsRequest(t *testing.T) {
+	f := proposals(t)
+	journal := testJournal{}
+	if err := f.RestoreReviews(t.Context(), Worker{Bus: localCall{bus.State, StateHandler(journalStore{testJournal: journal})}}); err != nil {
+		t.Fatal(err)
+	}
+	var told []integration.ToolApproval
+	f.Resume = func(_ context.Context, _, _ string, items []integration.ToolApproval) (bool, error) {
+		told = append(told, items...)
+		return true, nil
+	}
+	id := f.ask(t, "respond_to_event", `{"eventId":"review_20310304T150000Z","responseStatus":"declined"}`)["reviewId"]
+	f.returnReviews(t.Context())
+	if len(told) != 0 || journal[id].State != "pending" {
+		t.Fatal("ended without a reason")
+	}
+	if err := settings.Save(f.accountDir("calendar"), "config", settings.File{}); err != nil {
+		t.Fatal(err)
+	}
+	f.returnReviews(t.Context())
+	p, err := f.Prompt(id)
+	if err != nil || p.State != "expired" || !strings.Contains(p.Result, "Nothing was sent") {
+		t.Fatal("still waits for an account that is gone", p, err)
+	}
+	if row := journal[id]; row.State != "expired" || strings.Contains(string(row.Payload), "review_2031") {
+		t.Fatal("kept private arguments", row.State)
+	}
+}

@@ -2,7 +2,6 @@ package gateway
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"os"
 	"slices"
@@ -93,7 +92,9 @@ func (c *Service) bindDiscord(ctx context.Context, id, rev, owner string) (*disc
 	if err != nil {
 		return nil, nil, err
 	}
-	link := &discordLink{grant: rand.Text(), prefs: prefs}
+	// The same for every session of this user with these settings, so an open
+	// approval survives a reconnect and a restart, but no change of either.
+	link := &discordLink{grant: digest("discord/" + id + "/" + owner + "/" + f.Rev), prefs: prefs}
 	exchange := func(ctx context.Context, call connector.Call) (connector.Result, error) {
 		c.grants.RLock()
 		defer c.grants.RUnlock()

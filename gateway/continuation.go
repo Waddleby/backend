@@ -35,6 +35,7 @@ func (c *Service) returnReviews(ctx context.Context) {
 	if c.Resume == nil {
 		return
 	}
+	c.endRevoked(ctx)
 	c.mu.Lock()
 	c.prune()
 	batches := map[string][]integration.ToolApproval{}
