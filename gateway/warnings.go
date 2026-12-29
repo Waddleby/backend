@@ -482,7 +482,8 @@ func (g googleReader) recipients(ctx context.Context, params url.Values) ([]stri
 	return slices.Concat(rows...), errors.Join(errs...)
 }
 
-// people are all addresses in the headers of a mail.
+// people are the addresses in the headers of a mail. A quoted name can hold
+// whole sentences, and a warning names these addresses, so it is left out.
 func (m apiMail) people() []string {
 	var out []string
 	for _, h := range m.Payload.Headers {
@@ -490,7 +491,9 @@ func (m apiMail) people() []string {
 		case "from", "to", "cc", "reply-to":
 			list, _ := mail.ParseAddressList(h.Value)
 			for _, a := range list {
-				out = append(out, a.Address)
+				if mailAddress(a.Address) {
+					out = append(out, a.Address)
+				}
 			}
 		}
 	}

@@ -130,11 +130,17 @@ func (m apiMail) result(keepCodes bool) map[string]string {
 	return out
 }
 
+// blank are the characters that show nothing or a gap. U+2800 is an empty
+// Braille cell, which Unicode counts as a symbol.
+func blank(r rune) bool {
+	return r == '\u2800' || unicode.In(r, unicode.C, unicode.Z, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+}
+
 // mailAddress accepts nothing that a card could show as more than an address,
 // such as a second line.
 func mailAddress(raw string) bool {
 	addr, err := mail.ParseAddress(raw)
-	return err == nil && addr.Address == raw && !strings.ContainsFunc(raw, func(r rune) bool { return unicode.In(r, unicode.C, unicode.Z) })
+	return err == nil && addr.Address == raw && !strings.ContainsFunc(raw, blank)
 }
 
 // mailSubject encodes text that a mail program would otherwise decode into
