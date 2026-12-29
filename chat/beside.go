@@ -226,6 +226,7 @@ func (p SchedulePolicy) unsavedLine(c agenttools.Proposal, target string) string
 		return ""
 	}
 	var words []string
+	named := 3 // The target, the title and the detail come first.
 	add := func(key, value string) {
 		value = strings.Join(strings.Fields(value), " ")
 		if value == "" || value == "none" || unsavedHidden[key] || ValidID(value) || accountID.MatchString(value) {
@@ -239,7 +240,8 @@ func (p SchedulePolicy) unsavedLine(c agenttools.Proposal, target string) string
 		default:
 			value = strings.ToLower(strings.TrimSpace(capitals.ReplaceAllString(key, " $0"))) + " " + value
 		}
-		if value = clipRunes(value, 300); !slices.Contains(words, value) {
+		// A list can hold the same price twice. Only the name is not repeated.
+		if value = clipRunes(value, 300); !slices.Contains(words[:min(len(words), named)], value) {
 			words = append(words, value)
 		}
 	}
@@ -252,6 +254,7 @@ func (p SchedulePolicy) unsavedLine(c agenttools.Proposal, target string) string
 	} else {
 		add("detail", c.Detail)
 	}
+	named = len(words)
 	c.Title, c.Detail = "", ""
 	raw, err := json.Marshal(c)
 	if err != nil {
@@ -288,7 +291,9 @@ func fields(dec *jsontext.Decoder, key string, add func(key, value string)) {
 		}
 		_, _ = dec.ReadToken()
 	case '"', '0', 't':
-		add(key, token.String())
+		if value := token.String(); value != "0" {
+			add(key, value)
+		}
 	}
 }
 

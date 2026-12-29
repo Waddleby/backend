@@ -249,6 +249,10 @@ func TestUnsavedLines(t *testing.T) {
 		}
 		return "the " + name
 	}
+	hotels := agenttools.Proposal{Tool: "save_shortlist", List: &agenttools.Comparison{Title: "Hotels", Options: []agenttools.Option{{Name: "Seeburg", Price: "120"}, {Name: "Montana", Price: "120"}}}}
+	if line := policy.unsavedLine(hotels, ""); strings.Count(line, "price 120") != 2 {
+		t.Fatal("two hotels with the same price", line)
+	}
 	seen := 0
 	for _, spec := range agenttools.Specs("Proactive") {
 		raw, err := json.Marshal(spec)
