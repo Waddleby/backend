@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.14.0 · Owner API**
+**Contract 1.15.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -48,6 +48,8 @@ A side question sees the conversation, its memory and connected reads set to Alw
 - `messageId` is the message that shows the item as a card. Show one card for each item and update it in place. A card never approves anything by itself.
 
 `work.get` returns the page of one item with `log`, newest first, at most 50 lines. An `unconfirmed` result needs its warning. An item that left the list answers `work_changed`. A message about an item is an ordinary `chat.send` to its `topicId`. Quote `messageId` only if that message is in the same conversation.
+
+An item of the kind `reply` is an answer that takes longer than 45 seconds. It left the conversation, which is free for the next message, and its owner message has `movedAt`. The item has the ID of that message, which also shows it as a card. Its `title` is what the owner wrote, and the current step comes with `chat.preview` for that ID. Don't show that step below the assistant's name, and don't treat the message as the running turn of the conversation. The item leaves the list when the answer arrives. A pending prompt with this ID as `groupId` belongs to the card. The feature `longReplies` announces this.
 
 Count the items in `needs` for the badge, without snoozed ones, and add each group of pending approvals once.
 

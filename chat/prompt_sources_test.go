@@ -18,7 +18,7 @@ const hidden = "hidden"
 
 var promptSources = map[string]string{
 	"bookingDates": hidden, "browser": hidden, "documents": hidden, "earlier": hidden, "knowledge": hidden, "pendingQuestions": hidden,
-	"projectDecisions": hidden, "recentCalls": hidden, "recentProjectUpdates": hidden, "replyContext": hidden, "shortlists": hidden, "workers": hidden,
+	"projectDecisions": hidden, "recentCalls": hidden, "recentProjectUpdates": hidden, "replyContext": hidden, "runningWork": hidden, "shortlists": hidden, "workers": hidden,
 
 	"call": "the transcript has its own case, a call that spans the moment",
 

@@ -410,7 +410,7 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 	if err == nil {
 		err = j.checkReads(ctx, tx)
 	}
-	if err == nil && j.main && j.attempt != "" && !(j.beside && len(j.proposals) == 0) {
+	if err == nil && j.main && j.attempt != "" && (!j.beside || len(j.proposals) > 0) {
 		err = j.checkDay(ctx, tx, s.schedule.now())
 	}
 	if errors.Is(err, errNewInput) {
