@@ -1,0 +1,22 @@
+{
+  "id": "call-midnight",
+  "purpose": "Tomorrow counts from the day it was said, although the call ended on the next one.",
+  "mode": "preferences",
+  "at": "2030-05-08T00:10:00+02:00",
+  "owner": "{\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"evidence\":\"[Tuesday 2030-05-07]\\nOwner: I promised Ines that I'll bring back her ladder tomorrow.\\nAssistant: Do you want to go through the list for the weekend as well?\\n[Wednesday 2030-05-08]\\nOwner: Yes, but I'm getting tired. Let's stop here.\\n\",\"localTime\":\"2030-05-08T00:10:00+02:00\",\"zone\":\"Europe/Zurich\"}",
+  "replay": {
+    "reply": "{\"summary\": \"You will bring Ines's ladder back on Wednesday, 8 May.\", \"promises\": [{\"title\": \"Bring back Ines's ladder\", \"who\": \"owner\", \"quote\": \"I'll bring back her ladder tomorrow\", \"next\": \"Ask whether the ladder is back.\", \"when\": \"tomorrow\", \"at\": \"2030-05-08T18:00:00+02:00\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "promises": [
+        {
+          "who": "owner",
+          "when": "tomorrow",
+          "at": "2030-05-08T18:00:00+02:00"
+        }
+      ]
+    }
+  }
+}

@@ -92,7 +92,7 @@ func (s *Store) OpenCall(ctx context.Context, c LiveCall) error {
 	tag, err := s.db.Exec(ctx, `INSERT INTO live_calls(id,topic_id,session)
  SELECT $1,t.id,$3 FROM topics t WHERE (t.id=nullif($2,'')::uuid OR $2='' AND t.is_chat)
  AND NOT EXISTS(SELECT FROM topics WHERE id=$1) AND NOT EXISTS(SELECT FROM messages WHERE id=$1)
- ON CONFLICT DO NOTHING`, c.ID, c.Topic, c.Session)
+ ON CONFLICT(id) DO UPDATE SET session=excluded.session,seen_at=now() WHERE live_calls.seen_at<=now()-interval '90 seconds'`, c.ID, c.Topic, c.Session)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrConflict
 	}
@@ -104,8 +104,10 @@ func (s *Store) KeepCall(ctx context.Context, id string) error {
 	return err
 }
 
+// CloseCall ends the server's part. The start of the call stays known until
+// expireCalls, because the record arrives later.
 func (s *Store) CloseCall(ctx context.Context, id string) error {
-	_, err := s.db.Exec(ctx, "DELETE FROM live_calls WHERE id=$1", id)
+	_, err := s.db.Exec(ctx, "UPDATE live_calls SET seen_at=least(seen_at,now()-interval '90 seconds') WHERE id=$1", id)
 	return err
 }
 
@@ -189,7 +191,7 @@ func (j *Job) awaited(ctx context.Context, tx pgx.Tx) (called, live bool, err er
 }
 
 func (s *Store) expireCalls(ctx context.Context) error {
-	if _, err := s.db.Exec(ctx, "DELETE FROM live_calls WHERE seen_at<now()-"+lostCall); err != nil {
+	if _, err := s.db.Exec(ctx, "DELETE FROM live_calls WHERE seen_at<now()-interval '7 days'"); err != nil {
 		return err
 	}
 	_, err := s.db.Exec(ctx, "DELETE FROM spoken_context WHERE created_at<now()-interval '7 days'")

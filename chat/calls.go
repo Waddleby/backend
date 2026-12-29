@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 	"strings"
+	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"waddleby.local/waddleby/agenttools"
@@ -151,11 +154,20 @@ func (s *Store) Call(ctx context.Context, id string) (CallRecord, error) {
 }
 func callText(key string) (string, error) {
 	c, err := readCall(key)
-	if err != nil {
-		return "", err
-	}
+	return c.spokenText(time.Time{}), err
+}
+
+// spokenText gives one line for each turn. A call across midnight also says
+// where a new day begins, so that tomorrow keeps its meaning.
+func (c CallRecord) spokenText(started time.Time) string {
 	var text strings.Builder
+	overnight := !started.IsZero() && started.Format(time.DateOnly) != started.Add(time.Duration(c.Seconds)*time.Second).Format(time.DateOnly)
+	day := ""
 	for _, line := range c.Turns {
+		if today := started.Add(time.Duration(line.Start) * time.Millisecond).Format("Monday 2006-01-02"); overnight && today != day {
+			day = today
+			text.WriteString("[" + day + "]\n")
+		}
 		if line.Owner {
 			text.WriteString("Owner: ")
 		} else {
@@ -164,27 +176,54 @@ func callText(key string) (string, error) {
 		text.WriteString(strings.Join(strings.Fields(line.Text), " "))
 		text.WriteByte('\n')
 	}
-	return text.String(), nil
+	return text.String()
 }
-func (j *Job) callEvidence(ctx context.Context, tx pgx.Tx) (string, error) {
+
+// callEvidence returns what was said and when the call ended, in the owner's
+// time zone. An app can save the record hours later. The server knows the start
+// of a call it took part in. For other calls the time of saving has to do.
+func (j *Job) callEvidence(ctx context.Context, tx pgx.Tx, zone *time.Location) (string, time.Time, error) {
 	var key string
-	err := tx.QueryRow(ctx, `SELECT x.body FROM owner_evidence x JOIN voice_calls v ON x.message_id=v.message_id WHERE x.kind='calls' AND x.source=$1 AND x.topic_id=$2 AND NOT v.summary_ready`, strings.Replace(j.private.key, "call:", "call/", 1), j.topic).Scan(&key)
+	var started time.Time
+	err := tx.QueryRow(ctx, `SELECT x.body,least(l.started_at,m.created_at-make_interval(secs=>v.seconds)) FROM owner_evidence x
+ JOIN voice_calls v ON x.message_id=v.message_id JOIN messages m ON m.id=v.message_id LEFT JOIN live_calls l ON l.id=v.message_id
+ WHERE x.kind='calls' AND x.source=$1 AND x.topic_id=$2 AND NOT v.summary_ready`, strings.Replace(j.private.key, "call:", "call/", 1), j.topic).Scan(&key, &started)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrWorkChanged
+		return "", started, ErrWorkChanged
 	}
 	if err != nil {
-		return "", err
+		return "", started, err
 	}
-	text, err := callText(key)
+	c, err := readCall(key)
 	if err != nil {
-		return "", err
+		return "", started, err
 	}
+	started = started.In(zone)
+	text := c.spokenText(started)
 	if len(text) > 10500 {
 		text = strings.ToValidUTF8(text[:4000], "") + "\n[… omitted …]\n" + strings.ToValidUTF8(text[len(text)-6400:], "")
 	}
-	return text, nil
+	return text, started.Add(time.Duration(c.Seconds) * time.Second), nil
 }
-func (j *Job) finishCallSummary(ctx context.Context, tx pgx.Tx, final string) error {
+
+// bareWords leaves out case, punctuation and the kind of apostrophe.
+func bareWords(s string) string {
+	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) })
+	return " " + strings.Join(words, " ") + " "
+}
+
+// timed keeps a time only if someone named it in the call and it can still be
+// met. Waddleby checks back on a promise without one.
+func (p promise) timed(lines []string, ended time.Time) promise {
+	when := bareWords(p.When)
+	said := strings.TrimSpace(when) != "" && slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(bareWords(l), when) })
+	if due, ok := agenttools.CommitmentTime(p.At, ended); !said || !ok || !due.After(ended) || due.After(ended.AddDate(2, 0, 0)) {
+		p.At = ""
+	}
+	return p
+}
+
+func (j *Job) finishCallSummary(ctx context.Context, tx pgx.Tx, zone *time.Location, final string) error {
 	var reply struct {
 		Summary  string    `json:"summary"`
 		Promises []promise `json:"promises,omitempty"`
@@ -192,18 +231,23 @@ func (j *Job) finishCallSummary(ctx context.Context, tx pgx.Tx, final string) er
 	if json.Unmarshal([]byte(final), &reply, json.RejectUnknownMembers(true)) != nil || strings.TrimSpace(reply.Summary) == "" || len(reply.Summary) > 1024 || strings.ContainsRune(reply.Summary, 0) {
 		return ErrWorkInvalid
 	}
-	text, err := j.callEvidence(ctx, tx)
+	text, ended, err := j.callEvidence(ctx, tx, zone)
 	if err != nil {
 		return err
 	}
 	id := strings.TrimPrefix(j.private.key, "call:")
-	var owner []string
+	var owner, spoken []string
 	for line := range strings.SplitSeq(text, "\n") {
 		if v, ok := strings.CutPrefix(line, "Owner: "); ok {
-			owner = append(owner, v)
+			owner, spoken = append(owner, v), append(spoken, v)
+		} else if v, ok := strings.CutPrefix(line, "Assistant: "); ok {
+			spoken = append(spoken, v)
 		}
 	}
-	work := groundedPromises(reply.Promises, j.lease, func(p promise) bool {
+	for i, p := range reply.Promises {
+		reply.Promises[i] = p.timed(spoken, ended)
+	}
+	work := groundedPromises(reply.Promises, ended, func(p promise) bool {
 		for _, line := range owner {
 			if agenttools.Quotes(line, p.Quote) {
 				return true
