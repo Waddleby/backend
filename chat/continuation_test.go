@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 	"time"
@@ -122,6 +123,21 @@ func TestWorkflowDatabase(t *testing.T) {
 	advance(pending, "completed")
 	if f.snapshot().Workflows[0].State != "stopped" {
 		t.Fatal("late callback revived plan")
+	}
+	// An approval ends when the task behind its step changes.
+	task := newID()
+	f.do(WorkChange{CommandID: task, Action: "create_task", Target: topic, Title: "Draft workshop agenda"}, nil)
+	steps, err := json.Marshal([]WorkflowStep{{TaskID: task, TaskRev: 1, Tool: "create_document", Account: "docs", Revision: "first", Detail: "Draft workshop agenda"},
+		{Tool: "create_event", Account: "calendar", Revision: "second", Detail: "Use the agenda link"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.do(WorkChange{Action: "workflow", Status: "start", Target: topic, Rev: f.snapshot().topic(topic).Rev, Answer: string(steps)}, nil)
+	stale := stage(claim())
+	f.do(WorkChange{Action: "update_task", Target: task, Rev: 1, Title: "New assignment"}, nil)
+	stale.State = "running"
+	if e := s.RecordReviews(ctx, "pending", []ReviewRecord{stale}); e != ErrWorkChanged {
+		t.Fatal("stale binding reached dispatch", e)
 	}
 }
 
