@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests the browser service against a real Chrome, without internet access.
 # Disposable containers with their own names. Set KEEP=1 to look at the logs.
+# Needs the packages: pnpm install --frozen-lockfile --ignore-scripts
 set -eu
 cd "$(dirname "$0")/../../.."
 name="wbbrowser$$"
@@ -26,6 +27,7 @@ docker run -d --name "$name-browser" $common --network-alias browser --tmpfs /tm
 for _ in $(seq 1 50); do docker exec "$name-browser" node -e "fetch('http://127.0.0.1:9400/healthz').then(()=>process.exit(0),()=>process.exit(1))" && break; sleep 0.2; done
 docker exec "$name-site" node -e "const go=n=>fetch('http://127.0.0.1:3128/').catch(()=>n&&setTimeout(go,200,n-1));go(50)"
 status=0
-timeout 150 docker run --rm $common -v "$PWD/browser/service:/app:ro" -w /app node:26-trixie-slim node --test --test-force-exit --test-timeout=30000 ${ONLY:+--test-name-pattern="$ONLY"} test/live.ts || status=$?
+# One test after the other takes over two minutes on a GitHub runner.
+timeout 300 docker run --rm $common -v "$PWD/browser/service:/app:ro" -w /app node:26-trixie-slim node --test --test-force-exit --test-timeout=30000 ${ONLY:+--test-name-pattern="$ONLY"} test/live.ts || status=$?
 if [ "$status" != 0 ]; then docker logs "$name-browser" 2>&1 | tail -20; docker logs "$name-chrome" 2>&1 | tail -20; docker logs "$name-site" 2>&1 | tail -20; fi
 exit "$status"

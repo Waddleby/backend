@@ -1,0 +1,100 @@
+name: Release checks
+run-name: Release checks for ${{ inputs.commit }}
+# What is too slow for every merge. Run it before each release, see docs/ci.md.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The complete 40-character SHA of the commit to release
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  chrome:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - &exact
+        name: Require the exact commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: '[[ $(git rev-parse HEAD) == "$COMMIT" ]]'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - run: bash .github/ci/browser.sh install
+      - name: Browser service with a real Chrome
+        run: sh browser/service/test/live.sh
+
+  race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *exact
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - &restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: check-race-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
+          restore-keys: check-race-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+      - name: Compile with the race detector
+        run: RACE=1 bash .github/ci/go.sh images
+      - name: Bus tests and database scenarios
+        run: WADDLEBY_PREBUILT=1 ./deploy/chat-test.sh
+
+  evals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *exact
+      - *go
+      - *restore
+      - name: Offline cases and challenges
+        run: |
+          go build -o "$RUNNER_TEMP/waddleby" ./cmd/waddleby
+          failed=0
+          for suite in '' evals/challenges/*/; do
+            echo "== ${suite:-standard cases}"
+            "$RUNNER_TEMP/waddleby" eval ${suite:+--suite "$suite"} > "$RUNNER_TEMP/log" 2>&1 || failed=1
+            tail -n 3 "$RUNNER_TEMP/log"
+            grep -i '^fail' "$RUNNER_TEMP/log" || true
+          done
+          exit "$failed"
+
+  result:
+    needs: [chrome, race, evals]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: One result for this commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+          CHROME: ${{ needs.chrome.result }}
+          RACE: ${{ needs.race.result }}
+          EVALS: ${{ needs.evals.result }}
+        run: |
+          verdict='**Do not release**'
+          if [[ $CHROME == success && $RACE == success && $EVALS == success ]]; then verdict='Ready to release'; fi
+          printf '%s: `%s`\n\n- Real Chrome: %s\n- Race detector: %s\n- Offline evals: %s\n' "$verdict" "$COMMIT" "$CHROME" "$RACE" "$EVALS" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ $verdict == Ready* ]]

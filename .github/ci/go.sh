@@ -24,7 +24,15 @@ images)
     # The files that the Dockerfile would compile. See deploy/compose/prebuilt.yaml.
     GOOS=linux GOARCH=amd64 sh deploy/build.sh bin/image/linux/amd64
     mkdir -p bin/test
-    CGO_ENABLED=0 go test -c -trimpath -o bin/test/database-test ./chat
-    CGO_ENABLED=0 go test -c -trimpath -o bin/test/bus-test ./bus
+    export CGO_ENABLED=0
+    flags=(-trimpath)
+    if [[ ${RACE:-0} == 1 ]]; then
+        # The detector needs cgo, and the test image has no C library. These
+        # flags match the race job, so its cache fits.
+        export CGO_ENABLED=1
+        flags=(-race -ldflags='-w -linkmode external -extldflags -static')
+    fi
+    go test -c "${flags[@]}" -o bin/test/database-test ./chat
+    go test -c "${flags[@]}" -o bin/test/bus-test ./bus
     ;;
 esac
