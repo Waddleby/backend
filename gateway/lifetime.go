@@ -129,20 +129,28 @@ func (e eventContext) ends(tool string, now, newStart time.Time, zone *time.Loca
 
 // endRevoked settles requests whose account or permission is not the same
 // anymore. Nobody can approve them, so they must not wait for their deadline,
-// hold up their group or keep their arguments.
+// hold up their group or keep their arguments. An ended request of an account
+// that is gone cannot be asked for again either.
 func (c *Service) endRevoked(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	lookup := c.linkLookup()
 	var batch []*review
+	var forgotten []review
 	for _, v := range c.reviews {
-		if v.State != "pending" || v.creating || v.reserving {
+		if v.State != "pending" && !v.renewable() || v.creating || v.reserving {
 			continue
 		}
 		t, p, err := lookup(v.Query.Account)
 		missing := errors.Is(err, errDenied) && t.ID == ""
 		if err != nil && !missing || missing && v.Service == "discord" || err == nil && p.Rev == v.rev {
 			// It still holds, a file cannot be read, or the session is away.
+			continue
+		}
+		if v.State != "pending" {
+			if missing {
+				forgotten = append(forgotten, *v)
+			}
 			continue
 		}
 		next := *v
@@ -155,5 +163,12 @@ func (c *Service) endRevoked(ctx context.Context) {
 		if v := c.reviews[next.ID]; v != nil && v.State == "pending" && !v.reserving && c.commit(ctx, []*review{next}) == nil {
 			c.Metrics.Review("changed")
 		}
+	}
+	for _, v := range forgotten {
+		c.blockResume(v.origin)
+		delete(c.reviews, v.ID)
+		c.mu.Unlock()
+		c.retire(ctx, v)
+		c.mu.Lock()
 	}
 }

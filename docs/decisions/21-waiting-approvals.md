@@ -11,7 +11,7 @@ No decision record gave a reason. These are the reasons the code and the guides 
 | The subject can change while the card waits | The gateway reads it again after the decision and before the write. If something differs, nothing runs and the card says what. A request it could not compare keeps ten minutes |
 | A version from Google or a result of a workflow step is only good for a while | Existing documents wait 12 hours, because Google keeps a revision for 24. Workflow steps keep ten minutes |
 | Permissions can change | A changed account or permission ends its open requests within a second. The check is repeated right before the write |
-| Private arguments sit in the database | They stay until the decision or the deadline, at most a day, and are blank after that. This is a real cost. Encrypting them with a key next to the database would not help against a stolen backup of both |
+| Private arguments sit in the database | They stay until the decision or the deadline, at most a day, plus one more day if the owner can ask again. A decision, a withdrawal or a removed account blanks them at once. This is a real cost. Encrypting them with a key next to the database would not help against a stolen backup of both |
 | A restored backup shows a request that was already sent | Every request remembers the database it was written in. A restored one is ended before anybody sees it, and our own dump does not contain any |
 | Someone else could use an open session | They could ask for a new action anyway. See [trust boundaries](../threat-model.md#review-and-recovery) |
 
@@ -20,6 +20,12 @@ The [old target design](../../ARCHITECTURE.md) wanted no timer at all for approv
 ## The rule
 
 **A request may wait only if the gateway can notice that its subject changed, or if it has none.** A new kind of action starts with ten minutes. It gets more once [recheck.go](../../gateway/recheck.go) can read its subject.
+
+## Groups and expired requests
+
+- Pip continues after each decision. What still waits comes along as context, and every outcome is reported once. A declined, failed or expired request still stops dependent changes of its group.
+- **Ask again** is deterministic. The gateway repeats the arguments and reads the rest again, so it costs no model turn and cannot invent anything. A model would write a better answer to a changed conversation, and the owner can still ask Pip for that.
+- Nothing wakes Pip when a request expires. The card says it, and a message in the night would not help.
 
 ## What we left out
 

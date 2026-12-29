@@ -207,10 +207,14 @@ func invitation(q turn.ToolQuery) string {
 	return q.Account + "/" + args.Event
 }
 
-// settle keeps the outcome readable for a few minutes.
+// settle keeps the outcome readable for a few minutes, or for a day if the
+// owner can ask for the same again.
 func (v *review) settle() {
 	v.Settled = time.Now().UTC().Truncate(time.Second)
 	v.Expires = v.Settled.Add(10 * time.Minute)
+	if v.renewable() {
+		v.Expires = v.Settled.Add(aDay)
+	}
 }
 
 // Call with c.mu held. A workflow always asks, including for a read

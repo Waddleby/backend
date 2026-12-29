@@ -104,8 +104,8 @@ func (c promptCommand) valid() bool {
 			if d.Selections != nil {
 				return false
 			}
-		case "decline", "dismiss":
-			if d.Text != nil || d.Selections != nil || d.Action == "dismiss" && len(c.Decisions) > 1 {
+		case "decline", "dismiss", "again":
+			if d.Text != nil || d.Selections != nil || d.Action != "decline" && len(c.Decisions) > 1 {
 				return false
 			}
 		default:
@@ -207,7 +207,7 @@ func (c promptCommand) answer(ctx context.Context, tx pgx.Tx) ([]PromptOutcome, 
 	}
 	d := c.Decisions[0]
 	if len(tools) == 0 {
-		if d.Action != "approve" && d.Action != "decline" {
+		if d.Action != "approve" && d.Action != "decline" && d.Action != "again" {
 			return nil, ErrPromptInvalid
 		}
 		return nil, nil
@@ -244,7 +244,9 @@ func (s *Store) decideApprovals(ctx context.Context, c promptCommand, saved []Pr
 	if s.Approvals == nil {
 		return nil, ErrPromptInvalid
 	}
-	if repeated {
+	// Asking again runs nothing, and the gateway answers a second time with the
+	// same new request.
+	if repeated && c.Decisions[0].Action != "again" {
 		out, open, err := s.approvalStates(ctx, c, saved)
 		if err != nil || !open {
 			return out, err

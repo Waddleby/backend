@@ -99,6 +99,7 @@ func (c *Service) prompt(v *review) integration.Prompt {
 			p.Links = []widget.Link{{Kind: "web", Label: "Open " + v.Provider, URL: home, Own: true}}
 		}
 	}
+	p.Again = v.renewable()
 	p.Result = v.outcome(c.zone())
 	return p
 }
@@ -138,7 +139,7 @@ func (v *review) outcome(zone *time.Location) string {
 		if v.Settled.IsZero() {
 			return text
 		}
-		return text + " at " + v.Settled.In(zone).Format("15:04")
+		return text + " " + moment(v.Settled.In(zone))
 	}
 	switch promptStates[v.State] {
 	case "running":
@@ -176,12 +177,12 @@ func (v *review) outcome(zone *time.Location) string {
 		case "interrupted":
 			return nothing + " The connection ended or the time ran out before it started."
 		case "unchecked":
-			return nothing + " Couldn’t check in " + v.Provider + " whether this is still current. Ask again later."
+			return nothing + " Couldn’t check in " + v.Provider + " whether this is still current."
 		}
 		if v.Changes != "" {
 			return nothing + "\n" + integration.Visible(v.Changes)
 		}
-		return nothing + " It changed in the meantime. Ask again to review the new version."
+		return nothing + " It changed in the meantime."
 	case "unknown":
 		return word("It may have been sent.", "It may be done already.") + " Check " + v.Provider + " before you ask again."
 	}
@@ -219,6 +220,10 @@ const messageField = "Message"
 func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDecision) ([]integration.PromptOutcome, error) {
 	ctx, stop := context.WithTimeout(ctx, 45*time.Second)
 	defer stop()
+	if len(decisions) == 1 && decisions[0].Action == "again" {
+		out, err := c.askAgain(ctx, decisions[0].ID)
+		return []integration.PromptOutcome{out}, err
+	}
 	batch, err := c.reserve(ctx, decisions)
 	switch {
 	case errors.Is(err, settings.ErrConflict), errors.Is(err, integration.ErrConflict):

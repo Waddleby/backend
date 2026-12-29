@@ -74,6 +74,8 @@ type review struct {
 	Asked time.Time `json:"asked,omitzero"`
 	// Seen is what the gateway read about the subject when Pip asked.
 	Seen *sighting `json:"seen,omitempty"`
+	// Replaces is the ended request this one asks for again.
+	Replaces string `json:"replaces,omitempty"`
 	// Changes says what was different when the owner approved.
 	Changes  string                 `json:"changes,omitempty"`
 	Card     connector.ApprovalCard `json:"card"`
@@ -287,18 +289,20 @@ func (c *Service) prune() {
 		}
 		switch {
 		case v.State == "pending":
-			c.blockResume(v.origin)
 			c.Metrics.Review("expired")
-			if v.origin == "" || c.Resume == nil {
-				delete(c.reviews, id)
-				continue
-			}
+			ended := v.Expires
 			v.State = "expired"
-			v.settle()
+			if v.settle(); v.renewable() && !lostSource {
+				// The worker counts from the deadline as well.
+				v.Settled, v.Expires = ended, ended.Add(aDay)
+			}
 			c.reviewChanged()
 		case v.origin != "" && active[v.family()] && c.Resume != nil:
 			// The receipts of a group stay together while one of it is open.
 			v.result = ""
+			if v.State != "completed" {
+				v.Query.Arguments = ""
+			}
 			v.Expires = time.Now().UTC().Add(10 * time.Minute)
 		default:
 			if v.State != "completed" && v.Progress != "withdrawn" {
@@ -396,7 +400,13 @@ func (c *Service) list(scope turn.Scope) (string, error) {
 
 // Only the worker's scoped callback reaches this method. There is no model
 // operation for authorizing a call, configuring a destination or changing a rule.
-func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (_ string, callErr error) {
+func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	return c.invoke(ctx, scope, q, "")
+}
+
+// invoke also serves the owner who asks for an ended request again. replaces
+// is its ID.
+func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery, replaces string) (_ string, callErr error) {
 	timer := c.Metrics.Request(q.Action)
 	var outcome string
 	defer func() {
@@ -674,7 +684,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if !integration.ValidID(origin) {
 			origin = ""
 		}
-		v := &review{Asked: time.Now().UTC(), Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: deadline(time.Now(), lifetime(t, r, scope.StepRevision != "", seen), seen), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
+		v := &review{Asked: time.Now().UTC(), Replaces: replaces, Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: deadline(time.Now(), lifetime(t, r, scope.StepRevision != "", seen), seen), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
 		if t.Service == "calendar" && !r.Read {
 			calendar, _ := args["calendarId"].(string)
 			event, _ := args["eventId"].(string)

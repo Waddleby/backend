@@ -68,6 +68,25 @@ func TestExpiredWorkflowDatabase(t *testing.T) {
 	if rows, e := s.LoadReviews(ctx); e != nil || len(rows) != 0 {
 		t.Fatal("offered a request from a backup", rows, e)
 	}
+	// The gateway was away at the deadline. The owner can still ask again, for
+	// a day and not longer, and nobody can approve the old request.
+	late, old := ReviewRecord{ID: newID(), State: "pending", Payload: []byte("draft"), Expires: time.Now().Add(-time.Hour)}, newID()
+	if _, e := db.Exec(ctx, "INSERT INTO gateway_receipts(id,state,payload,expires) VALUES($1,'pending','draft',$2),($3,'pending','draft',$4)", late.ID, late.Expires, old, time.Now().Add(-25*time.Hour)); e != nil {
+		t.Fatal(e)
+	}
+	for range 2 {
+		rows, e := s.LoadReviews(ctx)
+		if e != nil || len(rows) != 1 || rows[0].ID != late.ID || rows[0].State != "expired" || string(rows[0].Payload) != "draft" || time.Until(rows[0].Expires) > 23*time.Hour {
+			t.Fatal("wrong requests to ask again", rows, e)
+		}
+	}
+	late.State = "running"
+	if e := s.RecordReviews(ctx, "pending", []ReviewRecord{late}); e != ErrWorkChanged {
+		t.Fatal("approved after the deadline", e)
+	}
+	if e := s.RecordReviews(ctx, "expired", []ReviewRecord{{ID: late.ID, State: "replaced", Payload: []byte("{}"), Expires: late.Expires}}); e != nil {
+		t.Fatal(e)
+	}
 	// Keep a live sibling and an unrelated approval through two restarts.
 	// A pre-migration receipt cannot prove its group was complete.
 	legacy := newID()

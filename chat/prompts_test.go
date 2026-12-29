@@ -23,6 +23,8 @@ type approvals struct {
 	arrived    bool
 	// busy holds the next decision after the gateway took it.
 	busy, release chan struct{}
+	// next is the new request after asking again.
+	next string
 }
 
 func (a *approvals) Prompts(context.Context) ([]Prompt, error) {
@@ -44,6 +46,12 @@ func (a *approvals) Decide(_ context.Context, all []PromptDecision) ([]PromptOut
 		return nil, errors.New("connection lost")
 	}
 	var out []PromptOutcome
+	if all[0].Action == "again" {
+		if lost {
+			return nil, errors.New("connection lost")
+		}
+		return []PromptOutcome{{ID: all[0].ID, State: "expired", Next: a.next}}, nil
+	}
 	for _, d := range all {
 		if a.items[d.ID].State != "pending" {
 			return nil, ErrPromptChanged
@@ -238,6 +246,17 @@ func checkPrompts(f workspaceFixture) {
 	if len(gate.ran) != 3 {
 		t.Fatal(gate.ran)
 	}
+	// Asking again approves nothing, so a lost reply is simply asked for again.
+	gate.lose, gate.arrived, gate.next = true, true, newID()
+	command, only = newID(), PromptDecision{ID: newID(), Action: "again"}
+	data, _ = json.Marshal(promptCommand{command, []PromptDecision{only}})
+	if _, err := s.DecidePrompts(ctx, data); err == nil {
+		t.Fatal("expected a lost reply")
+	}
+	if got := decide(command, nil, only); got[0].Next != gate.next || len(gate.ran) != 3 {
+		t.Fatal("lost the new request", got)
+	}
+	decide(newID(), ErrPromptInvalid, only, PromptDecision{ID: newID(), Action: "approve"})
 	// The same command arrives again while the first one is still running.
 	g := approval()
 	busy := make(chan struct{})

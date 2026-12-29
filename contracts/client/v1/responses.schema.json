@@ -959,6 +959,7 @@
         "links": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/WidgetLink"}, "description": "Where the owner can look, such as the calendar after an unknown outcome."},
         "continuation": {"enum": ["queued", "running", "failed"], "description": "How the work that waited for this answer goes on."},
         "workflow": {"type": "boolean", "description": "A step of a workflow, which asks even for a read."},
+        "again": {"type": "boolean", "description": "Only for an approval that expired or changed. Nothing ran, and the owner can ask for the same again."},
         "question": {"$ref": "#/$defs/PromptQuestion"},
         "thread": {"$ref": "#/$defs/CodingThread"},
         "questions": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/CodingQuestion"}, "description": "Only for elsewhere. Empty if the agent needs a permission, which T3 Code does not describe."},
@@ -1006,7 +1007,8 @@
             "properties": {
               "id": {"$ref": "#/$defs/Identifier"},
               "state": {"type": "string", "description": "running, done, declined, expired, changed or unknown"},
-              "result": {"type": "string"}
+              "result": {"type": "string"},
+              "next": {"$ref": "#/$defs/Identifier", "description": "The new pending approval after again. Without it there is none, and result says why."}
             }
           }
         }

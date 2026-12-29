@@ -47,6 +47,12 @@ func (s *Store) ClearReviews(ctx context.Context) error {
 		if n := restored.RowsAffected(); n > 0 {
 			s.Metrics.Warn("restore", fmt.Errorf("ended %d open requests of a restored backup", n))
 		}
+		// The owner can ask for an expired request again within a day. Only
+		// then does its payload outlive the deadline.
+		if _, err := tx.Exec(ctx, `UPDATE gateway_receipts r SET state='expired',expires=r.expires+interval '24 hours'
+ WHERE r.state='pending' AND r.expires<=now() AND r.expires>now()-interval '24 hours' AND NOT EXISTS(SELECT FROM workflow_turns WHERE review=r.id)`); err != nil {
+			return false, err
+		}
 		rows, err := tx.Query(ctx, `SELECT w.topic::text,wt.origin::text,wt.review::text,e.state,
  CASE WHEN r.state='pending' THEN 'expired' WHEN r.state='running' OR r.id IS NULL THEN 'unconfirmed' ELSE r.state END
  FROM workflows w JOIN workflow_turns wt ON wt.workflow=w.id AND wt.step=w.current_step
@@ -95,7 +101,7 @@ func (s *Store) LoadReviews(ctx context.Context) ([]ReviewRecord, error) {
 		return nil, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT id::text,state,payload,expires,
- r.origin IS NULL OR EXISTS(SELECT FROM gateway_receipts sibling WHERE sibling.origin=r.origin AND sibling.expires<=now() AND sibling.state<>'completed')
+ r.origin IS NULL OR EXISTS(SELECT FROM gateway_receipts sibling WHERE sibling.origin=r.origin AND sibling.expires<=now() AND sibling.state NOT IN ('completed','replaced'))
  FROM gateway_receipts r WHERE expires>now()`)
 	if err != nil {
 		return nil, err
