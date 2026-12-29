@@ -27,6 +27,7 @@ import (
 )
 
 type Store interface {
+	AskAgain(context.Context) error
 	Hatched(context.Context) (bool, error)
 	SetupStage(context.Context) (string, error)
 	WorkPattern(context.Context) (*chat.WorkPattern, error)

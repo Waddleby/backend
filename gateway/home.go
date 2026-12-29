@@ -778,7 +778,12 @@ func (c *Service) saveHome(ctx context.Context, in homeRequest) (homeSelection, 
 	c.dropHome()
 	defer c.wakeHome()
 	if old.loses(next) && c.Store != nil {
-		if err := c.withdrawLocked(ctx, e.ID); err != nil {
+		// Without any device no session follows that could tell what to forget.
+		gone := e.ID
+		if next.All || len(next.Devices) > 0 {
+			gone += "." + turn.HomeShared
+		}
+		if err := c.withdrawLocked(ctx, gone); err != nil {
 			return homeSelection{}, err
 		}
 	}

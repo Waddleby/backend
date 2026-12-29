@@ -84,6 +84,12 @@ type Job struct {
 	retried                      bool
 	lost                         []string // Parts of a finished answer that a check refused.
 	refused                      bool     // The provider itself reported that this turn failed.
+	unasked                      bool     // The provider gave no answer and none can still arrive.
+	busy                         bool     // No slot was free. The provider was never asked.
+	suspect                      bool     // The provider worked until this turn and may fail only for it.
+	tried                        bool     // A probe had just been answered when this turn was refused.
+	probe                        turn.Role
+	probeScope                   string
 	admissionExpired             bool
 	interactive                  bool
 	scheduled                    bool
@@ -363,6 +369,11 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		}
 		if j.refused {
 			if err := j.spendCallbacks(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if j.scheduled && j.unasked {
+			if err := j.rearm(ctx, tx, !j.busy); err != nil {
 				return err
 			}
 		}

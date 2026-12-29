@@ -69,6 +69,9 @@ const Withdraw = "withdraw_mcp_request"
 const WelcomeInbox = "welcome_inbox"
 const CalendarPoll = "poll_calendar"
 
+// HomeShared follows an account ID when the owner only shared fewer devices.
+const HomeShared = "shared"
+
 func PollTool(service string) string {
 	return map[string]string{"sbb": "check_journeys", "feeds": "list_articles", "weather": "get_forecast", "holidays": "list_holidays", "maps": "calculate_route", "tasks": "list_tasks", "drive": "list_recent_files", "gmail": "search_threads", "calendar": "list_events", "linear": "ListIssues", "github": "list_notifications"}[service]
 }

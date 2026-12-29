@@ -2,17 +2,21 @@ package chat
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/bus"
+	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/home"
 	"waddleby.local/waddleby/connector/home/hometest"
 	"waddleby.local/waddleby/gateway"
+	"waddleby.local/waddleby/turn"
 )
 
 // Every part between Home Assistant and the database, as they are deployed.
@@ -105,5 +109,96 @@ func TestHomeConnectionDatabase(t *testing.T) {
 	})
 	if inventory != devices || since == nil || !since.Equal(began) {
 		t.Fatal("the alarm restarted the watch", began, since)
+	}
+}
+
+// The owner shares fewer devices of a home, picked one by one before or not. The
+// next real session forgets what waits for the others and keeps the rest.
+func TestUnsharedSessionDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	ids := []string{"cover.garage", "light.lamp", "light.porch"}
+	house := &hometest.House{T: t, Whole: true, Allowed: ids, States: map[string]string{}}
+	server := httptest.NewServer(house)
+	defer server.Close()
+	handler := gateway.StateHandler(f.store)
+	exchange := func(ctx context.Context, call connector.Call) (result connector.Result, err error) {
+		data, _ := json.Marshal(call)
+		if data, err = handler(ctx, "home", data); err == nil {
+			err = json.Unmarshal(data, &result)
+		}
+		return result, err
+	}
+	// session follows the home until its first inventory arrived.
+	session := func(picked ...string) (stop func()) {
+		t.Helper()
+		client, err := home.New(home.Config{URL: server.URL, AllowHTTP: true, Token: hometest.Token, All: len(picked) == 0, Visible: picked})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(f.ctx)
+		done := make(chan error, 1)
+		go func() { done <- client.Run(ctx, exchange) }()
+		want := len(picked)
+		if want == 0 {
+			want = len(ids)
+		}
+		for count := -1; count != want; {
+			if err := f.store.db.QueryRow(f.ctx, "SELECT coalesce((SELECT jsonb_array_length(resources) FROM connector_accounts WHERE id='homeassistant' AND read_at IS NOT NULL),-1)").Scan(&count); err != nil {
+				t.Fatal("the inventory never arrived", err)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return func() {
+			cancel()
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	for name, before := range map[string][]string{"picked": ids, "all": nil} {
+		t.Run(name, func(t *testing.T) {
+			f.t = t
+			for _, id := range ids {
+				house.States[id] = fmt.Sprintf(`{"s":"on","lc":%d}`, 1790000000+len(before))
+			}
+			session(before...)()
+			account := connector.Account{ID: home.ID}
+			var resources []connector.Resource
+			if err := f.store.db.QueryRow(f.ctx, "SELECT account,resources FROM connector_accounts WHERE id='homeassistant'").Scan(&account.User, &resources); err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range resources {
+				o := connector.Observation{ID: newID(), Resource: r.ID, Version: r.Version, At: time.Now(), Text: name + " " + r.ID}
+				if _, err := exchange(f.ctx, connector.Call{Account: account, Event: &connector.Event{ID: o.ID, Text: o.Text, Items: []connector.Observation{o}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// One of them was checked already and waits for the brief.
+			f.exec("UPDATE connector_events SET state='deferred' WHERE body=$1", name+" light.porch")
+			f.exec("INSERT INTO brief_items(source_id,kind,topic_id,body,release_at) SELECT id,'event',$1,body,now() FROM connector_events WHERE body=$2", f.chat, name+" light.porch")
+			// The gateway does this between the two sessions.
+			if err := f.store.WithdrawReports(f.ctx, "homeassistant_1."+turn.HomeShared); err != nil {
+				t.Fatal(err)
+			}
+			if calls := f.work(judge); calls != 0 {
+				t.Fatal("used a device before it is known what is shared")
+			}
+			stop := session("cover.garage")
+			defer stop()
+			f.work(func(ctx context.Context, r turn.Request, u <-chan turn.Update, p func(string)) (turn.Answer, error) {
+				if strings.Contains(r.History[len(r.History)-1].Body, name+" light.") {
+					t.Error("a model saw a device that is no longer shared")
+				}
+				return judge(ctx, r, u, p)
+			})
+			f.tick()
+			if f.messages(name+" cover.garage") != 1 || f.messages(name+" light.") != 0 {
+				t.Fatal("forgot the wrong device", f.trail())
+			}
+			var kept int
+			if err := f.store.db.QueryRow(f.ctx, "SELECT (SELECT count(*) FROM connector_events WHERE body<>'')+(SELECT count(*) FROM brief_items)").Scan(&kept); err != nil || kept != 0 {
+				t.Fatal("kept a private text", kept, err)
+			}
+		})
 	}
 }

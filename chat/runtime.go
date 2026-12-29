@@ -300,6 +300,10 @@ func (s *Store) snapshots(ctx context.Context, j *Job, r *turn.Request) turnCapa
 // Process joins the monitor before committing. Only a known refusal or a
 // confirmed result superseded by new input can safely be run again.
 func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPreview func(string, string)) {
+	if j.probe != "" {
+		s.processProbe(ctx, j, run)
+		return
+	}
 	if j.workflow != nil && !j.workflow.Active {
 		s.recordSettlement("failed", s.finish(ctx, j, ""))
 		return
@@ -422,6 +426,9 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	// Reclaim from SQL so corrections and changes to memory are respected.
 	retry := j.retryOverload(runErr) && ctx.Err() == nil
 	j.refused = confirmedFailure(runErr)
+	j.unasked = notRun(runErr)
+	_, blocked := turn.Trouble(runErr)
+	j.busy = !blocked
 	owed := j.retryCallback() && ctx.Err() == nil
 	if !busy && !retry && !owed {
 		err = s.finish(save, j, a.Final)

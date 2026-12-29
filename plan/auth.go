@@ -26,6 +26,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 
 	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/turn"
 )
 
 const issuer = "https://auth.openai.com"
@@ -145,7 +146,7 @@ func withAccount(ctx context.Context, dir string, create bool, run func(*connect
 			return err
 		}
 	} else if err != nil || json.Unmarshal(b, &a) != nil || a.Host == "" {
-		return errors.New("cannot read registration")
+		return signedOut("cannot read registration")
 	}
 	return run(&a, path)
 }
@@ -158,11 +159,15 @@ func exchange(ctx context.Context, form url.Values) (grant, error) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := client.Do(req)
 	if err != nil {
-		return token, errors.New("token exchange connection failed")
+		return token, refusal{errors.New("token exchange connection failed"), turn.Outage}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != 200 {
-		return token, fmt.Errorf("token exchange HTTP %d, sign in again", resp.StatusCode)
+		err := fmt.Errorf("token exchange HTTP %d, sign in again", resp.StatusCode)
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			return token, refusal{err, turn.Outage}
+		}
+		return token, refusal{err, turn.SignedOut}
 	}
 	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&token) != nil || token.Access == "" || token.Expires < 1 {
 		return token, errors.New("incomplete token response")
@@ -171,13 +176,13 @@ func exchange(ctx context.Context, form url.Values) (grant, error) {
 }
 func (a *connection) authorize(ctx context.Context, path string) error {
 	if a.Token.Access == "" || !slices.Contains(strings.Fields(a.Token.Scope), permission) {
-		return errors.New("ChatGPT plan permission required. Run login")
+		return signedOut("ChatGPT plan permission required. Run login")
 	}
 	if time.Until(a.Until) > 2*time.Minute {
 		return nil
 	}
 	if a.Token.Refresh == "" {
-		return errors.New("session expired. Run login")
+		return signedOut("session expired. Run login")
 	}
 	t, err := exchange(ctx, url.Values{"grant_type": {"refresh_token"}, "client_id": {a.ClientID}, "resource": {api}, "refresh_token": {a.Token.Refresh}})
 	if err != nil {
@@ -187,7 +192,7 @@ func (a *connection) authorize(ctx context.Context, path string) error {
 		t.Scope = a.Token.Scope
 	}
 	if t.Refresh == "" {
-		return errors.New("no replacement session. Run login")
+		return signedOut("no replacement session. Run login")
 	}
 	if t.ID == "" {
 		t.ID = a.Token.ID
@@ -198,7 +203,7 @@ func (a *connection) authorize(ctx context.Context, path string) error {
 		return err
 	}
 	if !slices.Contains(strings.Fields(t.Scope), permission) {
-		return errors.New("plan permission was not renewed")
+		return signedOut("plan permission was not renewed")
 	}
 	return nil
 }

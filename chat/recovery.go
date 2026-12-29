@@ -125,7 +125,7 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 			return err
 		}
 		if j.event {
-			if stale || readErr != nil {
+			if errors.Is(readErr, ErrWorkChanged) {
 				result = "failed"
 				if _, err = tx.Exec(ctx, `UPDATE connector_events SET state='failed',finished_at=now(),body='',reason='recovery_stale' WHERE batch_id=$1 AND state='running' AND started_at=$2`, o.Job, o.Lease); err != nil {
 					return err
@@ -133,8 +133,16 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 				if err = j.settle(ctx, tx, "discarded"); err != nil {
 					return err
 				}
+			} else if _, blocked := turn.Trouble(readErr); blocked {
+				if result, err = s.holdEvents(ctx, tx, j); err != nil {
+					return err
+				}
 			} else {
-				if result, err = s.finishEvents(ctx, tx, j, a, classify(j.events, a.Final), false); err != nil {
+				var decisions map[string]decision
+				if !stale && readErr == nil {
+					decisions = classify(j.events, a.Final)
+				}
+				if result, err = s.finishEvents(ctx, tx, j, a, decisions, false, lostOutcome(readErr)); err != nil {
 					return err
 				}
 			}
@@ -143,6 +151,9 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 		result = turnSettlement(a.Final)
 		j.metrics = a.Metrics
 		j.refused = confirmedFailure(readErr)
+		j.unasked = notRun(readErr)
+		_, blocked := turn.Trouble(readErr)
+		j.busy = !blocked
 		if j.retryCallback() {
 			result = "retry"
 			return j.requeue(ctx, tx, readErr)

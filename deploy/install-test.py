@@ -21,7 +21,11 @@ def exercise(directory, soak_minutes=0):
         return subprocess.run(args, cwd=directory, env=env, check=True, text=True, **kwargs)
 
     def compose(*args):
-        return run("docker", "compose", *args, capture_output=True).stdout.strip()
+        try:
+            return run("docker", "compose", *args, capture_output=True).stdout.strip()
+        except subprocess.CalledProcessError as error:
+            print(error.stderr, file=sys.stderr)
+            raise
 
     def request(path, payload=None, *, session="", expected=200):
         address = compose("port", "chat", "8080")

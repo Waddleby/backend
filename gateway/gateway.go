@@ -132,7 +132,7 @@ var errDenied = errors.New("MCP operation unavailable")
 
 func (c *Service) policyDir() string { return filepath.Join(c.Root, "mcp") }
 func (c *Service) policy(t target) (policy, error) {
-	if c.withdrawing != "" && (c.withdrawing == t.ID || c.withdrawing == t.Entry.ID) {
+	if c.withdrawing != "" && (c.withdrawing == t.ID || c.withdrawing == t.Entry.ID || c.withdrawing == t.Entry.ID+"."+turn.HomeShared) {
 		return policy{}, errDenied
 	}
 	if t.Service == "discord" {

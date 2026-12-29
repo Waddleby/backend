@@ -45,12 +45,27 @@ Check targets with `up{job=~"waddleby-.*"}`. A value of 1 means the scraper reac
 - `result_lookup` records failed JetStream reads during live turns and recovery. `recovery_lookup` counts errors during recovery only. A missing result is normal while a job is running. `recovery/recovered` counts a committed recovery of a stored result. Check `event` or `settlement` for the outcome of applying it, which can still fail or be discarded.
 - `waddleby_slots{lane}` shows configured capacity, reserved headroom and active worker reservations. Reserved capacity is part of the total.
 - `waddleby_model_tokens_total{kind,role}` counts provider-reported usage at the agent. Cached tokens are included in input. Do not sum all kinds. Missing reports are excluded. `waddleby_model_first_event_seconds` and `waddleby_model_retries_total` measure provider behavior.
+- `waddleby_model_unavailable{problem}` is 1 while background work waits for the model provider. `problem` is `limit`, `sign_in`, `refused`, `model`, `outage`, `rate` or `agent`. `waddleby_updates_waiting` counts the updates that wait. The worker refreshes both every 15 seconds. `event/abandoned` counts updates given up because of their age or number.
 - `waddleby_db_connections{state}` and `waddleby_db_wait_seconds_total` show pool pressure. `waddleby_nats_reconnects_total` counts reconnects since process startup. Go and process collectors provide memory, goroutine and restart signals.
 
 The worker initializes failure counters at zero. A rate needs a sample before the failure, so also check logs for errors during startup. For the busiest worker operations by failure rate per second, use
 
 ```promql
 sum by (operation, outcome) (rate(waddleby_operations_total{job="waddleby-worker",outcome=~"error|failed|timeout|commit_failed"}[5m]))
+```
+
+## Alert rules
+
+The chart exposes metrics and creates no rules. Add these to your own `PrometheusRule` or rule file.
+
+```yaml
+- alert: WaddlebyCannotThink
+  expr: max by (problem) (waddleby_model_unavailable{job="waddleby-worker"}) == 1
+  for: 15m
+  annotations:
+    description: Background work waits because of {{ $labels.problem }}. See deploy/plan.md.
+- alert: WaddlebyUpdatesDropped
+  expr: increase(waddleby_operations_total{job="waddleby-worker",operation="event",outcome="abandoned"}[1h]) > 0
 ```
 
 ## Prompt cache

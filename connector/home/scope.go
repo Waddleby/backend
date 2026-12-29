@@ -146,10 +146,11 @@ func (c *Client) look(ctx context.Context, s *session, before *scope, present ma
 	return next, services, nil
 }
 
-// hidden picks those that are left out now.
+// hidden picks those that are left out now. Without a decision about the whole
+// home that is everything the owner did not pick.
 func (s *scope) hidden(ids []string) (out []string) {
 	for _, id := range ids {
-		if !s.visible[id] && (s.known[id] || slices.ContainsFunc(s.except, func(e Exception) bool { _, ok := e.Entities[id]; return ok || e.ID == id })) {
+		if !s.visible[id] && (s.known == nil || s.known[id] || slices.ContainsFunc(s.except, func(e Exception) bool { _, ok := e.Entities[id]; return ok || e.ID == id })) {
 			out = append(out, id)
 		}
 	}

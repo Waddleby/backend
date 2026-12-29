@@ -125,8 +125,8 @@ func (s *Store) watched(ctx context.Context, a connector.Account) (result connec
 		if err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `SELECT coalesce(array_agg(DISTINCT resource_id),'{}') FROM connector_events
- WHERE connector=$1 AND account=$2 AND state='queued' AND resource_id<>''`, a.ID, a.User).Scan(&result.Waiting)
+		return tx.QueryRow(ctx, `SELECT coalesce(array_agg(DISTINCT resource_id),'{}') FROM connector_events e
+ WHERE connector=$1 AND account=$2 AND resource_id<>'' AND (state IN ('queued','running') OR EXISTS(SELECT FROM brief_items b WHERE b.source_id=e.id AND b.kind='event'))`, a.ID, a.User).Scan(&result.Waiting)
 	})
 	result.OK = err == nil
 	return result, err

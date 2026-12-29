@@ -239,7 +239,7 @@ func TestHomeAssistantStaysInsideTheOwnersChoice(t *testing.T) {
 	}
 	eventually(t, "the smaller selection", func() bool { devices, _ := store.seen(); return slices.Equal(devices, []string{"lock.front"}) })
 	store.mu.Lock()
-	if !slices.Contains(store.withdrawn, id) || store.stale {
+	if !slices.Contains(store.withdrawn, id+"."+turn.HomeShared) || store.stale {
 		t.Fatal("kept the removed device", store.withdrawn, store.stale)
 	}
 	store.during = nil

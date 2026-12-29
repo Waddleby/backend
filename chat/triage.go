@@ -65,7 +65,7 @@ func (s *Store) Triage(ctx context.Context) error {
 }
 
 const pendingTriage = ` FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account
- WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND e.received_at>now()-interval '24 hours'`
+ WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND ` + keptEvent
 
 func (s *Store) screen(ctx context.Context, now time.Time) error {
 	cfg := s.triage
@@ -101,7 +101,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,e.prior_state,p.choice,e.sample IS NOT NULL,a.owner_context,e.audience,`+matchingRule+`,
  (EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) OR e.priority OR e.watch_id IS NOT NULL OR e.resource_id='' OR e.conflicting_evidence OR p.choice<>'' OR `+matchingRule+`<>'' OR `+linkedEvent+` OR `+recentMiss+` OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`))
   FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
-  WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND e.received_at>now()-interval '24 hours'
+  WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND `+keptEvent+`
   ORDER BY e.received_at,e.id LIMIT $1`, triage.BatchLimit)
 		if err != nil {
 			return false, err

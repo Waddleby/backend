@@ -169,7 +169,7 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 	stop()
 	if errors.Is(err, nats.ErrNoResponders) {
 		b.Metrics.Count("admission", "no_responder")
-		return a, turn.ErrBusy
+		return a, errors.Join(turn.ErrBusy, turn.ErrNoAgent)
 	}
 	if err == nil && string(m.Data) == "busy" {
 		b.Metrics.Count("admission", "busy")
@@ -409,7 +409,9 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 	case "timeout":
 		return failure, true, errors.Join(turn.ErrFailed, context.DeadlineExceeded)
 	case "provider":
-		return failure, true, errors.Join(turn.ErrFailed, turn.ErrProvider)
+		return failure, true, errors.Join(turn.ErrFailed, reported(msg.Header))
+	case "lost":
+		return failure, true, errors.Join(turn.ErrFailed, turn.ErrLost)
 	}
 	if decodeErr != nil || len(a.Final) > 32<<10 || strings.TrimSpace(a.Final) == "" || strings.ContainsRune(a.Final, 0) || len(a.Proposals) > agenttools.Limit || (!tools && len(a.Proposals) > 0) {
 		return failure, true, turn.ErrFailed
@@ -420,6 +422,16 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 		}
 	}
 	return a, true, nil
+}
+
+// reported restores what the provider said. An older agent names no problem.
+func reported(h nats.Header) error {
+	p := turn.Problem(h.Get("Waddleby-Problem"))
+	if !p.Valid() {
+		return turn.ErrProvider
+	}
+	until, _ := time.Parse(time.RFC3339, h.Get("Waddleby-Until"))
+	return &turn.ProviderError{Problem: p, Until: until}
 }
 
 type Run func(context.Context, turn.Request, <-chan turn.Update, func(string) error) (turn.Answer, error)
@@ -674,7 +686,10 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 		failure = "timeout"
 	case errors.Is(err, turn.ErrProvider):
 		failure = "provider"
+	case errors.Is(err, turn.ErrLost):
+		failure = "lost"
 	}
+	problem, _ := errors.AsType[*turn.ProviderError](err)
 	raw, err := json.Marshal(a)
 	if err != nil {
 		return
@@ -687,6 +702,12 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	msg.Data = raw
 	if failure != "" {
 		msg.Header.Set("Waddleby-Failure", failure)
+	}
+	if failure == "provider" && problem != nil {
+		msg.Header.Set("Waddleby-Problem", string(problem.Problem))
+		if !problem.Until.IsZero() {
+			msg.Header.Set("Waddleby-Until", problem.Until.UTC().Format(time.RFC3339))
+		}
 	}
 	if a.Metrics != (turn.Metrics{}) {
 		if data, err := json.Marshal(a.Metrics); err == nil && len(data) <= 1024 {
