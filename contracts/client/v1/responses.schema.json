@@ -1192,6 +1192,8 @@
         "feedback": {"$ref": "#/$defs/FeedbackSummary"},
         "flagged": {"format": "int64", "type": "integer"},
         "limits": {"items": {"$ref": "#/$defs/LimitTrial"}, "type": "array"},
+        "misses": {"description": "The newest events that scorer.risks counts, at most 100. Only on the first page.", "items": {"$ref": "#/$defs/LabEvent"}, "type": "array"},
+        "modes": {"description": "How screening ran in this period, oldest first. Two entries mean that the counts mix both. Missing if the screening model was not asked. Only on the first page.", "items": {"$ref": "#/$defs/ScreeningMode"}, "type": "array"},
         "medianMs": {"format": "int64", "type": "integer"},
         "next": {"type": "string"},
         "observations": {"format": "int64", "type": "integer"},
@@ -1202,6 +1204,7 @@
         "scorer": {"$ref": "#/$defs/Trial"},
         "screening": {"format": "int64", "type": "integer"},
         "silent": {"additionalProperties": {"format": "int64", "type": "integer"}, "type": "object"},
+        "since": {"description": "Start of the period. Only on the first page.", "format": "date-time", "type": "string"},
         "timing": {"$ref": "#/$defs/TimingTrial"},
         "tokens": {"format": "int64", "type": "integer"}
       },
@@ -1224,6 +1227,17 @@
         "scorer",
         "recent"
       ],
+      "type": "object"
+    },
+    "ScreeningMode": {
+      "description": "With shadow, votes are recorded and change nothing. With filter, they are applied. Counts the requests to the screening model, also those without an answer.",
+      "properties": {
+        "first": {"format": "date-time", "type": "string"},
+        "last": {"format": "date-time", "type": "string"},
+        "mode": {"enum": ["shadow", "filter"]},
+        "requests": {"format": "int64", "type": "integer"}
+      },
+      "required": ["mode", "requests", "first", "last"],
       "type": "object"
     },
     "BusyTrial": {

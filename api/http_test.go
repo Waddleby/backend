@@ -60,6 +60,7 @@ func TestInvalidRequestsNeverReachStore(t *testing.T) {
 		{"GET", "/v1/chat/prompts/invalid", "", true, 400},
 		{"GET", "/v1/chat?after=-1", "", true, 400},
 		{"GET", "/v1/chat?after=2&after=3", "", true, 400},
+		{"GET", "/v1/chat/lab?days=7", "", false, 401},
 		{"DELETE", "/v1/chat", "", true, 405},
 		{"POST", "/v1/chat/side/" + commandID, "{}", false, 401},
 		{"POST", "/v1/chat/prompts", `{"commandId":"` + commandID + `","decisions":[{"id":"` + commandID + `","action":"approve"}]}`, false, 401},
