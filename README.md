@@ -123,9 +123,11 @@ sh deploy/eval.sh week
 ./deploy/smoke.sh
 ```
 
+`./deploy/check.sh` runs all the checks of the merge queue at once, except Helm and Kotlin.
+
 To compare streaming costs, run `go test ./api -run '^$' -bench . -benchmem -count=8`. The optional `--pprof-addr 127.0.0.1:6060` flag starts a separate loopback profiling listener within the service's network namespace. It defaults to off.
 
-Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. [CI](.github/workflows/test.yml) compares both binaries from two builds with identical stamps and a shared Go build cache. See [CI and releases](docs/ci.md) for required checks and the release process.
+Docker builds accept `VERSION`, `COMMIT` and `BUILD_DATE` as build arguments. Supply the same values for all roles. Use `waddleby --version` to inspect the running artifact. The release workflow compares both binaries from two independent builds with identical stamps. See [CI and releases](docs/ci.md) for required checks and the release process.
 
 The chat test copies a migrated database for every `Test…Database` scenario and runs four groups at a time. Set `WADDLEBY_TEST_LANES` to change that. A new scenario needs only the name. The same run races two brokers against [the reference trace](contracts/supplier-week.json). The recovery test restores a dump into a second cluster, switches databases, reapplies grants and checks real logins. Both use disposable projects and remove their own volumes. After an intentional trace change, inspect the CLI diff before regenerating the sample with `.cache/bin/assistant demo > contracts/supplier-week.json`.
 

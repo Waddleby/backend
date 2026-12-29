@@ -69,8 +69,8 @@ jobs:
             ~/go/pkg/mod
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: ${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
-          restore-keys: ${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+          key: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
+          restore-keys: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
       - name: Dependencies, lint, fixes and vet
         if: steps.scope.outputs.backend == 'true'
         run: bash .github/ci/go.sh lint
@@ -206,8 +206,8 @@ jobs:
         id: saved
         with:
           path: *paths
-          key: ${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ steps.day.outputs.day }}
-          restore-keys: ${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+          key: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ steps.day.outputs.day }}
+          restore-keys: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
       - name: Compile without running tests
         if: steps.saved.outputs.cache-hit != 'true'
         run: bash .github/ci/go.sh "$PART" -run='^$'

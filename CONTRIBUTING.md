@@ -11,7 +11,7 @@ The backend is a single-owner Go service. Read [AGENTS.md](AGENTS.md) for packag
 
 ## Local checks
 
-Use the Go version in [go.mod](go.mod) and golangci-lint v2.16.0. The [development guide](README.md#development) lists the additional tools for client and Docker checks. Work from a fresh clone, separate from any running installation. The integration scripts prepare files under `private/` and create temporary Docker Compose projects.
+`./deploy/check.sh` runs everything below and the integration checks with one command. Use the Go version in [go.mod](go.mod) and golangci-lint v2.16.0. The [development guide](README.md#development) lists the additional tools for client and Docker checks. Work from a fresh clone, separate from any running installation. The integration scripts prepare files under `private/` and create temporary Docker Compose projects.
 
 ```sh
 go mod tidy -diff
