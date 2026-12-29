@@ -242,14 +242,28 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 		return total, nil
 	}
 	sources := strings.Join(reports, "\n\n")
-	total.Final = sources
 	input := map[string]any{"brief": brief, "findings": st.findings()}
 	draft, err := ask(turn.Writer, input)
 	if ctx.Err() != nil {
 		return total, ctx.Err()
 	}
 	note := ""
-	if draft = sourcedReport(draft, sources); err == nil && draft != "" {
+	report, unknown := sourcedReport(draft, sources)
+	if err == nil && report == "" {
+		// The writer gets one chance to name only what the searches returned.
+		input["draft"], input["unknown"] = draft, append([]string{}, unknown...)
+		draft, err = ask(turn.Writer, input)
+		if ctx.Err() != nil {
+			return total, ctx.Err()
+		}
+		report, _ = sourcedReport(draft, sources)
+		delete(input, "unknown")
+	}
+	if draft = report; err != nil || draft == "" {
+		// The notes can fill many screens, so they go into the document.
+		j.notes = sources
+		total.Final = "The searches are done, but I couldn’t write a report that names only the pages they found. The notes of all searches are attached. Their sources were not checked a second time."
+	} else {
 		total.Final = draft
 		// A separate reader opens the cited pages. Whoever wrote the report
 		// would be too easily convinced by it.
@@ -265,7 +279,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 			if ctx.Err() != nil {
 				return total, ctx.Err()
 			}
-			if fixed = sourcedReport(fixed, sources); err == nil && fixed != "" && fixed != draft {
+			if fixed, _ = sourcedReport(fixed, sources); err == nil && fixed != "" && fixed != draft {
 				total.Final = fixed
 			} else {
 				note = "A second check could not confirm these points:\n"

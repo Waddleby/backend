@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -610,7 +611,7 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 	}
 	if !duplicate && strings.TrimSpace(body) != "NO_UPDATE" {
 		if j.research && j.monitor == nil && j.priceCheck == nil {
-			if _, err = tx.Exec(ctx, "UPDATE chat_schedule_runs SET source_links=research_links($2) WHERE turn_id=$1 AND outcome='running'", j.id, body); err != nil {
+			if _, err = tx.Exec(ctx, "UPDATE chat_schedule_runs SET source_links=research_links($2) WHERE turn_id=$1 AND outcome='running'", j.id, cmp.Or(j.notes, body)); err != nil {
 				return err
 			}
 		}
@@ -633,6 +634,9 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 			}
 			if err := recordNotice(ctx, tx, run, "schedule", "deferred", j.reason, nil); err != nil {
 				return err
+			}
+			if j.notes != "" {
+				body += "\n\n" + j.notes // A brief has no document yet.
 			}
 			if err := holdForBrief(ctx, tx, run, "schedule", j.topic, body, release); err != nil {
 				return err
@@ -660,7 +664,7 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 			}
 		}
 		if j.research || planned {
-			if err := saveResearch(ctx, tx, j.id, id, body); err != nil {
+			if err := saveResearch(ctx, tx, j.id, id, cmp.Or(j.notes, body)); err != nil {
 				return err
 			}
 		}

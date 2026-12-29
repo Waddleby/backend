@@ -64,6 +64,7 @@ type Job struct {
 	resumed                      map[int]string
 	team                         bool
 	saved                        teamState
+	notes                        string // Research that no report covers. The document keeps it.
 	parts                        []string
 	parallel                     int
 	connectors                   []connector.Account
