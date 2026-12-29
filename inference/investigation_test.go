@@ -33,24 +33,3 @@ func TestInvestigationReadsOnly(t *testing.T) {
 		t.Fatal("background stage requested a write")
 	}
 }
-
-func TestInvestigationScope(t *testing.T) {
-	lookup := func(turn.SnapshotQuery) (turn.SnapshotPage, error) {
-		t.Fatal("read from invalid scope")
-		return turn.SnapshotPage{}, nil
-	}
-	for _, r := range []turn.Request{
-		{Stage: turn.Investigate, Lookup: lookup},
-		{Stage: turn.Investigate, Connector: true},
-		{Stage: turn.Investigate, Connector: true, Lookup: lookup, Tools: true},
-		{Stage: turn.Investigate, Connector: true, Lookup: lookup, Interactive: true},
-		{Stage: turn.Investigate, Connector: true, Lookup: lookup, Research: true},
-		{Stage: turn.Route, Connector: true, Tools: true},
-		{Stage: "other", Connector: true},
-	} {
-		r.History = []turn.Line{{Author: "owner", Body: "fixture"}}
-		if _, err := NewPlanSession(t.Context(), r, Options{}, nil); err == nil || !strings.Contains(err.Error(), "scope") {
-			t.Fatal(r.Stage, err)
-		}
-	}
-}

@@ -15,7 +15,6 @@ import (
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector/home"
 	"waddleby.local/waddleby/connector/home/hometest"
-	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
@@ -247,64 +246,5 @@ func TestHomeFeaturesStayOffUntilTheOwnerTurnsThemOn(t *testing.T) {
 	renamed.Store(true)
 	if state, err := verdict(t, c, "approve", v.ID); err != nil || state != "changed" || house.Count("config/area_registry/update") != 1 {
 		t.Fatal(state, err)
-	}
-}
-
-// An account without shared devices has no session that would notice.
-func TestHomeFeaturesReportARefusedToken(t *testing.T) {
-	house := &hometest.House{T: t, Admin: true}
-	c, mux, id := featureHome(t, house)
-	f, err := settings.Read[settings.File](filepath.Join(c.Root, home.ID), "config")
-	if err != nil {
-		t.Fatal(err)
-	}
-	send(t, mux, "fixture-session", &change{Service: home.ID, Rev: f.Rev, Entry: settings.Values{"id": id, "name": "Home", "url": f.Entries[0].URL, "allowHTTP": true, "token": "revoked"}}, 204)
-	postHome(t, mux, "/v1/settings/home", homeRequest{Action: "save", ID: id, Devices: map[string]string{}, Access: map[string]string{"logs": "read", "areas": "manage"}}, 200)
-	eventually(t, "a client", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.homeClient(id) != nil })
-	for tool, args := range map[string]string{agenttools.HomeLogs: `{}`, agenttools.HomeCreateArea: `{"name":"Attic"}`} {
-		for range 2 {
-			if _, err := c.Invoke(t.Context(), turn.Scope{Topic: reviewTopic}, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: tool, Arguments: args}); !errors.Is(err, mcpclient.ErrSignIn) {
-				t.Fatal(tool, err)
-			}
-		}
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.homeStatus[id] != "sign_in" || house.Sessions.Load() != 1 {
-		t.Fatal("hides or repeats the failed login", c.homeStatus, house.Sessions.Load())
-	}
-}
-
-func TestHomeFeaturesWithoutAdministratorRights(t *testing.T) {
-	var renamed atomic.Bool
-	house := &hometest.House{T: t, Answer: homeAnswer(&renamed), States: map[string]string{"light.desk": `{"s":"off","lc":1790000000}`}, Allowed: []string{"light.desk"}}
-	c, mux, id := featureHome(t, house)
-	var page homePage
-	if json.Unmarshal(postHome(t, mux, "/v1/settings/home", homeRequest{Action: "list", ID: id}, 200), &page) != nil || page.Admin == nil || *page.Admin {
-		t.Fatal("settings cannot explain what is missing", page)
-	}
-	postHome(t, mux, "/v1/settings/home", homeRequest{Action: "save", ID: id, Devices: map[string]string{"light.desk": "control"}, Access: map[string]string{"logs": "read", "areas": "manage"}}, 200)
-	eventually(t, "a live session", func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		client := c.homeClient(id)
-		return client != nil && client.Connected()
-	})
-	scope := turn.Scope{Topic: "11111111-1111-4111-8111-111111111111"}
-	for tool, args := range map[string]string{agenttools.HomeLogs: `{}`, agenttools.HomeRenameArea: `{"area":"study","name":"Office"}`} {
-		out, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: tool, Arguments: args})
-		if err != nil || !strings.Contains(out, "unavailable") || !strings.Contains(out, "administrator") {
-			t.Fatal(tool, "gives no clear reason", out, err)
-		}
-	}
-	// The rest of the connector does not notice.
-	out, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: agenttools.HomeControl, Arguments: `{"device":"light.desk","action":"turn_on"}`})
-	if err != nil || !strings.Contains(out, "pending") || house.Count("system_log/list") != 0 {
-		t.Fatal(out, err)
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.reviews) != 1 || c.homeStatus[id] != "" {
-		t.Fatal("a missing right broke the account", len(c.reviews), c.homeStatus)
 	}
 }

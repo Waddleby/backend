@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -159,4 +161,27 @@ func TestPromptsOverTheBus(t *testing.T) {
 	if p, err = client.Prompt(t.Context(), v.ID); err != nil || p.Details != nil || p.State != "declined" {
 		t.Fatal("a settled approval still shows its arguments", p, err)
 	}
+}
+func workAccount(t *testing.T, c *Service, service, tool string, edit func(*policy)) string {
+	t.Helper()
+	id := service + "_0123456789abcdef"
+	c.Providers[service] = true
+	if err := os.MkdirAll(c.accountDir(service), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.Save(c.accountDir(service), "config", settings.File{Entries: []settings.Entry{{ID: id, Name: "Work", GrantID: "work", Token: "secret-key"}}}); err != nil {
+		t.Fatal(err)
+	}
+	target, _, err := c.lookup(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := policy{Binding: target.binding(), Rev: "one", Automation: true, Poll: true, Tools: []rule{{Mode: "allow", Name: tool, Read: true}}}
+	if edit != nil {
+		edit(&p)
+	}
+	if err := settings.Save(c.policyDir(), "permissions-"+id, p); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

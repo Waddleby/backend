@@ -472,3 +472,21 @@ func (w *weekTrial) journey() {
 	w.expect("no unnecessary interruptions", w.report.Interruptions == 0)
 	w.expect("usage accounted", w.scripts != nil || w.report.Attempts == w.report.Reported)
 }
+
+func (f investigationFixture) publish(a connector.Account) {
+	f.t.Helper()
+	_, err := f.store.Exchange(f.ctx, connector.Call{Account: a, Read: &connector.Read{At: time.Now().UTC(), Status: "history"}})
+	if err != nil {
+		f.t.Fatal("publish observation", err)
+	}
+}
+
+func answerFor(t *testing.T, id string, d decision) turn.Answer {
+	t.Helper()
+	d.ID = id
+	raw, err := json.Marshal(map[string][]decision{"decisions": {d}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return turn.Answer{Final: string(raw), Metrics: turn.Metrics{Tokens: 51}}
+}

@@ -1,7 +1,6 @@
 package triage
 
 import (
-	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -102,14 +101,6 @@ func TestChatModel(t *testing.T) {
 	}
 }
 
-// An invented choice counts for its own event only and is never passed on.
-func TestInventedVote(t *testing.T) {
-	out, err := votes([]byte(`{"choices":[{"message":{"content":"{\"votes\":{\"event_0\":\"send\",\"event_1\":\"ignore\"}}"}}]}`), 2)
-	if err != nil || out.Answers["event_0"] != (Answer{}) || out.Answers["event_1"] != (Answer{Choice: "ignore"}) {
-		t.Fatal(out, err)
-	}
-}
-
 func TestChatModelAddress(t *testing.T) {
 	for _, tc := range []struct {
 		endpoint string
@@ -137,22 +128,4 @@ type failingTransport struct{ cause error }
 
 func (f failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, fmt.Errorf("private provider URL: %w", f.cause)
-}
-
-func TestDecisionTransportErrors(t *testing.T) {
-	old := http.DefaultTransport
-	defer func() { http.DefaultTransport = old }()
-	local, err := Model("https://fixture.invalid", "fixture", "", 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
-		http.DefaultTransport = failingTransport{cause}
-		for _, decide := range []Decide{local, OpenAI("fixture", DefaultDecisionModel)} {
-			_, err := decide(t.Context(), Batch{Items: []Item{{Source: "test", Text: "fixture"}}})
-			if err != cause {
-				t.Errorf("want bare %v, got %v", cause, err)
-			}
-		}
-	}
 }

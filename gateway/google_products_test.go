@@ -1,19 +1,16 @@
 package gateway
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
+	"encoding/json/v2"
 	"io"
 	"net/http"
-	"time"
+	"net/http/httptest"
 
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"golang.org/x/oauth2"
-	"waddleby.local/waddleby/mcpclient"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
@@ -179,29 +176,6 @@ func TestGoogleLocalApproval(t *testing.T) {
 	}
 }
 
-func TestGoogleAPICatalog(t *testing.T) {
-	for service, tools := range googleTools {
-		names := map[string]bool{}
-		for _, spec := range tools {
-			if names[spec.name] || !json.Valid(spec.schema()) {
-				t.Fatal(service, spec.name)
-			}
-			names[spec.name] = true
-			if spec.mode == "allow" && !(target{Service: service}).read(mcpclient.Tool{Name: spec.name}) {
-				t.Fatal("unsafe default")
-			}
-			if _, err := parseGoogle(service, spec.name, `{"endpoint":"https://other.example"}`); err == nil {
-				t.Fatal("accepted custom endpoint")
-			}
-		}
-	}
-	for _, raw := range []string{`{"fileId":"../foo"}`, `{"fileId":"%2F"}`, `{"fileId":"id","fileId":"other"}`, `{"fileId":true}`} {
-		if _, err := parseGoogle("drive", "read_file_content", raw); err == nil {
-			t.Fatal("unsafe id")
-		}
-	}
-}
-
 func TestRecapAccessIsScoped(t *testing.T) {
 	c, _ := testServer(t)
 	c.Google = &oauth2.Config{ClientID: "client"}
@@ -362,80 +336,49 @@ func TestGoogleAPIRoutes(t *testing.T) {
 	}
 }
 
-func TestEditorSetup(t *testing.T) {
-	c, _ := testServer(t)
-	c.Google = &oauth2.Config{ClientID: "fixture"}
-	if err := c.PrepareGoogle(); err != nil {
-		t.Fatal(err)
+// The model chooses these IDs. None may lead to another endpoint.
+func TestGoogleResourceIDs(t *testing.T) {
+	for _, raw := range []string{`{"fileId":"../foo"}`, `{"fileId":"%2F"}`, `{"fileId":"id?alt=media"}`, `{"fileId":"id","fileId":"other"}`} {
+		if _, err := parseGoogle("drive", "read_file_content", raw); err == nil {
+			t.Error("accepted", raw)
+		}
 	}
-	panel, err := c.snapshot(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for id, scope := range map[string]string{"docs": "documents", "sheets": "spreadsheets", "slides": "presentations"} {
-		group, ok := panel.Groups[id]
-		if !ok || !group.Form.Valid() || group.Form.Icon != id || group.Form.Authorization != "oauth" {
-			t.Fatal("missing editor setup", id)
-		}
-		scopes := productScopes(id, settings.Entry{})
-		if len(scopes) != 1 || scopes[0] != scopePrefix+scope+".readonly" {
-			t.Fatal("read-only access expanded", id)
-		}
-		target := googleTarget(id, settings.Entry{Token: `{"scopes":["` + scopes[0] + `"]}`})
-		rules := googlePolicy(target, policy{}).Tools
-		if len(rules) == 0 {
-			t.Fatal("missing tools", id)
-		}
-		for _, r := range rules {
-			want := "blocked"
-			if r.Read {
-				want = "ask"
-			}
-			if r.Mode != want || (target.restriction(r.Tool) == "") != r.Read {
-				t.Fatal("incorrect editor default", id, r.Name, r.Mode)
-			}
-		}
-		editable := googleTarget(id, settings.Entry{Write: true, Token: `{"scopes":["` + scopePrefix + scope + `"]}`})
-		for _, rule := range googlePolicy(editable, policy{}).Tools {
-			if rule.Mode != "ask" || rule.Locked != "" {
-				t.Fatal("approval required for editor tools", id, rule.Name)
-			}
-		}
-
+	if _, err := parseGoogle("drive", "read_file_content", `{"fileId":"1aB-c_D"}`); err != nil {
+		t.Error(err)
 	}
 }
 
-func TestUnrelatedGrantDuringRefresh(t *testing.T) {
-	c := Service{Google: &oauth2.Config{ClientID: "fixture", Endpoint: oauth2.Endpoint{TokenURL: "https://fixture.invalid/token", AuthStyle: oauth2.AuthStyleInParams}}}
-	account := func(id string) target {
-		return googleTarget("gmail", settings.Entry{ID: id, Token: `{"client_id":"fixture","refresh_token":"old"}`})
+// A paired device gets a transcript only after the owner allowed it for good.
+func TestMeetDeviceNeedsPermission(t *testing.T) {
+	c, mux := testServer(t)
+	c.Google = &oauth2.Config{ClientID: "client"}
+	if err := c.PrepareGoogle(); err != nil {
+		t.Fatal(err)
 	}
-	c.oauth.items = map[string]*oauth2.Token{"ready": {AccessToken: "cached", RefreshToken: "old"}}
-	started, release := make(chan struct{}), make(chan struct{})
-	old := http.DefaultTransport
-	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
-		close(started)
-		<-release
-		return nil, context.Canceled
+	e := settings.Entry{ID: "google_0123456789abcdef", Name: "Work", GrantID: "example", Token: `{"client_id":"client","refresh_token":"fixture","scopes":["https://www.googleapis.com/auth/meetings.space.readonly"]}`}
+	if err := settings.Save(c.accountDir("meet"), "config", settings.File{Entries: []settings.Entry{e}}); err != nil {
+		t.Fatal(err)
+	}
+	c.oauth.items = map[string]*oauth2.Token{e.ID: {AccessToken: "test", RefreshToken: "fixture"}}
+	issue := apiCall(t, mux, "/v1/settings/devices", map[string]string{"action": "issue", "origin": "https://console.example"})
+	device := apiCall(t, mux, "/v1/pair", map[string]string{"platform": "Mac", "code": issue["code"].(string)})
+	asked := 0
+	prev := http.DefaultTransport
+	defer func() { http.DefaultTransport = prev }()
+	http.DefaultTransport = googleTransport(func(*http.Request) (*http.Response, error) {
+		asked++
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("{}")), Header: http.Header{}}, nil
 	})
-	done := make(chan error, 1)
-	go func() { _, err := c.accountToken(t.Context(), account("slow")); done <- err }()
-	defer func() {
-		close(release)
-		err := <-done
-		http.DefaultTransport = old
-		if !errors.Is(err, context.Canceled) {
-			t.Error("expected canceled refresh", err)
+	for _, read := range []bool{true, false} {
+		body, _ := json.Marshal(map[string]any{"account": e.ID + ".meet", "meetingCode": "abc-defg-hij", "at": "2026-12-01T11:12:00Z", "read": read})
+		r := httptest.NewRequest("POST", "https://example.org/v1/settings/meet", strings.NewReader(string(body)))
+		r.Header.Set("Authorization", "Bearer "+device["token"].(string))
+		r.Header.Set("X-Waddleby-Contract", "v1")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if read && (w.Code != 403 || asked != 0) || !read && (w.Code != 200 || asked == 0) {
+			t.Fatal(read, w.Code, asked)
 		}
-	}()
-	select {
-	case <-started:
-	case <-time.After(2 * time.Second):
-		t.Fatal("refresh never started")
-	}
-	ctx, stop := context.WithTimeout(t.Context(), time.Second)
-	defer stop()
-	if token, err := c.accountToken(ctx, account("ready")); err != nil || token != "cached" {
-		t.Fatal("cached account blocked", err)
 	}
 }

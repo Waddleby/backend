@@ -53,11 +53,6 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 	go func() {
 		result <- agent.Serve(agentCtx, 1, func(ctx context.Context, r turn.Request, updates <-chan turn.Update, preview func(string) error) (turn.Answer, error) {
 			fixture := r.History[0].Body
-			if fixture == "sites-test" {
-				r.Visit("rail.test")
-				r.Search([]string{"spring rail fares"})
-				return turn.Answer{Final: "Research", Queries: []string{"spring rail fares"}, Sites: []string{"rail.test"}}, nil
-			}
 			if fixture == "overloaded" {
 				return turn.Answer{Metrics: turn.Metrics{StoppedAt: turn.Waiting}}, turn.ErrOverloaded
 			}
@@ -79,26 +74,6 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 					return turn.Answer{}, errors.New("missing scoped result")
 				}
 				return turn.Answer{Final: page.Items[0].Body}, nil
-			}
-			if fixture == "investigation-test" {
-				if r.Lookup == nil || r.Tools || r.Interactive || !r.Connector || r.Stage != turn.Investigate {
-					return turn.Answer{}, errors.New("unexpected evidence scope")
-				}
-				page, err := r.Lookup(turn.SnapshotQuery{Source: "google", Query: "Studio"})
-				if err != nil || len(page.Entities) != 1 {
-					return turn.Answer{}, errors.New("no observations")
-				}
-				return turn.Answer{Final: page.Entities[0].Citation}, nil
-			}
-			if fixture == "home-test" {
-				if r.Lookup == nil {
-					return turn.Answer{}, errors.New("missing home lookup")
-				}
-				page, err := r.Lookup(turn.SnapshotQuery{Query: "kitchen", Offset: 20})
-				if err != nil || len(page.Entities) != 1 {
-					return turn.Answer{}, errors.New("missing home page")
-				}
-				return turn.Answer{Final: page.Entities[0].ID}, nil
 			}
 			if fixture == "shutdown-test" {
 				close(interrupted)
@@ -130,11 +105,6 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 			t.Error(err)
 		}
 	}()
-	var seen, queries []string
-	research, e := worker.Turn(ctx, turn.Request{Search: func(q []string) { queries = append(queries, q...) }, Research: true, History: []turn.Line{{Author: "owner", Body: "sites-test"}}, Visit: func(domain string) { seen = append(seen, domain) }}, nil, nil)
-	if e != nil || !slices.Equal(queries, []string{"spring rail fares"}) || !slices.Equal(queries, research.Queries) || !slices.Equal(seen, []string{"rail.test"}) || !slices.Equal(seen, research.Sites) {
-		t.Fatal("research progress or result missing", seen, e)
-	}
 	refusal, failure := worker.Turn(ctx, turn.Request{Interactive: true, History: []turn.Line{{Author: "owner", Body: "overloaded"}}}, nil, nil)
 	if !errors.Is(failure, turn.ErrOverloaded) || refusal.Metrics.StoppedAt != turn.Waiting {
 		t.Fatal("capacity classification lost", refusal, failure)
@@ -146,26 +116,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 			t.Fatal("wrong failure for", fixture, failure)
 		}
 	}
-	lookup := func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
-		if q.Query != "kitchen" || q.Offset != 20 {
-			return turn.SnapshotPage{}, errors.New("wrong query")
-		}
-		return turn.SnapshotPage{Entities: []turn.SnapshotItem{{ID: "light.kitchen"}}}, nil
-	}
-	res, err := worker.Turn(ctx, turn.Request{Home: true, Tools: true, Interactive: true, Lookup: lookup, History: []turn.Line{{Author: "owner", Body: "home-test"}}}, nil, nil)
-	if err != nil || res.Final != "light.kitchen" {
-		t.Fatal("home lookup over NATS", res, err)
-	}
-	res, err = worker.Turn(ctx, turn.Request{Connector: true, Stage: turn.Investigate, History: []turn.Line{{Author: "owner", Body: "investigation-test"}}, Lookup: func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
-		if q.Source != "google" || q.Query != "Studio" {
-			return turn.SnapshotPage{}, errors.New("wrong observation request")
-		}
-		return turn.SnapshotPage{Entities: []turn.SnapshotItem{{ID: "calendar:t", Citation: "e_known"}}}, nil
-	}}, nil, nil)
-	if err != nil || res.Final != "e_known" {
-		t.Fatal("investigation lookup over NATS", res, err)
-	}
-	res, err = worker.Turn(ctx, turn.Request{Role: turn.Kite, Private: true, History: []turn.Line{{Author: "owner", Body: "memory-test"}},
+	res, err := worker.Turn(ctx, turn.Request{Role: turn.Kite, Private: true, History: []turn.Line{{Author: "owner", Body: "memory-test"}},
 		Memory: &turn.MemoryScope{Refs: []string{"test-revision"}}, Recall: func(q turn.MemoryQuery) (turn.MemoryPage, error) {
 			if q.Ref != "test-revision" {
 				return turn.MemoryPage{}, errors.New("wrong ref")

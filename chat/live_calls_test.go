@@ -2,22 +2,16 @@ package chat
 
 import (
 	"bytes"
-	"context"
-	"crypto/sha256"
-	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"image"
 	"image/jpeg"
 	"io"
+	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/telemetry"
-	"waddleby.local/waddleby/turn"
-	"waddleby.local/waddleby/widget"
 )
 
 // A call runs beside its chat. It knows the chat, the chat gets the recap, and
@@ -99,150 +93,16 @@ func TestCallContextDatabase(t *testing.T) {
 	if err := s.finish(ctx, j, "Handed over."); !errors.Is(err, ErrWorkInvalid) {
 		t.Fatal("handed over", err)
 	}
-	j.proposals = []agenttools.Proposal{{Tool: "create_topic", Background: "research", Title: "Bern trip", Tasks: []string{"Choose a hotel"}, Detail: "Quiet hotels in Bern near the station"}}
+	j.proposals = nil
 	f.complete(j, "I am looking into hotels in Bern.")
 	f.complete(typed, "The Rosegarten fits.")
-	if n := news("looking into hotels"); n[0].Turn != j.id || n[0].Research != "" {
+	if n := news("looking into hotels"); n[0].Turn != j.id {
 		t.Fatalf("%+v", n)
 	}
-
-	// The search starts at once, in fast mode, and its result arrives at night.
-	search := func() *Job {
-		t.Helper()
-		j := f.run(t, time.Now(), true)
-		if !j.called {
-			t.Fatal("forgot the caller")
-		}
-		return j
-	}
-	job := search()
-	bern := job.topic
-	s.Process(ctx, job, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-		if !r.Call || !r.Research {
-			t.Error("research of a caller has no priority")
-		}
-		return turn.Answer{Final: "Take the Lake Hotel.\nhttps://example.org/lake"}, nil
-	}, nil)
-	if n := news("Lake Hotel"); n[0].Research == "" {
-		t.Fatalf("%+v", n)
-	}
-
-	// A correction replaces work that is still running. Only the new result counts.
-	restart := func(words, brief string) {
-		t.Helper()
-		j := say("", call, words)
-		j.proposals = []agenttools.Proposal{{Tool: "research_topic", Target: bern, Detail: brief}}
-		for id := range j.scheduleRevs {
-			j.proposals = append([]agenttools.Proposal{{Tool: "cancel_schedule", Target: id}}, j.proposals...)
-		}
-		f.complete(j, "Searching again.")
-		news("Searching again")
-	}
-	restart("Search again, with breakfast", "Hotels in Bern with breakfast")
-	old := search()
-	restart("Only under 150 francs", "Hotels in Bern with breakfast under CHF 150")
-	if err := s.finish(ctx, old, "Too expensive.\nhttps://example.org/old"); err == nil {
-		t.Fatal("cancelled search was published")
-	}
-	job = search()
-	f.complete(job, "The Garden Inn costs CHF 140.\nhttps://example.org/garden")
-	news("Garden Inn")
-
-	// A question that comes up meanwhile waits its turn. The finished answer
-	// still arrives, and the next turn knows it.
-	first := say("", call, "Is the inn a good deal?")
-	next := Command{CommandID: newID(), Body: "And does it have parking?", VoiceRequest: true, CallID: call}
-	if _, err := s.Send(ctx, next, ""); err != nil {
-		t.Fatal(err)
-	}
-	f.complete(first, "Yes, CHF 140 is a good price.")
-	news("a good price")
-	var err error
-	if j, err = s.NextJob(ctx, true); err != nil || j == nil || j.id != next.CommandID || !seen(j, "a good price") {
-		t.Fatal("the second question was lost", err)
-	}
-	f.complete(j, "It has six spaces.")
-	news("six spaces")
-
-	// The caller names the project loosely. Its reports are readable, and in
-	// a call only.
-	read := func(j *Job, name, section string) (turn.SnapshotPage, error) {
-		t.Helper()
-		var page turn.SnapshotPage
-		var err error
-		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-			page, err = r.Lookup(turn.SnapshotQuery{Source: "context/project/" + section, Query: name})
-			return turn.Answer{Final: "Read."}, nil
-		}, nil)
-		return page, err
-	}
-	page, err := read(say("", call, "What did you find out about the hotel?"), "Bern trip", turn.ResearchSection)
-	if err != nil || len(page.Hits) != 1 || !strings.HasPrefix(page.Hits[0].Excerpt, "Newest report") || strings.Index(page.Hits[0].Excerpt, "Garden Inn") > strings.Index(page.Hits[0].Excerpt, "Lake Hotel") || !strings.Contains(page.Hits[0].Excerpt, "Lake Hotel") {
-		t.Fatalf("reports %+v %v", page, err)
-	}
-	news("Read.")
-	if page, err = read(say("", call, "And the other one?"), "trip", turn.ResearchSection); err != nil || len(page.Hits) != 0 {
-		t.Fatalf("part of a title opened a project %+v %v", page, err)
-	}
-	news("Read.")
-	if _, err = read(f.send("", "What did you find out about the Bern trip?"), "Bern trip", turn.ResearchSection); !errors.Is(err, ErrWorkInvalid) {
-		t.Fatal("a typed question read another project", err)
-	}
-	if page, err = read(f.send("", "What did you find out about the hotel?"), "Bern trip", "progress"); err != nil || len(page.Hits) != 0 {
-		t.Fatalf("a typed question opened a project it did not name %+v %v", page, err)
-	}
-
-	// Images the owner sent before come to the screen. The model learns when
-	// and with which words, and names the card.
-	var photo bytes.Buffer
-	if err := jpeg.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 80, 60)), nil); err != nil {
-		t.Fatal(err)
-	}
-	picture := newID()
-	for _, preview := range []bool{false, true} {
-		data, _ := json.Marshal(FilePart{ID: picture, ChatID: main, Topic: bern, Data: photo.Bytes(), Preview: preview})
-		if _, err := s.FilePart(ctx, data, true); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := s.Send(ctx, Command{CommandID: picture, TopicID: bern, Body: "This is the lobby", File: &FileSpec{Name: "lobby.jpg", Kind: "image", Size: photo.Len(), Digest: fmt.Sprintf("%x", sha256.Sum256(photo.Bytes()))}}, ""); err != nil {
-		t.Fatal(err)
-	}
-	if j, err = s.claim(ctx); err != nil || j == nil {
-		t.Fatal(err)
-	}
-	f.complete(j, "Nice lobby.")
-	show := func(j *Job, source, term string) *widget.Widget {
-		t.Helper()
-		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-			page, err := r.Lookup(turn.SnapshotQuery{Source: source, Query: term})
-			if err != nil {
-				return turn.Answer{}, err
-			}
-			if len(page.Hits) != 1 || !strings.Contains(page.Hits[0].Excerpt, "“This is the lobby”") || !strings.Contains(page.Hits[0].Excerpt, "card-1") || strings.Contains(page.Hits[0].Excerpt, picture) {
-				t.Errorf("images %+v", page)
-			}
-			return turn.Answer{Final: "On your screen.", Proposals: []agenttools.Proposal{{Tool: "show_card", Target: "card-1"}}}, nil
-		}, nil)
-		rows := f.history(j.topic)
-		return rows[len(rows)-1].Widget
-	}
-	for _, card := range []*widget.Widget{
-		show(say("", call, "Show me the pictures of the hotel"), "context/project/"+turn.ImagesSection, "Bern trip"),
-		show(f.send(bern, "Show me the lobby again"), "context/images", "lobby"),
-	} {
-		if card == nil || len(card.Blocks) != 1 {
-			t.Fatalf("card %+v", card)
-		}
-		if shown, ok := card.Blocks[0].(*widget.Pictures); !ok || len(shown.Items) != 1 || !strings.Contains(string(shown.Items[0].File), picture) || !strings.HasPrefix(shown.Items[0].Caption, "Sent ") {
-			t.Fatalf("card %+v", card)
-		}
-	}
-	news("On your screen.")
 
 	// What is typed meanwhile does not see the call. Its recap follows.
 	j = f.send("", "What did I plan?")
-	if seen(j, "The second one") || seen(j, "Searching again") || !seen(j, "lantern walk") {
+	if seen(j, "The second one") || seen(j, "looking into hotels") || !seen(j, "lantern walk") {
 		t.Fatal("the call leaked into the chat")
 	}
 	f.complete(j, "The lantern walk.")
@@ -256,21 +116,24 @@ func TestCallContextDatabase(t *testing.T) {
 	}
 	f.complete(late, "The Anker has a table at seven.")
 	j = f.send("", "And tonight?")
-	if seen(j, "Searching again") || !seen(j, "The Anker has a table") || !seen(j, `"recentCalls"`) {
+	if seen(j, "looking into hotels") || !seen(j, "The Anker has a table") || !seen(j, `"recentCalls"`) {
 		t.Fatal("the chat needs the recap and the late answer, nothing else")
 	}
 	f.complete(j, "Seven at the Anker.")
 
 	// A call from a topic posts there. It still knows Main Chat, and only our
 	// own agent does.
-	second := newID()
+	bern, second := newID(), newID()
+	f.do(WorkChange{CommandID: bern, Action: "create_topic", Title: "Bern trip"}, nil)
 	j = say(bern, second, "When is the walk?")
 	if j.topic != bern || !seen(j, `"mainChat":[`) || !seen(j, "lantern walk") {
 		t.Fatal("the topic call does not know Main Chat")
 	}
 	f.complete(j, "At 18:30.")
-	if p, err := s.CheckCall(ctx, main, bern); err != nil || strings.Contains(p.Recent, "lantern") {
-		t.Fatal("Main Chat reached the voice provider", err)
+	f.complete(f.send(bern, "Is the hotel quiet?"), "Yes.")
+	f.complete(f.send(bern, "/private Is the rash contagious?"), "See a doctor.")
+	if p, err := s.CheckCall(ctx, main, bern); err != nil || !strings.Contains(p.Recent, "hotel quiet") || strings.Contains(p.Recent, "lantern") || strings.Contains(p.Recent, "rash") || strings.Contains(p.Recent, "doctor") {
+		t.Fatal("Main Chat or a private message reached the voice provider", p.Recent, err)
 	}
 	record.ID, record.TopicID = second, bern
 	if err := s.SaveCall(ctx, record); err != nil {
@@ -279,14 +142,45 @@ func TestCallContextDatabase(t *testing.T) {
 	if rows := f.history(bern); rows[len(rows)-1].ID != second || rows[len(rows)-1].Call == nil {
 		t.Fatal("the recap is not in the topic")
 	}
+}
 
-	// Nobody waits any more, so quiet hours apply again.
-	j = say(bern, second, "Look for a museum")
-	j.proposals = []agenttools.Proposal{{Tool: "research_topic", Detail: "Museums in Bern open on Monday"}}
-	f.complete(j, "On it.")
-	job = search()
-	f.complete(job, "The Paul Klee centre is closed on Monday.\nhttps://example.org/klee")
-	if rows := f.history(bern); strings.Contains(rows[len(rows)-1].Body, "Klee") {
-		t.Fatal("a result woke someone who had hung up")
+// Deleting is final, so it must hit the right picture.
+func TestCallPicturesDatabase(t *testing.T) {
+	f := disposable(t)
+	ctx, s := f.ctx, f.store
+	call := newID()
+	var img bytes.Buffer
+	if err := jpeg.Encode(&img, image.NewGray(image.Rect(0, 0, 16, 16)), nil); err != nil {
+		t.Fatal(err)
 	}
+	var ids []string
+	for i := range 3 {
+		p := PictureUpload{ID: newID(), Start: i * 1000, Reason: "asked", ChatID: f.chat, Said: "This one.", JPEG: img.Bytes()}
+		if state, err := s.SavePicture(ctx, call, p); err != nil || state != "stored" {
+			t.Fatal(state, err)
+		}
+		ids = append(ids, p.ID)
+	}
+	expect := func(want ...string) {
+		t.Helper()
+		page, err := s.Pictures(ctx, call)
+		var got []string
+		for _, p := range page.Pictures {
+			got = append(got, p.ID)
+		}
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatal(got, want, err)
+		}
+	}
+	expect(ids...)
+	if err := s.DeletePictures(ctx, call, ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	expect(ids[0], ids[2])
+	// A full store gives up its oldest picture first.
+	s.SetPictureLimit(int64(img.Len()))
+	if err := s.maintainPictures(ctx); err != nil {
+		t.Fatal(err)
+	}
+	expect(ids[2])
 }

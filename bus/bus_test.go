@@ -12,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"testing/synctest"
-	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -88,48 +86,6 @@ func TestSteeringBurst(t *testing.T) {
 	handle(&nats.Msg{Data: []byte("stop")})
 	if ctx.Err() == nil {
 		t.Fatal("stop ignored during overflow")
-	}
-}
-
-func TestPreviewBurst(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		var seen []string
-		s := prefixStream{send: func(part string) error { seen = append(seen, part); return nil }}
-		for i, delta := range []string{"A", "B", "C", "D"} {
-			if i == 2 {
-				time.Sleep(40 * time.Millisecond)
-			}
-			if err := s.append(delta); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := s.flush(); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.flush(); err != nil {
-			t.Fatal(err)
-		}
-		if !slices.Equal(seen, []string{"A", "ABC", "ABCD"}) {
-			t.Fatal(seen)
-		}
-		if err := s.append(strings.Repeat("x", (32<<10)-len("ABCD"))); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.append("x"); err == nil {
-			t.Fatal("oversized prefix accepted")
-		}
-	})
-}
-
-func TestPreviewReconnect(t *testing.T) {
-	var delivered string
-	s := prefixStream{send: func(string) error { return nats.ErrReconnectBufExceeded }}
-	if err := s.append("start"); err != nil {
-		t.Fatal("lost preview aborted inference", err)
-	}
-	s.send = func(prefix string) error { delivered = prefix; return nil }
-	if err := s.flush(); err != nil || delivered != "start" {
-		t.Fatal("last prefix lost after reconnect", delivered, err)
 	}
 }
 

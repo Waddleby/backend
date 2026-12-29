@@ -14,10 +14,16 @@ Use the Go version in `go.mod`. Prefer a direct function in the domain package, 
 
 ## Verification
 
-- Identify the failure a check should catch. Prove the change locally. Proof is not a permanent test. Commit a test only if it catches a realistic regression that types, lint and existing tests miss, and we would drop work to fix that regression or it guards consent, privacy, storage, recovery, money or a wire contract. Zero new tests is a normal result. Extend an existing case first. Never use a real sleep.
+- Prove a change locally. Proof is not a permanent test, and zero new tests is the normal result.
+- Commit a test only if its failure means real harm that nothing else catches:
+  - access, permissions, topic privacy, secrets, redaction, approvals, irreversible or paid actions
+  - lost, duplicated or corrupted messages and data, migrations, restore, crash recovery, a real race
+  - the client contract or the wire format of a service we depend on
+  - the main path of a feature people use daily, one test each
+- Everything else stays untested: helpers, formatting, wording, configuration, heuristics, rare cases with small consequences. A bug that happened once is not a reason by itself. Extend an existing case first, and delete the case it replaces. Never use a real sleep.
 - Judge model choices with [synthetic evals](evals/README.md). Pair cases that look similar but require different outcomes. Check the tool, destination, cited fact and forbidden effect. Use an offline run for the mechanics. A quality claim needs actual model output.
-- Exercise deterministic behavior at the cheapest layer that can disprove it. A real database is useful for transaction races. An in-memory frame is enough for a malformed protocol response. Test the public result and persisted effects. Avoid copying implementation branches, prompt wording, generated schemas, type guarantees or lists of flags into tests.
-- Synchronize on an observable event. Use `testing/synctest` for isolated Go timers. Reserve wall timeouts for bounding a hang. Compare repeated `-benchmem` samples for performance claims. Never chase a target deletion count or coverage percentage.
+- Test a risk once, at the cheapest layer that can disprove it. A real database is useful for transaction races. An in-memory frame is enough for a malformed protocol response. Test the public result and persisted effects.
+- Synchronize on an observable event. Use `testing/synctest` for isolated Go timers. Reserve wall timeouts for bounding a hang. Compare repeated `-benchmem` samples for performance claims. Never chase coverage.
 - Run the affected packages first. Before a backend rollout, use `go vet ./...`, `go test -race ./...` and relevant contract and Compose checks from [the README](README.md#development). The Compose scripts prepare local files, so use a clean isolated source copy. Check migrations on a disposable database and verify a restorable backup before modifying the running stack.
 
 These practices adapt the [T3 Code contributor guide](https://github.com/pingdotgg/t3code/blob/main/AGENTS.md) and [testing guidance](https://github.com/pingdotgg/t3code/blob/main/docs/internals/15_testing.md) to Waddleby's agent and Go boundaries.

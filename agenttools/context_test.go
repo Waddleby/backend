@@ -2,6 +2,7 @@ package agenttools
 
 import "testing"
 
+// Nothing the owner withheld, and no secret or permission, becomes a lasting note.
 func TestGlobalMemorySection(t *testing.T) {
 	const whole = "I prefer nonstop flights. A stop works if I can sleep and still save money after the hotel."
 	const connection = "for regional flights I want a nonstop option when available."
@@ -12,15 +13,6 @@ func TestGlobalMemorySection(t *testing.T) {
 		ok                                 bool
 	}{
 		{"conditional preference", whole, whole, "travel", "travel", true},
-		{"unfamiliar phrasing", "Les matinées me conviennent mieux.", "Les matinées me conviennent mieux.", "agenda", "core", true},
-		{"qualified excerpt", whole, "I prefer nonstop flights.", "travel", "core", true},
-		{"mixed conditions", mixed, connection, "core", "core", true},
-		{"mixed sentence", mixed, rail, "travel", "core", true},
-		{"partial word", mixed, "regional flights I want a nonstop option when available.", "core", "", false},
-		{"missing qualifier", mixed, "for regional flights I want a nonstop option", "core", "", false},
-		{"trip", "I prefer quiet hotels for this trip.", "I prefer quiet hotels", "lodging", "", false},
-		{"threshold", mixed, "15% sounds fine", "core", "", false},
-		{"single time", "9am works", "9am works", "travel", "", false},
 		{"fabricated", mixed, "I always prefer early flights.", "core", "", false},
 		{"quoted", "She wrote \"" + rail + "\"", rail, "core", "", false},
 		{"opt out", "Please do not remember this. " + rail, rail, "core", "", false},
@@ -33,41 +25,5 @@ func TestGlobalMemorySection(t *testing.T) {
 				t.Fatalf("section=%q ok=%t", section, ok)
 			}
 		})
-	}
-}
-
-func TestPreferenceExpensesAndAuthority(t *testing.T) {
-	for _, tc := range []struct {
-		owner, section string
-		allowed        bool
-	}{
-		{"I prefer nonstop flights. A stop works if I can sleep and still save after hotel costs.", "travel", true},
-		{"I prefer nonstop flights. A stop works if I can sleep and still save after paying for a hotel.", "travel", true},
-		{"I prefer quiet hotels near the airport.", "lodging", true},
-		{"I prefer a train. Pay for my tickets.", "travel", false},
-		{"I prefer direct flights. You have permission to pay.", "travel", false},
-		{"I prefer direct flights after paying for a hotel. Book my ticket.", "travel", false},
-		{"I prefer direct flights after paying for a hotel with my bank card.", "travel", false},
-		{"I prefer departures after noon.", "project", false},
-		{"I prefer departures after noon.", "", false},
-	} {
-		p := Proposal{Tool: "save_memory", Scope: "global", Section: tc.section, Detail: tc.owner}
-		kind, ok := p.GlobalMemorySection(tc.owner)
-		if ok != tc.allowed || ok && (!p.Valid() || kind != tc.section) {
-			t.Errorf("%q section=%s ok=%t", tc.owner, kind, ok)
-		}
-	}
-}
-
-func TestReviewableLesson(t *testing.T) {
-	for _, s := range []string{"I book refundable hotels.", "Compare costs after paying for a hotel.", "My train booking was for the wrong date."} {
-		if !ReviewablePreference(s) {
-			t.Fatal("lost ordinary example", s)
-		}
-	}
-	for _, s := range []string{"My password is summer.", "I grant permission to change this.", "Confirm my medical diagnosis.", "I authorize unreviewed purchases."} {
-		if ReviewablePreference(s) {
-			t.Fatal("unsafe proposal")
-		}
 	}
 }

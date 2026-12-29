@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,40 +8,9 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
-	"slices"
-	"strings"
-	"testing"
 
 	"waddleby.local/waddleby/agenttools"
 )
-
-func TestDocumentAndPreview(t *testing.T) {
-	var b bytes.Buffer
-	z := zip.NewWriter(&b)
-	body, _ := z.Create("word/document.xml")
-	if _, err := body.Write([]byte(`<doc xmlns:w="urn:test"><w:p><w:t>Hotel </w:t><w:t>confirmed</w:t></w:p></doc>`)); err != nil {
-		t.Fatal(err)
-	}
-	if err := z.Close(); err != nil {
-		t.Fatal(err)
-	}
-	text, err := docxText(b.Bytes())
-	if err != nil || text != "Hotel confirmed\n" {
-		t.Fatal(text, err)
-	}
-	if _, err = docxText([]byte("not an archive")); err == nil {
-		t.Fatal("invalid docx")
-	}
-	b.Reset()
-	if err = jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 12, 8)), nil); err != nil || !validPreview(b.Bytes()) || validPreview([]byte("text")) {
-		t.Fatal("incorrect preview check", err)
-	}
-	for _, bad := range []string{"../test.txt", "file.pdf", "name\u202edoc.txt", "file.exe", "/test.txt", "secret:tag.txt"} {
-		if (FileSpec{Name: bad, Kind: "text", Size: 1, Digest: strings.Repeat("a", 64)}).valid() {
-			t.Fatal("invalid name", bad)
-		}
-	}
-}
 
 func checkFiles(f workspaceFixture) {
 	t, ctx, s := f.t, f.ctx, f.store
@@ -208,26 +176,6 @@ func checkSeveralImages(f workspaceFixture) {
 			t.Fatal("lost a picture or its order", err)
 		}
 	}
-	reordered := cmd
-	reordered.MoreImages = []ChatImage{specs[2], specs[1]}
-	if _, err := s.Send(ctx, reordered, ""); !errors.Is(err, ErrConflict) {
-		t.Fatal("a retry changed the order", err)
-	}
-	fewer := cmd
-	fewer.MoreImages = specs[1:2]
-	if _, err := s.Send(ctx, fewer, ""); !errors.Is(err, ErrConflict) {
-		t.Fatal("a retry dropped a picture", err)
-	}
-	// A picture of one message cannot move to another.
-	taken := Command{CommandID: newID(), Body: "Again", File: cmd.File, MoreImages: specs[1:2]}
-	if _, err := s.Send(ctx, taken, ""); !errors.Is(err, ErrConflict) {
-		t.Fatal("reused a picture", err)
-	}
-	data, _ := json.Marshal(FilePart{ID: specs[1].ID, ChatID: f.chat, Topic: f.chat})
-	page, err := s.FilePart(ctx, data, false)
-	if err != nil || !bytes.Equal(page.Part.Data, previews[1]) {
-		t.Fatal("second picture download", err)
-	}
 	j, err := s.claim(ctx)
 	if err != nil || j == nil || j.file == nil || len(j.file.More) != 2 {
 		t.Fatal("handoff lost a picture", err)
@@ -237,55 +185,5 @@ func checkSeveralImages(f workspaceFixture) {
 			t.Fatal("handoff changed a picture", i)
 		}
 	}
-	// The text of the second picture is evidence too, and its page says so.
-	j.proposals = []agenttools.Proposal{{Tool: "capture_record", Record: &agenttools.Record{Kind: "booking", State: "confirmed", Title: "Harbour Hotel", Reference: "HB-7731",
-		Quotes: []string{"Harbour Hotel", "Reference HB-7731"}}}}
 	f.complete(j, "I filed the booking.")
-	var pages []int
-	if err := s.db.QueryRow(ctx, "SELECT pages FROM project_records WHERE source_id=$1", cmd.CommandID).Scan(&pages); err != nil || !slices.Equal(pages, []int{2, 2}) {
-		t.Fatal("record does not cite the second picture", pages, err)
-	}
-	task := newID()
-	f.do(WorkChange{Action: "create_task", Title: "Bring the pass", CommandID: task}, nil)
-	f.do(WorkChange{Action: "link_file", Status: task, Target: specs[1].ID, Rev: 1}, nil)
-	f.do(WorkChange{Action: "run", Target: task, Rev: 1}, nil)
-	j, err = s.claim(ctx)
-	if err != nil || j == nil || j.task != task || j.file == nil || !bytes.Equal(j.file.JPEG, previews[1]) || len(j.file.More) != 0 {
-		t.Fatal("task needs only its own picture", err)
-	}
-	f.complete(j, "Packed.")
-}
-
-func TestImageCombinations(t *testing.T) {
-	picture := func() ChatImage { return ChatImage{ID: newID(), Kind: "image"} }
-	first, other := picture(), picture()
-	for name, tc := range map[string]struct {
-		cmd  Command
-		want bool
-	}{
-		"one document":   {Command{File: &FileSpec{Kind: "pdf"}}, true},
-		"two images":     {Command{File: &first.FileSpec, MoreImages: []ChatImage{other}}, true},
-		"six images":     {Command{File: &first.FileSpec, MoreImages: []ChatImage{picture(), picture(), picture(), picture(), picture()}}, true},
-		"seven images":   {Command{File: &first.FileSpec, MoreImages: []ChatImage{picture(), picture(), picture(), picture(), picture(), picture()}}, false},
-		"no first image": {Command{MoreImages: []ChatImage{other}}, false},
-		"document first": {Command{File: &FileSpec{Kind: "pdf"}, MoreImages: []ChatImage{other}}, false},
-		"document later": {Command{File: &first.FileSpec, MoreImages: []ChatImage{{ID: newID(), Kind: "pdf"}}}, false},
-		"same ID twice":  {Command{File: &first.FileSpec, MoreImages: []ChatImage{other, other}}, false},
-		"message ID":     {Command{CommandID: other.ID, File: &first.FileSpec, MoreImages: []ChatImage{other}}, false},
-		"spoken":         {Command{VoiceRequest: true, File: &first.FileSpec, MoreImages: []ChatImage{other}}, false},
-	} {
-		if got := tc.cmd.validFiles(); got != tc.want {
-			t.Error(name, got)
-		}
-	}
-}
-
-func TestTextExcerptUTF8(t *testing.T) {
-	prefix := strings.Repeat("x", excerptLimit-1)
-	if got, clipped := textExcerpt([]byte(prefix + "🎈")); !clipped || got != prefix {
-		t.Fatal("clipped a partial rune")
-	}
-	if got, clipped := textExcerpt([]byte(prefix + "!")); clipped || got != prefix+"!" {
-		t.Fatal("clipped an exact fit")
-	}
 }

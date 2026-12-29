@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -237,43 +236,5 @@ func TestManagedCallReconnects(t *testing.T) {
 	case <-f.closed:
 		t.Fatal("shutdown ended the call")
 	default:
-	}
-}
-
-func TestLiveTalk(t *testing.T) {
-	at := func(kind, text string, start, end int) liveEvent {
-		return liveEvent{Type: "session." + kind + "_transcript.delta", Delta: text, Start: &start, End: &end}
-	}
-	ask := func(id string, offset int) liveEvent {
-		e := liveEvent{Type: "session.delegation.created", Offset: &offset}
-		e.Delegation.ID, e.Delegation.Target = id, "client"
-		return e
-	}
-	var talk liveTalk
-	for _, e := range []liveEvent{
-		at("input", "My dog is ill", 0, 800),
-		at("input", "Find a", 40000, 40400), at("input", " vet", 40500, 40900), ask("one", 41000), ask("again", 41100),
-		at("output", "Sure", 41200, 41500), at("input", "?", 41600, 41600), at("input", "And a taxi", 44000, 44800),
-	} {
-		talk.receive(e)
-	}
-	if id, words := talk.take(); id != "again" || words != "Find a vet?" {
-		t.Fatalf("%q %q", id, words)
-	}
-	if id, _ := talk.take(); id != "" {
-		t.Fatal("request without a delegation")
-	}
-	talk.receive(ask("late", 41050))
-	talk.receive(ask("two", 45000))
-	if id, words := talk.take(); id != "two" || words != "And a taxi" {
-		t.Fatalf("%q %q", id, words)
-	}
-	talk.receive(ask("three", 47000))
-	if id, words := talk.take(); id != "three" || words != "" {
-		t.Fatalf("repeated words: %q %q", id, words)
-	}
-	lines, _ := json.Marshal(talk.heard())
-	if string(lines) != `[{"from":"caller","text":"My dog is ill"},{"from":"caller","text":"Find a vet?"},{"from":"you","text":"Sure"},{"from":"caller","text":"And a taxi"}]` {
-		t.Fatal(string(lines))
 	}
 }

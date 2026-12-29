@@ -188,7 +188,7 @@ Kite can prepare within 48 hours when supporting evidence exists. Lark refreshes
 
 ## Verify locally
 
-Run `sh deploy/chat-test.sh` against its disposable Compose project. The roles suite covers scoped recall, correction during generation, delegation and cancellation, a recovered worker question, direct Wren forwarding, Owl closure, changed morning priorities and moved meetings. Run `pnpm test:contracts` with the pinned CLI to check the actual tool frames. `sh deploy/smoke.sh` exercises the legacy upgrade and restore path.
+Run `sh deploy/chat-test.sh` against its disposable Compose project. The roles suite covers scoped recall, correction during generation, delegation and cancellation, private replies and a recovered worker question. `sh deploy/smoke.sh` exercises the legacy upgrade and restore path.
 
 In **Activity**, open a row to inspect the role, model when reported, requested effort and speed, searches and notes opened. These counts do not identify a note. Missing provider usage is unknown. The private report, prompt, user text, note contents and search words are excluded from the activity projection. See [memory and erasure](../docs/memory.md) for retention boundaries.
 

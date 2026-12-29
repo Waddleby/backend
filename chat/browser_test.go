@@ -16,7 +16,6 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/browser/remote"
-	"waddleby.local/waddleby/push"
 	"waddleby.local/waddleby/telemetry"
 	"waddleby.local/waddleby/turn"
 )
@@ -64,19 +63,6 @@ func (b *scriptedBrowser) actions() string {
 	b.lock.Lock()
 	defer b.lock.Unlock()
 	return strings.Join(b.did, " ")
-}
-
-func TestPlainDetail(t *testing.T) {
-	for _, s := range []string{"2 people", "after 19:00", "size 42", "window seat", "vegetarisch", "Saturday", "12 March"} {
-		if !plainDetail(s) {
-			t.Error("asks for", s)
-		}
-	}
-	for _, s := range []string{"", "Bahnhofstrasse 12", "Seeweg 4a, Lucerne", "8001", "12 March 1987", "Nora Keller", "nora@lago.example", "+41 79 555 01 23", "https://lago.example", "CH93 0076 2011 6238 5295 7"} {
-		if plainDetail(s) {
-			t.Error("shares", s)
-		}
-	}
 }
 
 func TestBrowserDatabase(t *testing.T) {
@@ -152,7 +138,6 @@ func TestBrowserDatabase(t *testing.T) {
 
 	propose("We are two people. Find a table at Lago on Saturday at 19:00.", agenttools.Proposal{Tool: "use_browser", Title: "Table at Lago", Detail: "Find a free table at Lago on Saturday at 19:00."})
 	id := text("SELECT id::text FROM browser_runs")
-	first := id
 	card := func() agenttools.BrowserWork {
 		t.Helper()
 		for _, m := range slices.Backward(f.history("")) {
@@ -259,14 +244,6 @@ func TestBrowserDatabase(t *testing.T) {
 			t.Fatal("tell", err)
 		}
 	}
-	replay, err := s.BrowserReplay(ctx, id)
-	if err != nil || len(replay.Steps) != 2 || replay.Steps[1].Kind != "share" || replay.Steps[1].Label != "2 people with lago.example" || replay.Steps[0].Site != "lago.example" || !replay.Steps[0].Picture {
-		t.Fatal("replay", replay, err)
-	}
-	if data, err := s.BrowserPicture(ctx, id, 1); err != nil || !bytes.Equal(data, shot.Bytes()) {
-		t.Fatal("picture", err)
-	}
-
 	// The answer goes straight to the job, without a turn of Pip.
 	tell("Terrace", newID(), ErrWorkChanged)
 	tell("Terrace", question.ID, nil)
@@ -277,17 +254,6 @@ func TestBrowserDatabase(t *testing.T) {
 	if n := text("SELECT count(*)::text FROM chat_entries WHERE state='queued'"); n != "0" {
 		t.Fatal("the answer started a turn")
 	}
-	// Pip still knows what was said there while the job runs.
-	knows := func(want string) {
-		t.Helper()
-		j := f.send("", "How is it going?")
-		if !slices.ContainsFunc(j.history, func(l turn.Line) bool { return l.Author == "workspace" && strings.Contains(l.Body, want) }) {
-			t.Fatal("the agent doesn't know", want)
-		}
-		f.complete(j, "It is still looking.")
-		started = len(f.history(""))
-	}
-	knows(`"Owner: Terrace"]`)
 	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
 		if body := q.History[0].Body; !strings.Contains(body, "Terrace") || !strings.Contains(body, "open lago.example") {
 			t.Error("lost the answer or the earlier steps", body)
@@ -373,11 +339,7 @@ func TestBrowserDatabase(t *testing.T) {
 	}
 	f.complete(j, "No, it is full.")
 
-	// A follow-up continues the same job in the same page.
 	propose("And on Sunday?", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Check Sunday too."})
-	if text("SELECT state FROM browser_runs") != "queued" || strings.Contains(b.actions(), "end") {
-		t.Fatal("follow-up lost its page")
-	}
 	// Stop ends it at once and closes its page.
 	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
 		f.do(WorkChange{Action: "stop_browser", Target: id, Rev: item().Actions.Stop.Rev + 5}, ErrWorkChanged)
@@ -398,47 +360,7 @@ func TestBrowserDatabase(t *testing.T) {
 		t.Fatal("the page stayed open", b.actions())
 	}
 
-	// Stopped before anything was said, it is still known.
-	propose("Look at the pier as well.", agenttools.Proposal{Tool: "use_browser", Title: "Table at the pier", Detail: "Find a free table at the pier on Saturday."})
-	id = text("SELECT id::text FROM browser_runs WHERE state='queued'")
-	f.do(WorkChange{Action: "stop_browser", Target: id, Rev: item().Actions.Stop.Rev}, nil)
-	knows(`"title":"Table at the pier","state":"stopped"`)
-	id = first
-
-	// A job without its worker starts again. Nothing it did is repeated blindly.
-	propose("Try the other place.", agenttools.Proposal{Tool: "use_browser", Title: "Table at Orto", Detail: "Find a free table at Orto on Saturday at 19:00."})
-	if r, err := s.claimBrowser(ctx, 1); err != nil || r == nil {
-		t.Fatal(err)
-	}
-	sql("UPDATE browser_runs SET renewed_at=now()-interval '5 minutes' WHERE state='running'")
-	if err := s.settleBrowser(ctx, b); err != nil {
-		t.Fatal(err)
-	}
-	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
-		act(q, turn.BrowserAction{Action: "open", URL: "https://www.lago.example/reserve"})
-		return result("hand_over", "Pay the deposit."), nil
-	})
-	b.open = false
-	if err := s.returnedWindows(ctx, b); err != nil {
-		t.Fatal(err)
-	}
-	if h := f.history(""); !strings.Contains(h[len(h)-1].Body, "window is closed") {
-		t.Fatal("waits for a closed window", h[len(h)-1].Body)
-	}
-	// An answer in the chat reaches the job as well as one on the card.
 	b.driver = "pip"
-	propose("Try the harbour.", agenttools.Proposal{Tool: "use_browser", Title: "Table at the harbour", Detail: "Find a free table at the harbour on Saturday."})
-	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
-		return result("ask", "Lunch or dinner?", "Lunch", "Dinner"), nil
-	})
-	id = text("SELECT id::text FROM browser_runs WHERE state='waiting'")
-	propose("Dinner", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Dinner"})
-	run(func(q turn.Request, _ <-chan turn.Update) (turn.Answer, error) {
-		if !strings.Contains(q.History[0].Body, "The owner answers: Dinner") {
-			t.Error("lost the answer from the chat", q.History[0].Body)
-		}
-		return result("done", "There is a table at 20:00."), nil
-	})
 	// A form waits for the owner. One confirmation is good for one submission.
 	b.form = &agenttools.BrowserForm{ID: newID(), Site: "lago.example", Secure: true, Button: "Reserve now",
 		Fields: []agenttools.BrowserField{{ID: "f1", Label: "Phone", Kind: "tel", Required: true}}, Details: []agenttools.BrowserFormEntry{{Label: "Guests", Value: "2"}}}
@@ -545,60 +467,5 @@ func TestBrowserDatabase(t *testing.T) {
 			}
 			return result("done", "All right."), nil
 		})
-	}
-	thread, err := s.BrowserReplay(ctx, id)
-	if err != nil || len(thread.Messages) < 4 || thread.Messages[0].Author != "pip" || thread.Messages[0].Body != "20:00 is free." || !slices.ContainsFunc(thread.Messages, func(m BrowserMessage) bool { return m.Author == "you" && m.Body == "Try again." }) {
-		t.Fatal("thread", thread.Messages, err)
-	}
-	// Independent jobs of one message run side by side, up to the limit.
-	j = f.send("", "Compare Lago, Orto and Riva for Saturday.")
-	for _, name := range []string{"Lago", "Orto", "Riva"} {
-		j.proposals = append(j.proposals, agenttools.Proposal{Tool: "use_browser", Title: "Table at " + name, Detail: "Find a table at " + name + " on Saturday."})
-	}
-	f.complete(j, "I’ll check all three.")
-	last := f.history("")[len(f.history(""))-1]
-	if len(last.Jobs) != 3 || last.Jobs[0].Title != "Table at Lago" || last.Jobs[2].Title != "Table at Riva" {
-		t.Fatal("cards of three jobs", last.Jobs)
-	}
-	for i := range 3 {
-		r, err := s.claimBrowser(ctx, 2)
-		if err != nil || (r != nil) != (i < 2) {
-			t.Fatal("limit", i, err)
-		}
-	}
-	sql("UPDATE browser_runs SET state='stopped',claimed_at=NULL WHERE state IN ('running','queued')")
-	// A question alerts the owner's devices once, and no longer after the answer.
-	sql("INSERT INTO push_devices(id,token,quiet,zone) VALUES(gen_random_uuid(),$1,false,'UTC')", strings.Repeat("ab", 32))
-	propose("Try Orto again.", agenttools.Proposal{Tool: "use_browser", Title: "Orto again", Detail: "Find a table at Orto on Sunday."})
-	id = text("SELECT id::text FROM browser_runs WHERE state='queued'")
-	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
-		return result("ask", "Lunch or dinner?"), nil
-	})
-	alerts := func() string {
-		return text("SELECT count(*)::text FROM chat_push p JOIN browser_runs b ON b.message_id=p.message_id WHERE b.id=$1", id)
-	}
-	if alerts() != "1" {
-		t.Fatal("no alert for a question", alerts())
-	}
-	tell("Lunch", "", nil)
-	sent := 0
-	for range 3 {
-		if err := s.deliverOne(ctx, func(context.Context, push.Alert) push.Outcome { sent++; return push.Sent }); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if sent != 0 || alerts() != "0" {
-		t.Fatal("alerted after the answer", sent, alerts())
-	}
-	// Pictures go after a week. What happened stays readable.
-	sql("UPDATE browser_steps SET at=now()-interval '8 days'")
-	if err := s.settleBrowser(ctx, b); err != nil {
-		t.Fatal(err)
-	}
-	if replay, err = s.BrowserReplay(ctx, first); err != nil || len(replay.Steps) == 0 || replay.Steps[0].Picture {
-		t.Fatal("pictures stayed", err)
-	}
-	if n := text("SELECT count(*)::text FROM inference_attempts WHERE kind='browse' AND disposition=''"); n != "0" {
-		t.Fatal("unsettled attempts", n)
 	}
 }

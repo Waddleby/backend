@@ -283,45 +283,6 @@ func TestLocalGateway(t *testing.T) {
 	}
 }
 
-func TestProviderCooldown(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		c, err := New(config(), ack, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		res := response(429, "")
-		res.Header.Set("Retry-After", "95")
-		c.throttle(res, []byte(`{"retry_after":30}`))
-		c.throttle(response(429, ""), nil)
-		if time.Until(c.retryAt) != 95*time.Second {
-			t.Fatal("provider retry window shortened")
-		}
-		c.throttle(res, []byte(`{"retry_after":120.5}`))
-		if time.Until(c.retryAt) != 121*time.Second {
-			t.Fatal("fractional rate limit ignored")
-		}
-		var requests int
-		s, err := discordgo.New("synthetic")
-		if err != nil {
-			t.Fatal(err)
-		}
-		s.Client.Transport = transport(func(r *http.Request) (*http.Response, error) {
-			requests++
-			if r.Method != "GET" || !strings.HasSuffix(r.URL.Path, "/gateway") {
-				t.Fatal("unexpected request")
-			}
-			return response(429, `{"retry_after":90,"message":"slow down"}`), nil
-		})
-		start := time.Now()
-		if err = c.run(t.Context(), s); !errors.Is(err, ErrUnavailable) {
-			t.Fatal("expected connector to stop", err)
-		}
-		if requests != 6 || time.Since(start) < 121*time.Second+5*90*time.Second {
-			t.Fatal("unbounded or early retry", requests, time.Since(start))
-		}
-	})
-}
-
 func TestDisconnectDuringApproval(t *testing.T) {
 	cfg := config()
 	cfg.Channels[0].AllowSend = true
@@ -346,23 +307,4 @@ func TestDisconnectDuringApproval(t *testing.T) {
 	if c.SendApproved(t.Context(), proposal(c, "stale")).Outcome != "failed" {
 		t.Fatal("approval survived reconnect")
 	}
-}
-
-func TestResumeClearsPendingSubscriptions(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		ctx, stop := context.WithCancel(t.Context())
-		defer stop()
-		// No connection should open while the initial retry is deferred.
-		c := &Client{nextConnect: time.Now().Add(time.Minute)}
-		updates := make(chan update)
-		done := make(chan error, 1)
-		go func() { done <- c.serve(ctx, nil, updates) }()
-		updates <- update{ready: true, guilds: []string{"1"}}
-		updates <- update{ready: true}
-		time.Sleep(3 * time.Second)
-		stop()
-		if err := <-done; !errors.Is(err, context.Canceled) {
-			t.Fatal(err)
-		}
-	})
 }

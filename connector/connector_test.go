@@ -24,19 +24,3 @@ func TestManifestBoundary(t *testing.T) {
 		t.Fatal("ran other words than the approved ones")
 	}
 }
-
-func TestCriticalScope(t *testing.T) {
-	e := Event{ID: "first", Text: "incident", Critical: true}
-	if !e.Valid() {
-		t.Fatal("standalone incident")
-	}
-	e.Items = []Observation{{ID: "second", Text: "routine", Resource: "sample", Version: "1", At: time.Now()}}
-	if e.Valid() {
-		t.Fatal("a batch cannot promote unrelated observations")
-	}
-	e.Critical = false
-	e.Items[0].Critical = true
-	if !e.Valid() {
-		t.Fatal("per-item incident")
-	}
-}

@@ -16,26 +16,6 @@ import (
 	"github.com/coder/websocket"
 )
 
-func TestExplicitRemember(t *testing.T) {
-	for _, text := range []string{"remember when we met?", "Don't remember that", "Remember that train?", "She said: remember that X", "I live in Bern", "/remembered coffee"} {
-		if _, ok := memoryRequest(text); ok {
-			t.Fatalf("unexpected write for %q", text)
-		}
-	}
-	for _, text := range []string{"Remember that Zürich", "Please remember that Zürich", "REMEMBER: Zürich", "/remember Zürich", "Merk dir: Zürich"} {
-		if note, ok := memoryRequest(text); !ok || note != "Zürich" {
-			t.Fatalf("missed %q", text)
-		}
-	}
-	change := MemoryChange{ID: commandID, ChatID: commandID, Action: "add", Version: 1}
-	for _, body := range []string{"", "  ", "a\x00b", strings.Repeat("🌞", 257)} {
-		change.Body = body
-		if change.valid() {
-			t.Fatal("invalid note accepted")
-		}
-	}
-}
-
 func checkMemory(t *testing.T, ctx context.Context, s *Store, server *httptest.Server, chat string) {
 	t.Helper()
 	const savedID = "e1c1070e-d20f-4fda-a5ee-e76939e3ab57"

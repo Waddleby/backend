@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -71,58 +70,6 @@ type skillFixture struct {
 
 func (s *skillFixture) ChangeWork(_ context.Context, raw []byte) (chat.Page, error) {
 	return chat.Page{}, json.Unmarshal(raw, &s.saved)
-}
-func TestSettingsSkills(t *testing.T) {
-	c, mux := testServer(t)
-	send(t, mux, "wrong", nil, 401)
-	send(t, mux, "fixture-session", &change{Identity: &chat.WorkChange{Action: "confirm_write"}}, 404)
-	store := &skillFixture{}
-	c.Store = store
-	c.SkillsDir = t.TempDir()
-	dir := filepath.Join(c.SkillsDir, "briefs")
-	if err := os.Mkdir(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	req := httptest.NewRequest("GET", "/v1/settings/skills", nil)
-	res := httptest.NewRecorder()
-	mux.ServeHTTP(res, req)
-	if res.Code != 401 {
-		t.Fatal("skills available without owner login")
-	}
-	req.Header.Set("Authorization", "Bearer fixture-session")
-	for _, body := range []string{"---\nname: briefs\ndescription: Local routine\nroles: [pip, robin]\n---\nReview commitments.", "invalid"} {
-		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
-		res = httptest.NewRecorder()
-		mux.ServeHTTP(res, req)
-		var data skillLibrary
-		if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &data) != nil || data.LocalUnavailable != (body == "invalid") {
-			t.Fatal("bad library response", res.Code)
-		}
-		found := 0
-		for _, g := range data.Guides {
-			if g.Name == "briefs" {
-				found++
-				if g.Local != (body != "invalid") || g.Local && g.Body != "Review commitments." {
-					t.Fatal("wrong effective procedure")
-				}
-			}
-		}
-		if found != 1 {
-			t.Fatal("missing or duplicated override")
-		}
-	}
-	cmd := &chat.WorkChange{Action: "personal_skill", Status: "enable", Target: "skill", Rev: 3}
-	send(t, mux, "fixture-session", &change{Command: cmd}, 422)
-	cmd.Answer = "List commitments."
-	send(t, mux, "fixture-session", &change{Command: cmd}, 204)
-	if store.saved.Rev != 3 || store.saved.Answer != cmd.Answer || store.saved.Status != "enable" {
-		t.Fatal("lost reviewed text or revision")
-	}
-	cmd.Status = "approve"
-	cmd.Answer = ""
-	send(t, mux, "fixture-session", &change{Command: cmd}, 422)
 }
 
 // The settings page sends these commands here instead of to the chat API.
@@ -269,17 +216,3 @@ func TestPlanBrowserBinding(t *testing.T) {
 
 func (fixture) Hatched(context.Context) (bool, error)      { return true, nil }
 func (fixture) SetupStage(context.Context) (string, error) { return "memory", nil }
-func TestSetupStage(t *testing.T) {
-	_, mux := testServer(t)
-	for _, token := range []string{"", "fixture-session"} {
-		r := httptest.NewRequest("GET", "https://console.example/v1/settings/setup", nil)
-		if token != "" {
-			r.Header.Set("Authorization", "Bearer "+token)
-		}
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, r)
-		if token == "" && w.Code != 401 || token != "" && (w.Code != 200 || w.Body.String() != `{"stage":"memory"}` || w.Header().Get("Cache-Control") != "no-store") {
-			t.Fatal("unexpected setup status", w.Code)
-		}
-	}
-}

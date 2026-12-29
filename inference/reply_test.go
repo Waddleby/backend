@@ -8,24 +8,6 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-func TestTranscriptBounds(t *testing.T) {
-	owner := turn.Line{Author: "owner", Body: "hello"}
-	full := slices.Repeat([]turn.Line{owner}, 33)
-	if _, err := transcript(full, 16<<10); err != nil {
-		t.Fatal("valid full history rejected", err)
-	}
-	for _, bad := range [][]turn.Line{
-		nil, append(full, owner), {{Author: "memory", Body: `["I live in Zurich"]`}, owner}, {{Author: "owner", Body: " "}}, {{Author: "owner", Body: "x\x00y"}}, {{Author: "owner", Body: "\xff"}},
-		{{Author: "assistant", Body: "oops"}}, {{Author: "system", Body: "bad"}, {Author: "owner", Body: "ok"}},
-		{{Author: "owner", Body: strings.Repeat("a", 16<<10+1)}},
-		{{Author: "assistant", Body: strings.Repeat("a", 64<<10)}, {Author: "owner", Body: "a"}},
-	} {
-		if _, err := transcript(bad, 16<<10); err == nil {
-			t.Errorf("accepted invalid transcript with %d lines", len(bad))
-		}
-	}
-}
-
 func TestAttachmentScope(t *testing.T) {
 	file := &turn.Attachment{Name: "room.jpg", JPEG: []byte{255, 216, 255}}
 	r := turn.Request{File: file, Connector: true, History: []turn.Line{{Author: "owner", Body: "read"}}}
@@ -61,45 +43,6 @@ func research(t *testing.T) (*PlanSession, turn.Request) {
 		t.Fatal(err)
 	}
 	return s, r
-}
-
-func TestResearchSites(t *testing.T) {
-	var reported, queries []string
-	r := turn.Request{Role: turn.Kite, Research: true, History: []turn.Line{{Author: "owner", Body: "Trains"}},
-		Search: func(q []string) { queries = append(queries, q...) }, Visit: func(host string) { reported = append(reported, host) }}
-	s, err := NewPlanSession(t.Context(), r, Options{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, action := range []string{
-		`{"type":"search","query":"weather","url":"https://candidate.test"}`,
-		`{"type":"search","queries":["weather","Tokyo weather","春の天気"]}`,
-		`{"type":"openPage","url":"https://Rail.test/path?q=private"}`,
-		`{"type":"findInPage","url":"https://rail.test/times","pattern":"private"}`,
-		`{"type":"openPage","url":"https://name@restricted.test"}`,
-		`{"type":"openPage","url":"http://127.0.0.1"}`,
-		`{"type":"findInPage","url":"https://weather.test/day"}`,
-	} {
-		if err := s.Web("web", []byte(action)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a := s.Answer()
-	if err := s.Validate("Train\nhttps://citation.test/train"); err != nil || !slices.Equal(queries, []string{"weather", "Tokyo weather", "春の天気"}) || !slices.Equal(a.Queries, queries) || !slices.Equal(reported, []string{"rail.test", "weather.test"}) || !slices.Equal(reported, a.Sites) {
-		t.Fatal(err, reported, a.Sites)
-	}
-	var names []string
-	for _, step := range a.Steps {
-		if !step.Valid() {
-			t.Fatal("unexpected trace label", step)
-		}
-		if step.Kind == "web" {
-			names = append(names, step.Name)
-		}
-	}
-	if !slices.Equal(names, []string{"web_search", "web_search", "open_page", "find_in_page", "open_page", "open_page", "find_in_page"}) {
-		t.Fatal(names)
-	}
 }
 
 func TestResearchIsolation(t *testing.T) {

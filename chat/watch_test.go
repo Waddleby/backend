@@ -7,30 +7,6 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
-func TestWatchEdgeWithinSnapshot(t *testing.T) {
-	now := time.Date(2027, 3, 3, 0, 0, 0, 0, time.UTC)
-	start := now.Add(-10 * time.Minute)
-	prev := now.Add(-2 * time.Second)
-	door := "binary_sensor.door"
-	states := map[string]string{door: "on"}
-	w := watch{Conditions: []string{door + " = on"}, Since: &start, Checked: &prev, Hold: 600}
-	edges := []connector.WatchEdge{
-		{ID: door, Before: "on", After: "off", At: now.Add(-time.Second)},
-		{ID: door, Before: "off", After: "on", At: now.Add(-time.Millisecond)},
-	}
-	if w.observe(now, states, edges, false, time.Time{}) || !w.Since.Equal(edges[1].At) {
-		t.Fatal("missed closure")
-	}
-	for i := 1; i <= 10; i++ {
-		if w.observe(now.Add(time.Duration(i)*time.Minute), states, nil, false, time.Time{}) != (i == 10) {
-			t.Fatal("wrong hold", i)
-		}
-	}
-	if w.observe(now.Add(10*time.Minute+time.Second), states, edges, false, time.Time{}) {
-		t.Fatal("old edges replayed")
-	}
-}
-
 // The gateway was offline for 40 minutes. Its history covers all of it.
 func TestWatchContinuesAcrossRecoveredChanges(t *testing.T) {
 	now := time.Date(2027, 3, 3, 12, 0, 0, 0, time.UTC)
@@ -59,37 +35,6 @@ func TestWatchContinuesAcrossRecoveredChanges(t *testing.T) {
 		}
 		if w.observe(now.Add(5*time.Second), map[string]string{door: tc.state}, tc.edges, false, tc.covered) {
 			t.Error("repeated", name)
-		}
-	}
-}
-
-func TestWatchLatch(t *testing.T) {
-	now := time.Now()
-	w := watch{Conditions: []string{"sensor.office > 22", "binary_sensor.window = on"}, Hold: 20, Cooldown: 60}
-	states := map[string]string{"sensor.office": "23 °C", "binary_sensor.window": "on"}
-	for _, step := range []struct {
-		sec   int
-		state string
-		want  bool
-	}{{0, "on", false}, {19, "on", false}, {20, "on", true}, {29, "on", false}, {30, "off", false}, {31, "on", false}, {52, "on", false}, {80, "on", true}, {81, "off", false}, {82, "on", false}, {150, "on", false}, {171, "on", true}} {
-		states["binary_sensor.window"] = step.state
-		if w.advance(now.Add(time.Duration(step.sec)*time.Second), states) != step.want {
-			t.Fatal(step)
-		}
-	}
-}
-
-func TestFeedback(t *testing.T) {
-	for _, test := range []struct {
-		choice, action string
-		repeated       bool
-		want           string
-	}{
-		{"less", "notify", true, "background"}, {"less", "notify", false, "notify"}, {"less", "urgent", true, "urgent"}, {"mute", "urgent", true, "silent"}, {"quiet", "notify", true, "background"}, {"quiet", "urgent", true, "urgent"}, {"repeat", "notify", true, "notify"}, {"helpful", "silent", true, "silent"},
-	} {
-		got, _ := applyPreference(test.choice, test.repeated, decision{Decision: test.action})
-		if got.Decision != test.want {
-			t.Fatal(test)
 		}
 	}
 }

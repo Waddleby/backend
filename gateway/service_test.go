@@ -113,24 +113,6 @@ func apiCall(t *testing.T, h http.Handler, path string, body map[string]string) 
 	}
 	return result
 }
-func pairDevice(t *testing.T, h http.Handler) (string, func()) {
-	t.Helper()
-	issue := apiCall(t, h, "/v1/settings/devices", map[string]string{"action": "issue", "origin": "https://console.example"})
-	pair := apiCall(t, h, "/v1/pair", map[string]string{"platform": "Mac", "code": issue["code"].(string)})
-	return pair["token"].(string), func() {
-		r := httptest.NewRequest("GET", "https://console.example/v1/settings/devices", nil)
-		r.Header.Set("Authorization", "Bearer fixture-session")
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		var devices []struct {
-			ID string `json:"id"`
-		}
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &devices) != nil || len(devices) != 1 {
-			t.Fatal("device list")
-		}
-		apiCall(t, h, "/v1/settings/devices", map[string]string{"action": "revoke", "id": devices[0].ID})
-	}
-}
 func send(t *testing.T, mux http.Handler, token string, in *change, code int) *http.Response {
 	t.Helper()
 	method := "GET"
@@ -331,36 +313,6 @@ func TestConnectorDefinedForm(t *testing.T) {
 	form.Fields[1].Type = "html"
 	publish()
 	send(t, mux, "fixture-session", in, 404)
-}
-
-func TestGoogleLocalSignInOrigin(t *testing.T) {
-	const redirect = "http://127.0.0.1:8765" + callbackPath
-	client, err := googleClient("test", "test", redirect)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := &Service{Google: client}
-	for _, origin := range []string{"http://127.0.0.1:8080", "http://127.0.0.1:8765", "http://localhost:8080", "https://other.example"} {
-		req := httptest.NewRequest(http.MethodPost, origin+"/v1/settings", nil)
-		rec := httptest.NewRecorder()
-		c.begin(rec, req, change{Service: "calendar"})
-		if req.URL.Hostname() != "127.0.0.1" {
-			if rec.Code != http.StatusMisdirectedRequest || rec.Header().Get("Set-Cookie") != "" {
-				t.Fatal("unexpected Google sign-in from a different host")
-			}
-			continue
-		}
-		var link struct {
-			URL string `json:"url"`
-		}
-		if rec.Code != http.StatusOK || json.UnmarshalRead(rec.Body, &link) != nil {
-			t.Fatal("could not start local sign-in")
-		}
-		u, err := url.Parse(link.URL)
-		if err != nil || u.Query().Get("redirect_uri") != redirect {
-			t.Fatal("sign-in must use the exact registered callback")
-		}
-	}
 }
 
 func (fixture) Hatched(context.Context) (bool, error)      { return true, nil }

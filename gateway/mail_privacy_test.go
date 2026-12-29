@@ -46,10 +46,3 @@ func TestMailSecretsStayInGateway(t *testing.T) {
 		}
 	}
 }
-
-func TestOwnerKeepsCodesButNotLinks(t *testing.T) {
-	subject, body := redactMail("Your login code is 482913", "Use 482913 or open https://example.org/a/9f8e7d6c", true)
-	if subject != "Your login code is 482913" || body != "Use 482913 or open [link removed]" {
-		t.Fatal(subject, body)
-	}
-}

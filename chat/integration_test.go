@@ -16,7 +16,6 @@ func TestDatabase(t *testing.T) {
 	chat.CheckDatabase(t, handler)
 }
 
-func TestUsageDatabase(t *testing.T)  { chat.CheckUsage(t, handler) }
 func TestWorkerDatabase(t *testing.T) { chat.CheckWorker(t, checkWorker) }
 
 func handler(s *chat.Store, token string) http.Handler { return api.New(s).Handler(token) }
