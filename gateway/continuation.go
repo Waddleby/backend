@@ -41,7 +41,7 @@ func (c *Service) returnReviews(ctx context.Context) {
 	c.mu.Lock()
 	c.prune()
 	batches := map[string][]integration.ToolApproval{}
-	waiting := map[string]bool{}
+	waiting, news := map[string]bool{}, map[string]bool{}
 	for _, v := range c.reviews {
 		if v.origin == "" || v.returned || v.creating {
 			continue
@@ -51,6 +51,11 @@ func (c *Service) returnReviews(ctx context.Context) {
 			waiting[v.origin] = true
 			continue
 		}
+		// Pip said so itself when it withdrew one. An open one is no news, and
+		// an expired one offers to ask again without another message.
+		if v.State != "pending" && v.Progress != "withdrawn" && (v.State != "expired" || !v.renewable()) {
+			news[v.origin] = true
+		}
 		batches[v.origin] = append(batches[v.origin], v.receipt())
 	}
 	c.mu.Unlock()
@@ -58,8 +63,7 @@ func (c *Service) returnReviews(ctx context.Context) {
 		if waiting[origin] {
 			continue
 		}
-		// Pip said so itself when it withdrew one. An open one is no news.
-		if !slices.ContainsFunc(batch, func(r integration.ToolApproval) bool { return r.State != "withdrawn" && r.State != "pending" }) {
+		if !news[origin] {
 			continue
 		}
 		slices.SortFunc(batch, func(a, b integration.ToolApproval) int { return strings.Compare(a.ID, b.ID) })

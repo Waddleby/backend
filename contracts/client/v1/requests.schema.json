@@ -24,7 +24,7 @@
       "required": ["id", "action"],
       "properties": {
         "id": {"$ref": "#/$defs/Identifier"},
-        "action": {"enum": ["answer", "approve", "decline", "dismiss"]},
+        "action": {"enum": ["answer", "approve", "decline", "dismiss", "again"]},
         "selections": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"type": "string", "pattern": "^[1-6]$"}, "description": "Offered IDs in display order. Send one for single."},
         "text": {"type": "string", "minLength": 1, "maxLength": 8192, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$", "description": "A written answer or a note, or the changed wording of an approval that offered edit. An answer with its labels must fit 4096 UTF-8 bytes."}
       },
@@ -34,7 +34,7 @@
           "then": {"anyOf": [{"required": ["selections"]}, {"required": ["text"]}]},
           "else": {"properties": {"selections": false}}
         },
-        {"if": {"properties": {"action": {"enum": ["decline", "dismiss"]}}}, "then": {"properties": {"text": false}}}
+        {"if": {"properties": {"action": {"enum": ["decline", "dismiss", "again"]}}}, "then": {"properties": {"text": false}}}
       ]
     },
     "PromptDecide": {

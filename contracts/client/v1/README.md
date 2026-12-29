@@ -171,7 +171,7 @@ A prompt is anything that waits for the owner. Chat, For You, Today’s Plan, Ta
 | Kind | What it is | Actions |
 | --- | --- | --- |
 | `question` | Pip asks something. `question` has the mode, the choices and later what was chosen | `answer` or `decline` |
-| `approval` | An action in a linked account. Nothing has run | `approve` or `decline` |
+| `approval` | An action in a linked account. Nothing has run | `approve` or `decline`. If `again` is set, `again` or `dismiss` |
 | `elsewhere` | A coding agent waits in T3 Code. Only T3 Code takes the answer | Open its thread, or `dismiss` to stop showing it here |
 
 | State | Meaning |
@@ -187,11 +187,15 @@ Show `result` as it is, with its `links`. An unknown kind, version or state stay
 
 **Where they come from.** Each `chat.history` page has `prompts`: everything open and what was settled recently. Replace the list on every refresh, even if the workspace version is the same. With `partial` the gateway did not answer. Keep the approvals you have, without actions, until a complete list arrives. `message.prompts` has what an older message asked. For the same ID the page is newer.
 
-**Where they go.** Show a prompt at its `messageId`. An approval has a `groupId` instead, the owner message that led to it. Show it with the reply to that message, or at the end if there is none yet. Pending approvals of one group are one row that opens all of them. An approval without a group stands alone. The gateway forgets an approval a few minutes after it is settled, and it leaves the list.
+**Where they go.** Show a prompt at its `messageId`. An approval has a `groupId` instead, the owner message that led to it. Show it with the reply to that message, or at the end if there is none yet. Pending approvals of one group are one row that opens all of them. An approval without a group stands alone. The gateway forgets an approval a few minutes after it is settled, or a day later if the owner can ask again. Then it leaves the list. A settled approval stays longer while another one of its group is open.
 
 **Opening an approval.** Read `prompt.get` first. Only this has `details`, and only while it is pending. Show `fields`, `edit`, `effect`, `exact` and the deadline as plain text. Turn Approve off if `exact` is missing or you cannot show a part. The server writes hidden characters out, such as `\u202e`, and then offers no `edit`. It refuses changed text that has one with `422 invalid_prompt`, so turn Approve off and say why. In a group, start without a choice for any action, so nothing further down is approved unseen. A deadline that passes on the device proves nothing. Say that it expired, never that nothing ran. A prompt never changes under its ID while it is pending, so what the owner saw is what runs. `410 prompt_gone` means it expired or was settled long ago.
 
 **Deciding.** Send `POST /v1/chat/prompts` with a `commandId` and one entry for each decision. It exists only over HTTP, because an approved action can take 45 seconds. One request is one question, one coding agent or approvals of one group. Everything else is refused before anything runs, with `422 invalid_prompt`, or `409 prompt_changed` if one is no longer pending. Prompts you leave out stay pending. `approve` takes `text` only if `edit` was offered. No request can name a recipient, a tool or arguments.
+
+**Asking again.** An approval that expired or changed can have `again`. Say plainly that nothing was done, show `result`, and offer **Ask again**. Send it as the only decision, with `action` `again`. The gateway makes a new request from the same arguments and reads everything around them again. The outcome names it as `next`, in the same group, and the old one leaves the list. Open it for review. It is a new approval with its own deadline, so never approve it in the same step. Without `next` there is no new request, and `result` says why. Two taps lead to the same new request. If the same thing was approved later and was done, or may have been, `again` goes away and `result` says so.
+
+Offer **Remove** next to it, with `action` `dismiss`. That forgets the request and its text before the day is over. Group several expired requests in overviews such as For You.
 
 The reply has one outcome for each decision. Approved actions run in the order in which Pip asked, and the first that is not done stops the rest. A stopped one is `changed`, and `result` says so. If the reply is lost, send the same request with the same `commandId`. It returns what happened and never runs anything twice. A receipt is never deleted, so a refused command stays bound to its content too. `running` means it is still on its way. `unknown` means nobody can tell anymore. The same `commandId` with other content is `409 command_conflict`.
 

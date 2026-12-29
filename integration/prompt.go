@@ -23,27 +23,29 @@ func PromptKinds() map[string]int {
 // Prompt is anything that waits for the owner, or what became of it. It is
 // derived on each read. The engine behind it keeps its own rules and storage.
 type Prompt struct {
-	ID           string                      `json:"id"`
-	Version      int                         `json:"version"`
-	Kind         string                      `json:"kind"`
-	State        string                      `json:"state"`
-	Topic        string                      `json:"topicId"`
-	Message      string                      `json:"messageId,omitempty"`
-	Group        string                      `json:"groupId,omitempty"`
-	Task         string                      `json:"taskId,omitempty"`
-	Expires      time.Time                   `json:"expiresAt,omitzero"`
-	Symbol       string                      `json:"symbol,omitempty"`
-	Title        string                      `json:"title"`
-	Line         string                      `json:"line,omitempty"`
-	Account      string                      `json:"account,omitempty"`
-	Result       string                      `json:"result,omitempty"`
-	Links        []widget.Link               `json:"links,omitempty"`
-	Continuation string                      `json:"continuation,omitempty"`
-	Workflow     bool                        `json:"workflow,omitzero"`
-	Question     *Question                   `json:"question,omitempty"`
-	Thread       *agenttools.CodingThread    `json:"thread,omitempty"`
-	Questions    []agenttools.CodingQuestion `json:"questions,omitzero"`
-	Details      *PromptDetails              `json:"details,omitempty"`
+	ID           string        `json:"id"`
+	Version      int           `json:"version"`
+	Kind         string        `json:"kind"`
+	State        string        `json:"state"`
+	Topic        string        `json:"topicId"`
+	Message      string        `json:"messageId,omitempty"`
+	Group        string        `json:"groupId,omitempty"`
+	Task         string        `json:"taskId,omitempty"`
+	Expires      time.Time     `json:"expiresAt,omitzero"`
+	Symbol       string        `json:"symbol,omitempty"`
+	Title        string        `json:"title"`
+	Line         string        `json:"line,omitempty"`
+	Account      string        `json:"account,omitempty"`
+	Result       string        `json:"result,omitempty"`
+	Links        []widget.Link `json:"links,omitempty"`
+	Continuation string        `json:"continuation,omitempty"`
+	Workflow     bool          `json:"workflow,omitzero"`
+	// Again means that the owner can ask for the same once more.
+	Again     bool                        `json:"again,omitzero"`
+	Question  *Question                   `json:"question,omitempty"`
+	Thread    *agenttools.CodingThread    `json:"thread,omitempty"`
+	Questions []agenttools.CodingQuestion `json:"questions,omitzero"`
+	Details   *PromptDetails              `json:"details,omitempty"`
 }
 
 type Question struct {
@@ -97,6 +99,8 @@ type PromptOutcome struct {
 	ID     string `json:"id"`
 	State  string `json:"state"`
 	Result string `json:"result,omitempty"`
+	// Next is the new request after asking again.
+	Next string `json:"next,omitempty"`
 }
 
 // The gateway refuses with one of these before anything runs. Any other error

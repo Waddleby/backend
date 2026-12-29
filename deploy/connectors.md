@@ -182,6 +182,8 @@ Implement a local [PresentApproval](../connector/approval.go) function and regis
 
 If the gateway could not read what a request is about when Pip asked, for example because reading is blocked, the request also gets 10 minutes. Changing the permissions, the sign-in or the account ends its open requests at once.
 
+An expired card says that nothing was done and offers **Ask again** for another day. So does one that changed. Asking again makes a new request with the same content, but with the permission, the version, the card and the deadline of now. Steps of a workflow and requests of a changed account do not offer it. If Pip already asked for exactly the same again and that was done, or may have been, the old card says so and offers nothing. **Remove** forgets an expired request and its text at once. Pip sends no message about an expired request.
+
 ### The check before it runs
 
 Before an approved change runs, the gateway reads its subject again and compares it with what it read when Pip asked. If something differs, nothing runs and the card says what changed. If the gateway cannot look, nothing runs either. The account, its permission and the tool must still be the ones of the request.

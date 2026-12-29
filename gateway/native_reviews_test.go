@@ -107,7 +107,7 @@ func TestNativeReviews(t *testing.T) {
 	}
 	gone := func(id string) {
 		t.Helper()
-		if _, err := c.Prompt(id); !errors.Is(err, integration.ErrPromptGone) {
+		if p, err := c.Prompt(id); err != nil || p.State != "expired" || p.Details != nil {
 			t.Fatal("still open", err)
 		}
 	}
@@ -380,7 +380,7 @@ func TestWorkflowReviewDependencyRecovery(t *testing.T) {
 	if _, err := c.reserve(t.Context(), []integration.PromptDecision{{ID: b.ID, Action: "approve"}}); err == nil {
 		t.Fatal("approval accepted after source lost")
 	}
-	if _, ok := c.reviews[b.ID]; ok {
+	if v := c.reviews[b.ID]; v.State != "expired" || v.renewable() {
 		t.Fatal("lost source still offered for review")
 	}
 }

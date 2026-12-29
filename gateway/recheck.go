@@ -214,7 +214,7 @@ func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string,
 				who = "You"
 			}
 			ms, _ := strconv.ParseInt(m.At, 10, 64)
-			s.Version, s.note = m.ID, clip(who, 80)+" wrote in this conversation "+c.moment(time.UnixMilli(ms))+"."
+			s.Version, s.note = m.ID, clip(who, 80)+" wrote in this conversation "+moment(time.UnixMilli(ms).In(c.zone()))+"."
 		}
 		if err == nil && s.Version == "" {
 			err = errGmailMissing
@@ -423,12 +423,11 @@ func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.Tool
 	}
 	seconds, _, _ := strings.Cut(last, ".")
 	at, _ := strconv.ParseInt(seconds, 10, 64)
-	return &sighting{read: true, Version: last, note: "There is a newer message in this conversation, from " + strings.TrimPrefix(c.moment(time.Unix(at, 0)), "at ") + "."}, nil
+	return &sighting{read: true, Version: last, note: "There is a newer message in this conversation, from " + strings.TrimPrefix(moment(time.Unix(at, 0).In(c.zone())), "at ") + "."}, nil
 }
 
-func (c *Service) moment(at time.Time) string {
-	at = at.In(c.zone())
-	if now := time.Now().In(c.zone()); at.Year() == now.Year() && at.YearDay() == now.YearDay() {
+func moment(at time.Time) string {
+	if now := time.Now().In(at.Location()); at.Year() == now.Year() && at.YearDay() == now.YearDay() {
 		return at.Format("at 15:04")
 	}
 	return at.Format("on 2 Jan at 15:04")
