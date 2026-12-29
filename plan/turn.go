@@ -351,10 +351,14 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			if r.Research {
 				slog.Debug("research request failed", "transportSocket", socket, "category", researchFailure(e))
 			}
-			// Only an explicit HTTP capacity refusal on the first request is
-			// safe to resubmit. Stream errors and quota exhaustion stay terminal.
-			if failure, ok := errors.AsType[*providerFailure](e); ok && round == 1 && failure.status == 429 && failure.code == "rate_limit_exceeded" && r.Research {
-				return ans, turn.ErrOverloaded
+			// Only an explicit refusal of the first request is safe to resubmit.
+			// The worker does that once. A lost connection leaves the outcome
+			// unknown, so it stays terminal like quota exhaustion.
+			if failure, ok := errors.AsType[*providerFailure](e); ok && round == 1 {
+				untouched := m.Tokens == 0 && res.firstOutput.IsZero()
+				if r.Research && failure.status == 429 && failure.code == "rate_limit_exceeded" || r.Spoken() && untouched && failure.passing() {
+					return ans, turn.ErrOverloaded
+				}
 			}
 			return ans, e
 		}

@@ -2,6 +2,7 @@ package chat
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/jpeg"
@@ -12,6 +13,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/telemetry"
+	"waddleby.local/waddleby/turn"
 )
 
 // A call runs beside its chat. It knows the chat, the chat gets the recap, and
@@ -41,6 +43,16 @@ func TestCallContextDatabase(t *testing.T) {
 		j, err := s.NextJob(ctx, true)
 		if err != nil || j == nil || j.id != c.CommandID || j.call != call || !j.Interactive() {
 			t.Fatal("spoken request did not start", err)
+		}
+		// The agent picks the model and the retry of a call by these marks.
+		_, err = s.track(j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			if !r.Spoken() {
+				t.Error("not marked as spoken")
+			}
+			return turn.Answer{}, nil
+		})(ctx, turn.Request{History: j.history, Interactive: j.interactive, Tools: true}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
 		return j
 	}

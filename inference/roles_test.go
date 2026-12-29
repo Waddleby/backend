@@ -42,3 +42,56 @@ func TestPrivatePictureScope(t *testing.T) {
 		}
 	}
 }
+
+// Two kinds of work can share a role or a setting and still need different
+// models. A setting that an owner has saved must keep its earlier effect.
+func TestModelForEachKindOfWork(t *testing.T) {
+	call := turn.Request{Role: turn.Pip, Interactive: true, Difficult: true, Call: true}
+	topicCall := call
+	topicCall.Role = turn.Robin
+	meeting := turn.Request{Role: turn.Pip, Interactive: true, Difficult: true, File: &turn.Attachment{Meeting: true}}
+	attached := meeting
+	attached.Call = true
+	conflict := turn.Request{Role: turn.Kite, Connector: true, Stage: turn.Investigate, Difficult: true}
+	writer := turn.Request{Role: turn.Kite, Team: turn.Writer, Difficult: true}
+	quick := turn.Request{Role: turn.Pip, Quick: true, Call: true}
+	review := turn.Request{Role: turn.Robin, Review: true, Difficult: true}
+	for _, tc := range []struct {
+		name          string
+		own           Profiles
+		request       turn.Request
+		model, effort string
+	}{
+		{"call", nil, call, sol, "medium"},
+		{"call from a topic", nil, topicCall, sol, "medium"},
+		{"call ignores Pip", Profiles{"pip": {"other", "max"}}, call, sol, "medium"},
+		{"call without Sol", Profiles(nil).WithEarlierCallModel(), call, astra, "high"},
+		{"lookup in a call", nil, quick, "gpt-6.1-terra", "low"},
+		{"chat", nil, turn.Request{Role: turn.Pip, Interactive: true}, astra, "low"},
+		{"meeting notes", nil, meeting, astra, "high"},
+		{"meeting notes in a call", nil, attached, astra, "high"},
+		{"long review", nil, review, astra, "high"},
+		{"long review, own model", Profiles{"robin": {"other", "medium"}}, review, "other", "high"},
+		{"sorting", nil, turn.Request{Role: turn.Wren}, sol, "medium"},
+		{"sorting, own model", Profiles{"wren": {Model: astra}}, turn.Request{Role: turn.Wren}, astra, "medium"},
+		{"browser", nil, turn.Request{Role: turn.Jay}, sol, "medium"},
+		{"browser, account model", Profiles{"jay": {Model: "default"}}, turn.Request{Role: turn.Jay}, astra, "medium"},
+		{"ordinary check", nil, turn.Request{Role: turn.Kite, Stage: turn.Investigate}, astra, "medium"},
+
+		{"conflict", nil, conflict, astra, "low"},
+		{"conflict, all auto", Profiles{"kite": {"auto", "auto"}, "kite-complex": {"auto", "auto"}}, conflict, astra, "low"},
+		{"conflict, own effort", Profiles{"kite-complex": {Effort: "max"}}, conflict, astra, "max"},
+		{"conflict, own complex model", Profiles{"kite-complex": {Model: "deep"}}, conflict, "deep", "high"},
+		{"conflict, own Kite model", Profiles{"kite": {Model: "plain"}}, conflict, "plain", "high"},
+		{"conflict, own Kite effort", Profiles{"kite": {Effort: "high"}}, conflict, astra, "high"},
+		{"conflict, off", Profiles{"kite": {Model: "plain"}, "kite-complex": {Effort: "off"}}, conflict, "plain", "medium"},
+		{"report", nil, writer, astra, "high"},
+		{"report, own effort", Profiles{"kite-complex": {Effort: "low"}}, writer, astra, "low"},
+		{"report, own Kite model", Profiles{"kite": {"plain", "low"}}, writer, "plain", "high"},
+		{"report, off", Profiles{"kite-complex": {Effort: "off"}}, writer, astra, "medium"},
+	} {
+		if got := tc.own.TurnProfile(tc.request); got != (Preference{tc.model, tc.effort}) {
+			t.Errorf("%s: got %s %s, want %s %s", tc.name, got.Model, got.Effort, tc.model, tc.effort)
+		}
+	}
+}

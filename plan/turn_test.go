@@ -71,6 +71,46 @@ func TestNoReplayAfterUncertainFailure(t *testing.T) {
 		t.Fatal(count, err)
 	}
 }
+
+// Someone waits on the phone, so a refusal that came before any work goes back
+// to the worker, which asks once more. Everything else stays as it ended.
+func TestRefusedCall(t *testing.T) {
+	call := example()
+	call.Call, call.Difficult = true, true
+	refused := problem{Code: "server_is_overloaded"}.fail(200, nil)
+	read := response{Model: "gpt-6.2-sol", ID: "first", Usage: usage{Total: 9, Input: 8, Output: 1}, Output: []json.RawMessage{
+		raw(obj{"type": "function_call", "name": "load_tools", "call_id": "a", "arguments": `{"names":["create_topic"]}`})}}
+	for name, tc := range map[string]struct {
+		request turn.Request
+		first   []response
+		last    response
+		err     error
+		again   bool
+	}{
+		"refused":           {call, nil, response{}, refused, true},
+		"old connection":    {call, nil, response{}, problem{Code: "websocket_connection_limit_reached"}.fail(400, nil), true},
+		"lost":              {call, nil, response{}, errors.New("WS disconnected"), false},
+		"plan limit":        {call, nil, response{}, problem{Code: "subscription_sharing_usage_limit_exceeded"}.fail(429, nil), false},
+		"had begun":         {call, nil, response{firstOutput: time.Now()}, refused, false},
+		"had used the plan": {call, nil, response{Usage: usage{Total: 9, Input: 9}}, refused, false},
+		"after a tool":      {call, []response{read}, response{}, refused, false},
+		"typed":             {example(), nil, response{}, refused, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := 0
+			_, err := run(t.Context(), tc.request, nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
+				if sent++; sent <= len(tc.first) {
+					return tc.first[sent-1], nil
+				}
+				return tc.last, tc.err
+			}, true, "x")
+			if errors.Is(err, turn.ErrOverloaded) != tc.again || err == nil || sent != len(tc.first)+1 {
+				t.Fatal(sent, err)
+			}
+		})
+	}
+}
+
 func TestResearchAndPrivateMode(t *testing.T) {
 	r := turn.Request{Role: turn.Kite, Research: true, History: []turn.Line{{Author: "owner", Body: "Research trees"}}}
 	send := func(ctx context.Context, p obj, _ func(string) error) (response, error) {
