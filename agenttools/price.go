@@ -93,8 +93,9 @@ func thousandsMark(mark, code, source string, fraction, limit int64) (thousands,
 		return false, mark == "."
 	case mark == "," && page != "." && (english || scale == 0):
 		return true, true
-	// Five times the limit at most. As a thousand it would be 200 times.
-	case limit > 0 && fraction <= 5*limit && limit <= 5*fraction:
+	// Only for a small unit price such as fuel, under 100 and near the limit.
+	// A flat for 249.000 is not 249.
+	case limit > 0 && limit < 100*10000 && fraction <= 5*limit && limit <= 5*fraction:
 		return false, true
 	case scale == 0:
 		return true, true
@@ -161,19 +162,23 @@ func PriceEvidence(evidence, unit, source string, amount, limit int64) bool {
 
 type statedPrice struct {
 	amount int64
-	// The words around it allow another reading: two numbers, a range, a
-	// rate, a refund, a million, a model name, another country's dollar or
-	// "Fr." for Friday. Only the owner's own words settle it.
+	// The words around it allow another reading: two numbers, a rate, a
+	// quantity after it, another country's dollar or "Fr." for Friday. Only
+	// the owner's own words settle it.
 	loose bool
 }
 
 var (
-	minusBefore = regexp.MustCompile(`(?:−\s*|(?:^|[^0-9\s])[-–]|\s[-–])$`)
+	minusBefore = regexp.MustCompile(`(?:−\s*|\bMINUS\s*|(?:^|[^0-9\s])[-–]|\s[-–])$`)
 	rangeBefore = regexp.MustCompile(`[0-9](?:[.,][-–—−]+)?\s*(?:[A-Z]{3}|[€$£¥])?\s*(?:[-–—−]|\s(?:BIS|TO|À|A))\s*$`)
-	looseAfter  = regexp.MustCompile(`^\s*(?:/|(?:[-–—−]|(?:BIS|TO|À|A)\s)\s*(?:[A-Z]{3}|[€$£¥])?\s*[0-9]|(?:MIO|MRD|TSD|PRO|PER|PAR|AL|JE|MTL|MONTHLY|A (?:DAY|NIGHT|WEEK|MONTH|YEAR))\b|MILLI|MILION|BILLION|TAUSEND|THOUSAND|MONATLICH|MENSUEL|MENSIL)`)
-	numberNext  = regexp.MustCompile(`^\s*[0-9]`)
-	codeAfter   = regexp.MustCompile(`^\s*([A-Z]{3})(?:\s*[^A-Z0-9\s]|\s+[^0-9\s]|\s*$)`)
-	codeBefore  = regexp.MustCompile(`(?:^|[^A-Z0-9\s]\s*|[^0-9\s]\s+)([A-Z]{3})\s*$`)
+	rateAfter   = regexp.MustCompile(`^\s*(?:/|(?:PRO|PER|PAR|AL|JE|MTL|MONTHLY|A (?:DAY|NIGHT|WEEK|MONTH|YEAR))\b|MONATLICH|MENSUEL|MENSIL)`)
+	// A range or a multiple.
+	moreAfter  = regexp.MustCompile(`^\s*(?:(?:[-–—−]|(?:BIS|TO|À|A)\s)\s*(?:[A-Z]{3}|[€$£¥])?\s*[0-9]|(?:MIO|MRD|TSD)\b|MILLI|MILION|BILLION|TAUSEND|THOUSAND)`)
+	numberNext = regexp.MustCompile(`^\s*[0-9]`)
+	// The 900 in "iPhone 15 CHF 900", but not the 2 in "190 CHF 2 nights".
+	priceNext  = regexp.MustCompile(`^\s*[0-9][0-9.,'’–\s-]*(?:$|[^0-9.,'’–\s\pL-])`)
+	codeAfter  = regexp.MustCompile(`^\s*([A-Z]{3})(?:\s*[^A-Z0-9\s]|\s+[^0-9\s]|\s*$)`)
+	codeBefore = regexp.MustCompile(`(?:^|[^A-Z0-9\s]\s*|[^0-9\s]\s+)([A-Z]{3})\s*$`)
 )
 
 // otherCurrency reports a second currency code beside a bare sign, as in $20 AUD.
@@ -186,6 +191,7 @@ func otherCurrency(code string, m []string) bool {
 }
 
 // pricesIn finds the amounts in running text that stand next to the currency.
+// A model number, a refund, a range and a multiple such as a million are none.
 func pricesIn(text, code, source string) []statedPrice {
 	text = strings.ToUpper(text)
 	letter := func(r rune) bool { return unicode.IsLetter(r) }
@@ -206,21 +212,23 @@ func pricesIn(text, code, source string) []statedPrice {
 			rest, ok := strings.CutSuffix(left, name)
 			edge, _ := utf8.DecodeLastRuneInString(rest)
 			ok = ok && !letter(edge) && !letter(after) // Not the 4 in EUR 4K.
-			model := false
+			follows := false
 			if ok {
 				front = rest
 			} else {
 				rest, ok = strings.CutPrefix(right, name)
 				edge, _ = utf8.DecodeRuneInString(rest)
 				ok = ok && !letter(edge) && !letter(before) // Not the 5 in XM5 EUR.
-				back, model = rest, numberNext.MatchString(rest)
+				back, follows = rest, numberNext.MatchString(rest)
 			}
 			sign := !letter([]rune(name)[0])
 			if !ok || sign && (otherCurrency(code, codeAfter.FindStringSubmatch(back)) || otherCurrency(code, codeBefore.FindStringSubmatch(front))) {
 				continue
 			}
-			loose := model || strings.Contains(text[start:end], " ") || name == "$" || name == "¥" || strings.HasSuffix(name, ".") ||
-				minusBefore.MatchString(front) || rangeBefore.MatchString(front) || looseAfter.MatchString(back)
+			if follows && priceNext.MatchString(back) || minusBefore.MatchString(front) || rangeBefore.MatchString(front) || moreAfter.MatchString(back) {
+				break
+			}
+			loose := follows || strings.Contains(text[start:end], " ") || name == "$" || name == "¥" || strings.HasSuffix(name, ".") || rateAfter.MatchString(back)
 			out = append(out, statedPrice{v, loose})
 			break
 		}
