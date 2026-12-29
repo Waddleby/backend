@@ -11,14 +11,16 @@ spec:
     matchLabels:
       {{- include "wb.labels" . | nindent 6 }}
   policyTypes: [Ingress, Egress]
-{{- $roles := list "api" "gateway" "worker" "agent" "migrate" "postgres" "nats" }}
+{{- $roles := list "api" "web" "gateway" "worker" "agent" "migrate" "postgres" "nats" }}
+{{- if $v.web.entry }}{{ $roles = append $roles "entry" }}{{ end }}
 {{- if ne $v.triage "local" }}{{ $roles = append $roles "triage" }}{{ end }}
 {{- $scorer := default dict $v.network.triage }}
 {{- range $role := $roles }}
 {{- $data := has $role (list "postgres" "nats") }}
 {{- $pg := eq $role "postgres" }}
-{{- $web := and (eq $role "api") $v.web.proxyNamespace }}
-{{- $metrics := and $v.metrics.enabled (not $data) (ne $role "migrate") }}
+{{- $web := and (has $role (list "api" "web" "entry")) $v.web.proxyNamespace }}
+{{- $entry := and (has $role (list "api" "web")) $v.web.entry }}
+{{- $metrics := and $v.metrics.enabled (not $data) (not (has $role (list "migrate" "web" "entry"))) }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -32,7 +34,7 @@ spec:
       {{- include "wb.labels" $ | nindent 6 }}
       app.kubernetes.io/component: {{ $role }}
   policyTypes: [Ingress, Egress]
-  {{- if or $data $web $metrics }}
+  {{- if or $data $web $entry $metrics }}
   ingress:
     {{- if $data }}
     - from:
@@ -44,6 +46,14 @@ spec:
                 operator: In
                 values: {{ if $pg }}[api, worker, migrate]{{ else }}[api, gateway, worker, agent{{ if ne $v.triage "local" }}, triage{{ end }}]{{ end }}
       ports: [{protocol: TCP, port: {{ ternary 5432 4222 $pg }}}]
+    {{- end }}
+    {{- if $entry }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+              app.kubernetes.io/component: entry
+      ports: [{protocol: TCP, port: 8080}]
     {{- end }}
     {{- if $web }}
     - from:
@@ -66,7 +76,7 @@ spec:
       ports: [{protocol: TCP, port: 9090}]
     {{- end }}
   {{- end }}
-  {{- if not $data }}
+  {{- if not (or $data (eq $role "web")) }}
   egress:
     - to:
         {{- if $v.network.dnsCIDR }}
@@ -88,7 +98,15 @@ spec:
               app.kubernetes.io/component: postgres
       ports: [{protocol: TCP, port: 5432}]
     {{- end }}
-    {{- if ne $role "migrate" }}
+    {{- if eq $role "entry" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "wb.labels" $ | nindent 14 }}
+            matchExpressions:
+              - {key: app.kubernetes.io/component, operator: In, values: [api, web]}
+      ports: [{protocol: TCP, port: 8080}]
+    {{- else if ne $role "migrate" }}
     - to:
         - podSelector:
             matchLabels:

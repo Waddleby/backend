@@ -1,6 +1,6 @@
 # Waddleby backend
 
-One installation serves one owner. The [browser client](https://github.com/Waddleby/app-web) is a Go module that the [console](../console/console.go) serves with the API. Paired clients share the same conversations, schedules and approval records.
+One installation serves one owner. The [browser client](https://github.com/Waddleby/app-web) runs in its own container. A proxy joins it with the API at one address, see [decision 22](decisions/22-web-container.md). Paired clients share the same conversations, schedules and approval records.
 
 ![API, worker, MCP gateway, agent and their storage and messaging boundaries](images/architecture.svg)
 

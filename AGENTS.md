@@ -12,6 +12,12 @@
 
 Use the Go version in `go.mod`. Prefer a direct function in the domain package, named inputs and standard library facilities. Extract a boundary only when a caller needs it. Keep service wiring in `cmd` with fresh Cobra commands and typed Viper configuration. Give each goroutine a caller that stops and joins it. Keep historical migration bytes unchanged and update the checksum manifest for an added migration.
 
+## Older clients
+
+- The web app and the Apple app are released separately. This server works with the last two web apps. Add first, and remove two releases later.
+- A changed default that an older client would show wrongly stays off until the client asks for it. State in the pull request what the previous web app shows.
+- A new route outside the paths in [routes.json](deploy/routes.json) needs an entry there. Then run `python3 deploy/routes.py`.
+
 ## Verification
 
 - Prove a change locally. Proof is not a permanent test, and zero new tests is the normal result.

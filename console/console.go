@@ -5,6 +5,7 @@ package console
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/hex"
 	"strings"
 	"time"
@@ -13,13 +14,11 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
-	"io/fs"
 	"net/http"
 
 	"slices"
 	"sync"
 
-	web "github.com/Waddleby/app-web"
 	wa "github.com/go-webauthn/webauthn/webauthn"
 
 	"waddleby.local/waddleby/chat"
@@ -62,9 +61,15 @@ type Console struct {
 	Store        Store
 }
 
-func (c *Console) Mount(mux *http.ServeMux) {
-	site := web.Files()
-	files := http.FileServerFS(site)
+//go:embed pip.svg
+var bird []byte
+
+// Router takes the handlers of the backend. Tests list the patterns.
+type Router interface {
+	Handle(pattern string, handler http.Handler)
+}
+
+func (c *Console) Mount(mux Router) {
 	secure := func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
@@ -73,7 +78,8 @@ func (c *Console) Mount(mux *http.ServeMux) {
 			}
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+			// Nothing here is a page. The web app sends the policy of its own pages.
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 			if strings.HasPrefix(r.URL.Path, "/v1/settings") && c.signInFirst(r) {
 				w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_user_authentication"`)
 				w.WriteHeader(401)
@@ -83,16 +89,7 @@ func (c *Console) Mount(mux *http.ServeMux) {
 			h.ServeHTTP(w, r)
 		})
 	}
-	mux.Handle("GET /{$}", secure(files))
-	// Apple's map runs its own script. The client puts this frame in a sandbox,
-	// so the script reaches neither the page nor its session.
-	if _, err := fs.Stat(site, "map.html"); err == nil {
-		mux.Handle("GET /map.html", secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' https://cdn.apple-mapkit.com; style-src 'unsafe-inline'; img-src data: blob: https://*.apple-mapkit.com; font-src https://*.apple-mapkit.com; connect-src https://*.apple-mapkit.com https://*.apple.com; worker-src blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'")
-			files.ServeHTTP(w, r)
-		})))
-	}
-	bird, _ := fs.ReadFile(site, "pip.svg")
+	// Web apps up to v0.19 ask the server for the bird in the owner's color.
 	mux.Handle("GET /avatar/{hex}", secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		color := r.PathValue("hex")
 		if _, err := hex.DecodeString(color); len(color) != 6 || err != nil {
@@ -102,29 +99,12 @@ func (c *Console) Mount(mux *http.ServeMux) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		_, _ = w.Write(bytes.Replace(bird, []byte("#0038EE"), []byte("#"+color), 1))
 	})))
-	// Register each file, so the bundle can neither list a directory nor
-	// shadow an API route.
-	_ = fs.WalkDir(site, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || slices.Contains([]string{"index.html", "map.html", "contract.json"}, name) {
-			return err
-		}
-		if !strings.HasPrefix(name, "assets/") {
-			mux.Handle("GET /"+name, secure(files))
-			return nil
-		}
-		mux.Handle("GET /"+name, secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// These names contain a hash of the content.
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-			files.ServeHTTP(w, r)
-		})))
-		return nil
-	})
 	for _, route := range []struct {
 		pattern string
 		handler http.HandlerFunc
 	}{
 		{"POST /v1/settings/password", c.changePassword},
-		{"GET /v1/settings/skills", c.skills}, {"GET /v1/settings/login", c.login}, {"POST /v1/settings/login", c.login}, {"/v1/settings/devices", c.accessRoute}, {"POST /v1/pair", c.pair},
+		{"GET /v1/settings/skills", c.skills}, {"GET /v1/settings/login", c.login}, {"POST /v1/settings/login", c.login}, {"/v1/settings/devices", c.accessRoute}, {"POST /v1/pair", c.pair}, {"POST /v1/settings/handover", c.startHandover}, {"POST /v1/settings/handover/claim", c.finishHandover},
 	} {
 		mux.Handle(route.pattern, secure(route.handler))
 	}

@@ -1,0 +1,65 @@
+# One address for the web app and the backend. Compose and the chart use this file.
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		# Only a proxy listed here may say who the client is.
+		trusted_proxies static {$WADDLEBY_TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
+}
+
+(waddleby) {
+	# The sign-in with ChatGPT returns to 127.0.0.1 and never to another address.
+	@callback {
+		path /auth/*
+		not host 127.0.0.1 localhost
+	}
+	handle @callback {
+		respond 403
+	}
+	# The app has no service worker. One from a bad release would stay in the
+	# browser after the release was taken back.
+	@worker header Service-Worker script
+	handle @worker {
+		respond 403
+	}
+	# routes.json: caddy
+	@backend path /v1/* /oauth/* /auth/* /avatar/* /healthz /readyz
+	handle @backend {
+		reverse_proxy {$WADDLEBY_API:chat:8080}
+	}
+	handle {
+		# Compose stops the old container before it starts the new one.
+		reverse_proxy {$WADDLEBY_WEB:web:8080} {
+			lb_try_duration 3s
+			lb_try_interval 100ms
+		}
+	}
+	handle_errors 502 503 504 {
+		# routes.json: page
+		@page not path /v1/* /oauth/* /auth/* /avatar/* /healthz /readyz
+		handle @page {
+			header Content-Type "text/html; charset=utf-8"
+			header Cache-Control no-store
+			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"
+			respond <<HTML
+				<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="5"><title>Waddleby</title>
+				<body style="font:17px system-ui;max-width:32em;margin:20vh auto;padding:0 1.5em">
+				<h1>The web app is not running</h1>
+				<p>Your assistant is separate and may still be working. The Mac and iPhone apps do not need the web app. Nothing is lost.</p>
+				<p>This page tries again every five seconds. On the server, look at the service or pod named <b>web</b>.</p>
+				HTML 503
+		}
+	}
+}
+
+# Without a domain. Compose publishes this port on the server itself only. The
+# ChatGPT sign-in needs it too, because it returns to 127.0.0.1.
+http://:8080 {
+	import waddleby
+}
+
+# Adds the HTTPS address, see compose/caddy.yaml.
+import sites/*.caddy

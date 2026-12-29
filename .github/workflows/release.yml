@@ -113,6 +113,7 @@ jobs:
           password: ${{ github.token }}
       - name: Publish Linux images, installation archives and chart
         id: build
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: bash .github/ci/publish.sh
       - &sign_backend
         name: Sign backend provenance

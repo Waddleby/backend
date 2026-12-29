@@ -1,34 +1,18 @@
-# Add last. Caddy is the only published service for this installation.
+# Adds HTTPS on your own domain to the included Caddy. Port 8080 stays, only on
+# the server itself.
 services:
   chat:
-    ports: !reset []
     environment:
-      WADDLEBY_WEB_ORIGIN: &origin https://${WADDLEBY_HOST:?Set the HTTPS hostname}
+      WADDLEBY_WEB_ORIGIN: &origin https://${WADDLEBY_HOST:?Set the HTTPS hostname}${WADDLEBY_HTTPS_PORT:+:${WADDLEBY_HTTPS_PORT:-}}
   gateway:
     environment:
       WADDLEBY_WEB_ORIGIN: *origin
   caddy:
-    image: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    restart: unless-stopped
-    logging:
-      driver: local
-      options: {max-size: "10m", max-file: "3"}
-    depends_on:
-      chat:
-        condition: service_healthy
     ports:
-      - "443:443"
-    networks: [ingress]
+      - "${WADDLEBY_HTTPS_PORT:-443}:443"
     environment:
       WADDLEBY_HOST: ${WADDLEBY_HOST:?Set the HTTPS hostname}
       WADDLEBY_CADDY_TLS: ${WADDLEBY_CADDY_TLS:-}
+      WADDLEBY_TRUSTED_PROXIES: ${WADDLEBY_TRUSTED_PROXIES:-}
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    read_only: true
-    security_opt: ["no-new-privileges:true"]
-    tmpfs: [/tmp]
-volumes:
-  caddy_data: {}
-  caddy_config: {}
+      - ./deploy/https.caddy:/etc/caddy/sites/https.caddy:ro

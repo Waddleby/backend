@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 
@@ -22,13 +23,34 @@ def capture(*command, hint):
     return result.stdout.strip()
 
 
+def proxy_ports(services):
+    return services.get("caddy", {}).get("ports", [])
+
+
+def free(services):
+    """Docker names a port in use only after everything else has started."""
+    for port in proxy_ports(services):
+        number = int(port.get("published") or 0)
+        host = port.get("host_ip", "")
+        with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind((host, number))
+            except PermissionError:
+                pass  # Docker may use ports below 1024 even if this user may not.
+            except OSError:
+                name = "WADDLEBY_HTTPS_PORT" if port["target"] == 443 else "WADDLEBY_PORT"
+                raise SystemExit(f"Port {number} is in use. Set {name} to a free port in .env, or let the proxy that uses it pass requests on. See \"Your own proxy\" in deploy/web.md.") from None
+
+
 def check(config, fresh):
     services = config["services"]
-    if not {"chat", "gateway", "worker", "agent", "postgres", "nats", "migrate"} <= services.keys():
+    if not {"chat", "web", "gateway", "worker", "agent", "postgres", "nats", "migrate"} <= services.keys():
         raise SystemExit("Check COMPOSE_FILE. Start with the complete Waddleby stack.")
-    if "caddy" in services and services["chat"].get("ports"):
-        raise SystemExit("Place the Caddy overlay last. Only the proxy should publish a port.")
-    if any(p.get("host_ip") not in ("127.0.0.1", "::1") for p in services["chat"].get("ports", [])):
+    published = [name for name in services if name != "caddy" and services[name].get("ports")]
+    if published:
+        raise SystemExit(f"Remove the ports of {', '.join(published)}. Only Caddy or your own proxy should publish a port, because the web app and the backend share one address.")
+    if any(p.get("host_ip") not in ("127.0.0.1", "::1") for p in proxy_ports(services) if p["target"] != 443):
         raise SystemExit("Bind the HTTP port to loopback. Use the HTTPS overlay for remote access.")
 
     for name in (".env", "private"):
@@ -81,8 +103,12 @@ def check(config, fresh):
 
     roles = [services[key] for key in ("chat", "gateway", "worker", "migrate", "agent", "triage") if key in services]
     source = all("build" in role for role in roles)
-    if not source and not all("build" not in role and re.search(r"@sha256:[a-f0-9]{64}$", role.get("image", "")) for role in roles):
+    if not source and not all("build" not in role and re.search(r"@sha256:[a-f0-9]{64}$", role.get("image", "")) for role in [*roles, services["web"]]):
         raise SystemExit("Use matching source builds or the digest-pinned release bundle for all roles.")
+    # Never run pages from a registry that nobody checked.
+    web = services["web"]["image"]
+    if "/" in web and not re.search(r"@sha256:[a-f0-9]{64}$", web):
+        raise SystemExit("Set WADDLEBY_WEB_IMAGE to an image with its digest. python3 deploy/web.py does this and checks the signature.")
     print("Configuration OK.", "Source build." if source else "Prebuilt release.")
     return source
 
@@ -93,7 +119,7 @@ def status(services):
     by_service = {item["Service"]: item for item in entries
                   if "com.docker.compose.oneoff=True" not in item.get("Labels", "")}
     problems = []
-    for name in ("postgres", "migrate", "nats", "agent", "chat", "gateway", "worker", "triage", "caddy"):
+    for name in ("postgres", "migrate", "nats", "agent", "chat", "web", "gateway", "worker", "triage", "caddy"):
         if name not in services:
             continue
         item = by_service.get(name, {})
@@ -107,11 +133,13 @@ def status(services):
         raise SystemExit("Not ready: " + ", ".join(problems) +
                          ". Inspect docker compose ps -a and service logs privately. Keep existing volumes.")
     print("Stack ready. Check /readyz for HTTP 204.")
-    if "caddy" in services:
+    if any(p["target"] == 443 for p in proxy_ports(services)):
         print("Open your configured HTTPS address.")
-    else:
-        address = capture(*COMPOSE, "port", "chat", "8080", hint="Check the HTTP port mapping.")
+    elif "caddy" in services:
+        address = capture(*COMPOSE, "port", "caddy", "8080", hint="Check the HTTP port mapping.")
         print(f"Open http://{address}/ on the Docker host.")
+    else:
+        print("Open the address of your own proxy.")
     print("For first sign-in, read docker compose logs chat privately. The temporary password lasts 30 minutes.")
     print("Then connect your ChatGPT plan in the browser. See deploy/plan.md for a remote host.")
 
@@ -146,7 +174,11 @@ def main():
         raise SystemExit("Existing database volume. Use --status or the documented upgrade and recovery procedure.")
     if any(vol["name"] in existing for vol in config["volumes"].values()):
         raise SystemExit("Existing project volumes. Check COMPOSE_PROJECT_NAME and use the recovery procedure.")
+    free(config["services"])
     subprocess.run([sys.executable, "deploy/prepare.py"], check=True)
+    if config["services"]["web"]["image"] == "waddleby-web:local" and subprocess.run(
+            ["docker", "image", "inspect", "waddleby-web:local"], capture_output=True).returncode:
+        subprocess.run([sys.executable, "deploy/web.py"], check=True)
     subprocess.run([*COMPOSE, "build" if source else "pull"], check=True)
     subprocess.run([*COMPOSE, "up", "-d", "--no-build", "--wait", "--wait-timeout", "180"], check=True)
     status(config["services"])

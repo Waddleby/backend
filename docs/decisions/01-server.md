@@ -4,4 +4,4 @@
 
 The worker owns scheduling and transaction boundaries. NATS carries work and results between roles. Keep inference separate from the database login and private content mount.
 
-Node, pnpm and TypeScript support [protocol checks](../../contracts/README.md). The web client is served by the Go backend. Running Waddleby does not require a Node server.
+Node, pnpm and TypeScript support [protocol checks](../../contracts/README.md). The web client is a static app in [its own container](22-web-container.md). Running Waddleby does not require a Node server.

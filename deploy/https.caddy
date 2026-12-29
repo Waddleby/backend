@@ -1,0 +1,35 @@
+https://{$WADDLEBY_HOST} {
+	{$WADDLEBY_CADDY_TLS}
+	# Behind another proxy everyone would look like that proxy, which has a
+	# private address. Refuse until its address is known and it says who the
+	# client is in the one header that Caddy reads.
+	@unknown {
+		header X-Forwarded-For *
+		not remote_ip {$WADDLEBY_TRUSTED_PROXIES:127.0.0.1/32}
+	}
+	@unnamed {
+		not header X-Forwarded-For *
+		expression `{http.request.header.X-Real-Ip} != "" || {http.request.header.Forwarded} != "" || {http.request.header.Via} != ""`
+	}
+	# Caddy falls back to the proxy itself if the header is missing, empty or unreadable.
+	@silent {
+		remote_ip {$WADDLEBY_TRUSTED_PROXIES:127.0.0.1/32}
+		expression `{http.vars.client_ip} == {http.request.remote.host}`
+	}
+	handle @unknown {
+		respond "Another proxy is in front of Caddy. Set WADDLEBY_TRUSTED_PROXIES to its address in .env." 403
+	}
+	handle @unnamed {
+		respond "Your proxy does not say who the client is. Let it send X-Forwarded-For and set WADDLEBY_TRUSTED_PROXIES to its address in .env." 403
+	}
+	handle @silent {
+		respond "Your proxy does not say who the client is. Let it send the address of the client in X-Forwarded-For." 403
+	}
+	@outside {
+		not client_ip private_ranges
+	}
+	handle @outside {
+		respond 403
+	}
+	import waddleby
+}

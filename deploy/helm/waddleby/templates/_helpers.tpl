@@ -52,6 +52,8 @@ securityContext:
 {{- if or $v.web.proxyLabels $v.web.proxyNamespace }}
   {{- if not (and $v.web.proxyNamespace $v.web.proxyLabels $v.web.origin) }}{{ fail "set web.proxyNamespace, proxyLabels and HTTPS origin together" }}{{ end -}}
 {{- end -}}
+{{- if and $v.web.parentRefs (not (hasPrefix "https://" $v.web.origin)) }}{{ fail "web.parentRefs needs web.origin with your HTTPS address" }}{{ end -}}
+{{- if and $v.web.parentRefs (not $v.web.proxyNamespace) }}{{ fail "web.parentRefs needs web.proxyNamespace and web.proxyLabels of the gateway's pods, or the network policies block it" }}{{ end -}}
 {{- if not (or $v.network.dnsCIDR (and $v.network.dnsNamespace $v.network.dnsLabels)) }}{{ fail "DNS requires a namespace and pod labels or a resolver CIDR" }}{{ end -}}
 {{- if and $v.network.dnsCIDR (not (hasSuffix "/32" $v.network.dnsCIDR)) }}{{ fail "dnsCIDR must be a single IPv4 /32" }}{{ end -}}
 {{- /* Background work was off unless planBackground allowed it. Never start it without asking. */}}

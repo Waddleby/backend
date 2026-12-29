@@ -3,7 +3,7 @@ Copyright 2026 Waddleby contributors
 
 The Apache License applies to original backend code.
 
-The web client comes from https://github.com/Waddleby/app-web, which lists its
+The web app is a separate image from https://github.com/Waddleby/app-web, which lists its
 own notices, including PDF.js and integration artwork. Product and service
 marks belong to their respective owners. This project is independent of the
 services it connects to.
@@ -18,6 +18,7 @@ icons, the logo, and our own pictures and screenshots. All rights to it are
 reserved. In this repository that is
 
   everything in docs/images
+  Pip in console/pip.svg
 
 For Pip in the web client, see the NOTICE of app-web.
 

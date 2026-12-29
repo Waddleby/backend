@@ -189,9 +189,9 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 	}
 	defer srv.Shutdown()
 	mux := http.NewServeMux()
-	mux.Handle("GET /readyz", readiness("api", func(ctx context.Context) bool {
+	ready := readiness("api", func(ctx context.Context) bool {
 		return b.IsConnected() && store.Ready(ctx) == nil
-	}))
+	})
 	client := gateway.Client{Bus: b}
 	web := &console.Console{Integrations: client, Plan: b.Login, SkillsDir: "/opt/waddleby/skills", Zone: cfg.Database.Zone, Root: settings.Root, Store: store}
 	if err := web.OpenEnrollment(os.Stdout, cfg.WebOrigin); err != nil {
@@ -208,9 +208,8 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 	store.LinkedApps = client.Apps
 	store.Approvals = client
 	store.DiscardReview = client.Discard
-	web.Mount(mux)
-	mux.Handle("/", srv.Handler(token))
-	return serve(ctx, ":8080", b.Metrics.HTTP(mux), cfg.Database.Profile, cfg.MetricsAddr, b.Metrics.Handler(), deliver)
+	mountAPI(mux, ready, web, srv, token)
+	return serve(ctx, ":8080", b.Metrics.HTTP(onlyBackend(mux)), cfg.Database.Profile, cfg.MetricsAddr, b.Metrics.Handler(), deliver)
 }
 
 type workerConfig struct {

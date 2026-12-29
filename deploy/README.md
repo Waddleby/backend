@@ -50,7 +50,7 @@ Some settings only had one sensible value or repeated another one. An old value 
 
 | Setting | Now |
 | --- | --- |
-| `WADDLEBY_WEB` | The API always serves the web client. |
+| `WADDLEBY_WEB` | The web app has its own container. |
 | `WADDLEBY_LIVE_VOICE` | Calls are on while `WADDLEBY_LIVE_VOICE_API_KEY` is set. |
 | `WADDLEBY_ADAPTIVE_ROUTING` | Always on. With the optional screening model, single events and batches with a protected one go straight to the agent. Compose installations without the plan overlay had this off. |
 | `WADDLEBY_APNS_TEAM` | Renamed to `WADDLEBY_APPLE_TEAM`, which weather and maps already use. The old name still works in this release. |

@@ -404,7 +404,7 @@ Each step ships alone and leaves the apps working.
 
 ## Settled by the owner
 
-- **The contract stays at v1.** Everything is an alpha build, so fields may go without a new major version. Server, web and Apple app are updated together.
+- **The contract stays at v1.** A field may go once two releases of the server and the web app have worked without it. Since 29 December, see [decision 22](22-web-container.md#versions). Before, fields could go at once.
 - **The designs** for web, iPhone, Mac and calls were approved on 27 December 2026.
 - **PDF and Office files** went with personal apps. `sandbox/exports.go` was not kept.
 - **`connector_write` went** in step 4, with the drafts that depend on it: follow-up mail after 48 hours, "Review for sending" on a booking, and comments suggested by background checks. As far as the code shows, no linked account can use them. Rebuild the follow-up on gateway reviews if it is missed. One part was still in use: two dates mentioned in chat created a draft. It became a question.

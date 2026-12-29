@@ -2,6 +2,10 @@
 images:
   chat: waddleby-chat:local
   agent: waddleby-agent:local
+  # The web app has its own releases. Pin a newer or older one here to change
+  # only the pages, without a restart of anything else.
+  web: waddleby-web:local
+  caddy: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
   # Only used with browser.enabled.
   browser: waddleby-browser:local
   chrome: waddleby-chrome:local
@@ -84,13 +88,22 @@ storage:
   agent: {size: 1Gi, className: "", existingClaim: ""}
   content: {size: 10Gi, className: "", existingClaim: "", accessMode: ReadWriteMany}
 
-# The web service is ClusterIP only. Use an existing private TLS proxy or port forwarding.
+# All services are ClusterIP only. Reach them through port forwarding, a Gateway
+# or an existing private TLS proxy.
 web:
   # Your HTTPS address, for passkeys and sign-ins with Google and Slack. Empty
   # is http://127.0.0.1:8080 through port forwarding.
   origin: ""
   proxyNamespace: ""
   proxyLabels: {}
+  # An HTTPRoute for web.origin that splits the paths between the API and the
+  # web app. Needs the Gateway API, and proxyNamespace and proxyLabels of the
+  # gateway's pods. Example: [{name: private, namespace: gateways}]
+  parentRefs: []
+  routeAnnotations: {}
+  # A small Caddy with the same split, for port forwarding, the ChatGPT sign-in
+  # and proxies that know only one address. Its service is called entry.
+  entry: true
 
 metrics:
   enabled: false
@@ -121,6 +134,12 @@ resources:
   api:
     requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}
+  web:
+    requests: {cpu: 5m, memory: 16Mi, ephemeral-storage: 16Mi}
+    limits: {cpu: 250m, memory: 64Mi, ephemeral-storage: 32Mi}
+  entry:
+    requests: {cpu: 10m, memory: 32Mi, ephemeral-storage: 16Mi}
+    limits: {cpu: 500m, memory: 128Mi, ephemeral-storage: 64Mi}
   gateway:
     requests: {cpu: 100m, memory: 96Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 384Mi, ephemeral-storage: 256Mi}

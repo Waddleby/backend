@@ -23,10 +23,12 @@
   "properties": {
     "images":{
       "type":"object","additionalProperties":false,
-      "required":["chat","agent","nats","postgres","pullPolicy"],
+      "required":["chat","agent","web","caddy","nats","postgres","pullPolicy"],
       "properties":{
         "chat":{"$ref":"#/definitions/image"},
         "agent":{"$ref":"#/definitions/image"},
+        "web":{"$ref":"#/definitions/image"},
+        "caddy":{"$ref":"#/definitions/image"},
         "nats":{"$ref":"#/definitions/image"},
         "browser":{"$ref":"#/definitions/image"},
         "chrome":{"$ref":"#/definitions/image"},
@@ -105,7 +107,10 @@
       "type":"object","additionalProperties":false,
       "properties":{
         "origin":{"type":"string","pattern":"^$|^https://[a-zA-Z0-9.-]+(:[0-9]+)?$|^http://(127[.]0[.]0[.]1|localhost)(:[0-9]+)?$"},
-        "proxyNamespace":{"type":"string"},"proxyLabels":{"$ref":"#/definitions/labels"}
+        "proxyNamespace":{"type":"string"},"proxyLabels":{"$ref":"#/definitions/labels"},
+        "parentRefs":{"type":"array","items":{"type":"object","required":["name"]}},
+        "routeAnnotations":{"$ref":"#/definitions/labels"},
+        "entry":{"type":"boolean"}
       }
     },
     "metrics":{
@@ -129,7 +134,7 @@
       }
     },
     "resources":{
-      "type":"object","required":["api","agent","gateway","worker","triage","migrate","postgres","nats"],
+      "type":"object","required":["api","web","entry","agent","gateway","worker","triage","migrate","postgres","nats"],
       "additionalProperties":{"type":"object","required":["requests","limits"]}
     }
   }

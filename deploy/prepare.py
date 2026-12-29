@@ -8,6 +8,15 @@ import secrets
 
 root = Path(__file__).resolve().parents[1]
 os.umask(0o077)
+# The containers run as other users. After a backup the shell still has umask 077,
+# and then they cannot read what is unpacked. Caddy and the agent would not start.
+skills = root / "skills"
+for path in (root / "deploy/Caddyfile", root / "deploy/https.caddy", skills,
+             *skills.glob("[!.]*"), *skills.glob("[!.]*/SKILL.md")):
+    if path.exists() and not path.is_symlink():
+        mode, need = path.stat().st_mode & 0o777, 0o555 if path.is_dir() else 0o444
+        if mode & need != need:
+            path.chmod(mode | need)
 private = root / "private"
 private.mkdir(mode=0o700, exist_ok=True)
 if private.is_symlink() or private.stat().st_mode & 0o077:

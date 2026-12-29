@@ -133,7 +133,6 @@ services:
     depends_on: {migrate: {condition: service_completed_successfully}, nats: {condition: service_healthy}}
     init: true
     networks: [db, ingress, bus]
-    ports: ["127.0.0.1:${WADDLEBY_PORT:-8080}:8080"]
     secrets: [chat_db, chat_token, bus_api]
     environment:
       WADDLEBY_WEB_ORIGIN: ${WADDLEBY_WEB_ORIGIN:-}
@@ -146,6 +145,54 @@ services:
       start_interval: 1s
       start_period: 12s
       timeout: 4s
+      retries: 3
+
+  # The pages of the web app. No secrets, no volumes and no way out.
+  web:
+    <<: *hard
+    # A release names its digest here. From source deploy/web.py picks a signed one.
+    image: ${WADDLEBY_WEB_IMAGE:-waddleby-web:local}
+    networks: [pages]
+    mem_limit: 64m
+    stop_grace_period: 5s
+    healthcheck:
+      test: ["CMD", "/waddleby-web", "probe"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 5s
+      timeout: 3s
+      retries: 3
+
+  # The only service with a port. It sends the paths in deploy/routes.json to
+  # chat and everything else to web.
+  caddy:
+    image: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    logging:
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+    depends_on:
+      chat: {condition: service_healthy}
+      web: {condition: service_started}
+    networks: [ingress, pages]
+    ports: ["127.0.0.1:${WADDLEBY_PORT:-8080}:8080"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    healthcheck:
+      # Only Caddy itself. The others have checks of their own.
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 10s
+      timeout: 3s
       retries: 3
 
   gateway:
@@ -295,7 +342,10 @@ networks:
   bus: {internal: true}
   db: {internal: true}
   ingress: {}
+  pages: {internal: true}
 volumes:
+  caddy_data: {}
+  caddy_config: {}
   web_access: {}
   web_mcp: {}
   jetstream: {}

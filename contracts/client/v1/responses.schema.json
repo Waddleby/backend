@@ -544,6 +544,8 @@
       ],
       "additionalProperties": true
     },
+    "Handover": {"type":"object","required":["code"],"properties":{"code":{"type":"string","minLength":1}},"additionalProperties":false},
+    "ClaimedHandover": {"type":"object","required":["session","text"],"properties":{"session":{"type":"string"},"text":{"type":"string"}},"additionalProperties":false},
     "SettingsSession": {
       "type": "object",
       "properties": {
@@ -571,7 +573,9 @@
         "passkey": {"enum":["","available","registered"]},
         "create": {
           "type": "boolean"
-        }
+        },
+        "contract": {"type":"string","minLength":1},
+        "oldestClient": {"type":"string","minLength":1,"description":"Clients built for this contract version or a later one work with the server."}
       },
       "required": [
         "create","hatched"

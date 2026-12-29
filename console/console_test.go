@@ -3,17 +3,12 @@ package console
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
-
-	web "github.com/Waddleby/app-web"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/chat"
@@ -100,70 +95,6 @@ func TestSettingsCommands(t *testing.T) {
 		{chat.WorkChange{Action: "approve", Target: "request", Rev: 1}, 422},
 	} {
 		send(t, mux, "fixture-session", &change{Command: &tc.command}, tc.code)
-	}
-}
-
-// The web client is a separate module. An update must bring every file its
-// page asks for and must not expect a newer API than this server provides.
-func TestWebClient(t *testing.T) {
-	_, mux := testServer(t)
-	get := func(path string) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
-		return w
-	}
-	page := get("/")
-	if page.Code != 200 || page.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(page.Header().Get("Content-Security-Policy"), "default-src 'self';") {
-		t.Fatal("unprotected page", page.Code, page.Header())
-	}
-	links := regexp.MustCompile(`(?:src|href)="(/[^"]*)"`).FindAllStringSubmatch(page.Body.String(), -1)
-	scripts := 0
-	for _, link := range links {
-		file := get(link[1])
-		if file.Code != 200 || file.Header().Get("Content-Security-Policy") == "" {
-			t.Errorf("%s returned %d", link[1], file.Code)
-		}
-		if strings.HasPrefix(link[1], "/assets/") {
-			scripts++
-			if !strings.Contains(file.Header().Get("Cache-Control"), "immutable") {
-				t.Errorf("%s is not cached", link[1])
-			}
-		}
-	}
-	if scripts < 2 {
-		t.Fatal("page has no script or style", links)
-	}
-	// Apple's script may only load inside the map frame.
-	if policy := get("/map.html").Header().Get("Content-Security-Policy"); !strings.HasPrefix(policy, "default-src 'none';") || !strings.Contains(policy, "https://cdn.apple-mapkit.com") || strings.Contains(page.Header().Get("Content-Security-Policy"), "apple") {
-		t.Fatal("wrong map frame policy", policy)
-	}
-	if body := get("/avatar/12ab34").Body.String(); !strings.Contains(body, "#12ab34") {
-		t.Fatal("bird cannot be recolored")
-	}
-	for _, path := range []string{"/assets/", "/icons/", "/contract.json", "/web.go"} {
-		if code := get(path).Code; code != 404 {
-			t.Errorf("%s returned %d", path, code)
-		}
-	}
-
-	var built struct{ Version string }
-	var served struct{ Info struct{ Version string } }
-	raw, err := fs.ReadFile(web.Files(), "contract.json")
-	if err != nil || json.Unmarshal(raw, &built, json.MatchCaseInsensitiveNames(true)) != nil {
-		t.Fatal("bundle does not name its contract", err)
-	}
-	if raw, err = os.ReadFile("../contracts/client/v1/openapi.json"); err != nil || json.Unmarshal(raw, &served, json.MatchCaseInsensitiveNames(true)) != nil {
-		t.Fatal(err)
-	}
-	parse := func(version string) (v [2]int) {
-		if _, err := fmt.Sscanf(version, "%d.%d.", &v[0], &v[1]); err != nil {
-			t.Fatal(version, err)
-		}
-		return v
-	}
-	want, have := parse(built.Version), parse(served.Info.Version)
-	if want[0] != have[0] || want[1] > have[1] {
-		t.Fatalf("web client needs API %s, server provides %s", built.Version, served.Info.Version)
 	}
 }
 
