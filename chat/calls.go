@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"waddleby.local/waddleby/agenttools"
@@ -166,23 +167,27 @@ func callText(key string) (string, error) {
 	}
 	return text.String(), nil
 }
-func (j *Job) callEvidence(ctx context.Context, tx pgx.Tx) (string, error) {
+
+// callEvidence returns what was said and when the call ended. Words such as
+// tonight count from then, even if the summary runs much later.
+func (j *Job) callEvidence(ctx context.Context, tx pgx.Tx) (string, time.Time, error) {
 	var key string
-	err := tx.QueryRow(ctx, `SELECT x.body FROM owner_evidence x JOIN voice_calls v ON x.message_id=v.message_id WHERE x.kind='calls' AND x.source=$1 AND x.topic_id=$2 AND NOT v.summary_ready`, strings.Replace(j.private.key, "call:", "call/", 1), j.topic).Scan(&key)
+	var ended time.Time
+	err := tx.QueryRow(ctx, `SELECT x.body,m.created_at FROM owner_evidence x JOIN voice_calls v ON x.message_id=v.message_id JOIN messages m ON m.id=v.message_id WHERE x.kind='calls' AND x.source=$1 AND x.topic_id=$2 AND NOT v.summary_ready`, strings.Replace(j.private.key, "call:", "call/", 1), j.topic).Scan(&key, &ended)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrWorkChanged
+		return "", ended, ErrWorkChanged
 	}
 	if err != nil {
-		return "", err
+		return "", ended, err
 	}
 	text, err := callText(key)
 	if err != nil {
-		return "", err
+		return "", ended, err
 	}
 	if len(text) > 10500 {
 		text = strings.ToValidUTF8(text[:4000], "") + "\n[… omitted …]\n" + strings.ToValidUTF8(text[len(text)-6400:], "")
 	}
-	return text, nil
+	return text, ended, nil
 }
 func (j *Job) finishCallSummary(ctx context.Context, tx pgx.Tx, final string) error {
 	var reply struct {
@@ -192,9 +197,15 @@ func (j *Job) finishCallSummary(ctx context.Context, tx pgx.Tx, final string) er
 	if json.Unmarshal([]byte(final), &reply, json.RejectUnknownMembers(true)) != nil || strings.TrimSpace(reply.Summary) == "" || len(reply.Summary) > 1024 || strings.ContainsRune(reply.Summary, 0) {
 		return ErrWorkInvalid
 	}
-	text, err := j.callEvidence(ctx, tx)
+	text, ended, err := j.callEvidence(ctx, tx)
 	if err != nil {
 		return err
+	}
+	for i, p := range reply.Promises {
+		// A date that nobody said was made up.
+		if p.When == "" || !agenttools.Quotes(text, p.When) {
+			reply.Promises[i].At = ""
+		}
 	}
 	id := strings.TrimPrefix(j.private.key, "call:")
 	var owner []string
@@ -203,7 +214,7 @@ func (j *Job) finishCallSummary(ctx context.Context, tx pgx.Tx, final string) er
 			owner = append(owner, v)
 		}
 	}
-	work := groundedPromises(reply.Promises, j.lease, func(p promise) bool {
+	work := groundedPromises(reply.Promises, ended, func(p promise) bool {
 		for _, line := range owner {
 			if agenttools.Quotes(line, p.Quote) {
 				return true
