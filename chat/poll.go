@@ -419,6 +419,9 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 				a.Resources = keepRecentMail(a.Resources, prior)
 			}
 		}
+		if a.Resources, err = c.keepWaiting(ctx, tx, a.Resources, prior); err != nil {
+			return false, err
+		}
 		if !a.Valid() {
 			return false, ErrWorkInvalid
 		}
@@ -447,7 +450,7 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 					continue
 				}
 				c.quiet = 0
-				item := connector.Observation{ID: pollHash(r.ID + r.Version), Resource: r.ID, Version: r.Version, Text: r.State, At: now}
+				item := connector.Observation{ID: pollHash(r.ID + r.Version), Resource: r.ID, Version: r.Version, Text: r.State, At: now, Later: c.canWait(r, now, s.schedule.zone)}
 				if previous.State != r.State {
 					item.Previous = previous.State
 				}
@@ -538,7 +541,7 @@ func (s *Store) checkGmail(ctx context.Context, c *pollClaim) error {
 	if !scan.Gmail.More() {
 		scan.Started = s.schedule.now()
 	}
-	scan.Rows = nil
+	scan.Rows, scan.Later = nil, map[string]bool{}
 	scope := turn.Scope{Scheduled: true, PollRevision: c.source.Revision}
 	seen := map[string]bool{}
 	codes := map[string]mailCode{}
@@ -570,6 +573,7 @@ func (s *Store) checkGmail(ctx context.Context, c *pollClaim) error {
 				return s.delayPoll(ctx, c, ErrWorkInvalid)
 			}
 			scan.Rows = append(scan.Rows, r)
+			scan.Later[r.ID] = m.Automated
 			if m.Code != "" {
 				codes[r.ID] = mailCode{r.ID, m.From, m.Code}
 			}

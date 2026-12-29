@@ -210,8 +210,6 @@ func (s *Store) recordEvent(ctx context.Context, tx pgx.Tx, a connector.Account,
 		switch {
 		case item.Critical:
 			route = "direct"
-		case item.Priority:
-			route = "priority"
 		case s.triage.Mode != "":
 			route = "pending"
 		}
@@ -225,6 +223,11 @@ func (s *Store) recordEvent(ctx context.Context, tx pgx.Tx, a connector.Account,
 			SELECT $1,$2,$3,'muted' WHERE NOT EXISTS(SELECT FROM connector_events WHERE connector=$1 AND account=$2 AND remote_id=$3)
 			ON CONFLICT DO NOTHING`, a.ID, a.User, item.ID)
 			if err != nil {
+				return false, err
+			}
+		}
+		if tag.RowsAffected() > 0 && waits(a.ID, item) {
+			if _, err = tx.Exec(ctx, `UPDATE connector_events e SET can_wait=true WHERE connector=$1 AND account=$2 AND remote_id=$3 AND triage='pending' AND NOT priority AND NOT `+expectedEvent, a.ID, a.User, item.ID); err != nil {
 				return false, err
 			}
 		}

@@ -8,11 +8,28 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 | --- | --- | --- |
 | `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. |
 | `WADDLEBY_TRIAGE_CONFIDENCE` | `0.99` | How sure the scorer must be before `filter` drops an event. See [the limit](#choose-the-confidence-limit). |
-| `WADDLEBY_TRIAGE_WINDOW` | `3m` | Collect routine changes across connectors before screening, from `1s` to `1h`. Changes that waited together and belong to the same area share one check, also from different accounts. A longer wait means fewer model runs and later routine updates. Priority and critical events bypass routine screening. In the Helm chart set `usage.triageWindow`, up to `59m`. |
 | `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
 | `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work, controlled separately. |
 
 Bookings are compared on the server only, for the report in Activity. Ordinary checks continue, so the assistant may still discuss a message. Scorer shadow mode uses a separate, optional remote service. Read the [data and billing implications](connectors.md#optional-decisions-service) before enabling it. Changing it needs a worker restart.
+
+## How long an update waits
+
+Every check costs a model turn, so updates wait for others. Fixed rules decide how long, never a model.
+
+| Class | Wait | What belongs to it |
+| --- | --- | --- |
+| Immediate | None | Critical home events such as smoke, water or an alarm system, and [watches](homeassistant.md) you set up, for example on a lock |
+| Direct | 20 seconds after the last message of the conversation, at most one minute | Someone wrote to you: a direct message, a mention, a reply to you or mail from a person. Also a GitHub review request, assignment or security alert, an appointment within 24 hours, a train you follow, a storm warning, a priority contact and anything you wait for as a commitment |
+| Everything else | Up to 15 minutes | Newsletters and automated mail, builds, threads and group messages that don't mention you, reactions, edits in Linear, Drive and Notion, finished T3 Code threads, ordinary home changes |
+
+- **Unsure means direct.** A service or a kind of notification that Pip doesn't know never gets the long wait.
+- **Mail** counts as automated if its headers say so (`List-Id`, `List-Unsubscribe`, `Precedence`, `Auto-Submitted`) or the sender is an address like `no-reply@`. The headers stay in the gateway. An outage alert by mail is automated too. If 15 minutes are too long, ask Pip in chat to treat that sender as a priority.
+- **A direct message takes along** whatever waits from the same account. 24 waiting updates start a check at once.
+- **A brief is a deadline.** Five minutes before the morning brief, a brief you planned or a delivery of work updates, the long wait shrinks to 20 seconds. Otherwise an update would miss it and arrive with the next one.
+- Updates wait in PostgreSQL, so a restart neither loses them nor starts the wait again. While [ChatGPT gives no answer](plan.md#when-chatgpt-gives-no-answer), they wait for that instead.
+
+The two times are constants in [waiting.go](../chat/waiting.go).
 
 ## What Pip can investigate
 

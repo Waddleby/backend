@@ -55,6 +55,7 @@ Some settings only had one sensible value or repeated another one. An old value 
 | `WADDLEBY_PLAN_BACKGROUND`, `planBackground` in the chart | Background work always runs on your ChatGPT plan, as by default with Compose. The chart and the [host directory overlay](plan.md) had it off, so the first start or upgrade there asks you to set `true`. `WADDLEBY_SCHEDULED_AI=false` and `WADDLEBY_CONNECTOR_CHECKS=false` turn off those parts. Memory upkeep has no switch of its own. Pausing in the app stops everything. |
 | `WADDLEBY_INVESTIGATION_MODE` | Always `sources`, as by default. Follow-up checks search synced records and never your messages. |
 | `WADDLEBY_BOOKING_MODE` | Always `shadow`, as by default. The comparison only fills a report in Activity. |
+| `WADDLEBY_TRIAGE_WINDOW`, `usage.triageWindow` in the chart | Direct messages wait about 20 seconds and everything else up to 15 minutes. See [how long an update waits](findings.md#how-long-an-update-waits). Any old value only logs a warning. |
 | `WADDLEBY_BUSY_UPDATES` | Always `adaptive`, so an update that matters can [interrupt a reply](findings.md#updates-during-a-conversation) or add a quiet note. The default was `observe`, where every update waited. |
 | `WADDLEBY_WAKE_PATTERNS` | Always `adaptive`, as by default. |
 | `WADDLEBY_QUIET_HOURS` | 22:00 to 07:00 until you choose your own in the app under **Settings → Your Day**. Hours saved there already won over the variable. |

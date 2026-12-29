@@ -56,7 +56,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
  WHERE (($2='' AND e.state='queued') OR ($2<>'' AND e.id::text=$2 AND e.state='running')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND `+keptEvent+` AND NOT (SELECT paused FROM chat_automation)
  AND ($2<>'' OR `+modelReady(eventRole)+` AND `+sourceReady+`)
  AND e.critical=$1 AND e.triage NOT IN ('pending','checking')
- ORDER BY e.failures>0,e.priority DESC,(e.stage='investigate') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &source, &account, &deeper, &failures, &j.lease, &j.topic, &input.Topics)
+ ORDER BY e.failures>0,e.priority DESC,(e.stage='investigate') DESC,e.can_wait,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &source, &account, &deeper, &failures, &j.lease, &j.topic, &input.Topics)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -92,7 +92,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
  WHERE (($3 AND e.batch_id=first.id AND e.state='running') OR (NOT $3 AND e.state='queued')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND `+keptEvent+`
  AND ($3 OR e.id=first.id OR e.failures=0 AND `+sourceReady+`) AND EXISTS(SELECT FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account)
  AND e.triage NOT IN ('pending','checking') AND (e.id=first.id OR (NOT first.critical AND NOT e.critical AND first.resource_id<>'' AND e.resource_id<>''))
- ORDER BY (e.id=first.id) DESC,(e.connector=first.connector AND e.account=first.account) DESC,e.priority DESC,(p.choice='helpful') DESC,
+ ORDER BY (e.id=first.id) DESC,(e.connector=first.connector AND e.account=first.account) DESC,e.priority DESC,e.can_wait,(p.choice='helpful') DESC,
    (e.cohort<>'' AND e.cohort=first.cohort) DESC,
    (e.trial IS NOT NULL AND e.trial=first.trial) DESC,e.received_at,e.observed_at,e.id LIMIT $2`, first, limit, replay != "", j.stage == turn.Route, now)
 	if err != nil {

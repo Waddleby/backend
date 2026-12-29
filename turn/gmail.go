@@ -24,6 +24,8 @@ type GmailItem struct {
 	Thread  string `json:"thread"`
 	From    string `json:"from"`
 	Subject string `json:"subject"`
+	// Automated mail was sent by a program or to a list.
+	Automated bool `json:"automated,omitempty"`
 	// Code is for the owner alone. It never reaches a model or an event.
 	Code string `json:"code,omitempty"`
 }

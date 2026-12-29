@@ -29,9 +29,6 @@ usage:
   scheduledAI: true
   connectorChecks: true
   triageMonthlyTokens: 50000000
-  # How long routine changes wait for others before one shared check.
-  # Priority and critical events never wait.
-  triageWindow: 3m
 connectors:
   github: false
   linear: false

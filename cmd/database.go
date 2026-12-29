@@ -9,7 +9,6 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
@@ -220,7 +219,6 @@ type workerConfig struct {
 	SelfHosted  bool            `mapstructure:"triage-self-hosted"`
 	Triage      string          `mapstructure:"triage-mode"`
 	Confidence  float64         `mapstructure:"triage-confidence"`
-	Window      time.Duration   `mapstructure:"triage-window"`
 	Tokens      int             `mapstructure:"triage-monthly-tokens"`
 	Database    databaseConfig  `mapstructure:",squash"`
 	BrowserURL  string          `mapstructure:"browser-url"`
@@ -246,7 +244,6 @@ func workerCmd() *cobra.Command {
 	f.Bool("triage-self-hosted", false, "Do not apply the monthly token allowance, for a model on your own server")
 	f.String("triage-mode", "local", "Routine connector screening: local, shadow or filter")
 	f.Float64("triage-confidence", triage.DefaultConfidence, "How likely an event must be to need no attention before filter mode drops it, above 0 and at most 1")
-	f.Duration("triage-window", 3*time.Minute, "Maximum wait for routine connector batches")
 	f.Int("triage-monthly-tokens", 50_000_000, "Monthly screening token allowance")
 	f.Int("call-pictures-gb", 4, "Storage for pictures from video calls in GB. The oldest are deleted first")
 	f.Int("interactive-reserved", 1, "Capacity reserved for owner input")
@@ -283,7 +280,7 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	if err := store.ConfigureConnections(ctx, cfg.Connections); err != nil {
 		return err
 	}
-	if err := store.ConfigureTriage(chat.TriageConfig{Timing: cfg.Timing, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, Window: cfg.Window, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
+	if err := store.ConfigureTriage(chat.TriageConfig{Timing: cfg.Timing, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
 		return startupError{err, "check worker triage settings"}
 	}
 	var shared chat.Browser

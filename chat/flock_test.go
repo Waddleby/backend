@@ -27,7 +27,7 @@ type investigationFixture struct {
 func checkRoles(t *testing.T, ctx context.Context, parent *Store, main string) {
 	policy, _ := NewSchedulePolicy("UTC", "00:00-00:00", true, true)
 	s := NewStore(parent.db, policy, nil)
-	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: time.Minute}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local"}); err != nil {
 		t.Fatal(err)
 	}
 	f := investigationFixture{workspaceFixture{t, ctx, s, main}}

@@ -174,6 +174,12 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 				title = repo + " · " + title
 			}
 			add("notification", n.ID, title, n.Updated)
+			if valid && githubCanWait(n.Reason) {
+				if p.Later == nil {
+					p.Later = map[string]bool{}
+				}
+				p.Later[out[len(out)-1].ID] = true
+			}
 			if n.Subject.Type == "Issue" || n.Subject.Type == "PullRequest" {
 				work(githubNotification(n.Subject.URL), "", !n.Unread || n.Reason != "assign" && n.Reason != "review_requested")
 			}
@@ -319,6 +325,8 @@ type pollCursor struct {
 	Next    string                `json:"next,omitempty"`
 	Page    int                   `json:"page,omitzero"`
 	Rows    []connector.Resource  `json:"rows,omitempty"`
+	// Rows that a service marked as a notification rather than a message.
+	Later map[string]bool `json:"later,omitempty"`
 	// Addresses for departures, by calendar entry. Never part of Rows.
 	Places map[string]string `json:"places,omitempty"`
 	// Articles go into their own table and create no events.
