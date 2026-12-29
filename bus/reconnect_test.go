@@ -59,8 +59,8 @@ func TestReconnectWithOpenSocket(t *testing.T) {
 	if read() != "ready" {
 		t.Fatal("socket not ready")
 	}
-	srv.Preview("pending", "", turn.Reading)
-	if !strings.Contains(read(), `"phase":"reading"`) {
+	srv.Preview("pending", "", turn.Progress{Phase: turn.Reading, Activity: turn.ReadsMail})
+	if !strings.Contains(read(), `"phase":"reading","activity":"mail"`) {
 		t.Fatal("missing initial preview")
 	}
 	if err := b.nc.ForceReconnect(); err != nil {
@@ -84,8 +84,8 @@ func TestReconnectWithOpenSocket(t *testing.T) {
 	if err := worker.Attach(func() {}, nil); err != nil {
 		t.Fatal(err)
 	}
-	worker.progress(Preview+"ending", turn.Writing)
-	if !strings.Contains(read(), `"phase":"writing"`) {
+	worker.progress(Preview+"ending", turn.Progress{Phase: turn.Writing, Activity: turn.ReadsCalendar})
+	if !strings.Contains(read(), `"phase":"writing","activity":"calendar"`) {
 		t.Fatal("missing worker preview")
 	}
 	if err := worker.nc.ForceReconnect(); err != nil {

@@ -10,6 +10,10 @@ Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual 
 - Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `plan`, `triage`, `model`, `metrics`, `metrics-triage` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
 - Run `docker compose config --quiet` and check `docker compose config --services` before restarting. Never remove the volumes as part of this change.
 
+## Research is always done by a team
+
+The choice of a single researcher is gone. If you had chosen it, larger questions now go to a [team](chat.md#a-research-team) that also checks its sources. The same goes for topics where you had dismissed two reports. Pip had sent one researcher there since. **Expect higher usage for them:** on the live web a team used about ten times as much of the plan as one researcher. Nothing has to be changed. Apps from before this release still show the choice, and it has no effect. Going back to an earlier version restores your old choice.
+
 ## Upgrading self-hosted screening
 
 Existing screening settings keep working. A [screening model on your own server](connectors.md#another-provider-or-your-own-server) can now have an API key and up to 20 seconds per batch. The one exception is a server with a public address and plain `http://`. Triage no longer sends events there, and they go to the agent until you use HTTPS or a private address.
@@ -63,11 +67,31 @@ Some settings only had one sensible value or repeated another one. An old value 
 | `WADDLEBY_MODELS_LOOK_UP_*` | Quick web questions always use GPT-6.1 Terra with low effort. |
 | `WADDLEBY_GOOGLE_OAUTH_FILE`, `WADDLEBY_GOOGLE_PUBSUB_FILE` | Always `private/google_oauth.json` and `private/google_pubsub.json`. |
 
-Wren, which sorts updates from connected apps, now uses GPT-6.2 Sol wherever no model is set. Compose already did this. Helm installations used GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL=gpt-6.3-astra` on the agent to keep it, or if your plan has no Sol.
+Sorting updates from connected apps (`WREN`) now uses GPT-6.2 Sol wherever no model is set. Compose already did this. Helm installations used GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL=gpt-6.3-astra` on the agent to keep it, or if your plan has no Sol.
 
 The agent no longer starts with a reasoning level that OpenAI doesn’t offer for a known model, such as `none` for GPT-6.2 Sol or `persistent` for GPT-6.3 Astra. The message names the setting and the levels you can use. See [the settings](agents.md#configuration).
 
 Run `python3 deploy/prepare.py` after updating. It refreshes `private/apps.json` and checks `.env`.
+
+### Changed models
+
+Five kinds of work have a new recommended model or reasoning level, chosen by comparing models on made-up cases in December 2026. No setting is new or gone, and nothing changes where you have set the value yourself.
+
+| Work | Before | Now | To keep the old one |
+| --- | --- | --- | --- |
+| Requests in a call | GPT-6.3 Astra, high | GPT-6.2 Sol, medium | Not possible. As before, calls have no setting. |
+| Sorting updates (`WREN`) | GPT-6.2 Sol, low | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_WREN_EFFORT=low` |
+| Contradictory evidence (`KITE_COMPLEX`) | GPT-6.3 Astra, high | GPT-6.3 Astra, low | `WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=high` |
+| Topics and follow-ups (`ROBIN`) | GPT-6.3 Astra, medium | GPT-6.2 Sol, low | `WADDLEBY_MODELS_ROBIN_MODEL=gpt-6.3-astra` and `WADDLEBY_MODELS_ROBIN_EFFORT=medium` |
+| Browser (`JAY`) | GPT-6.3 Astra, medium | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_JAY_MODEL=gpt-6.3-astra` |
+
+- **You set a model or effort for `KITE` or `KITE_COMPLEX`:** contradictory evidence stays exactly as it was, including `off`. `KITE_COMPLEX` still covers it together with combined research, which has not changed.
+- **You set only a model for sorting updates (`WREN`):** its reasoning rises from low to medium with that model too. Set the effort to keep it.
+- **You set only an effort for topics (`ROBIN`) or the browser (`JAY`):** it now applies to Sol. Set the model as well to stay on Astra.
+- **You set only a model for topics (`ROBIN`):** its reasoning falls from medium to low with that model too. Set the effort to keep it.
+- **Long project reviews** stay on GPT-6.3 Astra with high effort unless you set a model for topics.
+- **Your plan has no Sol:** calls use GPT-6.3 Astra with high effort and topics use it with medium effort, as before. Set the models of `WREN` and `JAY`, or sorting updates and the browser fail. `waddleby plan check` names what is missing.
+- With Helm, use `models.wren.effort`, `models.kite-complex.effort`, `models.robin.model` and `models.jay.model`.
 
 ## Upgrading to 105
 

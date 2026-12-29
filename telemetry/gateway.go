@@ -53,7 +53,7 @@ func New(role string, output io.Writer) *Metrics {
 	// the first request, even on an idle worker.
 	operations := []string{"rpc"}
 	if role == "gateway" {
-		operations = []string{"list", "inspect", "call", "result", "poll", "welcome", "other", "provider", "discover"}
+		operations = []string{"list", "offer", "inspect", "call", "result", "poll", "welcome", "other", "provider", "discover"}
 	}
 	for _, op := range operations {
 		m.active.WithLabelValues(op)
@@ -79,11 +79,13 @@ func operation(action string) string {
 		return "list"
 	case "inspect_mcp_tool":
 		return "inspect"
+	case turn.OfferTools:
+		return "offer"
 	case "call_mcp_tool":
 		return "call"
 	case "mcp_result":
 		return "result"
-	case turn.GmailPoll, turn.CalendarPoll:
+	case turn.GmailPoll, turn.GmailSenderCheck, turn.CalendarPoll:
 		return "poll"
 	case turn.WelcomeInbox:
 		return "welcome"
@@ -101,7 +103,7 @@ func outcome(value string) string {
 }
 func service(name string) string {
 	switch name {
-	case "feeds", "sbb", "weather", "maps", "holidays", "gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", "host", "mcp":
+	case "feeds", "sbb", "weather", "maps", "holidays", "gmail", "calendar", "drive", "meet", "contacts", "tasks", "docs", "sheets", "slides", "github", "linear", "notion", "homeassistant", "slack", "discord", "t3code", "host", "mcp":
 		return name
 	default:
 		return "other"

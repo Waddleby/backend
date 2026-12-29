@@ -107,7 +107,7 @@ func TestNativeReviews(t *testing.T) {
 	}
 	gone := func(id string) {
 		t.Helper()
-		if _, err := c.Prompt(id); !errors.Is(err, integration.ErrPromptGone) {
+		if p, err := c.Prompt(id); err != nil || p.State != "expired" || p.Details != nil {
 			t.Fatal("still open", err)
 		}
 	}
@@ -129,29 +129,49 @@ func TestNativeReviews(t *testing.T) {
 		t.Fatal("mixed requests or early dispatch")
 	}
 	settle("approve", a, "done")
-	calls := 0
+	calls, told := 0, map[string]string{}
 	c.Resume = func(_ context.Context, topic, origin string, batch []chat.ToolApproval) (bool, error) {
-		if topic != scope.Topic || origin != scope.Origin || len(batch) != 2 {
+		if topic != scope.Topic || origin != scope.Origin {
 			t.Fatal("incorrect receipt group")
+		}
+		for _, r := range batch {
+			told[r.ID] = r.State
 		}
 		calls++
 		return true, nil
 	}
+	// The open sibling neither holds this one back nor counts as decided.
 	c.returnReviews(t.Context())
-	if calls != 0 {
-		t.Fatal("resumed before last review")
+	c.returnReviews(t.Context())
+	if calls != 1 || told[a] != "completed" || told[b] != "pending" {
+		t.Fatal("missing or duplicate return", calls, told)
 	}
 	resumed := turn.Scope{Topic: scope.Topic, Resume: scope.Origin, Origin: chat.NewApprovalID(), Depth: 1}
 	read := turn.ToolQuery{Action: "call_mcp_tool", Tool: "list_events", Account: q.Account, Arguments: "{}"}
-	if _, err := c.Invoke(t.Context(), resumed, read); err == nil {
-		t.Fatal("read before sibling decision")
+	if _, err := c.Invoke(t.Context(), resumed, read); err != nil {
+		t.Fatal("an open sibling holds back the follow-up", err)
 	}
+	if _, err := c.Invoke(t.Context(), resumed, q); err == nil {
+		t.Fatal("asked again for what still waits")
+	}
+	// What an earlier follow-up of the same message asked for counts as well.
+	sibling := &review{ID: chat.NewApprovalID(), State: "completed", topic: scope.Topic, origin: chat.NewApprovalID(), Root: scope.Origin, Expires: time.Now().Add(time.Minute), Query: q}
+	other := q
+	other.Tool, other.Arguments = "update_event", `{"eventId":"third","summary":"New"}`
+	sibling.Query.Tool, sibling.Query.Arguments = other.Tool, `{"eventId":"third","summary":"Newer"}`
+	c.reviews[sibling.ID] = sibling
+	if _, err := c.Invoke(t.Context(), resumed, other); err == nil {
+		t.Fatal("a second follow-up repeats the change of the first")
+	}
+	delete(c.reviews, sibling.ID)
+	// Hours later the first receipt would be gone, but not from an open group.
+	c.reviews[a].Expires = time.Now().Add(-time.Second)
 	refuse("approve", a)
 	settle("approve", b, "changed")
 	c.returnReviews(t.Context())
 	c.returnReviews(t.Context())
-	if calls != 1 {
-		t.Fatal("missing or duplicate return")
+	if calls != 2 || told[b] != "changed" || c.reviews[a] == nil {
+		t.Fatal("missing or duplicate return", calls, told)
 	}
 	scope.Resume = scope.Origin
 	if _, err := c.Invoke(t.Context(), scope, q); err == nil {
@@ -360,7 +380,7 @@ func TestWorkflowReviewDependencyRecovery(t *testing.T) {
 	if _, err := c.reserve(t.Context(), []integration.PromptDecision{{ID: b.ID, Action: "approve"}}); err == nil {
 		t.Fatal("approval accepted after source lost")
 	}
-	if _, ok := c.reviews[b.ID]; ok {
+	if v := c.reviews[b.ID]; v.State != "expired" || v.renewable() {
 		t.Fatal("lost source still offered for review")
 	}
 }

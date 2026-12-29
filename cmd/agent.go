@@ -46,11 +46,12 @@ func modelFlags(c *cobra.Command) {
 	c.Flags().String("plan-dir", "", "Private ChatGPT plan registration directory")
 	for _, name := range inference.ProfileNames() {
 		prefix := "models." + name + "."
-		c.Flags().String(prefix+"model", "", "Model ID, auto (recommended) or default (account)")
-		effort := "Reasoning level, auto (recommended) or default (account)"
+		work, off := turn.Role(name).Work(), ""
 		if name == "kite-complex" {
-			effort += ". Use off to keep the ordinary Kite profile"
+			work, off = "Contradictory evidence and combined research", ". Use off to keep the ordinary settings of kite"
 		}
+		c.Flags().String(prefix+"model", "", work+": model ID, auto (recommended) or default (account)")
+		effort := work + ": reasoning level, auto (recommended) or default (account)" + off
 		c.Flags().String(prefix+"effort", "", effort)
 	}
 	c.Flags().String("skills-dir", "", "Directory of local Markdown skills, reloaded between turns")
@@ -112,6 +113,9 @@ func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Me
 		answer, err := provider.Run(ctx, r, updates, discard, ext)
 		span.End(telemetry.Reason(err))
 		metrics.Inference(answer.Metrics)
+		if err == nil {
+			metrics.Turn(r, answer)
+		}
 		return answer, err
 	}
 }

@@ -48,6 +48,8 @@ docker compose run --rm -T --no-deps archive > "$snapshot/content.tar"
 docker compose up -d --no-build --wait $(cat "$snapshot/services")
 ```
 
+The dump leaves out what waits for your approval. After a restore those requests are gone, and Pip has to ask again. A dump made in another way keeps them, but a restored database ends its open requests by itself, because they may have been decided after the backup. So does a recovery to an earlier point in time, and a replica that takes over. A copy of the whole database volume and a restore of the data alone into the existing tables cannot be recognized. After one of these, run `docker compose exec -T postgres psql -X -U postgres -d assistant -c "DELETE FROM assistant.gateway_receipts WHERE state IN ('pending','expired','changed')"` before you start the gateway.
+
 Protect both private archives together. Back up pairing secrets, credentials and operator configuration separately. A snapshot contains plaintext and may include retired files still awaiting cleanup. Use encrypted storage and apply your retention policy.
 
 ## Restore rehearsal

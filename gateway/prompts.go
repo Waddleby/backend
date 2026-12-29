@@ -23,8 +23,9 @@ func (c *Service) Prompts() []integration.Prompt {
 	defer c.mu.Unlock()
 	c.prune()
 	out := []integration.Prompt{}
+	lookup := c.linkLookup()
 	for _, v := range c.reviews {
-		if c.visible(v) {
+		if v.visible(lookup) {
 			out = append(out, c.prompt(v))
 		}
 	}
@@ -40,7 +41,7 @@ func (c *Service) Prompt(id string) (integration.Prompt, error) {
 	defer c.mu.Unlock()
 	c.prune()
 	v := c.reviews[id]
-	if v == nil || !c.visible(v) {
+	if v == nil || !v.visible(c.lookup) {
 		return integration.Prompt{}, integration.ErrPromptGone
 	}
 	p := c.prompt(v)
@@ -50,14 +51,14 @@ func (c *Service) Prompt(id string) (integration.Prompt, error) {
 	return p, nil
 }
 
-func (c *Service) visible(v *review) bool {
+func (v *review) visible(lookup func(string) (target, policy, error)) bool {
 	if v.creating || !integration.ValidID(v.topic) {
 		return false
 	}
 	if v.State != "pending" {
 		return true
 	}
-	_, _, _, ok := c.reviewAccess(v)
+	_, _, _, ok := v.access(lookup)
 	return ok
 }
 
@@ -92,12 +93,16 @@ func (c *Service) prompt(v *review) integration.Prompt {
 	}
 	switch p.State {
 	case "pending":
-		p.Expires = v.Expires.Truncate(time.Second)
+		for _, w := range c.unusual(v) {
+			p.Warnings = append(p.Warnings, integration.PromptWarning{Code: w.Code, Text: integration.Visible(w.Text)})
+		}
+		p.Expires, p.Remind = v.Expires.Truncate(time.Second), v.Remind.Truncate(time.Second)
 	case "unknown":
 		if home := promptHomes[cmp.Or(v.Via, v.Service)]; home != "" {
 			p.Links = []widget.Link{{Kind: "web", Label: "Open " + v.Provider, URL: home, Own: true}}
 		}
 	}
+	p.Again = v.renewable()
 	p.Result = v.outcome(c.zone())
 	return p
 }
@@ -137,7 +142,13 @@ func (v *review) outcome(zone *time.Location) string {
 		if v.Settled.IsZero() {
 			return text
 		}
-		return text + " at " + v.Settled.In(zone).Format("15:04")
+		return text + " " + moment(v.Settled.In(zone))
+	}
+	switch v.Progress {
+	case "repeated":
+		return at("Ended") + ". You approved the same request later, and it was done."
+	case "uncertain":
+		return at("Ended") + ". You approved the same request later, and it may have been done. Check " + v.Provider + "."
 	}
 	switch promptStates[v.State] {
 	case "running":
@@ -158,12 +169,29 @@ func (v *review) outcome(zone *time.Location) string {
 		}
 		return word("Not sent", "Not done")
 	case "expired":
+		if v.Progress == "access" {
+			return at("Ended") + word(". Nothing was sent.", ". Nothing was changed.") + " The account or its permission is not the same anymore."
+		}
 		return at("Expired") + word(". Nothing was sent.", ". Nothing was changed.")
 	case "changed":
 		if v.Progress == "refused" {
 			return v.Provider + " refused it. Nothing was sent. Check the account in Settings."
 		}
-		return "It changed in the meantime. Ask again to review the new version."
+		nothing := word("Nothing was sent.", "Nothing was changed.")
+		switch v.Progress {
+		case "stopped":
+			return nothing + " An action before it was not done, so this one was not started."
+		case "unsure":
+			return nothing + " An action before it could not be confirmed, so this one was not started."
+		case "interrupted":
+			return nothing + " The connection ended or the time ran out before it started."
+		case "unchecked":
+			return nothing + " Couldn’t check in " + v.Provider + " whether this is still current."
+		}
+		if v.Changes != "" {
+			return nothing + "\n" + integration.Visible(v.Changes)
+		}
+		return nothing + " It changed in the meantime."
 	case "unknown":
 		return word("It may have been sent.", "It may be done already.") + " Check " + v.Provider + " before you ask again."
 	}
@@ -181,6 +209,13 @@ func (c *Service) details(v *review) *integration.PromptDetails {
 	text := ""
 	if v.EditField != "" && json.Unmarshal([]byte(v.Query.Arguments), &args) == nil {
 		text, _ = args[v.EditField].(string)
+	}
+	if found := c.unusual(v); len(found) > 0 {
+		var lines []string
+		for _, w := range found {
+			lines = append(lines, integration.Visible(w.Text))
+		}
+		d.Fields = append(d.Fields, integration.PromptField{Label: integration.WarningField, Value: strings.Join(lines, "\n")})
 	}
 	editable := text != "" && integration.Visible(text) == text
 	for _, f := range card.Fields {
@@ -201,6 +236,14 @@ const messageField = "Message"
 func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDecision) ([]integration.PromptOutcome, error) {
 	ctx, stop := context.WithTimeout(ctx, 45*time.Second)
 	defer stop()
+	if len(decisions) == 1 && (decisions[0].Action == "again" || decisions[0].Action == "dismiss") {
+		act := c.askAgain
+		if decisions[0].Action == "dismiss" {
+			act = c.dismiss
+		}
+		out, err := act(ctx, decisions[0].ID)
+		return []integration.PromptOutcome{out}, err
+	}
 	batch, err := c.reserve(ctx, decisions)
 	switch {
 	case errors.Is(err, settings.ErrConflict), errors.Is(err, integration.ErrConflict):
@@ -210,17 +253,52 @@ func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDeci
 	case err != nil:
 		return nil, err
 	}
+	c.run(ctx, batch)
+	c.saveRepeated(context.WithoutCancel(ctx))
 	out := make([]integration.PromptOutcome, 0, len(batch))
 	for _, v := range batch {
-		if v.State == "running" {
-			c.dispatchReview(ctx, v)
-		}
 		c.mu.Lock()
 		c.Metrics.Review(v.State)
 		out = append(out, integration.PromptOutcome{ID: v.ID, State: promptStates[v.State], Result: v.outcome(c.zone())})
 		c.mu.Unlock()
 	}
 	return out, nil
+}
+
+// run carries out the approved requests in the order in which Pip asked for
+// them. One of them can say that another happened, so the first that does not
+// get done stops the rest.
+func (c *Service) run(ctx context.Context, batch []*review) {
+	order := slices.DeleteFunc(slices.Clone(batch), func(v *review) bool { return v.State != "running" })
+	slices.SortStableFunc(order, func(a, b *review) int { return a.order().Compare(b.order()) })
+	skip := ""
+	for i, v := range order {
+		if skip != "" && ctx.Err() != nil {
+			skip = "interrupted"
+		}
+		same := map[*review]*sighting{}
+		for _, o := range order[i+1:] {
+			if skip != "" || !o.follows(v) {
+				continue
+			}
+			if slices.Contains([]string{"calendar", "gmail", "slack"}, v.Service) {
+				same[o] = nil
+			} else if before := c.untouched(ctx, o); before != nil {
+				same[o] = before
+			}
+		}
+		switch state := c.dispatchReview(ctx, v, skip); {
+		case state == "completed":
+			for o, before := range same {
+				c.wrote(ctx, v, o, before)
+			}
+		case skip != "":
+		case state == "unconfirmed":
+			skip = "unsure"
+		default:
+			skip = "stopped"
+		}
+	}
 }
 
 func (c *Service) reviewChanged() {

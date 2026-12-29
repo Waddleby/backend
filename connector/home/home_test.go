@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -192,8 +193,10 @@ func follow(t *testing.T, c *Client) {
 	ready := make(chan struct{})
 	var once sync.Once
 	go func() {
-		done <- c.Run(ctx, func(context.Context, connector.Call) (connector.Result, error) {
-			once.Do(func() { close(ready) })
+		done <- c.Run(ctx, func(_ context.Context, call connector.Call) (connector.Result, error) {
+			if !call.Resume { // that one comes before the live states
+				once.Do(func() { close(ready) })
+			}
 			return connector.Result{OK: true}, nil
 		})
 	}()
@@ -282,5 +285,20 @@ func TestCursorWaitsForDelivery(t *testing.T) {
 	p := progress{at: now.Add(-7 * time.Hour), urgent: []connector.Event{{Items: []connector.Observation{{At: now.Add(-3 * time.Hour)}}}}}
 	if got := p.advance(now); !got.Before(now.Add(-3 * time.Hour)) {
 		t.Fatal("a restart would lose the alarm", got)
+	}
+}
+
+// A door that is opened and shut within the minute that groups its changes.
+func TestShortOpeningIsReported(t *testing.T) {
+	var b batch
+	now := time.Now()
+	for i, state := range []string{"on", "off"} {
+		at := now.Add(time.Duration(i) * 20 * time.Second)
+		b.add(observation{at: at, entity: "binary_sensor.door", class: "door", before: "off", after: state,
+			item: connector.Observation{ID: state, Resource: "binary_sensor.door", Version: state, At: at, Text: "The door is " + state + "."}}, at)
+	}
+	e := b.flush(now.Add(time.Hour))
+	if len(e.Items) != 1 || !strings.Contains(e.Items[0].Text, "The door is off."+connector.EarlierChange+"The door is on.") {
+		t.Fatal("lost the opening", e.Items)
 	}
 }

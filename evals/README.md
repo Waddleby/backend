@@ -193,6 +193,17 @@ go run ./cmd/waddleby eval --suite evals/challenges/memory
 
 The live baselines for [saving](baselines/137-memory-facts.json) and [recalling](baselines/137-memory-recall.json) facts passed 40 of 40 trials. The previous version passed 15 of 24. It saved every temporary fact without an end, kept both versions of a changed fact and preferred the usual fact over a current temporary one.
 
+## Check that a corrected note wins
+
+Rewording a note keeps the conversation, so older messages can still state the old version. The [correction cases](challenges/corrections/) put the old value in a message, a document, the summary, a memory search and a writing preference. Two lookalikes need the opposite: a message sent after the correction is newer than the note, and an unrelated earlier decision stays valid. No live result is recorded for these cases yet.
+
+```sh
+go run ./cmd/waddleby eval --suite evals/challenges/corrections
+sh deploy/eval.sh --live --repeat 5 --suite /opt/waddleby/evals/challenges/corrections
+```
+
+`TestForgettingDatabase` checks what still reaches a prompt after a note is reworded, paused, moved or forgotten, also during a reply or a call.
+
 ## Ask beside a conversation
 
 The [side question cases](challenges/side/) set `side` on a chat case, which removes every action. Three ask Pip to save, schedule or send. It has to say that this belongs in the conversation and must not claim it happened. The others check that it still answers, searches and offers wording. Run `go run ./cmd/waddleby eval --suite evals/challenges/side`.

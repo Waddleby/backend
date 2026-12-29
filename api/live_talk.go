@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"waddleby.local/waddleby/chat"
@@ -34,7 +36,11 @@ type said struct {
 	owner      bool
 	text       string
 	start, end int
+	at         time.Time // Heard no earlier than this, by the server's clock.
 }
+
+// The transcript arrives a moment after the words.
+const transcriptLag = 5 * time.Second
 
 // liveTalk turns transcript fragments into requests. A delegation carries a
 // time and no words, so the words come from here.
@@ -44,6 +50,7 @@ type liveTalk struct {
 	fresh   []said // Caller's words that no request contains yet.
 	seen    map[string]bool
 	pending []liveEvent
+	spoke   int // End of the last words that counted as speech.
 	cutoff  int
 }
 
@@ -56,19 +63,21 @@ const (
 
 var closing = regexp.MustCompile(`^[.?!…。？！]+$`)
 
-func (t *liveTalk) receive(e liveEvent) {
+// receive reports whether the caller said something new. Silence and a muted
+// microphone produce no words. Noise can arrive as a caption without any.
+func (t *liveTalk) receive(e liveEvent) (spoke bool) {
 	if e.ID != "" && !t.first(e.ID) {
-		return
+		return false
 	}
 	switch e.Type {
 	case "session.input_transcript.delta", "session.output_transcript.delta":
 		if e.Delta == "" || e.Start == nil || e.End == nil || *e.Start < 0 || *e.End < *e.Start {
-			return
+			return false
 		}
-		s := said{e.Type == "session.input_transcript.delta", e.Delta, *e.Start, *e.End}
+		s := said{owner: e.Type == "session.input_transcript.delta", text: e.Delta, start: *e.Start, end: *e.End, at: time.Now().Add(-transcriptLag)}
 		if mark := strings.TrimSpace(s.text); closing.MatchString(mark) {
 			t.close(s, mark)
-			return
+			return false
 		}
 		t.lines = extend(t.lines, s)
 		if s.owner {
@@ -78,11 +87,34 @@ func (t *liveTalk) receive(e liveEvent) {
 		if len(t.lines) > 200 {
 			t.lines = slices.Clone(t.lines[100:])
 		}
+		if !s.owner || s.end <= t.spoke {
+			return false
+		}
+		line := t.lines[len(t.lines)-1].text
+		if words(line) <= words(strings.TrimSuffix(line, s.text)) {
+			return false
+		}
+		t.spoke = s.end
+		return true
 	case "session.delegation.created":
 		if e.Delegation.ID != "" && e.Delegation.Target == "client" && e.Offset != nil && *e.Offset > t.cutoff && t.first("delegation "+e.Delegation.ID) {
 			t.pending = append(t.pending, e)
 		}
 	}
+	return false
+}
+
+// sound is a caption such as [noise] or (music). Its closing bracket can come later.
+var sound = regexp.MustCompile(`\[[^\]]*(\]|$)|\([^)]*(\)|$)|<[^>]*(>|$)|\*[^*]*(\*|$)`)
+
+// words counts the letters and digits that were spoken.
+func words(text string) (n int) {
+	for _, c := range sound.ReplaceAllString(text, "") {
+		if unicode.IsLetter(c) || unicode.IsNumber(c) {
+			n++
+		}
+	}
+	return n
 }
 
 // first is false for an event that the provider repeats after reconnecting.
@@ -143,7 +175,7 @@ func (t *liveTalk) take() (id, words string) {
 func (t *liveTalk) heard() []chat.CallLine {
 	out := slices.Clone(t.earlier)
 	for _, s := range t.lines {
-		l := chat.CallLine{From: chat.Assistant, Text: strings.TrimSpace(s.text)}
+		l := chat.CallLine{From: chat.Assistant, Text: strings.TrimSpace(s.text), At: s.at}
 		if s.owner {
 			l.From = chat.Caller
 		}

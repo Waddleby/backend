@@ -34,6 +34,8 @@ type callLine struct {
 	MinutesAgo int    `json:"minutesAgo"`
 	Text       string `json:"text"`
 	Working    bool   `json:"stillWorking,omitzero"`
+	// The owner reworded a saved note after this. The note itself stays here.
+	Outdated bool `json:"mayBeOutdated,omitzero"`
 }
 
 // recentLines returns what was just being talked about, newest last. Private
@@ -43,13 +45,15 @@ func recentLines(ctx context.Context, db interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }, topic string, now time.Time, within time.Duration, before int64) ([]callLine, error) {
 	rows, err := db.Query(ctx, `SELECT CASE WHEN c.message_id IS NOT NULL THEN 'earlier call' WHEN m.author='owner' THEN 'caller' ELSE 'you' END,
- greatest(0,extract(epoch FROM $2::timestamptz-m.created_at)/60)::int,coalesce(c.summary,m.body),m.author='owner' AND coalesce(e.state IN ('queued','running'),false)
+ greatest(0,extract(epoch FROM $2::timestamptz-m.created_at)/60)::int,coalesce(c.summary,m.body),m.author='owner' AND coalesce(e.state IN ('queued','running'),false),
+ coalesce(m.created_at<(SELECT max(n.corrected_at) FROM memory_records n JOIN topics x ON x.id=n.book WHERE x.is_chat OR x.id=$1),false)
  FROM chat_entries e JOIN messages m ON m.id=e.message_id LEFT JOIN voice_calls c ON c.message_id=m.id
  WHERE m.topic_id=$1 AND m.author IN ('owner','assistant') AND m.erased_at IS NULL AND NOT e.memory_command AND e.seq<$4
  AND (c.message_id IS NOT NULL OR m.modality='text' AND m.call_id IS NULL AND NOT e.private_input)
  AND (coalesce(e.state IN ('queued','running'),false) OR NOT `+hiddenInCall("e.seq")+`)
  AND NOT EXISTS(SELECT FROM chat_entries p WHERE p.message_id=m.reply_to AND (p.private_input OR p.memory_command))
  AND NOT EXISTS(SELECT FROM attention_waiting h WHERE h.message_id=m.id)
+ AND c.forgotten IS NOT TRUE
  AND NOT EXISTS(SELECT FROM memory_withdrawn w WHERE w.source=m.id OR w.source=m.reply_to)
  AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
  AND m.created_at>$2::timestamptz-make_interval(secs=>$3) AND trim(m.body)<>''

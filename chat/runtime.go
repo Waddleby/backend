@@ -364,10 +364,6 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 		if runErr = s.checkJobAccess(live, j); runErr == nil {
 			a, runErr = j.researchTeam(live, r, run, func(index string, st teamState) (teamState, error) { return s.saveTeam(live, j, index, st) })
 		}
-	} else if len(j.parts) > 0 {
-		a, runErr = j.researchGroup(live, r, run, func(index int, report string) error {
-			return s.checkpoint(live, j, index, report)
-		})
 	} else {
 		if runErr = s.checkJobAccess(live, j); runErr == nil {
 			a, runErr = run(live, r, updates, preview)
@@ -439,7 +435,7 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	if requeue {
 		if retry {
 			select {
-			case <-time.After(time.Second):
+			case <-time.After(overloadPause(runErr)):
 			case <-ctx.Done():
 			}
 		}
@@ -482,6 +478,15 @@ func (s *Store) recordSettlement(outcome string, err error) {
 	default:
 		s.Metrics.Count("settlement", outcome)
 	}
+}
+
+// overloadPause is a second, or the short wait that the provider asked for.
+func overloadPause(err error) time.Duration {
+	pause := time.Second
+	if p, ok := errors.AsType[*turn.ProviderError](err); ok {
+		pause = min(max(pause, time.Until(p.Until)), turn.CallPause)
+	}
+	return pause
 }
 
 func (j *Job) retryOverload(err error) bool {

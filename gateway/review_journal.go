@@ -41,6 +41,10 @@ func (c *Service) RestoreReviews(ctx context.Context, journal reviewJournal) err
 			c.blockResume(v.origin)
 		}
 		v.ID, v.State, v.Expires = row.ID, row.State, row.Expires.UTC()
+		if v.State == "expired" && v.Settled.IsZero() {
+			// The worker ended it while this gateway was away.
+			v.Settled = v.Expires.Add(-aDay)
+		}
 		if v.State == "running" {
 			v.State = "unconfirmed"
 			if err = c.record(ctx, "running", v); err != nil {
@@ -50,6 +54,7 @@ func (c *Service) RestoreReviews(ctx context.Context, journal reviewJournal) err
 		}
 		c.reviews[v.ID] = v
 	}
+	c.saveRepeated(ctx)
 	return nil
 }
 
@@ -61,8 +66,10 @@ func (c *Service) record(ctx context.Context, from string, items ...*review) err
 	for _, v := range items {
 		copy := *v
 		if v.State != "pending" {
-			copy.Query.Arguments = ""
-			copy.Card = v.remembered()
+			if !v.renewable() {
+				copy.Query.Arguments, copy.Warnings = "", nil
+			}
+			copy.Card, copy.Seen = v.remembered(), nil
 		}
 		raw, err := json.Marshal(storedReview{v.sources, copy, v.topic, v.origin, v.rev, v.etag})
 		if err != nil {

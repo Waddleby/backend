@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json/v2"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,19 +64,41 @@ type review struct {
 	OriginID  string `json:"originId,omitempty"`
 	EditField string `json:"editField,omitempty"`
 	returned  bool
-	etag      string
-	Card      connector.ApprovalCard `json:"card"`
-	Provider  string                 `json:"provider"`
-	origin    string
-	ID        string         `json:"id"`
-	Label     string         `json:"label"`
-	Service   string         `json:"service"`
-	Query     turn.ToolQuery `json:"query"`
-	Expires   time.Time      `json:"expires"`
-	Settled   time.Time      `json:"settled,omitzero"`
-	State     string         `json:"state"`
+	// own are writes of this gateway that the subject already has.
+	own  []string
+	etag string
+	// Root is the owner message behind a chain of follow-ups.
+	Root string `json:"root,omitempty"`
+	// Asked orders the actions of one decision. Pip asks for what comes first
+	// before what depends on it.
+	Asked time.Time `json:"asked,omitzero"`
+	// Order is when the first of these was asked for, if the owner asked again.
+	// What depends on it still comes after it.
+	Order time.Time `json:"order,omitzero"`
+	// Seen is what the gateway read about the subject when Pip asked.
+	Seen *sighting `json:"seen,omitempty"`
+	// Same is a digest of what Pip asked for, before the owner changed a word.
+	Same string `json:"same,omitempty"`
+	// Warnings name what is unusual. They are kept only while it is open.
+	Warnings []integration.PromptWarning `json:"warnings,omitempty"`
+	// Remind is when the owner may be told once more that this still waits.
+	Remind time.Time `json:"remind,omitzero"`
+	// Replaces is the ended request this one asks for again.
+	Replaces string `json:"replaces,omitempty"`
+	// Changes says what was different when the owner approved.
+	Changes  string                 `json:"changes,omitempty"`
+	Card     connector.ApprovalCard `json:"card"`
+	Provider string                 `json:"provider"`
+	origin   string
+	ID       string         `json:"id"`
+	Label    string         `json:"label"`
+	Service  string         `json:"service"`
+	Query    turn.ToolQuery `json:"query"`
+	Expires  time.Time      `json:"expires"`
+	Settled  time.Time      `json:"settled,omitzero"`
+	State    string         `json:"state"`
 	// Progress says how far an installation got if it is not simply done, that
-	// Pip withdrew a denied request, or that the service refused a changed one.
+	// Pip withdrew a denied request, or why a changed one did not run.
 	Progress string `json:"progress,omitempty"`
 	// Subject replaces the first field of a card wherever a model or the
 	// journal of settled approvals gets it.
@@ -107,6 +131,8 @@ type account struct {
 	Devices    *int `json:"devices,omitempty"`
 	AllDevices bool `json:"allDevices,omitzero"`
 	Exceptions int  `json:"exceptions,omitzero"`
+	// Connection is offline or setup while a home cannot be followed.
+	Connection string `json:"connection,omitempty"`
 	// Review means that something stays hidden until the owner looks at it.
 	Review bool `json:"review,omitzero"`
 	// Projects counts what the owner shared from one T3 Code server. Its
@@ -249,14 +275,14 @@ func (c *Service) prune() {
 			delete(c.eventPreviews, k)
 		}
 	}
-	// Expiry must never turn a partial group into a successful one. Keep
-	// only a veto for as long as any sibling is still present.
+	// Expiry must never turn a partial group into a successful one. Keep a
+	// veto for as long as any sibling is still present.
 	live := map[string]bool{}
 	active := map[string]bool{}
 	for _, v := range c.reviews {
 		live[v.origin] = true
 		if v.State == "pending" || v.State == "running" || v.State == "submitting" {
-			active[v.origin] = true
+			active[v.family()] = true
 		}
 	}
 	for origin := range c.incomplete {
@@ -269,21 +295,31 @@ func (c *Service) prune() {
 			continue
 		}
 		lostSource := v.State == "pending" && !c.validWorkflowSources(v.topic, v.sources)
-		if v.State != "running" && v.State != "submitting" && (lostSource || !time.Now().Before(v.Expires)) {
-			c.blockResume(v.origin)
-			if v.State == "pending" {
-				c.Metrics.Review("expired")
+		if v.State == "running" || v.State == "submitting" || !lostSource && time.Now().Before(v.Expires) {
+			continue
+		}
+		switch {
+		case v.State == "pending":
+			c.Metrics.Review("expired")
+			ended := v.Expires
+			v.State = "expired"
+			if v.settle(); v.renewable() && !lostSource {
+				// The worker counts from the deadline as well.
+				v.Settled, v.Expires = ended, ended.Add(aDay)
 			}
-			if v.State == "pending" && v.origin != "" && c.Resume != nil {
-				v.State = "expired"
-				v.settle()
-				c.reviewChanged()
-			} else if v.origin != "" && !v.returned && active[v.origin] && c.Resume != nil {
-				v.result = ""
-				v.Expires = time.Now().UTC().Add(10 * time.Minute)
-			} else {
-				delete(c.reviews, id)
+			c.reviewChanged()
+		case v.origin != "" && active[v.family()] && c.Resume != nil:
+			// The receipts of a group stay together while one of it is open.
+			v.result = ""
+			if v.State != "completed" {
+				v.Query.Arguments = ""
 			}
+			v.Expires = time.Now().UTC().Add(10 * time.Minute)
+		default:
+			if v.State != "completed" && v.Progress != "withdrawn" {
+				c.blockResume(v.origin)
+			}
+			delete(c.reviews, id)
 		}
 	}
 }
@@ -375,8 +411,18 @@ func (c *Service) list(scope turn.Scope) (string, error) {
 
 // Only the worker's scoped callback reaches this method. There is no model
 // operation for authorizing a call, configuring a destination or changing a rule.
-func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (_ string, callErr error) {
+func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery) (string, error) {
+	return c.invoke(ctx, scope, q, "")
+}
+
+// invoke also serves the owner who asks for an ended request again. replaces
+// is its ID.
+func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery, replaces string) (_ string, callErr error) {
 	timer := c.Metrics.Request(q.Action)
+	// Everything below compares requests, and this says nothing about what one
+	// does. It only adds a warning.
+	elsewhere := q.Elsewhere
+	q.Elsewhere = false
 	var outcome string
 	defer func() {
 		if outcome == "" {
@@ -402,6 +448,10 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	if q.Action == "list_mcp_tools" {
 		defer c.mu.Unlock()
 		return c.list(scope)
+	}
+	if q.Action == turn.OfferTools {
+		defer c.mu.Unlock()
+		return c.offers(scope, q)
 	}
 	if q.Action == "mcp_result" {
 		defer c.mu.Unlock()
@@ -463,8 +513,8 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 		return result, err
 	}
-	if q.Action == turn.GmailPoll || q.Action == turn.CalendarPoll {
-		if !scope.Scheduled || scope.Topic != "" || (q.Action == turn.GmailPoll && t.Service != "gmail") || (q.Action == turn.CalendarPoll && t.Service != "calendar") || !p.Poll || r.Mode != "allow" || len(q.Arguments) > 8192 {
+	if q.Action == turn.GmailPoll || q.Action == turn.GmailSenderCheck || q.Action == turn.CalendarPoll {
+		if !scope.Scheduled || scope.Topic != "" || (q.Action != turn.CalendarPoll && t.Service != "gmail") || (q.Action == turn.CalendarPoll && t.Service != "calendar") || !p.Poll || r.Mode != "allow" || len(q.Arguments) > 8192 {
 			c.mu.Unlock()
 			return "", errDenied
 		}
@@ -583,10 +633,45 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return "", errDenied
 		}
 	}
+	var seen *sighting
+	switch {
+	case draft.version != "":
+		seen = &sighting{Card: true, Version: draft.version, ends: earliest(time.Now(), draft.to, draft.start)}
+	case change.State != "":
+		seen = &sighting{Card: true, Version: change.State}
+	case !r.Read && (r.Mode == "ask" || scope.StepRevision != ""):
+		c.mu.Unlock()
+		// A failed look only means that a later change cannot be noticed.
+		found, e := c.look(ctx, t, p, q, nil)
+		c.mu.Lock()
+		if !unchanged() {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		if e == nil {
+			seen = found
+		}
+		if seen != nil && seen.gone {
+			c.mu.Unlock()
+			outcome = "changed"
+			return refused(seen.note, "")
+		}
+		if seen != nil && seen.event.ID != "" {
+			calendar, _ := args["calendarId"].(string)
+			c.cachePreviews(t.ID, p.Rev, scope.Topic, calendarID(calendar), []eventContext{seen.event})
+		}
+	}
 	if r.Mode == "ask" || scope.StepRevision != "" {
+		c.mu.Unlock()
+		warnings := c.warn(ctx, t, r, q, seen, elsewhere)
+		c.mu.Lock()
+		if !unchanged() {
+			c.mu.Unlock()
+			return "", errDenied
+		}
 		defer c.mu.Unlock()
-		if scope.Topic == "" || len(c.reviews) >= 64 {
-			if len(c.reviews) >= 64 {
+		if scope.Topic == "" || len(c.reviews) >= maxKept {
+			if scope.Topic != "" {
 				outcome = "full"
 			}
 			return "", errDenied
@@ -625,13 +710,28 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if !integration.ValidID(origin) {
 			origin = ""
 		}
-		v := &review{Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
+		if why := c.crowded(cmp.Or(scope.Resume, origin)); why != "" {
+			outcome = "full"
+			return refused(why+" Make no more requests now. Tell the owner once which ones are missing.", "")
+		}
+		v := &review{Asked: time.Now().UTC(), Replaces: replaces, Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: deadline(time.Now(), lifetime(t, r, scope.StepRevision != "", seen), seen), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
 		if t.Service == "calendar" && !r.Read {
 			calendar, _ := args["calendarId"].(string)
 			event, _ := args["eventId"].(string)
 			cached := c.eventPreviews[eventKey{t.ID, p.Rev, scope.Topic, calendarID(calendar), event}]
 			if time.Now().Before(cached.until) {
 				v.etag = cached.ETag
+			}
+		}
+		if v.Seen = seen; seen != nil {
+			v.etag = cmp.Or(seen.etag, v.etag)
+			if seen.file != "" {
+				// These two have a field for the new name.
+				label := cmp.Or(map[string]string{"update_file": "Current name", "copy_file": "Copy of"}[q.Tool], "File")
+				v.Card.Fields = slices.Insert(v.Card.Fields, 0, connector.ApprovalField{Label: label, Value: seen.file})
+			}
+			if seen.guests > 0 && !r.Read && q.Tool != "respond_to_event" {
+				v.Card.Add("Guests", strconv.Itoa(seen.guests)+map[bool]string{true: " person gets a message", false: " people get a message"}[seen.guests == 1])
 			}
 		}
 		if device.State != "" {
@@ -650,6 +750,15 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 				v.Expires = deadline
 			}
 		}
+		v.Same = same(q)
+		if old := c.reviews[replaces]; old != nil {
+			v.Order, v.Root = old.order(), old.Root
+		}
+		if scope.Resume != "" {
+			v.Root = c.family(scope.Resume)
+		}
+		v.Warnings = warnings
+		v.Remind = reminder(time.Now(), v)
 		v.OriginID = origin
 		v.EditField = editableField(t.Service, q.Tool)
 		// Reserve capacity and deduplicate the request while the worker journals it.
@@ -796,6 +905,9 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 		}
 		if q.Action == turn.WelcomeInbox {
 			return reader.welcomeInbox(ctx, time.Now())
+		}
+		if q.Action == turn.GmailSenderCheck {
+			return reader.checkSender(ctx, q.Arguments)
 		}
 		if q.Action != turn.GmailPoll {
 			return reader.google(ctx, t.Service, q.Tool, q.Arguments, c.Zone)
@@ -1015,8 +1127,13 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 					} else if client := c.homeClient(t.ID); client != nil {
 						a.Review = client.NeedsReview()
 					}
-					if c.homeStatus[t.ID] == "sign_in" {
+					switch client := c.homeClient(t.ID); {
+					case c.homeStatus[t.ID] == "sign_in":
 						a.AccessIssue = "sign_in"
+					case c.homeStatus[t.ID] == "setup":
+						a.Connection = "setup"
+					case client != nil && client.Offline():
+						a.Connection = "offline"
 					}
 				}
 				if t.Service == t3code.ID {

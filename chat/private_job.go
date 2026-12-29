@@ -55,6 +55,12 @@ func (p *privateJob) scope() *turn.MemoryScope {
 	}
 }
 
+// writesBrief tells whether the owner reads the words of this job. The choice
+// of articles has none.
+func (p *privateJob) writesBrief() bool {
+	return p.kind == "meeting" || p.briefPlanner() && !strings.HasPrefix(p.objective, selectArticles)
+}
+
 func (p *privateJob) active(ctx context.Context, tx interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, j *Job) error {
@@ -260,10 +266,11 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 	if p.onboarding() {
 		data["memoryTask"] = p.version
 	} else if p.version == "call-summary" && p.kind == "reflection" {
-		text, e := j.callEvidence(ctx, tx)
+		text, ended, e := j.callEvidence(ctx, tx, s.schedule.zone)
 		if e != nil {
 			return nil, e
 		}
+		data["localTime"] = ended.Format(time.RFC3339)
 		data["memoryTask"] = p.version
 		data["evidence"] = text
 	} else if p.version == "call-picture" && p.kind == "reflection" {
@@ -344,6 +351,15 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 			return nil, err
 		}
 		data["messages"] = jsontext.Value(messages)
+	}
+	if p.writesBrief() {
+		wishes, err := j.savedWishes(ctx, tx, "communication", "delivery")
+		if err != nil {
+			return nil, err
+		}
+		if len(wishes) > 0 {
+			data["wishes"] = wishes
+		}
 	}
 	b, err := json.Marshal(data, json.Deterministic(true))
 	if err != nil || len(b) > 16<<10 {
@@ -517,7 +533,7 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 				if p.onboarding() {
 					e = j.finishOnboarding(ctx, batch, a.Final)
 				} else if p.version == "call-summary" {
-					e = j.finishCallSummary(ctx, batch, a.Final)
+					e = j.finishCallSummary(ctx, batch, s.schedule.zone, a.Final)
 				} else if p.version == "call-picture" {
 					e = j.finishPicture(ctx, batch, a.Final)
 				} else if p.version == threadSummary {

@@ -250,7 +250,7 @@ func (s *session) subscribe(ctx context.Context, devices []string) (states, erro
 	return m, nil
 }
 
-func (s *session) keepAlive(ctx context.Context) error {
+func (s *session) keepAlive(ctx context.Context, alive func()) error {
 	ticker := time.NewTicker(20 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -264,6 +264,7 @@ func (s *session) keepAlive(ctx context.Context) error {
 			if err != nil {
 				return ErrUnavailable
 			}
+			alive()
 		}
 	}
 }

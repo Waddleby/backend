@@ -62,6 +62,10 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 		text += "\n\n" + inference.ResearchBrowserGuide
 	}
 	input := append([]any{obj{"type": "message", "role": "developer", "content": []obj{{"type": "input_text", "text": text}}}}, messages(s.Text)...)
+	if list := offered(r.Offers); list != "" && allowed["call_mcp_tool"] {
+		// Before the conversation, so that both stay in the prompt cache.
+		input = slices.Insert(input, 1, any(message(list)))
+	}
 	if r.File != nil {
 		var parts []obj
 		for i, f := range r.File.All() {
@@ -85,8 +89,8 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 	if pref.Effort != "" && pref.Effort != "default" {
 		p["reasoning"] = obj{"effort": pref.Effort}
 	}
-	// Priority uses the plan up faster, so only a call and a short lookup ask for it.
-	if r.Call || r.Quick {
+	// Priority uses the plan up faster, so it is only for a person who waits.
+	if r.Waited {
 		p["service_tier"] = "priority"
 	}
 	if r.Research {
@@ -204,6 +208,10 @@ func generate(ctx context.Context, send transport, p obj, updates <-chan turn.Up
 	return res, pending, err
 }
 
+// A caller who has waited this long hears about a failure instead of waiting
+// for a second try.
+const callPatience = 10 * time.Second
+
 func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options, send transport, socket bool, key string) (ans turn.Answer, err error) {
 	started := time.Now()
 	if ext.Trace == nil {
@@ -301,6 +309,13 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			}
 		}
 		res, changes, e := generate(ctx, send, p, updates, preview)
+		if failure, ok := errors.AsType[*providerFailure](e); ok && p["service_tier"] != nil && (failure.param == "service_tier" || strings.Contains(failure.code, "service_tier")) {
+			// Refused before any work, because this plan or model has no Priority.
+			delete(p, "service_tier")
+			var more []turn.Update
+			res, more, e = generate(ctx, send, p, updates, preview)
+			changes = append(changes, more...)
+		}
 		if m.FirstEventMS == 0 {
 			first := res.firstOutput
 			if first.IsZero() && len(res.Output) > 0 {
@@ -357,10 +372,15 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			if r.Research {
 				slog.Debug("research request failed", "transportSocket", socket, "category", researchFailure(e))
 			}
-			// Only an explicit HTTP capacity refusal on the first request is
-			// safe to resubmit. Stream errors and quota exhaustion stay terminal.
-			if failure, ok := errors.AsType[*providerFailure](e); ok && round == 1 && failure.status == 429 && failure.code == "rate_limit_exceeded" && r.Research {
-				return ans, turn.ErrOverloaded
+			// Only an explicit refusal of the first request is safe to resubmit.
+			// The worker does that once. A lost connection leaves the outcome
+			// unknown, so it stays terminal like quota exhaustion.
+			if failure, ok := errors.AsType[*providerFailure](e); ok && round == 1 {
+				untouched := m.Tokens == 0 && res.firstOutput.IsZero()
+				soon := time.Since(started) < callPatience && failure.passing()
+				if r.Research && failure.status == 429 && failure.code == "rate_limit_exceeded" || r.Spoken() && untouched && soon {
+					return ans, errors.Join(turn.ErrOverloaded, failure)
+				}
 			}
 			return ans, e
 		}

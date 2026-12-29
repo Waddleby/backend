@@ -305,7 +305,15 @@ func TestReadOnlyScope(t *testing.T) {
 	if _, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "mcp_result"}); !errors.Is(err, errDenied) {
 		t.Fatal("a side question read approval results", err)
 	}
+	likely := turn.ToolQuery{Action: turn.OfferTools, Arguments: `{"likely":["example.update","example.list"],"used":["other.update"]}`}
+	if out, err := c.Invoke(t.Context(), scope, likely); err != nil || strings.Contains(out, "update") {
+		t.Fatal("a side question got a change up front", out, err)
+	}
 	scope.ReadOnly = false
+	// The account has no rule for list, so only update is permitted.
+	if out, err := c.Invoke(t.Context(), scope, likely); err != nil || !strings.Contains(out, `"tool":"update"`) || strings.Contains(out, `"tool":"list"`) {
+		t.Fatal("likely tools ignore permissions", out, err)
+	}
 	if out, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "list_mcp_tools"}); err != nil || !strings.Contains(out, "update") {
 		t.Fatal("the conversation lost its own access", out, err)
 	}

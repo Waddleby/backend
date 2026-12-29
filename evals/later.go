@@ -104,8 +104,12 @@ func (l *Later) Prepare(ctx context.Context) error {
 		c.References[name] = role.Winner
 	}
 	// Jay's cases need real browsers, which only its own guide can start.
-	if i := slices.Index(names, "jay"); i >= 0 && os.Getenv("WADDLEBY_JAY_LAB") == "" {
-		say(l.Out, "%s\n", "Jay is left out: start its test browsers first, see evals/jay/README.md.")
+	if i := slices.Index(names, "jay"); i >= 0 && (l.Fake || os.Getenv("WADDLEBY_JAY_LAB") == "") {
+		why := "start its test browsers first"
+		if l.Fake {
+			why = "invented answers cannot use a browser"
+		}
+		say(l.Out, "Jay is left out: %s, see evals/jay/README.md.\n", why)
 		names = slices.Delete(names, i, i+1)
 	}
 	if len(names) == 0 {

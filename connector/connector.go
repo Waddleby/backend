@@ -303,6 +303,10 @@ func (o Origin) Clean() Origin {
 
 const BatchLimit = 12
 
+// EarlierChange starts the first change of a device in a text that is about a
+// later one, such as the opening of a door that is shut again.
+const EarlierChange = " Before that: "
+
 // Event contains evidence for an isolated check. Only acknowledge an
 // upstream cursor after Publish succeeds.
 type Event struct {

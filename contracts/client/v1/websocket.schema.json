@@ -13,6 +13,10 @@
         "phase": {
           "type": "string",
           "description": "Currently starting, model, reading, preparing, writing, retrying or finishing."
+        },
+        "activity": {
+          "type": "string",
+          "description": "What the running turn looks at. It stays until the turn looks at something else. Currently mail, calendar, contacts, files, home, weather, routes, tasks, messages, work, news, notes, history, web or app. Show an unknown one like app. It never names an account, a query or any content."
         }
       },
       "required": ["event", "replyTo", "text"]

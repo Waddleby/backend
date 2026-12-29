@@ -20,7 +20,9 @@ type note struct {
 	Origin   string `json:"origin,omitempty"`
 	Observed string `json:"observed"`
 	Expires  string `json:"expires,omitempty"`
-	Body     string `json:"body"`
+	// When the owner last reworded the note.
+	Corrected string `json:"corrected,omitempty"`
+	Body      string `json:"body"`
 	// Scope is topic for a note of this project. The default is global.
 	Scope string `json:"scope,omitempty"`
 }
@@ -127,7 +129,7 @@ func (c scenario) remembers(r *turn.Request) error {
 	}
 	r.Recall = func(q turn.MemoryQuery) (turn.MemoryPage, error) {
 		item := func(n note) turn.MemoryItem {
-			return turn.MemoryItem{Ref: n.Ref, Scope: n.Scope, Category: n.Category, Origin: n.Origin, Revision: 1, Observed: n.Observed, Expires: n.Expires, Evidence: 1}
+			return turn.MemoryItem{Ref: n.Ref, Scope: n.Scope, Category: n.Category, Origin: n.Origin, Revision: 1, Observed: n.Observed, Expires: n.Expires, Corrected: n.Corrected, Evidence: 1}
 		}
 		if q.Ref != "" {
 			i := slices.IndexFunc(notes, func(n note) bool { return n.Ref == q.Ref })

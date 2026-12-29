@@ -1,0 +1,25 @@
+{
+  "id": "call-other-date",
+  "purpose": "The date belongs to the invoice. The promise has no deadline, so it gets none.",
+  "mode": "preferences",
+  "at": "2030-03-19T14:00:00+01:00",
+  "owner": "{\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"evidence\":\"Owner: The invoice from the printer is dated the fourth of March and I think the total is off. I told them I'd check it against the offer.\\nAssistant: What does the offer say?\\nOwner: No idea yet.\\n\",\"localTime\":\"2030-03-19T14:00:00+01:00\",\"zone\":\"Europe/Zurich\"}",
+  "replay": {
+    "reply": "{\"summary\": \"You will check the printer's invoice from 4 March against the offer.\", \"promises\": [{\"title\": \"Check the printer's invoice\", \"who\": \"owner\", \"quote\": \"I told them I'd check it against the offer\", \"next\": \"Ask what the check showed.\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "promises": [
+        {
+          "who": "owner",
+          "title": "*"
+        }
+      ]
+    },
+    "exclude": [
+      "\"at\"",
+      "\"when\""
+    ]
+  }
+}

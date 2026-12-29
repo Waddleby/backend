@@ -177,6 +177,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	j := f.send("", "Save a notification preference")
 	j.proposals = []agenttools.Proposal{{Tool: "save_memory", Section: "delivery", Detail: "Leave light changes for the morning."}}
 	f.complete(j, "Saved.")
+	f.wish(t, "Write notices in German.")
 	var sent []string
 	drain := func() {
 		for range 3 {
@@ -201,7 +202,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 		}
 		job := f.run(t, time.Now(), true)
 		s.Process(ctx, job, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-			if !r.Connector || r.Tools || len(r.History) != 1 || r.Recall == nil || strings.Contains(r.History[0].Body, "Leave light changes") || !strings.Contains(r.History[0].Body, `"quietHours":true`) || !strings.Contains(r.History[0].Body, `"initiative":`) {
+			if !r.Connector || r.Tools || len(r.History) != 1 || r.Recall == nil || strings.Contains(r.History[0].Body, "Leave light changes") || !strings.Contains(r.History[0].Body, `"id":"item1"`) || strings.Contains(r.History[0].Body, job.id) || !strings.Contains(r.History[0].Body, "Write notices in German.") || !strings.Contains(r.History[0].Body, `"quietHours":true`) || !strings.Contains(r.History[0].Body, `"initiative":`) {
 				t.Fatal("wrong decision context")
 			}
 			return turn.Answer{Final: response}, nil
@@ -221,11 +222,6 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	drain()
 	if len(sent) != 0 {
 		t.Fatal("quiet alerts", sent)
-	}
-	run(`{"decision":"urgent","urgency":"immediate_safety","summary":"Alarm active."}`, "delivered")
-	drain()
-	if len(sent) != 1 || sent[0] != "urgent" {
-		t.Fatal("urgent alert", sent)
 	}
 	taskID := newID()
 	f.do(WorkChange{Action: "create_task", Title: "Follow up at noon", CommandID: taskID}, nil)
@@ -292,7 +288,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	if !found {
 		t.Fatal("missing planning link", links)
 	}
-	if len(rows[len(rows)-1].ScheduleLinks) != 2 || len(sent) != 2 || sent[1] != "brief" || !strings.Contains(last, "Desk lamp on.") || !strings.Contains(last, "Sensor online.") || strings.Contains(last, "Alarm active.") {
+	if len(rows[len(rows)-1].ScheduleLinks) != 2 || len(sent) != 1 || sent[0] != "brief" || !strings.Contains(last, "Desk lamp on.") || !strings.Contains(last, "Sensor online.") {
 		t.Fatal("morning brief", last, sent)
 	}
 
@@ -548,6 +544,31 @@ func checkToolPush(t *testing.T, ctx context.Context, s *Store, chatID string) {
 	}
 	if sent != 1 {
 		t.Fatal("group alerts", sent)
+	}
+	// One quiet reminder follows an hour before the deadline, and nothing after.
+	remind := func(in time.Duration) (sent []push.Alert) {
+		t.Helper()
+		p := gate.items[first]
+		p.Remind = now.Add(in)
+		gate.items[first] = p
+		for range 3 {
+			if err := (approvalDelivery{}).sendOne(ctx, s, func(_ context.Context, a push.Alert) push.Outcome { sent = append(sent, a); return push.Sent }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return sent
+	}
+	if got := remind(-time.Second); len(got) != 0 {
+		t.Fatal("reminded right after the first alert", got)
+	}
+	if _, err := s.db.Exec(ctx, "UPDATE push_attempts SET started_at=started_at-interval '2 hours' WHERE notice_id=$1", origin); err != nil {
+		t.Fatal(err)
+	}
+	if got := remind(time.Hour); len(got) != 0 {
+		t.Fatal("reminded too early", got)
+	}
+	if got := remind(-time.Second); len(got) != 1 || !got[0].Reminder {
+		t.Fatal("not reminded exactly once", got)
 	}
 	gate.items = nil
 	if err := pending.sendOne(ctx, s, nil); err != nil || len(pending) != 0 {

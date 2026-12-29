@@ -15,7 +15,7 @@ const driveFields = "id,name,mimeType,modifiedTime,createdTime,webViewLink,paren
 func (g googleReader) driveTool(ctx context.Context, name string, a googleArgs) (string, error) {
 	params := a.pagination("pageSize")
 	file := driveBase + "files/" + a.str("fileId")
-	write := url.Values{"supportsAllDrives": {"true"}, "fields": {"id,name,webViewLink,trashed"}}
+	write := url.Values{"supportsAllDrives": {"true"}, "fields": {"id,name,webViewLink,trashed,modifiedTime,headRevisionId"}}
 	body := map[string]any{}
 	if title := a.str("title"); title != "" {
 		body["name"] = title

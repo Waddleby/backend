@@ -40,7 +40,7 @@ func TestReservedCapacity(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := admission{backgroundMax: tc.backgroundMax}
-			got, _, err := a.next(t.Context(), tc.queue, tc.used, tc.incidents)
+			got, err := a.next(t.Context(), tc.queue, tc.used, tc.incidents)
 			if err != nil || got != tc.want {
 				t.Fatalf("admitted %p, want %p: %v", got, tc.want, err)
 			}

@@ -73,7 +73,10 @@ func splitComparison(body string) (string, *agenttools.Comparison) {
 		return "NO_UPDATE", nil
 	}
 	var c agenttools.Comparison
-	if len(raw) > 12<<10 || json.Unmarshal([]byte(strings.TrimSpace(raw)), &c, json.RejectUnknownMembers(true)) != nil || !c.Valid() {
+	if len(raw) > 12<<10 || json.Unmarshal([]byte(strings.TrimSpace(raw)), &c, json.RejectUnknownMembers(true)) != nil {
+		return text, nil
+	}
+	if c.MarkPrices(); !c.Valid() {
 		return text, nil
 	}
 	for _, o := range c.Options {
@@ -144,6 +147,7 @@ func publishComparisons(ctx context.Context, tx pgx.Tx, topic, msg, turn string)
 		return err
 	}
 	for _, c := range lists {
+		c.MarkPrices() // A held result can be from an earlier version.
 		id, err := saveComparison(ctx, tx, topic, msg, at, c)
 		if err != nil {
 			return err
@@ -221,7 +225,7 @@ func comparisonContext(ctx context.Context, tx pgx.Tx, topic string) ([]shortlis
  'options',(SELECT jsonb_agg(jsonb_build_object('name',o.label,'state',o.state,'current',o.current,'hasFeedback',o.feedback))
  FROM (SELECT o.label,o.state,o.outcome<>'' AND o.feedback_seq>coalesce((SELECT max(context_floor) FROM chat_memory c JOIN topics t ON t.id=c.chat_id WHERE t.is_chat OR t.id=b.topic_id),0) AS feedback,EXISTS(SELECT FROM option_reports r WHERE r.option_id=o.id AND r.message_id=b.message_id) AS current
  FROM shortlist_options o WHERE o.list_id=b.id ORDER BY state='selected' DESC,3 DESC,o.label LIMIT 8)o)))
- FROM (SELECT * FROM shortlists WHERE topic_id=$1 ORDER BY observed_at DESC LIMIT 4)b`, topic).Scan(&out)
+ FROM (SELECT * FROM shortlists WHERE topic_id=$1 AND agent_sees(message_id) ORDER BY observed_at DESC LIMIT 4)b`, topic).Scan(&out)
 	return out, err
 }
 

@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"waddleby.local/waddleby/inference"
@@ -71,6 +73,66 @@ func TestNoReplayAfterUncertainFailure(t *testing.T) {
 		t.Fatal(count, err)
 	}
 }
+
+// Someone waits on the phone, so a refusal that came before any work goes back
+// to the worker, which asks once more. Everything else stays as it ended.
+func TestRefusedCall(t *testing.T) {
+	call := example()
+	call.Call, call.Difficult = true, true
+	fail := func(status int, code string, header ...string) func() error {
+		h := http.Header{}
+		for i := 0; i < len(header); i += 2 {
+			h.Set(header[i], header[i+1])
+		}
+		return func() error { return problem{Code: code}.fail(status, h) }
+	}
+	refused := fail(200, "server_is_overloaded")
+	read := response{Model: "gpt-6.2-sol", ID: "first", Usage: usage{Total: 9, Input: 8, Output: 1}, Output: []json.RawMessage{
+		raw(obj{"type": "function_call", "name": "load_tools", "call_id": "a", "arguments": `{"names":["create_topic"]}`})}}
+	for name, tc := range map[string]struct {
+		request turn.Request
+		first   []response
+		last    response
+		err     func() error
+		after   time.Duration
+		again   turn.Problem
+	}{
+		"refused":           {request: call, err: refused, again: turn.Outage},
+		"short wait":        {request: call, err: fail(429, "rate_limit_exceeded", "Retry-After", "1"), again: turn.RateLimit},
+		"long wait":         {request: call, err: fail(429, "rate_limit_exceeded", "Retry-After", "20")},
+		"long wait in ms":   {request: call, err: fail(429, "slow_down", "Retry-After-Ms", "20000")},
+		"asked not to":      {request: call, err: fail(503, "server_is_overloaded", "X-Should-Retry", "false")},
+		"slow":              {request: call, err: refused, after: 11 * time.Second},
+		"old connection":    {request: call, err: fail(200, "websocket_connection_limit_reached"), again: turn.Outage},
+		"lost":              {request: call, err: func() error { return lost("WS disconnected") }},
+		"plan limit":        {request: call, err: fail(429, "subscription_sharing_usage_limit_exceeded")},
+		"had begun":         {request: call, last: response{firstOutput: time.Now()}, err: refused},
+		"had used the plan": {request: call, last: response{Usage: usage{Total: 9, Input: 9}}, err: refused},
+		"after a tool":      {request: call, first: []response{read}, err: refused},
+		"typed":             {request: example(), err: refused},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				sent := 0
+				_, err := run(t.Context(), tc.request, nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
+					if sent++; sent <= len(tc.first) {
+						return tc.first[sent-1], nil
+					}
+					time.Sleep(tc.after)
+					return tc.last, tc.err()
+				}, true, "x")
+				if errors.Is(err, turn.ErrOverloaded) != (tc.again != "") || err == nil || sent != len(tc.first)+1 {
+					t.Fatal(sent, err)
+				}
+				// The owner's notice names the real problem.
+				if p, _ := turn.Trouble(err); tc.again != "" && p.Problem != tc.again {
+					t.Fatal(p.Problem)
+				}
+			})
+		})
+	}
+}
+
 func TestResearchAndPrivateMode(t *testing.T) {
 	r := turn.Request{Role: turn.Kite, Research: true, History: []turn.Line{{Author: "owner", Body: "Research trees"}}}
 	send := func(ctx context.Context, p obj, _ func(string) error) (response, error) {
@@ -161,7 +223,7 @@ func TestSeveralRequestsInOneStep(t *testing.T) {
 // The request for a lookup holds the question and nothing of the conversation.
 func TestLookUpRequestIsIsolated(t *testing.T) {
 	r := example()
-	r.Call = true
+	r.Waited = true
 	r.Memory = &turn.MemoryScope{Books: []string{"global"}}
 	r.History = []turn.Line{{Author: "workspace", Body: `{"profile":"Private note"}`}, {Author: "owner", Body: "Private question"}}
 	send := func(_ context.Context, p obj, _ func(string) error) (response, error) {

@@ -34,7 +34,63 @@ func checkRoles(t *testing.T, ctx context.Context, parent *Store, main string) {
 	t.Run("on_demand", func(t *testing.T) { f.t = t; f.checkHandoff() })
 	t.Run("private_reply", func(t *testing.T) { f.t = t; f.checkPrivateReply() })
 	t.Run("private_recovery", func(t *testing.T) { f.t = t; f.checkPrivateRecovery() })
+	t.Run("brief_wishes", func(t *testing.T) { f.t = t; f.checkBriefWishes() })
 	t.Run("reflection", func(t *testing.T) { f.t = t; f.checkReflection() })
+}
+
+// A brief follows the owner's wishes for language and length. It never sees
+// notes of a topic or a guess, and a forgotten wish withdraws the brief.
+func (f investigationFixture) checkBriefWishes() {
+	topic := f.topic("Allotment").ID
+	due := time.Now().UTC().Add(time.Hour)
+	forget := ""
+	err := f.store.connectorChange(f.ctx, func(tx pgx.Tx) (bool, error) {
+		for _, n := range []struct{ book, category, origin, body string }{
+			{f.chat, "communication", "owner", "Write my briefs in German."},
+			{f.chat, "delivery", "assistant", "Keep the morning brief to one sentence."},
+			{f.chat, "communication", "inferred", "Prefers long explanations."},
+			{f.chat, "travel", "owner", "I prefer window seats."},
+			{topic, "communication", "owner", "Write to the allotment club in English."},
+		} {
+			m, err := readMemory(f.ctx, tx, n.book)
+			if err != nil {
+				return false, err
+			}
+			c := MemoryChange{Action: "add", ID: newID(), ChatID: n.book, Version: m.Version, Category: n.category, Body: n.body, origin: n.origin}
+			if err := m.apply(f.ctx, tx, c); err != nil {
+				return false, err
+			}
+			if n.category == "delivery" {
+				forget = n.body
+			}
+		}
+		if err := holdForBrief(f.ctx, tx, newID(), "event", f.chat, "The plumber comes at 08:15.", nil); err != nil {
+			return false, err
+		}
+		plan, items, err := morningInputs(f.ctx, tx, due)
+		if err != nil {
+			return false, err
+		}
+		return queueDaily(f.ctx, tx, "morning", due, plan, items)
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	j := f.private("morning")
+	f.perform(j, turn.Lark, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
+		var in struct {
+			Wishes []string `json:"wishes"`
+		}
+		if err := json.Unmarshal([]byte(r.History[0].Body), &in); err != nil {
+			f.t.Fatal(err)
+		}
+		if want := []string{"Write my briefs in German.", forget}; !slices.Equal(in.Wishes, want) {
+			f.t.Errorf("wishes %q, want %q", in.Wishes, want)
+		}
+		f.remember("", "/forget "+forget)
+		return turn.Answer{Final: `{"summary":"","sources":[]}`}
+	})
+	f.assertJob(j.id, "cancelled")
 }
 
 func (f investigationFixture) private(kind string) *Job {

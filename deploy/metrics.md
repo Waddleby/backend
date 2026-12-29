@@ -46,6 +46,8 @@ Check targets with `up{job=~"waddleby-.*"}`. A value of 1 means the scraper reac
 - `waddleby_slots{lane}` shows configured capacity, reserved headroom and active worker reservations. Reserved capacity is part of the total.
 - `waddleby_model_tokens_total{kind,role}` counts provider-reported usage at the agent. Cached tokens are included in input. Do not sum all kinds. Missing reports are excluded. `waddleby_model_first_event_seconds` and `waddleby_model_retries_total` measure provider behavior.
 - `waddleby_model_unavailable{problem}` is 1 while background work waits for the model provider. `problem` is `limit`, `sign_in`, `refused`, `model`, `outage`, `rate` or `agent`. `waddleby_updates_waiting` counts the updates that wait. The worker refreshes both every 15 seconds. `event/abandoned` counts updates given up because of their age or number.
+- `waddleby_model_steps{waited}` is the number of model requests of each completed turn. `waited="true"` means that a person waited for the answer.
+- `waddleby_connected_tools_total{service,found}` counts calls of connected tools in chats, topics and calls. `offered` and `recent` tools were [in the prompt](agents.md#likely-tools), `searched` ones took extra steps.
 - `waddleby_db_connections{state}` and `waddleby_db_wait_seconds_total` show pool pressure. `waddleby_nats_reconnects_total` counts reconnects since process startup. Go and process collectors provide memory, goroutine and restart signals.
 
 The worker initializes failure counters at zero. A rate needs a sample before the failure, so also check logs for errors during startup. For the busiest worker operations by failure rate per second, use

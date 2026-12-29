@@ -77,19 +77,26 @@ func (b *Bus) IsConnected() bool { return b.nc.IsConnected() }
 
 func (b *Bus) Notify() { _ = b.nc.Publish(Sync, nil) }
 
-func (b *Bus) progress(subject string, phase turn.Phase) {
-	if !phase.Valid() {
+func (b *Bus) progress(subject string, p turn.Progress) {
+	if !p.Valid() {
 		return
 	}
 	msg := nats.NewMsg(subject)
-	msg.Header.Set("Waddleby-Progress", string(phase))
+	msg.Header.Set("Waddleby-Progress", string(p.Phase))
+	if p.Activity != "" {
+		msg.Header.Set("Waddleby-Activity", string(p.Activity))
+	}
 	_ = b.nc.PublishMsg(msg)
+}
+
+func progressOf(h nats.Header) turn.Progress {
+	return turn.Progress{Phase: turn.Phase(h.Get("Waddleby-Progress")), Activity: turn.Activity(h.Get("Waddleby-Activity"))}
 }
 
 func (b *Bus) Preview(id, text string) { _ = b.nc.Publish(Preview+id, []byte(text)) }
 
 // Attach registers hints only. Subscribers recover missed hints from SQL.
-func (b *Bus) Attach(invalidate func(), preview func(string, string, turn.Phase)) error {
+func (b *Bus) Attach(invalidate func(), preview func(string, string, turn.Progress)) error {
 	b.nc.SetReconnectHandler(func(*nats.Conn) {
 		if preview == nil {
 			// An API that stayed connected missed both clears and commits.
@@ -99,7 +106,7 @@ func (b *Bus) Attach(invalidate func(), preview func(string, string, turn.Phase)
 			return
 		}
 		// Open sockets may have missed preview clears and SQL changes.
-		preview("", "", "")
+		preview("", "", turn.Progress{})
 		invalidate()
 	})
 	if _, err := b.nc.Subscribe(Sync, func(*nats.Msg) { invalidate() }); err != nil {
@@ -108,10 +115,10 @@ func (b *Bus) Attach(invalidate func(), preview func(string, string, turn.Phase)
 	if preview != nil {
 		if _, err := b.nc.Subscribe(Preview+"*", func(m *nats.Msg) {
 			if m.Subject == previewReset {
-				preview("", "", "")
+				preview("", "", turn.Progress{})
 				return
 			}
-			preview(strings.TrimPrefix(m.Subject, Preview), string(m.Data), turn.Phase(m.Header.Get("Waddleby-Progress")))
+			preview(strings.TrimPrefix(m.Subject, Preview), string(m.Data), progressOf(m.Header))
 		}); err != nil {
 			return err
 		}
@@ -310,7 +317,7 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 				}
 				continue
 			}
-			if p := turn.Phase(f.Header.Get("Waddleby-Progress")); p != "" {
+			if p := progressOf(f.Header); p.Phase != "" {
 				if r.PreviewID != "" && p.Valid() {
 					b.progress(Preview+r.PreviewID, p)
 				}
@@ -405,7 +412,7 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 	failure := turn.Answer{Metrics: a.Metrics, Steps: a.Steps}
 	switch msg.Header.Get("Waddleby-Failure") {
 	case "overload":
-		return failure, true, turn.ErrOverloaded
+		return failure, true, errors.Join(turn.ErrOverloaded, reported(msg.Header))
 	case "timeout":
 		return failure, true, errors.Join(turn.ErrFailed, context.DeadlineExceeded)
 	case "provider":
@@ -653,7 +660,7 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 		}()
 	}
 	if r.Interactive {
-		r.Report = func(p turn.Phase) { b.progress(delta+r.ID, p) }
+		r.Report = func(p turn.Progress) { b.progress(delta+r.ID, p) }
 	}
 	if r.Research && !r.Monitor {
 		r.Search = func(queries []string) {
@@ -703,10 +710,10 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	if failure != "" {
 		msg.Header.Set("Waddleby-Failure", failure)
 	}
-	if failure == "provider" && problem != nil {
+	if (failure == "provider" || failure == "overload") && problem != nil {
 		msg.Header.Set("Waddleby-Problem", string(problem.Problem))
 		if !problem.Until.IsZero() {
-			msg.Header.Set("Waddleby-Until", problem.Until.UTC().Format(time.RFC3339))
+			msg.Header.Set("Waddleby-Until", problem.Until.UTC().Format(time.RFC3339Nano))
 		}
 	}
 	if a.Metrics != (turn.Metrics{}) {

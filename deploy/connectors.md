@@ -153,7 +153,7 @@ Chat decisions work without push. APNs requires an Apple developer account, a si
 docker compose up -d --build --wait chat
 ```
 
-Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. If a ten-minute review expires during quiet hours it cannot be acted on later. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Delivery is best effort. The alert has generic text and opaque conversation and prompt or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval appears in Chat and For You. Opening a notification cannot grant consent.
+Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. A request that [waits for hours](#how-long-an-approval-waits) is announced when the quiet hours end. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Requests of one message cause one alert. An email, a message or a calendar change that waits for two hours or longer gets one silent reminder an hour before it ends, or shortly before quiet hours if it would fall into them. It takes the place of the first alert. Delivery is best effort. The alert has generic text and opaque conversation and prompt or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval appears in Chat and For You. Opening a notification cannot grant consent.
 
 Apple documents [client registration](https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns), [provider signing](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns) and [HTTP/2 delivery](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns).
 
@@ -162,4 +162,61 @@ Apple documents [client registration](https://developer.apple.com/documentation/
 
 Implement a local [PresentApproval](../connector/approval.go) function and register it in [approvalPresenters](../console/approval_cards.go). Render a copy of the arguments. Use ordered fields for the destination, timing and exact content. Explain any notifications or other effects. Name the confirmation after the action, and make refusal unambiguous. See [Calendar](../console/google_calendar.go) and [Discord](../connector/discord/settings.go). The gateway includes remaining inputs and keeps the immutable query for execution. Remote MCP servers receive a generic review with expanded arguments. No connector can inject scripts or choose an approval endpoint.
 
-Calendar reviews can reuse a listing already obtained with the same permission revision, account, topic and calendar. When Google supplied a version tag, the approved update includes an If-Match condition. An event changed since review needs a fresh request. When the title is unavailable the card identifies the event by ID.
+### How long an approval waits
+
+| Request | Waits for up to |
+| --- | --- |
+| Email, draft, label on one message, reply in a Slack thread or direct message | 24 hours |
+| Answer to an invitation | 24 hours, at most until the meeting starts |
+| New or changed event, new time for a meeting | 24 hours, at most until the event is over or the new time has come |
+| Other changes in Drive, Sheets and Tasks, new files and documents, new issue or page on GitHub, Linear or Notion | 24 hours |
+| Read that needs approval | 24 hours. Nothing is read before |
+| Areas of Home Assistant | 24 hours |
+| Changes in an existing Doc or presentation | 12 hours. Google keeps a revision valid for 24, and Pip read it earlier |
+| Comment or pull request on GitHub, Linear or Notion, message to a Slack channel or on Discord | 4 hours. The gateway does not see how the conversation moves on |
+| Updates and repairs of Home Assistant | 4 hours |
+| Sharing or trashing a file, a mail filter, deleting an event | 1 hour |
+| Home Assistant device, such as a light or a lock | 10 minutes |
+| Any other change on a remote MCP server | 10 minutes. The gateway cannot read it again |
+| Step of a workflow | 10 minutes. The next step needs results that are only kept that long |
+
+If the gateway could not read what a request is about when Pip asked, for example because reading is blocked, the request also gets 10 minutes. Changing the permissions, the sign-in or the account ends its open requests at once.
+
+An expired card says that nothing was done and offers **Ask again** for another day. So does one that changed. Asking again makes a new request with the same content, but with the permission, the version, the card and the deadline of now. Steps of a workflow and requests of a changed account do not offer it. If Pip already asked for exactly the same again and that was done, or may have been, the old card says so and offers nothing. **Remove** forgets an expired request and its text at once. Pip sends no message about an expired request.
+
+At most 12 requests of one message, with everything that follows from it, and 30 in total can wait at the same time. Pip is told to stop there and to say which ones are missing.
+
+### Warnings on a card
+
+A card can start with **Check first**. Fixed rules in the gateway and the agent process find what is unusual. No model is involved. A warning blocks nothing. Each kind takes one line, however many addresses it is about, so none hides another. The most serious one comes first, and the hint about an earlier request last. They cover what other people get: mail, chat messages, comments, invitations and shared files. A draft has none.
+
+| Warning | When | Expected false alarms |
+| --- | --- | --- |
+| Never written to | Gmail has no sent mail to the address, and it does not take part in the conversation. The card adds if nobody at that domain got mail from you either | Every honest first contact. It states a fact, so it is only as rare as new people are |
+| Almost the same as | You never wrote to the address, and it differs from a known one by one letter, by a letter that looks the same, or by the ending of the domain. This also covers people who wrote in the conversation or are in Cc | Two people with nearly the same name at one company, or a company with both `.ch` and `.com`. Well under one in a hundred cards |
+| Looks like a password, key, code, bank, card or identity number | A word such as “password” right before a value with a digit, a known key format, or a number with a valid checksum | Your own bank number on an invoice, a door PIN for a guest. Passwords without a digit are missed, and so are bank numbers of countries the list does not have |
+| Repeats a number or address from somewhere else | An email address, a street with its number, or a number of eight digits or more that Pip read in this turn, but not in the conversation it answers and not in your words | Passing on a phone number, a meeting ID or an order number on purpose. It sees neither other wording nor earlier turns |
+| Many people | More than ten guests hear about it | Large regular meetings |
+| Pip asked for something before this, and it was not done or could not be confirmed | An earlier request of the same message expired, changed, was declined or has an unknown outcome, and this one sends something. The gateway knows the order, not whether one depends on the other | Two requests that have nothing to do with each other |
+
+These rates are estimates. Compare them with your own cards for a few weeks. If more than one card in ten has a warning, a rule is too eager. The first two need permission to search the mailbox without reading it. For invitations and shared files the mailbox of the same Google account is used. **If you use Calendar or Drive without connecting Gmail for the same Google account, or do not let Pip search that mailbox, the first two never appear,** and the card does not mention it. If the mailbox is there but does not answer within eight seconds, the card says **Could not check whether you know** the address, or that not every address could be compared with the ones you know.
+
+### The check before it runs
+
+Before an approved change runs, the gateway reads its subject again and compares it with what it read when Pip asked. If something differs, nothing runs and the card says what changed. If the gateway cannot look, nothing runs either. The account, its permission and the tool must still be the ones of the request.
+
+| Change | Read again |
+| --- | --- |
+| Email, draft | The sending address. For a reply, whether anyone wrote in the conversation since. For a saved draft, whether it was edited |
+| Calendar event | Title and time. For your answer also the reply so far. For an edit or a deletion also the place, the description and who the guests are, and for an answer with a comment the guests. How other guests answered does not count. The card says how many people get a message |
+| New time for a meeting | Every line of the card |
+| Slack reply or direct message | Whether there is a newer message. A message to a whole channel answers nobody, so nothing is compared |
+| Discord message | The channel |
+| Drive file or comment | Name and trash, and for changes that depend on the content the time of the last edit |
+| Docs, Slides, Sheets, Tasks | Google or the gateway compares the version or the old cells during the write |
+| Home Assistant | The state of the device, or every line of the card |
+| Remote MCP server | Only the tool definition. Its answers have no fixed form, so the gateway cannot compare them |
+
+Actions approved together run in the order in which Pip asked for them. The first one that is not done stops the rest, because a mail could say that a meeting was moved. If two of them are about the same thing, such as a file to replace and then share, the gateway recognizes exactly what it wrote itself. A change by someone else in between still stops the second one.
+
+What the gateway reads for this goes to the card and never to the model, unless Pip may read it without asking. Blocked reads stay blocked. When the title is unavailable the card identifies the event by ID.

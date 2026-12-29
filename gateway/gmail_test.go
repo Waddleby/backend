@@ -98,6 +98,9 @@ func TestGmailRESTGrant(t *testing.T) {
 			t.Fatal("wrong caller")
 		}
 	}
+	if _, err := c.Invoke(t.Context(), turn.Scope{Topic: "chat"}, turn.ToolQuery{Action: turn.GmailSenderCheck, Account: id, Tool: q.Tool, Arguments: "one"}); err == nil {
+		t.Fatal("a conversation looked up a sender")
+	}
 	for _, other := range []turn.ToolQuery{{Action: q.Action, Account: f.Entries[1].ID + ".gmail", Tool: q.Tool, Arguments: "{}"}, {Action: q.Action, Account: id, Tool: q.Tool, Arguments: `{"query":"in:anywhere"}`}} {
 		if _, err := c.Invoke(t.Context(), scope, other); err == nil {
 			t.Fatal("unapproved read")

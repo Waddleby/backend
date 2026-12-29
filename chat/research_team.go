@@ -83,7 +83,7 @@ func (st teamState) open() []int {
 func (j *Job) long() bool { return j.research && j.monitor == nil && j.priceCheck == nil }
 
 // grouped work consists of several calls. None of them is the final answer.
-func (j *Job) grouped() bool { return len(j.parts) > 0 || j.team }
+func (j *Job) grouped() bool { return j.team }
 
 // SetResearchLanes adds room for research beside the ordinary capacity, so a
 // long run never keeps a conversation or an update waiting.
@@ -105,8 +105,7 @@ func (s *Store) lane(run turn.Runner) turn.Runner {
 	}
 }
 
-// researchTeam answers one public brief. Every caller gets the same kind
-// of result as from a single researcher.
+// researchTeam answers one public brief.
 func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner, save func(string, teamState) (teamState, error)) (turn.Answer, error) {
 	var total turn.Answer
 	var lock sync.Mutex
@@ -130,7 +129,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 			return "", err
 		}
 		a, err := call(turn.Request{Team: part, History: []line{{Author: "owner", Body: string(data)}}})
-		return strings.TrimSpace(a.Final), err
+		return strings.TrimSpace(agenttools.Untracked(a.Final)), err
 	}
 
 	st := j.saved
@@ -186,7 +185,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 				if ctx.Err() != nil {
 					return
 				}
-				text := strings.TrimSpace(a.Final)
+				text := strings.TrimSpace(agenttools.Untracked(a.Final))
 				lock.Lock()
 				defer lock.Unlock()
 				q := &st.Questions[i]
@@ -242,14 +241,28 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 		return total, nil
 	}
 	sources := strings.Join(reports, "\n\n")
-	total.Final = sources
 	input := map[string]any{"brief": brief, "findings": st.findings()}
 	draft, err := ask(turn.Writer, input)
 	if ctx.Err() != nil {
 		return total, ctx.Err()
 	}
 	note := ""
-	if err == nil && supportedSummary(draft, sources) {
+	report, unknown := sourcedReport(draft, sources)
+	if err == nil && report == "" {
+		// The writer gets one chance to name only what the searches returned.
+		input["draft"], input["unknown"] = draft, append([]string{}, unknown...)
+		draft, err = ask(turn.Writer, input)
+		if ctx.Err() != nil {
+			return total, ctx.Err()
+		}
+		report, _ = sourcedReport(draft, sources)
+		delete(input, "unknown")
+	}
+	if draft = report; err != nil || draft == "" {
+		// The notes can fill many screens, so they go into the document.
+		j.notes = sources
+		total.Final = "The searches are done, but I couldn’t write a report that names only the pages they found. The notes of all searches are attached. Their sources were not checked a second time."
+	} else {
 		total.Final = draft
 		// A separate reader opens the cited pages. Whoever wrote the report
 		// would be too easily convinced by it.
@@ -265,7 +278,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 			if ctx.Err() != nil {
 				return total, ctx.Err()
 			}
-			if err == nil && supportedSummary(fixed, sources) && fixed != draft {
+			if fixed, _ = sourcedReport(fixed, sources); err == nil && fixed != "" && fixed != draft {
 				total.Final = fixed
 			} else {
 				note = "A second check could not confirm these points:\n"
@@ -472,13 +485,11 @@ func (s *Store) keepLease(ctx context.Context, j *Job) {
 	}
 }
 
-func (c WorkChange) chooseTeam(ctx context.Context, tx pgx.Tx) error {
+// Released apps can still ask for a single researcher. A team always does the
+// work now, so the server takes the choice and changes nothing.
+func (c WorkChange) chooseTeam() error {
 	if c.fromProposal || c.Target != "" || c.Rev < 1 || c.Title != "" || c.At != "" || c.Answer != "" || c.Status != "on" && c.Status != "off" {
 		return ErrWorkInvalid
 	}
-	tag, err := tx.Exec(ctx, "UPDATE attention_settings SET research_team=$2,rev=rev+1 WHERE rev=$1", c.Rev, c.Status == "on")
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrWorkChanged
-	}
-	return err
+	return nil
 }

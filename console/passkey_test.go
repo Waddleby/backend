@@ -19,7 +19,7 @@ func TestPasskeyList(t *testing.T) {
 	if err := c.OpenEnrollment(&strings.Builder{}, origin); err != nil {
 		t.Fatal(err)
 	}
-	c.access.sessions = map[string]time.Time{"owner": time.Now().Add(time.Minute)}
+	c.access.sessions = map[string]*session{"owner": {used: time.Now(), ended: make(chan struct{})}}
 	invoke := func(method, path, key, body string, status int) []passkeyInfo {
 		t.Helper()
 		r := httptest.NewRequest(method, origin+"/v1/settings/"+path, strings.NewReader(body))

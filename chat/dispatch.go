@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -211,18 +212,6 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
            RETURNING claimed_at,independent_research`, msg, seq, kind == "research", id).Scan(&lease, &independent); err != nil {
 			return err
 		}
-		// An owner who prefers research in the brief gets a single search
-		// using the original complete request. Decide once under the clock
-		// lock so recovery reuses the persisted reservation.
-		var single bool
-		if kind == "research" {
-			if err := tx.QueryRow(ctx, `SELECT (SELECT learn FROM attention_settings) AND EXISTS(SELECT FROM research_signals WHERE topic_id=$1 AND prefer_brief)`, topic).Scan(&single); err != nil {
-				return err
-			}
-			if single {
-				parts = nil
-			}
-		}
 		if _, err = tx.Exec(ctx, `INSERT INTO chat_schedule_runs(schedule_id,detail,scheduled_for,started_at,outcome,turn_id,reserved,limits_rev)
     VALUES($1,$2,$3,$4,'running',$5,$6,(SELECT limits_rev FROM topics WHERE id=$7))`, id, detail, scheduled, now, msg, len(parts)+1, topic); err != nil {
 			return err
@@ -236,12 +225,9 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 			next.parts = parts
 			changed = true
 		}
-		if independent && next.long() {
-			// A learned wish for short research also asks for one researcher.
-			if err := tx.QueryRow(ctx, "SELECT research_team AND NOT $1 FROM attention_settings", single).Scan(&next.team); err != nil {
-				return err
-			}
-		}
+		// Work of a task plan or a saved alternative holds the conversation's
+		// turn, so it stays with one search.
+		next.team = independent && next.long()
 		if next.long() {
 			if next.called, _, err = next.awaited(ctx, tx); err != nil {
 				return err
@@ -253,7 +239,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 		if next.team {
 			return next.resumeTeam(ctx, tx, id)
 		}
-		return next.resumeParts(ctx, tx, id)
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -302,7 +288,7 @@ func (j *Job) scheduledHistory(ctx context.Context, tx pgx.Tx, loc *time.Locatio
 		}
 	}
 	now, zone := j.asOf, j.zone
-	prompt := "Scheduled check at " + now.In(loc).Format(time.RFC3339) + " (" + zone + "). Complete this work using available context and explicitly permitted MCP reads if needed. Never claim a check you did not perform. If already resolved or there is no useful update, reply exactly NO_UPDATE. Otherwise give the useful follow-up directly. Task: " + detail
+	prompt := "Scheduled check at " + now.In(loc).Format(time.RFC3339) + " (" + zone + "). Complete this work from this conversation and permitted account reads. First decide where the current answer would be. If it can arrive or change outside this conversation, such as a reply, booking, delivery or appointment, open the matching mail, calendar or other account before you answer or stay silent. Earlier messages and open tasks only show the last known state and never replace that lookup. If it fails or no listed account fits, say what you could not check, unless an earlier scheduled check here already said so. Skip accounts only if the owner already reported the result this task asks about, or the task needs nothing from outside. Never claim a check you did not perform. If already resolved, a condition for telling the owner is not met, or there is no useful update, reply exactly NO_UPDATE. Otherwise give the useful follow-up directly. Task: " + detail
 	if j.research {
 		if err := j.priceHistory(ctx, tx, loc); err != nil || j.priceCheck != nil {
 			return err
@@ -395,6 +381,20 @@ func (s *Store) retryHistory(ctx context.Context, j *Job) ([]line, error) {
 		return nil
 	})
 	return history, err
+}
+
+// repeatFollowup makes a follow-up due again if the owner wrote or its notes or
+// other evidence changed while it ran. Nothing was sent and it only reads, so
+// the same occurrence can run once more, after the owner's own turn. Changes
+// that never settle end after three runs.
+func (j *Job) repeatFollowup(ctx context.Context, tx pgx.Tx) (bool, error) {
+	if !j.scheduled || j.research || j.check != nil || j.reviewID != "" || j.editingDocuments {
+		return false, nil
+	}
+	tag, err := tx.Exec(ctx, `UPDATE chat_schedules s SET due_at=now(),checks_left=CASE WHEN s.stop_when='' THEN s.checks_left ELSE least(3,s.checks_left+1) END,rev=rev+1
+ FROM chat_schedule_runs r WHERE r.turn_id=$1 AND r.outcome='running' AND s.id=r.schedule_id AND NOT s.cancelled
+ AND (SELECT count(*) FROM chat_schedule_runs recent WHERE recent.schedule_id=s.id AND recent.started_at>now()-interval '1 hour')<3`, j.id)
+	return tag.RowsAffected() == 1, err
 }
 
 func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body string, quiet bool) error {
@@ -596,7 +596,7 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 	}
 	if !duplicate && strings.TrimSpace(body) != "NO_UPDATE" {
 		if j.research && j.monitor == nil && j.priceCheck == nil {
-			if _, err = tx.Exec(ctx, "UPDATE chat_schedule_runs SET source_links=research_links($2) WHERE turn_id=$1 AND outcome='running'", j.id, body); err != nil {
+			if _, err = tx.Exec(ctx, "UPDATE chat_schedule_runs SET source_links=research_links($2) WHERE turn_id=$1 AND outcome='running'", j.id, cmp.Or(j.notes, body)); err != nil {
 				return err
 			}
 		}
@@ -619,6 +619,9 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 			}
 			if err := recordNotice(ctx, tx, run, "schedule", "deferred", j.reason, nil); err != nil {
 				return err
+			}
+			if j.notes != "" {
+				body += "\n\n" + j.notes // A brief has no document yet.
 			}
 			if err := holdForBrief(ctx, tx, run, "schedule", j.topic, body, release); err != nil {
 				return err
@@ -646,7 +649,7 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 			}
 		}
 		if j.research || planned {
-			if err := saveResearch(ctx, tx, j.id, id, body); err != nil {
+			if err := saveResearch(ctx, tx, j.id, id, cmp.Or(j.notes, body)); err != nil {
 				return err
 			}
 		}

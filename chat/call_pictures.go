@@ -265,7 +265,8 @@ func forgetPictures(ctx context.Context, tx pgx.Tx, sources []string) error {
 	if err != nil || len(refs) == 0 {
 		return err
 	}
-	return withdraw(ctx, tx, refs, "", head, false)
+	_, err = withdraw(ctx, tx, refs, "", head, false)
+	return err
 }
 
 // Each picture gets its own private job. A lost or rejected description is

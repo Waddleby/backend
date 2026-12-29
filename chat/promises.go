@@ -17,8 +17,10 @@ type promise struct {
 	Title string `json:"title"`
 	Quote string `json:"quote"`
 	Who   string `json:"who"`
-	At    string `json:"at,omitempty"`
-	Next  string `json:"next,omitempty"`
+	// When holds the spoken words that At was worked out from.
+	When string `json:"when,omitempty"`
+	At   string `json:"at,omitempty"`
+	Next string `json:"next,omitempty"`
 }
 type pendingPromise struct {
 	Slot      string    `json:"slot,omitempty"`

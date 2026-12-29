@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.10.0 · Owner API**
+**Contract 1.12.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -23,6 +23,10 @@ The v1 workspace feature `profileContext` uses memory.change with category ident
 ## Web access
 
 An unclaimed server prints a temporary password on startup, valid for 30 minutes. Send it as `bootstrap` with a distinct new password (at least 8 characters, at most 512 UTF-8 bytes) to settings login. The returned session can also authorize v1 chat HTTP requests with the normal contract header. Browser sockets offer the `waddleby.v1` subprotocol on the same origin and send that session as their first text frame within five seconds. No history or previews are sent before authentication. Native clients retain their bearer headers. Locking ends both forms of browser access.
+
+A browser session ends 30 minutes after its last use. Requests that change something count as use, and so does `GET /v1/settings/devices`, which a page sends after a click or key press. Other reads and the saved call record do not. With the `callSession` feature, the caller's words in a `managed` call keep the session open too. A caption without letters or digits, such as `[noise]`, is not a word. The server counts only words that its own connection to the call receives, never a report from the page. Without them the session ends 30 minutes after the last use or the last words, whichever is later.
+
+Once only a call keeps a session open, it can follow the socket, save the record of this call and read the newest messages of the conversation the call started in (`chat.history` with its `scope`, without `before` and `workspaceTag`). That reply is shorter. It has the messages without login codes, the capabilities, the prompts of this conversation without recipient (`line`) and `account`, and a workspace with only the identity, this topic and its schedules. `memory` is empty. Everything else answers 401 with `sign_in_again` and `WWW-Authenticate: Bearer error="insufficient_user_authentication"`, on the socket `sign_in_again` alone. The browser socket closes with 3003. Nothing ran. Keep the page and the call open, and sign in with the current session in `Authorization`. That renews the same session. Do not repeat the refused request by yourself, because someone else may have started it. Any other 401 ends the session.
 
 On an explicitly configured HTTPS origin the login response indicates passkey availability. Begin with passkey register or login. Use the returned publicKey options with the browser credential API, then submit the JSON result with X-Waddleby-Challenge set to the returned id. Registration and removal require a settings session. Each ceremony is single use, verifies the owner locally and expires after two minutes. List registered passkeys with `GET /v1/settings/passkeys` and remove one by its `id` with passkey revoke. `remove` still clears all of them. These routes are additive, so a server without them answers 404.
 
@@ -51,13 +55,13 @@ Count the items in `needs` for the badge, without snoozed ones, and add each gro
 
 The guided setup conversation sends `set_identity` at revision zero with the name in `title`, `status` set to `custom`, a color in `avatar` (six-digit `#RRGGBB` or named swatch) and a [SetupPlan](requests.schema.json). The plan can include morning, meeting and followup workflows, working days and times, workOnly and holdPersonal notification rules, and a reviewed personality instruction. Use the server timezone and pass the attention revision from the snapshot. Reject a stale revision and save the identity, rules and brief plans atomically. Replay the same command ID only for identical input. Keep `setup.priority`, `setup.guidance` and `setup.replyExample` separate. The first two share a 1024-byte limit. The example is limited to 1024 bytes. Private agents receive the corresponding questions, validate evidence against each answer, and store only distilled preferences and supported settings. The example can inform writing style but never a personal fact. A later owner color edit wins.
 
-A note may include `concise`, a short rendering of that revision. Keep `body` as the source until the owner accepts or edits the rendering with a versioned memory change. Dreamer’s candidate notes use the existing suggestion and evidence fields. Review uses the same confirmation and forget commands.
+A note may include `concise`, a short rendering of that revision. Keep `body` as the source until the owner accepts or edits the rendering with a versioned memory change. Dreamer’s candidate notes use the existing suggestion and evidence fields. Review uses the same confirmation command. With the `declineSuggestion` feature, send `decline` for a note with origin `suggestion` or `inferred` that the owner does not want. It removes the guess, keeps the conversation and is not offered again from the same messages. Offer `forget_source` separately. It also hides the conversation from the agent, as `forget` does for a saved note. The server treats `forget` for such a note as `decline`, so older clients never hide a conversation by declining a guess.
 
 A global note with `profilePage` belongs to Account or the assistant editor. Show ordinary memories, scoped notes and unresolved suggestions in their original book. A reply receipt still identifies the exact revision saved.
 
 The preferred `setup.ownerName` becomes a global owner note in USER.md. At confirmation, web settings computes `setup.firstDay` from all current accounts with eligible background reads. With none, the review is skipped. Setup text is private system input and never a visible owner message. The scheduled check offers suggestions using ordinary questions. Calendar `GatewayEdit.notes` selects the Drive account for post-meeting checks, or omit it on save to stop. Both services must allow the required automatic reads.
 
-The web session checks `GET /v1/settings/plan` and starts sign-in with `POST /v1/settings/plan` on loopback. Only the agent holds the verifier and registration. Complete sign-in through the same browser and host, then refresh status. Device tokens cannot manage this connection. While connected, the reply can list the `models` that the role settings use, with the roles in `for` and whether the plan has each one. A missing model that is `optional` is replaced by another one. Turns that need any other missing model fail. No list means that it could not be read, not that a model is missing.
+The web session checks `GET /v1/settings/plan` and starts sign-in with `POST /v1/settings/plan` on loopback. Only the agent holds the verifier and registration. Complete sign-in through the same browser and host, then refresh status. Device tokens cannot manage this connection. While connected, the reply can list the `models` that the model settings use, with the work each one does in `for` and whether the plan has each one. A missing model that is `optional` is replaced by another one. Turns that need any other missing model fail. No list means that it could not be read, not that a model is missing.
 
 For later edits use the latest positive revision, the full name in `title` and the color in `status`. Omit `answer`. Photos stay on device. A stale revision requires a refresh. Neither operation changes permission to perform background work.
 
@@ -147,7 +151,7 @@ The input schemas define the canonical subset new clients should emit. Server ch
 | Response | Exactly one of `result` or `error` is present. Correlate by ID, never arrival order. Ignore late replies to cancelled local waiters. A lost waiter does not cancel committed work. |
 | `changed` | Mark the local view dirty. Coalesce refreshes and repeat if an invalidation arrived while the read was in flight. The frame carries no durable data. |
 | `heartbeat` | Liveness only. The server sends a heartbeat on a 15-second ticker. Do not advance a cursor. |
-| `chat.preview` | Progress only for `replyTo`. Text is always empty. An absent phase clears progress. Render replies only after commit. |
+| `chat.preview` | Progress only for `replyTo`. Text is always empty. An absent phase clears progress. `activity` names the kind of source the turn looks at, such as `mail` or `calendar`, and never any content. Render replies only after commit. |
 | `chat.preview.clear` | Clear all progress indicators. Also clear them on disconnect or identity change. Never use a preview as a receipt. |
 | Loss or suspension | Keep drafts and unresolved identities. Reconnect with bounded backoff and jitter. Subscribe before reading again, then catch up from durable state. Check the current identity before replaying mutations. |
 
@@ -171,7 +175,7 @@ A prompt is anything that waits for the owner. Chat, For You, Today’s Plan, Ta
 | Kind | What it is | Actions |
 | --- | --- | --- |
 | `question` | Pip asks something. `question` has the mode, the choices and later what was chosen | `answer` or `decline` |
-| `approval` | An action in a linked account. Nothing has run | `approve` or `decline` |
+| `approval` | An action in a linked account. Nothing has run | `approve` or `decline`. If `again` is set, `again` or `dismiss` |
 | `elsewhere` | A coding agent waits in T3 Code. Only T3 Code takes the answer | Open its thread, or `dismiss` to stop showing it here |
 
 | State | Meaning |
@@ -180,20 +184,28 @@ A prompt is anything that waits for the owner. Chat, For You, Today’s Plan, Ta
 | `running` | Approved and on its way |
 | `done` | Confirmed. The only state that gets a check mark |
 | `declined`, `expired` | Nothing ran. `declined` also covers a request that Pip withdrew. `result` says so |
-| `changed` | What it was about changed first. Nothing ran. The owner asks again for a new one |
+| `changed` | What it was about changed first, or nobody could check. Nothing ran. `result` says what differs and can have several lines |
 | `unknown` | It may have run. Say so, and never offer to try again |
 
 Show `result` as it is, with its `links`. An unknown kind, version or state stays readable without actions.
 
 **Where they come from.** Each `chat.history` page has `prompts`: everything open and what was settled recently. Replace the list on every refresh, even if the workspace version is the same. With `partial` the gateway did not answer. Keep the approvals you have, without actions, until a complete list arrives. `message.prompts` has what an older message asked. For the same ID the page is newer.
 
-**Where they go.** Show a prompt at its `messageId`. An approval has a `groupId` instead, the owner message that led to it. Show it with the reply to that message, or at the end if there is none yet. Pending approvals of one group are one row that opens all of them. An approval without a group stands alone. The gateway forgets an approval a few minutes after it is settled, and it leaves the list.
+**Where they go.** Show a prompt at its `messageId`. An approval has a `groupId` instead, the owner message that led to it. Show it with the reply to that message, or at the end if there is none yet. Pending approvals of one group are one row that opens all of them. An approval without a group stands alone. The gateway forgets an approval a few minutes after it is settled, or a day later if the owner can ask again. Then it leaves the list. A settled approval stays longer while another one of its group is open.
 
 **Opening an approval.** Read `prompt.get` first. Only this has `details`, and only while it is pending. Show `fields`, `edit`, `effect`, `exact` and the deadline as plain text. Turn Approve off if `exact` is missing or you cannot show a part. The server writes hidden characters out, such as `\u202e`, and then offers no `edit`. It refuses changed text that has one with `422 invalid_prompt`, so turn Approve off and say why. In a group, start without a choice for any action, so nothing further down is approved unseen. A deadline that passes on the device proves nothing. Say that it expired, never that nothing ran. A prompt never changes under its ID while it is pending, so what the owner saw is what runs. `410 prompt_gone` means it expired or was settled long ago.
 
+**Warnings.** `warnings` says what is unusual about an open approval, found by fixed rules on the server. They can change while it waits, for example when an earlier request of the same message expires. What would run never does. Show the texts above the fields and mark the row. Never hide or shorten them, and do not turn Approve off. `details.fields` starts with a field labelled `Check first` that repeats them for clients that do not know `warnings`. Leave out that one field if you show them yourself.
+
 **Deciding.** Send `POST /v1/chat/prompts` with a `commandId` and one entry for each decision. It exists only over HTTP, because an approved action can take 45 seconds. One request is one question, one coding agent or approvals of one group. Everything else is refused before anything runs, with `422 invalid_prompt`, or `409 prompt_changed` if one is no longer pending. Prompts you leave out stay pending. `approve` takes `text` only if `edit` was offered. No request can name a recipient, a tool or arguments.
 
-The reply has one outcome for each decision, because one email can be sent while the next one expired. If the reply is lost, send the same request with the same `commandId`. It returns what happened and never runs anything twice. A receipt is never deleted, so a refused command stays bound to its content too. `running` means it is still on its way. `unknown` means nobody can tell anymore. The same `commandId` with other content is `409 command_conflict`.
+**Asking again.** An approval that expired or changed can have `again`. Say plainly that nothing was done, show `result`, and offer **Ask again**. Send it as the only decision, with `action` `again`. The gateway makes a new request from the same arguments and reads everything around them again. The outcome names it as `next`, in the same group, and the old one leaves the list. Open it for review. It is a new approval with its own deadline, so never approve it in the same step. Without `next` there is no new request, and `result` says why. Two taps lead to the same new request. If the same thing was approved later and was done, or may have been, `again` goes away and `result` says so.
+
+Offer **Remove** next to it, with `action` `dismiss`. That forgets the request and its text before the day is over. Group several expired requests in overviews such as For You.
+
+The reply has one outcome for each decision. Approved actions run in the order in which Pip asked, and the first that is not done stops the rest. A stopped one is `changed`, and `result` says so. If the reply is lost, send the same request with the same `commandId`. It returns what happened and never runs anything twice. A receipt is never deleted, so a refused command stays bound to its content too. `running` means it is still on its way. `unknown` means nobody can tell anymore. The same `commandId` with other content is `409 command_conflict`.
+
+A group causes one push. If something others wait for ends soon, one silent reminder follows, about an hour before or shortly before quiet hours. `remindAt` names the time. Do not add reminders of your own.
 
 A push with `promptId` only says where to look. Check the chat ID, refresh and open the current prompt. Never put arguments, provider text or an action in a notification.
 
@@ -264,6 +276,7 @@ HTTP application errors use `{"error":"reason"}`. WebSocket errors add the corre
 | --- | --- | --- |
 | 400, 413, 415, 422 | `invalid_window`, `invalid_body`, `json_required`, `invalid_message`, `invalid_work`, `invalid_prompt`, `invalid_memory`, `memory_full`, `invalid_voice_offer` | Keep editable input and correct the request. |
 | 401 | `unauthorized` | Stop retries and request a new connection. |
+| 401 | `sign_in_again` | Only a call keeps this browser session open. See [Web access](#web-access). |
 | 404 | `voice_disabled` | Disable the optional feature. |
 | 409 | `command_conflict`, `prompt_changed`, `work_changed`, `work_busy`, `memory_changed`, `memory_duplicate` | Distinguish ID reuse, stale evidence, busy work and duplicate notes. Refresh and retain drafts. Never automatically reapprove. |
 | 410 | `prompt_gone` | Remove the prompt and refresh. |
@@ -322,7 +335,7 @@ Send `POST /v1/settings` with the service key, `rev`, `formRev` and a flat `entr
 
 The gateway supplies v1 configuration forms for deployed MCP presets. OAuth configuration stays on the host. Credentials never appear in settings responses. Each linked account has a distinct opaque route. The gmail, calendar and drive services share one Web OAuth client and callback, with independent grants for new links. Compose owns model and project key configuration.
 
-Use the password session for `GET /v1/settings/gateway` and `POST /v1/settings/gateway`. Discover from the current account revision, then save the complete tool mode map with the returned revision. A discovered or changed tool starts blocked. Only verified read tools accept `allow`. `ask` creates a pending request in interactive chat. The owner can approve or deny the opaque review ID once without resubmitting arguments. Pending reviews survive a restart until their original ten-minute expiry. An interrupted submission becomes unconfirmed. Treat transport errors and unconfirmed outcomes as uncertain. Never repeat the call automatically. Scheduled jobs see only allowed reads on enabled accounts. Polling requires an additional opt-in and a supported tool. On save, optional `fast: true` starts one hour of minute checks, false cancels it, and omission keeps the existing expiration. Disabling polling clears the override. Read `fastUntil` and per-route `pollStatus` from the gateway account. Show `lastSuccess` only after a complete scan, and treat `nextCheck` as an estimate. Backoff and provider limits take precedence over fast mode.
+Use the password session for `GET /v1/settings/gateway` and `POST /v1/settings/gateway`. Discover from the current account revision, then save the complete tool mode map with the returned revision. A discovered or changed tool starts blocked. Only verified read tools accept `allow`. `ask` creates a pending request in interactive chat. The owner can approve or deny the opaque review ID once without resubmitting arguments. Pending reviews survive a restart until their original expiry, which is between ten minutes and 24 hours. An interrupted submission becomes unconfirmed. Treat transport errors and unconfirmed outcomes as uncertain. Never repeat the call automatically. Scheduled jobs see only allowed reads on enabled accounts. Polling requires an additional opt-in and a supported tool. On save, optional `fast: true` starts one hour of minute checks, false cancels it, and omission keeps the existing expiration. Disabling polling clears the override. Read `fastUntil` and per-route `pollStatus` from the gateway account. Show `lastSuccess` only after a complete scan, and treat `nextCheck` as an estimate. Backoff and provider limits take precedence over fast mode.
 
 ### Linked apps
 
@@ -372,7 +385,7 @@ Use the active web session and POST `current` and `password` to `/v1/settings/pa
 
 ### Reply and notification states
 
-An outgoing message is Sent when queued and Read when running or completed. Keep failure recovery visible. Only a writing phase for a currently running message shows typing dots. No partial assistant text is displayed or persisted as chat.
+An outgoing message is Sent when queued and Read when running or completed. Keep failure recovery visible. While a message is running show typing dots after about a second, with a fixed text for its `activity` such as “Reading your calendar”. Show no dots without a connection, or for a running task, which has its own card. Keep each text for at least a second, so that quick steps do not flicker. No partial assistant text is displayed or persisted as chat.
 
 Setup can save quoted delivery preferences as area rules. Mode `work_briefs` collects routine connector updates at work start and lunch. Important updates are exempt from this batching, subject to quiet hours and explicit rules. Mode `work` holds routine items outside work hours and `personal` holds them during work. Important updates are exempt from both. All of them can be changed with a versioned set_attention command.
 
@@ -386,10 +399,12 @@ With the `managedCalls` feature, create the ID of the call record first and send
 - It reads the transcript of both sides, turns each delegation into a request and sends it to the owner's agent.
 - It returns every reply, and the result of research that the call started. Later words never cancel a result. Only a correction or a cancellation of the work does.
 - It reconnects by itself and never repeats a request or a result.
+- It ends the call at the provider when the browser session that started it ends, or when the device is removed. A call from a browser also ends after 61 minutes. The page ends it after an hour and says why.
+- After a restart it ends the calls of browsers, because their sessions are gone. It continues a call of a device until the same limit, or until any device is removed or the password changes.
 
 The client then ignores `session.delegation.created` and sends no replies to the voice. It still sends what only it knows: the greeting, open questions, cards on screen, and when the camera starts or stops. It still uploads the call record under the same ID. Without `managed` the server could not connect, so the client handles delegations as described next.
 
-Submit an explicit spoken delegation as `chat.send` or its HTTP equivalent with `voiceRequest: true` and a stable command ID. Keep the original conversation and the same flag on retry. This selects high reasoning in fast mode. It grants no new access. A completed reply can be read back on the originating active call. Never replay a stale result over a later turn.
+Submit an explicit spoken delegation as `chat.send` or its HTTP equivalent with `voiceRequest: true` and a stable command ID. Keep the original conversation and the same flag on retry. The server answers it with the model and priority of a call. It grants no new access. A completed reply can be read back on the originating active call. Never replay a stale result over a later turn.
 
 With the `callRequests` feature, also send `callId`, the ID of the later call record. A retry must repeat it. The owner message returns it. Show these messages and their answers with the call, not in the conversation. During the call that is the running call, afterwards the message whose `id` is the `callId`. Keep these in the conversation:
 

@@ -91,7 +91,11 @@ func (s *Server) readPage(ctx context.Context, method string, q readQuery) (chat
 	case "chat.history":
 		window, ok := q.window()
 		if ok {
-			return s.historyWithPrompts(ctx, window)
+			page, err := s.historyWithPrompts(ctx, window)
+			if call, only := onlyCall(ctx); only && err == nil {
+				page = page.DuringCall(call)
+			}
+			return page, err
 		}
 	case "trace.get", "investigation.get", "sources.list", "document.get", "work.get", "prompt.get":
 		id := q["id"]

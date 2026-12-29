@@ -32,6 +32,7 @@ type Job struct {
 	setupNotes                   []string
 	independentResearch          bool
 	profileRefs, profileVersions []string
+	wishRefs                     []string // Saved wishes in the prompt.
 	identityRev                  int64
 	attentionRev                 int64
 	questions                    []openQuestion
@@ -60,17 +61,17 @@ type Job struct {
 	routes                       map[string]eventTarget
 	commitmentRevs               map[string]int64
 	documentRevs                 map[string]int64
-	resumed                      map[int]string
 	team                         bool
 	saved                        teamState
+	notes                        string // Research that no report covers. The document keeps it.
 	parts                        []string
-	parallel                     int
 	connectors                   []connector.Account
 	event                        bool
 	stage                        turn.ConnectorStage
 	investigation                *investigation
 	memoryVersion                int64
 	events                       []wakeItem
+	names                        handles
 	checkBack                    bool
 	metrics                      turn.Metrics
 	reason                       string
@@ -392,15 +393,23 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 			return err
 		}
 	}
-	if err := j.checkReads(ctx, tx); err != nil {
-		return err
+	again := false
+	err := j.completeInputs(ctx, tx)
+	if err == nil {
+		err = j.checkReads(ctx, tx)
 	}
-	if j.main && j.attempt != "" {
-		if err := j.checkDay(ctx, tx, s.schedule.now()); err != nil {
-			return err
+	if err == nil && j.main && j.attempt != "" {
+		err = j.checkDay(ctx, tx, s.schedule.now())
+	}
+	if errors.Is(err, errNewInput) {
+		var e error
+		if again, e = j.repeatFollowup(ctx, tx); e != nil {
+			return e
 		}
 	}
-	if err := j.completeInputs(ctx, tx); err != nil {
+	if again {
+		body, j.reason = "NO_UPDATE", "superseded"
+	} else if err != nil {
 		return err
 	}
 	if err := transition(ctx, tx, j.id, "running", "completed"); err != nil {
@@ -410,7 +419,7 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		if err := s.finishScheduled(ctx, tx, j, body, s.schedule.quiet(s.schedule.now())); err != nil {
 			return err
 		}
-		return j.recordActivity(ctx, tx, true)
+		return j.recordActivity(ctx, tx, !again)
 	}
 	if j.callback != "" && len(j.proposals) == 0 && strings.TrimSpace(body) == "NO_UPDATE" {
 		return j.recordActivity(ctx, tx, true)

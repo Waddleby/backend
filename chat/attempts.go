@@ -137,7 +137,9 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		r.ID = attemptID()
 		r.Role = j.role()
 		r.Call = j.voiceRequest || j.call != "" || j.called
-		if j.meeting() || j.voiceRequest && r.Interactive || (len(j.parts) > 1 || j.team) && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
+		// A task goes on without the owner, and a website asks for a fact by itself.
+		r.Waited = r.Call || (j.interactive || j.resume != "") && j.task == "" && !j.meeting() && !j.fact
+		if j.meeting() || j.voiceRequest && r.Interactive || j.team && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
 			r.Difficult = true
 		}
 		r.Review = j.reviewID != ""
@@ -156,7 +158,10 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		kind := j.kind(r)
 		rev.NoTools = !r.Tools && (kind == "chat" || kind == "task")
-		_, err = s.db.Exec(ctx, "INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,$3,$4,$5)", r.ID, j.id, kind, j.lease, rev)
+		// A note in the prompt counts as opened. An edit then also reaches a brief
+		// that waits for delivery.
+		_, err = s.db.Exec(ctx, `WITH attempt AS (INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,$3,$4,$5) RETURNING id)
+ INSERT INTO memory_reads(attempt,ref,opened) SELECT id,ref,true FROM attempt,unnest($6::uuid[]) ref`, r.ID, j.id, kind, j.lease, rev, j.wishRefs)
 		if err != nil {
 			return turn.Answer{}, err
 		}
@@ -211,6 +216,9 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 					result += j.holdViews(read.Views)
 				}
 				return result, err
+			}
+			if j.interactive && !j.scheduled && j.resume == "" && j.workflow == nil {
+				r.Offers = s.offers(ctx, j, turn.Scope{ReadOnly: j.side != "", Topic: j.topic, Origin: j.id})
 			}
 		}
 		span := s.Metrics.Begin("turn")

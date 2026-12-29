@@ -21,7 +21,7 @@ func (j *Job) loadRecords(ctx context.Context, tx pgx.Tx) error {
 	}
 	rows, err := tx.Query(ctx, `SELECT r.id::text,(r.resolved - ARRAY['quotes','question','expense','previous','task','commitment'])::text
  FROM project_records r JOIN messages m ON m.id=r.source_id
- WHERE r.topic_id=$1 AND r.status='current' AND m.erased_at IS NULL
+ WHERE r.topic_id=$1 AND r.status='current' AND m.erased_at IS NULL AND agent_sees(r.source_id)
  ORDER BY r.changed_at DESC,r.id LIMIT 100`, j.topic)
 	if err != nil {
 		return err

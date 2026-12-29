@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 
 func planCmd() *cobra.Command {
 	c := &cobra.Command{Use: "plan login|check|logout", Short: "Manage this host's ChatGPT plan connection",
-		Long:      "Manage this host's ChatGPT plan connection. The check lists every model that the role settings use and whether the plan has it. It reads the same settings as the agent and runs no model.",
+		Long:      "Manage this host's ChatGPT plan connection. The check lists every model that your settings use, for what work, and whether the plan has it. It reads the same settings as the agent and runs no model.",
 		ValidArgs: []string{"login", "check", "logout"}, Args: cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 		RunE: func(c *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(c.Context(), 20*time.Minute)
@@ -58,12 +59,18 @@ func report(out io.Writer, offers []plan.Offer) error {
 		case !o.Available:
 			state, missing = "MISSING, these turns fail", true
 		}
-		if _, err := fmt.Fprintf(out, "%s: %s (%s)\n", o.Model, state, strings.Join(o.For, ", ")); err != nil {
+		work := slices.Clone(o.For)
+		for i, setting := range o.Settings {
+			if setting != "" {
+				work[i] += " (" + setting + ")"
+			}
+		}
+		if _, err := fmt.Fprintf(out, "%s: %s. Used for %s\n", o.Model, state, strings.Join(work, ", ")); err != nil {
 			return err
 		}
 	}
 	if missing {
-		return errors.New("the plan lacks a required model. Choose another one for these roles, or use a plan that has it")
+		return errors.New("the plan lacks a required model. Choose another one for this work, or use a plan that has it")
 	}
 	return nil
 }

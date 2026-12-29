@@ -3,7 +3,6 @@ package inference
 import (
 	"context"
 	"encoding/json/v2"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,25 +21,13 @@ const maxLookUps = 3
 
 // LookUpRequest builds that separate request.
 func LookUpRequest(r turn.Request, question string) turn.Request {
-	return turn.Request{Quick: true, Research: true, Role: turn.Pip, Call: r.Call, AsOf: r.AsOf,
+	return turn.Request{Quick: true, Research: true, Role: turn.Pip, Call: r.Call, Waited: r.Waited, AsOf: r.AsOf,
 		History: []turn.Line{{Author: "owner", Body: question}}}
 }
 
 // Settled is an answer from the web that needs no further words. Empty if the
 // model still has to write the reply.
 func (p *PlanSession) Settled() string { return p.s.settled }
-
-// WithLookUpModel is the fallback for a plan without the small model.
-func (profiles Profiles) WithLookUpModel(model string) Profiles {
-	next := maps.Clone(profiles)
-	if next == nil {
-		next = Profiles{}
-	}
-	p := next[lookUpProfile]
-	p.Model = model
-	next[lookUpProfile] = p
-	return next
-}
 
 func (s *session) lookUpWith(ctx context.Context, run LookUp) {
 	if run != nil {
@@ -137,7 +124,7 @@ const (
 // quickText splits a reply into the answer and its first sources. Small models
 // put an address at the end of a sentence or only in a citation.
 func quickText(text string) (answer, sources string) {
-	text = strings.NewReplacer("?utm_source=openai", "", "&utm_source=openai", "", "**", "").Replace(text)
+	text = agenttools.Untracked(strings.ReplaceAll(text, "**", ""))
 	var found []string
 	for _, link := range address.FindAllString(text, -1) {
 		if link = strings.TrimRight(link, ".,;:!?"); hasSource(link) && !slices.Contains(found, link) {

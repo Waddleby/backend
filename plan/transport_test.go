@@ -2,14 +2,18 @@ package plan
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"waddleby.local/waddleby/inference"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -61,6 +65,57 @@ func TestOfficialHTTPBoundary(t *testing.T) {
 		t.Fatal("bad response")
 	}
 }
+
+// A call has no model setting, so an owner whose plan lacks its model could not
+// repair it.
+func TestCallOnPlanWithoutItsModel(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	a := connection{Host: "test", ClientID: "client", Subject: "owner", Until: time.Now().Add(time.Hour), Token: grant{Access: "synthetic", Scope: permission}}
+	if err := os.WriteFile(filepath.Join(dir, "connection.json"), raw(a), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	mock(t, func(r *http.Request) (*http.Response, error) {
+		if r.Method == "GET" {
+			return nil, errors.New("no socket in this test")
+		}
+		var p struct {
+			Model     string
+			Tier      string `json:"service_tier"`
+			Reasoning struct{ Effort string }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			t.Fatal(err)
+		}
+		asked = append(asked, p.Model+" "+p.Reasoning.Effort+" "+p.Tier)
+		if p.Model != model {
+			return &http.Response{StatusCode: 400, Body: io.NopCloser(strings.NewReader(`{"error":{"code":"model_not_found","param":"model"}}`))}, nil
+		}
+		done := answer("It starts at six.")
+		b := "data: " + string(raw(obj{"type": "response.completed", "response": obj{"model": model, "id": "test", "status": "completed", "output": done.Output, "usage": obj{"total_tokens": 64}}})) + "\n\n"
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(b))}, nil
+	})
+	p := New(dir)
+	defer p.Close()
+	r := example()
+	r.Call, r.Waited, r.Difficult = true, true, true
+	got, err := p.Run(t.Context(), r, nil, nil, inference.Options{})
+	if err != nil || got.Final != "It starts at six." || !slices.Equal(asked, []string{"gpt-6.2-sol medium priority", "gpt-6.3-astra high priority"}) {
+		t.Fatal(asked, got.Final, err)
+	}
+	asked = nil
+	if _, err := p.Run(t.Context(), r, nil, nil, inference.Options{}); err != nil || !slices.Equal(asked, []string{"gpt-6.3-astra high priority"}) {
+		t.Fatal("the next request was refused again", asked, err)
+	}
+	asked = nil
+	if _, err := p.Run(t.Context(), turn.Request{Role: turn.Wren, Connector: true, Stage: turn.Route, History: r.History}, nil, nil, inference.Options{}); err == nil || len(asked) != 1 {
+		t.Fatal("another role changed its model", asked, err)
+	}
+}
+
 func TestMissingConsentAndLimit(t *testing.T) {
 	n := 0
 	mock(t, func(r *http.Request) (*http.Response, error) {

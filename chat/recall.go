@@ -150,7 +150,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
                   AND ($10::uuid[] IS NULL OR m.ref=ANY($10::uuid[]))
                   AND ((m.category=ANY($4::text[]) AND (CASE WHEN t.is_chat THEN 'global' ELSE 'topic' END)=ANY($5::text[]))
                        OR m.ref=ANY($6::uuid[]))
-            ) SELECT ref::text,scope,category,origin,revision,observed_at,expires_at,cardinality(sources),
+            ) SELECT ref::text,scope,category,origin,revision,observed_at,expires_at,corrected_at,cardinality(sources),
                 content_key
               FROM authorized WHERE
               CASE WHEN $7<>'' THEN ref=nullif($7,'')::uuid ELSE
@@ -163,8 +163,9 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 			items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (turn.MemoryItem, error) {
 				var n turn.MemoryItem
 				var at time.Time
-				var expires *time.Time
-				err := row.Scan(&n.Ref, &n.Scope, &n.Category, &n.Origin, &n.Revision, &at, &expires, &n.Evidence, &n.Body)
+				var expires, corrected *time.Time
+				err := row.Scan(&n.Ref, &n.Scope, &n.Category, &n.Origin, &n.Revision, &at, &expires, &corrected, &n.Evidence, &n.Body)
+				n.Corrected = correctedOn(corrected)
 				n.Observed = at.UTC().Format(time.RFC3339)
 				if expires != nil {
 					n.Expires = expires.UTC().Format(time.RFC3339)
@@ -246,6 +247,11 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 
 // Never deliver or act on a withdrawn revision, including a recovered answer.
 func (j *Job) checkReads(ctx context.Context, tx pgx.Tx) error {
+	if forgotten, err := j.forgottenSince(ctx, tx); err != nil {
+		return err
+	} else if forgotten {
+		return errNewInput
+	}
 	if err := j.checkProfile(ctx, tx); err != nil {
 		return err
 	}

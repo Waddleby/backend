@@ -100,6 +100,30 @@ func (s *Server) browserLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = conn.CloseNow() }()
+	revoked, _ := r.Context().Value(revocationKey{}).(<-chan struct{})
+	if session != "" {
+		revoked = s.Web.Ended(session)
+	}
+	// Watching alone never extends a session, just as in a chat. The sites
+	// here are signed in, so a call alone does not keep them open either.
+	allowed := func() bool {
+		if session == "" {
+			return true
+		}
+		open, call := s.Web.WebSession(session, false)
+		switch {
+		case !open:
+			_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
+		case call.ID != "":
+			_ = conn.Close(closeSignIn, "Sign in again")
+		default:
+			return true
+		}
+		return false
+	}
+	if !allowed() {
+		return
+	}
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
 	dial, stop := context.WithTimeout(ctx, 10*time.Second)
@@ -121,7 +145,6 @@ func (s *Server) browserLive(w http.ResponseWriter, r *http.Request) {
 		browser.Pipe(ctx, conn, up, browserInput, browserFrame)
 	}()
 	defer func() { cancel(); <-done }()
-	revoked, _ := r.Context().Value(revocationKey{}).(<-chan struct{})
 	tick := time.NewTicker(15 * time.Second)
 	defer tick.Stop()
 	for {
@@ -134,12 +157,11 @@ func (s *Server) browserLive(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-revoked:
 			outcome = "denied"
+			allowed()
 			return
 		case <-tick.C:
-			// Watching alone never extends a session, just as in a chat.
-			if session != "" && !s.WebSession(session, false) {
+			if !allowed() {
 				outcome = "denied"
-				_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
 				return
 			}
 		}

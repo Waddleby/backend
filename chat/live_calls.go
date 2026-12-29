@@ -15,6 +15,8 @@ import (
 type CallLine struct {
 	From string `json:"from"`
 	Text string `json:"text"`
+	// When the server heard it. The model never gets this.
+	At time.Time `json:"at,omitzero"`
 }
 
 const (
@@ -62,10 +64,19 @@ func (j *Job) spoken(ctx context.Context, tx pgx.Tx) (*callContext, error) {
 		return nil, nil
 	}
 	c := &callContext{}
+	var hidden *time.Time
+	if err := tx.QueryRow(ctx, "SELECT history_hidden_at($1)", j.topic).Scan(&hidden); err != nil {
+		return nil, err
+	}
 	err := tx.QueryRow(ctx, `SELECT s.lines FROM spoken_context s JOIN chat_entries e ON e.message_id=s.message_id
  WHERE e.conversation=$1 AND e.seq<=$2 ORDER BY e.seq DESC LIMIT 1`, j.call, j.seq).Scan(&c.Lines)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	// What was said before something was forgotten leaves the running call too.
+	c.Lines = slices.DeleteFunc(c.Lines, func(l CallLine) bool { return hidden != nil && !l.At.After(*hidden) })
+	for i := range c.Lines {
+		c.Lines[i].At = time.Time{}
 	}
 	if !j.main {
 		var main string
@@ -82,37 +93,63 @@ func (j *Job) spoken(ctx context.Context, tx pgx.Tx) (*callContext, error) {
 	return c, nil
 }
 
-type LiveCall struct{ ID, Topic, Session string }
+type LiveCall struct {
+	ID, Topic, Session string
+	Started            time.Time
+	// Ends means that no later process may continue this call: a restart ends
+	// the browser session it belongs to, or its device lost access.
+	Ends bool
+}
+
+// endsMark precedes the session of such a call. Provider IDs have no colon.
+const endsMark = "ends:"
 
 // OpenCall records that the server takes part in this call.
 func (s *Store) OpenCall(ctx context.Context, c LiveCall) error {
 	if !ValidID(c.ID) || c.Topic != "" && !ValidID(c.Topic) || c.Session == "" {
 		return ErrWorkInvalid
 	}
+	session := c.Session
+	if c.Ends {
+		session = endsMark + session
+	}
 	tag, err := s.db.Exec(ctx, `INSERT INTO live_calls(id,topic_id,session)
  SELECT $1,t.id,$3 FROM topics t WHERE (t.id=nullif($2,'')::uuid OR $2='' AND t.is_chat)
  AND NOT EXISTS(SELECT FROM topics WHERE id=$1) AND NOT EXISTS(SELECT FROM messages WHERE id=$1)
- ON CONFLICT DO NOTHING`, c.ID, c.Topic, c.Session)
+ ON CONFLICT(id) DO UPDATE SET session=excluded.session,seen_at=now() WHERE live_calls.seen_at<=now()-interval '90 seconds'`, c.ID, c.Topic, session)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrConflict
 	}
 	return err
 }
 
-func (s *Store) KeepCall(ctx context.Context, id string) error {
-	_, err := s.db.Exec(ctx, "UPDATE live_calls SET seen_at=now() WHERE id=$1", id)
+// NoteCall remembers when a call started that the server takes no part in. Its
+// record arrives later without that time.
+func (s *Store) NoteCall(ctx context.Context, c LiveCall) error {
+	_, err := s.db.Exec(ctx, `INSERT INTO live_calls(id,topic_id,session,seen_at)
+ SELECT $1,t.id,'app',now()-interval '90 seconds' FROM topics t WHERE t.id=nullif($2,'')::uuid OR $2='' AND t.is_chat ON CONFLICT DO NOTHING`, c.ID, c.Topic)
 	return err
 }
 
+// KeepCall lets a later process find this call, to continue it or to end it.
+func (s *Store) KeepCall(ctx context.Context, id string, ends bool) error {
+	_, err := s.db.Exec(ctx, `UPDATE live_calls SET seen_at=now(),
+ session=CASE WHEN $2 AND NOT starts_with(session,$3) THEN $3||session ELSE session END WHERE id=$1`, id, ends, endsMark)
+	return err
+}
+
+// CloseCall ends the server's part. The start of the call stays known until
+// expireCalls, because the record arrives later.
 func (s *Store) CloseCall(ctx context.Context, id string) error {
-	_, err := s.db.Exec(ctx, "DELETE FROM live_calls WHERE id=$1", id)
+	_, err := s.db.Exec(ctx, "UPDATE live_calls SET seen_at=least(seen_at,now()-interval '90 seconds') WHERE id=$1", id)
 	return err
 }
 
 // OpenCalls returns the calls to join again after a restart.
 func (s *Store) OpenCalls(ctx context.Context) ([]LiveCall, error) {
-	rows, err := s.db.Query(ctx, `SELECT c.id::text,CASE WHEN t.is_chat THEN '' ELSE t.id::text END,c.session
- FROM live_calls c JOIN topics t ON t.id=c.topic_id WHERE c.`+liveCall)
+	rows, err := s.db.Query(ctx, `SELECT c.id::text,CASE WHEN t.is_chat THEN '' ELSE t.id::text END,
+ CASE WHEN starts_with(c.session,$1) THEN substr(c.session,length($1)+1) ELSE c.session END,c.started_at,starts_with(c.session,$1)
+ FROM live_calls c JOIN topics t ON t.id=c.topic_id WHERE c.`+liveCall, endsMark)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +226,7 @@ func (j *Job) awaited(ctx context.Context, tx pgx.Tx) (called, live bool, err er
 }
 
 func (s *Store) expireCalls(ctx context.Context) error {
-	if _, err := s.db.Exec(ctx, "DELETE FROM live_calls WHERE seen_at<now()-"+lostCall); err != nil {
+	if _, err := s.db.Exec(ctx, "DELETE FROM live_calls WHERE seen_at<now()-interval '7 days'"); err != nil {
 		return err
 	}
 	_, err := s.db.Exec(ctx, "DELETE FROM spoken_context WHERE created_at<now()-interval '7 days'")

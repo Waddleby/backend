@@ -171,7 +171,7 @@
   {"name": "quiet hours", "schema": "requests.WorkChange", "valid": true, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "set_attention", "attention": {"mode": "quiet", "start": "23:00", "end": "07:30"}}},
   {"name": "quiet hours without an end", "schema": "requests.WorkChange", "valid": false, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "set_attention", "attention": {"mode": "quiet", "start": "23:00"}}},
   {"name": "login codes", "schema": "requests.WorkChange", "valid": true, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "login_codes", "status": "notify"}},
-  {"name": "single researcher", "schema": "requests.WorkChange", "valid": true, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "research_team", "status": "off"}},
+  {"name": "former choice of a single researcher", "schema": "requests.WorkChange", "valid": true, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "research_team", "status": "off"}},
   {"name": "unknown research choice", "schema": "requests.WorkChange", "valid": false, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "research_team", "status": "fast"}},
   {"name": "unknown login code choice", "schema": "requests.WorkChange", "valid": false, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "login_codes", "status": "forward"}},
   {"name": "workday", "schema": "requests.WorkChange", "valid": true, "value": {"chatId": "22222222-2222-4222-8222-222222222222", "commandId": "33333333-3333-4333-8333-333333333333", "mode": "codex", "rev": 1, "action": "set_attention", "attention": {"mode": "hours", "days": ["mon", "wed"], "start": "09:00", "end": "17:00"}}},
@@ -507,7 +507,7 @@
     "name": "chat.preview 32",
     "schema": "websocket.ServerFrame",
     "valid": true,
-    "value": {"event": "chat.preview", "replyTo": "00000003-1111-4111-8111-000000000003", "text": "", "phase": "reading"}
+    "value": {"event": "chat.preview", "replyTo": "00000003-1111-4111-8111-000000000003", "text": "", "phase": "reading", "activity": "calendar"}
   },
   {
     "name": "chat.preview 33",
@@ -710,6 +710,21 @@
         "target": "00000005-1111-4111-8111-000000000005",
         "status": "task",
         "rev": 2
+      }
+    }
+  },
+  {
+    "name": "decline a suggestion",
+    "schema": "websocket.ClientFrame",
+    "valid": true,
+    "value": {
+      "id": "000000dc-1111-4111-8111-0000000000dc",
+      "method": "memory.change",
+      "params": {
+        "chatId": "00000001-1111-4111-8111-000000000001",
+        "id": "00000007-1111-4111-8111-000000000007",
+        "action": "decline",
+        "version": 5
       }
     }
   },
@@ -924,6 +939,7 @@
   {"name": "approval without the exact request", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}, {"label": "Subject", "value": "Garden room on Friday"}], "effect": "This sends the email immediately.", "edit": {"label": "Message", "value": "Is the garden room free on Friday from 14:00?"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
   {"name": "approval without a deadline", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio"}},
   {"name": "approval without its account", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org"}},
+  {"name": "approval during a call on an unattended page", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email"}},
   {"name": "approval that asks a question", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "question": {"mode": "text"}}},
   {"name": "approval done", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "done", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "result": "Sent at 10:31"}},
   {"name": "approval done keeps no details", "schema": "responses.Prompt", "valid": false, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "done", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "details": {"fields": [{"label": "From", "value": "lea@studio.example"}, {"label": "To", "value": "lake.hotel@example.org"}, {"label": "Subject", "value": "Garden room on Friday"}], "effect": "This sends the email immediately.", "edit": {"label": "Message", "value": "Is the garden room free on Friday from 14:00?"}, "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{\"to\":\"lake.hotel@example.org\",\"subject\":\"Garden room on Friday\",\"body\":\"Is the garden room free on Friday from 14:00?\"}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
@@ -950,9 +966,15 @@
   {"name": "dismiss a coding agent", "schema": "requests.PromptDecide", "valid": true, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000002", "action": "dismiss"}]}},
   {"name": "decision without a command", "schema": "requests.PromptDecide", "valid": false, "value": {"decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "approve"}]}},
   {"name": "no decisions", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": []}},
+  {"name": "ask again", "schema": "requests.PromptDecide", "valid": true, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "again"}]}},
+  {"name": "remove an expired approval", "schema": "requests.PromptDecide", "valid": true, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "dismiss"}]}},
+  {"name": "ask again with text", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "again", "text": "Other words"}]}},
+  {"name": "asked again", "schema": "responses.PromptOutcomes", "valid": true, "value": {"outcomes": [{"id": "10000000-0000-4000-8000-000000000001", "state": "expired", "next": "10000000-0000-4000-8000-000000000002"}]}},
+  {"name": "approval with a warning", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "remindAt": "2031-05-03T07:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "warnings": [{"code": "recipient", "text": "You have never written to lake.hotel@example.org."}], "details": {"fields": [{"label": "Check first", "value": "You have never written to lake.hotel@example.org."}, {"label": "To", "value": "lake.hotel@example.org"}], "effect": "This sends the email immediately.", "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
+  {"name": "approval expired", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "expired", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "result": "Expired at 10:31. Nothing was sent.", "again": true}},
   {"name": "group outcomes", "schema": "responses.PromptOutcomes", "valid": true, "value": {"outcomes": [{"id": "10000000-0000-4000-8000-000000000001", "state": "done", "result": "Sent at 10:31"}, {"id": "10000000-0000-4000-8000-000000000002", "state": "declined", "result": "Not sent"}]}},
-  {"name": "workspace handshake", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.10.0", "features": ["personalContext", "attentionRules", "areaMemory", "routines", "imageThumbnails", "briefPlans", "structuredBriefs"], "prompts": {"question": 1, "approval": 1, "elsewhere": 1}}},
-  {"name": "future prompt kind", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.10.0", "prompts": {"question": 1, "signature": 2}}},
-  {"name": "invalid prompt version", "schema": "responses.Capabilities", "valid": false, "value": {"contract": "1.10.0", "prompts": {"question": 0}}},
+  {"name": "workspace handshake", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.12.0", "features": ["personalContext", "attentionRules", "areaMemory", "routines", "imageThumbnails", "briefPlans", "structuredBriefs"], "prompts": {"question": 1, "approval": 1, "elsewhere": 1}}},
+  {"name": "future prompt kind", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.12.0", "prompts": {"question": 1, "signature": 2}}},
+  {"name": "invalid prompt version", "schema": "responses.Capabilities", "valid": false, "value": {"contract": "1.12.0", "prompts": {"question": 0}}},
   {"name": "chat cannot approve", "schema": "requests.WorkChange", "valid": false, "value": {"action": "approve", "chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "0000005e-1111-4111-8111-00000000005e", "target": "10000000-0000-4000-8000-000000000001"}}
 ]

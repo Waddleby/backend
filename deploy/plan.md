@@ -20,7 +20,7 @@ go run ./cmd/waddleby plan login --plan-dir "$WADDLEBY_PLAN_DIR"
 go run ./cmd/waddleby plan check --plan-dir "$WADDLEBY_PLAN_DIR"
 ```
 
-The check lists every model your [role settings](agents.md#configuration) use, the roles that need it and whether the plan has it. It fails if a required model is missing. Only GPT-6.1 Terra for quick web questions is optional, because another model takes over. The check reads the plan’s model list and runs no model. Give it the same `WADDLEBY_MODELS_*` settings as the agent, or run it where they are already set:
+The check lists every model your [role settings](agents.md#configuration) use, the work that needs it with the setting in brackets, and whether the plan has it. It fails if a required model is missing. Models that only calls or quick web questions use are optional, because another one takes over. The check reads the plan’s model list and runs no model. Give it the same `WADDLEBY_MODELS_*` settings as the agent, or run it where they are already set:
 
 ```sh
 docker compose exec agent waddleby plan check
@@ -32,7 +32,7 @@ For a host directory append `deploy/compose/plan.yaml` to the Compose file list 
 
 The plan also covers scheduled work, connected events, private workers, research and memory upkeep. `WADDLEBY_SCHEDULED_AI` and `WADDLEBY_CONNECTOR_CHECKS` turn off scheduled work and event checks separately. Pausing in the app stops all background work. No failing plan request is switched to a billed API key.
 
-The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. Only calls, the research they start and all quick web lookups ask the plan for `priority`, because it may use the allowance up faster. The plan reports its default tier either way. In a side-by-side check in December 2026, five spoken requests took 4.7 to 5.6 seconds with it and five took 6.8 to 11.4 seconds without. It refuses `fast`. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
+The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. Only turns that someone waits for ask the plan for `priority`, because it may use the allowance up faster: chats, topics, calls, the research a call starts and quick web lookups. The plan reports its default tier either way. In a side-by-side check in December 2026, five spoken requests took 4.7 to 5.6 seconds with it and five took 6.8 to 11.4 seconds without. It refuses `fast`. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
 
 ## When ChatGPT gives no answer
 
@@ -55,7 +55,7 @@ Updates from connected apps, scheduled checks and private jobs wait instead of f
 - Afterwards an update also waits until its own app answers again. After two hours it goes into the next brief, marked **Not checked**.
 - The important ones come first. Several changes of one record become one. Routine news arrives as one summary with up to 20 updates and their original times, and a count of the others by source.
 - A one-time check or private job that meets three failures of its own is given up, and Pip tells you.
-- Smoke, gas, carbon monoxide and water sensors, sirens and a triggered alarm system never wait for a model. If a check fails or takes longer than 90 seconds, Pip passes the alarm on as urgent and says that it wasn't checked, at most once an hour per device. This does not replace a real alarm.
+- Smoke, gas, carbon monoxide and water sensors, sirens and a triggered alarm system never wait for a model. If a check fails or takes longer than 90 seconds, Pip passes the alarm on as urgent and says that it wasn't checked, at most every 15 minutes per device. This does not replace a real alarm.
 - An event check only reads. Its result counts only while its claim is valid, so repeating one after an unknown outcome can cost quota but never acts twice.
 - Your own messages are always tried. Chats, tasks and browser jobs that fail during an outage show the failure and are not repeated.
 
@@ -66,7 +66,7 @@ The plan reuses input that starts exactly like an earlier request. It finds that
 - Reuse ends at the end of a message. Past exchanges are separate messages, and the workspace snapshot with the current time comes last.
 - Partial reuse starts at about 2,000 shared tokens. Shorter private jobs do not benefit.
 - GPT-6.3 Astra still found its entries after nine minutes in three of three trials. After twenty minutes the first request missed in all three.
-- GPT-6.2 Sol, which Wren uses, reused input between turns seconds apart. With five minutes in between it reused none, in 5 test turns and 15 turns of a running installation.
+- GPT-6.2 Sol, which calls, the browser and sorting updates use, reused input between turns seconds apart. With five minutes in between it reused none, in 5 test turns and 15 turns of a running installation.
 
 Measure a change before keeping it. The command spends quota on invented events and chats and opens a new connection for every turn, as turns minutes apart do.
 

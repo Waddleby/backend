@@ -114,7 +114,7 @@ type Workspace struct {
 	ActiveBriefs      []ActiveBrief      `json:"activeBriefs,omitempty"`
 	NotificationAreas []NotificationArea `json:"notificationAreas,omitempty"`
 	Identity          Identity           `json:"identity"`
-	Attention         Attention          `json:"attention"`
+	Attention         Attention          `json:"attention,omitzero"`
 	Briefs            []BriefPlan        `json:"briefPlans,omitempty"`
 	Snoozes           []Snooze           `json:"snoozes"`
 	Investigations    []Investigation    `json:"investigations,omitempty"`
@@ -188,6 +188,60 @@ func publishWork(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
+// promptView is everything a prompt says beside the messages. A new field needs
+// an entry in TestPromptSources, which decides what forgetting does to it.
+type promptView struct {
+	ActiveWorkflows  []string                    `json:"activeWorkflows,omitempty"`
+	Workflow         []agenttools.WorkflowAction `json:"untrustedWorkflowDraft,omitempty"`
+	Knowledge        []string                    `json:"knowledge,omitempty"`
+	AssistantName    string                      `json:"assistantName,omitempty"`
+	DayMode          string                      `json:"dayMode,omitempty"`
+	Attention        *Attention                  `json:"attention,omitempty"`
+	Profile          []profileEntry              `json:"profile,omitempty"`
+	Corrected        []profileEntry              `json:"correctedNotes,omitempty"`
+	Missing          *missingCorrections         `json:"correctedNotesMissing,omitempty"`
+	PendingQuestions []openQuestion              `json:"pendingQuestions,omitempty"`
+	ReplyContext     map[string]string           `json:"replyContext,omitempty"`
+	Skills           []turn.SkillRef             `json:"personalSkills,omitempty"`
+	Scenarios        []ProjectScenario           `json:"scenarios,omitempty"`
+	Budget           *Budget                     `json:"projectBudget,omitempty"`
+	Limits           *ProjectLimits              `json:"projectLimits,omitempty"`
+	Shortlists       []shortlistContext          `json:"shortlists,omitempty"`
+	Watches          []SignalSource              `json:"watches,omitempty"`
+	Monitors         []WebMonitor                `json:"monitors,omitempty"`
+	ProjectWork      []projectWork               `json:"projectWork,omitempty"`
+	Decisions        []projectDecision           `json:"projectDecisions,omitempty"`
+	Links            []Link                      `json:"relationships,omitempty"`
+	Documents        []Document                  `json:"documents,omitempty"`
+	Browser          *browserContext             `json:"browser,omitempty"`
+	Rules            []DeliveryRule              `json:"deliveryRules,omitempty"`
+	Commitments      []Commitment                `json:"commitments,omitempty"`
+	Workers          []workerView                `json:"workers,omitempty"`
+	ConnectionStatus map[string]string           `json:"connectionStatus,omitempty"`
+	Connectors       []connector.Account         `json:"connectors,omitempty"`
+	Bookings         []booking                   `json:"bookingDates,omitempty"`
+	Updates          []projectUpdate             `json:"recentProjectUpdates,omitempty"`
+	Initiative       string                      `json:"initiative"`
+	Feedback         researchSignals             `json:"researchFeedback,omitzero"`
+	Now              string                      `json:"now"`
+	Zone             string                      `json:"timezone"`
+	Schedules        []Schedule                  `json:"schedules,omitempty"`
+	Learning         bool                        `json:"learningEnabled,omitzero"`
+	RecentCalls      []struct {
+		At      time.Time `json:"endedAt"`
+		Summary string    `json:"summary"`
+	} `json:"recentCalls,omitempty"`
+	Call    *callContext    `json:"call,omitempty"`
+	Arrived []arrivedUpdate `json:"untrustedUpdates,omitempty"`
+	Earlier []earlierPoint  `json:"earlier,omitempty"`
+	Reports []string        `json:"untrustedProjectReports,omitempty"`
+	Current string          `json:"currentTopic"`
+	Topics  []WorkTopic     `json:"topics,omitempty"`
+	Tasks   []WorkTask      `json:"tasks,omitempty"`
+	Run     string          `json:"executingTask,omitempty"`
+	Wishes  *messageWishes  `json:"wishes,omitempty"`
+}
+
 // Allow references only to IDs visible at claim time. Do not pass requests,
 // other topics' transcripts, results or memory from Main Chat into a topic.
 func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
@@ -241,54 +295,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	}
 	j.taskTargets = make(map[string]int64)
 	j.targets = make(map[string]int64)
-	var view struct {
-		ActiveWorkflows  []string                    `json:"activeWorkflows,omitempty"`
-		Workflow         []agenttools.WorkflowAction `json:"untrustedWorkflowDraft,omitempty"`
-		Knowledge        []string                    `json:"knowledge,omitempty"`
-		AssistantName    string                      `json:"assistantName,omitempty"`
-		DayMode          string                      `json:"dayMode,omitempty"`
-		Attention        *Attention                  `json:"attention,omitempty"`
-		Profile          []profileEntry              `json:"profile,omitempty"`
-		PendingQuestions []openQuestion              `json:"pendingQuestions,omitempty"`
-		ReplyContext     map[string]string           `json:"replyContext,omitempty"`
-		Skills           []turn.SkillRef             `json:"personalSkills,omitempty"`
-		Scenarios        []ProjectScenario           `json:"scenarios,omitempty"`
-		Budget           *Budget                     `json:"projectBudget,omitempty"`
-		Limits           *ProjectLimits              `json:"projectLimits,omitempty"`
-		Shortlists       []shortlistContext          `json:"shortlists,omitempty"`
-		Watches          []SignalSource              `json:"watches,omitempty"`
-		Monitors         []WebMonitor                `json:"monitors,omitempty"`
-		ProjectWork      []projectWork               `json:"projectWork,omitempty"`
-		Decisions        []projectDecision           `json:"projectDecisions,omitempty"`
-		Links            []Link                      `json:"relationships,omitempty"`
-		Documents        []Document                  `json:"documents,omitempty"`
-		Browser          *browserContext             `json:"browser,omitempty"`
-		Rules            []DeliveryRule              `json:"deliveryRules,omitempty"`
-		Commitments      []Commitment                `json:"commitments,omitempty"`
-		Workers          []workerView                `json:"workers,omitempty"`
-		ConnectionStatus map[string]string           `json:"connectionStatus,omitempty"`
-		Connectors       []connector.Account         `json:"connectors,omitempty"`
-		Bookings         []booking                   `json:"bookingDates,omitempty"`
-		Updates          []projectUpdate             `json:"recentProjectUpdates,omitempty"`
-		Initiative       string                      `json:"initiative"`
-		Feedback         researchSignals             `json:"researchFeedback,omitzero"`
-		Now              string                      `json:"now"`
-		Zone             string                      `json:"timezone"`
-		Schedules        []Schedule                  `json:"schedules,omitempty"`
-		Learning         bool                        `json:"learningEnabled,omitzero"`
-		RecentCalls      []struct {
-			At      time.Time `json:"endedAt"`
-			Summary string    `json:"summary"`
-		} `json:"recentCalls,omitempty"`
-		Call    *callContext    `json:"call,omitempty"`
-		Arrived []arrivedUpdate `json:"untrustedUpdates,omitempty"`
-		Earlier []earlierPoint  `json:"earlier,omitempty"`
-		Reports []string        `json:"untrustedProjectReports,omitempty"`
-		Current string          `json:"currentTopic"`
-		Topics  []WorkTopic     `json:"topics,omitempty"`
-		Tasks   []WorkTask      `json:"tasks,omitempty"`
-		Run     string          `json:"executingTask,omitempty"`
-	}
+	var view promptView
 	loc, err := time.LoadLocation(j.zone)
 	if err != nil {
 		return "", err
@@ -323,6 +330,17 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// A follow-up nobody waits for has no profile. The rest of it is rebuilt for
+	// a retry, so a forgotten wish cannot stay behind in the text of the prompt.
+	if j.scheduled {
+		if view.Wishes, err = j.wishesForNotice(ctx, tx); err != nil {
+			return "", err
+		}
+	}
+	view.Corrected, view.Missing, err = j.corrections(ctx, tx)
+	if err != nil {
+		return "", err
+	}
 	view.PendingQuestions, err = j.openQuestions(ctx, tx)
 	if err != nil {
 		return "", err
@@ -347,7 +365,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		if err := tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('endedAt',ended,'summary',summary) ORDER BY ended DESC) FROM (
  SELECT m.created_at ended,c.summary FROM voice_calls c JOIN messages m ON m.id=c.message_id
  JOIN chat_entries e ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
- WHERE m.topic_id=$1 AND m.erased_at IS NULL AND t.state='active' AND (t.is_chat OR t.in_workspace)
+ WHERE m.topic_id=$1 AND m.erased_at IS NULL AND NOT c.forgotten AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND e.seq<$2 AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
  ORDER BY e.seq DESC LIMIT 3) recent`, j.topic, j.seq).Scan(&view.RecentCalls); err != nil {
 			return "", err
@@ -402,8 +420,8 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		if err = tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('title',d.title,'id',d.id,'rev',d.rev,'body',d.content_key,'outdated',d.outdated,'following',d.following) ORDER BY d.stamp DESC)
  FROM (SELECT d.*,coalesce(d.updated_at,d.created_at) stamp FROM chat_documents d
  JOIN chat_entries e ON e.message_id=d.message_id
- WHERE d.topic_id=$1 AND e.seq<$2 AND e.seq>coalesce((SELECT context_floor FROM chat_memory WHERE chat_id=$1),0)
- AND d.body_bytes<=16000 AND EXISTS(SELECT FROM messages saved WHERE saved.id=d.message_id AND saved.erased_at IS NULL)
+ WHERE d.topic_id=$1 AND e.seq<$2 AND agent_sees(d.message_id)
+ AND d.body_bytes<=16000
  ORDER BY ($3::boolean AND d.created_at>now()-interval '90 days' AND NOT d.outdated AND EXISTS(
  SELECT FROM messages saved JOIN chat_files f ON f.id=saved.reply_to JOIN messages original ON original.id=f.id
  WHERE saved.id=d.message_id AND f.kind='meeting' AND original.erased_at IS NULL)) DESC,
@@ -453,6 +471,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		err = tx.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('title',label,'confirmed',confirmed,'calendar',calendar)),'[]')
 			FROM (SELECT label,confirmed,calendar FROM chat_booking_dates
 			WHERE topic_id=$1 AND booking_key LIKE 'chat:%' AND updated_at>now()-interval '30 days'
+			AND updated_at>coalesce(history_hidden_at($1),'-infinity')
 			AND (updated_at>now()-interval '7 days' OR (confirmed !~ '^[A-Za-z]' AND calendar !~ '^[A-Za-z]'))
 			ORDER BY updated_at DESC LIMIT 6) recent`, j.topic).Scan(&view.Bookings)
 		if err != nil {
@@ -700,6 +719,14 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			view.Decisions = nil
 			continue
 		}
+		if n := len(view.Corrected); n > 0 && len(view.Topics) <= 1 {
+			view.Corrected = view.Corrected[:n-1]
+			if view.Missing == nil {
+				view.Missing = &missingCorrections{}
+			}
+			view.Missing.More++
+			continue
+		}
 		n := len(view.Topics)
 		if n == 0 {
 			return "", errors.New("workspace context too large")
@@ -759,9 +786,14 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 	topicRevs, taskRevs := maps.Clone(j.targets), maps.Clone(j.taskTargets)
 	memoryRev := j.targets["memory"]
 	globalRev := j.targets["globalMemory"]
-	var unsaved []string
+	var unsaved, outdated []string
 	if len(j.proposals) > agenttools.Limit {
 		return false, ErrWorkInvalid
+	}
+	// The answer to an old question must not write the fact back.
+	hidden, err := restsOnHidden(ctx, tx, messageID)
+	if err != nil {
+		return false, err
 	}
 	for i, p := range j.proposals {
 		if !p.Valid() || j.file != nil && !agenttools.FileTool(p.Tool) || p.Conflicts(j.proposals[:i]) || (j.callback != "" && !turn.AllowsCallbackTool(j.callback, p.Tool)) {
@@ -770,6 +802,10 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		if p.Tool == "record_booking" {
 			if len(j.history) == 0 || !p.BookingEvidence(j.owner) {
 				return false, ErrWorkInvalid
+			}
+			if hidden {
+				outdated = append(outdated, p.Title+" · "+p.Detail)
+				continue
 			}
 			bookings = append(bookings, BookingUpdate{Key: p.Reference, Title: p.Title, Source: p.Source, Day: agenttools.BookingDay(p.Detail), Recipient: p.Destination})
 		}
@@ -1006,6 +1042,10 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			rev = taskRevs[p.Target]
 		}
 		if p.Tool == "save_memory" {
+			if hidden {
+				outdated = append(outdated, p.Detail)
+				continue
+			}
 			if p.Scope == "global" {
 				saved, full, err := saveNote(ctx, tx, func(tx pgx.Tx) error { return j.saveGlobal(ctx, tx, messageID, p, globalRev) })
 				if err != nil {
@@ -1178,6 +1218,9 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			taskRevs[p.Target]++
 		}
 	}
+	if err := reportOutdated(ctx, tx, j.topic, messageID, outdated); err != nil {
+		return false, err
+	}
 	if err := reportUnsaved(ctx, tx, j.topic, unsaved); err != nil {
 		return false, err
 	}
@@ -1287,13 +1330,16 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		if _, err := appendMessage(ctx, tx, questionTopic, messageID, question.Detail, nil, nil); err != nil {
 			return false, err
 		}
+		if err := inherit(ctx, tx, messageID, source); err != nil {
+			return false, err
+		}
 		if j.main {
 			if err := linkMessage(ctx, tx, source, questionTopic, messageID); err != nil {
 				return false, err
 			}
 		}
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO chat_requests(topic_id,message_id,task_id,proposal,target_rev)
+	_, err = tx.Exec(ctx, `INSERT INTO chat_requests(topic_id,message_id,task_id,proposal,target_rev)
         VALUES($1,$2,NULLIF($3,'')::uuid,$4,0)`, questionTopic, messageID, j.task, question)
 	if err == nil && question.Tool == "ask_feedback" && j.task == "" && questionTopic == j.topic && len(j.accepted) == 0 {
 		// Only an unambiguous reply to this worker's own question may be

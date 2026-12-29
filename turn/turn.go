@@ -23,14 +23,14 @@ type Line struct {
 // Tool names map to existing lookup requests. Only Main Chat has access
 // to the project directory. All other results are conversation-local.
 func ContextSource(kind string, main bool) bool {
-	switch kind {
-	case "topics", "people":
-		return main
-	case "briefs", "calls", "pictures", "images", "conversation", "outcomes", "decisions", "documents", "research", "records", "alerts", "recommendations", "changes", "timeline", "open":
-		return true
-	}
-	return false
+	onlyMain, known := ContextKinds[kind]
+	return known && (main || !onlyMain)
 }
+
+// ContextKinds are what search_context can look through. The value is true for
+// a kind that only Main Chat has.
+var ContextKinds = map[string]bool{"topics": true, "people": true, "briefs": false, "calls": false, "pictures": false, "images": false, "conversation": false, "outcomes": false,
+	"decisions": false, "documents": false, "research": false, "records": false, "alerts": false, "recommendations": false, "changes": false, "timeline": false, "open": false}
 
 // ProjectSections are compact, read-only answers for a named project.
 var ProjectSections = []string{"budget", "dates", "progress", "selections", "history", "impact"}
@@ -211,7 +211,7 @@ type Request struct {
 	// IDs for preview delivery stay with the worker. Only fixed phase codes
 	// cross the attempt channel. Reply text is withheld until commit.
 	PreviewID   string         `json:"-"`
-	Report      func(Phase)    `json:"-"`
+	Report      func(Progress) `json:"-"`
 	Search      func([]string) `json:"-"`
 	Visit       func(string)   `json:"-"` // A completed page action on the private attempt channel.
 	Review      bool           `json:"review,omitzero"`
@@ -237,7 +237,11 @@ type Request struct {
 	AdmitBefore int64          `json:"admitBefore"`
 	History     []Line         `json:"history"`
 	Interactive bool           `json:"interactive"`
-	Research    bool           `json:"research"`
+	// Waited is set while someone waits for the answer. Only then is speed worth more of the plan.
+	Waited bool `json:"waited,omitzero"`
+	// Offers are likely tools of the connected accounts.
+	Offers   *Offers `json:"offers,omitempty"`
+	Research bool    `json:"research"`
 	// Quick research answers one question for a running turn. It never leaves the agent.
 	Quick bool `json:"-"`
 	// Fact asks a side question for one detail that a website needs. It reads the
@@ -442,6 +446,11 @@ var ErrProvider = errors.New("model provider reported a failure")
 
 // ErrBusy means the request was definitely refused before execution.
 var ErrBusy = errors.New("agent admission refused")
+
+// Spoken is a request from a call to Pip or Robin. The caller waits for it.
+func (r Request) Spoken() bool {
+	return r.Call && r.Difficult && r.Interactive && (r.Role == Pip || r.Role == Robin) && (r.File == nil || !r.File.Meeting)
+}
 
 // Bound applies a time limit unless the request is long research.
 func (r Request) Bound(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {

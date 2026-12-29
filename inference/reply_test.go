@@ -82,23 +82,25 @@ func TestResearchIsolation(t *testing.T) {
 }
 
 // Untrusted conversation text must never become part of the fixed base.
-// Owner guidance cannot cross into scheduled work or shared role prompts.
+// Owner guidance cannot cross into scheduled work or shared role prompts. Only
+// a topic is told that it cannot see other conversations, and no other work is.
 func TestBaseInstructionScope(t *testing.T) {
 	const owner = "fixture text belonging to the owner"
 	for _, tc := range []struct {
 		name    string
 		request turn.Request
 		want    string
+		part    string
 	}{
-		{"chat", turn.Request{Role: turn.Pip, Interactive: true, Tools: true}, "chat"},
-		{"topic file", turn.Request{Role: turn.Robin, Interactive: true, Tools: true, File: &turn.Attachment{Text: owner}}, "chat"},
-		{"router", turn.Request{Role: turn.Wren, Connector: true, Stage: turn.Route}, "classifier"},
-		{"scheduled", turn.Request{Role: turn.Robin}, ""},
-		{"private", turn.Request{Role: turn.Kite, Private: true}, "analysis"},
-		{"review", turn.Request{Role: turn.Robin, Review: true}, "analysis"},
-		{"investigate", turn.Request{Role: turn.Kite, Connector: true, Stage: turn.Investigate}, "analysis"},
-		{"handoff", turn.Request{Role: turn.Pip, Interactive: true, Callback: "wake_parent"}, ""},
-		{"public", turn.Request{Role: turn.Kite, Research: true}, ""},
+		{"chat", turn.Request{Role: turn.Pip, Interactive: true, Tools: true}, "chat", "main"},
+		{"topic file", turn.Request{Role: turn.Robin, Interactive: true, Tools: true, File: &turn.Attachment{Text: owner}}, "chat", "topic"},
+		{"router", turn.Request{Role: turn.Wren, Connector: true, Stage: turn.Route}, "classifier", ""},
+		{"scheduled", turn.Request{Role: turn.Robin}, "", ""},
+		{"private", turn.Request{Role: turn.Kite, Private: true}, "analysis", ""},
+		{"review", turn.Request{Role: turn.Robin, Review: true}, "analysis", ""},
+		{"investigate", turn.Request{Role: turn.Kite, Connector: true, Stage: turn.Investigate}, "analysis", ""},
+		{"handoff", turn.Request{Role: turn.Pip, Interactive: true, Callback: "wake_parent"}, "", ""},
+		{"public", turn.Request{Role: turn.Kite, Research: true}, "", ""},
 	} {
 		tc.request.History = []turn.Line{{Author: "owner", Body: owner}}
 		s := newSession(tc.request, Options{})
@@ -118,6 +120,12 @@ func TestBaseInstructionScope(t *testing.T) {
 		}
 		if got != tc.want || strings.Contains(base, owner) {
 			t.Errorf("%s: unexpected base instruction scope %q", tc.name, got)
+		}
+		for _, part := range []string{"main", "topic"} {
+			text := roleText(part)
+			if strings.TrimSpace(text) == "" || strings.Contains(p["developerInstructions"].(string), text) != (part == tc.part) {
+				t.Errorf("%s: wrong instructions about the conversation, %q", tc.name, part)
+			}
 		}
 		wantTools := tc.request.Tools || tc.request.Stage == turn.Investigate
 		if s.metrics.ContextBytes != len(owner) || s.metrics.InstructionBytes == 0 || (s.metrics.ToolBytes > 0) != wantTools {

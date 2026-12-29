@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
 )
@@ -116,6 +118,16 @@ func (f workspaceFixture) complete(j *Job, text string) {
 	if err := f.store.finish(f.ctx, j, text); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// restarts checks that a reply from before something was forgotten is refused,
+// and ends the turn.
+func (f workspaceFixture) restarts(j *Job, text string) {
+	f.t.Helper()
+	if err := f.store.finish(f.ctx, j, text); !errors.Is(err, errNewInput) {
+		f.t.Fatal("a reply in progress carried forgotten content over", err)
+	}
+	f.complete(j, "")
 }
 
 func (f workspaceFixture) history(topic string) []Message {
@@ -349,7 +361,7 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	if cursor, _ := s.prepare(ctx, j); cursor != j.seq {
 		t.Fatal("steered into forgotten context")
 	}
-	f.complete(j, "I will check the route.")
+	f.restarts(j, "I will check the route.")
 	j, err = s.claim(ctx)
 	if err != nil || j == nil || j.id != laterID {
 		t.Fatal("expected a fresh context", err)
@@ -384,7 +396,23 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	}
 
 }
+
+// wish saves how the owner wants messages to read.
+func (f workspaceFixture) wish(t *testing.T, text string) {
+	t.Helper()
+	if err := f.store.connectorChange(f.ctx, func(tx pgx.Tx) (bool, error) {
+		m, err := readMemory(f.ctx, tx, f.chat)
+		if err != nil {
+			return false, err
+		}
+		return true, m.apply(f.ctx, tx, MemoryChange{Action: "add", ID: newID(), ChatID: f.chat, Version: m.Version, Category: "communication", Body: text})
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
+	f.wish(t, "Keep follow-ups short.")
 	ctx, s, chat := f.ctx, f.store, f.chat
 
 	s.schedule, _ = NewSchedulePolicy("UTC", "22:00-07:00", true, true)
@@ -443,7 +471,7 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 	if rows := f.history(trip); len(rows) != 0 {
 		t.Fatal("early delivery")
 	}
-	if !j.scheduled || j.interactive || j.topic != trip || !strings.Contains(j.history[len(j.history)-1].Body, "Suggest a train") {
+	if !j.scheduled || j.interactive || j.topic != trip || !strings.Contains(j.history[len(j.history)-1].Body, "Suggest a train") || !strings.Contains(j.history[0].Body, "Keep follow-ups short.") {
 		t.Fatal(j)
 	}
 	attempts := 0
@@ -534,7 +562,64 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 		t.Fatal("missing follow-up link")
 	}
 
+	f.checkInterruptedFollowup(t, now)
 	return trip, now
+}
+
+// The owner writes or forgets a wish while a one-time follow-up runs. It must
+// arrive once, after the answer to the owner.
+func (f workspaceFixture) checkInterruptedFollowup(t *testing.T, now time.Time) {
+	const wish, message = "Keep follow-ups short.", "Is the stove packed?"
+	for _, during := range [][]string{{"/forget " + wish}, {message}, {message, "/forget " + wish}} {
+		if len(during) > 1 {
+			f.wish(t, wish)
+		}
+		j := f.send("", "Ask me about the tent later")
+		j.proposals = []agenttools.Proposal{{Tool: "schedule_followup", At: "5m", Detail: "Ask about the tent"}}
+		f.complete(j, "Planned.")
+		before := len(f.history(""))
+		run := func(send []string, answer string) {
+			t.Helper()
+			now = now.Add(time.Minute)
+			j := f.run(t, now, true)
+			f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+				if send == nil && slices.Contains(during, "/forget "+wish) && strings.Contains(r.History[0].Body, wish) {
+					t.Error("forgotten wish in the prompt")
+				}
+				for _, text := range send {
+					if _, err := f.store.Send(f.ctx, Command{CommandID: newID(), Body: text}, ""); err != nil {
+						t.Error(err)
+					}
+				}
+				return turn.Answer{Final: answer}, nil
+			}, nil)
+		}
+		run(during, "Too early.")
+		if a := f.snapshot().Activity[0]; a.Outcome != "silent" {
+			t.Fatal("interrupted follow-up", during, a.Outcome)
+		}
+		want := []string{"Did you order the tent?"}
+		if during[0] == message {
+			f.run(t, now, false)
+			owner, err := f.store.claim(f.ctx)
+			if err != nil || owner == nil {
+				t.Fatal("owner waits", err)
+			}
+			f.complete(owner, "Yes, it is.")
+			want = append([]string{"Yes, it is."}, want...)
+		}
+		run(nil, "Did you order the tent?")
+		f.run(t, now, false)
+		var got []string
+		for _, m := range f.history("")[before:] {
+			if m.Author == "assistant" && !strings.HasPrefix(m.Body, "Forgot the note") {
+				got = append(got, m.Body)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("after %q got %q, want %q", during, got, want)
+		}
+	}
 }
 func (f workspaceFixture) run(t *testing.T, at time.Time, want bool) *Job {
 	t.Helper()
@@ -577,8 +662,13 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time) {
 	f.do(WorkChange{Action: "pause"}, nil)
 	f.run(t, now, false)
 	f.do(WorkChange{Action: "resume"}, nil)
+	// An earlier choice of a single researcher is ignored, stored or sent.
+	if _, err := s.db.Exec(ctx, "UPDATE attention_settings SET research_team=false"); err != nil {
+		t.Fatal(err)
+	}
+	f.do(WorkChange{Action: "research_team", Rev: 1, Status: "off"}, nil)
 	j = f.run(t, now, true)
-	if len(j.parts) != 2 || !j.research || j.interactive || j.topic != links[0].Topic || len(j.history) != 1 || strings.Contains(j.history[0].Body, "Private") || !strings.Contains(j.history[0].Body, "Tokyo Station") {
+	if !j.team || len(j.parts) != 2 || !j.research || j.interactive || j.topic != links[0].Topic || len(j.history) != 1 || strings.Contains(j.history[0].Body, "Private") || !strings.Contains(j.history[0].Body, "Tokyo Station") {
 		t.Fatal("research isolation", j)
 	}
 	questions := f.history(j.topic)
@@ -665,6 +755,9 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time) {
 	var reply *Job
 	var followUp string
 	s.Process(ctx, running, func(live context.Context, r turn.Request, updates <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		if r.Team == turn.Lead {
+			return turn.Answer{}, turn.ErrFailed // One search takes the whole brief.
+		}
 		if !r.Research || r.Tools || updates != nil || len(r.History) != 1 {
 			t.Fatal("invalid research scope")
 		}

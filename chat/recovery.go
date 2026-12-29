@@ -140,7 +140,7 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 			} else {
 				var decisions map[string]decision
 				if !stale && readErr == nil {
-					decisions = classify(j.events, a.Final)
+					decisions = j.classify(a.Final)
 				}
 				if result, err = s.finishEvents(ctx, tx, j, a, decisions, false, lostOutcome(readErr)); err != nil {
 					return err

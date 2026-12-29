@@ -207,43 +207,73 @@ func invitation(q turn.ToolQuery) string {
 	return q.Account + "/" + args.Event
 }
 
-// settle keeps the outcome readable for a few minutes.
+// settle keeps the outcome readable for a few minutes, or for a day if the
+// owner can ask for the same again.
 func (v *review) settle() {
 	v.Settled = time.Now().UTC().Truncate(time.Second)
 	v.Expires = v.Settled.Add(10 * time.Minute)
+	if v.renewable() {
+		v.Expires = v.Settled.Add(aDay)
+	}
 }
 
 // Call with c.mu held. A workflow always asks, including for a read
 // that would normally run immediately. permitted verifies the read policy.
 func (c *Service) reviewAccess(v *review) (target, policy, rule, bool) {
-	t, p, err := c.lookup(v.Query.Account)
+	return v.access(c.lookup)
+}
+
+func (v *review) access(lookup func(string) (target, policy, error)) (target, policy, rule, bool) {
+	t, p, err := lookup(v.Query.Account)
 	r, ok := permitted(t, p, v.Query, false)
 	return t, p, r, err == nil && v.rev == p.Rev && ok && (r.Mode == "ask" || v.Workflow) && time.Now().Before(v.Expires)
 }
 
-func (c *Service) dispatchReview(ctx context.Context, v *review) string {
-	c.mu.Lock()
-	t, p, r, ok := c.reviewAccess(v)
-	ready := ok && ctx.Err() == nil && c.validWorkflowSources(v.topic, v.sources)
-	var err error
-	c.mu.Unlock()
-	var result string
-	if ready {
-		deadline, cancel := context.WithDeadline(ctx, v.Expires)
-		defer cancel()
-		if t.Service == "discord" {
-			timer := c.Metrics.Provider(t.Service, false)
-			result, err = c.executeDiscord(deadline, t, p, v.Query, v)
-			timer.Finish(gatewayOutcome(deadline, err))
-		} else {
-			result, err = c.executeVersion(deadline, t, p, r, v.Query, v.etag)
+// dispatchReview runs one approved request, or settles it without running it
+// if skip says why.
+func (c *Service) dispatchReview(ctx context.Context, v *review, skip string) string {
+	allowed := func() (target, policy, rule, bool) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		t, p, r, ok := c.reviewAccess(v)
+		return t, p, r, ok && ctx.Err() == nil && c.validWorkflowSources(v.topic, v.sources)
+	}
+	deadline, cancel := context.WithDeadline(ctx, v.Expires)
+	defer cancel()
+	t, p, r, ready := allowed()
+	var etag, changes, result string
+	var err, unchecked error
+	if skip == "" && ready {
+		if etag, changes, unchecked = c.recheck(deadline, t, p, v); changes == "" && unchecked == nil {
+			// Looking took a moment. Only what is allowed now counts.
+			t, p, r, ready = allowed()
 		}
+	}
+	switch {
+	case skip != "" || !ready || changes != "" || unchecked != nil:
+	case t.Service == "discord":
+		timer := c.Metrics.Provider(t.Service, false)
+		result, err = c.executeDiscord(deadline, t, p, v.Query, v)
+		timer.Finish(gatewayOutcome(deadline, err))
+	default:
+		result, err = c.executeVersion(deadline, t, p, r, v.Query, etag)
 	}
 	c.mu.Lock()
 	finished := *v
 	switch {
+	case skip != "":
+		finished.State, finished.Progress = "changed", skip
+	case (!ready || unchecked != nil) && ctx.Err() != nil:
+		finished.State, finished.Progress = "changed", "interrupted"
 	case !ready:
 		finished.State = "expired"
+		if time.Now().Before(v.Expires) {
+			finished.Progress = "access"
+		}
+	case unchecked != nil:
+		finished.State, finished.Progress = "changed", "unchecked"
+	case changes != "":
+		finished.State, finished.Changes = "changed", changes
 	case errors.Is(err, errEventChanged):
 		finished.State = "changed"
 	case errors.Is(err, errNotSent):

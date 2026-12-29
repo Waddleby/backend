@@ -24,7 +24,7 @@
       "required": ["id", "action"],
       "properties": {
         "id": {"$ref": "#/$defs/Identifier"},
-        "action": {"enum": ["answer", "approve", "decline", "dismiss"]},
+        "action": {"enum": ["answer", "approve", "decline", "dismiss", "again"]},
         "selections": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"type": "string", "pattern": "^[1-6]$"}, "description": "Offered IDs in display order. Send one for single."},
         "text": {"type": "string", "minLength": 1, "maxLength": 8192, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$", "description": "A written answer or a note, or the changed wording of an approval that offered edit. An answer with its labels must fit 4096 UTF-8 bytes."}
       },
@@ -34,7 +34,7 @@
           "then": {"anyOf": [{"required": ["selections"]}, {"required": ["text"]}]},
           "else": {"properties": {"selections": false}}
         },
-        {"if": {"properties": {"action": {"enum": ["decline", "dismiss"]}}}, "then": {"properties": {"text": false}}}
+        {"if": {"properties": {"action": {"enum": ["decline", "dismiss", "again"]}}}, "then": {"properties": {"text": false}}}
       ]
     },
     "PromptDecide": {
@@ -588,7 +588,7 @@
     "MemoryChange": {
       "properties": {
         "area": {"type":"string","maxLength":48},
-        "action": {"type": "string", "enum": ["add", "edit", "forget"]},
+        "action": {"type": "string", "enum": ["add", "edit", "forget", "decline", "forget_source"]},
         "body": {"type": "string"},
         "category": {
           "type": "string",
@@ -618,14 +618,14 @@
       "required": ["chatId", "version", "action", "id"],
       "type": "object",
       "additionalProperties": false,
-      "if": {"properties": {"action": {"const": "forget"}}},
+      "if": {"properties": {"action": {"enum": ["forget", "decline", "forget_source"]}}},
       "then": {"properties": {"body": {"const": ""}}},
       "else": {
         "required": ["body"],
         "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}}
       },
       "allOf": [{"if":{"required":["category"],"properties":{"category":{"const":"identity"}}},"then":{"not":{"required":["topicId"]},"properties":{"area":{"const":""}}}}],
-      "description": "The note ID and book version identify the edit. Body limit is 1,024 UTF-8 bytes. Omit topicId for global memory."
+      "description": "The note ID and book version identify the edit. decline and forget_source need the declineSuggestion feature. decline removes an unconfirmed suggestion and hides nothing. forget_source also hides the conversation it came from. Body limit is 1,024 UTF-8 bytes. Omit topicId for global memory."
     },
     "Empty": {"type": "object", "additionalProperties": false, "properties": {}},
     "HistoryQuery": {
@@ -2419,7 +2419,7 @@
         "rev": {"type": "integer", "format": "int64", "minimum": 1},
         "status": {"type": "string", "enum": ["on", "off"]}
       },
-      "description": "Whether larger questions get several researchers and a source check. Uses the attention revision."
+      "description": "Accepted for released apps and without effect. A team always does larger research."
     },
     "DoMarkMissed": {
       "type": "object",

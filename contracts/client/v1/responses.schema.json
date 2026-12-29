@@ -173,6 +173,7 @@
         "hook":{"type":"string"},"signed":{"type":"boolean"},"pending":{"type":"boolean"},
         "accessIssue": {"enum": ["denied","sign_in","service_disabled"]},
         "devices": {"type":"integer","minimum":0,"description":"Home Assistant devices the owner picked. Missing while all are shared."},
+        "connection": {"enum":["offline","setup"],"description":"Missing while all is well. offline: nothing has arrived from Home Assistant for a minute, or the server cannot store it. setup: the connection settings cannot be used. What is shared does not change."},
         "allDevices": {"type":"boolean","description":"The whole home is shared, except for exceptions."},
         "exceptions": {"type":"integer","minimum":0,"description":"Areas and devices left out while the whole home is shared."},
         "review": {"type":"boolean","description":"Something in the home stays hidden until the owner looks at its exceptions and saves."},
@@ -951,14 +952,17 @@
         "groupId": {"$ref": "#/$defs/Identifier", "description": "Only for an approval. The owner message that led to it. Show the prompt with the reply to that message. Pending approvals of one group are decided together."},
         "taskId": {"$ref": "#/$defs/Identifier"},
         "expiresAt": {"type": "string", "format": "date-time", "description": "The server refuses every decision after it. Only while pending."},
+        "remindAt": {"type": "string", "format": "date-time", "description": "When the server reminds a device once if nobody decided. Not another deadline."},
         "symbol": {"type": "string", "description": "The same names as in a widget."},
         "title": {"type": "string", "minLength": 1},
         "line": {"type": "string", "description": "What it is about, such as the recipient."},
-        "account": {"type": "string", "description": "The app and account it uses."},
+        "account": {"type": "string", "description": "The app and account it uses. Missing together with line while only a call keeps a browser session open."},
         "result": {"type": "string", "description": "What happened, in words."},
         "links": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/WidgetLink"}, "description": "Where the owner can look, such as the calendar after an unknown outcome."},
         "continuation": {"enum": ["queued", "running", "failed"], "description": "How the work that waited for this answer goes on."},
         "workflow": {"type": "boolean", "description": "A step of a workflow, which asks even for a read."},
+        "warnings": {"type": "array", "minItems": 1, "maxItems": 6, "description": "Only while an approval is pending. What fixed rules found unusual, at most one entry for each code and the most serious first. It informs and never blocks. The first field of details repeats the texts under the label Check first.", "items": {"type": "object", "required": ["code", "text"], "properties": {"code": {"type": "string", "description": "recipient, lookalike, many, sensitive, elsewhere or earlier. Show the text of an unknown one as well."}, "text": {"type": "string", "minLength": 1}}}},
+        "again": {"type": "boolean", "description": "Only for an approval that expired or changed. Nothing ran, and the owner can ask for the same again."},
         "question": {"$ref": "#/$defs/PromptQuestion"},
         "thread": {"$ref": "#/$defs/CodingThread"},
         "questions": {"type": "array", "maxItems": 8, "items": {"$ref": "#/$defs/CodingQuestion"}, "description": "Only for elsewhere. Empty if the agent needs a permission, which T3 Code does not describe."},
@@ -972,7 +976,7 @@
         },
         {
           "if": {"properties": {"version": {"const": 1}, "kind": {"const": "approval"}, "state": {"const": "pending"}}},
-          "then": {"required": ["account", "expiresAt"]},
+          "then": {"required": ["expiresAt"], "anyOf": [{"required": ["account"]}, {"properties": {"line": false, "details": false}}]},
           "else": {"properties": {"details": false}}
         },
         {
@@ -1006,7 +1010,8 @@
             "properties": {
               "id": {"$ref": "#/$defs/Identifier"},
               "state": {"type": "string", "description": "running, done, declined, expired, changed or unknown"},
-              "result": {"type": "string"}
+              "result": {"type": "string"},
+              "next": {"$ref": "#/$defs/Identifier", "description": "The new pending approval after again. Without it there is none, and result says why."}
             }
           }
         }

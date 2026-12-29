@@ -6,10 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/turn"
 )
@@ -54,7 +56,9 @@ func (j *Job) complexInvestigation() bool {
 	return false
 }
 
-func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job) (*investigation, error) {
+// newInvestigation collects what Kite may search. At night a home device is only
+// compared with other devices, because a mail could ask for a false alarm.
+func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job, quiet bool) (*investigation, error) {
 	// Limit home context to the household count and recent admitted sensor
 	// or control edges. Interactive access to the full inventory stays separate.
 	rows, err := tx.Query(ctx, `SELECT a.id,a.account,
@@ -75,6 +79,12 @@ func newInvestigation(ctx context.Context, tx pgx.Tx, j *Job) (*investigation, e
 	})
 	if err != nil {
 		return nil, err
+	}
+	if quiet && j.events[0].measured() {
+		accounts = slices.DeleteFunc(accounts, func(a connector.Account) bool { return agenttools.Provider(a.ID) != "homeassistant" })
+		for n := range accounts {
+			accounts[n].Resources = slices.DeleteFunc(accounts[n].Resources, func(r connector.Resource) bool { return !writtenByHome(r) })
+		}
 	}
 	i := &investigation{job: j.id, accounts: accounts, offered: make(map[string]connector.Evidence)}
 	if first := j.events[0]; first.connector == "google" {

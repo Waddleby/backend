@@ -37,7 +37,7 @@ func testServer(t *testing.T) (*Console, *http.ServeMux) {
 	if err := c.LoadDevices(); err != nil {
 		t.Fatal(err)
 	}
-	c.access.sessions = map[string]time.Time{"fixture-session": time.Now().Add(time.Hour)}
+	c.access.sessions = map[string]*session{"fixture-session": {used: time.Now(), ended: make(chan struct{})}}
 	mux := http.NewServeMux()
 	c.Mount(mux)
 	return c, mux
@@ -76,7 +76,7 @@ func (s *skillFixture) ChangeWork(_ context.Context, raw []byte) (chat.Page, err
 func TestSettingsCommands(t *testing.T) {
 	store := &skillFixture{}
 	c := &Console{Store: store, Root: t.TempDir()}
-	c.access.sessions = map[string]time.Time{"fixture-session": time.Now().Add(time.Hour)}
+	c.access.sessions = map[string]*session{"fixture-session": {used: time.Now(), ended: make(chan struct{})}}
 	mux := http.NewServeMux()
 	c.Mount(mux)
 	const calendar = "google_0123456789abcdef.calendar"

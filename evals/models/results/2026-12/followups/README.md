@@ -9,6 +9,10 @@ These compare wordings or steps, not models, so `try` never uses them. The `.jso
 | `lark-wishes` | Do briefs and notices follow saved wishes? | Yes. The automatic checks pass before and after, because readers judged the wishes. |
 | Astra writer | Can a cheap model work and Astra write the text? | Not worth it in any role tested. Better instructions are enough for Lark (medium confidence). Long reviews and Main Chat keep Astra. Only in the archive, because its records have another format. |
 | Research team | Can one researcher replace the team of planner, researchers, checker and writer? | No, the team stays. On two live questions both graders preferred the written report of the team, 2 to 0. That shows large differences only. Only in the archive, because it used the real web. |
+| Pip's name | Can every agent speak as Pip? | Yes. The checks passed for 23 of 23 mail, contact and note cases in the Main Chat, 39 of 41 topic cases and 10 of 10 calls, side questions and files. No blind graders. Only in the archive. |
+| Wren's cache | Do longer instructions pay off? | Yes, by calculation. With 18 worked examples the cache was reused after 5 minutes or more in 20 of 33 tries, before in 0 of 32. No serious mistake in 487 graded turns. Only in the archive. |
+| Faster chat | How much faster are likely tools at the start, Priority, the new models for topics and calls, and the shared instructions together? | Main Chat 10.5 to 7.3 s (17 cases), topics 20.5 to 6.5 s (3 pairs), calls 11.2 to 6.1 s (4 cases). One run each. Without the time of connected apps. Only in the archive. |
+| Danger at home | Does a break-in ring at night? | With the text of pull request 219 in 19 of 20 answers, before in 6 of 10. Harmless events never rang (0 of 48 and 0 of 16). A single window or door without a shared alarm system did not ring with either text (0 of 9 each). Only in the archive. |
 
 ## A lesson for the next test
 

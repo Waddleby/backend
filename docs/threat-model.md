@@ -6,7 +6,7 @@ Treat messages, provider responses, files and model-generated proposals as untru
 
 | Boundary | What to protect | Where to check |
 | --- | --- | --- |
-| Browser and paired clients | Bootstrap password, sessions, device credentials and drafts | [Enrollment and device access](../console/access_test.go) |
+| Browser and paired clients | Bootstrap password, sessions, device credentials and drafts. During a live call an unattended page can show the conversation of the call for up to 91 minutes after the last click. Anyone in the room can speak to that call and ask it about other chats and connected apps. Approvals, settings and other lists need a new sign-in after 30 minutes | [Enrollment and device access](../console/access_test.go) |
 | API | Owner and device authentication, optional push and voice credentials, authenticated approval decisions, transcripts of running calls. Copies of the call audio arrive with them and are dropped unread | [Web settings](../deploy/web.md) |
 | MCP gateway | Account grants, connector credentials, provider sessions and external writes | [Connector permissions](../deploy/connectors.md) and [consent tests](../gateway/gateway_test.go) |
 | Worker | Conversation history, pending work, database transactions and content references | [Scheduling](../deploy/chat.md#scheduling) and [delivery](../deploy/findings.md) |
@@ -19,6 +19,7 @@ A model request can include relevant private data even when the agent has no dir
 ## Review and recovery
 
 - Recheck permissions and the exact proposed action at execution. A changed recipient, payload or account requires a fresh decision. If delivery is uncertain, check the provider before retrying.
+- An open approval can wait [up to a day](../deploy/connectors.md#how-long-an-approval-waits). Whoever holds an unlocked paired device or an open web session can read and decide it during that time. The same person could already ask Pip for a new action and approve it, so the window adds the text of waiting requests and no new power. What limits it: removing the device or signing out ends access at once, changing the permissions or the account ends its open requests, no decision can change a recipient or a target, each request runs at most once, and what it is about is read again first. Database backups made in that time contain the arguments of open requests.
 - Keep the HTTP listener on loopback. Use [HTTPS](../deploy/web.md#https-with-caddy) and a trusted network for remote access. Keep [metrics](../deploy/metrics.md) on their private network.
 - Remove a lost device in Settings. Revoke exposed grants at the provider and rotate affected credentials. Protect logs and snapshots separately, including historical copies made before a deletion.
 - Restore only a matching database and content snapshot. Keep automation and external integrations stopped while checking a restore. Reconcile pending actions before resuming.

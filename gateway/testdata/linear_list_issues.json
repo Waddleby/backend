@@ -1,0 +1,348 @@
+{
+ "name": "ListIssues",
+ "description": "List issues from a specific view (All, User, MyActivity, Team, Project, ProjectMilestone, Cycle, IssueLabel, CustomView, or Release)\n    with optional structured filtering and pagination controls.\n\n    Returns issue metadata (identifier, title, status, assignee, priority, project, updatedAt) for follow-up actions.\n    Does not count matching issues; page.hasMore tells whether more follow the returned page.",
+ "schema": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+   "view": {
+    "oneOf": [
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "All"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "User"
+       },
+       "userId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+       },
+       "facet": {
+        "type": "string",
+        "enum": [
+         "assigned",
+         "created",
+         "subscribed"
+        ]
+       }
+      },
+      "required": [
+       "type",
+       "userId",
+       "facet"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "MyActivity",
+        "description": "Issues the current user has activity on, such as creating, updating, commenting on or reacting to them. Other users' activity is private."
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "Team"
+       },
+       "teamId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+       },
+       "facet": {
+        "type": "string",
+        "enum": [
+         "triage",
+         "backlog",
+         "active",
+         "all"
+        ]
+       },
+       "includeSubTeams": {
+        "description": "Whether to include issues from the team's sub-teams. Defaults to true.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "type",
+       "teamId",
+       "facet"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "Project"
+       },
+       "projectId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+       }
+      },
+      "required": [
+       "type",
+       "projectId"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "ProjectMilestone"
+       },
+       "projectMilestoneId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+       }
+      },
+      "required": [
+       "type",
+       "projectMilestoneId"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "Cycle"
+       },
+       "cycleId": {
+        "description": "The UUID of a specific cycle.",
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+       },
+       "teamId": {
+        "description": "Team ID to use with 'current' or 'next' cycle selector.",
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+       },
+       "selector": {
+        "description": "Use 'current' or 'next' to select the active or upcoming cycle for the team.",
+        "type": "string",
+        "enum": [
+         "current",
+         "next"
+        ]
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "CustomView"
+       },
+       "id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "id"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "IssueLabel"
+       },
+       "issueLabelId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+        "description": "The UUID of the issue label."
+       }
+      },
+      "required": [
+       "type",
+       "issueLabelId"
+      ]
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "Release"
+       },
+       "releaseId": {
+        "type": "string",
+        "description": "The UUID or slugId of the release."
+       }
+      },
+      "required": [
+       "type",
+       "releaseId"
+      ]
+     }
+    ]
+   },
+   "filter": {
+    "description": "Issue filter to apply on top of the view.",
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {}
+   },
+   "limit": {
+    "description": "Maximum number of issues to return (default 25, max 50).",
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 50
+   },
+   "skip": {
+    "description": "Number of issues to skip for pagination (default 0).",
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "archiveMode": {
+    "description": "Which items to list. Defaults to \"active\". Use \"all\" to include archived non-trashed items, \"archived\" for archived non-trashed items, or \"trashed\" for trashed items.",
+    "type": "string",
+    "enum": [
+     "active",
+     "all",
+     "archived",
+     "trashed"
+    ]
+   },
+   "orderBy": {
+    "description": "Field to order by. Defaults to 'manual' (user-defined sort order).",
+    "type": "string",
+    "enum": [
+     "manual",
+     "updatedAt",
+     "createdAt",
+     "priority"
+    ]
+   },
+   "orderDirection": {
+    "description": "Order direction. Defaults to ASC for manual, DESC for others.",
+    "type": "string",
+    "enum": [
+     "ASC",
+     "DESC"
+    ]
+   },
+   "select": {
+    "description": "An `EntitySelection` of the fields to return for each entity. Field values are `FieldSelection`s: `true` for the default presentation, or an object of operations {select, offset, limit, grep}. Omit to receive the tool's default fields. Field names come from DescribeEntityTypes, which also lists commonly guessed names that differ; unknown fields are rejected.",
+    "$ref": "#/$defs/EntitySelection"
+   }
+  },
+  "required": [
+   "view"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+   "EntitySelection": {
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "$ref": "#/$defs/FieldSelection"
+    }
+   },
+   "FieldSelection": {
+    "anyOf": [
+     {
+      "type": "boolean",
+      "const": true,
+      "description": "Include this field with its default presentation."
+     },
+     {
+      "type": "object",
+      "properties": {
+       "select": {
+        "description": "Nested field selection for related entities, objects, and list items.",
+        "$ref": "#/$defs/EntitySelection"
+       },
+       "offset": {
+        "description": "Window start: item index for list fields, zero-based line number for text fields.",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       },
+       "limit": {
+        "description": "Window size: item count for list fields, line count for text fields.",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
+       },
+       "grep": {
+        "description": "Filter a long text field to matching lines. For rich text, set mode to `text` (default, no formatting) or `rich` (formatted). Cannot be combined with offset/limit.",
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pattern": {
+            "type": "string"
+           },
+           "context": {
+            "description": "Lines of context around each match (default 2).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+           },
+           "mode": {
+            "description": "Representation used for rich-text fields: plain text or formatted rich text (default text).",
+            "type": "string",
+            "enum": [
+             "text",
+             "rich"
+            ]
+           }
+          },
+          "required": [
+           "pattern"
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

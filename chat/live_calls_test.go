@@ -2,6 +2,7 @@ package chat
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/jpeg"
@@ -12,6 +13,7 @@ import (
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/telemetry"
+	"waddleby.local/waddleby/turn"
 )
 
 // A call runs beside its chat. It knows the chat, the chat gets the recap, and
@@ -41,6 +43,16 @@ func TestCallContextDatabase(t *testing.T) {
 		j, err := s.NextJob(ctx, true)
 		if err != nil || j == nil || j.id != c.CommandID || j.call != call || !j.Interactive() {
 			t.Fatal("spoken request did not start", err)
+		}
+		// The agent picks the model and the retry of a call by these marks.
+		_, err = s.track(j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			if !r.Spoken() {
+				t.Error("not marked as spoken")
+			}
+			return turn.Answer{}, nil
+		})(ctx, turn.Request{History: j.history, Interactive: j.interactive, Tools: true}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
 		return j
 	}
@@ -78,13 +90,41 @@ func TestCallContextDatabase(t *testing.T) {
 			t.Fatal("open", id, err)
 		}
 	}
+	web := newID()
+	if err := s.OpenCall(ctx, LiveCall{ID: web, Session: "live_2", Ends: true}); err != nil {
+		t.Fatal(err)
+	}
+	resumed := func(id, session string, ends bool) {
+		t.Helper()
+		open, err := s.OpenCalls(ctx)
+		if err != nil || len(open) != 2 || !slices.ContainsFunc(open, func(c LiveCall) bool {
+			return c.ID == id && c.Session == session && c.Ends == ends && !c.Started.IsZero()
+		}) {
+			t.Fatalf("a restart continues a call that must end, or the reverse: %+v %v", open, err)
+		}
+	}
+	resumed(web, "live_2", true)
+	if err := s.KeepCall(ctx, call, false); err != nil {
+		t.Fatal(err)
+	}
+	resumed(call, "live_1", false)
+	// Its device was removed, and the provider could not be reached yet.
+	for range 2 {
+		if err := s.KeepCall(ctx, call, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resumed(call, "live_1", true)
+	if err := s.CloseCall(ctx, web); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "Hello", VoiceRequest: true, CallID: main}, ""); !errors.Is(err, ErrWorkInvalid) {
 		t.Fatal("a call took the place of the chat", err)
 	}
 
 	// The chat is busy with something typed. Neither waits for the other.
 	typed := f.send("", "Compare three venues for dinner.")
-	j := say("", call, "The second one", CallLine{Assistant, "Zurich or Bern?"}, CallLine{Caller, "The second one"})
+	j := say("", call, "The second one", CallLine{From: Assistant, Text: "Zurich or Bern?"}, CallLine{From: Caller, Text: "The second one"})
 	if !seen(j, "lantern walk") || !seen(j, `"transcript":[{"from":"you","text":"Zurich or Bern?"}`) {
 		t.Fatal("the call lacks its context")
 	}

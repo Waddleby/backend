@@ -62,7 +62,7 @@ func TestPromptDetails(t *testing.T) {
 	}
 	v.Settled = time.Date(2031, 5, 3, 8, 31, 0, 0, time.UTC)
 	for state, want := range map[string]string{
-		"running": "Sending…", "completed": "Sent at 10:31", "denied": "Not sent", "expired": "Expired at 10:31. Nothing was sent.",
+		"running": "Sending…", "completed": "Sent on 3 May at 10:31", "denied": "Not sent", "expired": "Expired on 3 May at 10:31. Nothing was sent.",
 		"unconfirmed": "It may have been sent. Check Gmail before you ask again.",
 	} {
 		v.State = state
@@ -72,7 +72,7 @@ func TestPromptDetails(t *testing.T) {
 	}
 	// After a restart only the journal is left. It says the same.
 	v.State, v.Card = "completed", v.remembered()
-	if p := c.prompt(v); p.Result != "Sent at 10:31" || p.Line != "To hotel@example.org" || len(v.Card.Fields) != 1 {
+	if p := c.prompt(v); p.Result != "Sent on 3 May at 10:31" || p.Line != "To hotel@example.org" || len(v.Card.Fields) != 1 {
 		t.Fatalf("%+v", p)
 	}
 }
