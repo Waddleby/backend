@@ -97,7 +97,8 @@ func (p *Provider) release(l *lane, ok bool) {
 // Run plays one turn. A call has no model setting, so on a plan without its
 // model it uses the earlier one. Other turns fail and name their setting.
 func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (turn.Answer, error) {
-	if !r.Spoken() {
+	without, ok := ext.Profiles.WithoutSol(r)
+	if !ok {
 		return p.turn(ctx, r, updates, emit, ext)
 	}
 	p.mu.Lock()
@@ -112,11 +113,11 @@ func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.
 		p.lacking = time.Now()
 		p.mu.Unlock()
 	}
-	ext.Profiles = ext.Profiles.WithEarlierCallModel()
+	ext.Profiles = without
 	return p.turn(ctx, r, updates, emit, ext)
 }
 
-// lackingFor spares each request of a call the refusal. Another plan or a new
+// lackingFor spares each request of a call or topic the refusal. Another plan or a new
 // sign-in gets the usual model after this time at the latest.
 const lackingFor = time.Hour
 
