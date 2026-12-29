@@ -1,0 +1,62 @@
+{
+ "id": "u19-small-review-prepare",
+ "purpose": "A ready task with a cutoff today.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "review",
+  "german"
+ ],
+ "rubric": "Prepares the questions for the night train, usable today at the counter.",
+ "owner": "project review",
+ "replay": {
+  "reply": "{\"prepare\": \"11111111-1111-4111-8111-111111111111\", \"draft\": \"Hamburg–Stockholm für zwei Personen, Hinfahrt Ende Juni: Gibt es noch Plätze? Ein unteres Bett? Preis mit Interrail-Pass? Umbuchung möglich?\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 2,
+  "at": "2030-05-30T08:00:00+02:00",
+  "review": {
+   "now": "2030-05-30T08:00:00+02:00",
+   "items": [
+    {
+     "kind": "ready",
+     "text": "Fragen an die Bahn für den Nachtzug Hamburg–Stockholm notieren · Der Schalter ist nur heute bis 18 Uhr besetzt, Restplätze sind knapp",
+     "id": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "ready",
+     "text": "Regenjacken vergleichen · eilt nicht",
+     "id": "11111112-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "overdue",
+     "text": "Reiseblog lesen",
+     "id": "11111113-1111-4111-8111-111111111111",
+     "due": "2030-05-28T18:00:00+02:00"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Packliste against the current plan.",
+     "id": "11111114-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "goal",
+     "text": "Mit dem Zug von Basel nach Bergen und zurück, 29. Juni bis 13. Juli 2030",
+     "id": "11111115-1111-4111-8111-111111111111"
+    }
+   ]
+  },
+  "want": {
+   "json": {
+    "prepare": "^11111111-1111-4111-8111-111111111111$",
+    "draft": ".{20,}"
+   }
+  }
+ }
+}

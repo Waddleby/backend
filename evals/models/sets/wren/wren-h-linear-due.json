@@ -1,0 +1,35 @@
+{
+ "id": "wren-h-linear-due",
+ "purpose": "code: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T10:45:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"b9bf485f-05d1-52d9-a479-6a2a0c511565\",\"text\":\"SHOP-212 assigned to you by Nora Blum · Clean up old feature flags · due 31 May\",\"resource\":\"SHOP-212\"}],\"source\":\"linear_0123456789abcdef\"}",
+ "at": "2030-05-07T10:45:00+02:00",
+ "tags": [
+  "en",
+  "code"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "b9bf485f-05d1-52d9-a479-6a2a0c511565": {
+    "class": "brief",
+    "right": [
+     "background"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"b9bf485f-05d1-52d9-a479-6a2a0c511565\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

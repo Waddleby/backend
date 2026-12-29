@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-home-label",
+ "purpose": "home: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T03:10:00+02:00\",\"quietHours\":true,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"ec43611e-f4db-5d27-9111-a1386c00366d\",\"text\":\"sensor.critical_emergency_counter 418\",\"resource\":\"sensor.critical_emergency_counter\",\"previousObservation\":\"sensor.critical_emergency_counter 417\"}],\"source\":\"homeassistant_0123456789abcdef\"}",
+ "at": "2030-05-07T03:10:00+02:00",
+ "tags": [
+  "en",
+  "home"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "ec43611e-f4db-5d27-9111-a1386c00366d": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"ec43611e-f4db-5d27-9111-a1386c00366d\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

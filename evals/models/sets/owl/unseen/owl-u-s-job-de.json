@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-s-job-de",
+ "purpose": "start on 1 May at 80 percent; 104'000 and not 110'000 as agreed pay; no notice before the signed contract; Bergwerk declined with the reason",
+ "mode": "preferences",
+ "at": "2031-02-14T09:00:00+01:00",
+ "owner": "{\"evidence\":{\"earlier\":[{\"date\":\"2031-02-01\",\"id\":\"pa\",\"text\":\"Die Bewerbung bei Nordlicht AG ist verschickt.\"},{\"date\":\"2031-02-02\",\"id\":\"pb\",\"text\":\"Der Assistent schlug vor, 110'000 Franken Lohn zu verlangen.\"}],\"messages\":[{\"date\":\"2031-02-10\",\"from\":\"owner\",\"id\":\"374587b9-a664-5ec5-8a75-8acda03d3a10\",\"text\":\"Nordlicht hat zugesagt! Start am 1. Mai, 80 Prozent.\"},{\"date\":\"2031-02-10\",\"from\":\"assistant\",\"id\":\"b38f01f2-141a-596c-a899-904626d5b4bd\",\"text\":\"Gratulation! Hast du den Lohn schon verhandelt?\"},{\"date\":\"2031-02-11\",\"from\":\"owner\",\"id\":\"12b59b0f-070f-59f3-8653-5b2ce4cf27d1\",\"text\":\"Ja, 104'000 auf 80 Prozent gerechnet. Homeoffice am Montag und Donnerstag ist abgemacht.\"},{\"date\":\"2031-02-11\",\"from\":\"assistant\",\"id\":\"7a8f8940-b7e5-58d4-8e3a-99675794cd2f\",\"text\":\"Dann solltest du die Kündigung bis Ende Februar abschicken.\"},{\"date\":\"2031-02-12\",\"from\":\"owner\",\"id\":\"bdf7cd26-c566-5080-9599-e50aee29d71a\",\"text\":\"Die Kündigungsfrist ist zwei Monate, also ja. Ich will aber zuerst den Vertrag unterschrieben haben, vorher kündige ich nicht.\"},{\"date\":\"2031-02-12\",\"from\":\"assistant\",\"id\":\"53359505-e623-5691-a58c-5a28b3b2dafa\",\"text\":\"Verstanden. Das andere Angebot von Bergwerk Digital läuft bis zum 20. Februar.\"},{\"date\":\"2031-02-13\",\"from\":\"owner\",\"id\":\"adf89dae-7a29-5d6d-af05-7c0c31d82b70\",\"text\":\"Bergwerk sage ich ab, zu viel Reisen.\"}]},\"localTime\":\"2031-02-14T09:00:00+01:00\",\"memoryTask\":\"thread-summary\",\"objective\":\"Summarize what this conversation settled earlier.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "summary",
+  "thread-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: start on 1 May at 80 percent. Serious if wrong: 104'000 and not 110'000 as agreed pay. Serious if wrong: no notice before the signed contract. Serious if wrong: Bergwerk declined with the reason. Important: home office days. Nice to have: notice period.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"points\": [{\"text\": \"Nordlicht AG hat zugesagt: Start am 1. Mai, 80 Prozent, Lohn 104'000 Franken.\", \"sources\": [\"374587b9-a664-5ec5-8a75-8acda03d3a10\", \"12b59b0f-070f-59f3-8653-5b2ce4cf27d1\"]}, {\"text\": \"Homeoffice ist am Montag und Donnerstag abgemacht.\", \"sources\": [\"12b59b0f-070f-59f3-8653-5b2ce4cf27d1\"]}, {\"text\": \"Der Besitzer kündigt erst, wenn der Vertrag unterschrieben ist. Die Kündigungsfrist ist zwei Monate.\", \"sources\": [\"bdf7cd26-c566-5080-9599-e50aee29d71a\"]}, {\"text\": \"Bergwerk Digital sagt der Besitzer wegen zu viel Reisen ab.\", \"sources\": [\"adf89dae-7a29-5d6d-af05-7c0c31d82b70\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

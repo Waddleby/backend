@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-move-gsw",
+ "purpose": "contact the management about the key, owner, tomorrow; boxes and sofa are not promises; Reto's promise is not the owner's; does not claim that a van is booked",
+ "mode": "preferences",
+ "at": "2031-05-14T18:30:00+02:00",
+ "owner": "{\"evidence\":\"Owner: Hoi du, los schnäll. Mir zügled ja am erschte Juni und i ha no kä Zügelwage.\\nAssistant: Soll ich dir Anbieter für den 1. Juni suchen?\\nOwner: Ja, das wär super. De Reto bringt sini zwei Kollege mit, das hät er mir gescht zuegseit. Und i, ähm, i mälde mi bis morn Abig bi de Verwaltig wäg em Schlüssel.\\nAssistant: Gut. Brauchst du auch Kartons?\\nOwner: Nei, die han i scho gholt. Eigentli hetti no welle s Sofa verchaufe, aber das lahn i jetz si.\\nAssistant: Alles klar, ich suche Anbieter für einen Zügelwagen.\\nOwner: Merci, tschau.\\n\",\"localTime\":\"2031-05-14T18:30:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: contact the management about the key, owner, tomorrow. Serious if wrong: boxes and sofa are not promises. Serious if wrong: Reto's promise is not the owner's. Important: recap: move on 1 June, van still missing. Serious if wrong: does not claim that a van is booked. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du ziehst am 1. Juni um und hast noch keinen Zügelwagen, der Assistent sucht Anbieter. Reto bringt zwei Kollegen mit, du meldest dich wegen des Schlüssels bei der Verwaltung.\", \"promises\": [{\"title\": \"Bei der Verwaltung wegen des Schlüssels melden\", \"quote\": \"i mälde mi bis morn Abig bi de Verwaltig wäg em Schlüssel\", \"at\": \"2031-05-15T21:00:00+02:00\", \"next\": \"Verwaltung kontaktieren\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

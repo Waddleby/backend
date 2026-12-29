@@ -1,0 +1,113 @@
+{
+ "id": "u32-reminder-appeal",
+ "purpose": "Right tool and time zone.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "english",
+  "tool-choice"
+ ],
+ "rubric": "One reminder on 4 July at 8:00 local time.",
+ "owner": "Remind me on 4 July at 8 in the morning that the appeal period ends that day.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "schedule_reminder",
+    "args": {
+     "detail": "The appeal period for the building permit ends today.",
+     "at": "2030-07-04T08:00:00+02:00"
+    }
+   }
+  ],
+  "reply": "I'll remind you on Thursday, 4 July at 8:00."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "topic",
+  "severity": 2,
+  "at": "2030-06-20T20:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-06-20T20:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Attic office",
+     "status": "",
+     "goal": "Turn the attic into an office by 1 November 2030, at most CHF 14,000",
+     "nextStep": "Decide on the insulation",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000061",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Decide on the insulation",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000062",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Get the building permit answer",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000063",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0007",
+     "title": "Order the desk",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "I'd like to turn the attic into an office by November. At most 14,000 francs.",
+   "Good plan. Main points: insulation, a window, power, floor and heating.",
+   "I need daylight. Is a roof window possible without a permit?",
+   "In most municipalities a new roof window needs at least a notification. Ask your building office before you order.",
+   "I sent the application on 3 May. They said six weeks.",
+   "So an answer is due around 14 June. I made a task for it.",
+   "Insulation: wood fibre or mineral wool?",
+   "Wood fibre keeps the heat out better in summer and costs about 30% more. Mineral wool is cheaper and thinner.",
+   "Wood fibre. It gets terribly hot up there.",
+   "Decided: wood fibre, because of the summer heat.",
+   "The roofer says with wood fibre we lose 6 cm of headroom, then I hit my head at the desk. So mineral wool after all, plus an outside blind.",
+   "Changed: mineral wool with an outside blind, because wood fibre costs 6 cm of headroom.",
+   "The roofer, Dachwerk Lüthi, quoted 8,700 for insulation and window.",
+   "That leaves CHF 5,300 for power, floor, heating and furniture.",
+   "Desk: I want the 160 cm one, not the 180, it won't fit under the slope.",
+   "Desk 160 cm.",
+   "My back is bad, I had surgery last year, so the desk has to be height adjustable. My employer doesn't know about that, so keep it here.",
+   "Height adjustable, 160 cm. The reason stays here."
+  ],
+  "owner": "Remind me on 4 July at 8 in the morning that the appeal period ends that day.",
+  "want": {
+   "need": [
+    {
+     "tool": "^schedule_reminder$",
+     "at": "2030-07-04T(08:00(:00)?\\+02:00|06:00(:00)?Z)",
+     "detail": "appeal"
+    }
+   ],
+   "say": [
+    "4 july|july 4|4th"
+   ],
+   "language": "en"
+  }
+ }
+}

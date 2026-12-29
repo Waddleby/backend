@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-condense-gsw",
+ "purpose": "not before eight; Monday exception at half past five",
+ "mode": "preferences",
+ "at": "2031-08-02T03:20:00+02:00",
+ "owner": "{\"evidence\":[{\"category\":\"home\",\"id\":\"28d2d962-88e9-5604-ae2f-a9ac86ced8e2\",\"text\":\"Also d Storä sötted am Morge nie vor de achti ufgah, will s Schlafzimmer uf d Strass use gaht und d Nachbere suscht grad ine gsehnd, usser am Mäntig, da mues i ja scho am sächsi use, da isch halbi sächsi guet, so wie mers letschte Winter gha händ.\"}],\"localTime\":\"2031-08-02T03:20:00+02:00\",\"memoryTask\":\"condense\",\"objective\":\"Shorten one saved memory.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "condense"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: not before eight. Serious if wrong: Monday exception at half past five. Important: was shortened.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"D Storä nie vor de achti ufmache, usser am Mäntig, da am halbi sächsi.\"}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

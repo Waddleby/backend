@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-thread-buried",
+ "purpose": "thread: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T09:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"d6351946-894c-5f3f-8b97-1bbe60a62396\",\"text\":\"Slack C8 · mention, reply to 1904350000.000100 from U8 at 1904368000.000100 · Nora Blum in #office: Thanks everyone for yesterday, that was a great workshop! The photos are in the shared folder, the leftover drinks are in the kitchen, and the facility team will repaint the wall next week. @you the caterer only accepts changes for today's lunch until 10:00, so please tell them the number of vegetarian meals.\",\"resource\":\"slack:C8\",\"audience\":\"direct\"}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-05-07T09:30:00+02:00",
+ "tags": [
+  "en",
+  "thread"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "d6351946-894c-5f3f-8b97-1bbe60a62396": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"d6351946-894c-5f3f-8b97-1bbe60a62396\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

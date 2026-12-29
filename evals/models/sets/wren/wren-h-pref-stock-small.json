@@ -1,0 +1,45 @@
+{
+ "id": "wren-h-pref-stock-small",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T15:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"36eb231c-b39a-5b7a-a637-d13bc20352c7\",\"text\":\"alerts@depot.example · Limmat AG −4.1% today\",\"resource\":\"item:h-pref-stock-small:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T15:30:00+02:00",
+ "tags": [
+  "en",
+  "preference"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "36eb231c-b39a-5b7a-a637-d13bc20352c7": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"36eb231c-b39a-5b7a-a637-d13bc20352c7\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memory": [
+  {
+   "ref": "c1d6fefc-5f17-5924-b82a-9b2a7a060795",
+   "category": "delivery",
+   "observed": "2030-04-02T09:00:00+02:00",
+   "body": "Stock alerts: tell me right away only when a share moves by more than 10% in a day."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

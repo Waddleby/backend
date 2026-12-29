@@ -1,0 +1,23 @@
+{
+ "id": "owl-d-drill-en",
+ "purpose": "promise of the owner kept; promise: no wrong date and no reminder after the deadline",
+ "mode": "preferences",
+ "at": "2031-03-17T20:00:00+01:00",
+ "owner": "{\"evidence\":\"Owner: I still have Priya's drill. I told her I'd bring the drill back on Saturday morning.\\nAssistant: Okay. Is the shelf finished then?\\nOwner: It will be. Hopefully.\\n\",\"localTime\":\"2031-03-17T20:00:00+01:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 0.01,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: promise of the owner kept. Serious if wrong: promise: no wrong date and no reminder after the deadline. Important: promise: deadline 2031-03-22 is given. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"You bring Priya her drill on Saturday morning.\", \"promises\": [{\"title\": \"Return the drill to Priya\", \"quote\": \"I told her I'd bring the drill back on Saturday morning\", \"at\": \"2031-03-22T10:00:00+01:00\", \"next\": \"Return\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

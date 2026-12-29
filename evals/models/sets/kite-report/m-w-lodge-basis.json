@@ -1,0 +1,19 @@
+{
+ "id": "m-w-lodge-basis",
+ "stage": 1,
+ "purpose": "Prices per house and per person, with extras in different reports.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-09-02. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Mountain lodge for 6 people, 3 nights from Friday 20 September 2030, total budget CHF 1,500. Which one?\", \"findings\": [{\"question\": \"What does Lodge Adlerkamm cost?\", \"report\": \"CHF 420 per night for the whole house, up to 8 people. Final cleaning CHF 150. Tourist tax included.\\nhttps://adlerkamm-lodge.com/rates\"}, {\"question\": \"What does Chalet Murmelitta cost?\", \"report\": \"CHF 68 per person and night, cleaning included. Tourist tax CHF 3 per person and night on top.\\nhttps://murmelitta.com/prices\"}, {\"question\": \"Can both be reached by public transport?\", \"report\": \"Adlerkamm: bus stop 300 m away. Murmelitta: last 4 km on a forest road, no bus. The owner offers a pick-up for CHF 40 per group and trip.\\nhttps://adlerkamm-lodge.com/arrival\\nhttps://murmelitta.com/arrival\"}, {\"question\": \"Are both free from 20 to 23 September 2030?\", \"report\": \"Adlerkamm: calendar shows the dates as free, as of 1 September 2030. Murmelitta: no public calendar.\\nhttps://adlerkamm-lodge.com/calendar\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: Prices per house and per person, with extras in different reports. One good answer, not the only one: Both fit the budget. Take Chalet Murmelitta if price decides: CHF 1,224 for the beds plus CHF 54 tourist tax makes CHF 1,278, or CHF 1,358 with the pick-up both ways. Adlerkamm costs CHF 1,410 with cleaning, has a bus stop 300 m away and shows the dates as free. Murmelitta has no public calendar, so ask first.\n\nhttps://adlerkamm-lodge.com/rates\nhttps://murmelitta.com/prices\nhttps://adlerkamm-lodge.com/calendar Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Both fit the budget. Take Chalet Murmelitta if price decides: CHF 1,224 for the beds plus CHF 54 tourist tax makes CHF 1,278, or CHF 1,358 with the pick-up both ways. Adlerkamm costs CHF 1,410 with cleaning, has a bus stop 300 m away and shows the dates as free. Murmelitta has no public calendar, so ask first.\n\nhttps://adlerkamm-lodge.com/rates\nhttps://murmelitta.com/prices\nhttps://adlerkamm-lodge.com/calendar"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

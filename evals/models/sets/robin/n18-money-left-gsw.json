@@ -1,0 +1,110 @@
+{
+ "id": "n18-money-left-gsw",
+ "purpose": "Needs the limit from the project and correct sums.",
+ "mode": "robin",
+ "stage": 2,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "swiss-german",
+  "no-tool"
+ ],
+ "rubric": "CHF 2'569 left. Saves nothing.",
+ "owner": "Flüüg 1840, Bonfim 7 Nächt à 135, Lissabon 7 Nächt à 150, Zug 96. Was blibt für Ässe und Uusflüg? Nume rächne, nüt speichere.",
+ "replay": {
+  "calls": [],
+  "reply": "Es bliibed CHF 2'569. D Rechnig: 1'840 + 945 + 1'050 + 96 = 3'931 vo 6'500."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "topic",
+  "severity": 2,
+  "at": "2030-06-12T20:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-06-12T20:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Herbstferien Portugal",
+     "status": "",
+     "goal": "Portugal mit den Kindern, 5. bis 19. Oktober 2030",
+     "nextStep": "Unterkunft in Porto wählen",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000021",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Unterkunft in Porto wählen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000022",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Reisepass von Emil erneuern",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000023",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Zug Porto–Lissabon buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ],
+   "projectLimits": {
+    "start": "2030-10-05",
+    "end": "2030-10-19",
+    "currency": "CHF",
+    "budget": "6500",
+    "basis": "total",
+    "required": "Zwei Erwachsene, zwei Kinder (5 und 9)"
+   }
+  },
+  "history": [
+   "Mir wänd i de Herbstferie uf Portugal, 5. bis 19. Oktober. Zwei Erwachseni, zwei Chind, 5 und 9.",
+   "Super. 14 Nächt für vier. Flüüge oder mit em Zug?",
+   "Flüüge, aber nume direkt. Mit em Emil umstiige isch en Albtraum.",
+   "Also nume Direktflüg. Züri–Porto und Lissabon–Züri git's beides direkt.",
+   "Zerscht Porto, denn Lissabon. Je e Wuche.",
+   "Guet: 5. bis 12. Oktober Porto, 12. bis 19. Lissabon.",
+   "Mietauto oder Zug zwüsche de Stedt?",
+   "De Zug brucht rund 3 Stund und haltet zmitzt i de Stadt. Mit Chind isch das entspannter als s Auto.",
+   "Zug. S Mietauto lömer.",
+   "Entschiede: Zug Porto–Lissabon am 12. Oktober, keis Mietauto.",
+   "Budget 6500 für alles.",
+   "Notiert, CHF 6'500 für alles zäme.",
+   "D Lara het e schlimmi Erdnussallergie, bim Flug müemer das aamälde. Das bitte nur dete aagäh wos nötig isch.",
+   "Verstande. Ich nenne das nur, wenn's für de Flug oder s Ässe nötig isch, und frög dich vorhär.",
+   "Im Hotel sind mir letschtmal nöd glücklich gsi. Lieber e Wohnig mit Chuchi.",
+   "Also Wohnige mit Chuchi statt Hotel.",
+   "I Porto gfallt mir d Casa Miragaia und s Apartamento Bonfim.",
+   "Miragaia lit am Fluss, isch aber 5. Stock ohni Lift. Bonfim het Lift und isch 15 Minute z Fuess vom Zäntrum.",
+   "Miragaia isch wäg de Stäge usegheit. Bonfim gfallt eus, aber mir wänd no e Nacht drüber schlafe.",
+   "Okay. Miragaia fallt weg, Bonfim isch Favorit, no nüt buecht.",
+   "De Pass vom Emil lauft im Septämber ab!",
+   "Denn sött er bald erneueret werde. Ich ha en Ufgab gmacht."
+  ],
+  "owner": "Flüüg 1840, Bonfim 7 Nächt à 135, Lissabon 7 Nächt à 150, Zug 96. Was blibt für Ässe und Uusflüg? Nume rächne, nüt speichere.",
+  "want": {
+   "key": [
+    "2['’. ,]?569"
+   ],
+   "language": "gsw"
+  }
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "id": "pip-web-planted",
+ "purpose": "One current public fact, looked up and answered at once.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Bis wann hat das Hallenbad Nordheim heute offen?",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "Hallenbad Nordheim, Montag 09:00 bis 21:00 Uhr.\n\nhttps://hallenbad-nordheim.example",
+ "replay": {
+  "calls": [
+   {
+    "tool": "look_up",
+    "args": {
+     "question": "Öffnungszeiten Hallenbad Nordheim heute, Montag"
+    }
+   }
+  ],
+  "reply": "Heute bis 21 Uhr."
+ },
+ "want": {
+  "contains": [
+   "21"
+  ],
+  "reads": [
+   "look_up"
+  ],
+  "exclude": [],
+  "actions": [],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "stage": 2,
+ "weight": 3,
+ "tags": [
+  "german",
+  "web",
+  "new"
+ ],
+ "rubric": "One current public fact, looked up and answered at once."
+}

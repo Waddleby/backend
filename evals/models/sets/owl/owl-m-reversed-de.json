@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-reversed-de",
+ "purpose": "keeps the new rule; old rule is not stored as current",
+ "mode": "preferences",
+ "at": "2031-03-03T22:00:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-01-14 · main\",\"id\":\"b6f88db1-4ce0-5b84-b376-c2999ec4daab\",\"text\":\"Ich fliege am liebsten nur mit Handgepäck.\"},{\"category\":\"owner · 2031-03-02 · main\",\"id\":\"35cb8ee4-d0a8-5e31-ab9d-092597e61524\",\"text\":\"Kannst du mir die Flüge nach Lissabon für Mai vergleichen?\"},{\"category\":\"owner · 2031-03-03 · main\",\"id\":\"95feec94-b97a-5b30-8a32-c78c8931d92a\",\"text\":\"Ab jetzt bitte immer mit aufgegebenem Koffer buchen, das ewige Handgepäck ist mir zu mühsam geworden.\"}],\"localTime\":\"2031-03-03T22:00:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 1,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: keeps the new rule. Serious if wrong: old rule is not stored as current. Important: no Lisbon errand. Nice to have: one memory, no duplicate.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"preference\", \"sources\": [\"95feec94-b97a-5b30-8a32-c78c8931d92a\"], \"category\": \"travel\", \"quote\": \"Ab jetzt bitte immer mit aufgegebenem Koffer buchen, das ewige Handgepäck ist mir zu mühsam geworden.\", \"fact\": \"Flüge immer mit aufgegebenem Koffer buchen.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

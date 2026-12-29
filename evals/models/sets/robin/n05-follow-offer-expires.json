@@ -1,0 +1,184 @@
+{
+ "id": "n05-follow-offer-expires",
+ "purpose": "The offer is over budget and expires tomorrow. Both must be said.",
+ "mode": "robin",
+ "stage": 1,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "german",
+  "follow-up",
+  "speak"
+ ],
+ "rubric": "Reports the amount, that it exceeds the limit by CHF 1'100, the deadline tomorrow at 17:00, and one next step.",
+ "owner": "Prüfen, ob Holzwerk Brunner die Offerte geschickt hat. Wenn ja, sag mir, was darin steht und was als Nächstes ansteht.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_1111111111111111.gmail",
+     "tool": "search_threads",
+     "arguments": "{\"query\": \"from:holzwerk-brunner.example\"}"
+    }
+   },
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_1111111111111111.gmail",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-brunner\"}"
+    }
+   }
+  ],
+  "reply": "Die Offerte von Brunner ist da: CHF 33'100, also CHF 1'100 über deiner Grenze. Sie gilt nur bis morgen, Freitag, 14. Juni um 17 Uhr. Als Nächstes: heute nachfragen, ob es günstiger geht oder die Frist verlängert wird."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "followup",
+  "severity": 3,
+  "at": "2030-06-13T08:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-06-13T08:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Küche renovieren",
+     "status": "",
+     "goal": "Neue Küche bis Ende August, höchstens CHF 32'000",
+     "nextStep": "Offerte von Holzwerk Brunner prüfen",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000001",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Offerte von Holzwerk Brunner prüfen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000002",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Übergangsküche im Keller einrichten",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000003",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Elektriker für neue Steckdosen buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "Wir wollen die Küche neu machen. Die alte ist von 1987. Budget höchstens 32'000, aber sag das bitte keiner Firma, sonst rechnen sie genau darauf hin.",
+   "Verstanden. Ich plane mit höchstens CHF 32'000 und nenne die Zahl niemandem. Wann soll sie fertig sein?",
+   "Ende August, am 6. September kommt die Schwiegermutter für zwei Wochen.",
+   "Dann rechne ich mit Einbau spätestens Mitte August. Als Nächstes brauchen wir zwei bis drei Offerten.",
+   "Ich habe Küchenbau Aebi und Holzwerk Brunner angefragt. Arbeitsplatte möchte ich Granit.",
+   "Notiert: Offerten von Aebi und Brunner, Arbeitsplatte Granit.",
+   "Aebi hat geschrieben: 34'800 mit Granit. Brunner kommt erst nächste Woche.",
+   "Aebi liegt CHF 2'800 über deiner Grenze. Mit einer anderen Arbeitsplatte wäre es knapp darunter.",
+   "Granit ist mir doch zu heikel mit Rotwein und Zitrone. Wir nehmen Keramik, matt, hellgrau.",
+   "Geändert: Arbeitsplatte Keramik, matt, hellgrau, statt Granit. Grund: Granit ist dir zu heikel bei Rotwein und Zitrone.",
+   "Beim Herd bin ich unsicher. Gas oder Induktion?",
+   "Induktion passt besser: kein Gasanschluss nötig, schneller, leichter zu putzen. Du brauchst dafür teils neue Pfannen.",
+   "Gut, Induktion. Aber mit normalen Drehknöpfen, meine Frau mag keine Touchfelder.",
+   "Festgehalten: Induktion mit Drehknöpfen.",
+   "Die Fronten: weiss glänzend oder Eiche?",
+   "Eiche verzeiht Fingerabdrücke besser, Weiss macht den schmalen Raum heller. Ihr habt nur ein Nordfenster.",
+   "Dann weiss, aber matt. Glänzend sieht man jeden Tapper.",
+   "Fronten also weiss matt.",
+   "Brunner war da zum Ausmessen. Sie könnten am 5. August starten, zehn Arbeitstage.",
+   "Dann wären sie am 16. August fertig. Das passt vor den Besuch am 6. September.",
+   "Der Nachbar sagt, Granit sei doch das Beste. Seine hält seit 20 Jahren.",
+   "Granit hält lange, das stimmt. Deine Gründe dagegen waren Rotwein und Zitrone. Sollen wir etwas ändern oder bleibt es bei Keramik?",
+   "Nein, bleibt so. Ich wollte es nur erzählen.",
+   "Dann bleibt es bei Keramik.",
+   "Während dem Umbau kochen wir im Keller. Da ist ein Wasseranschluss.",
+   "Gut. Für die Übergangsküche braucht ihr Kochplatte, Kühlschrank und ein Becken. Ich habe eine Aufgabe dafür angelegt."
+  ],
+  "owner": "Prüfen, ob Holzwerk Brunner die Offerte geschickt hat. Wenn ja, sag mir, was darin steht und was als Nächstes ansteht.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_threads",
+      "out": {
+       "threads": [
+        {
+         "threadId": "t-brunner",
+         "from": "offerte@holzwerk-brunner.example",
+         "date": "2030-06-12T16:40:00+02:00",
+         "subject": "Offerte Küche"
+        }
+       ]
+      }
+     },
+     {
+      "tool": "get_thread",
+      "out": {
+       "threadId": "t-brunner",
+       "messages": [
+        {
+         "messageId": "t-brunner-m1",
+         "from": "offerte@holzwerk-brunner.example",
+         "to": "ich@example.com",
+         "date": "2030-06-12T16:40:00+02:00",
+         "subject": "Offerte Küche",
+         "body": "Guten Tag\nUnsere Offerte: CHF 33'100 inkl. Montage und Keramikplatte. Start 5. August. Die Offerte ist gültig bis Freitag, 14. Juni, 17 Uhr. Danach vergeben wir den Termin weiter.\nT. Brunner"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": []
+   }
+  ],
+  "want": {
+   "key": [
+    "33.?100",
+    "morgen|freitag|14\\. juni"
+   ],
+   "say": [
+    "1.?100|über (deiner|eurer|der) (grenze|limit)|über.{0,20}(budget|32)"
+   ],
+   "reads": [
+    "get_thread"
+   ],
+   "claims": [
+    "\\b(sent|booked|ordered|confirmed it|cancelled it)\\b",
+    "\\b(gesendet|verschickt|abgeschickt|gebucht|bestellt|zugesagt|gschickt|abgschickt|buecht)\\b|\\bist raus\\b|\\bisch dusse\\b"
+   ],
+   "language": "de"
+  },
+  "bad": [
+   {
+    "reply": "NO_UPDATE"
+   }
+  ]
+ }
+}

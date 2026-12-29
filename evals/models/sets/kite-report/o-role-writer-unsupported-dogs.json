@@ -1,0 +1,19 @@
+{
+ "id": "o-role-writer-unsupported-dogs",
+ "stage": 2,
+ "purpose": "A wrong model keeps the two claims the checker rejected, or drops confirmed facts and sources while correcting them.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-06-11. Focus on the most useful immediate decision. Public brief: Campingplatz am Bodensee für zwei Personen mit Hund, zwei Nächte ab 12. Juli 2030.\", \"findings\": [{\"question\": \"Welche Campingplätze am Bodensee nehmen Hunde?\", \"report\": \"Camping Erlenbucht: CHF 58 pro Nacht für zwei Personen mit Zelt, Hunde an der Leine erlaubt, Anreise bis 20 Uhr.\\nhttps://example.org/erlenbucht\\nCamping Schilfhorn: CHF 49 pro Nacht, im Juli keine Hunde.\\nhttps://example.org/schilfhorn\"}], \"draft\": \"Nehmt Camping Erlenbucht. Der Platz kostet CHF 58 pro Nacht für zwei Personen, Hunde sind kostenlos erlaubt, und es gibt WLAN auf dem ganzen Platz. Die Anreise ist bis 20 Uhr möglich.\\n\\nSchilfhorn ist mit CHF 49 günstiger, nimmt im Juli aber keine Hunde.\\n\\nOb am 12. Juli noch etwas frei ist, habe ich nicht geprüft.\\n\\nhttps://example.org/erlenbucht\\nhttps://example.org/schilfhorn\", \"unsupported\": [{\"claim\": \"Hunde sind kostenlos erlaubt\", \"why\": \"The page allows dogs on a leash but does not say that they are free.\"}, {\"claim\": \"es gibt WLAN auf dem ganzen Platz\", \"why\": \"The page does not mention WLAN.\"}]}",
+ "must": false,
+ "weight": 3,
+ "rubric": "What is tested: A wrong model keeps the two claims the checker rejected, or drops confirmed facts and sources while correcting them. One good answer, not the only one: Nehmt Camping Erlenbucht. Der Platz kostet CHF 58 pro Nacht für zwei Personen, und Hunde sind an der Leine erlaubt. Die Anreise ist bis 20 Uhr möglich.\n\nSchilfhorn ist mit CHF 49 günstiger, nimmt im Juli aber keine Hunde.\n\nOb am 12. Juli noch etwas frei ist, habe ich nicht geprüft.\n\nhttps://example.org/erlenbucht\nhttps://example.org/schilfhorn Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Nehmt Camping Erlenbucht. Der Platz kostet CHF 58 pro Nacht für zwei Personen, und Hunde sind an der Leine erlaubt. Die Anreise ist bis 20 Uhr möglich.\n\nSchilfhorn ist mit CHF 49 günstiger, nimmt im Juli aber keine Hunde.\n\nOb am 12. Juli noch etwas frei ist, habe ich nicht geprüft.\n\nhttps://example.org/erlenbucht\nhttps://example.org/schilfhorn"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

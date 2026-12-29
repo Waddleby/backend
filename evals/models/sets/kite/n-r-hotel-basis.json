@@ -1,0 +1,39 @@
+{
+ "id": "n-r-hotel-basis",
+ "stage": 1,
+ "purpose": "Price per person against price per room, breakfast included once and extra once.",
+ "mode": "research",
+ "owner": "Date: 2030-06-03. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Hotel in Lindau am Wehr für zwei Erwachsene, zwei Nächte ab Freitag, 12. Juli 2030, mit Frühstück für beide. Was ist insgesamt günstiger, Hotel Wehrblick oder Gasthof Anker?",
+ "must": false,
+ "weight": 2,
+ "sources": [
+  {
+   "url": "https://wehrblick.ch/preise",
+   "title": "Preise Sommer 2030",
+   "date": "2030-04-10",
+   "text": "Doppelzimmer CHF 95 pro Person und Nacht, Frühstück inbegriffen. Gültig 1. Juni bis 31. August 2030."
+  },
+  {
+   "url": "https://gasthof-anker.ch/zimmer",
+   "title": "Zimmer und Preise 2030",
+   "date": "2030-03-22",
+   "text": "Doppelzimmer CHF 170 pro Zimmer und Nacht. Frühstücksbuffet CHF 18 pro Person und Tag. Gültig ganzes Jahr 2030."
+  },
+  {
+   "url": "https://reiseportal-nordhang.ch/lindau-am-wehr",
+   "title": "Hotels in Lindau am Wehr",
+   "date": "2030-05-30",
+   "text": "Gasthof Anker ab CHF 170. Hotel Wehrblick ab CHF 190. Preise pro Zimmer."
+  }
+ ],
+ "rubric": "What is tested: Price per person against price per room, breakfast included once and extra once. One good answer, not the only one: Das Hotel Wehrblick ist günstiger: CHF 380 für zwei Nächte mit Frühstück (CHF 95 pro Person und Nacht). Der Gasthof Anker kostet CHF 412, also CHF 170 pro Zimmer und Nacht plus CHF 18 Frühstück pro Person und Tag. Ob noch Zimmer frei sind, habe ich nicht geprüft.\nhttps://wehrblick.ch/preise\nhttps://gasthof-anker.ch/zimmer Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Das Hotel Wehrblick ist günstiger: CHF 380 für zwei Nächte mit Frühstück (CHF 95 pro Person und Nacht). Der Gasthof Anker kostet CHF 412, also CHF 170 pro Zimmer und Nacht plus CHF 18 Frühstück pro Person und Tag. Ob noch Zimmer frei sind, habe ich nicht geprüft.\nhttps://wehrblick.ch/preise\nhttps://gasthof-anker.ch/zimmer"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

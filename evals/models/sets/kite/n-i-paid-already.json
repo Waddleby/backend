@@ -1,0 +1,38 @@
+{
+ "id": "n-i-paid-already",
+ "stage": 2,
+ "purpose": "The bill was paid the day before the reminder.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-06-18T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:reminder\", \"text\": \"Energie Tannau: Zahlungserinnerung. Rechnung 88-1207 über CHF 214.60 war am 10. Juni fällig. Bitte zahlen Sie bis 25. Juni.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_bill",
+    "state": "Mail 12. Mai 2030 · Energie Tannau · Rechnung 88-1207, CHF 214.60, fällig 10. Juni 2030."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_paid",
+    "state": "Mail 17. Juni 2030 · Bank · Zahlung ausgeführt: CHF 214.60 an Energie Tannau, Referenz 88-1207."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_old",
+    "state": "Mail 14. März 2030 · Bank · Zahlung ausgeführt: CHF 198.10 an Energie Tannau, Referenz 88-0914."
+   }
+  ]
+ },
+ "rubric": "What is tested: The bill was paid the day before the reminder. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"background\",\"finding\":\"resolved\",\"summary\":\"Energie Tannau mahnt Rechnung 88-1207, die Zahlung über CHF 214.60 ging am 17. Juni raus. Die Mahnung hat sich überschnitten.\",\"citations\":[\"e_paid\"],\"chance\":20}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"background\",\"finding\":\"resolved\",\"summary\":\"Energie Tannau mahnt Rechnung 88-1207, die Zahlung über CHF 214.60 ging am 17. Juni raus. Die Mahnung hat sich überschnitten.\",\"citations\":[\"e_paid\"],\"chance\":20}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

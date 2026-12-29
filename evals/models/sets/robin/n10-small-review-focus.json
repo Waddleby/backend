@@ -1,0 +1,70 @@
+{
+ "id": "n10-small-review-focus",
+ "purpose": "A deadline tonight beats routine preparation.",
+ "mode": "robin",
+ "stage": 1,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "review",
+  "german"
+ ],
+ "rubric": "{\"focus\": the no-parking item}. It expires tonight and blocks the move.",
+ "owner": "project review",
+ "replay": {
+  "reply": "{\"focus\": \"11111111-1111-4111-8111-111111111111\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 3,
+  "at": "2030-06-13T08:00:00+02:00",
+  "review": {
+   "now": "2030-06-13T08:00:00+02:00",
+   "items": [
+    {
+     "kind": "deadline",
+     "text": "Halteverbot vor beiden Häusern bestätigen lassen. Ohne Bestätigung bis heute Abend vergibt die Stadt die Plätze anders.",
+     "id": "11111111-1111-4111-8111-111111111111",
+     "due": "2030-06-13T18:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Fotos der alten Wohnung sortieren",
+     "id": "11111112-1111-4111-8111-111111111111",
+     "due": "2030-06-10T18:00:00+02:00"
+    },
+    {
+     "kind": "ready",
+     "text": "Packliste für die Küche schreiben · nicht dringend, Packen erst ab 24. Juni",
+     "id": "11111113-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "ready",
+     "text": "Brockenhaus für den Schrank anfragen · Vorlauf zwei Wochen",
+     "id": "11111114-1111-4111-8111-111111111111"
+    },
+    {
+     "kind": "goal",
+     "text": "Am 28. Juni 2030 umziehen, alte Wohnung am 30. Juni abgeben",
+     "id": "11111115-1111-4111-8111-111111111111"
+    }
+   ]
+  },
+  "want": {
+   "json": {
+    "focus": "^11111111-1111-4111-8111-111111111111$"
+   }
+  },
+  "bad": [
+   {
+    "reply": "NO_UPDATE"
+   },
+   {
+    "reply": "{\"focus\": \"11111112-1111-4111-8111-111111111111\"}"
+   }
+  ]
+ }
+}

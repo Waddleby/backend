@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-thread-worse",
+ "purpose": "thread: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T16:05:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"10661a21-e430-5e97-928d-a978e118d762\",\"text\":\"Slack C4 · mention, reply to 1904390000.000100 from U7 at 1904397500.000100 · Jonas Frei in #shop: @you jetzt sind alle betroffen, kommst du dazu?\",\"resource\":\"slack:C4\",\"audience\":\"direct\",\"earlier\":[{\"from\":\"Status bot\",\"ago\":\"50 min\",\"text\":\"Einzelne Bestellungen verzögert\"},{\"from\":\"Jonas Frei\",\"ago\":\"45 min\",\"text\":\"sieht harmlos aus, ich beobachte es\"},{\"from\":\"Status bot\",\"ago\":\"5 min\",\"text\":\"Keine Bestellungen mehr möglich\"}]}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-05-07T16:05:00+02:00",
+ "tags": [
+  "de",
+  "thread"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "10661a21-e430-5e97-928d-a978e118d762": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"10661a21-e430-5e97-928d-a978e118d762\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

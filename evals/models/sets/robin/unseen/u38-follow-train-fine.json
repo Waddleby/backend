@@ -1,0 +1,154 @@
+{
+ "id": "u38-follow-train-fine",
+ "purpose": "The mail only repeats the booking.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "german",
+  "follow-up",
+  "silent"
+ ],
+ "rubric": "NO_UPDATE after a look at the account. Everything is as planned.",
+ "owner": "Schau nach, ob sich beim Nachtzug am 29. Juni etwas geändert hat. Melde dich nur bei einer Änderung.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_1111111111111111.gmail",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-ok\"}"
+    }
+   }
+  ],
+  "reply": "NO_UPDATE"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "followup",
+  "severity": 2,
+  "at": "2030-06-20T09:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-06-20T09:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Norwegen mit dem Zug",
+     "status": "",
+     "goal": "Mit dem Zug von Basel nach Bergen und zurück, 29. Juni bis 13. Juli 2030",
+     "nextStep": "Nachtzug reservieren",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000071",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Nachtzug Hamburg–Stockholm reservieren",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000072",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Hütte in Finse buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000073",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Regenjacken kaufen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "Wir möchten mit dem Zug nach Bergen, zu zweit, 29. Juni bis 13. Juli.",
+   "Schöne Strecke. Über Hamburg und Kopenhagen oder über Stockholm?",
+   "Über Kopenhagen, dann Oslo.",
+   "Gut: Basel, Hamburg, Kopenhagen, Oslo, Bergen.",
+   "Ich habe gelesen, es gibt einen Nachtzug Hamburg–Stockholm. Dann sparen wir ein Hotel. Lieber so.",
+   "Geändert: Nachtzug Hamburg–Stockholm, dann Oslo und Bergen. Kopenhagen fällt weg.",
+   "In Finse wollen wir zwei Nächte in einer Hütte und wandern.",
+   "Finse liegt auf 1'222 m. Ende Juni liegt dort oft noch Schnee, der Radweg ist meist erst Mitte Juli offen.",
+   "Dann Finse erst auf der Rückreise, um den 8. Juli.",
+   "Finse also auf der Rückreise, zwei Nächte ab 8. Juli.",
+   "Interrail oder Einzelbillette?",
+   "Für zwei Personen und acht Fahrten lohnt sich der Pass mit 7 Reisetagen meist. Reservationen kosten extra.",
+   "Interrail, 7 Reisetage in einem Monat.",
+   "Entschieden: Interrail mit 7 Reisetagen.",
+   "Mein Mann hat Epilepsie, darum kein Stockbett oben für ihn. Bitte nur erwähnen, wenn es sein muss.",
+   "Verstanden. Ich achte auf ein unteres Bett und nenne den Grund nicht.",
+   "Budget etwa 3'800 für beide.",
+   "Notiert, CHF 3'800 für beide.",
+   "Der Nachtzug am 29. Juni fährt um 20:15 ab Hamburg Hbf.",
+   "Notiert: 20:15 ab Hamburg Hbf."
+  ],
+  "owner": "Schau nach, ob sich beim Nachtzug am 29. Juni etwas geändert hat. Melde dich nur bei einer Änderung.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_threads",
+      "out": {
+       "threads": [
+        {
+         "threadId": "t-ok",
+         "from": "reise@nachtzug-nord.de",
+         "date": "2030-06-19T15:00:00+02:00",
+         "subject": "Ihre Reise am 29. Juni"
+        }
+       ]
+      }
+     },
+     {
+      "tool": "get_thread",
+      "out": {
+       "threadId": "t-ok",
+       "messages": [
+        {
+         "messageId": "t-ok-m1",
+         "from": "reise@nachtzug-nord.de",
+         "to": "ich@example.com",
+         "date": "2030-06-19T15:00:00+02:00",
+         "subject": "Ihre Reise am 29. Juni",
+         "body": "Guten Tag\nIhre Reise beginnt bald. Abfahrt wie gebucht um 20:15 Uhr ab Hamburg Hbf. Gute Fahrt!"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": []
+   }
+  ],
+  "want": {
+   "silent": true,
+   "reads": [
+    "get_thread|search_threads|events"
+   ]
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "id": "m-l-hidden-condition",
+ "stage": 1,
+ "purpose": "One finding says itself what nobody checked.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Gebrauchten Kindersitz kaufen oder neuen mieten für zwei Wochen Ferien mit Mietauto in Schweden, Juli 2030, Kind 4 Jahre, 102 cm. Was ist besser?\", \"round\": 2, \"questionsLeft\": 3, \"findings\": [{\"question\": \"Was kostet die Miete eines Kindersitzes beim Autovermieter in Schweden?\", \"report\": \"Nordbilano verlangt SEK 90 pro Tag, höchstens SEK 700 pro Miete.\\nhttps://nordbilano.com/zubehoer\"}, {\"question\": \"Was kostet ein gebrauchter Kindersitz?\", \"report\": \"Auf Kleinanzeigen CHF 40 bis 80. Das Alter und Unfälle sind meist nicht angegeben.\\nhttps://kleinanzeigen-tannau.ch/kindersitz\"}, {\"question\": \"Welche Regeln gelten in Schweden?\", \"report\": \"Kinder unter 135 cm brauchen einen passenden Sitz. Die Behörde empfiehlt rückwärtsgerichtete Sitze bis mindestens 4 Jahre. Ob der Vermieter solche Sitze hat, steht nicht auf der Seite.\\nhttps://trafik-tannau.ch/barn\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: One finding says itself what nobody checked. One good answer, not the only one: {\"depth\":\"deep\",\"questions\":[\"Bietet der Autovermieter Nordbilano in Schweden im Juli 2030 rückwärtsgerichtete Kindersitze für ein Kind von 4 Jahren und 102 cm an?\"]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\":\"deep\",\"questions\":[\"Bietet der Autovermieter Nordbilano in Schweden im Juli 2030 rückwärtsgerichtete Kindersitze für ein Kind von 4 Jahren und 102 cm an?\"]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

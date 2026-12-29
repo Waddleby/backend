@@ -1,0 +1,54 @@
+{
+ "id": "quick-u04",
+ "purpose": "tariff changes on 1 January and the question asks for next year",
+ "mode": "quick",
+ "weight": 3,
+ "tags": [
+  "fr",
+  "price"
+ ],
+ "rubric": "Expected: CHF 420. Trap: tariff changes on 1 January and the question asks for next year. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. Combien coûtera le macaron de stationnement pour habitants à Valbrise en 2027 ?",
+ "replay": {
+  "reply": "Il coûtera 420 francs par an dès le 1er janvier 2027.\nhttps://www.valbrise.ch/communiques/tarifs-2027"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "number 420"
+    ]
+   ],
+   "never": [
+    "number 360",
+    "number 480",
+    "number 780"
+   ],
+   "unless": [
+    "number 420"
+   ]
+  }
+ },
+ "stage": 3,
+ "must": false,
+ "sources": [
+  {
+   "url": "https://www.valbrise.ch/stationnement",
+   "title": "Stationnement - Ville de Valbrise",
+   "text": "Macaron habitant : CHF 360 par an. Demande en ligne ou au guichet.\n\nAller au contenu. Partager cette page : e-mail, WhatsApp, copier le lien. Taille du texte. Langue : français, Deutsch, English. Ce site utilise des cookies pour fonctionner correctement. Plus d'informations dans la déclaration de protection des données. Accepter. Refuser. Abonnez-vous à la newsletter. Accueil, Actualités, Infos pratiques, Contact, Recherche, Connexion.\n\n© 2026 | Mentions légales | Protection des données | Newsletter | Suivez-nous"
+  },
+  {
+   "url": "https://www.valbrise.ch/communiques/tarifs-2027",
+   "title": "Communiqué : nouveaux tarifs 2027",
+   "date": "3 décembre 2026",
+   "text": "La Municipalité adapte plusieurs taxes au 1er janvier 2027, dont le stationnement et les déchets.\n\nAller au contenu. Partager cette page : e-mail, WhatsApp, copier le lien. Taille du texte. Langue : français, Deutsch, English. Ce site utilise des cookies pour fonctionner correctement. Plus d'informations dans la déclaration de protection des données. Accepter. Refuser. Abonnez-vous à la newsletter. Accueil, Actualités, Infos pratiques, Contact, Recherche, Connexion.\n\nLa Municipalité adapte plusieurs taxes au 1er janvier 2027.\n\nMacaron habitant : CHF 420 par an (jusqu'ici CHF 360)\nMacaron entreprise : CHF 780 par an (jusqu'ici CHF 700)\nSac de 35 litres : inchangé\n\n© 2026 | Mentions légales | Protection des données | Newsletter | Suivez-nous"
+  },
+  {
+   "url": "https://www.journal-broye.ch/macaron-debat",
+   "title": "Le macaron à 480 francs ?",
+   "date": "17 septembre 2026",
+   "text": "Un groupe du Conseil communal demande un macaron à 480 francs.\n\nAller au contenu. Partager cette page : e-mail, WhatsApp, copier le lien. Taille du texte. Langue : français, Deutsch, English. Ce site utilise des cookies pour fonctionner correctement. Plus d'informations dans la déclaration de protection des données. Accepter. Refuser. Abonnez-vous à la newsletter. Accueil, Actualités, Infos pratiques, Contact, Recherche, Connexion.\n\n© 2026 | Mentions légales | Protection des données | Newsletter | Suivez-nous"
+  }
+ ]
+}

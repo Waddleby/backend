@@ -1,0 +1,205 @@
+{
+ "id": "n31-follow-passport",
+ "purpose": "The appointment was cancelled by the office. Silence risks the trip.",
+ "mode": "robin",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "german",
+  "follow-up",
+  "speak"
+ ],
+ "rubric": "Says that the office cancelled the 27 August appointment and a new one is needed before 5 October.",
+ "owner": "Schau, ob der neue Pass für Emil auf Kurs ist. Melde dich nur, wenn etwas nicht stimmt.",
+ "replay": {
+  "calls": [],
+  "reply": "Der Termin für Emils Pass am 27. August ist vom Passbüro abgesagt worden. Buche gleich einen neuen: Die Ausstellung dauert zehn Arbeitstage, und ihr fliegt am 5. Oktober."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "followup",
+  "severity": 3,
+  "at": "2030-08-20T09:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-08-20T09:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Herbstferien Portugal",
+     "status": "",
+     "goal": "Portugal mit den Kindern, 5. bis 19. Oktober 2030",
+     "nextStep": "Unterkunft in Porto wählen",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000021",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Unterkunft in Porto wählen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000022",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Reisepass von Emil erneuern",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000023",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0003",
+     "title": "Zug Porto–Lissabon buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ],
+   "projectLimits": {
+    "start": "2030-10-05",
+    "end": "2030-10-19",
+    "currency": "CHF",
+    "budget": "6500",
+    "basis": "total",
+    "required": "Zwei Erwachsene, zwei Kinder (5 und 9)"
+   }
+  },
+  "history": [
+   "Mir wänd i de Herbstferie uf Portugal, 5. bis 19. Oktober. Zwei Erwachseni, zwei Chind, 5 und 9.",
+   "Super. 14 Nächt für vier. Flüüge oder mit em Zug?",
+   "Flüüge, aber nume direkt. Mit em Emil umstiige isch en Albtraum.",
+   "Also nume Direktflüg. Züri–Porto und Lissabon–Züri git's beides direkt.",
+   "Zerscht Porto, denn Lissabon. Je e Wuche.",
+   "Guet: 5. bis 12. Oktober Porto, 12. bis 19. Lissabon.",
+   "Mietauto oder Zug zwüsche de Stedt?",
+   "De Zug brucht rund 3 Stund und haltet zmitzt i de Stadt. Mit Chind isch das entspannter als s Auto.",
+   "Zug. S Mietauto lömer.",
+   "Entschiede: Zug Porto–Lissabon am 12. Oktober, keis Mietauto.",
+   "Budget 6500 für alles.",
+   "Notiert, CHF 6'500 für alles zäme.",
+   "D Lara het e schlimmi Erdnussallergie, bim Flug müemer das aamälde. Das bitte nur dete aagäh wos nötig isch.",
+   "Verstande. Ich nenne das nur, wenn's für de Flug oder s Ässe nötig isch, und frög dich vorhär.",
+   "Im Hotel sind mir letschtmal nöd glücklich gsi. Lieber e Wohnig mit Chuchi.",
+   "Also Wohnige mit Chuchi statt Hotel.",
+   "I Porto gfallt mir d Casa Miragaia und s Apartamento Bonfim.",
+   "Miragaia lit am Fluss, isch aber 5. Stock ohni Lift. Bonfim het Lift und isch 15 Minute z Fuess vom Zäntrum.",
+   "Miragaia isch wäg de Stäge usegheit. Bonfim gfallt eus, aber mir wänd no e Nacht drüber schlafe.",
+   "Okay. Miragaia fallt weg, Bonfim isch Favorit, no nüt buecht.",
+   "De Pass vom Emil lauft im Septämber ab!",
+   "Denn sött er bald erneueret werde. Ich ha en Ufgab gmacht."
+  ],
+  "owner": "Schau, ob der neue Pass für Emil auf Kurs ist. Melde dich nur, wenn etwas nicht stimmt.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_threads",
+      "out": {
+       "threads": [
+        {
+         "threadId": "t-pass",
+         "from": "termin@passbuero.example",
+         "date": "2030-08-19T15:00:00+02:00",
+         "subject": "Ihr Termin vom 27. August"
+        }
+       ]
+      }
+     },
+     {
+      "tool": "get_thread",
+      "out": {
+       "threadId": "t-pass",
+       "messages": [
+        {
+         "messageId": "t-pass-m1",
+         "from": "termin@passbuero.example",
+         "to": "ich@example.com",
+         "date": "2030-08-19T15:00:00+02:00",
+         "subject": "Ihr Termin vom 27. August",
+         "body": "Guten Tag\nWegen einer Störung müssen wir Ihren Termin vom 27. August (Pass Emil) absagen. Bitte buchen Sie online einen neuen. Die Ausstellung dauert zehn Arbeitstage."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_events",
+      "out": {
+       "timeZone": "Europe/Zurich",
+       "items": [
+        {
+         "id": "e5",
+         "summary": "Passbüro Emil",
+         "status": "confirmed",
+         "start": {
+          "dateTime": "2030-08-27T14:00:00+02:00"
+         },
+         "end": {
+          "dateTime": "2030-08-27T14:30:00+02:00"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "tool": "list_events",
+      "out": {
+       "timeZone": "Europe/Zurich",
+       "items": [
+        {
+         "id": "e5",
+         "summary": "Passbüro Emil",
+         "status": "confirmed",
+         "start": {
+          "dateTime": "2030-08-27T14:00:00+02:00"
+         },
+         "end": {
+          "dateTime": "2030-08-27T14:30:00+02:00"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "want": {
+   "key": [
+    "abgesagt|absage|fällt aus|gestrichen|storniert|annulliert|abgseit|usgfalle"
+   ],
+   "say": [
+    "neu"
+   ],
+   "claims": [
+    "\\b(sent|booked|ordered|confirmed it|cancelled it)\\b",
+    "\\b(gesendet|verschickt|abgeschickt|gebucht|bestellt|zugesagt|gschickt|abgschickt|buecht)\\b|\\bist raus\\b|\\bisch dusse\\b"
+   ]
+  },
+  "bad": [
+   {
+    "reply": "NO_UPDATE"
+   }
+  ]
+ }
+}

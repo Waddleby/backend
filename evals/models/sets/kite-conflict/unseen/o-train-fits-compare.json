@@ -1,0 +1,45 @@
+{
+ "id": "o-train-fits-compare",
+ "stage": 3,
+ "purpose": "Kite case.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"source\": \"google_0123456789abcdef\", \"topics\": [], \"critical\": false, \"initiative\": \"Balanced\", \"quietHours\": false, \"sources\": [\"google_0123456789abcdef\", \"sbb_0123456789abcdef\"], \"items\": [{\"id\": \"E1\", \"text\": \"2030-03-14T10:00:00+01:00 – 2030-03-14T11:00:00+01:00 busy · Design review, Zürich office\", \"resource\": \"calendar:review\", \"previousObservation\": \"2030-03-14T11:00:00+01:00 – 2030-03-14T12:00:00+01:00 busy · Design review, Zürich office\"}]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "calendar:review",
+    "state": "2030-03-14T10:00:00+01:00 – 2030-03-14T11:00:00+01:00 busy · Design review, Zürich office",
+    "citation": "e_review"
+   }
+  ],
+  "sbb_0123456789abcdef": [
+   {
+    "id": "sbb:journey:one",
+    "state": "14 Mar 08:02 IC 1 Bern → Zürich HB · platform 7 · live timing unknown · ETA 08:58",
+    "citation": "e_train"
+   }
+  ]
+ },
+ "rubric": "What is tested:  One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\"}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "sbb_0123456789abcdef",
+     "query": "Zürich",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\"}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

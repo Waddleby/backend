@@ -1,0 +1,36 @@
+{
+ "id": "wren-v-conn-de",
+ "purpose": "travel: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T18:40:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"30d503f7-ce3c-50e9-a537-8796fd608e6e\",\"text\":\"17 Sep 19:02 IC 61 Bern → Basel SBB · Gleis 9 · Anschluss gefährdet, Verbindung prüfen · Ankunft 20:31 · Alternative IC 6 18:55\",\"resource\":\"item:v-conn-de:0\",\"previousObservation\":\"17 Sep 19:02 IC 61 Bern → Basel SBB · Gleis 9 · pünktlich · Ankunft 19:59\"}],\"source\":\"sbb_0123456789abcdef\"}",
+ "at": "2030-09-17T18:40:00+02:00",
+ "tags": [
+  "de",
+  "travel"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "30d503f7-ce3c-50e9-a537-8796fd608e6e": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"30d503f7-ce3c-50e9-a537-8796fd608e6e\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

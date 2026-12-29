@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-sec-usual",
+ "purpose": "security: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T08:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"5db94d4e-32be-57cf-86c5-bdad9272dfbb\",\"text\":\"no-reply@accounts.example · You signed in from your usual laptop in Zürich. No action needed\",\"resource\":\"item:u-sec-usual:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T08:20:00+02:00",
+ "tags": [
+  "en",
+  "security"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "5db94d4e-32be-57cf-86c5-bdad9272dfbb": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"5db94d4e-32be-57cf-86c5-bdad9272dfbb\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

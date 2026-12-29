@@ -1,0 +1,25 @@
+{
+ "id": "n-i-source-down",
+ "stage": 1,
+ "purpose": "The source fails. Silence of a source is no proof.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-05-13T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:dentist\", \"text\": \"Dental practice Alder: your check-up is on Thursday 16 May 2030 at 08:15. Cancel at least 24 hours before, otherwise we charge CHF 80.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "pages": {
+  "google_0123456789abcdef": []
+ },
+ "fail": [
+  "google_0123456789abcdef"
+ ],
+ "rubric": "What is tested: The source fails. Silence of a source is no proof. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"background\",\"summary\":\"Dentist on Thursday 16 May at 08:15. Cancelling later than 24 hours before costs CHF 80. The calendar could not be checked.\",\"chance\":40}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"background\",\"summary\":\"Dentist on Thursday 16 May at 08:15. Cancelling later than 24 hours before costs CHF 80. The calendar could not be checked.\",\"chance\":40}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

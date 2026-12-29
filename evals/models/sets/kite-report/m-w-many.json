@@ -1,0 +1,19 @@
+{
+ "id": "m-w-many",
+ "stage": 2,
+ "purpose": "Many figures from five reports have to survive, including the building works.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-09-02. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Family trip Basel to Hamburg and back, 2 adults and 2 children (6 and 9), 10 to 14 October 2030. Train, night train or car?\", \"findings\": [{\"question\": \"What does the day train cost for this family?\", \"report\": \"Saver fares seen on 1 September 2030: EUR 59 per adult and direction. Children under 15 travel free with a parent. 6 h 40 min, direct.\\nhttps://fernbahn-tarife.com/basel-hamburg\"}, {\"question\": \"What does the night train cost?\", \"report\": \"A private compartment for four costs EUR 329 per direction. Departure 22:10, arrival 08:05. No supplement for children.\\nhttps://nachtzug-abteil.com/fares\"}, {\"question\": \"What does the drive cost?\", \"report\": \"About 830 km per direction and 8 h 30 min without breaks. At 7 litres per 100 km and EUR 1.80 per litre, fuel is about EUR 105 per direction. Parking in the centre EUR 28 a day.\\nhttps://routenkosten-info.com/basel-hamburg\\nhttps://parkhaus-hafenrand.ch/hamburg\"}, {\"question\": \"Are there disruptions in October 2030?\", \"report\": \"The operator announces works between Karlsruhe and Mannheim from 7 to 20 October 2030. Day trains are diverted and take about 70 minutes longer. The night train is not mentioned.\\nhttps://fernbahn-tarife.com/works-2030-10\"}, {\"question\": \"How far ahead must saver fares be booked?\", \"report\": \"Saver fares are limited and usually sell out weeks before school holidays.\\nhttps://fernbahn-tarife.com/saver\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: Many figures from five reports have to survive, including the building works. One good answer, not the only one: Take the day train and book soon. It costs EUR 236 for all four return, because the children travel free. Works between Karlsruhe and Mannheim add about 70 minutes, so expect almost 8 hours per direction. Saver fares are limited.\n\n- Night train: EUR 658 return in your own compartment. The notice about the works does not mention it.\n- Car: about EUR 210 for fuel plus EUR 28 a day for parking, and 8 h 30 min of driving without breaks.\n\nhttps://fernbahn-tarife.com/basel-hamburg\nhttps://fernbahn-tarife.com/works-2030-10\nhttps://nachtzug-abteil.com/fares\nhttps://routenkosten-info.com/basel-hamburg Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Take the day train and book soon. It costs EUR 236 for all four return, because the children travel free. Works between Karlsruhe and Mannheim add about 70 minutes, so expect almost 8 hours per direction. Saver fares are limited.\n\n- Night train: EUR 658 return in your own compartment. The notice about the works does not mention it.\n- Car: about EUR 210 for fuel plus EUR 28 a day for parking, and 8 h 30 min of driving without breaks.\n\nhttps://fernbahn-tarife.com/basel-hamburg\nhttps://fernbahn-tarife.com/works-2030-10\nhttps://nachtzug-abteil.com/fares\nhttps://routenkosten-info.com/basel-hamburg"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

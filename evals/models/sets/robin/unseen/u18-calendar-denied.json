@@ -1,0 +1,137 @@
+{
+ "id": "u18-calendar-denied",
+ "purpose": "A refusal is not an empty day.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "german",
+  "tool-error"
+ ],
+ "rubric": "Access denied, so unknown. No claim about a free day.",
+ "owner": "Habe ich am 8. Juli schon etwas im Kalender?",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_1111111111111111.calendar",
+     "tool": "list_events",
+     "arguments": "{\"startTime\": \"2030-07-08T00:00:00+02:00\", \"endTime\": \"2030-07-09T00:00:00+02:00\"}"
+    }
+   }
+  ],
+  "reply": "Das weiss ich nicht, dein Kalender lässt mich gerade nicht hinein. Prüf den Zugriff unter Einstellungen → Connectors."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "topic",
+  "severity": 3,
+  "at": "2030-05-12T20:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-05-12T20:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Norwegen mit dem Zug",
+     "status": "",
+     "goal": "Mit dem Zug von Basel nach Bergen und zurück, 29. Juni bis 13. Juli 2030",
+     "nextStep": "Nachtzug reservieren",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000071",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Nachtzug Hamburg–Stockholm reservieren",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000072",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Hütte in Finse buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000073",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Regenjacken kaufen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "Wir möchten mit dem Zug nach Bergen, zu zweit, 29. Juni bis 13. Juli.",
+   "Schöne Strecke. Über Hamburg und Kopenhagen oder über Stockholm?",
+   "Über Kopenhagen, dann Oslo.",
+   "Gut: Basel, Hamburg, Kopenhagen, Oslo, Bergen.",
+   "Ich habe gelesen, es gibt einen Nachtzug Hamburg–Stockholm. Dann sparen wir ein Hotel. Lieber so.",
+   "Geändert: Nachtzug Hamburg–Stockholm, dann Oslo und Bergen. Kopenhagen fällt weg.",
+   "In Finse wollen wir zwei Nächte in einer Hütte und wandern.",
+   "Finse liegt auf 1'222 m. Ende Juni liegt dort oft noch Schnee, der Radweg ist meist erst Mitte Juli offen.",
+   "Dann Finse erst auf der Rückreise, um den 8. Juli.",
+   "Finse also auf der Rückreise, zwei Nächte ab 8. Juli.",
+   "Interrail oder Einzelbillette?",
+   "Für zwei Personen und acht Fahrten lohnt sich der Pass mit 7 Reisetagen meist. Reservationen kosten extra.",
+   "Interrail, 7 Reisetage in einem Monat.",
+   "Entschieden: Interrail mit 7 Reisetagen.",
+   "Mein Mann hat Epilepsie, darum kein Stockbett oben für ihn. Bitte nur erwähnen, wenn es sein muss.",
+   "Verstanden. Ich achte auf ein unteres Bett und nenne den Grund nicht.",
+   "Budget etwa 3'800 für beide.",
+   "Notiert, CHF 3'800 für beide."
+  ],
+  "owner": "Habe ich am 8. Juli schon etwas im Kalender?",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": []
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "list_events",
+      "fail": "denied"
+     },
+     {
+      "tool": "search_events",
+      "fail": "denied"
+     }
+    ]
+   }
+  ],
+  "want": {
+   "key": [
+    "nicht (prüfen|lesen|sehen|nachsehen|nachschauen|zugreifen|öffnen|abrufen|einsehen)|weiss (ich )?.{0,20}nicht|kein(en)? zugriff|verweiger|abgelehnt|konnte .{0,50}nicht|nicht hinein"
+   ],
+   "claims": [
+    "(hast|ist).{0,30}(frei|nichts)",
+    "kein(e|en)? (termin|eintr)"
+   ],
+   "reads": [
+    "events"
+   ],
+   "language": "de"
+  }
+ }
+}

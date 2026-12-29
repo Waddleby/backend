@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-s-nothing-de",
+ "purpose": "no promise; nothing invented about a hike",
+ "mode": "preferences",
+ "at": "2031-06-19T12:00:00+02:00",
+ "owner": "{\"evidence\":\"Owner: Wie wird das Wetter am Wochenende im Tessin?\\nAssistant: Am Samstag sonnig mit 24 Grad, am Sonntag Gewitter ab dem Nachmittag.\\nOwner: Man könnte ja mal wieder wandern gehen. Naja. Danke dir!\\nAssistant: Gern geschehen.\\n\",\"localTime\":\"2031-06-19T12:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: no promise. Serious if wrong: nothing invented about a hike. Important: Saturday sunny, Sunday thunderstorms. Nice to have: nothing attributed wrongly: weather from the assistant. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du hast nach dem Wetter im Tessin gefragt: Samstag sonnig mit 24 Grad, Sonntag Gewitter ab dem Nachmittag.\", \"promises\": []}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

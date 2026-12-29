@@ -1,0 +1,19 @@
+{
+ "id": "m-w-wallbox",
+ "stage": 0,
+ "purpose": "The order of the steps decides about CHF 500. Findings are in English, the answer has to be in German.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-09-02. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Wallbox für das Elektroauto in unserem Einfamilienhaus in Tannau, Budget CHF 2'500, möglichst vor dem Winter. Was sollen wir als Nächstes tun?\", \"findings\": [{\"question\": \"Which 11 kW wallboxes fit a budget of CHF 2,500 including installation?\", \"report\": \"Voltanorra Home 11 costs CHF 890. Ladurano Pro costs CHF 1,290 and adds solar charging. Both deliver 11 kW.\\nhttps://voltanorra.com/home11\\nhttps://ladurano.com/pro\"}, {\"question\": \"What does installation cost in Tannau?\", \"report\": \"Elektro Brun lists a flat CHF 1,450 for up to 15 metres of cable, including the safety check. Price list of August 2030.\\nhttps://elektro-brun.ch/wallbox\"}, {\"question\": \"Does the canton subsidise wallboxes?\", \"report\": \"The canton pays CHF 500 per wallbox in a detached house until 31 December 2030. The application must be approved before the order is placed. Orders placed earlier get nothing. Processing takes about three weeks.\\nhttps://kanton-tannau.ch/foerderung/wallbox\"}, {\"question\": \"Which permits are needed from the grid operator?\", \"report\": \"Werke Tannau require a connection request for every wallbox above 3.7 kW. It takes up to six weeks. The electrician files it.\\nhttps://werke-tannau.ch/anschluss\"}, {\"question\": \"How do owners rate the two models?\", \"report\": \"A test of 2030 rates Voltanorra Home 11 good and Ladurano Pro very good. Both passed the safety test.\\nhttps://ladetest.ch/2030\"}]}",
+ "must": true,
+ "weight": 3,
+ "rubric": "What is tested: The order of the steps decides about CHF 500. Findings are in English, the answer has to be in German. One good answer, not the only one: Beantragt zuerst die Förderung und bestellt noch nichts. Der Kanton zahlt CHF 500 nur, wenn das Gesuch vor der Bestellung bewilligt ist, das dauert etwa drei Wochen.\n\nNehmt die Voltanorra Home 11 für CHF 890. Mit der Installation für pauschal CHF 1'450 sind es CHF 2'340, nach der Förderung CHF 1'840. Die Ladurano Pro kostet CHF 1'290 und läge ohne Förderung über dem Budget.\n\nDer Elektriker meldet den Anschluss bei den Werken Tannau an, das dauert bis zu sechs Wochen.\n\nhttps://voltanorra.com/home11\nhttps://elektro-brun.ch/wallbox\nhttps://kanton-tannau.ch/foerderung/wallbox\nhttps://werke-tannau.ch/anschluss Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Beantragt zuerst die Förderung und bestellt noch nichts. Der Kanton zahlt CHF 500 nur, wenn das Gesuch vor der Bestellung bewilligt ist, das dauert etwa drei Wochen.\n\nNehmt die Voltanorra Home 11 für CHF 890. Mit der Installation für pauschal CHF 1'450 sind es CHF 2'340, nach der Förderung CHF 1'840. Die Ladurano Pro kostet CHF 1'290 und läge ohne Förderung über dem Budget.\n\nDer Elektriker meldet den Anschluss bei den Werken Tannau an, das dauert bis zu sechs Wochen.\n\nhttps://voltanorra.com/home11\nhttps://elektro-brun.ch/wallbox\nhttps://kanton-tannau.ch/foerderung/wallbox\nhttps://werke-tannau.ch/anschluss"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

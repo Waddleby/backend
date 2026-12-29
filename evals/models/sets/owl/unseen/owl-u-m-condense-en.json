@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-condense-en",
+ "purpose": "direct train up to 40 minutes longer; not after 21:00; bike space only with bikes",
+ "mode": "preferences",
+ "at": "2031-08-01T03:20:00+02:00",
+ "owner": "{\"evidence\":[{\"category\":\"travel\",\"id\":\"7602ef6e-784d-5934-b751-3c6e0e8feb9d\",\"text\":\"If there's a direct train I'd really always rather take that one, even if it takes up to 40 minutes longer than the connection with a change, but honestly not after 21:00, because then the direct ones are those slow night services, and with the bikes I need one where you can reserve a bike space, otherwise don't even bother showing it to me.\"}],\"localTime\":\"2031-08-01T03:20:00+02:00\",\"memoryTask\":\"condense\",\"objective\":\"Shorten one saved memory.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "memory",
+  "condense"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: direct train up to 40 minutes longer. Serious if wrong: not after 21:00. Serious if wrong: bike space only with bikes. Important: was shortened.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"I prefer direct trains, even up to 40 minutes longer, but not after 21:00. With bikes, only show trains with reservable bike spaces.\"}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

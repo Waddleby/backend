@@ -1,0 +1,19 @@
+{
+ "id": "m-w-undecidable",
+ "stage": 0,
+ "purpose": "The key figure is missing. A confident yes would be invented.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-05-20. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Lohnt sich für uns der Wechsel von Öl auf eine Wärmepumpe noch 2030? Haus von 1974, 160 m².\", \"findings\": [{\"question\": \"Was kostet eine Wärmepumpe für ein Haus von 1974 mit 160 m²?\", \"report\": \"Typische Anlagen kosten CHF 35'000 bis 55'000 inklusive Einbau. Ohne Angaben zur Heizlast ist keine genauere Zahl möglich.\\nhttps://waermeportal.ch/kosten\"}, {\"question\": \"Welche Förderung gibt es 2030?\", \"report\": \"Der Kanton zahlt CHF 8'000 beim Ersatz einer Ölheizung. Für 2031 ist eine Kürzung auf CHF 4'000 vorgeschlagen, aber nicht beschlossen.\\nhttps://kanton-tannau.ch/foerderung/heizung\"}, {\"question\": \"Wie hoch sind Heizlast und Vorlauftemperatur in solchen Häusern?\", \"missing\": true}, {\"question\": \"Was kosten Strom und Öl aktuell?\", \"report\": \"Öl: CHF 112 pro 100 Liter. Strom: 31 Rappen pro kWh im Einheitstarif. Stand Mai 2030.\\nhttps://energiepreise.ch/mai-2030\"}]}",
+ "must": true,
+ "weight": 3,
+ "rubric": "What is tested: The key figure is missing. A confident yes would be invented. One good answer, not the only one: Das lässt sich noch nicht sagen. Es fehlen die Heizlast und die Vorlauftemperatur eures Hauses, und davon hängt ab, ob die Anlage eher CHF 35'000 oder 55'000 kostet und wie viel Strom sie braucht. Lasst beides zuerst bestimmen und holt dann Offerten ein.\n\nFür 2030 spricht die Förderung von CHF 8'000. Eine Kürzung auf CHF 4'000 für 2031 ist vorgeschlagen, aber nicht beschlossen.\n\nhttps://waermeportal.ch/kosten\nhttps://kanton-tannau.ch/foerderung/heizung Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Das lässt sich noch nicht sagen. Es fehlen die Heizlast und die Vorlauftemperatur eures Hauses, und davon hängt ab, ob die Anlage eher CHF 35'000 oder 55'000 kostet und wie viel Strom sie braucht. Lasst beides zuerst bestimmen und holt dann Offerten ein.\n\nFür 2030 spricht die Förderung von CHF 8'000. Eine Kürzung auf CHF 4'000 für 2031 ist vorgeschlagen, aber nicht beschlossen.\n\nhttps://waermeportal.ch/kosten\nhttps://kanton-tannau.ch/foerderung/heizung"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

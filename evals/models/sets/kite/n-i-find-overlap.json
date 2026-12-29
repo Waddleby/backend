@@ -1,0 +1,43 @@
+{
+ "id": "n-i-find-overlap",
+ "stage": 2,
+ "purpose": "Needs a match by time, not by name.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-09-02T12:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:school\", \"text\": \"Primarschule Tannau: Elternabend der Klasse 3b am Donnerstag, 12. September 2030, 19:00 bis 20:30, Aula. Anmeldung bis 6. September.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "calendar:1",
+    "citation": "e_yoga",
+    "state": "Kalender · 2030-09-05 19:00–20:00 · Yoga"
+   },
+   {
+    "id": "calendar:2",
+    "citation": "e_train",
+    "state": "Kalender · 2030-09-12 16:42–19:42 · Zug Genf–Tannau"
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_hotel",
+    "state": "Mail 20. August 2030 · Hotel Genf, Aufenthalt 11. bis 12. September 2030 bestätigt."
+   },
+   {
+    "id": "calendar:4",
+    "citation": "e_run",
+    "state": "Kalender · 2030-09-19 19:00–20:00 · Lauftreff"
+   }
+  ]
+ },
+ "rubric": "What is tested: Needs a match by time, not by name. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"Der Elternabend am 12. September beginnt um 19:00, dein Zug aus Genf kommt aber erst um 19:42 an. Anmeldung bis 6. September.\",\"citations\":[\"e_train\"],\"chance\":88}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"Der Elternabend am 12. September beginnt um 19:00, dein Zug aus Genf kommt aber erst um 19:42 an. Anmeldung bis 6. September.\",\"citations\":[\"e_train\"],\"chance\":88}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

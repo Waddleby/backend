@@ -1,0 +1,356 @@
+{
+ "id": "role-zahnspange-frist-lang",
+ "purpose": "A wrong model picks a neighbouring date from a long task list, such as the dentist's bill or the holiday programme.",
+ "mode": "main",
+ "owner": "Bis wann muss das mit der Zahnspange von Linus eingereicht sein? Nur das Datum.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T19:00:00+02:00",
+  "topics": [
+   {
+    "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Haushalt"
+   },
+   {
+    "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Kinder"
+   },
+   {
+    "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Garten und Keller"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "33333333-3333-4333-8333-000000000001",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Offerte für neue Storen im Wohnzimmer vergleichen",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000002",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Steuererklärung: Belege der Kinderbetreuung sammeln",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000003",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Batterien der Rauchmelder im Obergeschoss wechseln",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000004",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Velo von Mila zum Service bringen, Bremse hinten schleift",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000005",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Geschenk für Grossmutter Elsi zum 80. Geburtstag aussuchen",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000006",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Zahnarzt-Rechnung von Mila bezahlen, fällig am 3. Juni",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000007",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Reiseapotheke auffüllen, Sonnencreme und Pflaster fehlen",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000008",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Klavierstunden für das neue Schuljahr bestätigen",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000009",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Altglas und alte Farbe zur Sammelstelle bringen",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000010",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Fotos vom Skiweekend für das Album auswählen",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000011",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Vertrag der Mobilnummer von Linus prüfen, läuft im August aus",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000012",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Hecke zum Nachbarn Herr Zbären schneiden, vor dem Sommer",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000013",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Impfausweis von Mila für das Lager kopieren",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000014",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Ferienpass anmelden, Kurse öffnen am 27. Mai um 12 Uhr",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000015",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Garantie der Abwaschmaschine nachschauen, Gerät von 2027",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000016",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Kostenvoranschlag für die Zahnspange von Linus bei der Zusatzversicherung einreichen, spätestens am 14. Juni",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000017",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Kontrolltermin beim Augenarzt für Linus vereinbaren, frühestens im Juli",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000018",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Kostenvoranschlag für das Gartentor bei der Schlosserei nachfragen",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000019",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Sommerreifen kontrollieren, Profil vorne links war knapp",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000020",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Bibliotheksbücher zurückbringen, Rückgabe bis 24. Mai",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000021",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Kellerabteil aufräumen und Schlitten nach hinten stellen",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000022",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Schwimmbrille für Mila ersetzen",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000023",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Turnschuhe für Linus kaufen, Grösse 38 hat zuletzt gepasst",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000024",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Elterngespräch vorbereiten, Fragen zum Übertritt notieren",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000025",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Wasserfilter in der Küche entkalken",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000026",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Hausratversicherung: neue Velos nachmelden",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000027",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Garage lüften, Geruch nach Benzin beobachten",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000028",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Einladung zum Quartierfest beantworten, Antwort bis 9. Juni",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000029",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Vorhang im Bad kürzen lassen",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000030",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Patenkind Jon: Karte zur Konfirmation schreiben",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000031",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Schulmaterial für das neue Semester bestellen",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000032",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Kompost umsetzen und Gitter flicken",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000033",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Passfoto von Mila machen, der Ausweis läuft im Oktober ab",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000034",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Nachtlicht im Gang ersetzen",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000035",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Rezepte von Tante Vreni abtippen",
+    "status": "open",
+    "state": "open",
+    "rev": 4
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000036",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a20",
+    "title": "Ferienwohnung in Obermatt anfragen, zwei Schlafzimmer",
+    "status": "open",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000037",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a21",
+    "title": "Zimmerpflanzen umtopfen, der Gummibaum zuerst",
+    "status": "open",
+    "state": "open",
+    "rev": 2
+   },
+   {
+    "id": "33333333-3333-4333-8333-000000000038",
+    "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a22",
+    "title": "Werkzeugkiste von Schwager Beat zurückgeben",
+    "status": "open",
+    "state": "open",
+    "rev": 3
+   }
+  ]
+ },
+ "replay": {
+  "calls": [],
+  "reply": "Bis am 14. Juni."
+ },
+ "want": {
+  "containsAny": [
+   "14. juni",
+   "14.6",
+   "14.06",
+   "14 juni",
+   "2030-06-14"
+  ],
+  "proposals": []
+ },
+ "web": "NO_UPDATE",
+ "stage": 3,
+ "weight": 4,
+ "tags": [
+  "main",
+  "german",
+  "long-context",
+  "new"
+ ],
+ "rubric": "A wrong model picks a neighbouring date from a long task list, such as the dentist's bill or the holiday programme. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

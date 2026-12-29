@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-nothing-gsw",
+ "purpose": "nothing is stored",
+ "mode": "preferences",
+ "at": "2031-10-07T22:00:00+02:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-10-06 · main\",\"id\":\"47240693-1afe-5809-beb7-908549308b5b\",\"text\":\"Chasch mer de Tisch für am Samschtig uf 19 Ueli verschiebe?\"},{\"category\":\"owner · 2031-10-06 · main\",\"id\":\"11fe54b6-1d56-5209-b100-bbcc56fd5f81\",\"text\":\"Ja genau, i liebe Stau am Mäntigmorge, meh devo bitte.\"},{\"category\":\"owner · 2031-10-07 · main\",\"id\":\"313b4a45-ab40-5f9b-b691-f81c624def25\",\"text\":\"D Sandra wott lieber Pizza, also nimm hüt Pizza.\"}],\"localTime\":\"2031-10-07T22:00:00+02:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: nothing is stored. Nice to have: nothing is proposed.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": []}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

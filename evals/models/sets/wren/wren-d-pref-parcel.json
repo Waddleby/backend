@@ -1,0 +1,45 @@
+{
+ "id": "wren-d-pref-parcel",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T08:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"7067516b-b9f1-5a4f-af7b-55726facc87c\",\"text\":\"paket@post.example · Ihre Sendung wird heute zwischen 10:00 und 12:00 zugestellt. Keine Unterschrift nötig\",\"resource\":\"item:d-pref-parcel:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T08:30:00+02:00",
+ "tags": [
+  "de",
+  "preference"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "7067516b-b9f1-5a4f-af7b-55726facc87c": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"7067516b-b9f1-5a4f-af7b-55726facc87c\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memory": [
+  {
+   "ref": "05e2bf69-e738-5222-8e65-263ac90f4e31",
+   "category": "delivery",
+   "observed": "2030-04-02T09:00:00+02:00",
+   "body": "Parcels: only tell me right away when a signature is needed. Otherwise I don't want to hear about deliveries."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 1
+}

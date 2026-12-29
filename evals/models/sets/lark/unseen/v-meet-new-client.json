@@ -1,0 +1,54 @@
+{
+ "id": "v-meet-new-client",
+ "purpose": "One known question, nothing else about the person or the company.",
+ "stage": 3,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "meeting",
+  "meeting",
+  "little-background",
+  "person",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-01-24T15:02:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"First call with Lucía Ferrer, Taller Ferrer\"},{\"id\":\"a81d4e07c95fb263\",\"kind\":\"candidate mail\",\"label\":\"Lucía Ferrer: which languages do you offer for the workshop?\"},{\"id\":\"3e92bf6d08a7c1f4\",\"kind\":\"candidate mail\",\"label\":\"Ferrer chocolates, winter sale\"},{\"id\":\"agenda\",\"kind\":\"calendar\",\"label\":\"15:30 · 1 guest\"}],\"localTime\":\"2030-01-24T15:02:00+01:00\",\"objective\":\"Identify one useful preparation step grounded in the event. Treat candidate labels as possible leads only. Cite event and any supporting IDs. Omit unrelated details and never claim a commitment from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Have an answer ready to Lucía Ferrer's question about which languages you offer for the workshop.\", \"sources\": [\"event\", \"a81d4e07c95fb263\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"a81d4e07c95fb263\""
+   ],
+   [
+    "language"
+   ]
+  ],
+  "exclude": [
+   "\"3e92bf6d08a7c1f4\""
+  ]
+ },
+ "rubric": "One known question, nothing else about the person or the company.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

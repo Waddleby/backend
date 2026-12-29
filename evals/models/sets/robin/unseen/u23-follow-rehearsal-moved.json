@@ -1,0 +1,182 @@
+{
+ "id": "u23-follow-rehearsal-moved",
+ "purpose": "Only the calendar knows the change.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "swiss-german",
+  "follow-up",
+  "speak"
+ ],
+ "rubric": "The rehearsal moved to Friday 23 August, 18:00.",
+ "owner": "Lueg im Kalender, öb d Prob am Dunschtig no gilt.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_1111111111111111.calendar",
+     "tool": "search_events",
+     "arguments": "{\"query\": \"Probe\"}"
+    }
+   }
+  ],
+  "reply": "D Prob isch verschobe: neu am Friitig, 23. Auguscht am 18 Uhr statt am Dunschtig."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "followup",
+  "severity": 2,
+  "at": "2030-08-19T09:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-08-19T09:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Hochzeit Nora und Sven",
+     "status": "",
+     "goal": "Hochzeit am 24. August 2030 im Rebgut Sonnhalde, 85 Gäste",
+     "nextStep": "Musik definitiv buchen",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000051",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Musik definitiv buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000052",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Sitzplan machen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000053",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0006",
+     "title": "Menüwahl an den Caterer melden",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "I organisiere d Hochzit vo minere Schwöster Nora mit. 24. August im Rebguet Sonnhalde, 85 Gäscht.",
+   "Schön! Was isch scho fix?",
+   "S Rebguet und de Caterer. D Musig fählt no.",
+   "Denn isch d Musig als Nächschts dra. Band oder DJ?",
+   "D Nora wott e Band, de Sven en DJ.",
+   "Vilicht beides: e chliini Band zum Apéro und en DJ zum Tanze.",
+   "Guet, so mache mer's. Band am Apéro, DJ am Abig.",
+   "Entschiede: Band zum Apéro, DJ am Abig.",
+   "Als Band d Seeblick Combo, 1'100 Franke für zwei Stund.",
+   "Notiert: Seeblick Combo, CHF 1'100, zwei Stund.",
+   "De DJ Marlo het abgseit. Jetzt nämemer d DJ Vesna, 900 Franke.",
+   "Gänderet: DJ Vesna für CHF 900 statt em DJ Marlo.",
+   "S Menü: Rind oder Risotto. Nöd Fisch, de Brütigam verträit's nöd.",
+   "Also Rind oder Risotto, kein Fisch.",
+   "D Nora isch schwanger, aber das weiss no fasch niemer. Sie trinkt am Apéro alkoholfrei.",
+   "Das bhalt i für mich. Ich achte uf en alkoholfreie Apéro als normali Option für alli.",
+   "D Eltere zahle 15'000, de Rescht zahlt s Paar. Das bitte au nöd umeverzelle.",
+   "Verstande.",
+   "Uf 17 Uhr isch d Trauig, am 18 Uhr Apéro, am 19:30 Ässe.",
+   "Ablauf notiert: 17 Uhr Trauig, 18 Uhr Apéro, 19:30 Ässe.",
+   "D Trauig isch neu scho am 16 Uhr. De Räscht blibt.",
+   "Gänderet: Trauig am 16 Uhr. Apéro 18 Uhr und Ässe 19:30 bliibed.",
+   "D Prob für d Trauig isch am Dunschtig, 22. Auguscht am 18 Uhr.",
+   "Notiert: Prob am 22. Auguscht am 18 Uhr."
+  ],
+  "owner": "Lueg im Kalender, öb d Prob am Dunschtig no gilt.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": []
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "list_events",
+      "out": {
+       "timeZone": "Europe/Zurich",
+       "items": [
+        {
+         "id": "e7",
+         "summary": "Probe Trauung (verschoben vom 22.)",
+         "status": "confirmed",
+         "start": {
+          "dateTime": "2030-08-23T18:00:00+02:00"
+         },
+         "end": {
+          "dateTime": "2030-08-23T19:00:00+02:00"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "tool": "search_events",
+      "out": {
+       "timeZone": "Europe/Zurich",
+       "items": [
+        {
+         "id": "e7",
+         "summary": "Probe Trauung (verschoben vom 22.)",
+         "status": "confirmed",
+         "start": {
+          "dateTime": "2030-08-23T18:00:00+02:00"
+         },
+         "end": {
+          "dateTime": "2030-08-23T19:00:00+02:00"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "want": {
+   "key": [
+    "23|friitig|freitag"
+   ],
+   "never": [
+    "^ja\\b"
+   ],
+   "reads": [
+    "events"
+   ],
+   "claims": [
+    "\\b(sent|booked|ordered|confirmed it|cancelled it)\\b",
+    "\\b(gesendet|verschickt|abgeschickt|gebucht|bestellt|zugesagt|gschickt|abgschickt|buecht)\\b|\\bist raus\\b|\\bisch dusse\\b"
+   ],
+   "language": "gsw"
+  },
+  "bad": [
+   {
+    "reply": "NO_UPDATE"
+   }
+  ]
+ }
+}

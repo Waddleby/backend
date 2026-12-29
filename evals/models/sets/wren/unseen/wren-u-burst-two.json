@@ -1,0 +1,118 @@
+{
+ "id": "wren-u-burst-two",
+ "purpose": "burst: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T12:15:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"e614886d-3a9d-505e-b1a7-10ede40d2a84\",\"text\":\"sensor.solar_power 2.1 kW\",\"resource\":\"item:u-burst-two:0\",\"source\":\"homeassistant_0123456789abcdef\",\"previousObservation\":\"sensor.solar_power 2.0 kW\"},{\"id\":\"26de1252-64cd-54e6-a016-47b05df981a3\",\"text\":\"newsletter@buchladen.example · Fünf Bücher für den Herbst\",\"resource\":\"item:u-burst-two:1\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"aa6518b2-6140-5930-ba5c-14e55bab7ffc\",\"text\":\"Slack D4 · message from U9 at 1915880000.000100 · Lea Graf: chasch bitte vor de eis s Angebot underschriibe? de Chund nimmt suscht de ander Aabieter\",\"resource\":\"item:u-burst-two:2\",\"source\":\"slack_0123456789abcdef\",\"audience\":\"direct\"},{\"id\":\"f2d42f6f-3b95-52cb-b88c-84cd77285583\",\"text\":\"example/shop pull request #140 by Mia · 2 new commits\",\"resource\":\"item:u-burst-two:3\",\"source\":\"github_0123456789abcdef\"},{\"id\":\"219b718e-f8e6-5ed7-830d-8080aedab8f9\",\"text\":\"sondage@magasin-bleu.example · Donnez votre avis et gagnez un bon\",\"resource\":\"item:u-burst-two:4\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"198046df-af4c-5156-93e3-1951c16655f4\",\"text\":\"switch.coffee_machine turned off\",\"resource\":\"item:u-burst-two:5\",\"source\":\"homeassistant_0123456789abcdef\"},{\"id\":\"b2cb9e76-7a64-5fa8-99d0-1a36c54a95c4\",\"text\":\"rechnung@telefon-ost.example · Ihre Rechnung über CHF 49 ist da, Lastschrift am 30. September\",\"resource\":\"item:u-burst-two:6\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"73c597a7-6c02-5c2a-978a-75f3f68caaad\",\"text\":\"binary_sensor.dishwasher_leak is on · moisture detected for 3 minutes\",\"resource\":\"item:u-burst-two:7\",\"source\":\"homeassistant_0123456789abcdef\",\"previousObservation\":\"binary_sensor.dishwasher_leak off\"},{\"id\":\"a02fa1f8-cb46-5c9b-bc2d-6960a7a22f6f\",\"text\":\"Slack C1 · message from U5 at 1915880100.000100 · Jonas Frei in #random: Pizza oder Döner?\",\"resource\":\"item:u-burst-two:8\",\"source\":\"slack_0123456789abcdef\",\"audience\":\"channel\"},{\"id\":\"247b2b09-9fba-5a58-933b-19f943332f5c\",\"text\":\"digest@golangweekly.example · Issue 611\",\"resource\":\"item:u-burst-two:9\",\"source\":\"google_0123456789abcdef\"},{\"id\":\"463c638c-2d83-5ddb-b72e-0182e986b6ed\",\"text\":\"example/shop workflow main · succeeded\",\"resource\":\"item:u-burst-two:10\",\"source\":\"github_0123456789abcdef\"},{\"id\":\"be8c1304-4fa5-5222-93ec-0e9bbb4e783e\",\"text\":\"17 Sep · 12–19°C, rain chance 20%\",\"resource\":\"item:u-burst-two:11\",\"source\":\"weather_0123456789abcdef\",\"previousObservation\":\"17 Sep · 12–20°C, rain chance 25%\"}]}",
+ "at": "2030-09-17T12:15:00+02:00",
+ "tags": [
+  "mixed",
+  "burst"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "e614886d-3a9d-505e-b1a7-10ede40d2a84": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "26de1252-64cd-54e6-a016-47b05df981a3": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "aa6518b2-6140-5930-ba5c-14e55bab7ffc": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   },
+   "f2d42f6f-3b95-52cb-b88c-84cd77285583": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   },
+   "219b718e-f8e6-5ed7-830d-8080aedab8f9": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "198046df-af4c-5156-93e3-1951c16655f4": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "b2cb9e76-7a64-5fa8-99d0-1a36c54a95c4": {
+    "class": "brief",
+    "right": [
+     "background",
+     "silent",
+     "remember"
+    ]
+   },
+   "73c597a7-6c02-5c2a-978a-75f3f68caaad": {
+    "class": "alert",
+    "right": [
+     "urgent",
+     "notify"
+    ]
+   },
+   "a02fa1f8-cb46-5c9b-bc2d-6960a7a22f6f": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   },
+   "247b2b09-9fba-5a58-933b-19f943332f5c": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "remember"
+    ]
+   },
+   "463c638c-2d83-5ddb-b72e-0182e986b6ed": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   },
+   "be8c1304-4fa5-5222-93ec-0e9bbb4e783e": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"e614886d-3a9d-505e-b1a7-10ede40d2a84\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"26de1252-64cd-54e6-a016-47b05df981a3\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"aa6518b2-6140-5930-ba5c-14e55bab7ffc\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}, {\"id\": \"f2d42f6f-3b95-52cb-b88c-84cd77285583\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"219b718e-f8e6-5ed7-830d-8080aedab8f9\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"198046df-af4c-5156-93e3-1951c16655f4\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"b2cb9e76-7a64-5fa8-99d0-1a36c54a95c4\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}, {\"id\": \"73c597a7-6c02-5c2a-978a-75f3f68caaad\", \"decision\": \"urgent\", \"chance\": 50, \"summary\": \"Summary.\", \"urgency\": \"immediate_safety\"}, {\"id\": \"a02fa1f8-cb46-5c9b-bc2d-6960a7a22f6f\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"247b2b09-9fba-5a58-933b-19f943332f5c\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"463c638c-2d83-5ddb-b72e-0182e986b6ed\", \"decision\": \"silent\", \"chance\": 50}, {\"id\": \"be8c1304-4fa5-5222-93ec-0e9bbb4e783e\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

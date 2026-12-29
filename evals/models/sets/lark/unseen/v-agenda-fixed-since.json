@@ -1,0 +1,55 @@
+{
+ "id": "v-agenda-fixed-since",
+ "purpose": "Neither fully fixed nor simply open. The older phones are what is left to decide.",
+ "stage": 3,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "contradiction",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-04-15T10:31:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"11:00  App weekly\"},{\"id\":\"S2\",\"kind\":\"obligation\",\"label\":\"Priya fixes the login error · Check the state on Monday\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"The login error has priority over the new icons.\"},{\"id\":\"S4\",\"kind\":\"note\",\"label\":\"Build 42 fixes the login error. Two testers still see it on older phones.\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"When do we show the new icons?\"}],\"localTime\":\"2030-04-15T10:31:00+02:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Login error: build 42 fixes it, but two testers still see it on older phones. Is that acceptable or does it need another fix? 2. Decide when to show the new icons.\", \"sources\": [\"S1\", \"S4\", \"S2\", \"S5\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S4\""
+   ],
+   [
+    "older phone",
+    "older device",
+    "older model",
+    "two testers",
+    "older"
+   ]
+  ]
+ },
+ "rubric": "Neither fully fixed nor simply open. The older phones are what is left to decide.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

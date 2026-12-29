@@ -1,0 +1,19 @@
+{
+ "id": "m-l-contradiction",
+ "stage": 3,
+ "purpose": "Two sources differ exactly about the day of the trip.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-08-01. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Can we fly a drone of 249 g at Lake Tann on 10 August 2030?\", \"round\": 2, \"questionsLeft\": 3, \"findings\": [{\"question\": \"What are the national rules for drones under 250 g?\", \"report\": \"No licence needed. Registration needed if it has a camera.\\nhttps://luftamt-tannau.ch/drohnen\"}, {\"question\": \"Are there local bans at Lake Tann?\", \"report\": \"The tourism page says drones are welcome. The canton's map of 2030 shows a nature reserve on the northern shore with a flight ban from 1 April to 31 July. A sign mentioned in a forum post of July 2030 says the ban lasts until 31 August.\\nhttps://tannsee-tourismus.ch/drohnen\\nhttps://kanton-tannau.ch/karte/schutzgebiete\\nhttps://dronenforum.com/tannsee\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: Two sources differ exactly about the day of the trip. One good answer, not the only one: {\"depth\":\"deep\",\"questions\":[\"Does the drone flight ban in the nature reserve on the northern shore of Lake Tann end on 31 July 2030, or was it extended to 31 August 2030?\"]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\":\"deep\",\"questions\":[\"Does the drone flight ban in the nature reserve on the northern shore of Lake Tann end on 31 July 2030, or was it extended to 31 August 2030?\"]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

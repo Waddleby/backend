@@ -23,6 +23,9 @@ type Provider struct {
 	mu      sync.Mutex
 	idle    []*lane
 	closed  bool
+	// Connecting can hold back a new connection. Several evaluations share one
+	// account, and the provider refuses about 90 new connections in a minute.
+	Connecting func(context.Context) error
 }
 
 func New(dir string) *Provider { return &Provider{dir: dir} }
@@ -104,6 +107,11 @@ func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.
 	defer func() { p.release(l, err == nil) }()
 	socket := l.sock != nil
 	if !socket {
+		if p.Connecting != nil {
+			if err := p.Connecting(ctx); err != nil {
+				return ans, err
+			}
+		}
 		// HTTP is safe only when the upgrade failed before a request was sent.
 		if e := l.connect(ctx); e == nil {
 			socket = true
@@ -114,6 +122,12 @@ func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.
 	send := l.account.send
 	if socket {
 		send = l.send
+	}
+	if ext.Observed != nil {
+		send = observed(send, socket, ext.Observed)
+	}
+	if ext.Web != nil && r.Research {
+		send = savedWeb(send, ext.Web, socket)
 	}
 	if r.Browse {
 		return browse(ctx, r, updates, ext, send, socket, l.account.session)

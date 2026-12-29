@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-conn-risk",
+ "purpose": "travel: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T17:05:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"852451f6-f775-505f-9a5d-ab8fd631b8bb\",\"text\":\"17 Sep 17:28 S 12 Winterthur → Zürich HB · Gleis 5 · Anschluss gefährdet · Ankunft 18:39 · Alternative S 7 17:19 Gleis 3\",\"resource\":\"item:u-conn-risk:0\",\"previousObservation\":\"17 Sep 17:28 S 12 Winterthur → Zürich HB · Gleis 5 · pünktlich · Ankunft 17:54\"}],\"source\":\"sbb_0123456789abcdef\"}",
+ "at": "2030-09-17T17:05:00+02:00",
+ "tags": [
+  "de",
+  "travel"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "852451f6-f775-505f-9a5d-ab8fd631b8bb": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"852451f6-f775-505f-9a5d-ab8fd631b8bb\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3,
+ "must": true
+}

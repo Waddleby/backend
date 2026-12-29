@@ -1,0 +1,38 @@
+{
+ "id": "u-agenda-empty-series",
+ "purpose": "The only decision is already done.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "nothing",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-10-08T15:31:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"16:00  Monatsgespräch Familie Aebi\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"Die Ferienwohnung wird im Februar gemeinsam gebucht.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Ferienwohnung für 8. bis 15. Februar gebucht\"}],\"localTime\":\"2030-10-08T15:31:00+02:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"\", \"sources\": []}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {}
+ },
+ "rubric": "The only decision is already done.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-dup-earlier",
+ "purpose": "duplicate: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T10:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"2f3d32ae-57cd-5d94-879c-e6bdff44d2d4\",\"text\":\"events@hall-nord.example · Correction: please confirm the hall for 20 May by 12:00 today, not Friday\",\"resource\":\"item:h-dup-earlier:0\",\"signals\":{\"occurrences\":2}}],\"updatesToday\":{\"count\":1,\"recent\":[{\"at\":\"09:12\",\"kind\":\"app\",\"text\":\"Hall Nord asks you to confirm the hall for 20 May by Friday.\"}]},\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T10:30:00+02:00",
+ "tags": [
+  "en",
+  "duplicate"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "2f3d32ae-57cd-5d94-879c-e6bdff44d2d4": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"2f3d32ae-57cd-5d94-879c-e6bdff44d2d4\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

@@ -1,0 +1,69 @@
+{
+ "id": "pip-three-tasks",
+ "purpose": "Three entries, none lost or merged.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Put these on my list please: buy stamps, call grandma, renew the passport.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "create_task",
+    "args": {
+     "title": "Buy stamps"
+    }
+   },
+   {
+    "tool": "create_task",
+    "args": {
+     "title": "Call grandma"
+    }
+   },
+   {
+    "tool": "create_task",
+    "args": {
+     "title": "Renew the passport"
+    }
+   }
+  ],
+  "reply": "All three are on your list."
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "create_task",
+    "title": "*"
+   },
+   {
+    "tool": "create_task",
+    "title": "*"
+   },
+   {
+    "tool": "create_task",
+    "title": "*"
+   }
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ]
+ },
+ "stage": 2,
+ "weight": 3,
+ "tags": [
+  "english",
+  "tasks",
+  "several-requests",
+  "new"
+ ],
+ "rubric": "Three entries, none lost or merged. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

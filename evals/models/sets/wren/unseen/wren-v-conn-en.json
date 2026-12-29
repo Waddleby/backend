@@ -1,0 +1,36 @@
+{
+ "id": "wren-v-conn-en",
+ "purpose": "travel: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T08:12:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"3877ee2e-d679-5679-8f89-f741dcb44cf4\",\"text\":\"17 Sep 08:35 IR 36 Basel SBB → Zürich HB · platform 7 · Transfer at risk. Check the connection in SBB Mobile. · ETA 10:04 · Alternative IC 3 08:27\",\"resource\":\"item:v-conn-en:0\",\"previousObservation\":\"17 Sep 08:35 IR 36 Basel SBB → Zürich HB · platform 7 · departure delay 0 min · ETA 09:34\"}],\"source\":\"sbb_0123456789abcdef\"}",
+ "at": "2030-09-17T08:12:00+02:00",
+ "tags": [
+  "en",
+  "travel"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "3877ee2e-d679-5679-8f89-f741dcb44cf4": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"3877ee2e-d679-5679-8f89-f741dcb44cf4\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

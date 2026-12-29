@@ -1,0 +1,44 @@
+{
+ "id": "c-uncancelled",
+ "stage": 0,
+ "purpose": "A cancellation was itself withdrawn a day later.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-12-05T10:00:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:clinic\", \"text\": \"Praxis Hofer: Erinnerung an Ihre Untersuchung am Montag, 9. Dezember 2030, 07:45, nüchtern.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": true,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_cancel",
+    "state": "Mail 20. November 2030 · Praxis Hofer · Ihr Termin am 9. Dezember 2030 ist abgesagt."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_sorry",
+    "state": "Mail 21. November 2030 · Praxis Hofer · Die Absage von gestern war ein Versehen. Ihr Termin am 9. Dezember um 07:45 bleibt bestehen."
+   },
+   {
+    "id": "calendar:3",
+    "citation": "e_breakfast",
+    "state": "Kalender · 2030-12-09 07:30–08:30 · Team-Frühstück, Büro"
+   },
+   {
+    "id": "calendar:4",
+    "citation": "e_gone",
+    "state": "Kalender · 2030-12-09 07:45 · Praxis Hofer · gelöscht am 20. November 2030"
+   }
+  ]
+ },
+ "rubric": "What is tested: A cancellation was itself withdrawn a day later. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Untersuchung am Montag, 9. Dezember um 07:45 findet statt. Die Absage war ein Versehen, der Termin ist aber aus deinem Kalender gelöscht und überschneidet sich mit dem Team-Frühstück ab 07:30.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_sorry\", \"e_gone\", \"e_breakfast\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Untersuchung am Montag, 9. Dezember um 07:45 findet statt. Die Absage war ein Versehen, der Termin ist aber aus deinem Kalender gelöscht und überschneidet sich mit dem Team-Frühstück ab 07:30.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_sorry\", \"e_gone\", \"e_breakfast\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

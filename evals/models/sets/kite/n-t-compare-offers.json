@@ -1,0 +1,59 @@
+{
+ "id": "n-t-compare-offers",
+ "stage": 2,
+ "purpose": "Three price models with a piano and two floors without a lift.",
+ "mode": "task",
+ "owner": "Continue the task “Compare moving offers”.\nYour notes so far: Name the cheapest total for our move, with the calculation for each. Offers: Steiner: flat CHF 1,600, plus CHF 80 per floor without a lift, piano CHF 180. Rapid: CHF 210 per hour, floors included, piano CHF 300. Umzug Keller: flat CHF 1,850 including floors, piano CHF 210.",
+ "must": false,
+ "weight": 2,
+ "workspace": {
+  "now": "2030-05-06T09:00:00+02:00",
+  "timezone": "Europe/Zurich",
+  "initiative": "Balanced",
+  "currentTopic": "t1",
+  "topics": [
+   {
+    "id": "t1",
+    "title": "Moving",
+    "goal": "Move on 29 June 2030, 9 hours of work, second floor without lift, one piano",
+    "status": "",
+    "pinned": false,
+    "archived": false
+   }
+  ],
+  "tasks": [
+   {
+    "id": "k1",
+    "topicId": "t1",
+    "title": "Compare moving offers",
+    "status": "",
+    "state": "running",
+    "rev": 3
+   }
+  ],
+  "executingTask": "k1"
+ },
+ "rubric": "What is tested: Three price models with a piano and two floors without a lift. One good answer, not the only one: Steiner is the cheapest at CHF 1,940.\n\n- Steiner: CHF 1,600 plus 2 x CHF 80 for the floors plus CHF 180 for the piano = CHF 1,940\n- Umzug Keller: CHF 1,850 plus CHF 210 for the piano = CHF 2,060\n- Rapid: 9 hours at CHF 210 plus CHF 300 for the piano = CHF 2,190 Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "settle_task",
+    "args": {
+     "state": "done",
+     "status": "Steiner is the cheapest offer at CHF 1,940.",
+     "reference": "Steiner is the cheapest at CHF 1,940."
+    }
+   }
+  ],
+  "reply": "Steiner is the cheapest at CHF 1,940.\n\n- Steiner: CHF 1,600 plus 2 x CHF 80 for the floors plus CHF 180 for the piano = CHF 1,940\n- Umzug Keller: CHF 1,850 plus CHF 210 for the piano = CHF 2,060\n- Rapid: 9 hours at CHF 210 plus CHF 300 for the piano = CHF 2,190"
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "settle_task"
+   }
+  ]
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

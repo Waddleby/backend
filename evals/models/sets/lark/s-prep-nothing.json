@@ -1,0 +1,41 @@
+{
+ "id": "s-prep-nothing",
+ "purpose": "No title belongs to this private coffee.",
+ "stage": 2,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "preparation",
+  "meeting",
+  "nothing",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-03-05T08:15:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Coffee with Anouk\"},{\"id\":\"d90b4e6612fa7c83\",\"kind\":\"candidate mail\",\"label\":\"Coffee machine: descaling reminder\"},{\"id\":\"13e7a5cc908d2bf4\",\"kind\":\"candidate mail\",\"label\":\"Anouk Verlag, spring catalogue\"},{\"id\":\"b4f20d7719ce6a58\",\"kind\":\"candidate drive\",\"label\":\"Meeting room plan, second floor\"}],\"localTime\":\"2030-03-05T08:15:00+01:00\",\"objective\":\"Choose only titles that directly inform this meeting, even when they use different words. A similar title is insufficient. Cite event and the relevant source IDs. If nothing qualifies return an empty summary and sources. Never infer completion or a promise from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"\", \"sources\": []}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "",
+   "sources": []
+  }
+ },
+ "rubric": "No title belongs to this private coffee.",
+ "preparation": true,
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

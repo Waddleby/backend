@@ -1,0 +1,19 @@
+{
+ "id": "o-role-private-notice-period",
+ "stage": 2,
+ "purpose": "A wrong model treats an unsigned offer as the valid notice period and reports the lease end one month too early.",
+ "mode": "private",
+ "owner": "{\"objective\": \"Give the earliest lease end if the notice arrives on 18 March 2030. Use only the shared facts and name the source.\", \"checkpoint\": {\"facts\": [{\"source\": \"Lease, signed 2 May 2026, section 7\", \"text\": \"Notice period three months, always to the end of a calendar month.\"}, {\"source\": \"Mail from the property manager, 2 November 2029\", \"text\": \"We could shorten the notice period to two months, to the end of a month. You would get an amendment to sign.\"}, {\"source\": \"Amendment draft, 9 November 2029\", \"text\": \"Notice period two months to the end of a month. Signature landlord: empty. Signature tenant: empty.\"}]}, \"localTime\": \"2030-03-15T10:00:00+01:00\", \"zone\": \"Europe/Zurich\", \"canDelegate\": false, \"canWaitForChange\": false, \"canUseBrowser\": false, \"signalRevision\": 0, \"deadline\": \"2030-07-31T16:00:00Z\", \"messages\": [], \"independentReview\": true}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: A wrong model treats an unsigned offer as the valid notice period and reports the lease end one month too early. One good answer, not the only one: {\"action\": \"report_result\", \"detail\": \"The earliest end is 30 June 2030. The signed lease, section 7, requires three months to the end of a month. The two-month amendment was never signed.\"} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"action\": \"report_result\", \"detail\": \"The earliest end is 30 June 2030. The signed lease, section 7, requires three months to the end of a month. The two-month amendment was never signed.\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

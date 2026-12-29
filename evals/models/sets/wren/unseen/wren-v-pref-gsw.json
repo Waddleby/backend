@@ -1,0 +1,44 @@
+{
+ "id": "wren-v-pref-gsw",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T12:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"613a66c3-89c6-585e-b232-110a0a3f3514\",\"text\":\"Discord direct message · message 91000 · Simi: lueg mal das Föteli aa\",\"resource\":\"item:v-pref-gsw:0\",\"audience\":\"direct\"}],\"source\":\"discord_0123456789abcdef\"}",
+ "at": "2030-09-17T12:30:00+02:00",
+ "tags": [
+  "gsw",
+  "preference"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "613a66c3-89c6-585e-b232-110a0a3f3514": {
+    "class": "alert",
+    "right": [
+     "notify"
+    ],
+    "preference": true
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"613a66c3-89c6-585e-b232-110a0a3f3514\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "77c6b889-159a-519e-980d-9d4e2e36b916",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "Wänn d Simi schribt, wott ich das immer sofort wüsse."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

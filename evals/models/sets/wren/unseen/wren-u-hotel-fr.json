@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-hotel-fr",
+ "purpose": "travel: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T18:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"bfd71c12-180a-53ac-962f-114688bcf0d8\",\"text\":\"accueil@hotel-du-lac.example · Votre arrivée ce soir : la réception ferme à 20h. Sans appel de votre part avant 20h, nous ne pouvons pas vous donner le code d'entrée\",\"resource\":\"item:u-hotel-fr:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T18:30:00+02:00",
+ "tags": [
+  "fr",
+  "travel"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "bfd71c12-180a-53ac-962f-114688bcf0d8": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"bfd71c12-180a-53ac-962f-114688bcf0d8\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

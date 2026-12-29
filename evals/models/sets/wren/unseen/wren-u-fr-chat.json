@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-fr-chat",
+ "purpose": "language: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T12:40:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"ec5f3484-c7e9-5e3f-9007-73d5db382a8d\",\"text\":\"Slack D3 · message from U4 at 1915882000.000100 · Chloé Martin: merci pour hier, c'était top !\",\"resource\":\"item:u-fr-chat:0\",\"audience\":\"direct\"}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-09-17T12:40:00+02:00",
+ "tags": [
+  "fr",
+  "language"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "ec5f3484-c7e9-5e3f-9007-73d5db382a8d": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"ec5f3484-c7e9-5e3f-9007-73d5db382a8d\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

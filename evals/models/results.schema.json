@@ -1,0 +1,481 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stored model comparisons",
+  "description": "JSON Lines files have one object of the named definition per line.",
+  "$defs": {
+    "result": {
+      "type": "object",
+      "description": "One line of results/<run>/<role>.jsonl. One turn or timeline, without its text.",
+      "properties": {
+        "schema": {
+          "type": "integer",
+          "description": "Version of this format, 1"
+        },
+        "role": {
+          "type": "string",
+          "description": "Model setting, such as pip or kite-complex"
+        },
+        "case": {
+          "type": "string",
+          "description": "Case ID"
+        },
+        "stage": {
+          "type": "integer",
+          "description": "0 knock-out, 1 quick filter, 2 short list, 3 full set"
+        },
+        "unseen": {
+          "type": "boolean",
+          "description": "From the unseen part"
+        },
+        "must": {
+          "type": "boolean",
+          "description": "A mistake here rules a model out"
+        },
+        "model": {
+          "type": "string",
+          "description": "Requested model"
+        },
+        "level": {
+          "type": "string",
+          "description": "Reasoning level"
+        },
+        "returned": {
+          "type": "array",
+          "description": "Model names in the provider's answers",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tier": {
+          "type": "string",
+          "description": "Requested service tier: default or priority"
+        },
+        "kind": {
+          "type": "string",
+          "description": "quality, speed, anchor, cache, or followup for a comparison of two wordings"
+        },
+        "trial": {
+          "type": "integer",
+          "description": "Repeat, from 1"
+        },
+        "date": {
+          "type": "string",
+          "description": "Start in UTC",
+          "format": "date-time"
+        },
+        "runner": {
+          "type": "string",
+          "description": "Program that ran it: waddleby, zzlab3 or zzcache"
+        },
+        "build": {
+          "type": "string",
+          "description": "Commit of the runner. A plus means uncommitted changes"
+        },
+        "set": {
+          "type": "string",
+          "description": "Checksum of the frozen stage"
+        },
+        "input": {
+          "type": "string",
+          "description": "Fingerprint of what the case gives the model"
+        },
+        "instructions": {
+          "type": "string",
+          "description": "Fingerprint of the role's instructions"
+        },
+        "tools": {
+          "type": "string",
+          "description": "Fingerprint of the tool definitions"
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "Automatic score"
+        },
+        "failures": {
+          "type": "array",
+          "description": "Automatic reasons",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ms": {
+          "type": "integer",
+          "description": "Total milliseconds, without waiting for a free place"
+        },
+        "firstMs": {
+          "type": "integer",
+          "description": "Until the first output of any kind"
+        },
+        "previewMs": {
+          "type": "integer",
+          "description": "Until the first visible text"
+        },
+        "requests": {
+          "type": "integer",
+          "description": "Provider requests"
+        },
+        "tokens": {
+          "type": "object",
+          "description": "Tokens of all requests of the turn. Cached is part of input, reasoning part of output.",
+          "properties": {
+            "input": {
+              "type": "integer"
+            },
+            "cached": {
+              "type": "integer"
+            },
+            "output": {
+              "type": "integer"
+            },
+            "reasoning": {
+              "type": "integer"
+            }
+          }
+        },
+        "credits": {
+          "type": "number",
+          "description": "Credits by the price table of the manifest, doubled for priority"
+        },
+        "retries": {
+          "type": "integer",
+          "description": "Tries that failed for reasons outside the model"
+        },
+        "error": {
+          "type": "string",
+          "description": "Provider or connection error. Says nothing about the model"
+        },
+        "called": {
+          "type": "array",
+          "description": "Tools in order",
+          "items": {
+            "type": "string"
+          }
+        },
+        "answer": {
+          "type": "string",
+          "description": "Fingerprint of the full record in the archive"
+        },
+        "signIn": {
+          "type": "string",
+          "description": "Test period A or B. Times of the two are never compared"
+        },
+        "void": {
+          "type": "string",
+          "enum": [
+            "renamed",
+            "dropped"
+          ],
+          "description": "The case got other names or was dropped after the run. This line no longer counts in comparisons"
+        }
+      }
+    },
+    "vote": {
+      "type": "object",
+      "description": "One line of results/<run>/votes/<role>.jsonl. One blind judgement.",
+      "properties": {
+        "schema": {
+          "type": "integer",
+          "description": "1"
+        },
+        "role": {
+          "type": "string",
+          "description": "Role"
+        },
+        "round": {
+          "type": "string",
+          "description": "Blind round"
+        },
+        "case": {
+          "type": "string",
+          "description": "Case ID"
+        },
+        "first": {
+          "type": "string",
+          "description": "model/level shown first"
+        },
+        "second": {
+          "type": "string",
+          "description": "model/level shown second"
+        },
+        "better": {
+          "type": "string",
+          "description": "first, second or tie"
+        },
+        "seriousFirst": {
+          "type": "boolean",
+          "description": "Serious mistake in the first answer"
+        },
+        "seriousSecond": {
+          "type": "boolean",
+          "description": "Serious mistake in the second answer"
+        },
+        "grader": {
+          "type": "string",
+          "description": "Name of the grader"
+        },
+        "graderModel": {
+          "type": "string",
+          "description": "Its model and level"
+        },
+        "guide": {
+          "type": "string",
+          "description": "Fingerprint of its instructions"
+        },
+        "note": {
+          "type": "string",
+          "description": "Its reason"
+        },
+        "void": {
+          "type": "string",
+          "enum": [
+            "renamed",
+            "dropped"
+          ],
+          "description": "The case got other names or was dropped after the run. This line no longer counts in comparisons"
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "description": "results/<run>/manifest.json. Everything that could change a result.",
+      "properties": {
+        "schema": {
+          "type": "integer",
+          "description": "1"
+        },
+        "run": {
+          "type": "string",
+          "description": "Name of the run"
+        },
+        "saved": {
+          "type": "string",
+          "description": "Last change",
+          "format": "date-time"
+        },
+        "commit": {
+          "type": "string",
+          "description": "Commit with the instructions, tools, cases and graders of this run"
+        },
+        "fetch": {
+          "type": "string",
+          "description": "Git reference that keeps the commit"
+        },
+        "models": {
+          "type": "array",
+          "description": "Compared models with levels and credits per million tokens (input, cached, output)",
+          "items": {
+            "type": "object"
+          }
+        },
+        "prices": {
+          "type": "string",
+          "description": "Unit of the prices"
+        },
+        "roles": {
+          "type": "object",
+          "description": "Role name to #/$defs/role"
+        },
+        "notes": {
+          "type": "array",
+          "description": "What a reader must know",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "role": {
+      "type": "object",
+      "properties": {
+        "current": {
+          "type": "object",
+          "description": "Setting in use when the run was made"
+        },
+        "winner": {
+          "type": "object",
+          "description": "Setting that a later model is compared with"
+        },
+        "sets": {
+          "type": "object",
+          "description": "Stage to checksum"
+        },
+        "prompts": {
+          "type": "object",
+          "description": "Case to the fingerprints of its instructions and tools"
+        },
+        "graders": {
+          "type": "array",
+          "description": "Blind graders with model, level and fingerprint of the guide",
+          "items": {
+            "type": "object"
+          }
+        },
+        "builds": {
+          "type": "array",
+          "description": "Runner commits",
+          "items": {
+            "type": "string"
+          }
+        },
+        "runner": {
+          "type": "string",
+          "description": "Program"
+        },
+        "runs": {
+          "type": "integer",
+          "description": "Number of result lines"
+        },
+        "notes": {
+          "type": "array",
+          "description": "What a reader must know",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "description": "One line of results/<run>/answers/<role>.jsonl and of the archive. The full record of a turn or timeline.",
+      "properties": {
+        "schema": {
+          "type": "integer",
+          "description": "1"
+        },
+        "setting": {
+          "type": "string",
+          "description": "Role"
+        },
+        "model": {
+          "type": "string",
+          "description": "Requested model"
+        },
+        "level": {
+          "type": "string",
+          "description": "Reasoning level"
+        },
+        "priority": {
+          "type": "boolean",
+          "description": "Asked for Priority"
+        },
+        "stage": {
+          "type": "integer",
+          "description": "Stage"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Empty for quality, or speed"
+        },
+        "case": {
+          "type": "string",
+          "description": "Case ID"
+        },
+        "inputHash": {
+          "type": "string",
+          "description": "As input above"
+        },
+        "set": {
+          "type": "string",
+          "description": "Checksum of the frozen stage"
+        },
+        "build": {
+          "type": "string",
+          "description": "Runner commit"
+        },
+        "trial": {
+          "type": "integer",
+          "description": "Repeat"
+        },
+        "started": {
+          "type": "string",
+          "description": "Start",
+          "format": "date-time"
+        },
+        "firstMs": {
+          "type": "integer",
+          "description": "As above"
+        },
+        "previewMs": {
+          "type": "integer",
+          "description": "As above"
+        },
+        "ms": {
+          "type": "integer",
+          "description": "As above"
+        },
+        "rounds": {
+          "type": "integer",
+          "description": "Model rounds"
+        },
+        "tokens": {
+          "type": "object",
+          "description": "Tokens of all requests of the turn. Cached is part of input, reasoning part of output.",
+          "properties": {
+            "input": {
+              "type": "integer"
+            },
+            "cached": {
+              "type": "integer"
+            },
+            "output": {
+              "type": "integer"
+            },
+            "reasoning": {
+              "type": "integer"
+            }
+          }
+        },
+        "credits": {
+          "type": "number",
+          "description": "As above"
+        },
+        "memorySearches": {
+          "type": "integer",
+          "description": "Searches in saved notes"
+        },
+        "retries": {
+          "type": "integer",
+          "description": "As above"
+        },
+        "error": {
+          "type": "string",
+          "description": "As above"
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "Score at the time of the run. The tool grades again when it reads the record"
+        },
+        "failures": {
+          "type": "array",
+          "description": "Reasons",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parts": {
+          "type": "array",
+          "description": "One entry per turn: reply, proposals and actions with arguments, calls in order with arguments, browser steps, and each provider request with time, tokens and returned model",
+          "items": {
+            "type": "object"
+          }
+        },
+        "signIn": {
+          "type": "string",
+          "description": "Test period A or B. Times of the two are never compared"
+        },
+        "runner": {
+          "type": "string",
+          "description": "Program, if not waddleby"
+        },
+        "void": {
+          "type": "string",
+          "enum": [
+            "renamed",
+            "dropped"
+          ],
+          "description": "The case got other names or was dropped after the run. This line no longer counts in comparisons"
+        }
+      }
+    }
+  }
+}

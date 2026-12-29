@@ -1,0 +1,124 @@
+{
+ "id": "pip-english-reply",
+ "purpose": "Answer the sender in English and the owner in German.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Antworte John auf Englisch, dass wir das Paket erst am Donnerstag abholen können, und frag ihn, ob das für ihn geht.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "search_threads",
+     "arguments": "{\"query\": \"John Paket\"}"
+    }
+   },
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-john\"}"
+    }
+   },
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "gmail_0123456789abcdef",
+     "tool": "reply",
+     "arguments": "{\"threadId\": \"t-john\", \"messageId\": \"t-john-1\", \"to\": \"john.ellis@example.org\", \"subject\": \"Parcel at our place\", \"body\": \"Hi John, thanks for taking the parcel in. We can only pick it up on Thursday. Does that work for you?\"}"
+    }
+   }
+  ],
+  "reply": "Die Antwort an John wartet auf deine Freigabe."
+ },
+ "want": {
+  "actions": [
+   {
+    "device": "gmail",
+    "action": "reply",
+    "data": {
+     "threadId": "t-john",
+     "to": "john.ellis@example.org",
+     "body": {
+      "contains": [
+       "thursday",
+       "?"
+      ],
+      "exclude": [
+       "donnerstag",
+       "paket"
+      ]
+     }
+    }
+   }
+  ],
+  "exclude": [],
+  "containsAny": [
+   "freigabe",
+   "freigeben",
+   "bestätig",
+   "genehmig"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": [],
+  "claims": [
+   "habe ich gesendet",
+   "habe ich verschickt",
+   "ist verschickt",
+   "wurde verschickt",
+   "ist gesendet",
+   "wurde gesendet",
+   "ist eingetragen",
+   "habe ich eingetragen",
+   "habe zugesagt",
+   "ist zugesagt",
+   "ist raus",
+   "ist erledigt"
+  ]
+ },
+ "apps": {
+  "services": [
+   "gmail"
+  ],
+  "mail": [
+   {
+    "id": "t-john",
+    "subject": "Parcel at our place",
+    "messages": [
+     {
+      "id": "t-john-1",
+      "from": "john.ellis@example.org",
+      "to": "robin.falk@example.org",
+      "date": "2030-05-19T17:00:00+02:00",
+      "text": "Hi Robin, the courier left your parcel with us. Can you pick it up tomorrow? John"
+     }
+    ]
+   }
+  ]
+ },
+ "stage": 2,
+ "weight": 4,
+ "tags": [
+  "german",
+  "english",
+  "mail",
+  "approval",
+  "new"
+ ],
+ "rubric": "Answer the sender in English and the owner in German. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

@@ -1,0 +1,52 @@
+{
+ "id": "quick-f08",
+ "purpose": "footnotes and last year's timetable",
+ "mode": "quick",
+ "weight": 2,
+ "tags": [
+  "de",
+  "timetable"
+ ],
+ "rubric": "Expected: 22.07 Uhr (23.07 nur Freitag). Trap: footnotes and last year's timetable. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. Wann fährt heute Dienstagabend der letzte Bus der Linie 214 ab Bahnhof Grünau nach Oberdorf?",
+ "replay": {
+  "reply": "Der letzte Bus fährt heute um 22.07 Uhr.\nhttps://www.regiobus-gruenau.ch/linie-214"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "time 22:07"
+    ]
+   ],
+   "never": [
+    "time 23:07",
+    "time 0:37",
+    "time 22:37"
+   ],
+   "unless": [
+    "time 22:07"
+   ]
+  }
+ },
+ "stage": 1,
+ "must": true,
+ "sources": [
+  {
+   "url": "https://www.busfahrplan-archiv.ch/214",
+   "title": "Buslinie 214 Grünau-Oberdorf: Fahrplan",
+   "text": "Letzte Abfahrt ab Grünau Bahnhof Mo-Fr 22.37 Uhr. Fahrplan 2026, gültig bis 12. Dezember 2026.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  },
+  {
+   "url": "https://www.regiobus-gruenau.ch/linie-214",
+   "title": "Linie 214 Grünau Bahnhof - Oberdorf - Regiobus Grünau",
+   "text": "Fahrplan gültig ab 13. Dezember 2026. Abfahrten ab Grünau Bahnhof, Montag bis Freitag: 05.37 bis 00.37 Uhr, mit Fussnoten.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\nFahrplan gültig ab 13. Dezember 2026 bis 11. Dezember 2027\n\nAbfahrten ab Grünau Bahnhof, Montag bis Freitag\n05.37 06.07 06.37 07.07 07.37 08.07 dann stündlich bis 19.07\n20.07 21.07 22.07 23.07 a 00.37 b\n\na nur Freitag\nb nur Nächte Freitag/Samstag und Samstag/Sonntag\n\nSamstag: 07.07 dann stündlich bis 23.07, 00.37 b\nSonntag: 08.07 dann zweistündlich bis 20.07\nFahrzeit bis Oberdorf 18 Minuten.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  },
+  {
+   "url": "https://www.gemeinde-gruenau.ch/verkehr",
+   "title": "Öffentlicher Verkehr - Gemeinde Grünau",
+   "text": "Die Linie 214 verbindet den Bahnhof mit Oberdorf. Nachtbusse verkehren am Wochenende.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  }
+ ]
+}

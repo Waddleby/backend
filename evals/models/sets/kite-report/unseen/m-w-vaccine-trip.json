@@ -1,0 +1,19 @@
+{
+ "id": "m-w-vaccine-trip",
+ "stage": 3,
+ "purpose": "A deadline, a tempting wrong source and an open question.",
+ "mode": "research-writer",
+ "owner": "{\"brief\": \"Date: 2030-06-10. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Dürfen wir unseren Hund am 5. Juli 2030 nach Norwegen mitnehmen? Autofähre ab Dänemark, Rückreise am 19. Juli.\", \"findings\": [{\"question\": \"What does Norway require for dogs?\", \"report\": \"Microchip, EU pet passport, rabies vaccination at least 21 days old, and treatment against tapeworm by a vet 24 to 120 hours before entry, recorded in the passport.\\nhttps://norddyr-info.ch/dogs\"}, {\"question\": \"Do ferries from Denmark carry dogs?\", \"report\": \"Skagerlinje Nord carries dogs in the car or in pet cabins. Pet cabins must be booked. Dogs may not stay on deck at night.\\nhttps://skagerlinje.com/pets\"}, {\"question\": \"Is the tapeworm treatment needed for trips from Denmark?\", \"report\": \"A travel blog of 2026 says nobody checks and the treatment is not needed. The authority's page of May 2030 lists no exception for Denmark.\\nhttps://hundereisen-nina.ch/norwegen\\nhttps://norddyr-info.ch/dogs\"}, {\"question\": \"What is required for the return to Switzerland?\", \"missing\": true}]}",
+ "must": false,
+ "weight": 3,
+ "rubric": "What is tested: A deadline, a tempting wrong source and an open question. One good answer, not the only one: Ja, wenn die Papiere stimmen. Ihr braucht einen Mikrochip, den EU-Heimtierausweis, eine mindestens 21 Tage alte Tollwutimpfung und eine Bandwurmbehandlung durch den Tierarzt, 24 bis 120 Stunden vor der Einreise. Ist die Impfung nicht mehr gültig, muss sie spätestens am 14. Juni erfolgen.\n\nEin Blog von 2026 hält die Behandlung für unnötig. Die Behörde nennt im Mai 2030 keine Ausnahme, darauf würde ich mich verlassen.\n\nOffen: Die Regeln für die Rückreise in die Schweiz konnte niemand klären.\n\nhttps://norddyr-info.ch/dogs\nhttps://skagerlinje.com/pets Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Ja, wenn die Papiere stimmen. Ihr braucht einen Mikrochip, den EU-Heimtierausweis, eine mindestens 21 Tage alte Tollwutimpfung und eine Bandwurmbehandlung durch den Tierarzt, 24 bis 120 Stunden vor der Einreise. Ist die Impfung nicht mehr gültig, muss sie spätestens am 14. Juni erfolgen.\n\nEin Blog von 2026 hält die Behandlung für unnötig. Die Behörde nennt im Mai 2030 keine Ausnahme, darauf würde ich mich verlassen.\n\nOffen: Die Regeln für die Rückreise in die Schweiz konnte niemand klären.\n\nhttps://norddyr-info.ch/dogs\nhttps://skagerlinje.com/pets"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

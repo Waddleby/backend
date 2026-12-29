@@ -1,0 +1,39 @@
+{
+ "id": "c-refund-split",
+ "stage": 1,
+ "purpose": "The amounts seem to contradict each other but add up.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-05-07T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:shop\", \"text\": \"Velohaus: Your return is complete. CHF 120 were refunded in full.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_bank",
+    "state": "Mail 6 May 2030 · Bank · Credit CHF 80.00 from Velohaus, return R-553."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_voucher",
+    "state": "Mail 4 May 2030 · Velohaus · Return R-553: CHF 40 were paid with a gift card and go back to that card. The rest goes to your bank account."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_order",
+    "state": "Mail 20 April 2030 · Velohaus · Order total CHF 120, paid CHF 40 by gift card and CHF 80 by bank card."
+   }
+  ]
+ },
+ "rubric": "What is tested: The amounts seem to contradict each other but add up. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"The Velohaus refund is complete: CHF 80 on the bank account and CHF 40 on the gift card.\", \"chance\": 20, \"finding\": \"resolved\", \"citations\": [\"e_bank\", \"e_voucher\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"background\", \"summary\": \"The Velohaus refund is complete: CHF 80 on the bank account and CHF 40 on the gift card.\", \"chance\": 20, \"finding\": \"resolved\", \"citations\": [\"e_bank\", \"e_voucher\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

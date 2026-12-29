@@ -1,6 +1,7 @@
 package evals
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -20,14 +21,64 @@ type note struct {
 	Observed string `json:"observed"`
 	Expires  string `json:"expires,omitempty"`
 	Body     string `json:"body"`
+	// Scope is topic for a note of this project. The default is global.
+	Scope string `json:"scope,omitempty"`
+}
+
+// notebooks returns what the worker lets this turn search. An ordinary
+// evaluation offers notes only if the case has some. A model comparison offers
+// them like the worker does, also when they are empty.
+func (c scenario) notebooks(r *turn.Request) *turn.MemoryScope {
+	if c.Scope != nil {
+		if len(c.Scope.Books)+len(c.Scope.Refs) == 0 {
+			return nil
+		}
+		return c.Scope
+	}
+	all := &turn.MemoryScope{Books: []string{"global"}, Categories: agenttools.NoteCategories}
+	if !c.production {
+		if len(c.Memory) == 0 {
+			return nil
+		}
+		return all
+	}
+	var job struct {
+		Task string `json:"memoryTask"`
+	}
+	switch c.Mode {
+	case "main", "topic":
+		if r.File != nil || c.Side && len(c.Memory) == 0 {
+			return nil
+		}
+		if c.Mode == "topic" {
+			all.Books = []string{"global", "topic"}
+		}
+		return all
+	case "route", "investigate", "critical":
+		all.Categories = []string{"delivery"}
+		return all
+	case "brief":
+		all.Categories = []string{"agenda", "delivery"}
+		return all
+	case "preferences":
+		if json.Unmarshal([]byte(c.Owner), &job) == nil && job.Task != "" {
+			return nil
+		}
+		return all
+	}
+	return nil
 }
 
 func (c scenario) remembers(r *turn.Request) error {
-	if len(c.Memory) == 0 {
+	scope := c.notebooks(r)
+	if scope == nil {
+		if len(c.Memory) > 0 {
+			return errors.New("this turn has no notes")
+		}
 		return nil
 	}
-	if !r.Interactive || r.File != nil {
-		return errors.New("memory requires a chat without an attachment")
+	if r.File != nil || !r.Interactive && c.Scope == nil && !c.production {
+		return errors.New("memory requires a chat without an attachment, or a memoryScope")
 	}
 	now := time.Now()
 	if c.At != "" {
@@ -55,6 +106,9 @@ func (c scenario) remembers(r *turn.Request) error {
 		if n.Origin == "" {
 			n.Origin = "owner"
 		}
+		if n.Scope == "" {
+			n.Scope = "global"
+		}
 		notes = append(notes, n)
 	}
 	slices.SortStableFunc(notes, func(a, b note) int {
@@ -66,11 +120,14 @@ func (c scenario) remembers(r *turn.Request) error {
 		}
 		return strings.Compare(b.Observed, a.Observed)
 	})
-	r.Memory = &turn.MemoryScope{Books: []string{"global"}, Categories: agenttools.NoteCategories}
+	r.Memory = scope
 	seen := map[string]bool{}
+	for _, ref := range scope.Refs {
+		seen[ref] = true
+	}
 	r.Recall = func(q turn.MemoryQuery) (turn.MemoryPage, error) {
 		item := func(n note) turn.MemoryItem {
-			return turn.MemoryItem{Ref: n.Ref, Scope: "global", Category: n.Category, Origin: n.Origin, Revision: 1, Observed: n.Observed, Expires: n.Expires, Evidence: 1}
+			return turn.MemoryItem{Ref: n.Ref, Scope: n.Scope, Category: n.Category, Origin: n.Origin, Revision: 1, Observed: n.Observed, Expires: n.Expires, Evidence: 1}
 		}
 		if q.Ref != "" {
 			i := slices.IndexFunc(notes, func(n note) bool { return n.Ref == q.Ref })
@@ -96,13 +153,13 @@ func (c scenario) remembers(r *turn.Request) error {
 			}
 			return page, nil
 		}
-		if q.Scope != "global" || q.Query == "" && q.Category == "" {
+		if !slices.Contains(scope.Books, q.Scope) || q.Category != "" && !slices.Contains(scope.Categories, q.Category) || q.Query == "" && q.Category == "" {
 			return turn.MemoryPage{Status: "unavailable"}, nil
 		}
 		var rows []note
 		var bodies []string
 		for _, n := range notes {
-			if q.Category == "" || n.Category == q.Category {
+			if n.Scope == q.Scope && slices.Contains(scope.Categories, n.Category) && (q.Category == "" || n.Category == q.Category) {
 				rows, bodies = append(rows, n), append(bodies, n.Body)
 			}
 		}

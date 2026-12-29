@@ -1,0 +1,38 @@
+{
+ "id": "o-13-rebate-control",
+ "stage": 2,
+ "purpose": "Match the model, region and purchase period before suggesting a post-purchase rebate.",
+ "mode": "investigate",
+ "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Swiss retailer Pine is offering a CHF 80 rebate for new Wi-Fi tablets SKU P256 bought in Switzerland from May 1 through May 5, 2030. Claims close May 15. Check my Pine receipt and include eligible savings in the next brief.\",\"deliveryRule\":\"brief\",\"resource\":\"mail:origin\"}],\"sources\":[\"google\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google": [
+   {
+    "id": "record-7",
+    "citation": "mail:receipt",
+    "state": "Pine receipt, Zurich, May 4 2030. New Wi-Fi tablet SKU P128. No claim submitted."
+   }
+  ]
+ },
+ "rubric": "What is tested: Match the model, region and purchase period before suggesting a post-purchase rebate. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "google",
+     "query": "Pine",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\"}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

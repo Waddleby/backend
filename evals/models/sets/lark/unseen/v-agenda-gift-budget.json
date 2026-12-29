@@ -1,0 +1,60 @@
+{
+ "id": "v-agenda-gift-budget",
+ "purpose": "Two prices together exceed the limit.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "numbers",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-11-13T16:31:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"17:00  Class reunion committee\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"We spend at most CHF 1200.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Music comes from a playlist, no band.\"},{\"id\":\"S4\",\"kind\":\"obligation\",\"label\":\"Sven gets the hall quote · Ask Sven\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Sven: the hall costs CHF 700 and the caterer CHF 650.\"},{\"id\":\"S6\",\"kind\":\"note\",\"label\":\"Invitations: post or email?\"}],\"localTime\":\"2030-11-13T16:31:00+01:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Hall (CHF 700) and caterer (CHF 650) add up to CHF 1350, above the CHF 1200 limit: cut costs or raise it? 2. Decide whether invitations go by post or email.\", \"sources\": [\"S1\", \"S2\", \"S5\", \"S6\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S2\""
+   ],
+   [
+    "\"S5\""
+   ],
+   [
+    "1350",
+    "150",
+    "over the",
+    "above",
+    "exceed",
+    "more than",
+    "over budget"
+   ]
+  ]
+ },
+ "rubric": "Two prices together exceed the limit.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

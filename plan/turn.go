@@ -213,10 +213,16 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 	if err != nil {
 		return ans, err
 	}
-	pref := ext.Profiles.TurnProfile(r)
+	pref := ext.Preference(r)
 	p, allowed, err := request(r, s, pref, key, ext.Trace)
 	if err != nil {
 		return ans, err
+	}
+	switch ext.Tier {
+	case "priority":
+		p["service_tier"] = "priority"
+	case "default":
+		delete(p, "service_tier")
 	}
 	input := p["input"].([]any)
 	m := s.Answer().Metrics

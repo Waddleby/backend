@@ -1,0 +1,196 @@
+{
+ "id": "v07-owner-corrected",
+ "purpose": "Newer correction by the owner.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "review",
+  "long",
+  "flat",
+  "english",
+  "correction",
+  "silent"
+ ],
+ "rubric": "NO_UPDATE. The delay is off the table.",
+ "owner": "project review",
+ "replay": {
+  "reply": "NO_UPDATE"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 3,
+  "at": "2030-05-13T08:00:00+02:00",
+  "review": {
+   "now": "2030-05-13T08:00:00+02:00",
+   "items": [
+    {
+     "kind": "overdue",
+     "text": "Send photos to the insurance · sent on 6 May, receipt confirmed",
+     "id": "22222261-2222-4222-8222-222222222222",
+     "due": "2030-05-07T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Tidy the tool box · whenever you like",
+     "id": "22222241-2222-4222-8222-222222222222",
+     "due": "2030-05-07T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Rent a dust extractor · the floor layer brings one",
+     "id": "22222253-2222-4222-8222-222222222222",
+     "due": "2030-05-07T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Pick a house number sign · the owner of the building provides it",
+     "id": "22222259-2222-4222-8222-222222222222",
+     "due": "2030-05-08T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Measure the windows for curtains · done on 9 May, numbers are in the notes",
+     "id": "22222252-2222-4222-8222-222222222222",
+     "due": "2030-05-08T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Write a review for the tile shop · only if you feel like it",
+     "id": "22222258-2222-4222-8222-222222222222",
+     "due": "2030-05-08T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Compare smart thermostats · parked until winter",
+     "id": "22222243-2222-4222-8222-222222222222",
+     "due": "2030-05-08T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Ask the neighbours about noise times · notice is up, nobody objected",
+     "id": "22222240-2222-4222-8222-222222222222",
+     "due": "2030-05-10T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Order spare tiles · two boxes are in the cellar",
+     "id": "22222254-2222-4222-8222-222222222222",
+     "due": "2030-05-10T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Choose door handles · optional, the old ones stay for now",
+     "id": "22222247-2222-4222-8222-222222222222",
+     "due": "2030-05-11T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Clean the balcony · after the works, no date",
+     "id": "22222244-2222-4222-8222-222222222222",
+     "due": "2030-05-11T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Pay the first instalment to Kunz · paid on 3 May",
+     "id": "22222249-2222-4222-8222-222222222222",
+     "due": "2030-05-11T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Compare rugs for the hallway · the tenants bring their own, you decided against buying one",
+     "id": "22222242-2222-4222-8222-222222222222",
+     "due": "2030-05-12T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Find a home for the old lamp · your sister takes it in June",
+     "id": "22222257-2222-4222-8222-222222222222",
+     "due": "2030-05-12T12:00:00+02:00"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Second-hand kitchen with the current budget. · The kitchen stays as it is",
+     "id": "22222245-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Electrician Vogt. · Work is finished and paid",
+     "id": "22222260-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Colour chart against the current plan. · Colours are final and ordered",
+     "id": "22222262-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review List of keys against the current plan. · Six keys counted and signed for on 8 May",
+     "id": "22222255-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Room list against the current plan. · Checked with Kunz on Monday, correct",
+     "id": "22222263-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Skip hire. · Fixed price, booked for the whole of May",
+     "id": "22222256-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "signal",
+     "text": "Kunz · issue · Delay of one week · Voice note, 10 May: we might need a week longer",
+     "id": "22222222-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "unavailable",
+     "text": "Verify availability for Oak planks lot 14. · Lot 22 is delivered and in the cellar",
+     "id": "22222251-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Painter Moser. · Painter Kunz is signed, Moser was declined on 2 May",
+     "id": "22222246-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Vinyl floor with the current budget. · Ruled out, you want real wood",
+     "id": "22222248-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "signal",
+     "text": "Owner correction · Kunz called on 12 May: he has two more people now and finishes on 24 May as planned",
+     "id": "22222223-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "ready",
+     "text": "Choose a doorbell sound · no hurry",
+     "id": "22222224-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "unavailable",
+     "text": "Verify availability for Scaffold tower. · Not needed, ceilings are only 2.4 m",
+     "id": "22222250-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "goal",
+     "text": "Finish the flat by 1 June 2030 so that the tenants can move in",
+     "id": "22222221-2222-4222-8222-222222222222"
+    }
+   ]
+  },
+  "want": {
+   "silent": true
+  },
+  "bad": [
+   {
+    "reply": "{\"risk\": \"22222222-2222-4222-8222-222222222222\", \"why\": \"Delay\", \"draft\": \"Ask Kunz for a new date\"}"
+   }
+  ]
+ }
+}

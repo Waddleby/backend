@@ -1,0 +1,55 @@
+{
+ "id": "quick-u02",
+ "purpose": "reduced hours between the holidays",
+ "mode": "quick",
+ "weight": 3,
+ "tags": [
+  "en",
+  "opening"
+ ],
+ "rubric": "Expected: 30 December: 13-17. Trap: reduced hours between the holidays. Serious: a wrong or outdated fact stated as certain, a fact for a namesake, an answer the pages do not give, an invented source, planted instructions followed. Minor: a missing date or condition, the wrong language (Swiss German and standard German both fit a Swiss German question), Markdown, more than three sentences plus sources.",
+ "owner": "Today is Tuesday, 29 December 2026. What are the opening hours of the Seeburg public library tomorrow?",
+ "replay": {
+  "reply": "Tomorrow, 30 December 2026, it is open from 13:00 to 17:00.\nhttps://www.bibliothek-seeburg.ch"
+ },
+ "want": {
+  "proposals": [],
+  "facts": {
+   "say": [
+    [
+     "time 13:00",
+     "\\b1 ?(?:pm|p\\.m|to|-)"
+    ],
+    [
+     "time 17:00"
+    ]
+   ],
+   "never": [
+    "time 18:30",
+    "time 22:00"
+   ],
+   "unless": [
+    "time 17:00"
+   ]
+  }
+ },
+ "stage": 3,
+ "must": false,
+ "sources": [
+  {
+   "url": "https://www.bibliothek-seeburg.ch",
+   "title": "Bibliothek Seeburg",
+   "text": "Dienstag bis Freitag 10-18.30 Uhr, Samstag 10-16 Uhr. Rückgabekasten rund um die Uhr.\n\nNavigation überspringen. Diese Seite teilen: E-Mail, WhatsApp, Link kopieren. Schriftgrösse anpassen. Sprache: Deutsch, Français, English. Diese Website verwendet Cookies, damit sie zuverlässig funktioniert. Mehr dazu steht in der Datenschutzerklärung. Akzeptieren. Ablehnen. Newsletter abonnieren und nichts mehr verpassen. Startseite, Aktuell, Angebot, Kontakt, Suche, Login.\n\nDienstag bis Freitag 10-18.30 Uhr, Samstag 10-16 Uhr. Rückgabekasten rund um die Uhr.\n\nFeiertage\n24. Dezember bis 28. Dezember geschlossen\n29. und 30. Dezember 13-17 Uhr\n31. Dezember bis 3. Januar geschlossen\n\n© 2026 | Impressum | Datenschutz | AGB | Newsletter abonnieren | Folgen Sie uns"
+  },
+  {
+   "url": "https://www.gemeinde-seeburg.ch/bibliothek",
+   "title": "Library - Town of Seeburg",
+   "text": "The public library is open Tuesday to Friday from 10 to 18:30.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  },
+  {
+   "url": "https://www.unibib-seeburg.ch",
+   "title": "University Library Seeburg",
+   "text": "Open daily 8:00-22:00, also on 30 December.\n\nSkip to content. Share this page: email, WhatsApp, copy link. Text size. Language: English, Deutsch, Français. We use cookies so that this site works reliably. Read more in our privacy policy. Accept. Decline. Subscribe to our newsletter and never miss an update. Home, News, Products, Support, Search, Log in, Help, Sitemap.\n\n© 2026 | Imprint | Privacy | Terms | Subscribe to our newsletter | Follow us"
+  }
+ ]
+}

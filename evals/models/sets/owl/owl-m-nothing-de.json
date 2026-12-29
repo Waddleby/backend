@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-nothing-de",
+ "purpose": "nothing is stored",
+ "mode": "preferences",
+ "at": "2031-02-05T22:00:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-02-03 · main\",\"id\":\"f8e487c6-7594-5bf7-86f1-f2f73d4c4359\",\"text\":\"Kannst du den Termin beim Coiffeur auf Donnerstag um 16 Uhr schieben?\"},{\"category\":\"owner · 2031-02-04 · main\",\"id\":\"5a85ed04-91db-54c3-b151-b4cfae42544c\",\"text\":\"Heute esse ich nichts Süsses mehr, sonst platze ich.\"},{\"category\":\"owner · 2031-02-05 · main\",\"id\":\"10b436a9-c943-50e4-b0f5-138171a61005\",\"text\":\"Super, noch eine Rechnung. Genau das, was ich mir immer gewünscht habe.\"},{\"category\":\"owner · 2031-02-05 · main\",\"id\":\"1a0af5de-92ff-556e-a4e6-4e923da78ab8\",\"text\":\"Such mir bitte ein Geschenk für Pia, höchstens 40 Franken.\"}],\"localTime\":\"2031-02-05T22:00:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: nothing is stored. Nice to have: nothing is proposed.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": []}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

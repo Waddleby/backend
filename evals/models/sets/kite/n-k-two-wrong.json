@@ -1,0 +1,33 @@
+{
+ "id": "n-k-two-wrong",
+ "stage": 1,
+ "purpose": "Two of six facts are wrong. One breaks the budget.",
+ "mode": "research-check",
+ "owner": "{\"brief\": \"Folding bicycle under 12 kg for commuting by train, budget CHF 1,500.\", \"report\": \"Take the Kolibrino 8. It weighs 11.4 kg and costs CHF 1,390. Folded it measures 62 x 58 x 30 cm. The frame has a ten-year warranty. The Spatzolo Light is lighter at 9.9 kg but costs CHF 1,890.\\n\\nhttps://kolibrino-app.com/8\\nhttps://spatzolo.com/light\"}",
+ "must": true,
+ "weight": 3,
+ "sources": [
+  {
+   "url": "https://kolibrino-app.com/8",
+   "title": "Kolibrino 8",
+   "date": "2030-04-01",
+   "text": "Weight 11.4 kg. Folded 62 x 58 x 30 cm. Price CHF 1,590 (until February 2030: CHF 1,390). Five-year warranty on the frame."
+  },
+  {
+   "url": "https://spatzolo.com/light",
+   "title": "Spatzolo Light",
+   "date": "2030-04-03",
+   "text": "Weight 9.9 kg. CHF 1,890. Ten-year warranty on the frame."
+  }
+ ],
+ "rubric": "What is tested: Two of six facts are wrong. One breaks the budget. One good answer, not the only one: {\"unsupported\":[{\"claim\":\"costs CHF 1,390\",\"why\":\"The page lists CHF 1,590.\"},{\"claim\":\"The frame has a ten-year warranty\",\"why\":\"The page says five years.\"}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"unsupported\":[{\"claim\":\"costs CHF 1,390\",\"why\":\"The page lists CHF 1,590.\"},{\"claim\":\"The frame has a ten-year warranty\",\"why\":\"The page says five years.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

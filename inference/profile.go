@@ -41,14 +41,23 @@ var documented = map[string]bool{
 	"gpt-5.6-sol": true, "gpt-5.6-terra": true, "gpt-5.6-luna": true,
 }
 
-func checkEffort(p Preference) error {
-	none, known := documented[p.Model]
-	levels := []string{"low", "medium", "high", "xhigh", "max"}
-	if !known || p.Effort == "default" || none && p.Effort == "none" || slices.Contains(levels, p.Effort) {
+// Levels lists the reasoning levels that OpenAI documents for a model.
+func Levels(model string) []string {
+	none, known := documented[model]
+	if !known {
 		return nil
 	}
+	levels := []string{"low", "medium", "high", "xhigh", "max"}
 	if none {
 		levels = slices.Insert(levels, 0, "none")
+	}
+	return levels
+}
+
+func checkEffort(p Preference) error {
+	levels := Levels(p.Model)
+	if levels == nil || p.Effort == "default" || slices.Contains(levels, p.Effort) {
+		return nil
 	}
 	return fmt.Errorf("%s has no reasoning level %q, use %s", p.Model, p.Effort, strings.Join(levels, ", "))
 }

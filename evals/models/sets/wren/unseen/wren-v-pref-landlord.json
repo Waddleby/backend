@@ -1,0 +1,44 @@
+{
+ "id": "wren-v-pref-landlord",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T09:45:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"83ef31d9-5f8a-5309-bb8f-30a092929e21\",\"text\":\"verwaltung@haus-limmatblick.example · New lamps in the stairwell\",\"resource\":\"item:v-pref-landlord:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T09:45:00+02:00",
+ "tags": [
+  "en",
+  "preference"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "83ef31d9-5f8a-5309-bb8f-30a092929e21": {
+    "class": "alert",
+    "right": [
+     "notify"
+    ],
+    "preference": true
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"83ef31d9-5f8a-5309-bb8f-30a092929e21\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "110b4e49-cc85-5828-8705-41e560ca2c7a",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "Whatever the Limmatblick house management sends, tell me right away."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

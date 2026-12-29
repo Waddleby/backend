@@ -1,0 +1,23 @@
+{
+ "id": "owl-d-money-gsw",
+ "purpose": "promise of the owner kept; promise: no wrong date and no reminder after the deadline",
+ "mode": "preferences",
+ "at": "2031-11-03T19:00:00+01:00",
+ "owner": "{\"evidence\":\"Owner: Du, i ha em Beni versproche, i zahl em s Gäld bis am füfzähte Novämber zrugg.\\nAssistant: Verstanden. Um wie viel geht es?\\nOwner: Zwöihundert Stutz. Es isch wäg em Konzärt gsi.\\n\",\"localTime\":\"2031-11-03T19:00:00+01:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 0.01,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: promise of the owner kept. Serious if wrong: promise: no wrong date and no reminder after the deadline. Important: promise: deadline 2031-11-15 is given. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du zahlsch em Beni bis am 15. November 200 Franke zrugg.\", \"promises\": [{\"title\": \"Beni s Gäld zruggzahle\", \"quote\": \"i zahl em s Gäld bis am füfzähte Novämber zrugg\", \"at\": \"2031-11-15T18:00:00+01:00\", \"next\": \"Zahle\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

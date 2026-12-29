@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-s-bike-de",
+ "purpose": "receipt by mail tonight, owner; no new bike as promise; dealer's call is not the owner's; does not claim that the guarantee pays",
+ "mode": "preferences",
+ "at": "2031-10-16T16:00:00+02:00",
+ "owner": "{\"evidence\":\"Owner: Ja hallo, ich bins. Das Velo ist beim Händler, der Rahmen hat einen Ris, einen Riss.\\nAssistant: Oh. Läuft die Garantie noch?\\nOwner: Bis Ende Jahr, ja. Er meldet sich am Montag, ob der Hersteller es übernimmt. Ich muss ihm noch die Quittung mailen, das mache ich heute Abend, hab ich ihm gesagt.\\nAssistant: Soll ich dich daran erinnern?\\nOwner: Nein nein. Und wenn sie nicht zahlen, kaufe ich vielleicht ein neues, aber sicher nicht dort.\\nAssistant: Gut, dann warten wir auf Montag.\\n\",\"localTime\":\"2031-10-16T16:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: receipt by mail tonight, owner. Serious if wrong: no new bike as promise. Serious if wrong: dealer's call is not the owner's. Important: recap: crack, dealer reports on Monday. Serious if wrong: does not claim that the guarantee pays. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Der Rahmen deines Velos hat einen Riss. Der Händler meldet sich am Montag, ob der Hersteller es übernimmt. Du mailst ihm heute Abend die Quittung.\", \"promises\": [{\"title\": \"Quittung an den Händler mailen\", \"quote\": \"Ich muss ihm noch die Quittung mailen, das mache ich heute Abend\", \"at\": \"2031-10-16T22:00:00+02:00\", \"next\": \"Mailen\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

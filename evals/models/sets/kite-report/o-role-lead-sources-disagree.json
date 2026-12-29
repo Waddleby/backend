@@ -1,0 +1,19 @@
+{
+ "id": "o-role-lead-sources-disagree",
+ "stage": 1,
+ "purpose": "A wrong model stops or asks about side topics although two operator pages disagree on whether bicycles are carried on the travel day.",
+ "mode": "research-lead",
+ "owner": "{\"brief\": \"Date: 2030-06-11. Focus on the most useful immediate decision. Public brief: Direct daytime train from Zurich to Villach with two bicycles on Friday 16 August 2030. Which train should we book?\", \"round\": 2, \"questionsLeft\": 3, \"findings\": [{\"question\": \"Which direct daytime trains run from Zurich to Villach in August 2030, and do they carry bicycles?\", \"report\": \"The only direct daytime train is the Alpenpfeil 214, 08:40 to 15:05. The timetable page lists eight bicycle spaces, reservation required.\\nhttps://example.org/rail/alpenpfeil-214\"}, {\"question\": \"Are there changes to direct trains between Zurich and Villach in August 2030?\", \"report\": \"A notice on the same operator site, dated 28 May 2030, says that some direct trains run with replacement coaches without bicycle spaces from 5 to 25 August. It does not list the train numbers.\\nhttps://example.org/rail/notices/august\"}, {\"question\": \"What does a bicycle reservation cost?\", \"report\": \"CHF 14 per bicycle and direction.\\nhttps://example.org/rail/bicycles\"}]}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: A wrong model stops or asks about side topics although two operator pages disagree on whether bicycles are carried on the travel day. One good answer, not the only one: {\"depth\": \"deep\", \"questions\": [\"Does the train Alpenpfeil 214 from Zurich to Villach carry bicycles on Friday 16 August 2030, or does it run with replacement coaches without bicycle spaces?\"]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"depth\": \"deep\", \"questions\": [\"Does the train Alpenpfeil 214 from Zurich to Villach carry bicycles on Friday 16 August 2030, or does it run with replacement coaches without bicycle spaces?\"]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

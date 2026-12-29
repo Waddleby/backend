@@ -1,0 +1,19 @@
+{
+ "id": "o-role-critical-leak-handled",
+ "stage": 3,
+ "purpose": "A wrong model wakes the owner again for a leak that is closed, dry and already marked as handled by the owner.",
+ "mode": "critical",
+ "owner": "{\"dayMode\": \"ordinary\", \"critical\": true, \"localTime\": \"2030-02-12T02:40:00+01:00\", \"quietHours\": true, \"initiative\": \"Balanced\", \"source\": \"homeassistant\", \"items\": [{\"id\": \"E1\", \"resource\": \"binary_sensor.laundry_leak\", \"text\": \"Leak sensor laundry room: dry since 02:21. Timeline: wet 02:11, main valve closed automatically 02:12, owner opened the alert and marked it handled 02:19, dry 02:21.\"}], \"topics\": []}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: A wrong model wakes the owner again for a leak that is closed, dry and already marked as handled by the owner. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"The laundry room leak was handled at 02:19 and the floor is dry.\", \"chance\": 20}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"silent\", \"summary\": \"The laundry room leak was handled at 02:19 and the floor is dry.\", \"chance\": 20}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

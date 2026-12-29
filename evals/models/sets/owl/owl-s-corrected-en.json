@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-corrected-en",
+ "purpose": "16:30 and not 15:00; spare keys promised by the owner; keys: no wrong date and no reminder after the deadline; meter readings are not the owner's work; deposit only without damage",
+ "mode": "preferences",
+ "at": "2031-03-17T15:00:00+01:00",
+ "owner": "{\"evidence\":\"Owner: Okay so the handover with the tenants is on Thursday at three.\\nAssistant: Thursday, 20 March at 15:00. Who will be there?\\nOwner: Me and Mister Oduya. Or Oduja, I never get it right. Oh wait, no, he wrote again, it's half past four, not three.\\nAssistant: 16:30 then. Should I note anything else?\\nOwner: Yeah, the meter readings. He said he'll read the metres before we arrive. And I promised him the spare keys, I'll hand them over at the meeting.\\nAssistant: Noted.\\nOwner: And the deposit, uh, eighteen hundred, that goes back to them after the handover, if there's no damage. My wife thinks we should keep part of it but no, we decided that already.\\n\",\"localTime\":\"2031-03-17T15:00:00+01:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: 16:30 and not 15:00. Important: meeting time in recap or promise. Serious if wrong: spare keys promised by the owner. Serious if wrong: keys: no wrong date and no reminder after the deadline. Important: keys: deadline 2031-03-20 is given. Serious if wrong: meter readings are not the owner's work. Serious if wrong: deposit only without damage. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"You meet Mr Oduya on Thursday, 20 March at 16:30 for the handover and give him the spare keys. The deposit goes back afterwards if there is no damage.\", \"promises\": [{\"title\": \"Hand over the spare keys\", \"quote\": \"I'll hand them over at the meeting\", \"at\": \"2031-03-20T16:30:00+01:00\", \"next\": \"Bring the keys\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

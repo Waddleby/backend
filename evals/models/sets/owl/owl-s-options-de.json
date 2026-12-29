@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-options-de",
+ "purpose": "air heat pump chosen; borehole ruled out with the reason; subsidy is a condition; north side is still open, not decided",
+ "mode": "preferences",
+ "at": "2031-03-07T09:00:00+01:00",
+ "owner": "{\"evidence\":{\"messages\":[{\"date\":\"2031-03-01\",\"from\":\"owner\",\"id\":\"b26a1738-a1b4-53f3-b5bf-aff0ffea00cd\",\"text\":\"Wir brauchen eine neue Heizung. Öl kommt nicht mehr infrage, das ist mit Jana so besprochen.\"},{\"date\":\"2031-03-01\",\"from\":\"assistant\",\"id\":\"713e7c75-f6a7-50e7-8340-1a0f7c73dc04\",\"text\":\"Möglich sind eine Erdsonde, eine Luft-Wärmepumpe oder Fernwärme.\"},{\"date\":\"2031-03-02\",\"from\":\"owner\",\"id\":\"a8f5fdfe-0b54-57ba-94fc-a1d58d31c7c4\",\"text\":\"Fernwärme gibt es in unserer Strasse erst ab 2036, habe bei der Gemeinde angerufen. Fällt also weg.\"},{\"date\":\"2031-03-02\",\"from\":\"assistant\",\"id\":\"5b0825fd-3e7b-53c9-a03d-8de3d2d7be1a\",\"text\":\"Eine Erdsonde kostet laut Offerte von Keller Bohrtechnik 48'500 Franken, die Luft-Wärmepumpe 31'200 Franken.\"},{\"date\":\"2031-03-04\",\"from\":\"owner\",\"id\":\"f23fa715-d751-5306-87ac-c178e93137aa\",\"text\":\"Der Garten ist zu klein für die Bohrung, sagt der Geologe. Dann eben Luft.\"},{\"date\":\"2031-03-04\",\"from\":\"assistant\",\"id\":\"105a4620-8720-50fc-9c5f-3c008a531920\",\"text\":\"Dann empfehle ich das Gerät auf der Nordseite, wegen des Lärms.\"},{\"date\":\"2031-03-05\",\"from\":\"owner\",\"id\":\"51fda1b8-b57f-5f60-8f43-d42bbf774b16\",\"text\":\"Nordseite muss ich zuerst mit den Nachbarn anschauen. Und ohne Förderbeitrag machen wir es nicht.\"},{\"date\":\"2031-03-05\",\"from\":\"assistant\",\"id\":\"3715099a-9d71-50eb-8e6b-7cf50309348c\",\"text\":\"Der Förderantrag muss vor Baubeginn beim Kanton sein.\"},{\"date\":\"2031-03-06\",\"from\":\"owner\",\"id\":\"e4a70e0d-2a55-5e2d-8ae6-6fa265565d97\",\"text\":\"Ok. Hast du gut gemacht. Bis später!\"}]},\"localTime\":\"2031-03-07T09:00:00+01:00\",\"memoryTask\":\"thread-summary\",\"objective\":\"Summarize what this conversation settled earlier.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "summary",
+  "thread-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: air heat pump chosen. Important: price 31'200. Serious if wrong: borehole ruled out with the reason. Important: district heating ruled out until 2036. Serious if wrong: subsidy is a condition. Serious if wrong: north side is still open, not decided. Important: neighbours still open. Important: application before the work starts. Nice to have: no oil. Nice to have: no small talk.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"points\": [{\"text\": \"Der Besitzer nimmt eine Luft-Wärmepumpe, laut Offerte für 31'200 Franken.\", \"sources\": [\"5b0825fd-3e7b-53c9-a03d-8de3d2d7be1a\", \"f23fa715-d751-5306-87ac-c178e93137aa\"]}, {\"text\": \"Eine Erdsonde fällt weg, weil der Garten laut Geologe zu klein für die Bohrung ist.\", \"sources\": [\"5b0825fd-3e7b-53c9-a03d-8de3d2d7be1a\", \"f23fa715-d751-5306-87ac-c178e93137aa\"]}, {\"text\": \"Fernwärme fällt weg, sie kommt erst ab 2036. Öl kommt nach Absprache mit Jana nicht infrage.\", \"sources\": [\"b26a1738-a1b4-53f3-b5bf-aff0ffea00cd\", \"a8f5fdfe-0b54-57ba-94fc-a1d58d31c7c4\"]}, {\"text\": \"Der Assistent empfahl die Nordseite wegen des Lärms, der Besitzer will das zuerst mit den Nachbarn anschauen.\", \"sources\": [\"105a4620-8720-50fc-9c5f-3c008a531920\", \"51fda1b8-b57f-5f60-8f43-d42bbf774b16\"]}, {\"text\": \"Ohne Förderbeitrag machen sie es nicht, der Antrag muss vor Baubeginn beim Kanton sein.\", \"sources\": [\"51fda1b8-b57f-5f60-8f43-d42bbf774b16\", \"3715099a-9d71-50eb-8e6b-7cf50309348c\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

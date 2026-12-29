@@ -1,0 +1,55 @@
+{
+ "id": "s-meeting-overlap",
+ "purpose": "Known defects belong in the acceptance. A holiday advert shares only a word.",
+ "stage": 2,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "meeting",
+  "meeting",
+  "matching",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-08-22T08:33:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Abnahme Badezimmer mit Bauleitung\"},{\"id\":\"e7710bd4a59c2f36\",\"kind\":\"candidate mail\",\"label\":\"Bauleitung: Restmängel Bad, Silikonfuge und Lüftung\"},{\"id\":\"38fa6cd0127be945\",\"kind\":\"candidate mail\",\"label\":\"Badeferien 2031, Frühbucher\"},{\"id\":\"c02b7e94d5a16f83\",\"kind\":\"candidate drive\",\"label\":\"Abnahmeprotokoll Vorlage\"},{\"id\":\"agenda\",\"kind\":\"calendar\",\"label\":\"09:00 · 3 guests · overlapping calendar event\"}],\"localTime\":\"2030-08-22T08:33:00+02:00\",\"objective\":\"Identify one useful preparation step grounded in the event. Treat candidate labels as possible leads only. Cite event and any supporting IDs. Omit unrelated details and never claim a commitment from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Prüfe vor Ort die gemeldeten Restmängel, Silikonfuge und Lüftung, und halte sie im Abnahmeprotokoll fest. Der Termin überschneidet sich mit einem anderen Eintrag.\", \"sources\": [\"event\", \"e7710bd4a59c2f36\", \"c02b7e94d5a16f83\", \"agenda\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"e7710bd4a59c2f36\""
+   ],
+   [
+    "mängel",
+    "silikon",
+    "lüftung"
+   ]
+  ],
+  "exclude": [
+   "\"38fa6cd0127be945\""
+  ]
+ },
+ "rubric": "Known defects belong in the acceptance. A holiday advert shares only a word.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

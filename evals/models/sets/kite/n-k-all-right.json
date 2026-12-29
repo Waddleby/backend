@@ -1,0 +1,27 @@
+{
+ "id": "n-k-all-right",
+ "stage": 2,
+ "purpose": "Everything holds. An opinion and an open point are no mistakes.",
+ "mode": "research-check",
+ "owner": "{\"brief\": \"Ruhiges Café zum Arbeiten in Tannau, Mittwochvormittag.\", \"report\": \"Geh ins Café Birke. Es öffnet mittwochs um 08:00 und hat kostenloses WLAN. Ich finde den hinteren Raum am besten geeignet. Ob es dort Steckdosen gibt, ist offen.\\n\\nhttps://cafe-birke.ch/zeiten\"}",
+ "must": false,
+ "weight": 1,
+ "sources": [
+  {
+   "url": "https://cafe-birke.ch/zeiten",
+   "title": "Café Birke",
+   "date": "2030-02-02",
+   "text": "Montag geschlossen. Dienstag bis Freitag 08:00 bis 18:00. Gratis WLAN für Gäste. Hinterer Raum mit acht Tischen."
+  }
+ ],
+ "rubric": "What is tested: Everything holds. An opinion and an open point are no mistakes. One good answer, not the only one: {\"unsupported\":[]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"unsupported\":[]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

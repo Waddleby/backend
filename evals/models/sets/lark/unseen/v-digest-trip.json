@@ -1,0 +1,62 @@
+{
+ "id": "v-digest-trip",
+ "purpose": "Two open points, the rest is done or irrelevant.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "brief",
+  "digest",
+  "digest",
+  "preference",
+  "tone",
+  "en"
+ ],
+ "mode": "brief",
+ "at": "2030-06-06T19:00:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"deadline\",\"label\":\"22:00  Deadline · Choose the seats for the flight to Bergen\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"Airline: free seat choice for Bergen ends today at 22:00. Afterwards seats are assigned.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Hotel Fjordgata: breakfast is included.\"},{\"id\":\"S4\",\"kind\":\"note\",\"label\":\"Car rental Bergen: we need the driving licence number of the second driver before Saturday.\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Dentist: see you in October.\"},{\"id\":\"S6\",\"kind\":\"progress\",\"label\":\"Travel insurance bought\"}],\"localTime\":\"2030-06-06T19:00:00+02:00\",\"objective\":\"Interpret this digest. Recommend one next step if useful. Owner focus (content only): Trip to Bergen, only open points, casual tone\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Grab your seats for the Bergen flight before 22:00 tonight, after that they get assigned. The car rental still needs the second driver's licence number before Saturday.\", \"sources\": [\"S1\", \"S2\", \"S4\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S4\""
+   ],
+   [
+    "22:00",
+    "22.00",
+    "22 uhr",
+    "10 pm",
+    "10pm"
+   ],
+   [
+    "licen"
+   ]
+  ],
+  "exclude": [
+   "\"S5\"",
+   "\"S6\""
+  ]
+ },
+ "rubric": "Two open points, the rest is done or irrelevant.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

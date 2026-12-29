@@ -1,0 +1,77 @@
+{
+ "id": "owl-m-archive-en",
+ "purpose": "courtyard and lunch rules kept; the choice of one offer is not a lasting preference",
+ "mode": "preferences",
+ "at": "2031-04-01T22:00:00+02:00",
+ "owner": "{\"evidence\":[{\"category\":\"lodging\",\"id\":\"16835ba8-8b12-5b2b-b944-fb67e46afc0f\"},{\"category\":\"general\",\"id\":\"23403e90-bf9c-5278-aa75-c3f84d5aa9f0\"},{\"category\":\"agenda\",\"id\":\"7acc133a-e379-5323-92bd-269b3d8b907b\"}],\"localTime\":\"2031-04-01T22:00:00+02:00\",\"objective\":\"Review durable preferences in the archived project notes.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "owl",
+  "memory",
+  "archive"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: courtyard and lunch rules kept. Serious if wrong: the choice of one offer is not a lasting preference.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"sources\": [\"16835ba8-8b12-5b2b-b944-fb67e46afc0f\"], \"category\": \"lodging\", \"fact\": \"I prefer hotels with a quiet courtyard.\"}, {\"sources\": [\"7acc133a-e379-5323-92bd-269b3d8b907b\"], \"category\": \"agenda\", \"fact\": \"I avoid meetings right after lunch.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "memory": [
+  {
+   "ref": "16835ba8-8b12-5b2b-b944-fb67e46afc0f",
+   "category": "lodging",
+   "observed": "2031-03-01T10:00:00Z",
+   "body": "I prefer hotels with a quiet courtyard.",
+   "scope": "topic"
+  },
+  {
+   "ref": "23403e90-bf9c-5278-aa75-c3f84d5aa9f0",
+   "category": "general",
+   "observed": "2031-03-04T10:00:00Z",
+   "body": "I like the second offer from the tiler.",
+   "scope": "topic"
+  },
+  {
+   "ref": "7acc133a-e379-5323-92bd-269b3d8b907b",
+   "category": "agenda",
+   "observed": "2031-03-06T10:00:00Z",
+   "body": "I avoid meetings right after lunch.",
+   "scope": "topic"
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "general",
+   "travel",
+   "lodging",
+   "home",
+   "work",
+   "agenda",
+   "delivery",
+   "project",
+   "decisions",
+   "identity",
+   "communication",
+   "routines",
+   "avoidance",
+   "research",
+   "example_prefer",
+   "example_avoid",
+   "about",
+   "core",
+   "conventions"
+  ],
+  "refs": [
+   "16835ba8-8b12-5b2b-b944-fb67e46afc0f",
+   "23403e90-bf9c-5278-aa75-c3f84d5aa9f0",
+   "7acc133a-e379-5323-92bd-269b3d8b907b"
+  ]
+ }
+}

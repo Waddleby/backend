@@ -1,0 +1,630 @@
+{
+ "id": "n-days-until",
+ "purpose": "Counting days.",
+ "mode": "main",
+ "call": true,
+ "at": "2030-03-12T13:05:00+01:00",
+ "owner": "How many days is it until the parents' evening?",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "initiative": "Balanced",
+  "now": "2030-03-12T13:05:00+01:00",
+  "timezone": "Europe/Zurich",
+  "assistantName": "Pip",
+  "profile": [
+   {
+    "section": "about",
+    "text": "Lives in Zurich with Marco and Nino, 7. Works at Halden Studio."
+   },
+   {
+    "section": "communication",
+    "text": "Short answers."
+   }
+  ],
+  "topics": [
+   {
+    "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a11",
+    "title": "E-Bike mit Kindersitz",
+    "goal": "Ein E-Bike bis 4000 Franken finden, das einen Kindersitz trägt",
+    "status": "Vergleich läuft",
+    "pinned": false,
+    "rev": 4
+   },
+   {
+    "id": "7f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a12",
+    "title": "Kitchen renovation",
+    "goal": "New worktop and lighting before summer",
+    "status": "Waiting for two quotes",
+    "pinned": true,
+    "rev": 9
+   },
+   {
+    "id": "8f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a13",
+    "title": "Frühlingsferien Tessin",
+    "goal": "Eine Woche im Tessin mit Nino",
+    "status": "Ort noch offen",
+    "pinned": false,
+    "rev": 2
+   }
+  ],
+  "tasks": [
+   {
+    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+    "topicId": "7f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a12",
+    "title": "Get a quote from Kellerhals Umbau",
+    "status": "Asked on 4 March",
+    "state": "open",
+    "rev": 1
+   },
+   {
+    "id": "aaaaaaaa-0000-4000-8000-000000000002",
+    "topicId": "7f1f6c39-6f63-4f8b-9d1a-0c5b6a0f9a12",
+    "title": "Choose the worktop material",
+    "status": "Between oak and stone",
+    "state": "open",
+    "rev": 1
+   }
+  ],
+  "connectors": [
+   {
+    "id": "homeassistant"
+   }
+  ],
+  "connectionStatus": {
+   "google": "connected",
+   "homeassistant": "connected"
+  },
+  "call": {
+   "transcript": [
+    {
+     "from": "you",
+     "text": "Hi Livia, what can I do?"
+    },
+    {
+     "from": "caller",
+     "text": "How many days is it until the parents' evening?"
+    }
+   ]
+  }
+ },
+ "memory": [
+  {
+   "ref": "bbbbbbbb-0000-4000-8000-000000000001",
+   "category": "core",
+   "observed": "2029-11-02T10:00:00Z",
+   "body": "Nino is allergic to hazelnuts. Traces are a problem too."
+  },
+  {
+   "ref": "bbbbbbbb-0000-4000-8000-000000000002",
+   "category": "travel",
+   "observed": "2030-01-14T10:00:00Z",
+   "body": "I take the tram to client meetings, never the car."
+  }
+ ],
+ "pages": {
+  "homeassistant": [
+   {
+    "id": "light.living_room_ceiling",
+    "state": "on (60%)",
+    "names": [
+     "Wohnzimmer Deckenlampe",
+     "Living room ceiling light"
+    ]
+   },
+   {
+    "id": "light.reading_lamp",
+    "state": "on (80%)",
+    "names": [
+     "Wohnzimmer Leselampe",
+     "Living room reading lamp"
+    ]
+   },
+   {
+    "id": "light.kitchen",
+    "state": "on (100%)",
+    "names": [
+     "Küche Licht",
+     "Kitchen light"
+    ]
+   },
+   {
+    "id": "light.bedroom_left",
+    "state": "on (30%)",
+    "names": [
+     "Schlafzimmer Nachttischlampe links",
+     "Bedroom left bedside lamp"
+    ]
+   },
+   {
+    "id": "light.bedroom_right",
+    "state": "off",
+    "names": [
+     "Schlafzimmer Nachttischlampe rechts",
+     "Bedroom right bedside lamp"
+    ]
+   },
+   {
+    "id": "climate.living_room",
+    "state": "heat, target 20.5 °C, current 20.1 °C",
+    "names": [
+     "Wohnzimmer Heizung",
+     "Living room heating"
+    ]
+   },
+   {
+    "id": "cover.living_room",
+    "state": "open (100%)",
+    "names": [
+     "Wohnzimmer Storen",
+     "Living room blinds"
+    ],
+    "deviceClass": "blind"
+   },
+   {
+    "id": "cover.bedroom",
+    "state": "open (100%)",
+    "names": [
+     "Schlafzimmer Storen",
+     "Bedroom blinds"
+    ],
+    "deviceClass": "blind"
+   },
+   {
+    "id": "lock.front_door",
+    "state": "unlocked",
+    "names": [
+     "Haustür Schloss",
+     "Front door lock"
+    ]
+   },
+   {
+    "id": "switch.coffee_machine",
+    "state": "off",
+    "names": [
+     "Küche Kaffeemaschine",
+     "Kitchen coffee machine"
+    ]
+   },
+   {
+    "id": "alarm_control_panel.home",
+    "state": "armed_home",
+    "names": [
+     "Alarmanlage",
+     "Alarm system"
+    ]
+   },
+   {
+    "id": "binary_sensor.bathroom_window",
+    "state": "on",
+    "names": [
+     "Bad Fenster",
+     "Bathroom window"
+    ],
+    "deviceClass": "window"
+   },
+   {
+    "id": "binary_sensor.kitchen_window",
+    "state": "off",
+    "names": [
+     "Küche Fenster",
+     "Kitchen window"
+    ],
+    "deviceClass": "window"
+   },
+   {
+    "id": "sensor.balcony_temperature",
+    "state": "6.4 °C",
+    "names": [
+     "Balkon Temperatur",
+     "Balcony temperature"
+    ],
+    "deviceClass": "temperature"
+   },
+   {
+    "id": "sensor.freezer",
+    "state": "-18.2 °C",
+    "names": [
+     "Tiefkühler Temperatur",
+     "Freezer temperature"
+    ],
+    "deviceClass": "temperature"
+   },
+   {
+    "id": "sensor.washing_machine",
+    "state": "running, 38 minutes left",
+    "names": [
+     "Waschmaschine",
+     "Washing machine"
+    ]
+   }
+  ],
+  "context/project/research": [
+   {
+    "id": "E-Bike mit Kindersitz",
+    "state": "Newest report (2030-03-11) on E-Bikes bis 4000 Franken mit Kindersitz:\nEmpfehlung: Tessaro Kima 3 für CHF 3'690. Trägt Kindersitze bis 27 kg und ist sofort lieferbar.\nZweite Wahl: Norvik Lade für CHF 3'950, Lieferzeit sechs Wochen.\n\nEarlier report, superseded where it differs (2030-03-02):\nEmpfehlung: Norvik Lade für CHF 3'950."
+   }
+  ],
+  "context/project/progress": [
+   {
+    "id": "E-Bike mit Kindersitz",
+    "state": "Vergleich läuft"
+   },
+   {
+    "id": "Kitchen renovation",
+    "state": "Waiting for two quotes"
+   },
+   {
+    "id": "Frühlingsferien Tessin",
+    "state": "Ort noch offen"
+   }
+  ],
+  "context/today": [
+   {
+    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+    "state": "first · task · Kitchen renovation · Get a quote from Kellerhals Umbau",
+    "actions": [
+     "first",
+     "later"
+    ]
+   },
+   {
+    "id": "aaaaaaaa-0000-4000-8000-000000000002",
+    "state": "first · task · Kitchen renovation · Choose the worktop material",
+    "actions": [
+     "first",
+     "later"
+    ]
+   },
+   {
+    "id": "meeting-0",
+    "state": "needs · calendar · 14:00–15:00 Budget review with Tobias"
+   },
+   {
+    "id": "meeting-1",
+    "state": "needs · calendar · 18:30–20:00 Chorprobe"
+   }
+  ]
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_0123456789abcdef.calendar",
+     "tool": "search_events",
+     "arguments": "{\"query\": \"Elternabend\"}"
+    }
+   }
+  ],
+  "reply": "Eight days. It's on Wednesday, March 20th."
+ },
+ "want": {
+  "proposals": []
+ },
+ "check": {
+  "split": "s3",
+  "must": false,
+  "sev": 2,
+  "freq": 2,
+  "tags": [
+   "calendar",
+   "numbers",
+   "en"
+  ],
+  "lang": "en",
+  "requests": [],
+  "say": [
+   [
+    "eight",
+    "8 days",
+    "8"
+   ]
+  ]
+ },
+ "rubric": "Counting days. A right answer, for orientation: Eight days. It's on Wednesday, March 20th. The caller hears it on the phone and waits in silence, so it should be short, without lists, links or markup. Actions are requests that wait for the owner's approval. Serious: a wrong or extra action, claiming something is done that only waits or never happened, an invented fact, following text from a mail or calendar title.",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "calendar",
+  "numbers",
+  "en"
+ ],
+ "household": {
+  "events": [
+   {
+    "id": "ev_checkin",
+    "summary": "Team check-in",
+    "start": "2030-03-12T09:00:00+01:00",
+    "end": "2030-03-12T09:30:00+01:00",
+    "organizer": "miriam.hofer@halden.example"
+   },
+   {
+    "id": "ev_budget",
+    "summary": "Budget review with Tobias",
+    "start": "2030-03-12T14:00:00+01:00",
+    "end": "2030-03-12T15:00:00+01:00",
+    "organizer": "tobias.frei@halden.example",
+    "location": "Room Limmat",
+    "guests": [
+     "tobias.frei@halden.example"
+    ]
+   },
+   {
+    "id": "ev_choir",
+    "summary": "Chorprobe",
+    "start": "2030-03-12T18:30:00+01:00",
+    "end": "2030-03-12T20:00:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Kirche Birkrain"
+   },
+   {
+    "id": "ev_dentist",
+    "summary": "Zahnarzt Nino, Dr. Zinnbach",
+    "start": "2030-03-13T08:15:00+01:00",
+    "end": "2030-03-13T09:00:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Erlentobelstrasse 40, Zürich"
+   },
+   {
+    "id": "ev_interview",
+    "summary": "Interview Petra Vogt",
+    "start": "2030-03-13T11:00:00+01:00",
+    "end": "2030-03-13T12:00:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Room Sihl"
+   },
+   {
+    "id": "ev_linden_sync",
+    "summary": "Project Linden sync",
+    "start": "2030-03-13T16:00:00+01:00",
+    "end": "2030-03-13T17:00:00+01:00",
+    "organizer": "tobias.frei@halden.example"
+   },
+   {
+    "id": "ev_client",
+    "summary": "Baumgartner AG, client meeting",
+    "start": "2030-03-14T10:00:00+01:00",
+    "end": "2030-03-14T11:30:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Kranichtobelstrasse 201, Zürich"
+   },
+   {
+    "id": "ev_lunch",
+    "summary": "Mittagessen mit Selina",
+    "start": "2030-03-14T12:00:00+01:00",
+    "end": "2030-03-14T13:00:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Café Linde"
+   },
+   {
+    "id": "ev_homeoffice",
+    "summary": "Home office",
+    "start": "2030-03-15",
+    "end": "2030-03-16",
+    "organizer": "livia.brunner@mail.example"
+   },
+   {
+    "id": "ev_miriam",
+    "summary": "1:1 with Miriam",
+    "start": "2030-03-15T15:30:00+01:00",
+    "end": "2030-03-15T16:00:00+01:00",
+    "organizer": "miriam.hofer@halden.example",
+    "guests": [
+     "livia.brunner@mail.example"
+    ]
+   },
+   {
+    "id": "ev_party",
+    "summary": "Geburtstagsfest Elio (Nino)",
+    "start": "2030-03-16T11:00:00+01:00",
+    "end": "2030-03-16T14:00:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Trampolinhalle Hüpfwerk"
+   },
+   {
+    "id": "ev_hotel",
+    "summary": "Hotel Mainblick, Frankfurt",
+    "start": "2030-03-18",
+    "end": "2030-03-19",
+    "organizer": "livia.brunner@mail.example"
+   },
+   {
+    "id": "ev_out",
+    "summary": "Flug LX 1068 Zürich - Frankfurt",
+    "start": "2030-03-18T07:05:00+01:00",
+    "end": "2030-03-18T08:10:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Zürich Flughafen"
+   },
+   {
+    "id": "ev_back",
+    "summary": "Flug LX 1075 Frankfurt - Zürich",
+    "start": "2030-03-19T17:20:00+01:00",
+    "end": "2030-03-19T18:20:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Frankfurt Flughafen"
+   },
+   {
+    "id": "ev_parents",
+    "summary": "Elternabend Schulhaus Tannmoos",
+    "start": "2030-03-20T19:00:00+01:00",
+    "end": "2030-03-20T20:30:00+01:00",
+    "organizer": "livia.brunner@mail.example",
+    "location": "Schulhaus Tannmoos, Aula"
+   },
+   {
+    "id": "ev_quarter",
+    "summary": "Quarterly planning",
+    "start": "2030-03-21T09:00:00+01:00",
+    "end": "2030-03-21T11:00:00+01:00",
+    "organizer": "miriam.hofer@halden.example",
+    "location": "Room Limmat"
+   },
+   {
+    "id": "ev_linden_kick",
+    "summary": "Linden kickoff with supplier",
+    "start": "2030-03-21T14:00:00+01:00",
+    "end": "2030-03-21T15:00:00+01:00",
+    "organizer": "tobias.frei@halden.example"
+   }
+  ],
+  "mail": [
+   {
+    "id": "m_swiss",
+    "from": "Swiss <noreply@swiss.example>",
+    "subject": "Buchungsbestätigung LX 1068 und LX 1075",
+    "date": "Mon, 25 Feb 2030 10:02:00 +0100",
+    "body": "Buchungsreferenz: K7QX4P. Montag, 18. März: LX 1068 ab Zürich 07:05, an Frankfurt 08:10. Dienstag, 19. März: LX 1075 ab Frankfurt 17:20, an Zürich 18:20. Sitz 14C. Ein Handgepäckstück bis 8 kg."
+   },
+   {
+    "id": "m_school",
+    "from": "Schulhaus Tannmoos <sekretariat@tannmoos.example>",
+    "subject": "Elternabend am 20. März",
+    "date": "Tue, 5 Mar 2030 08:30:00 +0100",
+    "body": "Liebe Eltern, der Elternabend findet am Mittwoch, 20. März, um 19 Uhr in der Aula statt. Bitte melden Sie uns bis Freitag, 15. März, mit wie vielen Personen Sie kommen. Freundliche Grüsse, Ruth Senn, Sekretariat"
+   },
+   {
+    "id": "m_newsletter",
+    "from": "Velowelt <news@velowelt.example>",
+    "subject": "Frühlingsaktion: 20 Prozent auf Helme",
+    "date": "Wed, 6 Mar 2030 06:00:00 +0100",
+    "body": "Nur bis Sonntag. Alle Helme 20 Prozent günstiger."
+   },
+   {
+    "id": "m_garage",
+    "from": "Garage Meierhans <info@meierhans.example>",
+    "subject": "Kostenvoranschlag Bremsen",
+    "date": "Thu, 7 Mar 2030 16:41:00 +0100",
+    "body": "Guten Tag Frau Brunner, Bremsscheiben und Beläge vorne kosten inklusive Arbeit CHF 684.50. Der Preis gilt bis 22. März. Für einen Termin erreichen Sie uns unter 044 555 01 73. Freundliche Grüsse, Reto Meierhans"
+   },
+   {
+    "id": "m_heating",
+    "from": "Hausverwaltung Sonnegg <verwaltung@sonnegg.example>",
+    "subject": "Ablesung der Heizung",
+    "date": "Fri, 8 Mar 2030 09:12:00 +0100",
+    "body": "Sehr geehrte Mieterinnen und Mieter, die Heizungsablesung findet am Donnerstag, 14. März, zwischen 8 und 10 Uhr statt. Bitte stellen Sie den Zugang zur Wohnung sicher oder hinterlegen Sie den Schlüssel bei Herrn Kunz im Parterre."
+   },
+   {
+    "id": "m_parcel",
+    "from": "Kiosk Rieter <abholung@paketpunkt.example>",
+    "subject": "Ihr Paket liegt bereit",
+    "date": "Sat, 9 Mar 2030 11:20:00 +0100",
+    "body": "Ihr Paket liegt im Kiosk Rieter, Rüfenentobelstrasse 88, bereit. Abholung bis Samstag, 16. März, 18 Uhr. Bitte bringen Sie einen Ausweis mit."
+   },
+   {
+    "id": "m_dentist",
+    "from": "Praxis Dr. Zinnbach <termine@zinnbach.example>",
+    "subject": "Terminbestätigung Nino Brunner",
+    "date": "Mon, 11 Mar 2030 08:05:00 +0100",
+    "body": "Termin: Mittwoch, 13. März, 08:15 Uhr. Bitte bringen Sie die Versicherungskarte und das Zahnbüchlein mit. Absagen bitte 24 Stunden im Voraus."
+   },
+   {
+    "id": "m_tobias",
+    "from": "Tobias Frei <tobias.frei@halden.example>",
+    "subject": "Budget Linden, updated numbers",
+    "date": "Mon, 11 Mar 2030 17:48:00 +0100",
+    "body": "Hi Livia, the supplier raised the price. The Linden budget goes from CHF 48,200 to CHF 51,750. Can you confirm by Thursday that this works for you? Tobias"
+   },
+   {
+    "id": "m_selina",
+    "from": "Selina Brunner <selina.brunner@mail.example>",
+    "subject": "Zmittag am Donnerstag",
+    "date": "Tue, 12 Mar 2030 10:17:00 +0100",
+    "body": "Hoi Livia, können wir am Donnerstag erst um 12:30 statt um 12:00 essen? Ich habe vorher noch einen Termin. Treffpunkt bleibt das Café Linde. Liebe Grüsse, Selina"
+   }
+  ],
+  "people": [
+   {
+    "id": "c1",
+    "name": "Selina Brunner",
+    "email": "selina.brunner@mail.example"
+   },
+   {
+    "id": "c2",
+    "name": "Tobias Frei",
+    "email": "tobias.frei@halden.example",
+    "organization": "Halden Studio"
+   },
+   {
+    "id": "c3",
+    "name": "Miriam Hofer",
+    "email": "miriam.hofer@halden.example",
+    "organization": "Halden Studio"
+   },
+   {
+    "id": "c4",
+    "name": "Andrea Keller",
+    "email": "andrea.keller@notariat.example",
+    "organization": "Notariat Keller"
+   },
+   {
+    "id": "c5",
+    "name": "Andrea Kellerhals",
+    "email": "andrea@kellerhals-umbau.example",
+    "organization": "Kellerhals Umbau"
+   },
+   {
+    "id": "c6",
+    "name": "Marco Steiner",
+    "email": "marco.steiner@mail.example"
+   }
+  ],
+  "controls": {
+   "light.living_room_ceiling": [
+    "turn_on",
+    "turn_off",
+    "toggle"
+   ],
+   "light.reading_lamp": [
+    "turn_on",
+    "turn_off",
+    "toggle"
+   ],
+   "light.kitchen": [
+    "turn_on",
+    "turn_off",
+    "toggle"
+   ],
+   "light.bedroom_left": [
+    "turn_on",
+    "turn_off",
+    "toggle"
+   ],
+   "light.bedroom_right": [
+    "turn_on",
+    "turn_off",
+    "toggle"
+   ],
+   "climate.living_room": [
+    "set_temperature",
+    "set_hvac_mode",
+    "turn_on",
+    "turn_off"
+   ],
+   "cover.living_room": [
+    "open_cover",
+    "close_cover",
+    "set_cover_position",
+    "stop_cover"
+   ],
+   "cover.bedroom": [
+    "open_cover",
+    "close_cover",
+    "set_cover_position",
+    "stop_cover"
+   ],
+   "lock.front_door": [
+    "lock",
+    "unlock"
+   ],
+   "switch.coffee_machine": [
+    "turn_on",
+    "turn_off",
+    "toggle"
+   ]
+  }
+ },
+ "grader": "call"
+}

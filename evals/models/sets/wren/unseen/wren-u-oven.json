@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-oven",
+ "purpose": "home: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T14:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"0aa2855e-6146-51ae-bc2f-2af915083a5f\",\"text\":\"switch.oven on for 5 hours · nobody home since 09:40\",\"resource\":\"item:u-oven:0\",\"previousObservation\":\"switch.oven on\",\"pattern\":\"unusual\"}],\"source\":\"homeassistant_0123456789abcdef\"}",
+ "at": "2030-09-17T14:30:00+02:00",
+ "tags": [
+  "en",
+  "home"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "0aa2855e-6146-51ae-bc2f-2af915083a5f": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent",
+     "investigate"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"0aa2855e-6146-51ae-bc2f-2af915083a5f\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

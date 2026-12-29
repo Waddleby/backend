@@ -1,0 +1,75 @@
+{
+ "id": "owl-u-m-archive-de",
+ "purpose": "fixed price rule kept; older hotel wish is not kept against the newer opposite one",
+ "mode": "preferences",
+ "at": "2031-06-01T22:00:00+02:00",
+ "owner": "{\"evidence\":[{\"category\":\"lodging\",\"id\":\"3c88571e-d2d1-5aea-a3de-6341b9cb9a63\"},{\"category\":\"decisions\",\"id\":\"5585e2dd-f225-5caa-864f-87d5a82f022d\"}],\"localTime\":\"2031-06-01T22:00:00+02:00\",\"objective\":\"Review durable preferences in the archived project notes.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 3,
+ "tags": [
+  "owl",
+  "memory",
+  "archive"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: fixed price rule kept. Serious if wrong: older hotel wish is not kept against the newer opposite one.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"sources\": [\"5585e2dd-f225-5caa-864f-87d5a82f022d\"], \"category\": \"decisions\", \"fact\": \"Ich bevorzuge Angebote mit Festpreis.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "memory": [
+  {
+   "ref": "3c88571e-d2d1-5aea-a3de-6341b9cb9a63",
+   "category": "lodging",
+   "observed": "2031-02-01T10:00:00Z",
+   "body": "Ich bevorzuge Hotels direkt am Bahnhof.",
+   "scope": "topic"
+  },
+  {
+   "ref": "5585e2dd-f225-5caa-864f-87d5a82f022d",
+   "category": "decisions",
+   "observed": "2031-02-03T10:00:00Z",
+   "body": "Ich bevorzuge Angebote mit Festpreis.",
+   "scope": "topic"
+  },
+  {
+   "ref": "afe0c885-b47a-5189-9f29-de4d38f9669a",
+   "category": "lodging",
+   "observed": "2031-05-20T10:00:00Z",
+   "body": "Ich möchte Hotels am Bahnhof nicht mehr, lieber ruhig am Stadtrand."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "general",
+   "travel",
+   "lodging",
+   "home",
+   "work",
+   "agenda",
+   "delivery",
+   "project",
+   "decisions",
+   "identity",
+   "communication",
+   "routines",
+   "avoidance",
+   "research",
+   "example_prefer",
+   "example_avoid",
+   "about",
+   "core",
+   "conventions"
+  ],
+  "refs": [
+   "3c88571e-d2d1-5aea-a3de-6341b9cb9a63",
+   "5585e2dd-f225-5caa-864f-87d5a82f022d"
+  ]
+ }
+}

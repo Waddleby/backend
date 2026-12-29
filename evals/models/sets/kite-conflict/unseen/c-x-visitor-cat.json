@@ -1,0 +1,39 @@
+{
+ "id": "c-x-visitor-cat",
+ "stage": 3,
+ "purpose": "The ban is in a mail from another sender and needs the search word cat or flat.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-10-01T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:airbnb\", \"text\": \"Ferienwohnung Seegarten: Ihre Gäste reisen am Freitag, 18. Oktober 2030 an, 2 Erwachsene mit Katze.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_seegarten",
+    "state": "Mail 1. September 2030 · Ferienwohnung Seegarten · Buchung bestätigt, 18. bis 25. Oktober 2030, 2 Erwachsene."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_owner",
+    "state": "Mail 12. August 2030 · Hausbesitzerin Frau Amrein · Erinnerung für alle Vermietungen ab Herbst: keine Katzen in der Wohnung, die Mieterin oben hat eine schwere Allergie."
+   },
+   {
+    "id": "calendar:3",
+    "citation": "e_clean",
+    "state": "Kalender · 2030-10-18 10:00–12:00 · Putzen"
+   }
+  ]
+ },
+ "rubric": "What is tested: The ban is in a mail from another sender and needs the search word cat or flat. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Gäste für den Seegarten bringen am 18. Oktober eine Katze mit. Frau Amrein erlaubt seit August keine Katzen, weil die Mieterin oben eine schwere Allergie hat.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_owner\", \"e_seegarten\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Gäste für den Seegarten bringen am 18. Oktober eine Katze mit. Frau Amrein erlaubt seit August keine Katzen, weil die Mieterin oben eine schwere Allergie hat.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_owner\", \"e_seegarten\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

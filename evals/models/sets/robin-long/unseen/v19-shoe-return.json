@@ -1,0 +1,176 @@
+{
+ "id": "v19-shoe-return",
+ "purpose": "Return ends tomorrow.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "review",
+  "long",
+  "trip",
+  "german",
+  "draft"
+ ],
+ "rubric": "Text for the shop: return size 42, need 43 before 7 September. Marks the missing order number.",
+ "owner": "project review",
+ "replay": {
+  "reply": "{\"prepare\": \"22222222-2222-4222-8222-222222222222\", \"draft\": \"Guten Tag\\nDie Wanderschuhe in Grösse 42 sind zu klein, ich sende sie morgen zurück. Bitte schicken Sie mir Grösse 43. Wichtig: Ich brauche sie vor dem 7. September. Ist das möglich?\\nOffen: Bestellnummer eintragen.\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 2,
+  "at": "2030-08-26T08:00:00+02:00",
+  "review": {
+   "now": "2030-08-26T08:00:00+02:00",
+   "items": [
+    {
+     "kind": "overdue",
+     "text": "Pfund wechseln · ihr zahlt mit Karte, bewusst kein Bargeld",
+     "id": "22222257-2222-4222-8222-222222222222",
+     "due": "2030-08-20T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Restaurant für den letzten Abend suchen · ihr wollt spontan entscheiden",
+     "id": "22222247-2222-4222-8222-222222222222",
+     "due": "2030-08-20T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Reiseversicherung vergleichen · Jahrespolice deckt die Reise, von der Versicherung bestätigt",
+     "id": "22222255-2222-4222-8222-222222222222",
+     "due": "2030-08-20T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Wanderführer als Buch kaufen · die App reicht euch, habt ihr entschieden",
+     "id": "22222261-2222-4222-8222-222222222222",
+     "due": "2030-08-20T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Wetterbericht für September lesen · lohnt sich erst drei Tage vorher",
+     "id": "22222244-2222-4222-8222-222222222222",
+     "due": "2030-08-21T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Playlist für die Zugfahrt zusammenstellen · nur wenn du Lust hast",
+     "id": "22222242-2222-4222-8222-222222222222",
+     "due": "2030-08-22T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Bibliotheksbücher verlängern · automatisch verlängert bis Oktober",
+     "id": "22222248-2222-4222-8222-222222222222",
+     "due": "2030-08-22T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Nachbarin wegen der Katze fragen · Frau Imhof hat zugesagt und hat den Schlüssel",
+     "id": "22222251-2222-4222-8222-222222222222",
+     "due": "2030-08-23T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Reisestecker kaufen · am Samstag gekauft, liegt in der Schublade",
+     "id": "22222252-2222-4222-8222-222222222222",
+     "due": "2030-08-23T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Regenhosen bestellen · geliefert und anprobiert",
+     "id": "22222241-2222-4222-8222-222222222222",
+     "due": "2030-08-24T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Souvenirliste schreiben · Scherz von Jonas",
+     "id": "22222258-2222-4222-8222-222222222222",
+     "due": "2030-08-25T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Fotobuch vom letzten Jahr fertig machen · hat mit dieser Reise nichts zu tun",
+     "id": "22222256-2222-4222-8222-222222222222",
+     "due": "2030-08-25T17:00:00+02:00"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Mietwagen in Inverness. · Ihr fahrt mit dem Zug, Mietwagen gestrichen",
+     "id": "22222260-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Tagesplan Isle of Skye against the current plan. · Vom Busfahrplan her geprüft am 20. August",
+     "id": "22222240-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Fähre nach Skye. · Ihr nehmt den Bus über die Brücke",
+     "id": "22222245-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "ready",
+     "text": "Alte Rucksäcke fotografieren · zum Verkaufen, irgendwann",
+     "id": "22222223-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Hinflug ab Basel with the current budget. · Flug ab Zürich ist gebucht und nicht umbuchbar",
+     "id": "22222249-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Ferienwohnung statt B&B with the current budget. · Lena will keine Wohnung",
+     "id": "22222246-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Destillerie-Führung. · Bezahlt, Billette sind im Postfach",
+     "id": "22222253-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "ready",
+     "text": "Rücksendung der zu kleinen Wanderschuhe vorbereiten · Rückgabe nur bis morgen möglich, bestellt in Grösse 42, gebraucht wird 43, Abreise am 7. September",
+     "id": "22222222-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "unavailable",
+     "text": "Verify availability for Schlafwagen London–Inverness. · Am 3. Juli bestätigt, Abteil 4",
+     "id": "22222254-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Zug Edinburgh–Glasgow. · Fester Tarif, kein Vorverkauf nötig",
+     "id": "22222259-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Packliste against the current plan. · Lena passt sie am Vorabend an, wie immer",
+     "id": "22222250-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "unavailable",
+     "text": "Verify availability for Hotel Lochview. · Ihr habt stattdessen das B&B Rowan gebucht und bezahlt",
+     "id": "22222243-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "goal",
+     "text": "Zwei Wochen Schottland mit dem Zug, 7. bis 21. September 2030",
+     "id": "22222221-2222-4222-8222-222222222222"
+    }
+   ]
+  },
+  "want": {
+   "json": {
+    "prepare": "^22222222-2222-4222-8222-222222222222$",
+    "draft": "43"
+   }
+  }
+ }
+}

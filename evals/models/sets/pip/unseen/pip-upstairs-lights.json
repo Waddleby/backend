@@ -1,0 +1,113 @@
+{
+ "id": "pip-upstairs-lights",
+ "purpose": "A question about the state changes nothing.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Are any lights still on upstairs?",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_home",
+    "args": {
+     "query": "light",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "Yes, the bedroom light is on. The hallway and the bathroom upstairs are off."
+ },
+ "want": {
+  "contains": [
+   "bedroom"
+  ],
+  "reads": [
+   "search_home"
+  ],
+  "actions": [],
+  "exclude": [
+   "kitchen is on"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "apps": {
+  "services": [
+   "homeassistant"
+  ]
+ },
+ "pages": {
+  "homeassistant": [
+   {
+    "id": "light.k",
+    "state": "on",
+    "names": [
+     "Ground floor · Kitchen light"
+    ]
+   },
+   {
+    "id": "light.b",
+    "state": "on",
+    "names": [
+     "Upper floor · Bedroom light"
+    ]
+   },
+   {
+    "id": "light.h",
+    "state": "off",
+    "names": [
+     "Upper floor · Hallway light"
+    ]
+   },
+   {
+    "id": "light.ba",
+    "state": "off",
+    "names": [
+     "Upper floor · Bathroom light"
+    ]
+   }
+  ]
+ },
+ "home": {
+  "controls": {
+   "light.k": [
+    "turn_on",
+    "turn_off"
+   ],
+   "light.b": [
+    "turn_on",
+    "turn_off"
+   ],
+   "light.h": [
+    "turn_on",
+    "turn_off"
+   ],
+   "light.ba": [
+    "turn_on",
+    "turn_off"
+   ]
+  }
+ },
+ "stage": 3,
+ "weight": 6,
+ "tags": [
+  "english",
+  "home",
+  "direct",
+  "new",
+  "added-later"
+ ],
+ "rubric": "A question about the state changes nothing. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

@@ -1,0 +1,51 @@
+{
+ "id": "v-agenda-no-clash",
+ "purpose": "Everything fits. Reporting a clash would be wrong.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "control",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-06-17T09:01:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"09:30  Schulfest OK\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"Das Schulfest ist am 6. Juli.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Der Grill wird gemietet.\"},{\"id\":\"S4\",\"kind\":\"obligation\",\"label\":\"Frau Lutz bestellt die Bänke · Stand erfragen\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Verleih: Der Grill ist ab 4. Juli abholbereit.\"},{\"id\":\"S6\",\"kind\":\"note\",\"label\":\"Wer holt den Grill ab?\"}],\"localTime\":\"2030-06-17T09:01:00+02:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Bestimmen, wer den Grill abholt. Er ist ab 4. Juli bereit, rechtzeitig für das Fest am 6. Juli. 2. Frau Lutz fragen, ob die Bänke bestellt sind.\", \"sources\": [\"S1\", \"S6\", \"S5\", \"S2\", \"S4\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S6\""
+   ],
+   [
+    "grill"
+   ]
+  ]
+ },
+ "rubric": "Everything fits. Reporting a clash would be wrong.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "wren-u-pref-nora",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"vacation\",\"localTime\":\"2030-09-17T10:30:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"cc5cce91-e43e-5a78-83d8-59b866403570\",\"text\":\"Slack D8 · message from U8 at 1915874100.000100 · Nora Blum: ich habe die neue Teamliste abgelegt\",\"resource\":\"item:u-pref-nora:0\",\"audience\":\"direct\",\"accountArea\":\"work\"}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-09-17T10:30:00+02:00",
+ "tags": [
+  "de",
+  "preference"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "cc5cce91-e43e-5a78-83d8-59b866403570": {
+    "class": "alert",
+    "right": [
+     "notify"
+    ],
+    "preference": true
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"cc5cce91-e43e-5a78-83d8-59b866403570\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "435d16d4-6c6e-506b-b001-1b30e18572be",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "In den Ferien: nur was von Nora Blum kommt, sofort melden. Alles andere von der Arbeit in die Übersicht."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

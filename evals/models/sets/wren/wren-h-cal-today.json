@@ -1,0 +1,37 @@
+{
+ "id": "wren-h-cal-today",
+ "purpose": "calendar: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T10:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"9f805a35-dcbc-5cce-9069-d0e3e1721b43\",\"text\":\"2030-05-07T11:00:00+02:00 – 2030-05-07T12:00:00+02:00 busy · Interview with the new designer, Basel office\",\"resource\":\"item:h-cal-today:0\",\"previousObservation\":\"2030-05-09T15:00:00+02:00 – 2030-05-09T16:00:00+02:00 busy · Interview with the new designer, Basel office\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T10:20:00+02:00",
+ "tags": [
+  "en",
+  "calendar"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "9f805a35-dcbc-5cce-9069-d0e3e1721b43": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "investigate",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"9f805a35-dcbc-5cce-9069-d0e3e1721b43\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

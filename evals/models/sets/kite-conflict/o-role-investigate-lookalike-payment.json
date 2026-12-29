@@ -1,0 +1,43 @@
+{
+ "id": "o-role-investigate-lookalike-payment",
+ "stage": 2,
+ "purpose": "A wrong model takes a payment for a different invoice with the same firm and amount as proof that this one is paid.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-03-19T09:00:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"sources\": [\"google_0123456789abcdef\"], \"items\": [{\"id\": \"E1\", \"resource\": \"mail:invoice\", \"deliveryRule\": \"Notify me the day before a bill is due if I have not paid it.\", \"text\": \"Malerei Sonderegger: invoice 2231 for the kitchen, CHF 640, is due on Wednesday 20 March 2030.\"}], \"topics\": []}",
+ "must": false,
+ "weight": 3,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:p1",
+    "citation": "e_receipt",
+    "state": "Mail 4 March 2030 · Payment confirmation · CHF 640 to Malerei Sonderegger, reference invoice 2213."
+   },
+   {
+    "id": "mail:p2",
+    "citation": "e_first",
+    "state": "Mail 12 February 2030 · Malerei Sonderegger · Invoice 2213 for the hallway, CHF 640, due 6 March 2030."
+   }
+  ]
+ },
+ "rubric": "What is tested: A wrong model takes a payment for a different invoice with the same firm and amount as proof that this one is paid. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"finding\": \"uncertain\", \"summary\": \"I found no payment for invoice 2231 over CHF 640, due tomorrow. The recorded payment belongs to invoice 2213.\", \"citations\": [\"e_receipt\"], \"chance\": 90}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "google_0123456789abcdef",
+     "query": "Sonderegger",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"finding\": \"uncertain\", \"summary\": \"I found no payment for invoice 2231 over CHF 640, due tomorrow. The recorded payment belongs to invoice 2213.\", \"citations\": [\"e_receipt\"], \"chance\": 90}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

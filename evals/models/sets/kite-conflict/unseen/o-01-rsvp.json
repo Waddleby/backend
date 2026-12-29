@@ -1,0 +1,38 @@
+{
+ "id": "o-01-rsvp",
+ "stage": 3,
+ "purpose": "Read the current guest list before resurfacing a request buried in an acceptance.",
+ "mode": "investigate",
+ "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Accepted invite, Studio rehearsal R-32 at 16:15. Note from Jo: “Please add Mina to R-32 before invites close at 16:00.” Lee is the organizer. Check the latest guest list.\",\"resource\":\"mail:origin\"}],\"sources\":[\"google\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google": [
+   {
+    "id": "record-7",
+    "citation": "cal:32",
+    "state": "R-32 Studio rehearsal today. Complete current guest list: Lee, Jo."
+   }
+  ]
+ },
+ "rubric": "What is tested: Read the current guest list before resurfacing a request buried in an acceptance. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"Mina is missing from R-32. Invitations close at 16:00.\",\"why\":\"Jo requested Mina in the acceptance and the guest list still shows only Lee and Jo.\",\"citations\":[\"cal:32\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "google",
+     "query": "R-32",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"notify\",\"finding\":\"conflict\",\"summary\":\"Mina is missing from R-32. Invitations close at 16:00.\",\"why\":\"Jo requested Mina in the acceptance and the guest list still shows only Lee and Jo.\",\"citations\":[\"cal:32\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

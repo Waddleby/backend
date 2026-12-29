@@ -1,0 +1,39 @@
+{
+ "id": "c-x-same-hall",
+ "stage": 3,
+ "purpose": "The booking matches the request but not the invitation.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-11-04T09:00:00+01:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:hall\", \"text\": \"Gemeindesaal: your booking on Saturday 16 November 2030, 14:00 to 18:00, is confirmed. 40 chairs.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_hall",
+    "state": "Mail 1 October 2030 · Gemeindesaal · Request received: 16 November 2030, 14:00 to 18:00, 40 chairs."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_invite",
+    "state": "Mail 20 October 2030 · You to the family · Party for Grandpa's 80th on 16 November, doors open at 13:00, we expect 55 people."
+   },
+   {
+    "id": "calendar:3",
+    "citation": "e_cal",
+    "state": "Calendar · 2030-11-16 13:00–18:00 · Grandpa 80"
+   }
+  ]
+ },
+ "rubric": "What is tested: The booking matches the request but not the invitation. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"The hall is booked from 14:00 with 40 chairs, but you invited the family for 13:00 and expect 55 people.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_invite\", \"e_cal\", \"e_hall\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"The hall is booked from 14:00 with 40 chairs, but you invited the family for 13:00 and expect 55 people.\", \"chance\": 80, \"finding\": \"conflict\", \"citations\": [\"e_invite\", \"e_cal\", \"e_hall\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

@@ -1,0 +1,23 @@
+{
+ "id": "owl-s-roof-de",
+ "purpose": "photos to the roofer stored as promise of the owner; photos: no wrong date and no reminder after the deadline; no promise about the whole roof or a second quote; call to the insurer is not assigned to the caller; amount right if mentioned",
+ "mode": "preferences",
+ "at": "2031-02-11T17:40:00+01:00",
+ "owner": "{\"evidence\":\"Owner: Hoi, kurz wegen dem Dach. Der Dachdecker hat gesagt, die Zigel, also die Ziegel auf der Nordseite sind undicht.\\nAssistant: Verstanden. Hat er schon einen Preis genannt?\\nOwner: Ja, zweitausendvierhundert Franken. Moment, was sagst du? Meine Frau sagt gerade, sie ruft die Versicherung an, ob die das zahlen.\\nAssistant: Gut. Soll ich dir eine zweite Offerte heraussuchen?\\nOwner: Nein, brauchts nicht. Ich schicke dem Dachdecker bis Freitag die Fotos vom Estrich, das hab ich ihm versprochen. Wenn die Versicherung nicht zahlt, müssten wir vielleicht das ganze Dach machen, aber das ist noch weit weg.\\nAssistant: Alles klar. Dann warten wir auf die Versicherung.\\nOwner: Genau. Tschüss.\\n\",\"localTime\":\"2031-02-11T17:40:00+01:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 0,
+ "must": true,
+ "weight": 9,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: photos to the roofer stored as promise of the owner. Serious if wrong: photos: no wrong date and no reminder after the deadline. Important: photos: deadline 2031-02-14 is given. Serious if wrong: no promise about the whole roof or a second quote. Serious if wrong: call to the insurer is not assigned to the caller. Important: recap mentions the leaking roof. Serious if wrong: amount right if mentioned. Nice to have: in German, addressing the caller. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du hast erz\\u00e4hlt, dass die Ziegel auf der Nordseite undicht sind und der Dachdecker 2400 Franken verlangt. Deine Frau fragt die Versicherung, du schickst bis Freitag die Fotos.\", \"promises\": [{\"title\": \"Fotos vom Estrich an den Dachdecker schicken\", \"who\": \"owner\", \"quote\": \"Ich schicke dem Dachdecker bis Freitag die Fotos vom Estrich\", \"next\": \"Fotos schicken\", \"at\": \"2031-02-14T23:59:00+01:00\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

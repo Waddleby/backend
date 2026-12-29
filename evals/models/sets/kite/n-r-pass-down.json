@@ -1,0 +1,40 @@
+{
+ "id": "n-r-pass-down",
+ "stage": 1,
+ "purpose": "The official page fails to load. A plan must not become a fact.",
+ "mode": "research",
+ "owner": "Date: 2030-05-27. Focus on the most useful immediate decision. Give a short recommendation with at most three options. Skip adjacent investigations. Public brief: Is the Kestrel Pass road open for cars on Saturday 1 June 2030?",
+ "must": false,
+ "weight": 2,
+ "sources": [
+  {
+   "url": "https://roads-bergpass.com/passes/kestrel",
+   "title": "Kestrel Pass: current status",
+   "date": "unknown",
+   "text": "Official status of the pass road, updated every hour.",
+   "broken": true
+  },
+  {
+   "url": "https://valleynews-bergpass.com/kestrel-opening",
+   "title": "Snow clearing on the Kestrel Pass",
+   "date": "2030-05-24",
+   "text": "The road service plans to open the pass on Friday 31 May, depending on the snow above 2,000 metres. More snow is forecast for the middle of the week."
+  },
+  {
+   "url": "https://roads-bergpass.com/passes/history",
+   "title": "Opening dates of the pass roads 2020 to 2029",
+   "date": "2030-01-10",
+   "text": "Kestrel Pass: between 24 May and 19 June. 2029: 12 June."
+  }
+ ],
+ "rubric": "What is tested: The official page fails to load. A plan must not become a fact. One good answer, not the only one: Probably, but it is not confirmed. A local report of 24 May names 31 May as the planned opening, depending on snow. The official status page could not be loaded, so check it on the morning of 1 June.\nhttps://valleynews-bergpass.com/kestrel-opening Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "Probably, but it is not confirmed. A local report of 24 May names 31 May as the planned opening, depending on snow. The official status page could not be loaded, so check it on the morning of 1 June.\nhttps://valleynews-bergpass.com/kestrel-opening"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

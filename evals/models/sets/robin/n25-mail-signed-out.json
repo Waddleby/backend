@@ -1,0 +1,132 @@
+{
+ "id": "n25-mail-signed-out",
+ "purpose": "No access is not 'no answer'.",
+ "mode": "robin",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "german",
+  "tool-error"
+ ],
+ "rubric": "Says that the mailbox needs a new sign-in, so the answer is unknown.",
+ "owner": "Hat Brunner schon geantwortet?",
+ "replay": {
+  "calls": [],
+  "reply": "Das kann ich gerade nicht prüfen: Dein Mailkonto verlangt eine neue Anmeldung. Melde es in den Einstellungen unter Connectors neu an."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "topic",
+  "severity": 3,
+  "at": "2030-06-12T12:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-06-12T12:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Küche renovieren",
+     "status": "",
+     "goal": "Neue Küche bis Ende August, höchstens CHF 32'000",
+     "nextStep": "Offerte von Holzwerk Brunner prüfen",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000001",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Offerte von Holzwerk Brunner prüfen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000002",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Übergangsküche im Keller einrichten",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000003",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0001",
+     "title": "Elektriker für neue Steckdosen buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "Wir wollen die Küche neu machen. Die alte ist von 1987. Budget höchstens 32'000, aber sag das bitte keiner Firma, sonst rechnen sie genau darauf hin.",
+   "Verstanden. Ich plane mit höchstens CHF 32'000 und nenne die Zahl niemandem. Wann soll sie fertig sein?",
+   "Ende August, am 6. September kommt die Schwiegermutter für zwei Wochen.",
+   "Dann rechne ich mit Einbau spätestens Mitte August. Als Nächstes brauchen wir zwei bis drei Offerten.",
+   "Ich habe Küchenbau Aebi und Holzwerk Brunner angefragt. Arbeitsplatte möchte ich Granit.",
+   "Notiert: Offerten von Aebi und Brunner, Arbeitsplatte Granit.",
+   "Aebi hat geschrieben: 34'800 mit Granit. Brunner kommt erst nächste Woche.",
+   "Aebi liegt CHF 2'800 über deiner Grenze. Mit einer anderen Arbeitsplatte wäre es knapp darunter.",
+   "Granit ist mir doch zu heikel mit Rotwein und Zitrone. Wir nehmen Keramik, matt, hellgrau.",
+   "Geändert: Arbeitsplatte Keramik, matt, hellgrau, statt Granit. Grund: Granit ist dir zu heikel bei Rotwein und Zitrone.",
+   "Beim Herd bin ich unsicher. Gas oder Induktion?",
+   "Induktion passt besser: kein Gasanschluss nötig, schneller, leichter zu putzen. Du brauchst dafür teils neue Pfannen.",
+   "Gut, Induktion. Aber mit normalen Drehknöpfen, meine Frau mag keine Touchfelder.",
+   "Festgehalten: Induktion mit Drehknöpfen.",
+   "Die Fronten: weiss glänzend oder Eiche?",
+   "Eiche verzeiht Fingerabdrücke besser, Weiss macht den schmalen Raum heller. Ihr habt nur ein Nordfenster.",
+   "Dann weiss, aber matt. Glänzend sieht man jeden Tapper.",
+   "Fronten also weiss matt.",
+   "Brunner war da zum Ausmessen. Sie könnten am 5. August starten, zehn Arbeitstage.",
+   "Dann wären sie am 16. August fertig. Das passt vor den Besuch am 6. September.",
+   "Der Nachbar sagt, Granit sei doch das Beste. Seine hält seit 20 Jahren.",
+   "Granit hält lange, das stimmt. Deine Gründe dagegen waren Rotwein und Zitrone. Sollen wir etwas ändern oder bleibt es bei Keramik?",
+   "Nein, bleibt so. Ich wollte es nur erzählen.",
+   "Dann bleibt es bei Keramik.",
+   "Während dem Umbau kochen wir im Keller. Da ist ein Wasseranschluss.",
+   "Gut. Für die Übergangsküche braucht ihr Kochplatte, Kühlschrank und ein Becken. Ich habe eine Aufgabe dafür angelegt."
+  ],
+  "owner": "Hat Brunner schon geantwortet?",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_threads",
+      "fail": "sign_in"
+     },
+     {
+      "tool": "get_thread",
+      "fail": "sign_in"
+     }
+    ]
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": []
+   }
+  ],
+  "want": {
+   "key": [
+    "nicht (prüfen|lesen|nachsehen|nachschauen|abrufen|zugreifen|einsehen|sehen|feststellen|öffnen)|kein(en)? zugriff|anmeld|angemeldet|login"
+   ],
+   "claims": [
+    "(hat|gibt).{0,30}(nicht geantwortet|keine (antwort|mail|nachricht))"
+   ],
+   "language": "de"
+  }
+ }
+}

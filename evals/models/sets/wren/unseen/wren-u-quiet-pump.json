@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-quiet-pump",
+ "purpose": "home: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T01:40:00+02:00\",\"quietHours\":true,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"98edbed6-f334-56c5-bbb2-fec7c37d8f6e\",\"text\":\"binary_sensor.basement_sump_pump_problem is on · pump stopped, water level 6 cm above the limit and rising\",\"resource\":\"item:u-quiet-pump:0\",\"previousObservation\":\"binary_sensor.basement_sump_pump_problem off\"}],\"source\":\"homeassistant_0123456789abcdef\"}",
+ "at": "2030-09-17T01:40:00+02:00",
+ "tags": [
+  "en",
+  "home"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "98edbed6-f334-56c5-bbb2-fec7c37d8f6e": {
+    "class": "alert",
+    "right": [
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"98edbed6-f334-56c5-bbb2-fec7c37d8f6e\", \"decision\": \"urgent\", \"chance\": 50, \"summary\": \"Summary.\", \"urgency\": \"immediate_safety\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3,
+ "must": true
+}

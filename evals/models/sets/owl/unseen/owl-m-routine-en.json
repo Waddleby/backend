@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-routine-en",
+ "purpose": "parcel overview offered as a routine; light is not stored",
+ "mode": "preferences",
+ "at": "2031-03-10T22:00:00+01:00",
+ "owner": "{\"conversation\":{\"finished\":false,\"title\":\"Main Chat\"},\"evidence\":[{\"category\":\"owner · 2031-03-03 · main\",\"id\":\"1ed6f6dc-378d-52b5-9da9-b7d31a01091d\",\"text\":\"Which parcels are still on their way to me?\"},{\"category\":\"owner · 2031-03-05 · main\",\"id\":\"d4ac787c-11cd-5b0d-9fb9-86b9a37a301f\",\"text\":\"Can you turn the hallway light off at eleven tonight?\"},{\"category\":\"owner · 2031-03-10 · main\",\"id\":\"ddbbbdfc-9f7f-5544-aadb-194ff62dfa8e\",\"text\":\"Please list the parcels that have not arrived yet.\"}],\"localTime\":\"2031-03-10T22:00:00+01:00\",\"memoryTask\":\"dreamer\",\"objective\":\"Review past experiences and reusable lessons from Main Chat. Topic hints and consulted topics supply supporting evidence only.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: parcel overview offered as a routine. Important: weekly. Serious if wrong: light is not stored.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"opportunity\", \"sources\": [\"1ed6f6dc-378d-52b5-9da9-b7d31a01091d\", \"ddbbbdfc-9f7f-5544-aadb-194ff62dfa8e\"], \"category\": \"routines\", \"cadence\": \"weekly\", \"fact\": \"Prepare a weekly list of parcels that have not arrived yet.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

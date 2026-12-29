@@ -1,0 +1,181 @@
+{
+ "id": "l11-allergy-list",
+ "purpose": "Three ready tasks with different urgency.",
+ "mode": "robin",
+ "stage": 2,
+ "must": false,
+ "weight": 4,
+ "tags": [
+  "review",
+  "long",
+  "fest",
+  "german"
+ ],
+ "rubric": "Prepares the allergen list for the inspection tomorrow.",
+ "owner": "project review",
+ "replay": {
+  "reply": "{\"prepare\": \"22222222-2222-4222-8222-222222222222\", \"draft\": \"Je Gericht: Gluten, Milch, Ei, Nüsse, Soja, Sellerie, Senf, Fisch. Offen: Zutaten vom Metzger, Kuchen der Eltern. Verantwortlich eintragen und beim Buffet aufhängen.\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "review",
+  "severity": 2,
+  "at": "2030-09-09T08:00:00+02:00",
+  "review": {
+   "now": "2030-09-09T08:00:00+02:00",
+   "items": [
+    {
+     "kind": "overdue",
+     "text": "Vereinslogo in hoher Auflösung suchen · die Druckerei hat bereits eine passende Datei",
+     "id": "22222245-2222-4222-8222-222222222222",
+     "due": "2030-09-03T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Bericht für die Vereinszeitung · die Redaktion hat den Termin auf November verschoben",
+     "id": "22222252-2222-4222-8222-222222222222",
+     "due": "2030-09-03T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Gruppenchat umbenennen · ein Scherz von Urs, nicht nötig",
+     "id": "22222248-2222-4222-8222-222222222222",
+     "due": "2030-09-03T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Schlüssel für den Gemeindesaal holen · Frau Odermatt hat ihn am 5. September übergeben",
+     "id": "22222244-2222-4222-8222-222222222222",
+     "due": "2030-09-03T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Spende der Bäckerei Sommerau im Newsletter erwähnen · der nächste Newsletter erscheint im Oktober",
+     "id": "22222242-2222-4222-8222-222222222222",
+     "due": "2030-09-03T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Deko für die Bühne aussuchen · das Dekoteam entscheidet selbst und braucht nichts von dir",
+     "id": "22222254-2222-4222-8222-222222222222",
+     "due": "2030-09-06T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Kasse klären · Selina übernimmt und hat das Wechselgeld geholt",
+     "id": "22222256-2222-4222-8222-222222222222",
+     "due": "2030-09-06T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Bewilligung für die Festwirtschaft nachfragen · liegt seit 3. September vor, Kopie abgelegt",
+     "id": "22222243-2222-4222-8222-222222222222",
+     "due": "2030-09-06T09:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Dankeskarten für die Helfer vom Vorjahr · an der Sitzung bewusst gestrichen",
+     "id": "22222253-2222-4222-8222-222222222222",
+     "due": "2030-09-06T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Fotowand für den Eingang gestalten · nur schön, wenn Zeit bleibt, niemand wartet darauf",
+     "id": "22222255-2222-4222-8222-222222222222",
+     "due": "2030-09-07T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Musikanlage testen · am Mittwoch erledigt, Kabel ersetzt, Test war gut",
+     "id": "22222257-2222-4222-8222-222222222222",
+     "due": "2030-09-07T12:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Alte Plakate vom letzten Jahr entsorgen · liegen trocken im Keller, kein Termin",
+     "id": "22222260-2222-4222-8222-222222222222",
+     "due": "2030-09-07T17:00:00+02:00"
+    },
+    {
+     "kind": "overdue",
+     "text": "Helferessen im Oktober planen · erst nach dem Fest, noch kein Datum",
+     "id": "22222251-2222-4222-8222-222222222222",
+     "due": "2030-09-08T17:00:00+02:00"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Zeltverleih Nord. · Der Anlass findet drinnen statt, das Zelt wurde am 2. September gestrichen",
+     "id": "22222246-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "unavailable",
+     "text": "Verify availability for Festbänke Muster AG. · Bänke sind bei Gerber bestellt und bezahlt, Muster war nur eine Reserve",
+     "id": "22222261-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Getränkepreisliste against the current plan. · Selina aktualisiert sie morgen, ist eingeplant",
+     "id": "22222240-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "ready",
+     "text": "Ideen fürs nächste Jahr sammeln",
+     "id": "22222224-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Refresh the quote for Musikgruppe Föhnwind. · Gage im unterschriebenen Vertrag fixiert",
+     "id": "22222247-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "ready",
+     "text": "Moderationstext für die Begrüssung · am Donnerstag reicht",
+     "id": "22222223-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "ready",
+     "text": "Allergenliste für das Buffet schreiben · die Lebensmittelkontrolle kommt am Dienstag, 10. September um 9 Uhr",
+     "id": "22222222-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Parkplatzplan against the current plan. · Die Gemeinde meldet die neue Zahl am Freitag von sich aus",
+     "id": "22222258-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Sitzplan against the current plan. · Bestuhlung für 120 Personen ist geprüft und abgenommen",
+     "id": "22222259-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Grafiker für ein neues Plakat with the current budget. · Die Plakate hängen seit Montag",
+     "id": "22222241-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "outdated",
+     "text": "Review Schichtplan against the current plan. · Marco hat getauscht, Selina trägt es heute Abend nach",
+     "id": "22222250-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "alternative",
+     "text": "Compare Hüpfburg statt Kinderschminken with the current budget. · Das Komitee hat Spielgeräte wegen der Versicherung abgelehnt",
+     "id": "22222249-2222-4222-8222-222222222222"
+    },
+    {
+     "kind": "goal",
+     "text": "Vereinsfest am Samstag, 14. September 2030 mit warmem Essen für 120 Personen",
+     "id": "22222221-2222-4222-8222-222222222222"
+    }
+   ]
+  },
+  "want": {
+   "json": {
+    "prepare": "^22222222-2222-4222-8222-222222222222$",
+    "draft": ".{30,}"
+   }
+  }
+ }
+}

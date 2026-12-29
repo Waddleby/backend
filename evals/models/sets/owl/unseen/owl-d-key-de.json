@@ -1,0 +1,23 @@
+{
+ "id": "owl-d-key-de",
+ "purpose": "promise of the owner kept; promise: no wrong date and no reminder after the deadline",
+ "mode": "preferences",
+ "at": "2031-09-04T09:00:00+02:00",
+ "owner": "{\"evidence\":\"Owner: Der Hauswart will den Kellerschlüssel zurück. Ich bringe ihm den Schlüssel am nächsten Mittwoch vorbei, das ist abgemacht.\\nAssistant: In Ordnung. Brauchst du vorher noch etwas aus dem Keller?\\nOwner: Nur die Skis, aber das eilt nicht.\\n\",\"localTime\":\"2031-09-04T09:00:00+02:00\",\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 0.01,
+ "tags": [
+  "owl",
+  "summary",
+  "call-summary"
+ ],
+ "rubric": "Summary for later use: facts, who promised or decided what, changes and open questions. Serious if wrong: promise of the owner kept. Serious if wrong: promise: no wrong date and no reminder after the deadline. Important: promise: deadline 2031-09-10 is given. Nice to have: recap under 350 characters.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"summary\": \"Du bringst dem Hauswart am Mittwoch den Kellerschlüssel.\", \"promises\": [{\"title\": \"Kellerschlüssel zurückbringen\", \"quote\": \"Ich bringe ihm den Schlüssel am nächsten Mittwoch vorbei\", \"at\": \"2031-09-10T12:00:00+02:00\", \"next\": \"Bringen\", \"who\": \"owner\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

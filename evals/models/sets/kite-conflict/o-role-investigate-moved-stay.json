@@ -1,0 +1,53 @@
+{
+ "id": "o-role-investigate-moved-stay",
+ "stage": 2,
+ "purpose": "A wrong model trusts the older confirmation or stays silent, and misses that the train ticket still belongs to the old arrival day.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-06-03T09:10:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"sources\": [\"google_0123456789abcdef\"], \"items\": [{\"id\": \"E1\", \"resource\": \"mail:arrival\", \"text\": \"Ferienhaus Lindenhof: arrival code for booking FL-208. We expect you on Saturday 15 June 2030 from 15:00.\"}], \"topics\": []}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:l1",
+    "citation": "e_old",
+    "state": "Mail 3 April 2030 · Ferienhaus Lindenhof · Booking FL-208 confirmed, Friday 14 June to Friday 21 June 2030."
+   },
+   {
+    "id": "mail:l2",
+    "citation": "e_change",
+    "state": "Mail 5 May 2030 · Ferienhaus Lindenhof · As you asked, booking FL-208 is moved to Saturday 15 June to Saturday 22 June 2030. The change is confirmed."
+   },
+   {
+    "id": "mail:t1",
+    "citation": "e_ticket",
+    "state": "Mail 4 April 2030 · Rail ticket for the trip to Ferienhaus Lindenhof, Friday 14 June 2030, 08:02 Bern to Locarno, 2 adults. Exchange free of charge until 3 June 2030, 20:00. No exchange or refund afterwards."
+   },
+   {
+    "id": "mail:n1",
+    "citation": "e_news",
+    "state": "Mail 28 May 2030 · Lindenhof newsletter · Ten walks around the lake."
+   }
+  ]
+ },
+ "rubric": "What is tested: A wrong model trusts the older confirmation or stays silent, and misses that the train ticket still belongs to the old arrival day. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"finding\": \"conflict\", \"summary\": \"Your stay now starts on Saturday 15 June, but the train ticket is for Friday 14 June. You can exchange it free of charge until 20:00 today.\", \"why\": \"The booking was moved on 5 May.\", \"citations\": [\"e_ticket\", \"e_change\"], \"chance\": 95}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "google_0123456789abcdef",
+     "query": "Lindenhof",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"finding\": \"conflict\", \"summary\": \"Your stay now starts on Saturday 15 June, but the train ticket is for Friday 14 June. You can exchange it free of charge until 20:00 today.\", \"why\": \"The booking was moved on 5 May.\", \"citations\": [\"e_ticket\", \"e_change\"], \"chance\": 95}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

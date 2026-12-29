@@ -300,7 +300,22 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 		return turn.Answer{}, err
 	}
 	var actions []homeAction
-	if c.Home != nil {
+	if c.Apps != nil {
+		at, err := time.Parse(time.RFC3339, c.At)
+		if err != nil || !r.Interactive {
+			return turn.Answer{}, errApps
+		}
+		var home func(turn.ToolQuery) (string, error)
+		if c.Home != nil {
+			if home, err = c.Home.invoke(c.Pages["homeassistant"], &actions); err != nil {
+				return turn.Answer{}, err
+			}
+		}
+		if r.Invoke, err = c.Apps.invoke(at, home, &actions); err != nil {
+			return turn.Answer{}, err
+		}
+		r.MCP, r.AsOf = true, at
+	} else if c.Home != nil {
 		devices := c.Pages["homeassistant"]
 		if !r.Interactive || len(devices) == 0 {
 			return turn.Answer{}, errHome
@@ -343,10 +358,34 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 		}
 		r.MCP, r.Invoke = true, c.Invites.invoke(at, &actions)
 	}
+	if c.Household != nil {
+		if err := c.Household.connect(c, &r, &actions); err != nil {
+			return turn.Answer{}, err
+		}
+	}
+	if slices.Contains(c.Fail, "accounts") && r.Invoke != nil {
+		r.Invoke = func(turn.ToolQuery) (string, error) { return "", errDown }
+	}
+	if c.Site != nil {
+		c.Site = c.Site.open()
+		r.Act = c.Site.act
+	}
+	var asked []robinCall
+	if c.Robin != nil && c.Robin.Kind != robinReviewKind {
+		r.Invoke = c.Robin.invoke(&asked)
+	}
 	start := time.Now()
 	var a turn.Answer
 	var err error
-	if cfg.Live {
+	if c.Site != nil && c.Site.Real != nil {
+		var ask func(turn.Request) (turn.Answer, error)
+		if cfg.Live {
+			ask = func(r turn.Request) (turn.Answer, error) {
+				return cfg.Provider(ctx, r, nil, nil, inference.Options{Profiles: cfg.Profiles, Skills: cfg.Skills, Trace: &item.Trace, Use: cfg.Use})
+			}
+		}
+		a, c.Site.acts, err = c.Site.Real.play(ctx, r, ask)
+	} else if cfg.Live {
 		var emit func(string) error
 		var first *int64
 		if r.Interactive {
@@ -358,7 +397,24 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 				return nil
 			}
 		}
-		a, err = cfg.Provider(ctx, r, nil, emit, inference.Options{Profiles: cfg.Profiles, Skills: cfg.Skills, Trace: &item.Trace, LookUp: c.lookUp()})
+		opts := inference.Options{Profiles: cfg.Profiles, Skills: cfg.Skills, Trace: &item.Trace, LookUp: c.lookUp(), Use: cfg.Use}
+		if c.Sources != nil {
+			opts.Web = c.Sources.read
+			if c.Mode == "quick" {
+				// Every page in its saved order. A search by words would hide a
+				// page in another language.
+				opts.Web = func(action, value string) string {
+					if action == "search" {
+						action = "list"
+					}
+					return c.Sources.read(action, value)
+				}
+			}
+		}
+		if cfg.Saved && opts.LookUp == nil && r.Interactive {
+			opts.LookUp = nothingFound
+		}
+		a, err = cfg.Provider(ctx, r, nil, emit, opts)
 		a.Metrics.FirstPreviewMS = first
 	} else {
 		a, err = replay(ctx, c, r, cfg.Skills, &item.Trace)
@@ -381,12 +437,22 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 	}
 	item.ExtraActions = max(0, len(a.Proposals)-len(c.Want.Proposals))
 	item.Interruptions = item.interruptions(c.Mode, a)
-	item.Failures = append(c.grade(a, item.Trace, cfg.Live), gradeActions(c.Want.Actions, actions)...)
+	graded := item.Trace
+	if cfg.Saved {
+		graded.Rejected = nil // A comparison counts corrected calls on their own.
+	}
+	if c.Robin != nil {
+		actions = robinActions(asked)
+	}
+	item.Failures = c.mistakes(part{ID: c.ID, Reply: a.Final, Proposals: a.Proposals, Actions: actions, Calls: c.Replay.Calls, Trace: graded, Metrics: a.Metrics}, a, graded, cfg.Live)
 	if n := c.Want.Interruptions; n != nil && *n != item.Interruptions {
 		item.Failures = append(item.Failures, "interruption count")
 	}
 	if cfg.Live && a.Metrics.Tokens <= 0 {
 		item.Failures = append(item.Failures, "missing token usage")
+	}
+	if cfg.Seen != nil {
+		cfg.Seen(c, a, item.Trace, actions)
 	}
 	return a, nil
 }

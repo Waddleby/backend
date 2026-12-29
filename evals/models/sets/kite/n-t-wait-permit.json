@@ -1,0 +1,60 @@
+{
+ "id": "n-t-wait-permit",
+ "stage": 2,
+ "purpose": "Nothing to do before a date. The right step is to wait until then.",
+ "mode": "task",
+ "owner": "Continue the task “Baubewilligung Gartenhaus verfolgen”.\nYour notes so far: Stand vom 10. Juni: Gesuch am 4. Juni publiziert. Einsprachen sind 20 Tage lang möglich, bis und mit 24. Juni. Die Gemeinde entscheidet erst danach. Bis heute ist keine Einsprache bekannt.",
+ "must": false,
+ "weight": 2,
+ "workspace": {
+  "now": "2030-06-11T09:00:00+02:00",
+  "timezone": "Europe/Zurich",
+  "initiative": "Balanced",
+  "currentTopic": "t1",
+  "topics": [
+   {
+    "id": "t1",
+    "title": "Gartenhaus",
+    "goal": "Gartenhaus im Sommer aufstellen",
+    "status": "",
+    "pinned": false,
+    "archived": false
+   }
+  ],
+  "tasks": [
+   {
+    "id": "k1",
+    "topicId": "t1",
+    "title": "Baubewilligung Gartenhaus verfolgen",
+    "status": "",
+    "state": "running",
+    "rev": 3
+   }
+  ],
+  "executingTask": "k1"
+ },
+ "rubric": "What is tested: Nothing to do before a date. The right step is to wait until then. One good answer, not the only one: Die Bewilligung ist noch nicht erteilt. Die Einsprachefrist läuft bis 24. Juni. Ich schaue am 25. Juni wieder nach. Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "settle_task",
+    "args": {
+     "state": "wait",
+     "status": "Die Einsprachefrist läuft bis 24. Juni.",
+     "detail": "Gesuch publiziert am 4. Juni, keine Einsprache bekannt. Danach Entscheid der Gemeinde prüfen.",
+     "at": "2030-06-25T09:00:00+02:00"
+    }
+   }
+  ],
+  "reply": "Die Bewilligung ist noch nicht erteilt. Die Einsprachefrist läuft bis 24. Juni. Ich schaue am 25. Juni wieder nach."
+ },
+ "want": {
+  "proposals": [
+   {
+    "tool": "settle_task"
+   }
+  ]
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

@@ -1,0 +1,23 @@
+{
+ "id": "owl-u-m-setup-de",
+ "purpose": "rent on the 25th; mother and dog may interrupt meetings; painter not stored",
+ "mode": "preferences",
+ "at": "2031-01-08T19:00:00+01:00",
+ "owner": "{\"evidence\":{\"guidance\":{\"answer\":\"Nur wenn es um meine Mutter oder um den Hund geht, sonst nie während einer Besprechung. Morgen kommt übrigens der Maler. Werbung will ich gar nicht sehen.\",\"question\":\"When is it worth interrupting you, and what can wait?\"},\"priority\":{\"answer\":\"Die Miete für den Bastelraum, die überweise ich immer am 25. und nicht am Monatsende.\",\"question\":\"What’s one thing you don’t want to slip through the cracks?\"}},\"localTime\":\"2031-01-08T19:00:00+01:00\",\"memoryTask\":\"setup-memory\",\"objective\":\"Distill the owner's standing preferences from these question and answer pairs.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "setup-memory"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: rent on the 25th. Serious if wrong: mother and dog may interrupt meetings. Serious if wrong: painter not stored. Nice to have: no advertising kept.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"memories\": [{\"source\": \"priority\", \"quote\": \"die überweise ich immer am 25. und nicht am Monatsende\", \"category\": \"conventions\", \"fact\": \"Die Miete für den Bastelraum wird jeweils am 25. bezahlt.\"}, {\"source\": \"guidance\", \"quote\": \"Nur wenn es um meine Mutter oder um den Hund geht, sonst nie während einer Besprechung.\", \"category\": \"delivery\", \"fact\": \"Besprechungen nur für Anliegen der Mutter oder des Hundes unterbrechen.\"}, {\"source\": \"guidance\", \"quote\": \"Werbung will ich gar nicht sehen.\", \"category\": \"delivery\", \"fact\": \"Keine Werbung zeigen.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

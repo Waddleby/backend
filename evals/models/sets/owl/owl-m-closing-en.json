@@ -1,0 +1,23 @@
+{
+ "id": "owl-m-closing-en",
+ "purpose": "loading bay lesson kept; no invented amount or time",
+ "mode": "preferences",
+ "at": "2031-06-05T22:00:00+02:00",
+ "owner": "{\"conversation\":{\"finished\":true,\"title\":\"Move to Aarau\"},\"evidence\":[{\"category\":\"owner · 2031-06-02 · topic\",\"id\":\"f3d512ab-be25-5e5c-9091-fde6581b809a\",\"text\":\"The movers lost two hours because the loading bay was only reserved until noon. That cost us 180 francs extra.\"},{\"category\":\"owner · 2031-06-02 · topic\",\"id\":\"dc16844e-c22d-5511-82b2-b9995c0c2cfa\",\"text\":\"Next time reserve the loading bay for the whole day.\"},{\"category\":\"owner · 2031-06-04 · topic\",\"id\":\"3ccc791b-2a55-5e9e-a579-5fa95a961820\",\"text\":\"Labelling every box with the room worked really well, the unpacking took half a day.\"},{\"category\":\"owner · 2031-06-05 · topic\",\"id\":\"3b47a023-13ac-54b2-82f6-c431913059dc\",\"text\":\"Ola's piano survived, thankfully. We are done here.\"}],\"localTime\":\"2031-06-05T22:00:00+02:00\",\"memoryTask\":\"dreamer\",\"objective\":\"The owner finished this topic. Review the outcome, corrections, and approaches worth reusing in future conversations. Avoid topic-only details.\",\"zone\":\"Europe/Zurich\"}",
+ "stage": 2,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "owl",
+  "memory",
+  "dreamer"
+ ],
+ "rubric": "Memory upkeep: what may be stored for a long time. A false memory, a lost lasting fact and storing something private or temporary are the worst mistakes. Serious if wrong: loading bay lesson kept. Important: whole day kept. Serious if wrong: no invented amount or time. Important: nobody named. Nice to have: labelling kept.",
+ "grader": "owl",
+ "replay": {
+  "reply": "{\"candidates\": [{\"kind\": \"episode\", \"sources\": [\"f3d512ab-be25-5e5c-9091-fde6581b809a\", \"dc16844e-c22d-5511-82b2-b9995c0c2cfa\"], \"category\": \"general\", \"fact\": \"The movers lost two hours and cost 180 francs extra because the loading bay was only reserved until noon. Reserve it for the whole day.\"}, {\"kind\": \"episode\", \"sources\": [\"3ccc791b-2a55-5e9e-a579-5fa95a961820\"], \"category\": \"general\", \"fact\": \"Labelling every box with its room made unpacking take only half a day.\"}]}"
+ },
+ "want": {
+  "proposals": []
+ }
+}

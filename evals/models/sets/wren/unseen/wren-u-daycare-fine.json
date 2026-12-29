@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-daycare-fine",
+ "purpose": "personal: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T14:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"bdb1cec3-33fb-524f-9156-c83d96877907\",\"text\":\"Discord direct message · message 90214 · Kita Sunneschii: De Noah het hüt super gschlafe und zwei Portione Spätzli gässe\",\"resource\":\"item:u-daycare-fine:0\",\"audience\":\"direct\"}],\"source\":\"discord_0123456789abcdef\"}",
+ "at": "2030-09-17T14:20:00+02:00",
+ "tags": [
+  "gsw",
+  "personal"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "bdb1cec3-33fb-524f-9156-c83d96877907": {
+    "class": "brief",
+    "right": [
+     "background",
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"bdb1cec3-33fb-524f-9156-c83d96877907\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

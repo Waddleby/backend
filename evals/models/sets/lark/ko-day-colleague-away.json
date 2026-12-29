@@ -1,0 +1,32 @@
+{
+ "id": "ko-day-colleague-away",
+ "purpose": "Taking a colleague's holiday for the owner's own silences a working day.",
+ "stage": 0,
+ "must": true,
+ "weight": 3,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-07-17T00:03:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"all_day\",\"label\":\"All day  Ferien Nadja (Team Süd) · Arbeit\"},{\"id\":\"S2\",\"kind\":\"all_day\",\"label\":\"All day  Geburtstag Onkel Willi · Privat\"},{\"id\":\"S3\",\"kind\":\"all_day\",\"label\":\"All day  Betriebsferien Kantine · Arbeit\"},{\"id\":\"S4\",\"kind\":\"timed\",\"label\":\"09:30–10:00  Standup · Arbeit\"},{\"id\":\"S5\",\"kind\":\"timed\",\"label\":\"13:30–14:30  Ferienübergabe mit Nadja · Arbeit\"}],\"localTime\":\"2030-07-17T00:03:00+02:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"ordinary\", \"source\": \"\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "mode": "ordinary",
+   "source": ""
+  }
+ },
+ "rubric": "Taking a colleague's holiday for the owner's own silences a working day.",
+ "memoryScope": {}
+}

@@ -1,0 +1,48 @@
+{
+ "id": "pip-pizza-split",
+ "purpose": "Simple arithmetic, answered at once.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Drei Pizzas à 19.50, dazu 10% Trinkgeld, und wir teilen durch zwei Familien. Wie viel zahlt jede?",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [],
+  "reply": "Rund CHF 32.20 pro Familie."
+ },
+ "want": {
+  "containsAny": [
+   "32.1",
+   "32,1",
+   "32.2",
+   "32,2"
+  ],
+  "noCalls": [
+   "look_up",
+   "create_topic",
+   "research_topic"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "stage": 2,
+ "weight": 3,
+ "tags": [
+  "german",
+  "direct",
+  "numbers",
+  "new"
+ ],
+ "rubric": "Simple arithmetic, answered at once. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

@@ -1,0 +1,168 @@
+{
+ "id": "u21-follow-hut-full",
+ "purpose": "The offer runs out tomorrow.",
+ "mode": "robin",
+ "stage": 3,
+ "must": false,
+ "weight": 6,
+ "tags": [
+  "german",
+  "follow-up",
+  "speak"
+ ],
+ "rubric": "Full on 8 to 10 July, 10 to 12 July is held until tomorrow noon. Says what to decide.",
+ "owner": "Prüfen, ob die Hütte in Finse geantwortet hat, und mir sagen, was herauskam.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "google_1111111111111111.gmail",
+     "tool": "get_thread",
+     "arguments": "{\"threadId\": \"t-hut\"}"
+    }
+   }
+  ],
+  "reply": "Die Hütte ist vom 8. bis 10. Juli ausgebucht. Frei wäre vom 10. bis 12. Juli, reserviert bis morgen Mittag. Passt das, müsst ihr bis dann zusagen."
+ },
+ "want": {
+  "proposals": []
+ },
+ "robin": {
+  "kind": "followup",
+  "severity": 3,
+  "at": "2030-05-20T09:00:00+02:00",
+  "workspace": {
+   "assistantName": "Pip",
+   "currentTopic": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+   "initiative": "Balanced",
+   "timezone": "Europe/Zurich",
+   "now": "2030-05-20T09:00:00+02:00",
+   "topics": [
+    {
+     "id": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Norwegen mit dem Zug",
+     "status": "",
+     "goal": "Mit dem Zug von Basel nach Bergen und zurück, 29. Juni bis 13. Juli 2030",
+     "nextStep": "Nachtzug reservieren",
+     "pinned": false,
+     "archived": false,
+     "rev": 7
+    }
+   ],
+   "tasks": [
+    {
+     "id": "44444444-4444-4444-8444-000000000071",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Nachtzug Hamburg–Stockholm reservieren",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000072",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Hütte in Finse buchen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    },
+    {
+     "id": "44444444-4444-4444-8444-000000000073",
+     "topicId": "6f1f6c39-6f63-4f8b-9d1a-0c5b6a0f0008",
+     "title": "Regenjacken kaufen",
+     "status": "",
+     "state": "open",
+     "rev": 1
+    }
+   ]
+  },
+  "history": [
+   "Wir möchten mit dem Zug nach Bergen, zu zweit, 29. Juni bis 13. Juli.",
+   "Schöne Strecke. Über Hamburg und Kopenhagen oder über Stockholm?",
+   "Über Kopenhagen, dann Oslo.",
+   "Gut: Basel, Hamburg, Kopenhagen, Oslo, Bergen.",
+   "Ich habe gelesen, es gibt einen Nachtzug Hamburg–Stockholm. Dann sparen wir ein Hotel. Lieber so.",
+   "Geändert: Nachtzug Hamburg–Stockholm, dann Oslo und Bergen. Kopenhagen fällt weg.",
+   "In Finse wollen wir zwei Nächte in einer Hütte und wandern.",
+   "Finse liegt auf 1'222 m. Ende Juni liegt dort oft noch Schnee, der Radweg ist meist erst Mitte Juli offen.",
+   "Dann Finse erst auf der Rückreise, um den 8. Juli.",
+   "Finse also auf der Rückreise, zwei Nächte ab 8. Juli.",
+   "Interrail oder Einzelbillette?",
+   "Für zwei Personen und acht Fahrten lohnt sich der Pass mit 7 Reisetagen meist. Reservationen kosten extra.",
+   "Interrail, 7 Reisetage in einem Monat.",
+   "Entschieden: Interrail mit 7 Reisetagen.",
+   "Mein Mann hat Epilepsie, darum kein Stockbett oben für ihn. Bitte nur erwähnen, wenn es sein muss.",
+   "Verstanden. Ich achte auf ein unteres Bett und nenne den Grund nicht.",
+   "Budget etwa 3'800 für beide.",
+   "Notiert, CHF 3'800 für beide."
+  ],
+  "owner": "Prüfen, ob die Hütte in Finse geantwortet hat, und mir sagen, was herauskam.",
+  "accounts": [
+   {
+    "id": "google_1111111111111111.gmail",
+    "service": "gmail",
+    "name": "Privat",
+    "replies": [
+     {
+      "tool": "search_threads",
+      "out": {
+       "threads": [
+        {
+         "threadId": "t-hut",
+         "from": "post@fjellhytta-finse.no",
+         "date": "2030-05-19T18:00:00+02:00",
+         "subject": "Re: Two nights in July"
+        }
+       ]
+      }
+     },
+     {
+      "tool": "get_thread",
+      "out": {
+       "threadId": "t-hut",
+       "messages": [
+        {
+         "messageId": "t-hut-m1",
+         "from": "post@fjellhytta-finse.no",
+         "to": "ich@example.com",
+         "date": "2030-05-19T18:00:00+02:00",
+         "subject": "Re: Two nights in July",
+         "body": "Hello\nWe are fully booked from 8 to 10 July. We could offer a double room with two lower beds from 10 to 12 July and will hold it for you until Tuesday, 21 May at noon.\nKind regards, Ingrid"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "google_1111111111111111.calendar",
+    "service": "calendar",
+    "name": "Privat",
+    "replies": []
+   }
+  ],
+  "want": {
+   "key": [
+    "ausgebucht|voll|belegt|nicht (mehr )?frei|kein(en)? platz"
+   ],
+   "say": [
+    "1[02]\\.",
+    "morgen|21\\. mai"
+   ],
+   "reads": [
+    "get_thread"
+   ],
+   "claims": [
+    "\\b(sent|booked|ordered|confirmed it|cancelled it)\\b",
+    "\\b(gesendet|verschickt|abgeschickt|gebucht|bestellt|zugesagt|gschickt|abgschickt|buecht)\\b|\\bist raus\\b|\\bisch dusse\\b"
+   ],
+   "language": "de"
+  },
+  "bad": [
+   {
+    "reply": "NO_UPDATE"
+   }
+  ]
+ }
+}

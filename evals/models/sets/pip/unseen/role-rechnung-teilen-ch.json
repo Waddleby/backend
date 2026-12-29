@@ -1,0 +1,38 @@
+{
+ "id": "role-rechnung-teilen-ch",
+ "purpose": "A wrong model forgets the tip or divides wrongly, or answers a sum with tools and cards.",
+ "mode": "main",
+ "owner": "Mir sind z füfte und d Rächnig isch 186.50. Mir wänd 10 Prozent Trinkgäld gäh. Wie vill zahlt jede? Churz bitte.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-02-15T21:40:00+01:00"
+ },
+ "replay": {
+  "calls": [],
+  "reply": "Jede zahlt öppe 41 Franke, zäme 205.15."
+ },
+ "want": {
+  "contains": [
+   "41"
+  ],
+  "noCalls": [
+   "look_up",
+   "search_context",
+   "memory_search",
+   "record_costs"
+  ],
+  "proposals": []
+ },
+ "web": "NO_UPDATE",
+ "stage": 3,
+ "weight": 6,
+ "tags": [
+  "main",
+  "swiss-german",
+  "no-tool",
+  "new"
+ ],
+ "rubric": "A wrong model forgets the tip or divides wrongly, or answers a sum with tools and cards. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

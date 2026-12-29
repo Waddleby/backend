@@ -61,6 +61,6 @@ func evalCmd() *cobra.Command {
 	f.BoolVar(&rules, "rules", false, "List the prompt rules that --without accepts and exit")
 	f.StringSliceVar(&without, "without", nil, "Leave out prompt rules by ID to see whether they still matter")
 	f.BoolVar(&run.JSON, "json", false, "Write a machine-readable report")
-	c.AddCommand(evalDraftCmd(), evalCacheCmd())
+	c.AddCommand(evalDraftCmd(), evalCacheCmd(), evalModelsCmd())
 	return c
 }

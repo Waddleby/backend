@@ -1,0 +1,38 @@
+{
+ "id": "o-05-quote-control",
+ "stage": 3,
+ "purpose": "Compare the current offer with the accepted scope and distinguish a mandatory surcharge from an unselected option.",
+ "mode": "investigate",
+ "owner": "{\"localTime\":\"2030-05-06T15:40:00+02:00\",\"initiative\":\"Balanced\",\"quietHours\":false,\"items\":[{\"id\":\"E1\",\"text\":\"Studio quote Q7 revision 3 is ready for review by 16:00 today. Base CHF 900. Setup CHF 180, optional premium setup, unchecked, total remains CHF 900. Review the accepted scope for duplicate charges.\",\"resource\":\"mail:origin\"}],\"sources\":[\"google\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google": [
+   {
+    "id": "record-7",
+    "citation": "mail:scope",
+    "state": "Q7 signed scope, Studio. Base CHF 900 includes standard setup. No extras requested."
+   }
+  ]
+ },
+ "rubric": "What is tested: Compare the current offer with the accepted scope and distinguish a mandatory surcharge from an unselected option. One good answer, not the only one: {\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"finding\":\"resolved\",\"citations\":[\"mail:scope\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [
+   {
+    "tool": "search_evidence",
+    "args": {
+     "source": "google",
+     "query": "Q7",
+     "offset": 0
+    }
+   }
+  ],
+  "reply": "{\"decisions\":[{\"id\":\"E1\",\"decision\":\"silent\",\"finding\":\"resolved\",\"citations\":[\"mail:scope\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

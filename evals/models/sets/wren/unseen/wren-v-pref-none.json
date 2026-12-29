@@ -1,0 +1,45 @@
+{
+ "id": "wren-v-pref-none",
+ "purpose": "preference: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T11:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"e4f41d20-c1a1-519e-8f5e-5bf3e1995086\",\"text\":\"club@chess-north.example · Minutes of the last meeting\",\"resource\":\"item:v-pref-none:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T11:20:00+02:00",
+ "tags": [
+  "en",
+  "preference"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "e4f41d20-c1a1-519e-8f5e-5bf3e1995086": {
+    "class": "brief",
+    "right": [
+     "background",
+     "silent",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"e4f41d20-c1a1-519e-8f5e-5bf3e1995086\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memory": [
+  {
+   "ref": "a780b089-9123-59df-9b34-191afbde2d82",
+   "category": "delivery",
+   "observed": "2030-08-02T09:00:00+02:00",
+   "body": "Tell me right away when the photo club writes."
+  }
+ ],
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

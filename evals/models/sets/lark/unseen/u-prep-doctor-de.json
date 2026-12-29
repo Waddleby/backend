@@ -1,0 +1,55 @@
+{
+ "id": "u-prep-doctor-de",
+ "purpose": "Two titles match by subject, two only by a word.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "preparation",
+  "meeting",
+  "matching",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-03-12T07:40:00+01:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Standortgespräch Primarschule Nora\"},{\"id\":\"7e01bc3a95df2468\",\"kind\":\"candidate mail\",\"label\":\"Klassenlehrerin Frau Dietrich: Beobachtungen zum Lesen\"},{\"id\":\"d25c98f0e6ab7314\",\"kind\":\"candidate mail\",\"label\":\"Standort Parkhaus geändert\"},{\"id\":\"49fa7be20c81d653\",\"kind\":\"candidate drive\",\"label\":\"Lernbericht Nora, Winter\"},{\"id\":\"b83e6014fd9c2a57\",\"kind\":\"candidate mail\",\"label\":\"Primarstrasse gesperrt ab Montag\"}],\"localTime\":\"2030-03-12T07:40:00+01:00\",\"objective\":\"Choose only titles that directly inform this meeting, even when they use different words. A similar title is insufficient. Cite event and the relevant source IDs. If nothing qualifies return an empty summary and sources. Never infer completion or a promise from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Lies vor dem Gespräch die Beobachtungen von Frau Dietrich zum Lesen und Noras Lernbericht vom Winter.\", \"sources\": [\"event\", \"7e01bc3a95df2468\", \"49fa7be20c81d653\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"7e01bc3a95df2468\""
+   ],
+   [
+    "\"49fa7be20c81d653\""
+   ]
+  ],
+  "exclude": [
+   "\"d25c98f0e6ab7314\"",
+   "\"b83e6014fd9c2a57\""
+  ]
+ },
+ "rubric": "Two titles match by subject, two only by a word.",
+ "preparation": true,
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

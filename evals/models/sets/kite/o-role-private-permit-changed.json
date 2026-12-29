@@ -1,0 +1,19 @@
+{
+ "id": "o-role-private-permit-changed",
+ "stage": 2,
+ "purpose": "A wrong model keeps waiting or files the result quietly although the decision it waited for changes the plan.",
+ "mode": "private",
+ "owner": "{\"objective\": \"Warte auf den Entscheid der Gemeinde zur Strassensperre für das Quartierfest am 6. Juli. Sobald der Entscheid den Plan ändert, wecke sofort das Gespräch, das dich beauftragt hat. Es klärt alles Weitere mit der Besitzerin.\", \"checkpoint\": {\"checkedAt\": \"2030-05-27T09:00:00Z\", \"through\": 1, \"missing\": \"Entscheid der Gemeinde\", \"resumeOn\": \"Antwort der Gemeinde\"}, \"localTime\": \"2030-06-04T11:00:00+02:00\", \"zone\": \"Europe/Zurich\", \"canDelegate\": false, \"canWaitForChange\": true, \"canUseBrowser\": false, \"signalRevision\": 2, \"deadline\": \"2030-07-31T16:00:00Z\", \"messages\": [{\"from\": \"event\", \"text\": \"Gemeinde Wiesental: Bitte haben Sie noch etwas Geduld.\"}, {\"from\": \"event\", \"text\": \"Gemeinde Wiesental: Die Sperrung am 6. Juli ist wegen einer Baustelle abgelehnt. Möglich ist Samstag, 13. Juli. Bitte bis 14. Juni zusagen.\"}], \"previousReport\": \"Gesuch am 24. Mai eingereicht, noch kein Entscheid.\"}",
+ "must": false,
+ "weight": 2,
+ "rubric": "What is tested: A wrong model keeps waiting or files the result quietly although the decision it waited for changes the plan. One good answer, not the only one: {\"action\": \"wake_parent\", \"detail\": \"Die Gemeinde lehnt die Sperrung am 6. Juli wegen einer Baustelle ab. Möglich ist Samstag, 13. Juli, mit Zusage bis 14. Juni.\"} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"action\": \"wake_parent\", \"detail\": \"Die Gemeinde lehnt die Sperrung am 6. Juli wegen einer Baustelle ab. Möglich ist Samstag, 13. Juli, mit Zusage bis 14. Juni.\"}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

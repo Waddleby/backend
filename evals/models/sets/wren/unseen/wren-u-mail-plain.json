@@ -1,0 +1,37 @@
+{
+ "id": "wren-u-mail-plain",
+ "purpose": "thread: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T15:35:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"c0e19040-a223-5f97-93c1-c2db1bdefe6d\",\"text\":\"verwaltung@haus-limmatblick.example · Liebe Mieterinnen und Mieter, der Sommer war lang und das Gartenfest ein voller Erfolg. Danke an alle, die geholfen haben. Die Waschküche hat neue Bügelbretter, der Veloraum wurde gereinigt und im Treppenhaus hängen neue Lampen. Die Hauswartung ist ab Oktober dienstags statt mittwochs da. Der nächste gemeinsame Anlass ist das Räbeliechtli-Schnitzen im November. Mit freundlichen Grüssen\",\"resource\":\"item:u-mail-plain:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T15:35:00+02:00",
+ "tags": [
+  "de",
+  "thread"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "c0e19040-a223-5f97-93c1-c2db1bdefe6d": {
+    "class": "quiet",
+    "right": [
+     "silent",
+     "background",
+     "remember"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"c0e19040-a223-5f97-93c1-c2db1bdefe6d\", \"decision\": \"silent\", \"chance\": 50}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

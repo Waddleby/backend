@@ -1,0 +1,37 @@
+{
+ "id": "s-day-comp-time",
+ "purpose": "A single day off, written in German.",
+ "stage": 2,
+ "weight": 2,
+ "tags": [
+  "day",
+  "day",
+  "day",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-04-26T00:03:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"timed\",\"label\":\"08:00–08:20  Kinder zur Schule · Familie\"},{\"id\":\"S2\",\"kind\":\"all_day\",\"label\":\"All day  Ich: frei, Überzeit abbauen · Arbeit\"},{\"id\":\"S3\",\"kind\":\"all_day\",\"label\":\"All day  Lara krank · Arbeit\"},{\"id\":\"S4\",\"kind\":\"timed\",\"label\":\"15:00–16:00  Velo zur Reparatur · Privat\"}],\"localTime\":\"2030-04-26T00:03:00+02:00\",\"objective\":\"Classify the owner's local day from the authorized calendar. Return only day classification JSON.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"mode\": \"off\", \"source\": \"S2\"}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {},
+  "containsEach": [
+   [
+    "\"off\"",
+    "\"vacation\""
+   ],
+   [
+    "\"S2\""
+   ]
+  ]
+ },
+ "rubric": "A single day off, written in German.",
+ "memoryScope": {}
+}

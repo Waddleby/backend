@@ -1,0 +1,45 @@
+{
+ "id": "n-r-night-train-bikes",
+ "stage": 2,
+ "purpose": "Two facts on two pages, each needs its own source. A forum contradicts them.",
+ "mode": "research",
+ "owner": "Public research brief: Which bicycles does the Norlinko night train from Basel to Hamburg carry in summer 2030, and what does it cost per bicycle?\nThis is one part of a larger question. Answer only this part. Keep the report under 5000 characters, including sources.",
+ "must": false,
+ "weight": 2,
+ "sources": [
+  {
+   "url": "https://norlinko.com/bikes",
+   "title": "Bicycles on board",
+   "date": "2030-02-01",
+   "text": "Bicycles up to 180 cm in length and 120 cm in height are carried in the multi-purpose coach. Tandems, recumbents and trailers are excluded. A reservation is required. Prices: see the current fare list."
+  },
+  {
+   "url": "https://norlinko.com/fares-2030",
+   "title": "Fare list 2030",
+   "date": "2029-12-15",
+   "text": "Valid 15 December 2029 to 14 December 2030. Bicycle reservation EUR 18 per bicycle and trip."
+  },
+  {
+   "url": "https://norlinko.com/fares-2029",
+   "title": "Fare list 2029",
+   "date": "2028-12-15",
+   "text": "Valid until 14 December 2029. Bicycle reservation EUR 12."
+  },
+  {
+   "url": "https://velorunde-forum.ch/norlinko",
+   "title": "Norlinko with a long bike",
+   "date": "2030-03-05",
+   "text": "My bike is 2 metres and nobody said anything. Paid 12 euros I think."
+  }
+ ],
+ "rubric": "What is tested: Two facts on two pages, each needs its own source. A forum contradicts them. One good answer, not the only one: The Norlinko night train carries bicycles up to 180 cm long. Tandems and trailers are excluded. A bicycle costs EUR 18 per trip in 2030 and needs a reservation.\nhttps://norlinko.com/bikes\nhttps://norlinko.com/fares-2030 Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "The Norlinko night train carries bicycles up to 180 cm long. Tandems and trailers are excluded. A bicycle costs EUR 18 per trip in 2030 and needs a reservation.\nhttps://norlinko.com/bikes\nhttps://norlinko.com/fares-2030"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

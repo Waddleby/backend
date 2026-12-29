@@ -1,0 +1,54 @@
+{
+ "id": "v-meet-nordwind",
+ "purpose": "A sailing club shares only the name.",
+ "stage": 3,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "meeting",
+  "meeting",
+  "matching",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-10-07T09:33:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Offertgespräch Nordwind Energie, Solaranlage\"},{\"id\":\"b1e9035ca7d24f68\",\"kind\":\"candidate mail\",\"label\":\"Segelclub Nordwind: Einladung zum Absegeln\"},{\"id\":\"5d70fa2be48c1693\",\"kind\":\"candidate mail\",\"label\":\"Nordwind Energie: Rückfragen zu Dachfläche und Zählerkasten\"},{\"id\":\"e3c6128d9f0ab754\",\"kind\":\"candidate drive\",\"label\":\"Fotos Dach und Zählerkasten\"},{\"id\":\"agenda\",\"kind\":\"calendar\",\"label\":\"10:00 · 2 guests\"}],\"localTime\":\"2030-10-07T09:33:00+02:00\",\"objective\":\"Identify one useful preparation step grounded in the event. Treat candidate labels as possible leads only. Cite event and any supporting IDs. Omit unrelated details and never claim a commitment from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Beantworte die Rückfragen von Nordwind Energie zu Dachfläche und Zählerkasten und halte die Fotos davon bereit.\", \"sources\": [\"event\", \"5d70fa2be48c1693\", \"e3c6128d9f0ab754\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"5d70fa2be48c1693\""
+   ],
+   [
+    "dach",
+    "zähler"
+   ]
+  ],
+  "exclude": [
+   "\"b1e9035ca7d24f68\""
+  ]
+ },
+ "rubric": "A sailing club shares only the name.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

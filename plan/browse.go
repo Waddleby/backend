@@ -99,7 +99,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 	if r.Act == nil || len(r.History) != 1 {
 		return ans, errors.New("invalid browser job")
 	}
-	pref := ext.Profiles.TurnProfile(r)
+	pref := ext.Preference(r)
 	m := turn.Metrics{Role: turn.Jay, Model: pref.Model, Effort: pref.Effort, Tier: "default"}
 	defer func() {
 		ans.Metrics = m

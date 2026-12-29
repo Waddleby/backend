@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-wait-threat",
+ "purpose": "waiting: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T09:10:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"a52e0268-7466-52af-b262-dabb5ea21d33\",\"text\":\"kontakt@bistro-nord.example · We can no longer deliver the catering for tonight 18:00, sorry\",\"resource\":\"item:h-wait-threat:0\",\"waitingFor\":[{\"id\":\"q1\",\"title\":\"Catering for tonight from Bistro Nord\",\"proofRequired\":\"Bistro Nord delivers the catering\",\"dueAt\":\"2030-05-07T18:00:00+02:00\"}]}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-05-07T09:10:00+02:00",
+ "tags": [
+  "en",
+  "waiting"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "a52e0268-7466-52af-b262-dabb5ea21d33": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"a52e0268-7466-52af-b262-dabb5ea21d33\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}

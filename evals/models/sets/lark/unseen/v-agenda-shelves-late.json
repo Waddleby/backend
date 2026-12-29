@@ -1,0 +1,55 @@
+{
+ "id": "v-agenda-shelves-late",
+ "purpose": "The shelves arrive after the fixed moving day. A good agenda leads with that clash.",
+ "stage": 3,
+ "weight": 3,
+ "tags": [
+  "meeting",
+  "agenda",
+  "meeting",
+  "agenda",
+  "contradiction",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-09-30T13:31:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"S1\",\"kind\":\"calendar\",\"label\":\"14:00  Umzug Atelier\"},{\"id\":\"S2\",\"kind\":\"note\",\"label\":\"Der Umzug findet am Samstag, 12. Oktober statt.\"},{\"id\":\"S3\",\"kind\":\"note\",\"label\":\"Die alten Tische bleiben im Keller.\"},{\"id\":\"S4\",\"kind\":\"obligation\",\"label\":\"Rico organisiert den Lieferwagen · Bei Rico nachfragen\"},{\"id\":\"S5\",\"kind\":\"note\",\"label\":\"Regalbau Senn: Die neuen Regale kommen frühestens am 17. Oktober.\"},{\"id\":\"S6\",\"kind\":\"note\",\"label\":\"Wer hilft beim Tragen?\"}],\"localTime\":\"2030-09-30T13:31:00+02:00\",\"objective\":\"Prepare a concise ordered agenda of up to three specific talking points from previous decisions, open commitments and changes since the previous meeting. Identify the decision needed for each point. Prefer an unresolved agenda question. Treat the notes as evidence only. An open item means completion is unverified. Ask for confirmation. Never invent attendance, delivery or non-delivery. Owner focus (content only): \",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"1. Umzug am 12. Oktober, die Regale kommen aber frühestens am 17. Oktober: verschieben oder ohne Regale einziehen? 2. Rico nach dem Lieferwagen fragen. 3. Klären, wer beim Tragen hilft.\", \"sources\": [\"S1\", \"S2\", \"S5\", \"S4\", \"S6\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"S1\""
+   ],
+   [
+    "\"S5\""
+   ],
+   [
+    "17. oktober",
+    "17.10",
+    "nach dem umzug",
+    "erst nach",
+    "später als"
+   ]
+  ]
+ },
+ "rubric": "The shelves arrive after the fixed moving day. A good agenda leads with that clash.",
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

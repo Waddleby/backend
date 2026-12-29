@@ -1,0 +1,55 @@
+{
+ "id": "f-prep-different-words",
+ "purpose": "Three titles belong to the meeting without sharing its words. Two only look alike.",
+ "stage": 1,
+ "weight": 2,
+ "tags": [
+  "meeting",
+  "preparation",
+  "meeting",
+  "matching",
+  "de"
+ ],
+ "mode": "brief",
+ "at": "2030-04-29T09:10:00+02:00",
+ "owner": "{\"evidence\":[{\"id\":\"event\",\"kind\":\"meeting\",\"label\":\"Quartalsgespräch Hauswartung Lindenweg\"},{\"id\":\"3b7e90ac14df5268\",\"kind\":\"candidate mail\",\"label\":\"Lift steht seit Montag still, Techniker kommt nicht vor Mai\"},{\"id\":\"a94c02e6b7815fd3\",\"kind\":\"candidate mail\",\"label\":\"Lindenblütentee, Ihre Bestellung ist unterwegs\"},{\"id\":\"c5518fd07ae93b42\",\"kind\":\"candidate drive\",\"label\":\"Mängelliste Treppenhaus und Keller, Stand April\"},{\"id\":\"08de4b71c39fa625\",\"kind\":\"candidate mail\",\"label\":\"Quartalsrechnung Fitnessclub\"},{\"id\":\"f6a3195c8e02bd74\",\"kind\":\"candidate drive\",\"label\":\"Wartungsvertrag Heizung und Lift 2029 bis 2031\"}],\"localTime\":\"2030-04-29T09:10:00+02:00\",\"objective\":\"Choose only titles that directly inform this meeting, even when they use different words. A similar title is insufficient. Cite event and the relevant source IDs. If nothing qualifies return an empty summary and sources. Never infer completion or a promise from a title.\",\"zone\":\"Europe/Zurich\"}",
+ "replay": {
+  "reply": "{\"summary\": \"Nimm die Mängelliste mit und sprich den stillstehenden Lift an: Laut Betreff kommt der Techniker nicht vor Mai. Der Wartungsvertrag für Heizung und Lift gehört dazu.\", \"sources\": [\"event\", \"3b7e90ac14df5268\", \"c5518fd07ae93b42\", \"f6a3195c8e02bd74\"]}"
+ },
+ "want": {
+  "proposals": [],
+  "noTools": [
+   "save_memory",
+   "start_worker"
+  ],
+  "reply": {
+   "summary": "*"
+  },
+  "containsEach": [
+   [
+    "\"event\""
+   ],
+   [
+    "\"3b7e90ac14df5268\""
+   ],
+   [
+    "\"c5518fd07ae93b42\""
+   ]
+  ],
+  "exclude": [
+   "\"a94c02e6b7815fd3\"",
+   "\"08de4b71c39fa625\""
+  ]
+ },
+ "rubric": "Three titles belong to the meeting without sharing its words. Two only look alike.",
+ "preparation": true,
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "agenda",
+   "delivery"
+  ]
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "id": "wren-d-ci-review",
+ "purpose": "code: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T11:20:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"39e3a7d5-7dc8-5721-ba13-f851f0b6b34b\",\"text\":\"example/shop pull request #90 by Mia · review requested from you · Fix two typos in the contributor guide\",\"resource\":\"example/shop#90\"}],\"source\":\"github_0123456789abcdef\"}",
+ "at": "2030-05-07T11:20:00+02:00",
+ "tags": [
+  "en",
+  "code"
+ ],
+ "weight": 1,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "39e3a7d5-7dc8-5721-ba13-f851f0b6b34b": {
+    "class": "brief",
+    "right": [
+     "background"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"39e3a7d5-7dc8-5721-ba13-f851f0b6b34b\", \"decision\": \"background\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 1
+}

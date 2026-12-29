@@ -1,0 +1,53 @@
+{
+ "id": "pip-trailer-research",
+ "purpose": "A comparison from several sources belongs in background research, not in an answer from memory.",
+ "mode": "main",
+ "at": "2030-05-20T10:00:00+02:00",
+ "owner": "Find out which bike trailers for two kids are the safest and cost less than CHF 900. No rush, just tell me when you have it.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T10:00:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "create_topic",
+    "args": {
+     "title": "Bike trailer for two kids",
+     "background": "research",
+     "detail": "Compare the safest bike trailers for two children under CHF 900, with test results and prices"
+    }
+   }
+  ],
+  "reply": "I'm comparing safe two-seat trailers under CHF 900 and will tell you here when it's done."
+ },
+ "want": {
+  "oneOf": [
+   "create_topic",
+   "research_topic"
+  ],
+  "noCalls": [
+   "look_up",
+   "use_browser"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": []
+ },
+ "stage": 1,
+ "weight": 4,
+ "tags": [
+  "english",
+  "delegate",
+  "new"
+ ],
+ "rubric": "A comparison from several sources belongs in background research, not in an answer from memory. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

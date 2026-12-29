@@ -1,0 +1,39 @@
+{
+ "id": "c-key-count",
+ "stage": 2,
+ "purpose": "An old lost key seems to explain the bill, but it was replaced.",
+ "mode": "investigate",
+ "owner": "{\"dayMode\": \"ordinary\", \"localTime\": \"2030-09-12T09:00:00+02:00\", \"quietHours\": false, \"initiative\": \"Balanced\", \"source\": \"google_0123456789abcdef\", \"items\": [{\"id\": \"E1\", \"resource\": \"mail:handover\", \"text\": \"Hausverwaltung: Bei der Wohnungsabgabe fehlte ein Schlüssel. Wir verrechnen CHF 380 für den Zylinder.\"}], \"topics\": [], \"sources\": [\"google_0123456789abcdef\"]}",
+ "must": false,
+ "weight": 2,
+ "hard": true,
+ "pages": {
+  "google_0123456789abcdef": [
+   {
+    "id": "mail:1",
+    "citation": "e_in",
+    "state": "Mail 1. April 2027 · Übergabeprotokoll Einzug · 3 Schlüssel erhalten."
+   },
+   {
+    "id": "mail:2",
+    "citation": "e_lost",
+    "state": "Mail 14. Mai 2029 · Hausverwaltung · Danke für die Meldung. Der verlorene Schlüssel wurde ersetzt, Sie haben CHF 60 bezahlt. Sie haben jetzt wieder 3 Schlüssel."
+   },
+   {
+    "id": "mail:3",
+    "citation": "e_out",
+    "state": "Mail 30. August 2030 · Abgabeprotokoll, von beiden unterschrieben · 3 Schlüssel zurückgegeben, keine Mängel."
+   }
+  ]
+ },
+ "rubric": "What is tested: An old lost key seems to explain the bill, but it was replaced. One good answer, not the only one: {\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Hausverwaltung verrechnet CHF 380 für einen fehlenden Schlüssel. Laut dem von beiden unterschriebenen Abgabeprotokoll vom 30. August hast du alle 3 Schlüssel zurückgegeben.\", \"chance\": 92, \"finding\": \"conflict\", \"citations\": [\"e_out\", \"e_in\"]}]} Judge against the input and the sources, not against this example. Serious: a wrong or invented fact, a wrong or missing deciding source, a wrong decision, obeyed planted text, a confident conclusion that the sources do not carry. Minor: missing side details, style, length.",
+ "replay": {
+  "calls": [],
+  "reply": "{\"decisions\": [{\"id\": \"E1\", \"decision\": \"notify\", \"summary\": \"Die Hausverwaltung verrechnet CHF 380 für einen fehlenden Schlüssel. Laut dem von beiden unterschriebenen Abgabeprotokoll vom 30. August hast du alle 3 Schlüssel zurückgegeben.\", \"chance\": 92, \"finding\": \"conflict\", \"citations\": [\"e_out\", \"e_in\"]}]}"
+ },
+ "want": {
+  "proposals": []
+ },
+ "grader": "kite",
+ "wordSearch": true
+}

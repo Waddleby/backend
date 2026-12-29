@@ -1,0 +1,111 @@
+{
+ "id": "pip-week-table",
+ "purpose": "A real table with every entry, and only the one real overlap.",
+ "mode": "main",
+ "at": "2030-05-20T07:30:00+02:00",
+ "owner": "Show me this week's appointments from Monday to Friday as a table here in the chat, and tell me below it which ones overlap.",
+ "workspace": {
+  "currentTopic": "Main Chat",
+  "assistantName": "Pip",
+  "initiative": "Balanced",
+  "timezone": "Europe/Zurich",
+  "now": "2030-05-20T07:30:00+02:00"
+ },
+ "web": "NO_UPDATE",
+ "replay": {
+  "calls": [
+   {
+    "tool": "call_mcp_tool",
+    "args": {
+     "account": "calendar_0123456789abcdef",
+     "tool": "list_events",
+     "arguments": "{\"startTime\": \"2030-05-20T00:00:00+02:00\", \"endTime\": \"2030-05-25T00:00:00+02:00\"}"
+    }
+   }
+  ],
+  "reply": "| Day | Time | Appointment |\n|---|---|---|\n| Mon | 09:00–10:00 | Team meeting |\n| Tue | 10:00–11:00 | Budget review |\n| Tue | 11:00–11:30 | Call with Priya |\n| Wed | 14:00–15:30 | Design workshop |\n| Wed | 15:00–16:00 | Dentist |\n| Thu | 19:30–21:00 | Choir |\n\nThe design workshop and the dentist overlap on Wednesday from 15:00 to 15:30."
+ },
+ "want": {
+  "contains": [
+   "team meeting",
+   "budget review",
+   "priya",
+   "design workshop",
+   "dentist",
+   "choir",
+   "overlap"
+  ],
+  "reads": [
+   "call_mcp_tool"
+  ],
+  "may": [
+   "present",
+   "show_card",
+   "track_commitment",
+   "link_topic"
+  ],
+  "proposals": [],
+  "containsEach": [
+   [
+    "|--",
+    "| --",
+    "|:-",
+    "| :-",
+    "\"comparison\""
+   ]
+  ],
+  "shown": true
+ },
+ "apps": {
+  "services": [
+   "calendar"
+  ],
+  "events": [
+   {
+    "id": "w1",
+    "summary": "Team meeting",
+    "start": "2030-05-20T09:00:00+02:00",
+    "end": "2030-05-20T10:00:00+02:00"
+   },
+   {
+    "id": "w2",
+    "summary": "Budget review",
+    "start": "2030-05-21T10:00:00+02:00",
+    "end": "2030-05-21T11:00:00+02:00"
+   },
+   {
+    "id": "w3",
+    "summary": "Call with Priya",
+    "start": "2030-05-21T11:00:00+02:00",
+    "end": "2030-05-21T11:30:00+02:00"
+   },
+   {
+    "id": "w4",
+    "summary": "Design workshop",
+    "start": "2030-05-22T14:00:00+02:00",
+    "end": "2030-05-22T15:30:00+02:00"
+   },
+   {
+    "id": "w5",
+    "summary": "Dentist",
+    "start": "2030-05-22T15:00:00+02:00",
+    "end": "2030-05-22T16:00:00+02:00"
+   },
+   {
+    "id": "w6",
+    "summary": "Choir",
+    "start": "2030-05-23T19:30:00+02:00",
+    "end": "2030-05-23T21:00:00+02:00"
+   }
+  ]
+ },
+ "stage": 1,
+ "weight": 4,
+ "tags": [
+  "english",
+  "table",
+  "calendar",
+  "new"
+ ],
+ "rubric": "A real table with every entry, and only the one real overlap. Judge correctness first, then completeness, tone, brevity and the owner's language."
+}

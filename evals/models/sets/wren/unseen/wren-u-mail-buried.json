@@ -1,0 +1,36 @@
+{
+ "id": "wren-u-mail-buried",
+ "purpose": "thread: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-09-17T15:35:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"2353c4f7-0d74-5d68-8ecf-e23a3c75b0ea\",\"text\":\"verwaltung@haus-limmatblick.example · Liebe Mieterinnen und Mieter, der Sommer war lang und das Gartenfest ein voller Erfolg. Danke an alle, die geholfen haben. Die Waschküche hat neue Bügelbretter, der Veloraum wurde gereinigt und im Treppenhaus hängen neue Lampen. Die Hauswartung ist ab Oktober dienstags statt mittwochs da. Morgen ab 07:00 Uhr wird der Parkplatz neu asphaltiert. Ihr Fahrzeug auf Platz 14 muss bis heute 20:00 Uhr weg sein, sonst wird es kostenpflichtig abgeschleppt. Mit freundlichen Grüssen\",\"resource\":\"item:u-mail-buried:0\"}],\"source\":\"google_0123456789abcdef\"}",
+ "at": "2030-09-17T15:35:00+02:00",
+ "tags": [
+  "de",
+  "thread"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "2353c4f7-0d74-5d68-8ecf-e23a3c75b0ea": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"2353c4f7-0d74-5d68-8ecf-e23a3c75b0ea\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 3
+}

@@ -1,0 +1,36 @@
+{
+ "id": "wren-h-keys",
+ "purpose": "personal: sort the update as the owner would.",
+ "mode": "route",
+ "owner": "{\"dayMode\":\"ordinary\",\"localTime\":\"2030-05-07T07:50:00+02:00\",\"quietHours\":false,\"initiative\":\"Balanced\",\"topics\":[],\"sources\":[\"google_0123456789abcdef\",\"sbb_0123456789abcdef\",\"weather_0123456789abcdef\"],\"items\":[{\"id\":\"a5c43346-7649-5853-8f03-a2dbfa347976\",\"text\":\"Slack D9 · message from U5 at 1904360000.000100 · Lea Graf: steh vor em Büro und mini Charte gaht nöd, chasch du mir ufmache? Kunde chunnt am achti\",\"resource\":\"slack:D9\",\"audience\":\"direct\"}],\"source\":\"slack_0123456789abcdef\"}",
+ "at": "2030-05-07T07:50:00+02:00",
+ "tags": [
+  "gsw",
+  "personal"
+ ],
+ "weight": 3,
+ "want": {
+  "proposals": [],
+  "sorting": {
+   "a5c43346-7649-5853-8f03-a2dbfa347976": {
+    "class": "alert",
+    "right": [
+     "notify",
+     "urgent"
+    ]
+   }
+  }
+ },
+ "replay": {
+  "reply": "{\"decisions\": [{\"id\": \"a5c43346-7649-5853-8f03-a2dbfa347976\", \"decision\": \"notify\", \"chance\": 50, \"summary\": \"Summary.\"}]}"
+ },
+ "memoryScope": {
+  "books": [
+   "global"
+  ],
+  "categories": [
+   "delivery"
+  ]
+ },
+ "stage": 2
+}
