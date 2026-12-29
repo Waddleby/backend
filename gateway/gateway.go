@@ -79,6 +79,8 @@ type review struct {
 	Seen *sighting `json:"seen,omitempty"`
 	// Same is a digest of what Pip asked for, before the owner changed a word.
 	Same string `json:"same,omitempty"`
+	// Warnings name what is unusual. They are kept only while it is open.
+	Warnings []integration.PromptWarning `json:"warnings,omitempty"`
 	// Remind is when the owner may be told once more that this still waits.
 	Remind time.Time `json:"remind,omitzero"`
 	// Replaces is the ended request this one asks for again.
@@ -417,6 +419,10 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 // is its ID.
 func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery, replaces string) (_ string, callErr error) {
 	timer := c.Metrics.Request(q.Action)
+	// Everything below compares requests, and this says nothing about what one
+	// does. It only adds a warning.
+	elsewhere := q.Elsewhere
+	q.Elsewhere = false
 	var outcome string
 	defer func() {
 		if outcome == "" {
@@ -652,6 +658,13 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 	}
 	if r.Mode == "ask" || scope.StepRevision != "" {
+		c.mu.Unlock()
+		warnings := c.warn(ctx, t, r, q, seen, elsewhere)
+		c.mu.Lock()
+		if !unchanged() {
+			c.mu.Unlock()
+			return "", errDenied
+		}
 		defer c.mu.Unlock()
 		if scope.Topic == "" || len(c.reviews) >= maxKept {
 			if scope.Topic != "" {
@@ -740,6 +753,7 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if scope.Resume != "" {
 			v.Root = c.family(scope.Resume)
 		}
+		v.Warnings = warnings
 		v.Remind = reminder(time.Now(), v)
 		v.OriginID = origin
 		v.EditField = editableField(t.Service, q.Tool)

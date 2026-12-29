@@ -93,6 +93,9 @@ func (c *Service) prompt(v *review) integration.Prompt {
 	}
 	switch p.State {
 	case "pending":
+		for _, w := range v.Warnings {
+			p.Warnings = append(p.Warnings, integration.PromptWarning{Code: w.Code, Text: integration.Visible(w.Text)})
+		}
 		p.Expires, p.Remind = v.Expires.Truncate(time.Second), v.Remind.Truncate(time.Second)
 	case "unknown":
 		if home := promptHomes[cmp.Or(v.Via, v.Service)]; home != "" {
@@ -206,6 +209,13 @@ func (c *Service) details(v *review) *integration.PromptDetails {
 	text := ""
 	if v.EditField != "" && json.Unmarshal([]byte(v.Query.Arguments), &args) == nil {
 		text, _ = args[v.EditField].(string)
+	}
+	if len(v.Warnings) > 0 {
+		var lines []string
+		for _, w := range v.Warnings {
+			lines = append(lines, integration.Visible(w.Text))
+		}
+		d.Fields = append(d.Fields, integration.PromptField{Label: integration.WarningField, Value: strings.Join(lines, "\n")})
 	}
 	editable := text != "" && integration.Visible(text) == text
 	for _, f := range card.Fields {

@@ -47,8 +47,20 @@ type Prompt struct {
 	Question  *Question                   `json:"question,omitempty"`
 	Thread    *agenttools.CodingThread    `json:"thread,omitempty"`
 	Questions []agenttools.CodingQuestion `json:"questions,omitzero"`
-	Details   *PromptDetails              `json:"details,omitempty"`
+	// Warnings are only on an open approval. The first field repeats them for a
+	// client that does not know them.
+	Warnings []PromptWarning `json:"warnings,omitempty"`
+	Details  *PromptDetails  `json:"details,omitempty"`
 }
+
+// PromptWarning is something unusual about an approval, found by a fixed rule.
+type PromptWarning struct {
+	Code string `json:"code"`
+	Text string `json:"text"`
+}
+
+// WarningField is the label of the field that repeats the warnings.
+const WarningField = "Check first"
 
 type Question struct {
 	Mode     string           `json:"mode"`

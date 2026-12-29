@@ -27,6 +27,10 @@ The [old target design](../../ARCHITECTURE.md) wanted no timer at all for approv
 - **Ask again** is deterministic. The gateway repeats the arguments and reads the rest again, so it costs no model turn and cannot invent anything. A model would write a better answer to a changed conversation, and the owner can still ask Pip for that.
 - Nothing wakes Pip when a request expires. The card says it, and a message in the night would not help.
 
+## Warnings
+
+A card can carry [warnings](../../deploy/connectors.md#warnings-on-a-card). They come from fixed rules, because a model that reads the same mail as Pip can be talked into silence by it. They never block: the owner may have a good reason, and a rule that blocks would soon be switched off. Every rule has a counterexample in [its test](../../gateway/warnings_test.go) that must stay quiet.
+
 ## What we left out
 
 - **A setting for the time.** Nobody has asked for one, and a longer limit for a lock would be a mistake that is easy to make.

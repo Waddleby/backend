@@ -521,10 +521,13 @@ func (s *session) propose(f frame) (resultErr error) {
 	}
 	if s.invoke != nil && (params.Tool == "list_mcp_tools" || params.Tool == "inspect_mcp_tool" || params.Tool == "call_mcp_tool" || params.Tool == "mcp_result" && (s.interactive || s.resume) || params.Tool == turn.Withdraw && s.interactive && !s.resume) {
 		var q turn.ToolQuery
-		if json.Unmarshal(params.Args, &q, json.RejectUnknownMembers(true)) != nil || q.Action != "" {
+		if json.Unmarshal(params.Args, &q, json.RejectUnknownMembers(true)) != nil || q.Action != "" || q.Elsewhere {
 			return s.decline(f)
 		}
 		q.Action = params.Tool
+		if q.Action == "call_mcp_tool" {
+			q.Elsewhere = s.elsewhere(q)
+		}
 		out, err := s.invoke(q)
 		if err != nil {
 			if failure, ok := errors.AsType[turn.GatewayFailure](err); ok {

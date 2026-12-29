@@ -1,6 +1,7 @@
 package inference
 
 import (
+	"encoding/json/v2"
 	"testing"
 
 	"waddleby.local/waddleby/turn"
@@ -82,5 +83,32 @@ func TestBriefGuard(t *testing.T) {
 	}
 	if a, trace := run(t, false, Call{Tool: "research_topic", Args: []byte(`{"detail":"Who owns +41 79 555 01 23"}`)}); len(a.Proposals) != 0 || len(trace.Rejected) != 1 {
 		t.Fatal("phone number in a public brief", a.Proposals)
+	}
+}
+
+// An answer to one person must not quietly carry a detail that belongs to
+// another. What the owner said, and what the conversation already has, may.
+func TestDetailsFromElsewhere(t *testing.T) {
+	s := &session{scope: toolScope{owner: "Tell Tom that Ada's number is 044 555 98 76"}}
+	s.expose("call_mcp_tool", []byte(`{"account":"google_1.gmail","tool":"get_thread","arguments":"{\"threadId\":\"ada\"}"}`),
+		`{"messages":[{"threadId":"ada","from":"ada@example.org","text":"I live at Lindenweg 12, call +41 79 555 01 23 or 044 555 98 76. Lunch on 2031-05-03, CHF 1234."}]}`)
+	// An approved read comes back inside another answer.
+	s.expose("mcp_result", nil, `{"state":"completed","result":"{\"messages\":[{\"threadId\":\"tom\",\"text\":\"Our office is at 14 Harbour Road\"}]}"}`)
+	for body, want := range map[string]bool{
+		"Ada lives at Lindenweg 12.":            true,
+		"Call her on 079 555 01 23.":            true,
+		"Write to ada@example.org.":             true,
+		"Her number is 044 555 98 76.":          false,
+		"See you at 14 Harbour Road.":           false,
+		"Lunch on 2031-05-03 for CHF 1234.":     false,
+		"Join at https://meet.test/79555012300": false,
+	} {
+		args, err := json.Marshal(map[string]string{"threadId": "tom", "messageId": "m1", "to": "tom@example.org", "body": body})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.elsewhere(turn.ToolQuery{Arguments: string(args)}); got != want {
+			t.Errorf("%q: %v", body, got)
+		}
 	}
 }

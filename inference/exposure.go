@@ -2,6 +2,7 @@ package inference
 
 import (
 	"encoding/json/v2"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -49,7 +50,95 @@ func (s *session) expose(tool string, args []byte, result string) {
 	}
 	if len(s.exposed) < maxExposed {
 		s.exposed += "\n" + result
+		if tool == "call_mcp_tool" || tool == "mcp_result" {
+			s.sources = append(s.sources, source{conversations(string(args) + result), details(result)})
+		}
 	}
+}
+
+// source is what one connected read returned: the conversations it covers and
+// the details in it that identify someone.
+type source struct{ about, details []string }
+
+var (
+	conversationID = regexp.MustCompile(`(?:threadId|channel_id|channelId|eventId|fileId)[\\"]*:[\\"]*([^"\\]+)`)
+	mailDetail     = regexp.MustCompile(`[\pL\pN._%+-]+@[\pL\pN.-]+\.\pL{2,}`)
+	// A phone or account number. Dates, times and amounts are shorter or have
+	// other separators.
+	numberDetail = regexp.MustCompile(`(?:\+|\b)\d(?:[ ()/-]?\d){7,}\b`)
+	streetDetail = regexp.MustCompile(`\b\p{Lu}[\pL.-]*(?:strasse|straße|str\.|gasse|weg|platz|allee) \d+[a-z]?\b|\b\d+ (?:\p{Lu}\pL+ ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Drive|Square)\b|\b(?:Rue|Avenue|Chemin|Via|Piazza) (?:\pL+ ){1,4}\d+\b`)
+	webLink      = regexp.MustCompile(`https?://[^\s"\\]+`)
+	isoDate      = regexp.MustCompile(`^(?:19|20)\d\d-\d\d-\d\d`)
+)
+
+func conversations(text string) []string {
+	var out []string
+	for _, m := range conversationID.FindAllStringSubmatch(text, -1) {
+		if !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+func details(text string) []string {
+	var out []string
+	// A link has its own numbers, and passing one on is ordinary.
+	text = webLink.ReplaceAllString(text, " ")
+	for _, m := range slices.Concat(mailDetail.FindAllString(text, -1), streetDetail.FindAllString(text, -1)) {
+		out = append(out, strings.ToLower(m))
+	}
+	for _, m := range numberDetail.FindAllString(text, -1) {
+		if isoDate.MatchString(m) {
+			continue
+		}
+		// 079 555 01 23 and +41 79 555 01 23 are the same number.
+		digits := strings.Map(func(r rune) rune {
+			if r < '0' || r > '9' {
+				return -1
+			}
+			return r
+		}, m)
+		out = append(out, digits[max(0, len(digits)-9):])
+	}
+	return out
+}
+
+// elsewhere reports whether a request repeats a detail from another
+// conversation than its own. What the owner said themselves does not count,
+// and neither does a recipient. The comparison is literal and covers only
+// what this turn has read.
+func (s *session) elsewhere(q turn.ToolQuery) bool {
+	var args map[string]any
+	if len(s.sources) == 0 || json.Unmarshal([]byte(q.Arguments), &args) != nil {
+		return false
+	}
+	var text strings.Builder
+	for key, value := range args {
+		if v, ok := value.(string); ok && key != "to" && !strings.HasSuffix(strings.ToLower(key), "id") && !strings.HasSuffix(key, "_ts") {
+			text.WriteString(v + "\n")
+		}
+	}
+	about, said := conversations(q.Arguments), details(s.ownerText())
+	if to, ok := args["to"].(string); ok {
+		said = append(said, strings.ToLower(to))
+	}
+	for _, d := range details(text.String()) {
+		if slices.Contains(said, d) {
+			continue
+		}
+		here, there := false, false
+		for _, src := range s.sources {
+			if slices.Contains(src.details, d) {
+				own := slices.ContainsFunc(src.about, func(id string) bool { return slices.Contains(about, id) })
+				here, there = here || own, there || !own
+			}
+		}
+		if there && !here {
+			return true
+		}
+	}
+	return false
 }
 
 // ownerText is what the owner said or already keeps as a project.

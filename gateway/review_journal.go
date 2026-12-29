@@ -67,7 +67,7 @@ func (c *Service) record(ctx context.Context, from string, items ...*review) err
 		copy := *v
 		if v.State != "pending" {
 			if !v.renewable() {
-				copy.Query.Arguments = ""
+				copy.Query.Arguments, copy.Warnings = "", nil
 			}
 			copy.Card, copy.Seen = v.remembered(), nil
 		}

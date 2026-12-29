@@ -1,0 +1,112 @@
+package gateway
+
+import (
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/turn"
+)
+
+// A warning the owner learns to ignore is worse than none. Every rule has an
+// ordinary message next to the one it is for.
+func TestSensitiveText(t *testing.T) {
+	for text, want := range map[string]string{
+		"The wifi password is Heron-4711.":                        "a password",
+		"Das Passwort lautet: „Sommer2031“":                       "a password",
+		"Your password is required to sign in. PIN: see letter.":  "",
+		"Please pay to CH93 0076 2011 6238 5295 7 by Friday.":     "a bank account number",
+		"Order CH93 0076 2011 6238 5295 8 has shipped.":           "",
+		"Card 4111 1111 1111 1111, valid 05/31":                   "a card number",
+		"Tracking 4111 1111 1111 1112, call 044 555 01 23":        "",
+		"AHV 756.9217.0769.85":                                    "an identity number",
+		"Passport no. X1234567":                                   "an identity number",
+		"Bring your passport. Room 214, 3 May 2031, CHF 1’234.50": "",
+		"token ghp_abcdefghijklmnopqrstuvwxyz0123456789":          "an access key",
+		"Your verification code is 482913":                        "a login code",
+		"Invoice 20310503 for 3 nights, see you at 14:30":         "",
+	} {
+		if got := strings.Join(sensitive(text), ","); got != want {
+			t.Errorf("%q: %q", text, got)
+		}
+	}
+}
+
+func TestLookalike(t *testing.T) {
+	known := []string{"lena.bell@studio.example", "info@sbb.example", "tom@gmail.com"}
+	for address, want := range map[string]string{
+		"lena.bell@studlo.example":           "lena.bell@studio.example",
+		"lena.bell@studio.test":              "lena.bell@studio.example",
+		"lena.bell@studio.example.mail.test": "lena.bell@studio.example",
+		"lena.bel@studio.example":            "lena.bell@studio.example",
+		"lena.bell@xn--studi-0gg.example":    "",
+		"someone@gmial.com":                  "tom@gmail.com",
+		"max.frisch@studio.example":          "",
+		"lena.bell@mail.studio.example":      "",
+		"info@abb.example":                   "",
+		"room2@studio.example":               "",
+		"hotel@lakeside.example":             "",
+		"lena.bell@studiо.example":           "lena.bell@studio.example", // The second o is Cyrillic.
+	} {
+		if got := lookalike(address, known); got != want {
+			t.Errorf("%s: %q", address, got)
+		}
+	}
+}
+
+func TestRecipientWarnings(t *testing.T) {
+	mailbox := map[string]bool{"ada@example.org": true, "example.org": true}
+	for _, tc := range []struct{ name, account, tool, args, code, says string }{
+		{"written before", "gmail", "send_message", `{"to":"ada@example.org","subject":"Hut","body":"See you."}`, "", ""},
+		{"new address at a known company", "gmail", "send_message", `{"to":"max@example.org","subject":"Hut","body":"See you."}`, warnRecipient, "You have never written to max@example.org."},
+		{"new address at a new company", "gmail", "send_message", `{"to":"max@else.example","subject":"Hut","body":"See you."}`, warnRecipient, "or to anyone else at else.example."},
+		{"almost the same", "gmail", "send_message", `{"to":"ada@examp1e.org","subject":"Hut","body":"See you."}`, warnLookalike, "almost the same as ada@example.org"},
+		{"never writes a draft to anyone", "gmail", "create_draft", `{"to":"max@else.example","subject":"Hut","body":"PIN: 4711"}`, "", ""},
+		{"answer in the conversation", "gmail", "reply", `{"threadId":"t1","messageId":"a1","to":"new@else.example","subject":"Hut","body":"See you."}`, "", ""},
+		{"many guests", "calendar", "create_event", `{"summary":"Party","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["` + strings.Repeat(`ada@example.org","`, 10) + `ada@example.org"]}`, warnMany, "11 people"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := proposals(t)
+			f.thread = strings.Replace(mailThread, "ada@example.org", "new@else.example", 1)
+			f.search = func(q url.Values) string {
+				if q.Get("labelIds") == "SENT" {
+					return `{"messages":[{"id":"s1"}]}`
+				}
+				whom, _, _ := strings.Cut(strings.TrimPrefix(q.Get("q"), "in:sent {to:"), " ")
+				if mailbox[whom] {
+					return `{"messages":[{"id":"s1"}]}`
+				}
+				return `{}`
+			}
+			account := map[string]string{"gmail": "google_2222222222222222.gmail", "calendar": "google_1111111111111111.calendar"}[tc.account]
+			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: tc.tool, Arguments: tc.args}); err != nil {
+				t.Fatal(err)
+			}
+			p, err := f.Prompt(onlyReview(t, f.Service).ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.code == "" {
+				if len(p.Warnings) != 0 {
+					t.Fatal("warned about ordinary work", p.Warnings)
+				}
+				return
+			}
+			if len(p.Warnings) != 1 || p.Warnings[0].Code != tc.code || !strings.Contains(p.Warnings[0].Text, tc.says) {
+				t.Fatal(p.Warnings)
+			}
+			// An older app shows it as an ordinary field and can still approve.
+			if f := p.Details.Fields[0]; f.Label != integration.WarningField || f.Value != p.Warnings[0].Text {
+				t.Fatal("an older app cannot see it", p.Details.Fields)
+			}
+			if state, err := verdict(t, f.Service, "approve", p.ID); err != nil || state != "done" {
+				t.Fatal("a warning blocked it", state, err)
+			}
+			if slices.ContainsFunc(f.Prompts(), func(p integration.Prompt) bool { return len(p.Warnings) > 0 }) {
+				t.Fatal("still warns after the decision")
+			}
+		})
+	}
+}

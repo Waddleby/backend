@@ -13,6 +13,9 @@ type ToolQuery struct {
 	Account   string `json:"account,omitempty"`
 	Tool      string `json:"tool,omitempty"`
 	Arguments string `json:"arguments,omitempty"`
+	// Elsewhere means that the arguments repeat something identifying that was
+	// read in another conversation. The agent process finds it, not the model.
+	Elsewhere bool `json:"elsewhere,omitempty"`
 }
 type Scope struct {
 	// ReadOnly offers only reads the owner always allows. It never creates a review.
