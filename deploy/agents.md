@@ -29,7 +29,7 @@ Some work differs from the ordinary turns of its role and was compared on its ow
 | Notes from a meeting file in a chat | Always GPT-6.3 Astra, high |
 | Combining the results of several searches | The `KITE_COMPLEX` settings. Without any, Kite’s model with high effort |
 | An investigation with contradictory evidence | The `KITE_COMPLEX` settings. If neither they nor Kite’s are set, GPT-6.3 Astra, low. With only Kite’s set, its model with high effort. Wren has to flag the contradiction, and at least two more observations must be in scope. Go keeps it apart from routine events. |
-| A project review with more than 4 KB of project data | Robin’s model, high. An effort other than `medium` set for Robin stays. |
+| A project review with more than 4 KB of project data | GPT-6.3 Astra, high, whatever topics use by default. A model you set for Robin applies here too, and so does an effort other than `medium`. |
 
 ## Turn startup
 

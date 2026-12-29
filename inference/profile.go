@@ -110,6 +110,7 @@ var duties = []struct {
 }{
 	{"Pip", "pip", turn.Request{Role: turn.Pip}},
 	{"Robin", "robin", turn.Request{Role: turn.Robin}},
+	{"long project reviews", "robin", turn.Request{Role: turn.Robin, Difficult: true}},
 	{"Wren", "wren", turn.Request{Role: turn.Wren}},
 	{"Kite", "kite", turn.Request{Role: turn.Kite}},
 	{"contradictory evidence", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true, Stage: turn.Investigate}},

@@ -1,6 +1,7 @@
 package inference
 
 import (
+	"slices"
 	"testing"
 
 	"waddleby.local/waddleby/turn"
@@ -93,5 +94,23 @@ func TestModelForEachKindOfWork(t *testing.T) {
 		if got := tc.own.TurnProfile(tc.request); got != (Preference{tc.model, tc.effort}) {
 			t.Errorf("%s: got %s %s, want %s %s", tc.name, got.Model, got.Effort, tc.model, tc.effort)
 		}
+	}
+}
+
+// An owner must see every model that some work needs before that work fails.
+func TestModelsNameEveryKindOfWork(t *testing.T) {
+	need := map[string]ModelUse{}
+	for _, use := range (Profiles{"robin": {Model: sol}, "pip": {Model: sol}}).Models() {
+		for _, work := range use.For {
+			need[work] = use
+		}
+	}
+	for work, model := range map[string]string{"calls": sol, "meeting notes": astra, "contradictory evidence": astra, "long project reviews": sol} {
+		if need[work].Model != model {
+			t.Errorf("%s: %+v", work, need[work])
+		}
+	}
+	if only := (Profiles{"wren": {Model: astra}, "jay": {Model: astra}}).Models(); !slices.ContainsFunc(only, func(u ModelUse) bool { return u.Model == sol && u.Optional }) {
+		t.Error("calls can do without Sol", only)
 	}
 }
