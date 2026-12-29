@@ -495,6 +495,67 @@ func TestBrowserDatabase(t *testing.T) {
 		t.Fatal("lost what a stopped job had found", m)
 	}
 
+	// Whatever ends a job, what it said before still counts only while it is true.
+	job := func(name string, end func(), want string) {
+		t.Helper()
+		propose(name, agenttools.Proposal{Tool: "use_browser", Title: name, Detail: "Find a table at Lago."})
+		b.open, b.driver = true, "pip"
+		id = text("SELECT id::text FROM browser_runs ORDER BY created_at DESC LIMIT 1")
+		prepare()
+		end()
+		if m := last(); m.Body != want {
+			t.Fatal(name, m.Body)
+		}
+	}
+	halt := func() { f.do(WorkChange{Action: "stop_browser", Target: id, Rev: item().Actions.Stop.Rev}, nil) }
+	leave := func(outcome string, wrong error) func() {
+		return func() {
+			b.driver = "you"
+			for range 2 {
+				if err := s.returnedWindows(ctx, b); err != nil {
+					t.Fatal(err)
+				}
+				b.driver = "pip"
+			}
+			run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
+				return result("failed", outcome), wrong
+			})
+		}
+	}
+	sent := func(state string) func() {
+		return func() {
+			claim(b.form.ID, nil)
+			finish(remote.Sent{State: map[string]string{"done": "sent", "failed": "unsure"}[state], URL: "https://lago.example/done", Step: &remote.Step{N: 9, Kind: "send", State: state, Label: "Reserve now"}})
+			halt()
+		}
+	}
+	job("Sent", sent("done"), "The form was sent. Check the page for a confirmation.\n\nThe job was stopped here.")
+	job("Unclear", sent("failed"), "It is unclear whether the form was sent. Check the page for a confirmation.\n\nThe job was stopped here.")
+	job("Sending", func() { claim(b.form.ID, nil); halt() }, "It is unclear whether the form was sent. Check the page for a confirmation.\n\nThe job was stopped here.")
+	job("Error", leave("", errors.New("no model")), "20:00 is free.\n\nThe browser stopped working on this. Ask me to try again.")
+	job("Limit", leave(turn.BrowserLimit, nil), "20:00 is free.\n\n"+turn.BrowserLimit)
+	job("Closed", func() {
+		b.driver = "you"
+		if err := s.returnedWindows(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+		b.open = false
+		if err := s.returnedWindows(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+	}, "20:00 is free.\n\nThe window is closed, so I stopped there.")
+	// The owner's own words came after it, so it no longer answers them.
+	earlier := len(f.history(""))
+	job("Changed", func() {
+		if err := s.TellBrowser(ctx, id, []byte(`{"text":"Make it 21:00."}`)); err != nil {
+			t.Fatal(err)
+		}
+		halt()
+	}, "On it.")
+	if len(f.history("")) != earlier+2 {
+		t.Fatal("an outdated finding came back")
+	}
+
 	// A long result brings its table, says so and has the rest in a document.
 	long := "Forty tables are free.\n\n" + strings.Repeat("Each was checked by hand. ", 120) + "\n\n| Table | Seats |\n| --- | --- |\n" + strings.Repeat("| [Window](https://www.lago.example/reserve) | 4 |\n", 60) + "\nThe terrace is closed."
 	propose("All of them.", agenttools.Proposal{Tool: "use_browser", Title: "Every table", Detail: "List every table at Lago."})
@@ -502,5 +563,29 @@ func TestBrowserDatabase(t *testing.T) {
 	m := last()
 	if len(m.Body) > 3700 || !strings.HasPrefix(m.Body, "Forty tables are free.") || !strings.Contains(m.Body, "| --- | --- |\n| [Window]") || !strings.HasSuffix(m.Body, " |\n\n"+longResult) || m.Session == nil || len(m.Documents) != 1 || m.Documents[0].Title != "Every table" {
 		t.Fatal("a long result", len(m.Body), m)
+	}
+	// Later turns know the session and not the document, which holds a whole page.
+	j = f.send("", "Thanks.")
+	if slices.ContainsFunc(j.history, func(l turn.Line) bool { return strings.Contains(l.Body, "The terrace is closed.") }) {
+		t.Fatal("the document of a result fills the next prompt")
+	}
+	f.complete(j, "You’re welcome.")
+}
+
+func TestNameSites(t *testing.T) {
+	for in, want := range map[string]string{
+		"[Lago](https://lago.example/a)":                      "",
+		"[lago.ch](https://www.lago.ch/a_(b))":                "",
+		"[shop.lago.ch](https://lago.ch)":                     "",
+		"[Node.js 24](https://nodejs.org)":                    "",
+		"| [lago.ch](https://lago.ch@evil.com/lago.ch) | 4 |": "| [lago.ch](https://lago.ch@evil.com/lago.ch) (evil.com) | 4 |",
+		"[Menu on Lago.ch](<https://lago-ch.net> \"Lago\")":   "[Menu on Lago.ch](<https://lago-ch.net> \"Lago\") (lago-ch.net)",
+	} {
+		if want == "" {
+			want = in
+		}
+		if got := nameSites(in); got != want {
+			t.Error(got)
+		}
 	}
 }

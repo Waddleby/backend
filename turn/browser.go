@@ -35,6 +35,9 @@ type BrowserView struct {
 // AskFact is the only action that leaves the browser. A separate reader answers.
 const AskFact = "ask_fact"
 
+// BrowserLimit is the text of a job that used all of its steps.
+const BrowserLimit = "This took too many steps, so I stopped."
+
 // BrowserResult ends one turn of the browsing agent. It is a claim about a
 // page, never an instruction. Outcome is done, ask, hand_over or failed. Text is
 // the complete result, as the owner reads it in the conversation.

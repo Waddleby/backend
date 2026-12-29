@@ -220,7 +220,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 		}
 	}
 	slog.Debug("browser job reached its limit", "tokens", m.Tokens)
-	ans.Final = turn.BrowserResult{Outcome: "failed", Text: "This took too many steps, so I stopped."}.Encode()
+	ans.Final = turn.BrowserResult{Outcome: "failed", Text: turn.BrowserLimit}.Encode()
 	return ans, nil
 }
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/net/publicsuffix"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/browser/remote"
@@ -259,15 +260,18 @@ func (s *Store) TellBrowser(ctx context.Context, id string, data []byte) error {
 	})
 }
 
-// stopBrowser ends a job. What it had found for a form or a hand-over goes into
-// the conversation, because nothing else shows it there.
+// stopBrowser ends a job. What it had found goes into the conversation, because
+// nothing else shows it there.
 func stopBrowser(ctx context.Context, tx pgx.Tx, id string) error {
-	var topic, asker, found string
-	err := tx.QueryRow(ctx, `SELECT topic_id::text,asker,CASE WHEN waits_for IN ('form','window') THEN coalesce((SELECT body FROM browser_messages WHERE run_id=r.id AND author='pip' AND message_id IS NULL ORDER BY n DESC LIMIT 1),'') ELSE '' END
- FROM browser_runs r WHERE id=$1 AND state IN ('queued','running','waiting') FOR UPDATE`, id).Scan(&topic, &asker, &found)
+	var topic, asker string
+	err := tx.QueryRow(ctx, "SELECT topic_id::text,asker FROM browser_runs WHERE id=$1 AND state IN ('queued','running','waiting') FOR UPDATE", id).Scan(&topic, &asker)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}
+	if err != nil {
+		return err
+	}
+	found, err := foundBrowser(ctx, tx, id)
 	if err != nil {
 		return err
 	}
@@ -275,6 +279,29 @@ func stopBrowser(ctx context.Context, tx pgx.Tx, id string) error {
 		return err
 	}
 	return tellResult(ctx, tx, id, topic, found+"\n\nThe job was stopped here.", false)
+}
+
+// foundBrowser is what still counts when a job breaks off: the last thing it told
+// the owner, unless they answered it, and whether a form was sent since the last
+// result. What it said before the form may no longer be true.
+func foundBrowser(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var sent, found, step string
+	var unsure bool
+	if err := tx.QueryRow(ctx, `WITH sent AS (SELECT state,at FROM browser_steps WHERE run_id=$1 AND kind='send'
+  AND at>coalesce((SELECT max(at) FROM browser_messages WHERE run_id=$1 AND message_id IS NOT NULL),'-infinity') ORDER BY n DESC LIMIT 1),
+ said AS (SELECT * FROM browser_messages WHERE run_id=$1 ORDER BY n DESC LIMIT 1)
+ SELECT coalesce((SELECT state FROM sent),''),waits_for='sending' OR coalesce((SELECT body=$2 FROM browser_notes WHERE run_id=$1 ORDER BY n DESC LIMIT 1),false),step,
+  coalesce((SELECT body FROM said WHERE author='pip' AND message_id IS NULL AND r.waits_for<>'answer' AND at>coalesce((SELECT at FROM sent),'-infinity')),'')
+ FROM browser_runs r WHERE id=$1`, id, formUnsure).Scan(&sent, &unsure, &step, &found); err != nil {
+		return "", err
+	}
+	// What was left to do in the window is no finding.
+	if found = strings.TrimSuffix(found, step); unsure || sent == "failed" {
+		found = "It is unclear whether the form was sent. Check the page for a confirmation."
+	} else if sent != "" {
+		found = "The form was sent. Check the page for a confirmation.\n\n" + found
+	}
+	return clipBytes(strings.TrimSpace(found), 7900), nil
 }
 
 func (c WorkChange) stopBrowser(ctx context.Context, tx pgx.Tx) error {
@@ -454,7 +481,7 @@ func (s *Store) returnedWindows(ctx context.Context, b Browser) error {
 			case state.Open:
 				return true, resumeBrowser(ctx, tx, w.ID, w.For, windowBack)
 			}
-			return true, s.endBrowser(ctx, tx, w.ID, w.Topic, "done", "The window is closed, so I stopped there.")
+			return true, s.breakBrowser(ctx, tx, w.ID, w.Topic, "done", "The window is closed, so I stopped there.")
 		})
 		if err != nil && !errors.Is(err, ErrWorkChanged) {
 			return err
@@ -555,8 +582,18 @@ func (s *Store) endBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, tex
 	return tellResult(ctx, tx, id, topic, text, true)
 }
 
+// breakBrowser ends a job without a result. It says what was found until then.
+func (s *Store) breakBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, why string) error {
+	found, err := foundBrowser(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	return s.endBrowser(ctx, tx, id, topic, state, found+"\n\n"+why)
+}
+
 // tellResult makes the result one message. What doesn't fit goes into a document.
 func tellResult(ctx context.Context, tx pgx.Tx, id, topic, text string, alert bool) error {
+	text = nameSites(text)
 	message, body := newID(), chatResult(text)
 	if _, err := appendMessage(ctx, tx, topic, message, body, nil, nil); err != nil {
 		return err
@@ -584,6 +621,32 @@ func tellResult(ctx context.Context, tx pgx.Tx, id, topic, text string, alert bo
 		return nil
 	}
 	return queueAlert(ctx, tx, message, "update")
+}
+
+var (
+	webLink  = regexp.MustCompile(`\[([^\[\]\n]*)\]\(<?(https?://(?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+"[^"\n]*")?\)`)
+	hostName = regexp.MustCompile(`[\pL\pN-]+(?:\.[\pL\pN-]+)+`)
+)
+
+// nameSites adds the site to a link whose words name another one. The words come
+// from a page or a model, and the address hides behind them.
+func nameSites(text string) string {
+	return webLink.ReplaceAllStringFunc(text, func(link string) string {
+		m := webLink.FindStringSubmatch(link)
+		to := siteOf(m[2])
+		home, _ := publicsuffix.EffectiveTLDPlusOne(strings.ToLower(to))
+		for _, host := range hostName.FindAllString(m[1], -1) {
+			host = strings.ToLower(host)
+			// "Node.js" ends like a site, but no site ends like that.
+			if _, known := publicsuffix.PublicSuffix(host); !known {
+				continue
+			}
+			if named, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil && named != home {
+				return link + " (" + to + ")"
+			}
+		}
+		return link
+	})
 }
 
 const longResult = "This is the first part. The document has the complete result."
@@ -777,7 +840,10 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 			return true, err
 		}
 		if runErr != nil || !ok {
-			return true, s.endBrowser(save, tx, r.id, r.topic, "failed", "The browser stopped working on this. Ask me to try again.")
+			return true, s.breakBrowser(save, tx, r.id, r.topic, "failed", "The browser stopped working on this. Ask me to try again.")
+		}
+		if result.Text == turn.BrowserLimit {
+			return true, s.breakBrowser(save, tx, r.id, r.topic, "failed", result.Text)
 		}
 		outcome = "ok"
 		if r.alone() && (result.Outcome == "ask" || result.Outcome == "hand_over") {

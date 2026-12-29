@@ -421,6 +421,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
  FROM (SELECT d.*,coalesce(d.updated_at,d.created_at) stamp FROM chat_documents d
  JOIN chat_entries e ON e.message_id=d.message_id
  WHERE d.topic_id=$1 AND e.seq<$2 AND agent_sees(d.message_id)
+ AND NOT EXISTS(SELECT FROM browser_messages b WHERE b.message_id=d.message_id)
  AND d.body_bytes<=16000
  ORDER BY ($3::boolean AND d.created_at>now()-interval '90 days' AND NOT d.outdated AND EXISTS(
  SELECT FROM messages saved JOIN chat_files f ON f.id=saved.reply_to JOIN messages original ON original.id=f.id
