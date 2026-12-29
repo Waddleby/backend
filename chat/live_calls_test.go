@@ -90,6 +90,34 @@ func TestCallContextDatabase(t *testing.T) {
 			t.Fatal("open", id, err)
 		}
 	}
+	web := newID()
+	if err := s.OpenCall(ctx, LiveCall{ID: web, Session: "live_2", Ends: true}); err != nil {
+		t.Fatal(err)
+	}
+	resumed := func(id, session string, ends bool) {
+		t.Helper()
+		open, err := s.OpenCalls(ctx)
+		if err != nil || len(open) != 2 || !slices.ContainsFunc(open, func(c LiveCall) bool {
+			return c.ID == id && c.Session == session && c.Ends == ends && !c.Started.IsZero()
+		}) {
+			t.Fatalf("a restart continues a call that must end, or the reverse: %+v %v", open, err)
+		}
+	}
+	resumed(web, "live_2", true)
+	if err := s.KeepCall(ctx, call, false); err != nil {
+		t.Fatal(err)
+	}
+	resumed(call, "live_1", false)
+	// Its device was removed, and the provider could not be reached yet.
+	for range 2 {
+		if err := s.KeepCall(ctx, call, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resumed(call, "live_1", true)
+	if err := s.CloseCall(ctx, web); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "Hello", VoiceRequest: true, CallID: main}, ""); !errors.Is(err, ErrWorkInvalid) {
 		t.Fatal("a call took the place of the chat", err)
 	}

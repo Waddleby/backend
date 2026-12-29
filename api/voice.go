@@ -130,6 +130,7 @@ func (s *Server) startVoice(w http.ResponseWriter, r *http.Request) {
 		problem(w, 422, "invalid_voice_offer")
 		return
 	}
+	holder := s.holder(r.Context(), offer)
 	answer, session, ok := v.answer(ctx, offer.SDP, config)
 	if !ok {
 		problem(w, http.StatusBadGateway, "voice_unavailable")
@@ -137,7 +138,7 @@ func (s *Server) startVoice(w http.ResponseWriter, r *http.Request) {
 	}
 	response := map[string]any{"sdp": answer}
 	// Without this the app passes requests on itself, as it did before.
-	if offer.CallID != "" && s.joinCall(ctx, v, chat.LiveCall{ID: offer.CallID, Topic: offer.TopicID, Session: session}) {
+	if offer.CallID != "" && s.joinCall(ctx, v, chat.LiveCall{ID: offer.CallID, Topic: offer.TopicID, Session: session}, holder) {
 		response["managed"] = true
 	}
 	if greeting := data.greeting(profile); greeting != "" {

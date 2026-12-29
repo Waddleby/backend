@@ -114,7 +114,7 @@ type Workspace struct {
 	ActiveBriefs      []ActiveBrief      `json:"activeBriefs,omitempty"`
 	NotificationAreas []NotificationArea `json:"notificationAreas,omitempty"`
 	Identity          Identity           `json:"identity"`
-	Attention         Attention          `json:"attention"`
+	Attention         Attention          `json:"attention,omitzero"`
 	Briefs            []BriefPlan        `json:"briefPlans,omitempty"`
 	Snoozes           []Snooze           `json:"snoozes"`
 	Investigations    []Investigation    `json:"investigations,omitempty"`

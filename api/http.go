@@ -24,18 +24,18 @@ import (
 const MaxBody = 16 * 1024
 
 type Server struct {
-	Metrics    *telemetry.Metrics
-	WebSession func(string, bool) bool
-	Device     func(string) <-chan struct{}
-	voiceKey   func() string
-	voices     voiceVault
-	calls      sync.WaitGroup
-	attachURL  string // Only tests replace the provider.
-	store      *chat.Store
-	sockets    sync.RWMutex
-	closing    chan struct{}
-	preview    preview
-	browser    *liveBrowser
+	Metrics   *telemetry.Metrics
+	Web       Sessions
+	Device    func(string) <-chan struct{}
+	voiceKey  func() string
+	voices    voiceVault
+	calls     sync.WaitGroup
+	attachURL string // Only tests replace the provider.
+	store     *chat.Store
+	sockets   sync.RWMutex
+	closing   chan struct{}
+	preview   preview
+	browser   *liveBrowser
 }
 
 func New(store *chat.Store) *Server                         { return &Server{store: store, closing: make(chan struct{})} }
@@ -90,6 +90,10 @@ func (s *Server) Handler(token string) http.Handler {
 		var record chat.CallRecord
 		if json.Unmarshal(body, &record, json.RejectUnknownMembers(true)) != nil || record.Turns == nil {
 			problem(w, 422, "invalid_call")
+			return
+		}
+		if call, ok := onlyCall(r.Context()); ok && !call.Owns(record) {
+			needSignIn(w)
 			return
 		}
 		if err := s.store.SaveCall(r.Context(), record); err != nil {
@@ -160,14 +164,25 @@ func (s *Server) Handler(token string) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		socket := map[string]http.HandlerFunc{"/v1/chat/socket": s.events, browserSocket: s.browserLive}[r.URL.Path]
-		if s.WebSession != nil && socket != nil && r.Method == http.MethodGet && r.Header.Get("Origin") != "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol && len(r.Header.Values("Authorization")) == 0 {
+		if s.Web != nil && socket != nil && r.Method == http.MethodGet && r.Header.Get("Origin") != "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol && len(r.Header.Values("Authorization")) == 0 {
 			socket(w, r)
 			return
 		}
 		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		authenticated := len(token) == 64 && subtle.ConstantTimeCompare([]byte(key), []byte(token)) == 1
-		if !authenticated && ok && s.WebSession != nil && socket == nil && r.URL.Path != "/v1/chat/push" {
-			authenticated = s.WebSession(key, r.Method != "GET")
+		if !authenticated && ok && s.Web != nil && socket == nil && r.URL.Path != "/v1/chat/push" {
+			open, call := s.Web.WebSession(key, touches(r))
+			if call.ID != "" {
+				if !duringCall(r, call) {
+					needSignIn(w)
+					return
+				}
+				r = r.WithContext(context.WithValue(r.Context(), callKey{}, call))
+			}
+			if open {
+				r = r.WithContext(context.WithValue(r.Context(), sessionKey{}, key))
+				authenticated = true
+			}
 		}
 		if !authenticated && ok && s.Device != nil {
 			if revoked := s.Device(key); revoked != nil {

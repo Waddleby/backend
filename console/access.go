@@ -20,6 +20,7 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"golang.org/x/crypto/argon2"
+	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/settings"
 )
 
@@ -35,15 +36,48 @@ type device struct {
 	Digest   string    `json:"digest,omitempty"`
 }
 
+// session is one signed-in browser tab. Words in a call that it started keep it
+// open, but only for what that call needs. Everything else needs the owner's
+// hands on this page within the last half hour.
+type session struct {
+	used  time.Time    // The last click, key press or sign-in.
+	heard time.Time    // The last words of the caller, as the server heard them.
+	call  chat.CallRef // That call.
+	ended chan struct{}
+}
+
+const idle = 30 * time.Minute
+
+func (s *session) fresh() bool { return time.Since(s.used) < idle }
+
 type access struct {
-	mu       sync.Mutex
-	sessions map[string]time.Time
-	failures int
-	retry    time.Time
-	code     string
-	expires  time.Time
-	devices  []device
-	revoked  map[string]chan struct{}
+	mu        sync.Mutex
+	sessions  map[string]*session
+	failures  int
+	retry     time.Time
+	code      string
+	expires   time.Time
+	devices   []device
+	revoked   map[string]chan struct{}
+	withdrawn chan struct{} // Closes when a device or the other sessions lose access.
+}
+
+// find returns an open session and forgets one that is over. It needs the lock.
+func (a *access) find(token string) *session {
+	s := a.sessions[token]
+	if s == nil || s.fresh() || time.Since(s.heard) < idle {
+		return s
+	}
+	a.end(token)
+	return nil
+}
+
+// end closes the sockets and the call of a session at once. It needs the lock.
+func (a *access) end(token string) {
+	if s := a.sessions[token]; s != nil {
+		close(s.ended)
+		delete(a.sessions, token)
+	}
 }
 
 func (c *Console) authDir() string { return filepath.Join(c.Root, "access") }
@@ -142,7 +176,8 @@ func (c *Console) changePassword(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !a.sessions[token].After(time.Now()) {
+	current := a.find(token)
+	if current == nil || !current.fresh() {
 		w.WriteHeader(401)
 		return
 	}
@@ -152,8 +187,13 @@ func (c *Console) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	a.failures = 0
 	a.code = ""
-	clear(a.sessions)
-	a.sessions[token] = time.Now().Add(30 * time.Minute)
+	for other := range a.sessions {
+		if other != token {
+			a.end(other)
+		}
+	}
+	current.used = time.Now()
+	a.withdraw()
 	w.WriteHeader(204)
 }
 
@@ -214,61 +254,139 @@ func (c *Console) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.failures = 0
-	c.issueSession(w)
+	c.issueSession(w, r)
 }
-func (c *Console) issueSession(w http.ResponseWriter) {
+
+// issueSession answers a successful sign-in. A tab that is still open keeps its
+// session, so signing in again does not end its call.
+func (c *Console) issueSession(w http.ResponseWriter, r *http.Request) {
 	a := &c.access
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.sessions == nil {
-		a.sessions = map[string]time.Time{}
+	key := bearer(r)
+	if s := a.find(key); s != nil {
+		s.used = time.Now()
+		_ = json.MarshalWrite(w, map[string]string{"session": key})
+		return
 	}
-	for id, t := range a.sessions {
-		if time.Now().After(t) {
-			delete(a.sessions, id)
-		}
+	if a.sessions == nil {
+		a.sessions = map[string]*session{}
+	}
+	for id := range a.sessions {
+		a.find(id)
 	}
 	if len(a.sessions) >= 32 {
 		w.WriteHeader(429)
 		return
 	}
-	key := rand.Text()
-	a.sessions[key] = time.Now().Add(30 * time.Minute)
+	key = rand.Text()
+	a.sessions[key] = &session{used: time.Now(), ended: make(chan struct{})}
 	_ = json.MarshalWrite(w, map[string]string{"session": key})
 }
 
-// Browser chat uses the same short-lived owner session as settings. Passive
-// synchronization must not extend an unattended session.
-func (c *Console) WebSession(token string, touch bool) bool {
+// WebSession checks the session of a browser chat, which it shares with
+// settings. Passive synchronization must not extend an unattended session, so
+// only a touch does. While nothing but a call keeps the session open, call
+// names it, and no touch counts until the owner signs in again.
+func (c *Console) WebSession(token string, touch bool) (open bool, call chat.CallRef) {
 	a := &c.access
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.sessions[token].After(time.Now()) {
-		delete(a.sessions, token)
+	s := a.find(token)
+	switch {
+	case s == nil:
+		return false, chat.CallRef{}
+	case !s.fresh():
+		return true, s.call
+	case touch:
+		s.used = time.Now()
+	}
+	return true, chat.CallRef{}
+}
+
+// Heard counts the owner's words in a running call as use of the session that
+// started it. It never revives a session that is over.
+func (c *Console) Heard(token string, call chat.CallRef) {
+	a := &c.access
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if s := a.find(token); s != nil && call.ID != "" {
+		s.heard, s.call = time.Now(), call
+	}
+}
+
+// Ended closes when the session does.
+func (c *Console) Ended(token string) <-chan struct{} {
+	a := &c.access
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if s := a.find(token); s != nil {
+		return s.ended
+	}
+	over := make(chan struct{})
+	close(over)
+	return over
+}
+
+// Withdrawn closes when the owner next removes a device or changes the
+// password. A call from before a restart does not know which device it is on.
+func (c *Console) Withdrawn() <-chan struct{} {
+	a := &c.access
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.withdrawn == nil {
+		a.withdrawn = make(chan struct{})
+	}
+	return a.withdrawn
+}
+
+// withdraw needs the lock.
+func (a *access) withdraw() {
+	if a.withdrawn != nil {
+		close(a.withdrawn)
+		a.withdrawn = nil
+	}
+}
+
+func bearer(r *http.Request) string {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || len(r.Header.Values("Authorization")) != 1 {
+		return ""
+	}
+	return token
+}
+
+// signInFirst refuses everything in settings to a session that only a call
+// keeps open, except signing in again and signing out.
+func (c *Console) signInFirst(r *http.Request) bool {
+	switch r.Method + " " + r.URL.Path {
+	case "GET /v1/settings/login", "POST /v1/settings/login", "POST /v1/settings/passkey/login", "POST /v1/settings/passkey/verify", "DELETE /v1/settings/devices":
 		return false
 	}
-	if touch {
-		a.sessions[token] = time.Now().Add(30 * time.Minute)
-	}
-	return true
+	_, call := c.WebSession(bearer(r), false)
+	return call.ID != ""
 }
 
 func (c *Console) authorized(r *http.Request, logout bool) bool {
-	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || len(r.Header.Values("Authorization")) != 1 {
-		return false
-	}
+	token := bearer(r)
 	a := &c.access
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.sessions[token].After(time.Now()) {
-		delete(a.sessions, token)
+	s := a.find(token)
+	if s == nil {
 		return false
 	}
 	if logout {
-		delete(a.sessions, token)
-	} else {
-		a.sessions[token] = time.Now().Add(30 * time.Minute)
+		a.end(token)
+		return true
+	}
+	if !s.fresh() {
+		return false
+	}
+	// Open lists read settings by themselves. The page reports clicks and key
+	// presses by reading the devices.
+	if r.Method != "GET" || r.URL.Path == "/v1/settings/devices" {
+		s.used = time.Now()
 	}
 	return true
 }
@@ -339,6 +457,7 @@ func (c *Console) accessRoute(w http.ResponseWriter, r *http.Request) {
 			a.devices = next
 			close(a.revoked[d.Digest])
 			delete(a.revoked, d.Digest)
+			a.withdraw()
 			w.WriteHeader(204)
 		default:
 			w.WriteHeader(400)
