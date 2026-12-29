@@ -46,6 +46,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 			Goal   string `json:"goal,omitempty"`
 			Status string `json:"status,omitempty"`
 		} `json:"topics"`
+		Wishes *messageWishes `json:"wishes,omitempty"`
 	}
 	var first, source, account string
 	var deeper bool
@@ -211,9 +212,17 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	if input.Updates, err = policy.updatesToday(ctx, tx, now); err != nil {
 		return nil, err
 	}
+	if input.Wishes, err = j.wishesForNotice(ctx, tx); err != nil {
+		return nil, err
+	}
 	raw, err := json.Marshal(input, json.Deterministic(true))
 	if len(raw) > 16<<10 && input.Updates != nil {
 		input.Updates.Recent = nil
+		raw, err = json.Marshal(input, json.Deterministic(true))
+	}
+	// The style of a notice matters less than where it can go.
+	if len(raw) > 16<<10 && input.Wishes != nil {
+		input.Wishes, j.wishRefs = nil, nil
 		raw, err = json.Marshal(input, json.Deterministic(true))
 	}
 	if len(raw) > 16<<10 {

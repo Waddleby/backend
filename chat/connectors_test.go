@@ -177,6 +177,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	j := f.send("", "Save a notification preference")
 	j.proposals = []agenttools.Proposal{{Tool: "save_memory", Section: "delivery", Detail: "Leave light changes for the morning."}}
 	f.complete(j, "Saved.")
+	f.wish(t, "Write notices in German.")
 	var sent []string
 	drain := func() {
 		for range 3 {
@@ -201,7 +202,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 		}
 		job := f.run(t, time.Now(), true)
 		s.Process(ctx, job, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-			if !r.Connector || r.Tools || len(r.History) != 1 || r.Recall == nil || strings.Contains(r.History[0].Body, "Leave light changes") || !strings.Contains(r.History[0].Body, `"id":"item1"`) || strings.Contains(r.History[0].Body, job.id) || !strings.Contains(r.History[0].Body, `"quietHours":true`) || !strings.Contains(r.History[0].Body, `"initiative":`) {
+			if !r.Connector || r.Tools || len(r.History) != 1 || r.Recall == nil || strings.Contains(r.History[0].Body, "Leave light changes") || !strings.Contains(r.History[0].Body, `"id":"item1"`) || strings.Contains(r.History[0].Body, job.id) || !strings.Contains(r.History[0].Body, "Write notices in German.") || !strings.Contains(r.History[0].Body, `"quietHours":true`) || !strings.Contains(r.History[0].Body, `"initiative":`) {
 				t.Fatal("wrong decision context")
 			}
 			return turn.Answer{Final: response}, nil

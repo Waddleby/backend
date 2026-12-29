@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
 )
@@ -384,7 +386,23 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	}
 
 }
+
+// wish saves how the owner wants messages to read.
+func (f workspaceFixture) wish(t *testing.T, text string) {
+	t.Helper()
+	if err := f.store.connectorChange(f.ctx, func(tx pgx.Tx) (bool, error) {
+		m, err := readMemory(f.ctx, tx, f.chat)
+		if err != nil {
+			return false, err
+		}
+		return true, m.apply(f.ctx, tx, MemoryChange{Action: "add", ID: newID(), ChatID: f.chat, Version: m.Version, Category: "communication", Body: text})
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
+	f.wish(t, "Keep follow-ups short.")
 	ctx, s, chat := f.ctx, f.store, f.chat
 
 	s.schedule, _ = NewSchedulePolicy("UTC", "22:00-07:00", true, true)
@@ -443,7 +461,7 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 	if rows := f.history(trip); len(rows) != 0 {
 		t.Fatal("early delivery")
 	}
-	if !j.scheduled || j.interactive || j.topic != trip || !strings.Contains(j.history[len(j.history)-1].Body, "Suggest a train") {
+	if !j.scheduled || j.interactive || j.topic != trip || !strings.Contains(j.history[len(j.history)-1].Body, "Suggest a train") || !strings.Contains(j.history[0].Body, "Keep follow-ups short.") {
 		t.Fatal(j)
 	}
 	attempts := 0

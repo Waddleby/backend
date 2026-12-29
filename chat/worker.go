@@ -32,6 +32,7 @@ type Job struct {
 	setupNotes                   []string
 	independentResearch          bool
 	profileRefs, profileVersions []string
+	wishRefs                     []string // Saved wishes in the prompt.
 	identityRev                  int64
 	attentionRev                 int64
 	questions                    []openQuestion

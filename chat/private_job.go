@@ -14,7 +14,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"waddleby.local/waddleby/content"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -31,7 +30,6 @@ type privateJob struct {
 	refs                                        []string
 	due, expires                                time.Time
 	inputs                                      []byte
-	wishes                                      []string // Refs of the notes in the prompt.
 }
 
 func (p *privateJob) scope() *turn.MemoryScope {
@@ -61,34 +59,6 @@ func (p *privateJob) scope() *turn.MemoryScope {
 // of articles has none.
 func (p *privateJob) writesBrief() bool {
 	return p.kind == "meeting" || p.briefPlanner() && !strings.HasPrefix(p.objective, selectArticles)
-}
-
-// briefWishes returns what the owner saved about the language, length and tone
-// of messages. Lark does not search for a wish it has never seen. Only stated
-// global notes count, never a guess, a suggestion or a note of a topic.
-func (p *privateJob) briefWishes(ctx context.Context, tx pgx.Tx, topic string) ([]string, error) {
-	p.wishes = nil
-	rows, err := tx.Query(ctx, `SELECT m.ref::text,m.content_key FROM memory_records m JOIN topics t ON t.id=m.book
- WHERE t.is_chat AND m.category IN ('communication','delivery') AND m.origin IN ('owner','assistant') AND m.lesson<>'episode'
- AND NOT m.disputed AND (m.expires_at IS NULL OR m.expires_at>now()) AND (m.area='' OR m.area=topic_area($1))
- ORDER BY m.category='communication' DESC,m.observed_at DESC,m.id LIMIT 8`, topic)
-	if err != nil {
-		return nil, err
-	}
-	var wishes []string
-	var ref, text string
-	remaining := 3072
-	_, err = pgx.ForEachRow(rows, []any{&ref, &text}, func() error {
-		if err := content.Memory.Load(&text); err != nil {
-			return err
-		}
-		if text = writingGuidance(text); len(text) <= remaining {
-			remaining -= len(text)
-			wishes, p.wishes = append(wishes, text), append(p.wishes, ref)
-		}
-		return nil
-	})
-	return wishes, err
 }
 
 func (p *privateJob) active(ctx context.Context, tx interface {
@@ -382,7 +352,7 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 		data["messages"] = jsontext.Value(messages)
 	}
 	if p.writesBrief() {
-		wishes, err := p.briefWishes(ctx, tx, j.topic)
+		wishes, err := j.savedWishes(ctx, tx, "communication", "delivery")
 		if err != nil {
 			return nil, err
 		}
