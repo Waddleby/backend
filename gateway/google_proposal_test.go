@@ -33,9 +33,13 @@ const movedReview = `{"id":"review_20310304T150000Z","status":"confirmed","summa
 type fakeGoogle struct {
 	*Service
 	event, day string
+	thread     string
 	status     int
 	sent       []string
-	scope      turn.Scope
+	answered   int
+	// hook runs before each answer and can take the provider down.
+	hook  func(path string) bool
+	scope turn.Scope
 }
 
 func proposals(t *testing.T) *fakeGoogle {
@@ -59,7 +63,18 @@ func proposals(t *testing.T) *fakeGoogle {
 	t.Cleanup(func() { http.DefaultTransport = previous })
 	http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
 		account := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		switch path := r.Method + " " + r.URL.Path; {
+		path := r.Method + " " + r.URL.Path
+		if f.hook != nil && !f.hook(path) {
+			return gmailResponse(503, ""), nil
+		}
+		switch {
+		case account == "gmail" && path == "GET /gmail/v1/users/me/threads/t1":
+			return gmailResponse(200, f.thread), nil
+		case account == "gmail" && path == "GET /gmail/v1/users/me/messages/a1":
+			return gmailResponse(200, `{"id":"a1","threadId":"t1","payload":{"headers":[{"name":"Message-ID","value":"<a1@example.org>"}]}}`), nil
+		case account == "calendar" && strings.HasPrefix(path, "PATCH "):
+			f.answered++
+			return gmailResponse(200, `{"id":"x"}`), nil
 		case account == "gmail" && path == "GET /gmail/v1/users/me/profile":
 			return gmailResponse(200, `{"emailAddress":"lea@studio.example"}`), nil
 		case account == "gmail" && path == "POST /gmail/v1/users/me/messages/send":
@@ -76,7 +91,7 @@ func proposals(t *testing.T) *fakeGoogle {
 			return gmailResponse(f.status, `{"id":"m1"}`), nil
 		case account == "calendar" && path == "GET /calendar/v3/calendars/primary/events":
 			return gmailResponse(200, f.day), nil
-		case account == "calendar" && strings.Contains(path, "/events/review_"):
+		case account == "calendar" && strings.Contains(path, "/events/"):
 			return gmailResponse(200, f.event), nil
 		default:
 			t.Error("unexpected request", account, path)

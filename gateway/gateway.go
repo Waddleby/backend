@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json/v2"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,19 +64,28 @@ type review struct {
 	OriginID  string `json:"originId,omitempty"`
 	EditField string `json:"editField,omitempty"`
 	returned  bool
-	etag      string
-	Card      connector.ApprovalCard `json:"card"`
-	Provider  string                 `json:"provider"`
-	origin    string
-	ID        string         `json:"id"`
-	Label     string         `json:"label"`
-	Service   string         `json:"service"`
-	Query     turn.ToolQuery `json:"query"`
-	Expires   time.Time      `json:"expires"`
-	Settled   time.Time      `json:"settled,omitzero"`
-	State     string         `json:"state"`
+	// own are writes of this gateway that the subject already has.
+	own  []string
+	etag string
+	// Asked orders the actions of one decision. Pip asks for what comes first
+	// before what depends on it.
+	Asked time.Time `json:"asked,omitzero"`
+	// Seen is what the gateway read about the subject when Pip asked.
+	Seen *sighting `json:"seen,omitempty"`
+	// Changes says what was different when the owner approved.
+	Changes  string                 `json:"changes,omitempty"`
+	Card     connector.ApprovalCard `json:"card"`
+	Provider string                 `json:"provider"`
+	origin   string
+	ID       string         `json:"id"`
+	Label    string         `json:"label"`
+	Service  string         `json:"service"`
+	Query    turn.ToolQuery `json:"query"`
+	Expires  time.Time      `json:"expires"`
+	Settled  time.Time      `json:"settled,omitzero"`
+	State    string         `json:"state"`
 	// Progress says how far an installation got if it is not simply done, that
-	// Pip withdrew a denied request, or that the service refused a changed one.
+	// Pip withdrew a denied request, or why a changed one did not run.
 	Progress string `json:"progress,omitempty"`
 	// Subject replaces the first field of a card wherever a model or the
 	// journal of settled approvals gets it.
@@ -583,6 +594,34 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return "", errDenied
 		}
 	}
+	var seen *sighting
+	switch {
+	case draft.version != "":
+		seen = &sighting{Card: true, Version: draft.version}
+	case change.State != "":
+		seen = &sighting{Card: true, Version: change.State}
+	case !r.Read && (r.Mode == "ask" || scope.StepRevision != ""):
+		c.mu.Unlock()
+		// A failed look only means that a later change cannot be noticed.
+		found, e := c.look(ctx, t, p, q, nil)
+		c.mu.Lock()
+		if !unchanged() {
+			c.mu.Unlock()
+			return "", errDenied
+		}
+		if e == nil {
+			seen = found
+		}
+		if seen != nil && seen.gone {
+			c.mu.Unlock()
+			outcome = "changed"
+			return refused(seen.note, "")
+		}
+		if seen != nil && seen.event.ID != "" {
+			calendar, _ := args["calendarId"].(string)
+			c.cachePreviews(t.ID, p.Rev, scope.Topic, calendarID(calendar), []eventContext{seen.event})
+		}
+	}
 	if r.Mode == "ask" || scope.StepRevision != "" {
 		defer c.mu.Unlock()
 		if scope.Topic == "" || len(c.reviews) >= 64 {
@@ -625,13 +664,24 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if !integration.ValidID(origin) {
 			origin = ""
 		}
-		v := &review{Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
+		v := &review{Asked: time.Now().UTC(), Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
 		if t.Service == "calendar" && !r.Read {
 			calendar, _ := args["calendarId"].(string)
 			event, _ := args["eventId"].(string)
 			cached := c.eventPreviews[eventKey{t.ID, p.Rev, scope.Topic, calendarID(calendar), event}]
 			if time.Now().Before(cached.until) {
 				v.etag = cached.ETag
+			}
+		}
+		if v.Seen = seen; seen != nil {
+			v.etag = cmp.Or(seen.etag, v.etag)
+			if seen.file != "" {
+				// These two have a field for the new name.
+				label := cmp.Or(map[string]string{"update_file": "Current name", "copy_file": "Copy of"}[q.Tool], "File")
+				v.Card.Fields = slices.Insert(v.Card.Fields, 0, connector.ApprovalField{Label: label, Value: seen.file})
+			}
+			if seen.guests > 0 && !r.Read && q.Tool != "respond_to_event" {
+				v.Card.Add("Guests", strconv.Itoa(seen.guests)+map[bool]string{true: " person gets a message", false: " people get a message"}[seen.guests == 1])
 			}
 		}
 		if device.State != "" {
