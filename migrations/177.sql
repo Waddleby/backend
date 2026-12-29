@@ -37,16 +37,6 @@ CREATE FUNCTION agent_sees(message uuid) RETURNS boolean
 $$;
 GRANT EXECUTE ON FUNCTION history_floor(uuid),history_hidden_at(uuid),agent_sees(uuid) TO assistant_chat;
 
--- The relationships of a project checked only the boundary.
-DO $$
-DECLARE
- old text := pg_get_viewdef('knowledge_edges'::regclass);
- new text := replace(old,'e.seq > a.floor','e.seq > a.floor AND NOT e.private_input');
-BEGIN
- IF new=old THEN RAISE EXCEPTION 'knowledge_edges has no boundary to extend'; END IF;
- EXECUTE 'CREATE OR REPLACE VIEW knowledge_edges AS '||new;
-END $$;
-
 -- A call is saved after it ends. If something was forgotten meanwhile, agents
 -- never see its record. The owner still does.
 ALTER TABLE voice_calls ADD COLUMN forgotten boolean NOT NULL DEFAULT false;
@@ -55,3 +45,15 @@ CREATE VIEW owner_evidence AS
  SELECT * FROM evidence_with_forgotten_calls x
  WHERE x.kind NOT IN ('calls','pictures') OR NOT EXISTS(SELECT FROM voice_calls c WHERE c.message_id=x.message_id AND c.forgotten);
 GRANT SELECT ON owner_evidence TO assistant_chat;
+
+-- The relationships of a project checked only the boundary. The record of a
+-- call is always private, and its promises belong here all the same.
+DO $$
+DECLARE
+ old text := pg_get_viewdef('knowledge_edges'::regclass);
+ new text := replace(old,'e.seq > a.floor','e.seq > a.floor AND (NOT e.private_input
+  OR EXISTS(SELECT FROM voice_calls c WHERE c.message_id=e.message_id AND NOT c.forgotten))');
+BEGIN
+ IF new=old THEN RAISE EXCEPTION 'knowledge_edges has no boundary to extend'; END IF;
+ EXECUTE 'CREATE OR REPLACE VIEW knowledge_edges AS '||new;
+END $$;

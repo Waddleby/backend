@@ -790,6 +790,11 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 	if len(j.proposals) > agenttools.Limit {
 		return false, ErrWorkInvalid
 	}
+	// The answer to an old question must not write the fact back.
+	hidden, err := restsOnHidden(ctx, tx, messageID)
+	if err != nil {
+		return false, err
+	}
 	for i, p := range j.proposals {
 		if !p.Valid() || j.file != nil && !agenttools.FileTool(p.Tool) || p.Conflicts(j.proposals[:i]) || (j.callback != "" && !turn.AllowsCallbackTool(j.callback, p.Tool)) {
 			return false, ErrWorkInvalid
@@ -797,6 +802,10 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		if p.Tool == "record_booking" {
 			if len(j.history) == 0 || !p.BookingEvidence(j.owner) {
 				return false, ErrWorkInvalid
+			}
+			if hidden {
+				outdated = append(outdated, p.Title+" · "+p.Detail)
+				continue
 			}
 			bookings = append(bookings, BookingUpdate{Key: p.Reference, Title: p.Title, Source: p.Source, Day: agenttools.BookingDay(p.Detail), Recipient: p.Destination})
 		}
@@ -1033,10 +1042,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			rev = taskRevs[p.Target]
 		}
 		if p.Tool == "save_memory" {
-			// The answer to an old question must not write the fact back.
-			if hidden, err := restsOnHidden(ctx, tx, messageID); err != nil {
-				return false, err
-			} else if hidden {
+			if hidden {
 				outdated = append(outdated, p.Detail)
 				continue
 			}
@@ -1333,7 +1339,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 		}
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO chat_requests(topic_id,message_id,task_id,proposal,target_rev)
+	_, err = tx.Exec(ctx, `INSERT INTO chat_requests(topic_id,message_id,task_id,proposal,target_rev)
         VALUES($1,$2,NULLIF($3,'')::uuid,$4,0)`, questionTopic, messageID, j.task, question)
 	if err == nil && question.Tool == "ask_feedback" && j.task == "" && questionTopic == j.topic && len(j.accepted) == 0 {
 		// Only an unambiguous reply to this worker's own question may be

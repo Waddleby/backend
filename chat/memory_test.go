@@ -376,6 +376,20 @@ func TestForgettingDatabase(t *testing.T) {
 	if !recap(later, "Somewhere by the lake") {
 		t.Fatal("a later call disappeared")
 	}
+	// The record of a call is always private. Its promises still count as
+	// relationships of the project, unless the call spans a forgotten note.
+	for id, want := range map[string]bool{later: true, call: false} {
+		title := "Send the plan " + id
+		var found bool
+		if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+			if err := savePromises(ctx, tx, trip, id, "", []pendingPromise{{Title: title, Who: "owner", Kind: "Voice call", Due: time.Now().Add(24 * time.Hour)}}); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM knowledge_edges WHERE "topicId"=$1 AND object=$2)`, trip, title).Scan(&found)
+		}); err != nil || found != want {
+			t.Fatal("promise from a call among the relationships", found, want, err)
+		}
+	}
 
 	// The question itself holds the fact, and the owner forgets the note while
 	// Pip answers. The owner gets the answer. Nothing in it counts as new.
@@ -386,7 +400,7 @@ func TestForgettingDatabase(t *testing.T) {
 		change("", MemoryChange{Action: "forget", ID: id})
 	}
 	var answered string
-	asked := f.send(bare, "Remind me why the harbour hotel is out, and remember it")
+	asked := f.send(bare, "Remind me why the harbour hotel is out, and remember it. The harbour clinic confirmed 2030-03-04.")
 	forget("I row on Tuesdays")
 	if err := s.finish(ctx, asked, "Because of the stairs."); !errors.Is(err, errNewInput) {
 		t.Fatal("the first answer was not refused", err)
@@ -402,6 +416,7 @@ func TestForgettingDatabase(t *testing.T) {
 		{Tool: "save_document", Title: "Harbour hotel", Detail: "Out because of the harbour stairs"},
 		{Tool: "save_memory", Section: "travel", Detail: "The harbour hotel has too many stairs"},
 		{Tool: "start_worker", Detail: "Compare other harbour hotels"},
+		{Tool: "record_booking", Title: "Harbour clinic", Source: "confirmation", Detail: "2030-03-04"},
 		{Tool: "use_browser", Title: "Harbour hotels", Detail: "Find harbour hotels without stairs"},
 	}
 	f.complete(again, "The harbour hotel is out because of the stairs.")
@@ -411,7 +426,7 @@ func TestForgettingDatabase(t *testing.T) {
 	if m := book(bare); len(m.Notes) != 0 {
 		t.Fatal("the answer saved the forgotten fact again", m.Notes)
 	}
-	if rows := f.history(bare); !strings.Contains(rows[len(rows)-1].Body, "I didn’t save this") {
+	if rows := f.history(bare); !strings.Contains(rows[len(rows)-1].Body, "I didn’t save this") || !strings.Contains(rows[len(rows)-1].Body, "Harbour clinic · 2030-03-04") {
 		t.Fatal("the owner does not learn that nothing was saved", rows[len(rows)-1].Body)
 	}
 	if err := s.db.QueryRow(ctx, "SELECT id::text FROM messages WHERE reply_to=$1 ORDER BY created_at LIMIT 1", asked.id).Scan(&answered); err != nil {

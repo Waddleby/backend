@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"maps"
 	"reflect"
 	"slices"
@@ -43,13 +44,53 @@ var searchSources = map[string]string{
 	"briefs": "stays by decision", "topics": "stays by decision",
 }
 
+// The parts of what stays, comes from an app or opens a call. A new one could
+// carry words of the conversation. Hidden parts are searched as a whole.
+var nestedSources = map[string]string{
+	"call":                   "mainChat transcript",
+	"call opening":           "Caller Name Now Personality Recent",
+	"call opening line":      "from mayBeOutdated minutesAgo stillWorking text",
+	"commitments":            "alsoWatch blocker checkOnly cue dueAt evidence goal id nextStep notice origin rev source state title topicId trail waitingOn",
+	"monitors":               "checked compare detail dueAt endsAt history id reason repeat rev running status taskId threshold title topicId unit value",
+	"projectBudget":          "end items people rev start totals",
+	"projectWork":            "detail id kind state title topicId",
+	"relationships":          "id inactive kind reference rev source title topicId",
+	"scenarios":              "changed id impact messageId plan quote rev topicId",
+	"schedules":              "cadence checksLeft detail dueAt expiresAt finishedParts id kind managed parts recordId rev running searchQueries sourceLinks stopWhen topicId visitedSites zone",
+	"tasks":                  "id main originMessage plan result rev state status title topicId turnId",
+	"topics":                 "archived blocker budget completedCount context goal id lastReply limits managedGoal managedPaused memoryVersion milestonesPlanned nextStep pinned referenceMatches rev scenarioMatches status taskCount title",
+	"untrustedUpdates":       "at text",
+	"untrustedWorkflowDraft": "account detail tool",
+	"watches":                "SignalRef main title topicId",
+}
+
+func partNames(typ reflect.Type) (names []string) {
+	for typ.Kind() == reflect.Slice || typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	for f := range typ.Fields() {
+		if f.IsExported() {
+			name, _, _ := strings.Cut(cmp.Or(f.Tag.Get("json"), f.Name), ",")
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
 // A new part of a prompt must not join without a decision about forgetting.
 func TestPromptSources(t *testing.T) {
-	var fields []string
+	nested := map[string]reflect.Type{"call opening": reflect.TypeFor[CallProfile](), "call opening line": reflect.TypeFor[callLine]()}
 	for f := range reflect.TypeFor[promptView]().Fields() {
 		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		fields = append(fields, name)
+		nested[name] = f.Type
 	}
+	for name, want := range nestedSources {
+		if got := strings.Join(partNames(nested[name]), " "); got != want {
+			t.Errorf("%s has other parts now: decide what forgetting does to a new one\ngot  %q\nwant %q", name, got, want)
+		}
+	}
+	fields := partNames(reflect.TypeFor[promptView]())
 	for name, got := range map[string][]string{"prompt": fields, "search": slices.Collect(maps.Keys(turn.ContextKinds))} {
 		want := slices.Sorted(maps.Keys(map[string]map[string]string{"prompt": promptSources, "search": searchSources}[name]))
 		slices.Sort(got)
