@@ -122,6 +122,13 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 	if !a.Reminder {
 		aps["sound"] = "default"
 	}
+	expires := "0"
+	if a.Kind == "urgent" {
+		// Reach a phone that is offline for a moment. Focus lets it through only
+		// if the app has Apple's entitlement for time-sensitive notifications.
+		aps["interruption-level"] = "time-sensitive"
+		expires = strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10)
+	}
 	payload["aps"] = aps
 	body, _ := json.Marshal(payload)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+"/3/device/"+a.Token, bytes.NewReader(body))
@@ -132,7 +139,7 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 	req.Header.Set("apns-topic", c.topic)
 	req.Header.Set("apns-push-type", "alert")
 	req.Header.Set("apns-priority", "10")
-	req.Header.Set("apns-expiration", "0")
+	req.Header.Set("apns-expiration", expires)
 	if a.PromptID != "" {
 		req.Header.Set("apns-expiration", strconv.FormatInt(a.Expires.Unix(), 10))
 	}

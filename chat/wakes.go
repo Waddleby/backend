@@ -32,6 +32,7 @@ type wakeItem struct {
 	Waiting            []expectation `json:"waitingFor,omitempty"`
 	conflicting        bool
 	held               bool
+	known              *bool      // Whether the owner knows the sender of this mail, once Gmail answered.
 	late               *time.Time // It arrived then, and waited for an outage to end.
 	Previous           string     `json:"previousObservation,omitempty"`
 	refs               []evidenceRef
@@ -237,6 +238,18 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	if err != nil {
 		return "", err
 	}
+	now := s.schedule.now()
+	if d.Decision == "urgent" && d.Urgency != "immediate_safety" && d.Urgency != "irreversible_loss" && item.measured() {
+		d.Urgency = "immediate_safety"
+	}
+	var device homeDevice
+	if d.Urgency == "immediate_safety" || d.Urgency == "irreversible_loss" {
+		if device, err = item.device(ctx, tx, d.Urgency, now); err != nil {
+			return "", err
+		}
+	}
+	trusted := item.mayRing(d, device)
+	d = d.danger(device, trusted, s.schedule.quiet(now))
 	// A message stream carries dated observations, not a polled inventory.
 	// This never makes the event eligible for a current-state write.
 	late := d.Historical
@@ -268,7 +281,6 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			topic = d.Topic
 		}
 	}
-	now := s.schedule.now()
 	classification := d.Decision
 	if d.Chance != nil && *d.Chance >= 0 && *d.Chance <= 100 {
 		if _, err := tx.Exec(ctx, "UPDATE connector_events SET chance=$2 WHERE id=$1", id, *d.Chance); err != nil {
@@ -332,7 +344,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	// Evaluate first, then govern delivery. A private worker return or an
 	// urgent decision has its own path. A trusted link outranks an inferred area.
 	area := item.deliveryArea(d.Area)
-	important := d.Important && d.Decision == "notify"
+	important := d.Important && (d.Decision == "notify" || d.Decision == "urgent")
 	var batchAt *time.Time
 	routineWork := false
 	if alert != "urgent" && d.Worker == "" && (state == "delivered" || state == "deferred") {
@@ -495,6 +507,17 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		if err != nil {
 			return "", err
 		}
+		if alert == "urgent" && !trusted {
+			alert, reason = "update", "timely" // A phone keeps its own quiet hours.
+		} else if alert == "urgent" && device.mayRing {
+			rings, e := device.rings(ctx, tx, id, d.Urgency)
+			if e != nil {
+				return "", e
+			}
+			if !rings {
+				alert, reason = "", "repeated"
+			}
+		}
 		if alert != "" {
 			err = queueAlert(ctx, tx, mid, alert)
 		}
@@ -526,8 +549,8 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	}
 	if state == "deferred" || state == "delivered" {
 		if _, err := tx.Exec(ctx, `UPDATE notice_decisions SET policy=jsonb_strip_nulls(jsonb_build_object(
-            'classification',nullif($2::text,''),'preference',nullif($3::text,''),'rule',nullif($4::text,''),'quiet',$5::boolean))
-            WHERE source_id=$1`, id, classification, choice, rule, s.schedule.quiet(now)); err != nil {
+            'classification',nullif($2::text,''),'preference',nullif($3::text,''),'rule',nullif($4::text,''),'quiet',$5::boolean,'state',nullif($6::text,'')))
+            WHERE source_id=$1`, id, classification, choice, rule, s.schedule.quiet(now), device.state); err != nil {
 			return "", err
 		}
 	}

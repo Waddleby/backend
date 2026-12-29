@@ -231,6 +231,17 @@ func (s *Store) recordEvent(ctx context.Context, tx pgx.Tx, a connector.Account,
 	// An earlier state from this same device no longer needs a model.
 	// Priority edges remain evidence even if the device has recovered.
 	if changed && a.ID == "homeassistant" {
+		// A door that was opened and shut before its check keeps the opening.
+		if _, err := tx.Exec(ctx, `WITH opened AS (
+ SELECT DISTINCT ON (newer.id) newer.id,CASE WHEN old.prior_state<>'' THEN old.prior_state WHEN old.body LIKE '%`+connector.EarlierChange+`%' THEN split_part(old.body,'`+connector.EarlierChange+`',2)
+   ELSE substring(old.body from 'At \S+ Home Assistant entity \S+ changed from "[^"]*" to "[^"]*"\.') END AS change
+ FROM connector_events old JOIN connector_events newer ON newer.connector=old.connector AND newer.account=old.account AND newer.resource_id=old.resource_id AND newer.observed_at>old.observed_at
+ WHERE old.connector=$1 AND old.account=$2 AND old.state='queued' AND newer.state='queued' AND newer.prior_state='' AND newer.body NOT LIKE '%`+connector.EarlierChange+`%' AND NOT old.priority
+ AND old.resource_id ~ '^(alarm_control_panel|alert|binary_sensor|cover|lock|siren|valve)\.'
+ ORDER BY newer.id,old.observed_at)
+ UPDATE connector_events e SET prior_state=left(o.change,160) FROM opened o WHERE e.id=o.id AND o.change<>''`, a.ID, a.User); err != nil {
+			return false, err
+		}
 		_, err := tx.Exec(ctx, `UPDATE connector_events old SET state='silent',reason='replaced',body='',finished_at=now(),counted=false
  WHERE connector=$1 AND account=$2 AND state='queued' AND resource_id<>'' AND NOT priority
  AND EXISTS(SELECT FROM connector_events newer WHERE newer.connector=old.connector AND newer.account=old.account

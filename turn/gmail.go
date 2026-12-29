@@ -6,6 +6,15 @@ import "time"
 // It isn't a model tool. A page token belongs to one grant and one scan.
 const GmailPoll = "poll_gmail"
 
+// GmailSenderCheck asks whether the owner knows the sender of one message. Only
+// the worker uses it, for a mail that would otherwise ring at night.
+const GmailSenderCheck = "check_gmail_sender"
+
+// GmailSender is the whole answer. It names nobody.
+type GmailSender struct {
+	Known bool `json:"known"`
+}
+
 type GmailCursor struct {
 	HistoryID string `json:"historyId,omitempty"`
 	PageToken string `json:"pageToken,omitempty"`

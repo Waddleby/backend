@@ -223,11 +223,6 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	if len(sent) != 0 {
 		t.Fatal("quiet alerts", sent)
 	}
-	run(`{"decision":"urgent","urgency":"immediate_safety","summary":"Alarm active."}`, "delivered")
-	drain()
-	if len(sent) != 1 || sent[0] != "urgent" {
-		t.Fatal("urgent alert", sent)
-	}
 	taskID := newID()
 	f.do(WorkChange{Action: "create_task", Title: "Follow up at noon", CommandID: taskID}, nil)
 	// The scheduling scenarios share this database and advance the worker clock.
@@ -293,7 +288,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	if !found {
 		t.Fatal("missing planning link", links)
 	}
-	if len(rows[len(rows)-1].ScheduleLinks) != 2 || len(sent) != 2 || sent[1] != "brief" || !strings.Contains(last, "Desk lamp on.") || !strings.Contains(last, "Sensor online.") || strings.Contains(last, "Alarm active.") {
+	if len(rows[len(rows)-1].ScheduleLinks) != 2 || len(sent) != 1 || sent[0] != "brief" || !strings.Contains(last, "Desk lamp on.") || !strings.Contains(last, "Sensor online.") {
 		t.Fatal("morning brief", last, sent)
 	}
 

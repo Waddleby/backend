@@ -65,6 +65,9 @@ var recallInstructions string
 //go:embed prompts/assessment.md
 var assessmentInstructions string
 
+//go:embed prompts/danger.md
+var dangerInstructions string
+
 //go:embed prompts/screen.md
 var screenInstructions string
 

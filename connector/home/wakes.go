@@ -43,6 +43,7 @@ type observation struct {
 
 type latest struct {
 	initial   string
+	first     observation // The first change, while a later one may hide it.
 	reading   *readingsRange
 	item      connector.Observation
 	since     time.Time
@@ -132,7 +133,7 @@ func (b *batch) add(o observation, now time.Time) {
 	}
 	o.item.Sample = v
 	if next.count == 0 || o.at.Before(next.since) {
-		next.since = o.at
+		next.since, next.first = o.at, o
 	}
 	// A change recovered from history can be older than the pending one.
 	if next.count == 0 || !o.at.Before(next.item.At) {
@@ -216,6 +217,10 @@ func (b *batch) pack(keys []string, now time.Time) connector.Event {
 		line := fmt.Sprintf("\n%d change(s). %s", item.count, item.item.Text)
 		if r := item.reading; r != nil && item.count > 1 {
 			line += fmt.Sprintf(" Observed range %g to %g.", r.low, r.high)
+		}
+		// Opened and shut again within a minute. Only the end would remain.
+		if item.first.item.ID != item.item.ID && telling(key, item.first.class) && !item.first.telemetry {
+			line += connector.EarlierChange + item.first.item.Text
 		}
 		// End a full batch before the transport's encoded event limit.
 		candidate := connector.Event{ID: strings.Repeat("0", 64), Text: body.String() + line}
