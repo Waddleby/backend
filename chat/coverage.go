@@ -115,6 +115,9 @@ func updateInventory(ctx context.Context, tx pgx.Tx, call connector.Call) (bool,
 		if _, err = tx.Exec(ctx, `DELETE FROM retired_connectors WHERE connector=$1 AND account=$2`, a.ID, a.User); err != nil {
 			return false, err
 		}
+		if err = withdrawEvents(ctx, tx, a.ID, "", a.User); err != nil {
+			return false, err
+		}
 		if _, err = tx.Exec(ctx, `DELETE FROM connector_sync WHERE connector=$1`, a.ID); err != nil {
 			return false, err
 		}

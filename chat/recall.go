@@ -17,6 +17,8 @@ import (
 
 func (j *Job) role() turn.Role {
 	switch {
+	case j.probe != "":
+		return j.probe
 	case j.private != nil:
 		return j.private.role
 	case j.browse != nil:

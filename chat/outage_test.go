@@ -1,0 +1,498 @@
+package chat
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"waddleby.local/waddleby/connector"
+	"waddleby.local/waddleby/push"
+	"waddleby.local/waddleby/turn"
+)
+
+type outageFixture struct {
+	workspaceFixture
+	now time.Time
+}
+
+func newOutageFixture(t *testing.T) outageFixture {
+	f := outageFixture{disposable(t), time.Now()}
+	f.store.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
+	f.exec("UPDATE chat_automation SET paused=false,last_brief=current_date+1")
+	f.store.EnablePush()
+	registration, _ := json.Marshal(map[string]any{"chatId": f.chat, "deviceId": newID(), "token": strings.Repeat("ab", 32), "zone": "UTC"})
+	if _, err := f.store.RegisterPush(f.ctx, registration); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func (f outageFixture) exec(query string, args ...any) {
+	f.t.Helper()
+	if _, err := f.store.db.Exec(f.ctx, query, args...); err != nil {
+		f.t.Fatal(query, err)
+	}
+}
+
+// arrive delivers one change of each record from one account.
+func (f outageFixture) arrive(source, version string, critical bool, texts map[string]string) {
+	f.t.Helper()
+	a := connector.Account{ID: source, User: source + "-owner"}
+	for id, text := range texts {
+		a.Resources = append(a.Resources, connector.Resource{ID: id, State: text, Version: version})
+	}
+	if _, err := f.store.Exchange(f.ctx, connector.Call{Account: a}); err != nil {
+		f.t.Fatal(err)
+	}
+	for id, text := range texts {
+		o := connector.Observation{ID: newID(), Resource: id, Version: version, At: time.Now(), Text: text, Critical: critical}
+		if _, err := f.store.Exchange(f.ctx, connector.Call{Account: a, Event: &connector.Event{ID: o.ID, Text: text, Items: []connector.Observation{o}}}); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+}
+
+// pass moves everything that waits into the past, as if the time had gone by.
+func (f outageFixture) pass(d time.Duration) {
+	f.t.Helper()
+	s := d.Seconds()
+	f.exec("UPDATE connector_events SET received_at=received_at-make_interval(secs=>$1),started_at=started_at-make_interval(secs=>$1),retry_at=retry_at-make_interval(secs=>$1),held_at=held_at-make_interval(secs=>$1),notice_at=notice_at-make_interval(secs=>$1)", s)
+	f.exec("UPDATE connector_accounts SET seen_at=seen_at-make_interval(secs=>$1),read_at=read_at-make_interval(secs=>$1)", s)
+	f.exec("UPDATE model_outages SET since=since-make_interval(secs=>$1),next_try=next_try-make_interval(secs=>$1),told_at=told_at-make_interval(secs=>$1)", s)
+	f.exec("UPDATE brief_items SET release_at=release_at-make_interval(secs=>$1)", s)
+	f.exec("UPDATE agent_jobs SET ready_at=ready_at-make_interval(secs=>$1) WHERE state='queued'", s)
+	f.exec("UPDATE chat_schedules SET due_at=due_at-make_interval(secs=>$1) WHERE due_at IS NOT NULL", s)
+}
+
+// online brings the connectors back. They fail and recover on their own.
+func (f outageFixture) online() {
+	f.t.Helper()
+	f.exec("UPDATE connector_accounts SET seen_at=now(),read_at=now()")
+}
+
+// tick runs the sweeps of the worker.
+func (f outageFixture) tick() {
+	f.t.Helper()
+	for _, sweep := range []func(context.Context) error{f.store.tellAlarms, f.store.followOutage, f.store.expireConnectors} {
+		if err := sweep(f.ctx); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	if err := f.store.morningBrief(f.ctx, time.Now()); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// work runs what is due now and returns how often a model was asked.
+func (f outageFixture) work(run turn.Runner) (calls int) {
+	f.t.Helper()
+	for range 50 {
+		j, err := f.store.dispatch(f.ctx, time.Now(), false)
+		if err != nil {
+			f.t.Fatal(err)
+		}
+		if j == nil {
+			return calls
+		}
+		f.store.Process(f.ctx, j, func(ctx context.Context, r turn.Request, u <-chan turn.Update, p func(string)) (turn.Answer, error) {
+			calls++
+			return run(ctx, r, u, p)
+		}, nil)
+	}
+	f.t.Fatal("the work never ends")
+	return calls
+}
+
+func (f outageFixture) alerts() (kinds []string) {
+	f.t.Helper()
+	for range 20 {
+		if err := f.store.deliverOne(f.ctx, func(_ context.Context, a push.Alert) push.Outcome {
+			kinds = append(kinds, a.Kind)
+			return push.Sent
+		}); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	return kinds
+}
+
+func (f outageFixture) messages(part string) (n int) {
+	f.t.Helper()
+	for _, m := range f.history(f.chat) {
+		n += strings.Count(m.Body, part)
+	}
+	return n
+}
+
+// trail shows what became of every update, for a failed test.
+func (f outageFixture) trail() string {
+	var out string
+	if err := f.store.db.QueryRow(f.ctx, `SELECT coalesce(string_agg(concat_ws(' ',resource_id,state,reason,failures,'retry',retry_at-now()),E'\n' ORDER BY received_at),'')
+ FROM connector_events`).Scan(&out); err != nil {
+		f.t.Fatal(err)
+	}
+	for _, m := range f.history(f.chat) {
+		out += "\n> " + m.Body
+	}
+	return out
+}
+
+func refuse(p turn.Problem) turn.Runner {
+	return func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{}, errors.Join(turn.ErrFailed, &turn.ProviderError{Problem: p})
+	}
+}
+
+// judge notifies about every item and repeats its text.
+func judge(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	var in struct {
+		Items []struct {
+			ID   string `json:"id"`
+			Text string `json:"text"`
+		} `json:"items"`
+	}
+	if !r.Connector {
+		return turn.Answer{Final: "OK"}, nil
+	}
+	if err := json.Unmarshal([]byte(r.History[len(r.History)-1].Body), &in); err != nil {
+		return turn.Answer{}, err
+	}
+	var out struct {
+		Decisions []map[string]string `json:"decisions"`
+	}
+	for _, item := range in.Items {
+		out.Decisions = append(out.Decisions, map[string]string{"id": item.ID, "decision": "notify", "summary": item.Text})
+	}
+	raw, err := json.Marshal(out)
+	return turn.Answer{Final: string(raw)}, err
+}
+
+// The plan's limit lasts longer than a day. Nothing is lost, the owner hears
+// about it once, and the backlog arrives as one summary.
+func TestPlanLimitDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	f.arrive("google", "1", false, map[string]string{"mail:18f2a0b1": "bank@example.org · Your card was blocked", "mail:18f2a0b2": "school@example.org · Trip on Friday"})
+	f.arrive("linear", "1", false, map[string]string{"issue:1": "OPS-1 is due today"})
+	limit := refuse(turn.PlanLimit)
+	if calls := f.work(limit); calls != 1 {
+		t.Fatal("asked again without a pause", calls)
+	}
+	f.tick()
+	asked := 0
+	for hour := range 30 {
+		if hour == 10 {
+			// A new process knows only the database.
+			fresh := NewStore(f.store.db, f.store.schedule, nil)
+			fresh.Metrics, fresh.pushEnabled = f.store.Metrics, true
+			f.store = fresh
+		}
+		if hour == 12 {
+			f.arrive("homeassistant", "1", true, map[string]string{"binary_sensor.sink": `At 03:11 Home Assistant entity binary_sensor.sink changed from "Sink leak · off" to "Sink leak · on". Home Assistant class moisture.`})
+			// The same sensor flaps, and a tamper contact is no reason for an alarm.
+			f.arrive("homeassistant", "2", true, map[string]string{"binary_sensor.sink": `At 03:12 Home Assistant entity binary_sensor.sink changed from "Sink leak · off" to "Sink leak · on". Home Assistant class moisture.`})
+			f.arrive("homeassistant", "1", true, map[string]string{"binary_sensor.case": `At 03:12 Home Assistant entity binary_sensor.case changed from "Case · off" to "Case · on". Home Assistant class tamper.`})
+		}
+		f.pass(time.Hour)
+		f.tick()
+		asked += f.work(limit)
+		f.tick()
+	}
+	if asked > 30 {
+		t.Fatal("asked more than once per pause", asked)
+	}
+	if got := f.alerts(); !slices.Equal(got, []string{"urgent", "update"}) {
+		t.Fatal("alerts during the outage", got)
+	}
+	if f.messages("usage limit") != 1 || f.messages("Water at") != 1 || f.messages("Sink leak · on") != 1 {
+		t.Fatal("notices", f.trail())
+	}
+	var waiting int
+	if err := f.store.db.QueryRow(f.ctx, "SELECT count(*) FROM connector_events WHERE state='queued' AND body<>''").Scan(&waiting); err != nil || waiting != 4 {
+		t.Fatal("lost updates", waiting, err)
+	}
+
+	// The provider is back before the connectors are.
+	f.pass(time.Hour)
+	if f.work(judge); f.messages("I can think again") != 1 || f.messages("OPS-1") != 0 {
+		t.Fatal("judged updates of a source that is still away", f.trail())
+	}
+	f.pass(20 * time.Minute)
+	f.tick()
+	f.online()
+	f.work(judge)
+	f.tick()
+	f.pass(5 * time.Minute)
+	f.online()
+	f.tick()
+	f.tick()
+	if f.messages("I can think again") != 1 || f.messages("4 updates waited") != 1 {
+		t.Fatal("the end", f.trail())
+	}
+	for _, text := range []string{"Your card was blocked", "Trip on Friday", "OPS-1 is due today"} {
+		if f.messages(text) != 1 {
+			t.Fatal("not exactly once:", text, f.trail())
+		}
+	}
+	if rows := f.history(f.chat); len(rows) != 4 || f.messages("What waited") != 1 {
+		t.Fatal("not one summary", f.trail())
+	}
+	if got := f.alerts(); len(got) != 2 || slices.Contains(got, "urgent") {
+		t.Fatal("alerts afterwards", got)
+	}
+}
+
+// The worker stops while a check runs. Its failure is stored on the bus, or
+// nowhere at all.
+func TestInterruptedCheckDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	for _, stored := range []bool{true, false} {
+		text := "stored failure"
+		if !stored {
+			text = "no result"
+		}
+		f.arrive("google", "1", false, map[string]string{"mail:" + map[bool]string{true: "aaaa0001", false: "aaaa0002"}[stored]: text})
+		j, err := f.store.dispatch(f.ctx, time.Now(), false)
+		if err != nil || j == nil {
+			t.Fatal("claim", err)
+		}
+		f.exec("INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,'route',$3,'{}')", attemptID(), j.id, j.lease)
+		fresh := NewStore(f.store.db, f.store.schedule, nil)
+		if stored {
+			recoverResults, err := fresh.Recovery(f.ctx, func(context.Context, string, bool) (turn.Answer, bool, error) {
+				return turn.Answer{}, true, errors.Join(turn.ErrFailed, &turn.ProviderError{Problem: turn.Outage})
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = recoverResults(); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			f.pass(4 * time.Minute)
+			f.online()
+			f.tick()
+			if early := f.work(judge); early != 0 {
+				t.Fatal("repeated an unknown outcome at once")
+			}
+		}
+		f.pass(10 * time.Minute)
+		f.online()
+		if f.work(judge); f.messages(text) != 1 {
+			t.Fatal("lost after a restart:", text, f.trail())
+		}
+	}
+}
+
+// One update breaks every check it is part of. The others arrive, and the
+// owner still sees the broken one.
+func TestBrokenUpdateDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	for _, problem := range []turn.Problem{turn.BadRequest, turn.Outage} {
+		t.Run(string(problem), func(t *testing.T) {
+			f.t = t
+			prefix := string(problem) + " "
+			ids := map[string]string{"mail:bbbb0001": prefix + "poison", "mail:bbbb0002": prefix + "rent", "mail:bbbb0003": prefix + "dentist"}
+			f.arrive("google", string(problem), false, ids)
+			for range 12 {
+				f.work(func(ctx context.Context, r turn.Request, u <-chan turn.Update, p func(string)) (turn.Answer, error) {
+					if strings.Contains(r.History[len(r.History)-1].Body, "poison") {
+						return refuse(problem)(ctx, r, u, p)
+					}
+					return judge(ctx, r, u, p)
+				})
+				f.pass(16 * time.Minute)
+				f.online()
+			}
+			f.pass(24 * time.Hour)
+			f.online()
+			f.tick()
+			for _, text := range ids {
+				if f.messages(text) != 1 {
+					t.Fatal("not exactly once:", text, f.trail())
+				}
+			}
+			if f.messages("Not checked: "+prefix) != 1 || f.messages("Not checked: "+prefix+"poison") != 1 {
+				t.Fatal("does not say that nobody checked it", f.trail())
+			}
+		})
+	}
+}
+
+// A one-time check and a private job outlast an outage and two short ones. If
+// the provider then still fails only for them, the owner hears about it.
+func TestScheduleOutageDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	add := func(detail string) {
+		f.exec(`INSERT INTO chat_schedules(id,topic_id,kind,detail,cadence,zone,anchor,due_at) VALUES(gen_random_uuid(),$1,'followup',$2,'once','UTC',now(),now())`, f.chat, detail)
+	}
+	add("Check the train")
+	if calls := f.work(refuse(turn.SignedOut)); calls != 1 {
+		t.Fatal("asked", calls)
+	}
+	f.pass(20 * time.Minute)
+	if calls := f.work(judge); calls != 0 {
+		t.Fatal("keeps asking without a sign-in")
+	}
+	// The owner signs in again. Nothing waits for the next hourly try.
+	if err := f.store.AskAgain(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	ok := func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+		return turn.Answer{Final: "On time."}, nil
+	}
+	only := func(p turn.Problem) turn.Runner {
+		return func(ctx context.Context, r turn.Request, u <-chan turn.Update, fn func(string)) (turn.Answer, error) {
+			if r.History[len(r.History)-1].Body == "Reply with OK." {
+				return ok(ctx, r, u, fn)
+			}
+			return refuse(p)(ctx, r, u, fn)
+		}
+	}
+	for range 2 {
+		f.work(only(turn.Outage))
+		f.pass(time.Minute)
+	}
+	if f.work(ok); f.messages("On time.") != 1 || f.messages("I gave up") != 0 {
+		t.Fatal("lost or repeated", f.trail())
+	}
+	add("Check the ferry")
+	f.exec("INSERT INTO agent_jobs(job_key,topic_id,kind,objective,ready_at) VALUES('outage',$1,'worker','Compare the hotels',now())", f.chat)
+	for range 6 {
+		f.work(only(turn.Outage))
+		j, err := f.store.NextPrivate(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j != nil {
+			f.store.Process(f.ctx, j, only(turn.Outage), nil)
+		}
+		f.pass(time.Minute)
+	}
+	for _, work := range []string{"Check the ferry", "Compare the hotels"} {
+		if f.messages("I gave up on “"+work) != 1 {
+			t.Fatal("gave up in silence:", work, f.trail())
+		}
+	}
+}
+
+// Every notice the owner needs, whatever overlaps. Nothing waits here, so only
+// the probe can find the end.
+func TestOverlappingOutagesDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	fail := func(j *Job, p turn.Problem) { f.store.observe(f.ctx, j, &turn.ProviderError{Problem: p}) }
+	f.arrive("google", "1", false, map[string]string{"mail:cccc0001": "rent"})
+	fail(&Job{research: true}, turn.NoModel)
+	f.tick()
+	if f.work(judge); f.messages("rent") != 1 {
+		t.Fatal("a missing model for research stops sorting", f.trail())
+	}
+	fail(&Job{}, turn.Outage)
+	f.pass(6 * time.Minute)
+	f.tick()
+	fail(&Job{}, turn.SignedOut)
+	f.tick()
+	fail(&Job{}, turn.Outage)
+	fail(&Job{}, turn.SignedOut)
+	f.tick()
+	for _, notice := range []string{"Part of my work has stopped", "I can’t reach ChatGPT", "Connect ChatGPT again"} {
+		if f.messages(notice) != 1 {
+			t.Fatal("not told once:", notice, f.trail())
+		}
+	}
+	// A refused request is an answer too.
+	f.pass(2 * time.Hour)
+	f.work(refuse(turn.BadRequest))
+	if f.messages("I can think again") != 1 {
+		t.Fatal("the total outage never ends", f.trail())
+	}
+	f.pass(2 * time.Hour)
+	if f.work(judge); f.messages("had stopped is running again") != 1 {
+		t.Fatal("the missing model never comes back", f.trail())
+	}
+}
+
+// What cannot be kept or checked is named, and what the owner took back is gone.
+func TestHeldUpdatesDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	limit := refuse(turn.PlanLimit)
+	// The owner disconnects an account while one check reads it and another.
+	f.arrive("google", "1", false, map[string]string{"mail:dddd0000": "clinic appointment"})
+	f.arrive("linear", "1", false, map[string]string{"issue:0": "OPS-0 is done"})
+	both := 0
+	f.work(func(ctx context.Context, r turn.Request, u <-chan turn.Update, p func(string)) (turn.Answer, error) {
+		both += strings.Count(r.History[len(r.History)-1].Body, `"text"`)
+		if err := f.store.WithdrawReports(ctx, "google"); err != nil {
+			t.Fatal(err)
+		}
+		return judge(ctx, r, u, p)
+	})
+	if both != 2 || f.messages("OPS-0") != 1 {
+		t.Fatal("the other account lost its update", both, f.trail())
+	}
+	f.arrive("google", "1", false, map[string]string{"mail:dddd0001": "clinic result"})
+	f.arrive("linear", "1", false, map[string]string{"issue:1": "OPS-1 is due"})
+	f.arrive("github", "1", false, map[string]string{"issue:2": "review this"})
+	f.work(limit)
+	f.tick()
+	var text int
+	if err := f.store.WithdrawReports(f.ctx, "google"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.db.QueryRow(f.ctx, "SELECT count(*) FROM connector_events WHERE connector='google' AND body<>''").Scan(&text); err != nil || text != 0 {
+		t.Fatal("kept the text of a disconnected account", err)
+	}
+	// One waits too long, and too many wait.
+	f.exec("UPDATE connector_events SET received_at=now()-interval '9 days' WHERE connector='github'")
+	f.exec(`INSERT INTO connector_events(connector,account,remote_id,body,resource_id,resource_version,received_at,held_at,triage)
+ SELECT 'linear','linear-owner','n'||i,'old '||i,'issue:n'||i,'1',now()-interval '1 day'-i*interval '1 second',now(),'local' FROM generate_series(1,2004) i`)
+	f.tick()
+	f.pass(6 * time.Hour)
+	f.work(judge)
+	if f.messages("I had to drop") != 1 || f.messages("5 from Linear, 1 from GitHub") != 1 {
+		t.Fatal("dropped in silence", f.trail()[:2000])
+	}
+	// Linear never comes back. Its updates arrive unchecked, as one summary.
+	f.pass(3 * time.Hour)
+	for range 11 {
+		f.tick()
+	}
+	before := len(f.history(f.chat))
+	f.alerts()
+	f.pass(25 * time.Hour)
+	for range 3 {
+		f.tick()
+	}
+	rows := f.history(f.chat)
+	last := rows[len(rows)-1].Body
+	if len(rows) != before+1 || strings.Count(last, "Not checked: ") != lateShown || !strings.Contains(last, "1980 from Linear") || len(f.alerts()) != 1 {
+		t.Fatal("not one short summary", len(rows)-before, last)
+	}
+	if f.messages("clinic") != 0 {
+		t.Fatal("published withdrawn text")
+	}
+}
+
+// A provider that never replies must not use up the tries of an update.
+func TestHangingProviderDatabase(t *testing.T) {
+	f := newOutageFixture(t)
+	f.arrive("google", "1", false, map[string]string{"mail:eeee0001": "invoice"})
+	for range 12 {
+		f.work(func(context.Context, turn.Request, <-chan turn.Update, func(string)) (turn.Answer, error) {
+			return turn.Answer{}, errors.Join(turn.ErrFailed, context.DeadlineExceeded)
+		})
+		f.pass(70 * time.Minute)
+		f.online()
+		f.tick()
+	}
+	f.work(judge)
+	f.tick()
+	f.pass(5 * time.Minute)
+	f.tick()
+	if f.messages("invoice") != 1 || f.messages("Not checked") != 0 {
+		t.Fatal("lost or unchecked", f.trail())
+	}
+}

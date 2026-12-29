@@ -31,7 +31,9 @@ type wakeItem struct {
 	Pattern            string        `json:"pattern,omitempty"`
 	Waiting            []expectation `json:"waitingFor,omitempty"`
 	conflicting        bool
-	Previous           string `json:"previousObservation,omitempty"`
+	held               bool
+	late               *time.Time // It arrived then, and waited for an outage to end.
+	Previous           string     `json:"previousObservation,omitempty"`
 	refs               []evidenceRef
 	Signals            signals `json:"signals,omitzero"`
 	Related            string  `json:"related,omitempty"`
@@ -237,6 +239,11 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	if (stream == "slack" || stream == "discord") && strings.HasPrefix(item.Resource, stream+":") && item.Observed != nil && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil && (d.Decision == "background" || d.Decision == "notify") {
 		d.Historical = true
 	}
+	if item.held && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil {
+		// Its source was current when this check began, so the record left the
+		// list during the outage. That is no reason to hide what happened.
+		d.Historical = true
+	}
 	if !paused && stale == "" && choice != "mute" && d.Decision != "" && d.Decision != "investigate" {
 		if err := item.fulfill(ctx, tx, d); err != nil {
 			return "", err
@@ -382,6 +389,12 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			}
 		}
 	}
+	if state == "delivered" && alert == "update" && item.late != nil && !important {
+		// One summary after an outage, not a row of old alerts.
+		state, reason, alert = "deferred", "late", ""
+		// It is told as past news, so a source that drops out again changes nothing.
+		d.Historical = true
+	}
 	if d.Finding != "" && !paused && stale == "" && (state == "delivered" || state == "deferred" || d.Decision == "silent") {
 		var status string
 		status, err = j.recordFinding(ctx, tx, item, d)
@@ -423,6 +436,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		return "", err
 	}
 	body := fromSource(source, label, strings.TrimSpace(d.Summary))
+	if item.late != nil {
+		body += " (arrived " + s.moment(*item.late, now) + ", checked late)"
+	}
 	if d.Draft != nil && (state == "delivered" || state == "deferred") {
 		body += "\n\nSuggested wording for your review\n" + d.Draft.Body
 	}
@@ -452,6 +468,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		if reason == "sunday" {
 			morning := s.schedule.sunday(now)
 			release = &morning
+		} else if reason == "late" {
+			at := now.Add(latePause)
+			release = &at
 		} else if reason == "conversation_busy" {
 			// Reconsider on the next brief pass, without hiding it forever.
 			at := now.Add(5 * time.Minute)

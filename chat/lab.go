@@ -159,7 +159,7 @@ const trialCases = `WITH cases AS (
  e.started_at IS NULL OR e.state='failed' AS unknown
  FROM connector_events e LEFT JOIN missed_updates m ON m.event_id=e.id LEFT JOIN delivery_feedback f ON f.event_id=e.id
  WHERE e.received_at>=$1 AND e.trial IS NOT NULL AND e.state NOT IN ('queued','running')
- AND NOT e.priority AND NOT e.critical AND e.watch_id IS NULL AND e.reason NOT IN ('replaced','expired','paused','superseded','inactive')
+ AND NOT e.priority AND NOT e.critical AND e.watch_id IS NULL AND e.reason NOT IN ('replaced','expired','held_too_long','dropped','paused','superseded','inactive')
 )
 `
 

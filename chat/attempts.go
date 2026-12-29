@@ -216,6 +216,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		span := s.Metrics.Begin("turn")
 		a, err := run(ctx, r, updates, preview)
 		span.End(telemetry.Reason(err))
+		s.observe(ctx, j, err)
 		a.Metrics.Role = r.Role
 		cleanMetrics(&a.Metrics)
 		outcome, disposition := "returned", ""
@@ -252,7 +253,7 @@ func (j *Job) active(ctx context.Context, tx pgx.Tx) error {
 		query = browserLive
 	}
 	if j.event {
-		query = `SELECT EXISTS(SELECT FROM connector_events WHERE id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes')`
+		query = `SELECT EXISTS(SELECT FROM connector_events WHERE batch_id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes')`
 	}
 	var active bool
 	if err := tx.QueryRow(ctx, query, j.id, j.lease).Scan(&active); err != nil {

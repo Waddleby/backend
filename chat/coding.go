@@ -332,7 +332,6 @@ func withdrawCoding(ctx context.Context, tx pgx.Tx, id string) error {
 		`UPDATE coding_inputs SET closed_at=coalesce(closed_at,now()),outcome=coalesce(nullif(outcome,''),'cancelled'),questions='[]' WHERE connector=$1`,
 		`DELETE FROM coding_threads WHERE connector=$1`,
 		`DELETE FROM coding_accounts WHERE connector=$1`,
-		`UPDATE connector_events SET state='silent',reason='withdrawn',body='',finished_at=now() WHERE connector=$1 AND state='queued'`,
 	} {
 		if _, err := tx.Exec(ctx, query, id); err != nil {
 			return err

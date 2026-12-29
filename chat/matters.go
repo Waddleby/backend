@@ -236,8 +236,13 @@ func matterContext(ctx context.Context, tx pgx.Tx, topic string) ([]string, erro
 // A subsequent grant starts a new history, even if it reuses the same slot.
 func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 	id, product, _ := strings.Cut(route, ".")
-	if id == "" || product != "" && product != "gmail" {
+	if id == "" {
 		return nil
+	}
+	if product != "" && product != "gmail" {
+		return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+			return true, withdrawEvents(ctx, tx, id, product+":", "")
+		})
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		// Revoke the lease in the same transaction so an in-flight snapshot
@@ -257,14 +262,18 @@ func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 			if _, err := tx.Exec(ctx, "UPDATE connector_accounts SET resources='[]' WHERE id=$1", id); err != nil {
 				return false, err
 			}
-			if _, err := tx.Exec(ctx, "UPDATE connector_events SET state='silent',reason='withdrawn',body='',finished_at=now() WHERE connector=$1 AND state='queued'", id); err != nil {
-				return false, err
-			}
 		}
 		if agenttools.CodingAccount(id) {
 			if err := withdrawCoding(ctx, tx, id); err != nil {
 				return false, err
 			}
+		}
+		records := ""
+		if product == "gmail" {
+			records = "mail:"
+		}
+		if err := withdrawEvents(ctx, tx, id, records, ""); err != nil {
+			return false, err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO matter_withdrawals VALUES($1,clock_timestamp())
  ON CONFLICT(connector) DO UPDATE SET withdrawn_at=excluded.withdrawn_at`, id)
@@ -274,6 +283,18 @@ func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 		_, err = tx.Exec(ctx, `DELETE FROM matter_nodes WHERE connector=$1`, id)
 		return true, err
 	})
+}
+
+// withdrawEvents forgets every update of an account that the owner has not seen
+// yet, also one that is being checked or waits for a brief. records limits it to
+// one kind, such as "mail:". keep names a principal whose updates stay.
+func withdrawEvents(ctx context.Context, tx pgx.Tx, id, records, keep string) error {
+	_, err := tx.Exec(ctx, `WITH gone AS (
+ UPDATE connector_events e SET state='silent',reason='withdrawn',body='',finished_at=now()
+ WHERE connector=$1 AND starts_with(resource_id,$2) AND account<>$3 AND (state IN ('queued','running') OR EXISTS(SELECT FROM brief_items b WHERE b.source_id=e.id AND b.kind='event')) RETURNING id
+ ), briefs AS (DELETE FROM brief_items WHERE kind='event' AND source_id IN(SELECT id FROM gone))
+ UPDATE notice_decisions SET outcome='withdrawn',reason='withdrawn' WHERE released_at IS NULL AND source_id IN(SELECT id FROM gone)`, id, records, keep)
+	return err
 }
 
 // Only the owner's labels may influence future routing. Look up a sender
