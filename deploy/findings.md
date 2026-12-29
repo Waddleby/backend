@@ -95,6 +95,8 @@ An assessment can mark an alert with `immediate_safety` or `irreversible_loss`. 
 | SBB and weather | Waits | Rings if urgent |
 | Everything else: other mail, messages, code, calendar, and home sensors that show text or other numbers | Waits | Waits |
 
+An alarm of a smoke, gas, carbon monoxide or water sensor, a siren or an alarm system always rings. The model only writes its text.
+
 What waits comes with the next brief. By day an urgent one still arrives at once and counts as important: it skips work hours and an ongoing exchange, but not the quiet hours of a phone.
 
 - **Recovered devices.** A door that was shut again still rings. If it has been back in its normal state and the event is over 15 minutes old, it is a normal notice. A new battery level is no recovery. A door that was opened and shut before its check reports both.
@@ -108,7 +110,7 @@ A changed door or lock reaches a check after a few minutes, a plain number after
 
 Only a mail that would ring at night is looked up, and only after it was checked without any other mail beside it. The gateway reads the headers of this one mail and searches Gmail for its one address. It answers yes or no and stores nothing. This uses the read access Pip already has. Both must hold:
 
-1. **Gmail confirmed the address.** DMARC and a DKIM signature of the same organization pass in Gmail’s own `Authentication-Results`. The display name never counts. A reply, a forward, a mailing list or an answer address elsewhere does not count either, because the words can be a stranger’s.
+1. **Gmail confirmed the address.** DMARC and a DKIM signature of the same organization pass in Gmail’s own `Authentication-Results`. The display name never counts. A reply, also an automatic one, a forward, a mailing list or an answer address elsewhere does not count either, because the words can be a stranger’s. The envelope address must be a plain one, because Gmail repeats it in its result.
 2. **The owner knows exactly this address.** They wrote to it before, not counting automatic answers, or confirmed mail from it arrived at least seven days earlier, by Gmail’s clock. One night would only stop a sender in a hurry, and a week leaves time to notice and mute a stranger. Spam and trash do not count.
 
 Another address of the same company is not known. Strangers can also have an address at mail providers, shops and help desks, and no list names all of them. If Gmail gives no answer, the mail is tried once more and then waits.

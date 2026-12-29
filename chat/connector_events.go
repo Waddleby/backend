@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -57,7 +58,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
  WHERE (($2='' AND e.state='queued') OR ($2<>'' AND e.id::text=$2 AND e.state='running')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND `+keptEvent+` AND NOT (SELECT paused FROM chat_automation)
  AND ($2<>'' OR `+modelReady(eventRole)+` AND `+sourceReady+`)
  AND e.critical=$1 AND e.triage NOT IN ('pending','checking')
- ORDER BY e.failures>0,e.priority DESC,(e.stage='investigate') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &source, &account, &deeper, &failures, &j.lease, &j.topic, &input.Topics)
+ ORDER BY e.failures>0,e.priority DESC,(e.stage='investigate') DESC,(e.connector ~ '^homeassistant(_|$)' AND e.resource_id ~ '^(alarm_control_panel|alert|binary_sensor|cover|lock|siren|valve)\.') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &source, &account, &deeper, &failures, &j.lease, &j.topic, &input.Topics)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -431,6 +432,14 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 			}
 			d = decision{ID: item.ID, Decision: d.Decision, Summary: d.Summary, Why: d.Why}
 		}
+		if ok && !paused && j.alarm() && (d.Decision != "urgent" || d.Urgency != "immediate_safety" && d.Urgency != "irreversible_loss") {
+			// Its state is the danger. The model only writes the text.
+			text := strings.TrimSpace(d.Summary)
+			if text == "" {
+				text = alarmKind(item.Text) + ": " + excerpt(item.Text)
+			}
+			d = decision{ID: item.ID, Decision: "urgent", Urgency: "immediate_safety", Summary: text, Why: d.Why}
+		}
 		if !ok || !j.validDecision(item, d) {
 			if unknown && !paused && j.alarm() {
 				if err := s.tellAlarm(commit, tx, item.ID); err != nil {
@@ -475,7 +484,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 		}
 		if d.Decision == "investigate" && !paused {
 			tag, err := tx.Exec(commit, `UPDATE connector_events e SET stage='investigate',state='queued',reason='investigate',busy_delay=0,started_at=NULL,failures=0,conflicting_evidence=$2
-			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND v.reason=''`, item.ID, d.Challenge == "conflicting_records")
+			 FROM wake_preferences p, wake_status v WHERE p.id=e.id AND v.id=e.id AND e.id=$1 AND e.state='running' AND p.choice<>'mute' AND (v.reason='' OR $3 AND v.reason='superseded')`, item.ID, d.Challenge == "conflicting_records", item.measured())
 			if err != nil {
 				return "", err
 			}

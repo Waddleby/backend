@@ -110,7 +110,7 @@ func (g googleReader) anyMail(ctx context.Context, label, query string, names []
 // times. An organization's domain is no proof, because strangers can also have
 // an address at many of them. Nothing about the search is kept or returned.
 func (g googleReader) knownSender(ctx context.Context, id string) (bool, error) {
-	m, err := g.head(ctx, id, "From", "Subject", "Authentication-Results", "List-Id", "Reply-To")
+	m, err := g.head(ctx, id, "From", "Subject", "Authentication-Results", "Return-Path", "List-Id", "Reply-To", "In-Reply-To", "References")
 	if errors.Is(err, errGmailMissing) {
 		return false, nil
 	}
@@ -134,7 +134,7 @@ func (g googleReader) knownSender(ctx context.Context, id string) (bool, error) 
 	}
 	limit := m.at.Add(-senderAge)
 	return g.anyMail(ctx, "", "from:"+address+" before:"+strconv.FormatInt(limit.Unix(), 10),
-		[]string{"From", "Authentication-Results"}, func(old mailHead) bool { return !old.at.After(limit) && old.sender() == address })
+		[]string{"From", "Authentication-Results", "Return-Path"}, func(old mailHead) bool { return !old.at.After(limit) && old.sender() == address })
 }
 
 func (g googleReader) checkSender(ctx context.Context, message string) (string, error) {

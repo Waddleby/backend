@@ -55,7 +55,7 @@ Updates from connected apps, scheduled checks and private jobs wait instead of f
 - Afterwards an update also waits until its own app answers again. After two hours it goes into the next brief, marked **Not checked**.
 - The important ones come first. Several changes of one record become one. Routine news arrives as one summary with up to 20 updates and their original times, and a count of the others by source.
 - A one-time check or private job that meets three failures of its own is given up, and Pip tells you.
-- Smoke, gas, carbon monoxide and water sensors, sirens and a triggered alarm system never wait for a model. If a check fails or takes longer than 90 seconds, Pip passes the alarm on as urgent and says that it wasn't checked, at most once an hour per device. This does not replace a real alarm.
+- Smoke, gas, carbon monoxide and water sensors, sirens and a triggered alarm system never wait for a model. If a check fails or takes longer than 90 seconds, Pip passes the alarm on as urgent and says that it wasn't checked, at most every 15 minutes per device. This does not replace a real alarm.
 - An event check only reads. Its result counts only while its claim is valid, so repeating one after an unknown outcome can cost quota but never acts twice.
 - Your own messages are always tried. Chats, tasks and browser jobs that fail during an outage show the failure and are not repeated.
 

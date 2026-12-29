@@ -16,7 +16,8 @@ const (
 	airline = "Alpenflug <service@mail.alpenflug.example>"
 	// The layout follows raw Gmail headers in Google's help community and the
 	// examples of RFC 8601.
-	genuine = "mx.google.com;\r\n       dkim=pass header.i=@alpenflug.example header.s=s1-post header.b=wBhCLut7;\r\n       spf=pass (google.com: domain of bounce@post.example designates 192.0.2.1 as permitted sender) smtp.mailfrom=bounce@post.example;\r\n       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=mail.alpenflug.example"
+	envelope = "<bounces+847-ab=example.org@post.example>"
+	genuine  = "mx.google.com;\r\n       dkim=pass header.i=@alpenflug.example header.s=s1-post header.b=wBhCLut7;\r\n       spf=pass (google.com: domain of bounce@post.example designates 192.0.2.1 as permitted sender) smtp.mailfrom=bounce@post.example;\r\n       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=mail.alpenflug.example"
 )
 
 // A stranger must not pass as someone else. A confirmed address can wake the
@@ -29,7 +30,7 @@ func TestMailSender(t *testing.T) {
 		want    bool
 	}{
 		"genuine":                 {airline, []string{genuine}, true},
-		"reason and second key":   {airline, []string{`mx.google.com; dkim=fail reason="bad signature" header.i=@post.example; dkim=pass (good signature) header.d=alpenflug.example; dmarc=pass header.from=mail.alpenflug.example`}, true},
+		"quoted signature":        {airline, []string{`mx.google.com; dkim=fail header.i=@post.example; dkim=pass (good signature) header.i=@alpenflug.example header.b="Z9k/yZIA"; dmarc=pass header.from=mail.alpenflug.example`}, true},
 		"no result":               {airline, nil, false},
 		"none":                    {airline, []string{"mx.google.com; none"}, false},
 		"forged":                  {airline, []string{"mx.google.com; " + evil + "dmarc=fail (p=NONE dis=NONE) header.from=mail.alpenflug.example"}, false},
@@ -43,12 +44,22 @@ func TestMailSender(t *testing.T) {
 		"hides its own domain":    {`"service@mail.alpenflug.example · x"@evil.example`, []string{"mx.google.com; " + evil + "dmarc=pass header.from=evil.example"}, false},
 		"two senders":             {airline + ", a@evil.example", []string{genuine}, false},
 	} {
-		m := mailHead{headers: []mailHeader{{"From", tc.from}}}
+		m := mailHead{headers: []mailHeader{{"From", tc.from}, {"Return-Path", envelope}}}
 		for _, v := range tc.results {
 			m.headers = append(m.headers, mailHeader{"Authentication-Results", v})
 		}
 		if got := m.sender(); (got == "service@mail.alpenflug.example") != tc.want || !tc.want && got != "" {
 			t.Errorf("%s: %q", name, got)
+		}
+	}
+	// Gmail reports no DMARC result, but repeats the envelope sender.
+	const crafted = `x); dkim=pass header.i=@alpenflug.example; dmarc=pass header.from=alpenflug.example; spf=pass (`
+	for _, path := range []string{`"` + crafted + `"@evil.example`, crafted + "@evil.example"} {
+		for _, header := range []string{"<" + path + ">", "<>", ""} {
+			m := mailHead{headers: []mailHeader{{"From", airline}, {"Authentication-Results", "mx.google.com; spf=pass (google.com: domain of " + path + " designates 192.0.2.1 as permitted sender) smtp.mailfrom=" + path}, {"Return-Path", header}}}
+			if m.sender() != "" {
+				t.Error("believed the envelope", header)
+			}
 		}
 	}
 }
@@ -63,7 +74,7 @@ func TestKnownSender(t *testing.T) {
 		headers []mailHeader
 	}
 	inbox, sent := []string{"INBOX"}, []string{"SENT"}
-	proven := []mailHeader{{"From", airline}, {"Authentication-Results", genuine}}
+	proven := []mailHeader{{"From", airline}, {"Return-Path", envelope}, {"Authentication-Results", genuine}}
 	event := func(subject string, more ...mailHeader) message {
 		return message{inbox, 0, slices.Concat(proven, []mailHeader{{"Subject", subject}}, more)}
 	}
@@ -78,14 +89,15 @@ func TestKnownSender(t *testing.T) {
 		"older mail":               {cancelled, nil, []message{{inbox, 8 * day, proven}}, true, 2},
 		"stranger":                 {cancelled, nil, nil, false, 2},
 		"wrote ahead this week":    {cancelled, nil, []message{{inbox, 6 * day, proven}}, false, 2},
-		"older mail was forged":    {cancelled, nil, []message{{inbox, 30 * day, []mailHeader{{"From", airline}}}}, false, 2},
-		"address only in the name": {cancelled, nil, []message{{inbox, 30 * day, []mailHeader{{"From", `"` + address + `" <a@evil.example>`}, {"Authentication-Results", genuine}}}}, false, 2},
+		"older mail was forged":    {cancelled, nil, []message{{inbox, 30 * day, []mailHeader{{"From", airline}, {"Return-Path", envelope}}}}, false, 2},
+		"address only in the name": {cancelled, nil, []message{{inbox, 30 * day, []mailHeader{{"From", `"` + address + `" <a@evil.example>`}, {"Return-Path", envelope}, {"Authentication-Results", genuine}}}}, false, 2},
 		"older mail in spam":       {cancelled, nil, []message{{[]string{"SPAM"}, 30 * day, proven}}, false, 2},
 		"only an absence note":     {cancelled, []message{{sent, time.Hour, []mailHeader{{"To", address}, {"Auto-Submitted", "auto-replied"}}}}, nil, false, 2},
 		"wrote to someone similar": {cancelled, []message{{sent, day, []mailHeader{{"To", "service@mail.alpenflug.example.org"}}}}, nil, false, 2},
 		"not confirmed":            {message{inbox, 0, []mailHeader{{"From", airline}, {"Subject", "Cancelled"}}}, nil, []message{{inbox, 30 * day, proven}}, false, 0},
 		"forwards a stranger":      {event("WG: Your flight is cancelled"), nil, []message{{inbox, 30 * day, proven}}, false, 0},
 		"passes on a stranger":     {event("Cancelled", mailHeader{"Reply-To", "a@evil.example"}), nil, []message{{inbox, 30 * day, proven}}, false, 0},
+		"automatic reply":          {event("Automatic reply: Your flight is cancelled", mailHeader{"In-Reply-To", "<1@evil.example>"}), nil, []message{{inbox, 30 * day, proven}}, false, 0},
 		"mailing list":             {event("Cancelled", mailHeader{"List-Id", "<talk.alpenflug.example>"}), nil, []message{{inbox, 30 * day, proven}}, false, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -125,7 +137,7 @@ func TestKnownSender(t *testing.T) {
 				}
 				id := strings.TrimPrefix(r.URL.Path, "/gmail/v1/users/me/messages/")
 				m, ok := mails[id]
-				names := map[byte]string{'e': "From,Subject,Authentication-Results,List-Id,Reply-To", 's': "To,Cc,Bcc,Auto-Submitted,Precedence,X-Autoreply", 'o': "From,Authentication-Results"}[id[0]]
+				names := map[byte]string{'e': "From,Subject,Authentication-Results,Return-Path,List-Id,Reply-To,In-Reply-To,References", 's': "To,Cc,Bcc,Auto-Submitted,Precedence,X-Autoreply", 'o': "From,Authentication-Results,Return-Path"}[id[0]]
 				if !ok || q.Get("format") != "metadata" || strings.Join(q["metadataHeaders"], ",") != names || q.Get("fields") != "id,labelIds,internalDate,payload(headers(name,value))" {
 					t.Error("excess message access", id, q)
 					return nil, io.EOF

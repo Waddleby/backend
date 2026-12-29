@@ -524,14 +524,14 @@ func (j *Job) alarm() bool {
 
 // tellAlarm reports a fire, gas or water sensor, a siren or an alarm system
 // without a model. Nobody judged the event, and the message says so. An event
-// is reported once, and a device at most once an hour.
+// is reported once, and a device rings at most every 15 minutes.
 func (s *Store) tellAlarm(ctx context.Context, tx pgx.Tx, id string) error {
 	var source, label, body, main string
 	var at time.Time
 	var repeated, over, muted bool
 	if err := tx.QueryRow(ctx, `SELECT e.connector,a.display_label,e.body,coalesce(e.observed_at,e.received_at),(SELECT id::text FROM topics WHERE is_chat),v.reason='superseded',p.choice='mute',
  EXISTS(SELECT FROM connector_events o WHERE o.id<>e.id AND o.connector=e.connector AND o.account=e.account AND o.resource_id<>'' AND o.resource_id=e.resource_id
-  AND o.critical AND o.state='delivered' AND o.reason NOT IN ('alarm_late','repeated') AND o.finished_at>now()-interval '1 hour')
+  AND o.critical AND o.state='delivered' AND o.reason IN ('alarm','immediate_safety','irreversible_loss') AND o.finished_at>now()-interval '15 minutes')
  FROM connector_events e JOIN connector_accounts a ON a.id=e.connector JOIN wake_status v ON v.id=e.id JOIN wake_preferences p ON p.id=e.id WHERE e.id=$1`, id).Scan(&source, &label, &body, &at, &main, &over, &muted, &repeated); err != nil {
 		return err
 	}

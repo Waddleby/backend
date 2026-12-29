@@ -46,8 +46,12 @@ func (f nightFixture) change(id, class, state string, ago time.Duration) {
 	f.t.Helper()
 	at, before := time.Now().Add(-ago), f.states[id].State
 	f.states[id] = connector.Resource{ID: id, State: state, Version: newID(), DeviceClass: class}
-	f.home(connector.Observation{ID: newID(), Resource: id, Version: f.states[id].Version, At: at,
-		Text: fmt.Sprintf("At %s Home Assistant entity %s changed from %q to %q.", at.UTC().Format(time.RFC3339), id, before, state)})
+	o := connector.Observation{ID: newID(), Resource: id, Version: f.states[id].Version, At: at,
+		Text: fmt.Sprintf("At %s Home Assistant entity %s changed from %q to %q.", at.UTC().Format(time.RFC3339), id, before, state)}
+	if class == "smoke" && state == "on" {
+		o.Critical, o.Text = true, o.Text+" Home Assistant class smoke."
+	}
+	f.home(o)
 }
 
 // refresh is an attribute update, such as a new battery level.
@@ -80,6 +84,10 @@ func (f nightFixture) judge(decide, mark string, during func(prompt string)) {
 		}
 		if during != nil {
 			during(body)
+		}
+		decide, mark := decide, mark
+		if r.Stage == turn.Investigate {
+			decide, mark = "notify", "immediate_safety"
 		}
 		var out []decision
 		for _, item := range in.Items {
@@ -171,6 +179,30 @@ func TestDangerDatabase(t *testing.T) {
 		}
 	})
 	f.rang("window that is shut again", true)
+
+	// The model calls smoke harmless. The sensor decides.
+	f.states["binary_sensor.smoke"] = connector.Resource{ID: "binary_sensor.smoke", State: "off", Version: "1", DeviceClass: "smoke"}
+	f.change("binary_sensor.smoke", "smoke", "on", 0)
+	f.judge("silent", "", nil)
+	f.rang("smoke", true)
+	f.later(20 * time.Minute)
+	f.change("binary_sensor.smoke", "smoke", "off", time.Minute)
+	f.change("binary_sensor.smoke", "smoke", "on", 0)
+	f.judge("urgent", "claimed", nil)
+	f.rang("smoke with an unknown mark", true)
+	// Smoke again after half an hour, and this check takes too long.
+	f.later(30 * time.Minute)
+	f.change("binary_sensor.smoke", "smoke", "off", time.Minute)
+	f.change("binary_sensor.smoke", "smoke", "on", 0)
+	f.later(2 * time.Minute)
+	f.tick()
+	f.rang("smoke that comes back", true)
+
+	// Wren leaves the window to Kite. Its battery level changes meanwhile.
+	f.later(13 * time.Hour)
+	f.change("cover.cellar", "", "open", 0)
+	f.judge("investigate", "", func(string) { f.refresh("cover.cellar") })
+	f.rang("window that Kite looked at", true)
 }
 
 // A mail about a final loss rings at night only if Gmail says that the owner

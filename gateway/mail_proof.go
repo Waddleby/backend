@@ -17,6 +17,10 @@ type mailHeader struct {
 var (
 	// A quoted or international address can look like another one.
 	lowerAddress = regexp.MustCompile(`^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$`)
+	// Gmail repeats the envelope sender in its result, so it must be plain.
+	plainPath = regexp.MustCompile(`^<?[A-Za-z0-9._%+=~/#&*!?^{|}$'-]+@[A-Za-z0-9.-]+>?$`)
+	// Gmail quotes a harmless value that has a slash or an equals sign.
+	quotedValue = regexp.MustCompile(`="([A-Za-z0-9._%+=~/#&*!?^{|}$'@-]*)"`)
 	// These subjects, and those of trackers, carry the words of someone else.
 	passedOn = regexp.MustCompile(`(?i)^\s*(?:\[|(?:re|aw|antw|sv|vs|ref|rif|r|fwd?|wg|tr|i|rv|enc|doorst)\s*(?:\[\d+\])?\s*:)`)
 )
@@ -41,7 +45,7 @@ func sameOrganization(one, two string) bool {
 // mail that a check sees, comes from someone else than its sender.
 func (m mailHead) ownWords(address string) bool {
 	subject := m.values("Subject")
-	if len(subject) != 1 || passedOn.MatchString(subject[0]) || len(m.values("List-Id")) > 0 {
+	if len(subject) != 1 || passedOn.MatchString(subject[0]) || len(m.values("List-Id"))+len(m.values("In-Reply-To"))+len(m.values("References")) > 0 {
 		return false
 	}
 	// A platform that passes on messages lets the answer go to someone else.
@@ -58,6 +62,9 @@ func (m mailHead) ownWords(address string) bool {
 func (m mailHead) sender() string {
 	from := m.values("From")
 	if len(from) != 1 {
+		return ""
+	}
+	if path := m.values("Return-Path"); len(path) == 0 || !plainPath.MatchString(strings.TrimSpace(path[0])) {
 		return ""
 	}
 	parsed, err := mail.ParseAddress(from[0])
@@ -108,22 +115,17 @@ func (m mailHead) sender() string {
 }
 
 // mailResults splits an Authentication-Results header into its results and
-// their fields. Comments and quoted text can hold the sender's words, so they
-// never count as a result.
+// their fields. Comments can hold the sender's words, so they never count as a
+// result. Any other quote or escape could hide where one ends.
 func mailResults(v string) (parts [][]string, ok bool) {
+	v = quotedValue.ReplaceAllString(v, "=$1")
+	if strings.ContainsAny(v, "\"\\") {
+		return nil, false
+	}
 	var plain strings.Builder
-	depth, quoted, escaped := 0, false, false
+	depth := 0
 	for _, r := range v {
 		switch {
-		case escaped:
-			escaped = false
-		case r == '\\' && (quoted || depth > 0):
-			escaped = true
-		case quoted:
-			quoted = r != '"'
-		case r == '"' && depth == 0:
-			quoted = true
-			plain.WriteByte('"')
 		case r == '(':
 			depth++
 		case r == ')':
@@ -138,5 +140,5 @@ func mailResults(v string) (parts [][]string, ok bool) {
 	for part := range strings.SplitSeq(strings.ToLower(plain.String()), ";") {
 		parts = append(parts, strings.Fields(part))
 	}
-	return parts, depth == 0 && !quoted && !escaped
+	return parts, depth == 0
 }
