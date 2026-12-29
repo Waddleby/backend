@@ -43,6 +43,9 @@ func TestServiceOfNewAccounts(t *testing.T) {
 		if got := agenttools.Service(id); got != service {
 			t.Errorf("%s belongs to %q", id, got)
 		}
+		if got := turn.ActivityOf("call_mcp_tool", id, "list"); (got == turn.ReadsApp) != (service == "mcp") {
+			t.Errorf("%s is shown as %q", id, got)
+		}
 	}
 }
 

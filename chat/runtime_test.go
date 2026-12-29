@@ -35,7 +35,7 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 		t.Fatal(err)
 	}
 	previews := make(chan string, 4)
-	err := api.Attach(func() {}, func(_ string, text string, _ turn.Phase) {
+	err := api.Attach(func() {}, func(_ string, text string, _ turn.Progress) {
 		select {
 		case previews <- text:
 		default:

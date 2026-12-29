@@ -507,7 +507,7 @@
     "name": "chat.preview 32",
     "schema": "websocket.ServerFrame",
     "valid": true,
-    "value": {"event": "chat.preview", "replyTo": "00000003-1111-4111-8111-000000000003", "text": "", "phase": "reading"}
+    "value": {"event": "chat.preview", "replyTo": "00000003-1111-4111-8111-000000000003", "text": "", "phase": "reading", "activity": "calendar"}
   },
   {
     "name": "chat.preview 33",
@@ -973,8 +973,8 @@
   {"name": "approval with a warning", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "pending", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "expiresAt": "2031-05-03T08:50:00Z", "remindAt": "2031-05-03T07:50:00Z", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "warnings": [{"code": "recipient", "text": "You have never written to lake.hotel@example.org."}], "details": {"fields": [{"label": "Check first", "value": "You have never written to lake.hotel@example.org."}, {"label": "To", "value": "lake.hotel@example.org"}], "effect": "This sends the email immediately.", "exact": {"account": "google_0123456789abcdef.gmail", "tool": "send_message", "arguments": "{}"}, "approve": {"label": "Send email"}, "decline": {"label": "Don’t send"}}}},
   {"name": "approval expired", "schema": "responses.Prompt", "valid": true, "value": {"id": "10000000-0000-4000-8000-000000000001", "version": 1, "kind": "approval", "state": "expired", "topicId": "00000002-1111-4111-8111-000000000002", "groupId": "00000003-1111-4111-8111-000000000003", "symbol": "mail", "title": "Send email", "line": "To lake.hotel@example.org", "account": "Gmail · Studio", "result": "Expired at 10:31. Nothing was sent.", "again": true}},
   {"name": "group outcomes", "schema": "responses.PromptOutcomes", "valid": true, "value": {"outcomes": [{"id": "10000000-0000-4000-8000-000000000001", "state": "done", "result": "Sent at 10:31"}, {"id": "10000000-0000-4000-8000-000000000002", "state": "declined", "result": "Not sent"}]}},
-  {"name": "workspace handshake", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.11.0", "features": ["personalContext", "attentionRules", "areaMemory", "routines", "imageThumbnails", "briefPlans", "structuredBriefs"], "prompts": {"question": 1, "approval": 1, "elsewhere": 1}}},
-  {"name": "future prompt kind", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.11.0", "prompts": {"question": 1, "signature": 2}}},
-  {"name": "invalid prompt version", "schema": "responses.Capabilities", "valid": false, "value": {"contract": "1.11.0", "prompts": {"question": 0}}},
+  {"name": "workspace handshake", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.12.0", "features": ["personalContext", "attentionRules", "areaMemory", "routines", "imageThumbnails", "briefPlans", "structuredBriefs"], "prompts": {"question": 1, "approval": 1, "elsewhere": 1}}},
+  {"name": "future prompt kind", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.12.0", "prompts": {"question": 1, "signature": 2}}},
+  {"name": "invalid prompt version", "schema": "responses.Capabilities", "valid": false, "value": {"contract": "1.12.0", "prompts": {"question": 0}}},
   {"name": "chat cannot approve", "schema": "requests.WorkChange", "valid": false, "value": {"action": "approve", "chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "0000005e-1111-4111-8111-00000000005e", "target": "10000000-0000-4000-8000-000000000001"}}
 ]

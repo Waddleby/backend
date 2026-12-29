@@ -10,12 +10,12 @@ import (
 )
 
 type prefix struct {
-	phase   turn.Phase
+	turn.Progress
 	expires time.Time
 	frame   []byte
 }
 
-// Only progress phases cross the socket. The committed reply arrives via history. Subscribers
+// Only progress codes cross the socket. The committed reply arrives via history. Subscribers
 // share the immutable frame until the next update replaces it.
 type preview struct {
 	mu    sync.Mutex
@@ -23,8 +23,8 @@ type preview struct {
 	items map[string]prefix
 }
 
-func (p *preview) update(id, text string, phase turn.Phase) {
-	if !utf8.ValidString(id) || text != "" || phase != "" && !phase.Valid() {
+func (p *preview) update(id, text string, at turn.Progress) {
+	if !utf8.ValidString(id) || text != "" || at.Phase != "" && !at.Valid() {
 		return
 	}
 	p.mu.Lock()
@@ -37,10 +37,10 @@ func (p *preview) update(id, text string, phase turn.Phase) {
 	switch {
 	case id == "":
 		clear(p.items)
-	case phase == "":
+	case at.Phase == "":
 		delete(p.items, id)
 	default:
-		p.items[id] = prefix{phase: phase, expires: now.Add(3 * time.Minute)}
+		p.items[id] = prefix{Progress: at, expires: now.Add(3 * time.Minute)}
 	}
 	if p.next != nil {
 		close(p.next)
@@ -56,13 +56,14 @@ func (p *preview) expire(now time.Time) {
 	}
 }
 
-func previewFrame(id string, phase turn.Phase) []byte {
+func previewFrame(id string, p turn.Progress) []byte {
 	data, _ := json.Marshal(struct {
-		Event   string     `json:"event"`
-		ReplyTo string     `json:"replyTo"`
-		Text    string     `json:"text"`
-		Phase   turn.Phase `json:"phase,omitzero"`
-	}{"chat.preview", id, "", phase})
+		Event    string        `json:"event"`
+		ReplyTo  string        `json:"replyTo"`
+		Text     string        `json:"text"`
+		Phase    turn.Phase    `json:"phase,omitzero"`
+		Activity turn.Activity `json:"activity,omitzero"`
+	}{"chat.preview", id, "", p.Phase, p.Activity})
 	return data
 }
 
@@ -81,16 +82,16 @@ func (p *preview) snapshot(shown map[string]string) ([][]byte, <-chan struct{}) 
 	for id := range shown {
 		if _, ok := p.items[id]; !ok {
 			delete(shown, id)
-			frames = append(frames, previewFrame(id, ""))
+			frames = append(frames, previewFrame(id, turn.Progress{}))
 		}
 	}
 	for id, v := range p.items {
-		key := string(v.phase)
+		key := string(v.Phase) + "/" + string(v.Activity)
 		if shown[id] == key {
 			continue
 		}
 		if v.frame == nil {
-			v.frame = previewFrame(id, v.phase)
+			v.frame = previewFrame(id, v.Progress)
 			p.items[id] = v
 		}
 		frames = append(frames, v.frame)

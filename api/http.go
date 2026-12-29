@@ -38,8 +38,8 @@ type Server struct {
 	browser   *liveBrowser
 }
 
-func New(store *chat.Store) *Server                         { return &Server{store: store, closing: make(chan struct{})} }
-func (s *Server) Preview(id, text string, phase turn.Phase) { s.preview.update(id, text, phase) }
+func New(store *chat.Store) *Server                        { return &Server{store: store, closing: make(chan struct{})} }
+func (s *Server) Preview(id, text string, p turn.Progress) { s.preview.update(id, text, p) }
 
 func statusFor(err error) (int, string) {
 	switch {
