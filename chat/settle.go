@@ -52,7 +52,7 @@ func (g taskGoal) settle(p *agenttools.Proposal, shown string, now time.Time) se
 	case "done":
 		unchecked.line, unchecked.notes = out.line, out.notes
 		// The proof only has to be visible to the owner. It does not make the claim true.
-		if g.doneWhen != "" && len(strings.Fields(p.Reference)) > 1 && strings.Contains(shown, p.Reference) {
+		if g.doneWhen != "" && len(strings.Fields(p.Reference)) > 1 && agenttools.Quotes(shown, p.Reference) {
 			unchecked.outcome = "confirmed"
 		}
 		return unchecked

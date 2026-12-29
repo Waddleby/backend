@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -129,6 +130,29 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 		r, err := reader.Exchange(ctx, connector.Call{Account: a, Resume: true})
 		if err != nil || r.Checkpoint == nil || len(r.Checkpoint.Resources) != 5000 || r.Checkpoint.Resources[4999].ID != "item:4999" {
 			t.Fatal("incomplete account checkpoint", err)
+		}
+	})
+	t.Run("a device that is no longer shared", func(t *testing.T) {
+		at := time.Now()
+		o := connector.Observation{ID: newID(), Resource: "lock.front", Version: "1", At: at, Text: "The front door was unlocked."}
+		if _, err := s.Exchange(ctx, connector.Call{Account: account, Event: &connector.Event{ID: o.ID, Text: o.Text, Items: []connector.Observation{o}}}); err != nil {
+			t.Fatal(err)
+		}
+		waits, err := s.Exchange(ctx, connector.Call{Account: account, Resume: true})
+		if err != nil || !slices.Contains(waits.Waiting, "lock.front") {
+			t.Fatal("does not know what waits", waits, err)
+		}
+		if _, err := s.Exchange(ctx, connector.Call{Account: account, Captured: at, Withdrawn: []string{"lock.front"}}); err != nil {
+			t.Fatal(err)
+		}
+		// Only what watches need. The inventory has to stay.
+		if _, err := s.Exchange(ctx, connector.Call{Account: connector.Account{ID: account.ID, User: account.User}, Partial: true, Captured: at.Add(time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+		var body, state string
+		var devices int
+		if err := s.db.QueryRow(ctx, `SELECT e.body,e.state,jsonb_array_length(a.resources) FROM connector_events e JOIN connector_accounts a ON a.id=e.connector WHERE e.remote_id=$1`, o.ID).Scan(&body, &state, &devices); err != nil || body != "" || state != "silent" || devices != 1 {
+			t.Fatal("kept the event or lost the inventory", body, state, devices, err)
 		}
 	})
 }
@@ -563,6 +587,28 @@ func TestHomeAlarmDatabase(t *testing.T) {
 	}, nil)
 	if rows := f.history(f.chat); len(rows) != 1 || !strings.Contains(rows[0].Body, "Smoke in the kitchen.") {
 		t.Fatal("the owner did not hear about it", rows)
+	}
+	// The same alarm again, and a muted one, while no model answers.
+	exec := func(query string) {
+		t.Helper()
+		if _, err := s.db.Exec(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home.Resources = append(home.Resources, connector.Resource{ID: "binary_sensor.sink", State: "on", Version: "1"})
+	exchange(connector.Call{Account: home})
+	exec("INSERT INTO notification_preferences(connector,account,subject,choice,event_id) SELECT connector,account,'binary_sensor.sink','quiet',id FROM connector_events LIMIT 1")
+	for _, id := range []string{alarm.Resource, "binary_sensor.sink"} {
+		o := connector.Observation{ID: newID(), Resource: id, Version: "2", At: now, Text: `At 03:11 Home Assistant entity x changed from "x · off" to "x · on". Home Assistant class smoke.`, Critical: true}
+		exchange(connector.Call{Account: home, Event: &connector.Event{ID: o.ID, Text: o.Text, Items: []connector.Observation{o}}})
+	}
+	exec("UPDATE notification_preferences SET choice='mute'")
+	exec("UPDATE connector_events SET received_at=received_at-interval '2 minutes' WHERE state='queued'")
+	if err := s.tellAlarms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if rows := f.history(f.chat); len(rows) != 1 {
+		t.Fatal("alerted again or against the owner's choice", rows)
 	}
 
 	w := f.send("", "Watch the desk light")

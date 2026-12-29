@@ -52,6 +52,14 @@ func (s *Store) morningBrief(ctx context.Context, now time.Time) error {
 	if s.schedule.quiet(now) {
 		return nil
 	}
+	// Fewer devices are shared, and the new session has not said which ones.
+	if _, err := s.db.Exec(ctx, `UPDATE brief_items b SET release_at=$2 FROM connector_events e WHERE e.id=b.source_id AND b.kind='event' AND e.connector='homeassistant'
+ AND (b.release_at IS NULL OR b.release_at<=$1) AND EXISTS(SELECT FROM connector_accounts a WHERE `+homeNarrowed+`)`, now, now.Add(latePause)); err != nil {
+		return err
+	}
+	if err := s.gatherLate(ctx, now); err != nil {
+		return err
+	}
 	local := now.In(s.schedule.zone)
 	rows, err := s.db.Query(ctx, `SELECT DISTINCT area FROM brief_items b WHERE area<>'' AND (release_at IS NULL OR release_at<=$1)
  AND brief_allowed(b,$2::text::timestamp)`, now, wall(local))
@@ -171,6 +179,16 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 		if area != "" {
 			if err := tx.QueryRow(ctx, `SELECT coalesce(nullif(areas->$1::text->>'digest',''),'Updates') FROM attention_settings`, area).Scan(&title); err != nil {
 				return false, err
+			}
+		}
+		if day == "" && area == "" {
+			// After an outage this can come at any hour.
+			var late bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM brief_items b JOIN connector_events e ON e.id=b.source_id WHERE b.area='' AND e.reason='late' AND b.release_at<=$1)", now).Scan(&late); err != nil {
+				return false, err
+			}
+			if late {
+				title = "What waited"
 			}
 		}
 		brief := newBrief(title, now.In(s.schedule.zone))

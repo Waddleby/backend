@@ -26,18 +26,32 @@ func featureHome(t *testing.T, house *hometest.House) (*Service, http.Handler, s
 	t.Cleanup(server.Close)
 	c, mux := testServer(t)
 	c.Store = &homeStore{}
+	send(t, mux, "fixture-session", &change{Service: home.ID, Entry: settings.Values{"name": "Home", "url": server.URL, "allowHTTP": true, "token": hometest.Token}}, 204)
+	id := existingHome(t, c)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); _ = c.RunHome(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
-	send(t, mux, "fixture-session", &change{Service: home.ID, Entry: settings.Values{"name": "Home", "url": server.URL, "allowHTTP": true, "token": hometest.Token}}, 204)
+	return c, mux, id
+}
+
+// existingHome turns the new account into one from before homes could be
+// shared as a whole, whose owner has not picked a device yet.
+func existingHome(t *testing.T, c *Service) string {
+	t.Helper()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	targets, err := c.targets()
 	if err != nil || len(targets) != 1 {
 		t.Fatal("missing account", err)
 	}
-	return c, mux, targets[0].ID
+	id := targets[0].ID
+	for _, name := range []string{"home-", "home-scope-", "home-access-"} {
+		if err := settings.Save(c.policyDir(), name+id, struct{}{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return id
 }
 
 func postHome(t *testing.T, mux http.Handler, path string, in any, status int) []byte {

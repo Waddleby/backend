@@ -91,19 +91,12 @@ func TestHomeAssistantStaysInsideTheOwnersChoice(t *testing.T) {
 	c, mux := testServer(t)
 	store := &homeStore{}
 	c.Store = store
+	send(t, mux, "fixture-session", &change{Service: home.ID, Entry: settings.Values{"name": "Home", "url": server.URL, "allowHTTP": true, "token": hometest.Token}}, 204)
+	id := existingHome(t, c)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); _ = c.RunHome(ctx) }()
 	defer func() { cancel(); <-done }()
-
-	send(t, mux, "fixture-session", &change{Service: home.ID, Entry: settings.Values{"name": "Home", "url": server.URL, "allowHTTP": true, "token": hometest.Token}}, 204)
-	c.mu.Lock()
-	targets, err := c.targets()
-	c.mu.Unlock()
-	if err != nil || len(targets) != 1 {
-		t.Fatal("missing account", err)
-	}
-	id := targets[0].ID
 	// A second home would mix up watches and history.
 	f, err := settings.Read[settings.File](filepath.Join(c.Root, home.ID), "config")
 	if err != nil {
@@ -246,7 +239,7 @@ func TestHomeAssistantStaysInsideTheOwnersChoice(t *testing.T) {
 	}
 	eventually(t, "the smaller selection", func() bool { devices, _ := store.seen(); return slices.Equal(devices, []string{"lock.front"}) })
 	store.mu.Lock()
-	if !slices.Contains(store.withdrawn, id) || store.stale {
+	if !slices.Contains(store.withdrawn, id+"."+turn.HomeShared) || store.stale {
 		t.Fatal("kept the removed device", store.withdrawn, store.stale)
 	}
 	store.during = nil
@@ -270,6 +263,124 @@ func TestHomeAssistantStaysInsideTheOwnersChoice(t *testing.T) {
 	}
 }
 
+// Consent never grows on its own, neither by an upgrade nor by a failed save,
+// an older gateway or a wish from when only a few devices were shared.
+func TestWholeHomeNeedsTheOwner(t *testing.T) {
+	const at = `"lc":1790000000`
+	house := &hometest.House{T: t, Whole: true, Allowed: []string{"light.desk", "lock.front"}, States: map[string]string{
+		"light.desk": `{"s":"off",` + at + `}`, "lock.front": `{"s":"locked",` + at + `}`,
+	}, History: `{"light.desk":[{"s":"off","lu":1790000000}]}`, Answer: func(kind string, _ map[string]any) (string, string) {
+		if kind == "config/entity_registry/list" {
+			return `[{"entity_id":"light.desk","id":"r1"},{"entity_id":"lock.front","id":"r2","device_id":"d1"}]`, ""
+		}
+		return "", ""
+	}}
+	c, mux, id := featureHome(t, house)
+	save := func(in homeRequest, status int) (page homePage) {
+		t.Helper()
+		in.Action, in.ID = "save", id
+		if data := postHome(t, mux, "/v1/settings/home", in, status); status == 200 && json.Unmarshal(data, &page) != nil {
+			t.Fatal("invalid page")
+		}
+		return page
+	}
+	selection := func() homeSelection {
+		t.Helper()
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		e, err := c.homeEntry(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := c.homeSelection(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	shares := func(want ...string) {
+		t.Helper()
+		eventually(t, strings.Join(want, ","), func() bool { got, _ := c.Store.(*homeStore).seen(); slices.Sort(got); return slices.Equal(got, want) })
+	}
+	if s := selection(); s.All || len(s.Devices) != 0 {
+		t.Fatal("an upgrade shared the home", s)
+	}
+	picked := save(homeRequest{Devices: map[string]string{"light.desk": "control"}}, 200)
+	shares("light.desk")
+	automate := func(on bool) {
+		t.Helper()
+		c.mu.Lock()
+		_, p, err := c.lookup(id)
+		c.mu.Unlock()
+		if err != nil {
+			t.Fatal(err)
+		}
+		postHome(t, mux, "/v1/settings/gateway", gatewayEdit{Action: "save", ID: id, Rev: p.Rev, Automation: on, Modes: map[string]string{agenttools.HomeHistory: "allow", agenttools.HomeControl: "ask"}}, 200)
+	}
+	automate(true)
+	invoke := func(scope turn.Scope, tool, args string) (string, error) {
+		scope.Topic = reviewTopic
+		return c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "call_mcp_tool", Account: id, Tool: tool, Arguments: args})
+	}
+	const past = `{"device":"light.desk","from":"2026-12-01T00:00:00Z","to":"2026-12-02T00:00:00Z"}`
+	if _, err := invoke(turn.Scope{Scheduled: true}, agenttools.HomeHistory, past); err != nil {
+		t.Fatal(err)
+	}
+
+	locked := []home.Limit{{Kind: home.KindDevice, ID: "d1", Access: home.AccessNone}}
+	whole := save(homeRequest{Rev: picked.Rev, Mode: "all", Devices: picked.Devices, Except: locked}, 200)
+	shares("light.desk")
+	eventually(t, "a session", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		client := c.homeClient(id) // nil until the new choice has its own
+		return client != nil && client.Connected()
+	})
+	if _, err := invoke(turn.Scope{Scheduled: true}, agenttools.HomeHistory, past); !errors.Is(err, errDenied) {
+		t.Fatal("an earlier consent covers the whole home", err)
+	}
+	if _, err := invoke(turn.Scope{}, agenttools.HomeHistory, past); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := invoke(turn.Scope{}, agenttools.HomeControl, `{"device":"light.desk","action":"turn_on"}`); err != nil || !strings.Contains(out, "pending") || house.Count("call_service") != 0 {
+		t.Fatal("ran without approval", out, err)
+	}
+	if out, _ := invoke(turn.Scope{}, agenttools.HomeControl, `{"device":"lock.front","action":"unlock"}`); !strings.Contains(out, "denied") {
+		t.Fatal("offers a device that is left out", out)
+	}
+
+	// An older gateway only reads the list of devices, which is empty.
+	c.mu.Lock()
+	old, err := settings.Read[struct {
+		Rev     string            `json:"rev"`
+		URL     string            `json:"url"`
+		Devices map[string]string `json:"devices"`
+	}](c.policyDir(), "home-"+id)
+	c.mu.Unlock()
+	if err != nil || old.Rev != whole.Rev || len(old.Devices) != 0 {
+		t.Fatal("an older gateway fails or shares devices", old, err)
+	}
+	// A save that stops halfway leaves a scope that belongs to nothing.
+	c.mu.Lock()
+	err = settings.Save(c.policyDir(), "home-scope-"+id, homeScope{Rev: "other", All: true})
+	c.mu.Unlock()
+	if s := selection(); err != nil || s.All || len(s.Devices) != 0 {
+		t.Fatal("half a save shares devices", s, err)
+	}
+	c.mu.Lock()
+	err = settings.Save(c.policyDir(), "home-scope-"+id, homeScope{Rev: whole.Rev, All: true})
+	c.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An older app does not know the mode. It means exactly what it lists.
+	save(homeRequest{Rev: whole.Rev, Devices: map[string]string{"lock.front": "read"}}, 200)
+	if s := selection(); s.All || len(s.Devices) != 1 {
+		t.Fatal("an older app shares more than it shows", s)
+	}
+	shares("lock.front")
+}
+
 func TestHomeWorkerBoundary(t *testing.T) {
 	account := connector.Account{ID: home.ID, User: "https://ha.example / owner"}
 	handler := StateHandler(boundaryStore{})
@@ -286,9 +397,12 @@ func TestHomeWorkerBoundary(t *testing.T) {
 			t.Error("accepted", name)
 		}
 	}
-	data, _ := json.Marshal(connector.Call{Account: account})
-	if _, err := handler(t.Context(), "home", data); err != nil {
-		t.Fatal(err)
+	// A session that shares all devices starts with a resume.
+	for _, resume := range []bool{false, true} {
+		data, _ := json.Marshal(connector.Call{Account: account, Resume: resume})
+		if _, err := handler(t.Context(), "home", data); err != nil {
+			t.Fatal(resume, err)
+		}
 	}
 }
 

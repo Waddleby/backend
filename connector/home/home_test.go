@@ -74,6 +74,9 @@ func TestLiveChangesStayInsideTheSelection(t *testing.T) {
 		if !call.Account.Valid() || call.Account.ID != ID {
 			t.Error("invalid account", call.Account)
 		}
+		if call.Resume {
+			return connector.Result{OK: true}, nil
+		}
 		if e := call.Event; e != nil {
 			if len(e.Items) != 1 || e.Items[0].Resource != "binary_sensor.smoke" || !e.Items[0].Critical {
 				t.Error("wrong event", e)
@@ -128,6 +131,9 @@ func TestHistoryFillsAGap(t *testing.T) {
 		defer cancel()
 		var mu sync.Mutex
 		if err := c.Run(ctx, func(_ context.Context, call connector.Call) (connector.Result, error) {
+			if call.Resume {
+				return connector.Result{OK: true}, nil
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			defer func() {
@@ -171,6 +177,10 @@ func TestHistoryFillsAGap(t *testing.T) {
 	// Without a record for one device, watches must not assume continuity.
 	if _, gaps, covered, _ = run(`{`+leak+`}`, func(int, int) bool { return true }); gaps[0] != "reconnect" || !covered[0].IsZero() {
 		t.Fatal("hid a gap", gaps)
+	}
+	// The door closed and opened again after the last record.
+	if _, gaps, covered, _ = run(`{`+leak+`,"binary_sensor.door":[{"s":"on","lu":`+at(60)+`}]}`, func(int, int) bool { return true }); gaps[0] != "reconnect" || !covered[0].IsZero() {
+		t.Fatal("hid that the door moved", gaps)
 	}
 }
 

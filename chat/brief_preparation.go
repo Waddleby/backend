@@ -167,7 +167,7 @@ type morningAnswer struct {
 // Daily selections retain citations until delivery. Other planners consume text.
 func (j *Job) briefResult(final string) (string, string, error) {
 	if j.private.ranking() {
-		return j.private.priorityResult(final)
+		return j.priorityResult(final)
 	}
 	var answer morningAnswer
 	var sources []briefSource
@@ -184,8 +184,16 @@ func (j *Job) briefResult(final string) (string, string, error) {
 		}
 		final, answer = string(data), morningAnswer{}
 	}
-	if json.Unmarshal(j.private.inputs, &sources) != nil || json.Unmarshal([]byte(final), &answer, json.RejectUnknownMembers(true)) != nil ||
-		len(answer.Sources) > len(sources) || answer.Summary != "" && (!agenttools.Text(answer.Summary, 440) || len(answer.Sources) == 0 || strings.ContainsAny(answer.Summary, "@<>") || strings.Contains(answer.Summary, "://")) {
+	if json.Unmarshal(j.private.inputs, &sources) != nil || json.Unmarshal([]byte(final), &answer, json.RejectUnknownMembers(true)) != nil || len(answer.Sources) > len(sources) {
+		return "", "", ErrWorkInvalid
+	}
+	// A meeting or a suggestion shows the summary between lines of the app.
+	if j.private.kind == "morning" && !strings.HasPrefix(j.private.key, "conflict:") {
+		answer.Summary = agenttools.Paragraphs(answer.Summary)
+	} else {
+		answer.Summary = agenttools.OneLine(answer.Summary)
+	}
+	if answer.Summary != "" && (len(answer.Sources) == 0 || !briefText(answer.Summary, 440)) {
 		return "", "", ErrWorkInvalid
 	}
 	for i, id := range answer.Sources {
@@ -197,48 +205,45 @@ func (j *Job) briefResult(final string) (string, string, error) {
 		if (j.private.kind == "meeting" || j.private.kind == "preparation") && !slices.Contains(answer.Sources, "event") {
 			return "", "", ErrWorkInvalid
 		}
-		if strings.HasPrefix(j.private.key, meetingDigest) && (answer.Starter != "" || !slices.ContainsFunc(sources, func(src briefSource) bool { return src.Kind == "calendar" && slices.Contains(answer.Sources, src.ID) })) {
+		if strings.HasPrefix(j.private.key, meetingDigest) && !slices.ContainsFunc(sources, func(src briefSource) bool { return src.Kind == "calendar" && slices.Contains(answer.Sources, src.ID) }) {
 			return "", "", ErrWorkInvalid
 		}
-	}
-	if strings.HasPrefix(j.private.key, "conflict:") {
-		if answer.Summary != "" && (!slices.Contains(answer.Sources, "S1") || !slices.Contains(answer.Sources, "S2") || answer.Starter != "") {
+		if strings.HasPrefix(j.private.key, "conflict:") && (!slices.Contains(answer.Sources, "S1") || !slices.Contains(answer.Sources, "S2")) {
 			return "", "", ErrWorkInvalid
 		}
-		return "ready", answer.Summary, nil
 	}
 	daily := j.private.daily()
 	if daily && (answer.Sources == nil || !articles && (answer.Summary == "") != (len(answer.Sources) == 0)) {
 		return "", "", ErrWorkInvalid
 	}
-	if answer.Starter != "" {
-		if daily && strings.HasPrefix(j.private.key, "evening:") {
-			return "", "", ErrWorkInvalid
-		}
-		if j.private.kind != "morning" || answer.Summary == "" || len(answer.Sources) == 0 || !agenttools.Text(answer.Starter, 640) || strings.ContainsAny(answer.Starter, "@<>") || strings.Contains(answer.Starter, "://") {
-			return "", "", ErrWorkInvalid
-		}
-		for _, src := range sources {
-			if src.ID != answer.Sources[0] {
-				continue
-			}
-			switch src.Kind {
-			case "ready_task":
-				return "ready", strings.TrimSpace(final), nil
-			case "calendar", "obligation", "task", "event", "deadline":
-				if src.Label == "Topic update" {
-					return "", "", ErrWorkInvalid
-				}
-				if daily {
-					return "ready", strings.TrimSpace(final), nil
-				}
-				return "ready", answer.Summary + "\n\nFor your review · Unsent\n" + answer.Starter, nil
-			}
-		}
-		return "", "", ErrWorkInvalid
+	// The summary is useful without its draft, so a bad draft is only left out.
+	answer.Starter = agenttools.Paragraphs(answer.Starter)
+	if answer.Starter != "" && !j.private.allowsStarter(answer, sources) {
+		answer.Starter = ""
+		j.lost = append(j.lost, "starter")
 	}
 	if daily {
-		return "ready", strings.TrimSpace(final), nil
+		data, err := json.Marshal(answer)
+		return "ready", string(data), err
+	}
+	if answer.Starter != "" {
+		return "ready", answer.Summary + "\n\nFor your review · Unsent\n" + answer.Starter, nil
 	}
 	return "ready", answer.Summary, nil
+}
+
+// briefText accepts plain text without a link, an address or markup.
+func briefText(s string, n int) bool {
+	return agenttools.Lines(s, n) && !strings.ContainsAny(s, "@<>") && !strings.Contains(s, "://")
+}
+
+func (p *privateJob) allowsStarter(answer morningAnswer, sources []briefSource) bool {
+	if p.kind != "morning" || answer.Summary == "" || !briefText(answer.Starter, 640) ||
+		strings.HasPrefix(p.key, "evening:") || strings.HasPrefix(p.key, "conflict:") || strings.HasPrefix(p.key, meetingDigest) {
+		return false
+	}
+	return slices.ContainsFunc(sources, func(src briefSource) bool {
+		return src.ID == answer.Sources[0] && src.Label != "Topic update" &&
+			slices.Contains([]string{"ready_task", "calendar", "obligation", "task", "event", "deadline"}, src.Kind)
+	})
 }

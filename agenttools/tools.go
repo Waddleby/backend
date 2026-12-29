@@ -113,7 +113,7 @@ var definitions = []definition{
 	{"track_commitment", "Track a concrete promise automatically. Use title for the outcome, status owner for our user or other for someone whose reply is due. Give at only for a stated deadline. Omit at for a two-day check-in. Use optional target topic. Include goal for proof required, status for who owes the next step, blocker and nextStep when known. Watch a connected source only with integration and a distinctive exact reference. Only when the owner names both services and that reference, add alsoWatch for the second service and require goal.", []string{"title"}, []string{"at", "integration", "alsoWatch", "reference", "target", "goal", "blocker", "nextStep", "status"}},
 	{"revise_commitment", "Update existing unresolved work. Quote the owner's change in detail. Set the responsible party and nextStep. Give the current blocker or omit to clear it.", []string{"target", "detail", "status", "nextStep"}, []string{"blocker"}},
 	{"resolve_commitment", "Only after the owner confirms completion or cancellation. Quote the exact confirmation in detail. A request, promise or acknowledgment is insufficient.", []string{"target", "state", "detail"}, nil},
-	{"schedule_reminder", "Post detail verbatim once at the requested time. No AI call. Optional target is a listed topic UUID.", []string{"detail", "at"}, []string{"target"}},
+	{"schedule_reminder", "Post detail verbatim once at the requested time, as one line. No AI call. Optional target is a listed topic UUID.", []string{"detail", "at"}, []string{"target"}},
 	{"schedule_followup", "Continue once at a future time. Give a self-contained instruction in detail. For an autonomous Proactive check only, include stopWhen with a concrete completion or cancellation condition. Maximum three checks within seven days. Optional target is a listed topic UUID.", []string{"detail", "at"}, []string{"target", "stopWhen"}},
 	{"schedule_recurring_task", "Run a self-contained AI task daily or weekly, beginning at the specified time. Optional target is a listed topic UUID.", []string{"detail", "at", "cadence"}, []string{"target"}},
 	{"list_schedules", "List active schedules visible in this conversation.", []string{}, nil},
@@ -459,45 +459,62 @@ func maxLength(name, key string) int {
 
 var uuid = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
-func Text(s string, n int) bool {
-	return utf8.ValidString(s) && strings.TrimSpace(s) != "" && strings.IndexFunc(s, unicode.IsControl) < 0 && utf8.RuneCountInString(s) <= n
-}
-
 var errInvalid = errors.New("invalid proposal")
 
 // Optional arguments may be omitted. If present, they must match the
-// advertised types. A regular struct decode silently zeroes nulls.
-var argumentTypes = json.WithUnmarshalers(json.JoinUnmarshalers(
-	json.UnmarshalFromFunc(func(dec *jsontext.Decoder, dst *string) error {
-		token, err := dec.ReadToken()
-		if err != nil {
+// advertised types. A regular struct decode silently zeroes nulls. Every
+// string passes through clean before any check sees it.
+func argumentTypes(clean func(string) string) json.Options {
+	return json.WithUnmarshalers(json.JoinUnmarshalers(
+		json.UnmarshalFromFunc(func(dec *jsontext.Decoder, dst *string) error {
+			token, err := dec.ReadToken()
+			if err != nil {
+				return err
+			}
+			if token.Kind() != '"' {
+				return errInvalid
+			}
+			if *dst = clean(token.String()); *dst == "" {
+				return errInvalid
+			}
+			return nil
+		}),
+		json.UnmarshalFunc(func(raw []byte, dst *[]Adjustment) error {
+			if raw[0] != '[' {
+				return errInvalid
+			}
+			err := json.Unmarshal(raw, dst, json.RejectUnknownMembers(true))
+			for i := range *dst {
+				(*dst)[i].Brief = clean((*dst)[i].Brief)
+			}
 			return err
-		}
-		if token.Kind() != '"' || token.String() == "" {
-			return errInvalid
-		}
-		*dst = token.String()
-		return nil
-	}),
-	json.UnmarshalFunc(func(raw []byte, dst *[]Adjustment) error {
-		if raw[0] != '[' {
-			return errInvalid
-		}
-		return json.Unmarshal(raw, dst, json.RejectUnknownMembers(true))
-	}),
-	json.UnmarshalFunc(func(raw []byte, dst *[]string) error {
-		if raw[0] != '[' {
-			return errInvalid
-		}
-		return json.Unmarshal(raw, dst)
-	}),
-))
+		}),
+		json.UnmarshalFunc(func(raw []byte, dst *[]string) error {
+			if raw[0] != '[' {
+				return errInvalid
+			}
+			err := json.Unmarshal(raw, dst)
+			for i := range *dst {
+				(*dst)[i] = clean((*dst)[i])
+			}
+			return err
+		}),
+	))
+}
+
+var lineArguments, documentArguments = argumentTypes(OneLine), argumentTypes(markdown)
 
 func Parse(name string, raw []byte) (Proposal, error) {
 	var p Proposal
-	if len(raw) == 0 || raw[0] != '{' || json.Unmarshal(raw, &p, json.RejectUnknownMembers(true), argumentTypes) != nil || p.Tool != "" {
+	// Only a document has room for more than one line.
+	types := lineArguments
+	if name == "save_document" {
+		types = documentArguments
+	}
+	if len(raw) == 0 || raw[0] != '{' || json.Unmarshal(raw, &p, json.RejectUnknownMembers(true), types) != nil || p.Tool != "" {
 		return Proposal{}, errInvalid
 	}
+	p.Title = OneLine(p.Title)
 	p.Tool = name
 	if !p.Valid() {
 		return Proposal{}, errInvalid

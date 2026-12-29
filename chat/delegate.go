@@ -298,8 +298,11 @@ type report struct {
 func (j *Job) workerResult(ctx context.Context, tx pgx.Tx, text string) (string, string, error) {
 	p := j.private
 	var r report
-	if json.Unmarshal([]byte(text), &r, json.RejectUnknownMembers(true)) != nil ||
-		!agenttools.Text(strings.ReplaceAll(r.Detail, "\n", " "), 2048) || len(r.Detail) > 6144 ||
+	if json.Unmarshal([]byte(text), &r, json.RejectUnknownMembers(true)) != nil {
+		return "", "", ErrWorkInvalid
+	}
+	r.Detail, r.Missing, r.Resume = agenttools.Paragraphs(r.Detail), agenttools.OneLine(r.Missing), agenttools.OneLine(r.Resume)
+	if !agenttools.Lines(r.Detail, 2048) || len(r.Detail) > 6144 ||
 		r.At != "" && r.Action != "sleep_until" && r.Action != "wake_parent" && r.Action != "start_worker" || len(r.Refs) > 0 && r.Action != "start_worker" {
 		return "", "", ErrWorkInvalid
 	}

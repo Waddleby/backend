@@ -61,6 +61,10 @@ func (c *Client) Read(ctx context.Context, tool, raw string, zone *time.Location
 	if err != nil {
 		return "", err
 	}
+	shared, err := c.ready()
+	if err != nil {
+		return "", err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	s, err := c.dial(ctx)
@@ -78,6 +82,9 @@ func (c *Client) Read(ctx context.Context, tool, raw string, zone *time.Location
 		return "", ErrRequest
 	}
 	out, err := read(ctx, s, in, zone)
+	if err == nil && c.shared.Load() != shared {
+		err = ErrUnavailable
+	}
 	if err != nil {
 		return "", err
 	}
@@ -126,6 +133,10 @@ func (c *Client) Prepare(ctx context.Context, tool, raw string) (Change, error) 
 	if err != nil {
 		return Change{}, err
 	}
+	shared, err := c.ready()
+	if err != nil {
+		return Change{}, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	s, err := c.dial(ctx)
@@ -148,6 +159,9 @@ func (c *Client) Prepare(ctx context.Context, tool, raw string) (Change, error) 
 	if err != nil {
 		return Change{}, err
 	}
+	if c.shared.Load() != shared {
+		return Change{}, ErrUnavailable
+	}
 	p.Subject = scrub.withUpdates().text(p.Subject, 200)
 	return p.Change, nil
 }
@@ -160,7 +174,8 @@ func (c *Client) Apply(ctx context.Context, tool, raw, state string, permit func
 		return connector.Receipt{Outcome: "failed", Reason: reason}
 	}
 	in, err := c.parseFeature(tool, raw, false)
-	if err != nil {
+	shared, unknown := c.ready()
+	if err != nil || unknown != nil {
 		return failed("unavailable")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
@@ -177,7 +192,7 @@ func (c *Client) Apply(ctx context.Context, tool, raw, state string, permit func
 	if err != nil || p.State != state {
 		return failed("changed")
 	}
-	if ctx.Err() != nil || permit == nil || !permit() {
+	if ctx.Err() != nil || permit == nil || !permit() || c.shared.Load() != shared {
 		return failed("unavailable")
 	}
 	return p.run(ctx, s)

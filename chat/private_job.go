@@ -93,8 +93,8 @@ func privateRole(kind string) turn.Role {
 // clock lock on idle ticks. Expired leases are uncertain, never replayed.
 func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
 	var due bool
-	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM agent_jobs WHERE
-        ((state='queued' OR (state='ready' AND kind='worker')) AND ready_at<=now() AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation))
+	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM agent_jobs j WHERE
+        ((state='queued' AND `+modelReady(jobRole)+` OR (state='ready' AND kind='worker')) AND ready_at<=now() AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation))
         OR (state='running' AND claimed_at<now()-interval '3 minutes')
         OR (expires_at<=now() AND state<>'cancelled'))`).Scan(&due)
 	if err != nil || !due {
@@ -147,7 +147,7 @@ func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
 		var lease time.Time
 		err = tx.QueryRow(ctx, `UPDATE agent_jobs SET state='running',claimed_at=clock_timestamp(),updated_at=now()
         WHERE id=(SELECT j.id FROM agent_jobs j JOIN topics t ON t.id=j.topic_id
-          WHERE j.state='queued' AND j.ready_at<=now() AND j.expires_at>now()
+          WHERE j.state='queued' AND j.ready_at<=now() AND j.expires_at>now() AND `+modelReady(jobRole)+`
           AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation)
           AND (t.is_chat OR t.in_workspace)
           AND (j.kind='reflection' OR t.state='active')
@@ -445,11 +445,20 @@ func (s *Store) processPrivate(ctx context.Context, j *Job, run turn.Runner) {
 		s.Metrics.Warn("settlement", err)
 	} else if outcome != "" {
 		s.Metrics.Count("settlement", outcome)
+		s.reportLost(j)
+	}
+}
+
+// reportLost makes model output visible that was refused after it was paid for.
+func (s *Store) reportLost(j *Job) {
+	for _, part := range j.lost {
+		s.Metrics.Refused(part)
 	}
 }
 
 func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Answer, runErr error) (string, error) {
 	p := j.private
+	j.lost = nil
 	var rev int64
 	err := tx.QueryRow(ctx, "SELECT revision FROM agent_jobs WHERE id=$1 AND state='running' AND claimed_at=$2", j.id, j.lease).Scan(&rev)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -479,6 +488,19 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 			return "", err
 		}
 		return "retry", j.settle(ctx, tx, "superseded")
+	}
+	_, blocked := turn.Trouble(runErr)
+	if blocked {
+		// Wait for the provider, until the job expires. Give up after three
+		// failures that may be the job's own fault.
+		tag, err := tx.Exec(ctx, `UPDATE agent_jobs SET state='queued',claimed_at=NULL,failures=failures+$2,
+ ready_at=now()+interval '30 seconds' WHERE id=$1 AND failures+$2<3`, j.id, blamed(j.suspect || j.tried))
+		if err != nil {
+			return "", err
+		}
+		if tag.RowsAffected() == 1 {
+			return "retry", j.settle(ctx, tx, "discarded")
+		}
 	}
 	p.revision = rev
 	state, result, disposition := "failed", "", "discarded"
@@ -534,6 +556,9 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 			disposition = "committed"
 		case errors.Is(err, ErrWorkInvalid), errors.Is(err, ErrWorkChanged):
 			state, result = "failed", ""
+			if errors.Is(err, ErrWorkInvalid) {
+				j.lost = []string{"answer"}
+			}
 		default:
 			return "", err
 		}
@@ -559,7 +584,11 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
  inputs=CASE WHEN (kind='worker' AND $4) OR version IN ('setup-memory','setup-settings') THEN '{}'::jsonb ELSE inputs END WHERE id=$1`, j.id, state, result, state != "ready" && state != "queued" && (state != "waiting" || result == "")); err != nil {
 		return "", err
 	}
-	if state == "failed" {
+	if state == "failed" && blocked && p.kind == "worker" && p.parent == "" {
+		if err = tellGivenUp(ctx, tx, j.topic, p.objective); err != nil {
+			return "", err
+		}
+	} else if state == "failed" {
 		if err = reportFailure(ctx, tx, j.id); err != nil {
 			return "", err
 		}

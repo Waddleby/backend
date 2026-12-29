@@ -643,7 +643,7 @@ func (s *session) propose(f frame) (resultErr error) {
 	// Said first if the call is refused below. The general hint follows.
 	if err != nil {
 		s.problem = agenttools.Explain(params.Tool, params.Args)
-	} else if quotesOwner(params.Tool) && !strings.Contains(s.scope.owner, p.Detail) {
+	} else if quotesOwner(params.Tool) && !agenttools.Quotes(s.scope.owner, p.Detail) {
 		s.problem = "detail is not a continuous part of the latest owner message. Copy words from that message exactly, with the same spelling and punctuation. Put anything you know from elsewhere in the other fields."
 	}
 	defer func() { s.problem = "" }()
@@ -757,7 +757,7 @@ func (s *session) propose(f frame) (resultErr error) {
 			return s.toolResult(f, false, "Choose one topic with no matching monitor, a public question and an end time. Numeric conditions need a positive decimal string and exact unit.")
 		}
 	case "hint_dreamer":
-		if err != nil || !s.scope.allows(p.Tool) || s.contextLookup == nil || !strings.Contains(s.scope.owner, p.Detail) {
+		if err != nil || !s.scope.allows(p.Tool) || s.contextLookup == nil || !agenttools.Quotes(s.scope.owner, p.Detail) {
 			return s.toolResult(f, false, "Quote a phrase from this owner turn in an eligible topic.")
 		}
 	case "propose_workflow":
@@ -789,11 +789,11 @@ func (s *session) propose(f frame) (resultErr error) {
 			}
 		}
 	case "propose_skill":
-		if err != nil || s.contextLookup == nil || !slices.ContainsFunc(s.scope.prior, func(text string) bool { return strings.Contains(text, p.Reference) }) || slices.ContainsFunc(s.proposals, func(prev agenttools.Proposal) bool { return prev.Tool == "propose_skill" }) {
+		if err != nil || s.contextLookup == nil || !slices.ContainsFunc(s.scope.prior, func(text string) bool { return agenttools.Quotes(text, p.Reference) }) || slices.ContainsFunc(s.proposals, func(prev agenttools.Proposal) bool { return prev.Tool == "propose_skill" }) {
 			return s.toolResult(f, false, "Skip this suggestion unless the earlier owner request is quoted exactly.")
 		}
 	case "prioritize_today":
-		if err != nil || !strings.Contains(s.scope.owner, p.Detail) || !slices.Contains(s.dayMoves[p.Target], p.Status) {
+		if err != nil || !agenttools.Quotes(s.scope.owner, p.Detail) || !slices.Contains(s.dayMoves[p.Target], p.Status) {
 			return s.toolResult(f, false, "Read today first. Only use the available moves for this task and quote the owner’s instruction.")
 		}
 	case "plan_task":
@@ -812,7 +812,7 @@ func (s *session) propose(f frame) (resultErr error) {
 			return s.toolResult(f, false, "Choose a future time, an optional listed topic and a connected source with a distinct reference, or neither. A second watch needs both service names and the reference in the owner message.")
 		}
 	case "revise_commitment", "resolve_commitment":
-		if err != nil || !strings.Contains(s.scope.owner, p.Detail) || !slices.Contains(s.scope.Commitments, workTarget{ID: p.Target}) {
+		if err != nil || !agenttools.Quotes(s.scope.owner, p.Detail) || !slices.Contains(s.scope.Commitments, workTarget{ID: p.Target}) {
 			return s.toolResult(f, false, "Use a listed open commitment and a verbatim excerpt of the owner’s instruction.")
 		}
 	case "set_delivery":
@@ -843,7 +843,7 @@ func (s *session) propose(f frame) (resultErr error) {
 			return s.toolResult(f, false, "Use one to eight conditions like sensor.room > 23 and optional durations up to 720h.")
 		}
 	case "set_attention":
-		if err != nil || p.Attention == nil || !s.scope.allows(params.Tool) || !strings.Contains(s.scope.owner, p.Detail) {
+		if err != nil || p.Attention == nil || !s.scope.allows(params.Tool) || !agenttools.Quotes(s.scope.owner, p.Detail) {
 			return s.toolResult(f, false, "Quote the owner and supply one complete rule or schedule.")
 		}
 
@@ -876,7 +876,7 @@ func (s *session) propose(f frame) (resultErr error) {
 			}
 		}
 	case "rate_update":
-		if err != nil || !s.scope.allows(p.Tool) || !strings.Contains(s.scope.owner, p.Detail) {
+		if err != nil || !s.scope.allows(p.Tool) || !agenttools.Quotes(s.scope.owner, p.Detail) {
 			return s.toolResult(f, false, "Quote the owner's words about one received update and choose helpful or dismissed.")
 		}
 		if p.Target == "reply" && s.scope.ReplyContext["alert"] != "reply" || p.Target != "reply" && !s.receivedRefs[p.Target] {
@@ -956,7 +956,7 @@ func (s *session) propose(f frame) (resultErr error) {
 			}
 		}
 	case "replan_topic":
-		if p.Reference != "" && (s.scope.Current == "Main Chat" || !strings.Contains(s.scope.owner, p.Reference)) {
+		if p.Reference != "" && (s.scope.Current == "Main Chat" || !agenttools.Quotes(s.scope.owner, p.Reference)) {
 			return s.toolResult(f, false, "Omit reference unless the owner stated this exact reason in this topic.")
 		}
 		if err != nil || !slices.Contains(s.scope.Topics, workTarget{ID: p.Target}) || s.scope.Current != "Main Chat" && p.Target != s.scope.Current {
@@ -1053,7 +1053,7 @@ func (s *session) propose(f frame) (resultErr error) {
 	var hint string
 	switch params.Tool {
 	case "route_topic":
-		if err != nil || p.Detail != "" && !strings.Contains(s.scope.owner, p.Detail) {
+		if err != nil || p.Detail != "" && !agenttools.Quotes(s.scope.owner, p.Detail) {
 			return s.toolResult(f, false, "Use a listed topic ID. Omit detail for the whole request or copy only its exact project excerpt.")
 		}
 		targets, hint = s.scope.Topics, "Choose the matching active project."
@@ -1155,10 +1155,10 @@ func (s *session) propose(f frame) (resultErr error) {
 				return s.toolResult(f, false, "Public price checks are off. Compare only known costs.")
 			}
 		}
-		if params.Tool == "record_costs" && (err != nil || p.Budget == nil || !p.Budget.StatedIn(s.scope.owner) || !valid || !strings.Contains(s.scope.owner, p.Detail)) {
+		if params.Tool == "record_costs" && (err != nil || p.Budget == nil || !p.Budget.StatedIn(s.scope.owner) || !valid || !agenttools.Quotes(s.scope.owner, p.Detail)) {
 			return s.toolResult(f, false, "Use one project and only amounts with exact currency quotes from this message. Include one verbatim excerpt.")
 		}
-		if err != nil || !valid || !strings.Contains(s.scope.owner, p.Detail) {
+		if err != nil || !valid || !agenttools.Quotes(s.scope.owner, p.Detail) {
 			return s.toolResult(f, false, "Choose a single active project. Use only explicit owner constraints with a verbatim excerpt. Keep amount, currency and pricing basis together, and provide both ISO dates.")
 		}
 	case "save_shortlist":

@@ -31,7 +31,9 @@ type wakeItem struct {
 	Pattern            string        `json:"pattern,omitempty"`
 	Waiting            []expectation `json:"waitingFor,omitempty"`
 	conflicting        bool
-	Previous           string `json:"previousObservation,omitempty"`
+	held               bool
+	late               *time.Time // It arrived then, and waited for an outage to end.
+	Previous           string     `json:"previousObservation,omitempty"`
 	refs               []evidenceRef
 	Signals            signals `json:"signals,omitzero"`
 	Related            string  `json:"related,omitempty"`
@@ -90,7 +92,7 @@ func classify(items []wakeItem, raw string) map[string]decision {
 			return nil
 		}
 		old.ID = items[0].ID
-		return map[string]decision{old.ID: old}
+		return map[string]decision{old.ID: old.tidy()}
 	}
 	seen := map[string]bool{}
 	out := map[string]decision{}
@@ -115,10 +117,23 @@ func classify(items []wakeItem, raw string) map[string]decision {
 		seen[key.ID] = true
 		var d decision
 		if json.Unmarshal(v, &d, strict) == nil {
-			out[d.ID] = d
+			out[d.ID] = d.tidy()
 		}
 	}
 	return out
+}
+
+// tidy puts every field that is shown or stored as one line on one line. A
+// draft keeps its paragraphs, but never its subject, which becomes a header.
+func (d decision) tidy() decision {
+	d.Why, d.Suggestion = agenttools.OneLine(d.Why), agenttools.OneLine(d.Suggestion)
+	d.Proof, d.ReplyQuote = agenttools.OneLine(d.Proof), agenttools.OneLine(d.ReplyQuote)
+	if d.Draft != nil {
+		draft := *d.Draft
+		draft.Subject, draft.Body = agenttools.OneLine(draft.Subject), agenttools.Paragraphs(draft.Body)
+		d.Draft = &draft
+	}
+	return d
 }
 
 func (d decision) outcome(quiet bool) (state, reason, alert string) {
@@ -222,6 +237,11 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	late := d.Historical
 	stream := agenttools.Provider(source)
 	if (stream == "slack" || stream == "discord") && strings.HasPrefix(item.Resource, stream+":") && item.Observed != nil && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil && (d.Decision == "background" || d.Decision == "notify") {
+		d.Historical = true
+	}
+	if item.held && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil {
+		// Its source was current when this check began, so the record left the
+		// list during the outage. That is no reason to hide what happened.
 		d.Historical = true
 	}
 	if !paused && stale == "" && choice != "mute" && d.Decision != "" && d.Decision != "investigate" {
@@ -369,6 +389,12 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			}
 		}
 	}
+	if state == "delivered" && alert == "update" && item.late != nil && !important {
+		// One summary after an outage, not a row of old alerts.
+		state, reason, alert = "deferred", "late", ""
+		// It is told as past news, so a source that drops out again changes nothing.
+		d.Historical = true
+	}
 	if d.Finding != "" && !paused && stale == "" && (state == "delivered" || state == "deferred" || d.Decision == "silent") {
 		var status string
 		status, err = j.recordFinding(ctx, tx, item, d)
@@ -410,6 +436,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		return "", err
 	}
 	body := fromSource(source, label, strings.TrimSpace(d.Summary))
+	if item.late != nil {
+		body += " (arrived " + s.moment(*item.late, now) + ", checked late)"
+	}
 	if d.Draft != nil && (state == "delivered" || state == "deferred") {
 		body += "\n\nSuggested wording for your review\n" + d.Draft.Body
 	}
@@ -439,6 +468,9 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		if reason == "sunday" {
 			morning := s.schedule.sunday(now)
 			release = &morning
+		} else if reason == "late" {
+			at := now.Add(latePause)
+			release = &at
 		} else if reason == "conversation_busy" {
 			// Reconsider on the next brief pass, without hiding it forever.
 			at := now.Add(5 * time.Minute)
@@ -469,7 +501,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		return "", err
 	}
 	if d.Promise != nil && !paused && stale == "" && !d.Historical && d.Fulfilled == "" && len(item.Waiting) == 0 && (strings.HasPrefix(item.Resource, "mail:") || strings.HasPrefix(item.Resource, "slack:") && slackAuthor.MatchString(item.Text)) {
-		work := groundedPromises([]promise{*d.Promise}, now.In(s.schedule.zone), func(p promise) bool { return p.Who == "other" && strings.Contains(item.Text, p.Quote) })
+		work := groundedPromises([]promise{*d.Promise}, now.In(s.schedule.zone), func(p promise) bool { return p.Who == "other" && agenttools.Quotes(item.Text, p.Quote) })
 		if state == "deferred" {
 			err = queuePromises(ctx, tx, id, work)
 		} else if state == "delivered" && message != nil {

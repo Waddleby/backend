@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/turn"
 )
 
 // observed reports every request of an evaluation, including failed ones.
@@ -58,6 +59,9 @@ func Refused(err error) (status int, code string, ok bool) {
 func Disconnected(err error) bool {
 	if err == nil {
 		return false
+	}
+	if errors.Is(err, turn.ErrLost) {
+		return true
 	}
 	switch err.Error() {
 	case "WS send failed", "WS disconnected", "WS connection failed", "connection to Responses failed", "stream ended before completion",

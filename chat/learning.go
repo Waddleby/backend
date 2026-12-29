@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -32,7 +31,8 @@ const learningRows = `(SELECT jsonb_agg(jsonb_build_object('id',id,'at',date_tru
 
 // Propose text only. Dreamer cannot enable a procedure or extend a grant.
 func (j *Job) dreamProcedure(ctx context.Context, tx pgx.Tx, title, body, source string) error {
-	if !agenttools.Text(title, 64) || !agenttools.Text(strings.ReplaceAll(body, "\n", " "), 512) {
+	title, body = agenttools.OneLine(title), agenttools.Paragraphs(body)
+	if !agenttools.Text(title, 64) || !agenttools.Lines(body, 512) {
 		return nil
 	}
 	key, err := content.Skill.Put(ctx, tx, markdown(title, body))

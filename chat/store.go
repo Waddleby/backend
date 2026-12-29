@@ -39,6 +39,7 @@ type Store struct {
 	changes        changes
 	pollNow        chan struct{}
 	lanes          chan struct{}
+	lost           atomic.Int32 // Turns in a row whose outcome is unknown.
 }
 
 // Tests raise this floor so a starved machine cannot end a healthy save.
@@ -335,7 +336,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: "1.8.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "workspaceTag", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: "1.10.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "workspaceTag", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Prompts: integration.PromptKinds(),
 	}
 	p.Workspace, err = readWorkspace(ctx, tx)

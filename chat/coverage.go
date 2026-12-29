@@ -82,17 +82,23 @@ func advanceCursor(ctx context.Context, tx pgx.Tx, a connector.Account) error {
 
 // read_at records provider contact. A poll for work must never replace the
 // evidence snapshot or move its timestamp, even when the connector restarts.
+// An event without resources says nothing about the inventory either.
 func updateInventory(ctx context.Context, tx pgx.Tx, call connector.Call) (bool, error) {
 	a := call.Account
-	if call.Heartbeat {
+	event := call.Event != nil && len(a.Resources) == 0
+	if call.Heartbeat || call.Partial || event {
 		tag, err := tx.Exec(ctx, `UPDATE connector_accounts SET seen_at=now() WHERE id=$1 AND account=$2`, a.ID, a.User)
-		if err == nil && tag.RowsAffected() == 0 {
+		known := err == nil && tag.RowsAffected() > 0
+		if err == nil && !known && !event {
 			return false, ErrWorkChanged
 		}
-		if err == nil && call.Gap != "" {
+		if known && call.Gap != "" {
 			err = gap(ctx, tx, a.ID, call.Gap)
 		}
-		return false, err
+		if err != nil || known {
+			return call.Partial, err
+		}
+		// The first event of a new account creates it below.
 	}
 	var old string
 	err := tx.QueryRow(ctx, `SELECT account FROM connector_accounts WHERE id=$1`, a.ID).Scan(&old)
@@ -113,6 +119,9 @@ func updateInventory(ctx context.Context, tx pgx.Tx, call connector.Call) (bool,
 			return false, err
 		}
 		if _, err = tx.Exec(ctx, `DELETE FROM retired_connectors WHERE connector=$1 AND account=$2`, a.ID, a.User); err != nil {
+			return false, err
+		}
+		if err = withdrawEvents(ctx, tx, a.ID, "", a.User); err != nil {
 			return false, err
 		}
 		if _, err = tx.Exec(ctx, `DELETE FROM connector_sync WHERE connector=$1`, a.ID); err != nil {

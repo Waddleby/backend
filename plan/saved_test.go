@@ -122,7 +122,7 @@ func TestOneSignInForSeveralProcesses(t *testing.T) {
 func TestRefusalKeepsItsReason(t *testing.T) {
 	var seen inference.Exchange
 	send := observed(func(context.Context, obj, func(string) error) (response, error) {
-		return response{}, problem{Code: "subscription_sharing_usage_limit_exceeded"}.fail(429)
+		return response{}, problem{Code: "subscription_sharing_usage_limit_exceeded"}.fail(429, nil)
 	}, true, func(x inference.Exchange) { seen = x })
 	_, err := send(t.Context(), obj{}, nil)
 	status, code, ok := Refused(err)

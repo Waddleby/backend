@@ -23,6 +23,8 @@ type serviceMetrics struct {
 	tokens     *prometheus.CounterVec
 	retries    prometheus.Counter
 	firstEvent prometheus.Histogram
+	blocked    *prometheus.GaugeVec
+	waiting    prometheus.Gauge
 }
 
 func (m *Metrics) registerService(role string) {
@@ -34,7 +36,7 @@ func (m *Metrics) registerService(role string) {
 	m.registry.MustRegister(m.events, m.latency, m.clock, m.running, m.slots, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), collectors.NewBuildInfoCollector())
 	// rate() needs a zero sample before an infrequent first failure.
 	if role == "worker" {
-		for _, op := range []string{"claim", "turn", "settlement", "event", "poll", "poll_cycle", "screen", "triage_rpc", "nats", "recovery", "recovery_lookup", "result_lookup", "reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry"} {
+		for _, op := range []string{"claim", "turn", "settlement", "event", "poll", "poll_cycle", "screen", "triage_rpc", "nats", "recovery", "recovery_lookup", "result_lookup", "reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "outage"} {
 			m.events.WithLabelValues(op, "error")
 			m.events.WithLabelValues(op, "timeout")
 		}
@@ -42,6 +44,13 @@ func (m *Metrics) registerService(role string) {
 			m.events.WithLabelValues(op, "failed")
 		}
 		m.events.WithLabelValues("settlement", "commit_failed")
+		m.events.WithLabelValues("answer", "rejected")
+		m.events.WithLabelValues("answer", "discarded")
+		m.events.WithLabelValues("event", "abandoned")
+		m.blocked = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "waddleby_model_unavailable", Help: "One while background work waits because the model provider gives no answer."}, []string{"problem"})
+		m.waiting = prometheus.NewGauge(prometheus.GaugeOpts{Name: "waddleby_updates_waiting", Help: "Updates kept until the model provider answers again."})
+		m.registry.MustRegister(m.blocked, m.waiting)
+		m.Waiting("", 0)
 	}
 	if role == "agent" {
 		m.tokens = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "waddleby_model_tokens_total", Help: "Reported provider tokens by role. Cached tokens are part of input. First tokens belong to the first request of a turn and are part of the others."}, []string{"kind", "role"})
@@ -74,7 +83,7 @@ func stage(key string) string {
 	case "result_lookup", "http_chat", "http_auth", "http_files", "http_socket", "http_voice", "http_settings", "http_hooks", "http_other", "http_ready",
 		"socket", "socket_read", "socket_send", "socket_work", "socket_memory", "socket_file", "socket_invalid",
 		"clock_wait", "clock_hold", "chat_send", "claim", "turn", "interactive", "background", "incident", "settlement", "recovery", "recovery_lookup", "push",
-		"reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "agent", "admission", "publish", "plan", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
+		"reminder", "preferences", "area", "snooze", "connections", "collection", "uploads", "commitments", "monitors", "planning", "prices", "documents", "reviews", "preparation", "morning", "schedule", "evening", "expiry", "outage", "answer", "agent", "admission", "publish", "plan", "triage", "screen", "triage_rpc", "poll", "poll_cycle", "webhook", "slack", "discord", "meet", "event", "nats":
 		return key
 	default:
 		return "other"
@@ -99,6 +108,23 @@ func (m *Metrics) AddFailures(op string, n int) {
 func (m *Metrics) Count(op, result string) {
 	if m != nil {
 		m.events.WithLabelValues(stage(op), status(result)).Inc()
+	}
+}
+
+// Refused reports finished model output that a check turned down. The part is
+// "answer" if nothing was left, or the one field that was left out.
+func (m *Metrics) Refused(part string) {
+	outcome := "discarded"
+	switch part {
+	case "answer":
+		outcome = "rejected"
+	case "starter", "suggestion", "draft":
+	default:
+		part = "other"
+	}
+	m.Count("answer", outcome)
+	if m != nil {
+		m.warning("service", "answer", part)
 	}
 }
 
@@ -152,6 +178,21 @@ func (m *Metrics) Slots(lane string, count int) {
 	case "capacity", "reserved", "interactive", "background", "incident":
 		m.slots.WithLabelValues(lane).Set(float64(count))
 	}
+}
+
+// Waiting shows the one current problem, or none.
+func (m *Metrics) Waiting(problem string, updates int) {
+	if m == nil || m.blocked == nil {
+		return
+	}
+	for _, p := range []turn.Problem{turn.PlanLimit, turn.SignedOut, turn.NoModel, turn.Refused, turn.Outage, turn.RateLimit, turn.NoAgent} {
+		value := 0.0
+		if string(p) == problem {
+			value = 1
+		}
+		m.blocked.WithLabelValues(string(p)).Set(value)
+	}
+	m.waiting.Set(float64(updates))
 }
 
 func (m *Metrics) Inference(v turn.Metrics) {

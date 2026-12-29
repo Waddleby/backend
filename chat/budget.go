@@ -291,7 +291,7 @@ func (j *Job) recordCosts(ctx context.Context, tx pgx.Tx, message, linked string
 		if p.Tool != "record_costs" {
 			continue
 		}
-		if !j.interactive || j.task != "" || j.callback != "" || j.scheduled || j.event || currentOnly(j.owner) || p.Budget == nil || !strings.Contains(j.owner, p.Detail) || !p.Budget.StatedIn(j.owner) {
+		if !j.interactive || j.task != "" || j.callback != "" || j.scheduled || j.event || currentOnly(j.owner) || p.Budget == nil || !agenttools.Quotes(j.owner, p.Detail) || !p.Budget.StatedIn(j.owner) {
 			return ErrWorkInvalid
 		}
 		topic, expected, err := j.costProject(p.Target, linked)

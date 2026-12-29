@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"iter"
 	"maps"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -14,8 +14,6 @@ import (
 
 	"waddleby.local/waddleby/connector"
 )
-
-func keys(m map[string]bool) iter.Seq[string] { return maps.Keys(m) }
 
 type frame struct {
 	ID      int            `json:"id"`
@@ -36,7 +34,12 @@ type session struct {
 	admin        bool
 	id           int
 	subscription int
-	early        []delta
+	// registries are the subscriptions to changes of Home Assistant's registry.
+	registries []int
+	early      []delta
+	// frames carries what pump reads, so that a session can also wait for
+	// something else.
+	frames chan frame
 }
 
 func (c *Client) dial(ctx context.Context) (*session, error) {
@@ -81,7 +84,53 @@ func (c *Client) dial(ctx context.Context) (*session, error) {
 
 func (s *session) close() { _ = s.conn.CloseNow() }
 
+// pump reads the connection from now on. Requests then have to come from the
+// one goroutine that reads the answers.
+func (s *session) pump(ctx context.Context) error {
+	for {
+		f, err := s.receive(ctx)
+		if err != nil {
+			return err
+		}
+		select {
+		case s.frames <- f:
+		case <-ctx.Done():
+			return nil
+		}
+	}
+}
+
+// await returns the next update, or due once the channel fires.
+func (s *session) await(ctx context.Context, timer <-chan time.Time) (d delta, due bool, err error) {
+	for len(s.early) == 0 {
+		select {
+		case <-ctx.Done():
+			return d, false, ErrUnavailable
+		case <-timer:
+			return d, true, nil
+		case f := <-s.frames:
+			if d, ok, err := s.event(f); ok || err != nil {
+				return d, false, err
+			}
+		}
+	}
+	d, err = s.next(ctx)
+	return d, false, err
+}
+
 func (s *session) read(ctx context.Context) (frame, error) {
+	if s.frames == nil {
+		return s.receive(ctx)
+	}
+	select {
+	case f := <-s.frames:
+		return f, nil
+	case <-ctx.Done():
+		return frame{}, ErrUnavailable
+	}
+}
+
+func (s *session) receive(ctx context.Context) (frame, error) {
 	kind, data, err := s.conn.Read(ctx)
 	var f frame
 	if err != nil || kind != websocket.MessageText || json.Unmarshal(data, &f) != nil {
@@ -120,11 +169,9 @@ func (s *session) call(ctx context.Context, kind string, fields map[string]any, 
 		if err != nil {
 			return err
 		}
-		if f.Type == "event" && f.ID == s.subscription && s.subscription != 0 {
-			var d delta
-			if json.Unmarshal(f.Event, &d) != nil {
-				return ErrUnavailable
-			}
+		if d, ok, err := s.event(f); err != nil {
+			return err
+		} else if ok {
 			s.early = append(s.early, d)
 			continue
 		}
@@ -155,15 +202,29 @@ func (s *session) next(ctx context.Context) (delta, error) {
 		if err != nil {
 			return delta{}, err
 		}
-		if f.Type != "event" || f.ID != s.subscription {
-			continue
+		if d, ok, err := s.event(f); ok || err != nil {
+			return d, err
 		}
-		var d delta
-		if json.Unmarshal(f.Event, &d) != nil {
-			return d, ErrUnavailable
-		}
-		return d, nil
 	}
+}
+
+// event reads an update of one of the session's subscriptions.
+func (s *session) event(f frame) (d delta, ok bool, err error) {
+	switch {
+	case f.Type != "event":
+		return d, false, nil
+	case slices.Contains(s.registries, f.ID):
+		d.moved = new(movement)
+		err = json.Unmarshal(f.Event, d.moved)
+	case s.subscription != 0 && f.ID == s.subscription:
+		err = json.Unmarshal(f.Event, &d)
+	default:
+		return d, false, nil
+	}
+	if err != nil {
+		return d, false, ErrUnavailable
+	}
+	return d, true, nil
 }
 
 // Subscribe asks only for the given devices. A device that no longer exists

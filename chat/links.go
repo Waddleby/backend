@@ -132,6 +132,7 @@ func (j *Job) searchAccounts(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
 			out.Entities = append(out.Entities, item)
 		}
 		out.Total += page.Total
+		out.Technical += page.Technical
 	}
 	if !found {
 		return out, ErrWorkInvalid

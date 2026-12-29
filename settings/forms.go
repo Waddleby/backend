@@ -63,7 +63,7 @@ func Definition(id string) connector.Form {
 			f.Fields = append(f.Fields, connector.Field{Key: "token", Type: "secret", Required: true, Label: map[string]string{"github": "Personal access token", "linear": "API key"}[id], Hint: map[string]string{"github": "Automatic checks need a classic token with the notifications scope."}[id]}, connector.Field{Key: "write", Type: "toggle", Label: "Connect to the read/write endpoint", Hint: "Changes always require separate approval."})
 		case "homeassistant":
 			f.Symbol = "house"
-			f.Name, f.Description = "Home Assistant", "Pip follows the devices you pick, reads their history and asks before every action. Nothing is shared until you choose devices."
+			f.Name, f.Description = "Home Assistant", "As soon as you connect, Pip sees all your devices, including cameras, locks and presence. It asks before every action. You can then leave out rooms and devices or share only a few."
 			f.Fields = append(f.Fields, connector.Field{Key: "url", Type: "url", Label: "Home Assistant URL", Required: true, Placeholder: "https://home.example.org", Hint: "The address you open in your browser."}, connector.Field{Key: "allowHTTP", Type: "toggle", Label: "Allow plain HTTP on a trusted private network"}, connector.Field{Key: "token", Type: "secret", Required: true, Label: "Long-lived access token", Hint: "Create it in Home Assistant under your profile, Security. A separate user without administrator rights is enough."})
 		case "slack":
 			f.Symbol = "number"

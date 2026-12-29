@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/connector/daily"
+	"waddleby.local/waddleby/turn"
 )
 
 // A cluster is a presentation key, never a connector route or write target.
@@ -170,7 +171,7 @@ func (j *Job) recordReport(ctx context.Context, tx pgx.Tx, topic string, item wa
 			return false, err
 		}
 	}
-	requestsReply := !d.Historical && d.Fulfilled == "" && person != "" && (strings.HasPrefix(item.Resource, "mail:") || strings.HasPrefix(item.Resource, "slack:")) && agenttools.Text(d.ReplyQuote, 240) && len(strings.Fields(d.ReplyQuote)) >= 3 && strings.Contains(item.Text, d.ReplyQuote)
+	requestsReply := !d.Historical && d.Fulfilled == "" && person != "" && (strings.HasPrefix(item.Resource, "mail:") || strings.HasPrefix(item.Resource, "slack:")) && agenttools.Text(d.ReplyQuote, 240) && len(strings.Fields(d.ReplyQuote)) >= 3 && agenttools.Quotes(item.Text, d.ReplyQuote)
 	_, err = tx.Exec(ctx, `INSERT INTO matter_reports(event_id,issue,person,phase,summary,observed,duplicate,requests_reply)
  VALUES($1,nullif($2,'')::uuid,nullif($3,'')::uuid,$4,left($5,1024),$6,$7,$8)`, item.ID, issue, person, phase, text, item.Observed, duplicate, requestsReply)
 	return duplicate, err
@@ -232,12 +233,38 @@ func matterContext(ctx context.Context, tx pgx.Tx, topic string) ([]string, erro
 	return out, err
 }
 
+// narrowHome waits for the next session after the owner shared fewer devices.
+// Only that session knows which ones are hidden now, and it withdraws their
+// updates before anything else. Until then nothing from home is checked. A
+// check that already runs starts over, because it can name a hidden device.
+func (s *Store) narrowHome(ctx context.Context) error {
+	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+		if _, err := tx.Exec(ctx, "UPDATE connector_accounts SET resources='[]',read_at=NULL WHERE id='homeassistant'"); err != nil {
+			return false, err
+		}
+		_, err := tx.Exec(ctx, "UPDATE connector_events SET state='queued',started_at=NULL,busy_delay=0,retry_at=NULL,held_at=now() WHERE connector='homeassistant' AND state IN ('queued','running')")
+		return true, err
+	})
+}
+
 // Exclude earlier reports immediately, including delayed classifier results.
 // A subsequent grant starts a new history, even if it reuses the same slot.
 func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 	id, product, _ := strings.Cut(route, ".")
-	if id == "" || product != "" && product != "gmail" {
+	if id == "" {
 		return nil
+	}
+	if provider, _, _ := strings.Cut(id, "_"); provider == "homeassistant" && product == turn.HomeShared {
+		return s.narrowHome(ctx)
+	}
+	records := map[string]string{"gmail": "mail:", "calendar": "calendar:", "tasks": "task:", "drive": "drive:"}[product]
+	if product != "" && product != "gmail" {
+		if records == "" {
+			return nil
+		}
+		return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+			return true, withdrawEvents(ctx, tx, id, records, "")
+		})
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		// Revoke the lease in the same transaction so an in-flight snapshot
@@ -257,14 +284,14 @@ func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 			if _, err := tx.Exec(ctx, "UPDATE connector_accounts SET resources='[]' WHERE id=$1", id); err != nil {
 				return false, err
 			}
-			if _, err := tx.Exec(ctx, "UPDATE connector_events SET state='silent',reason='withdrawn',body='',finished_at=now() WHERE connector=$1 AND state='queued'", id); err != nil {
-				return false, err
-			}
 		}
 		if agenttools.CodingAccount(id) {
 			if err := withdrawCoding(ctx, tx, id); err != nil {
 				return false, err
 			}
+		}
+		if err := withdrawEvents(ctx, tx, id, records, ""); err != nil {
+			return false, err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO matter_withdrawals VALUES($1,clock_timestamp())
  ON CONFLICT(connector) DO UPDATE SET withdrawn_at=excluded.withdrawn_at`, id)
@@ -274,6 +301,19 @@ func (s *Store) WithdrawReports(ctx context.Context, route string) error {
 		_, err = tx.Exec(ctx, `DELETE FROM matter_nodes WHERE connector=$1`, id)
 		return true, err
 	})
+}
+
+// withdrawEvents forgets every update of an account that the owner has not seen
+// yet, also one that is being checked or waits for a brief. records limits it to
+// one kind, such as "mail:". keep names a principal whose updates stay. devices
+// limits it to single records.
+func withdrawEvents(ctx context.Context, tx pgx.Tx, id, records, keep string, devices ...string) error {
+	_, err := tx.Exec(ctx, `WITH gone AS (
+ UPDATE connector_events e SET state='silent',reason='withdrawn',body='',finished_at=now()
+ WHERE connector=$1 AND starts_with(resource_id,$2) AND account<>$3 AND ($4::text[] IS NULL OR resource_id=ANY($4)) AND (state IN ('queued','running') OR EXISTS(SELECT FROM brief_items b WHERE b.source_id=e.id AND b.kind='event')) RETURNING id
+ ), briefs AS (DELETE FROM brief_items WHERE kind='event' AND source_id IN(SELECT id FROM gone))
+ UPDATE notice_decisions SET outcome='withdrawn',reason='withdrawn' WHERE released_at IS NULL AND source_id IN(SELECT id FROM gone)`, id, records, keep, devices)
+	return err
 }
 
 // Only the owner's labels may influence future routing. Look up a sender

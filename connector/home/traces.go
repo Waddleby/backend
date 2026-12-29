@@ -66,7 +66,7 @@ var triggerText = regexp.MustCompile(`^(?:state of |numeric state of |event '|ti
 func (c *Client) automations(entries []registryEntry) map[string]string {
 	out := map[string]string{}
 	for _, e := range entries {
-		if c.visible[e.ID] && (e.Platform == "automation" || e.Platform == "script") && strings.HasPrefix(e.ID, e.Platform+".") {
+		if c.sees(e.ID) && (e.Platform == "automation" || e.Platform == "script") && strings.HasPrefix(e.ID, e.Platform+".") {
 			out[e.Platform+"."+e.Unique] = e.ID
 		}
 	}
@@ -78,7 +78,7 @@ func (c *Client) listTraces(ctx context.Context, s *session, in arguments, zone 
 		return nil, ErrAdmin
 	}
 	only := in["automation"]
-	if only != "" && !c.visible[only] {
+	if only != "" && !c.sees(only) {
 		return nil, ErrDevice
 	}
 	scrub, entries, err := c.scrubber(ctx, s)
@@ -154,7 +154,7 @@ func (c *Client) readTrace(ctx context.Context, s *session, in arguments, zone *
 	if !s.admin {
 		return nil, ErrAdmin
 	}
-	if !c.visible[in["automation"]] {
+	if !c.sees(in["automation"]) {
 		return nil, ErrDevice
 	}
 	scrub, entries, err := c.scrubber(ctx, s)
@@ -214,7 +214,7 @@ func (c *Client) readTrace(ctx context.Context, s *session, in arguments, zone *
 		if config := scrub.describe(settings, open); config != nil {
 			v.Config = scrub.value(config, 200)
 		}
-		if t := e.Variables.Trigger; c.visible[t.Entity] && t.To != nil {
+		if t := e.Variables.Trigger; c.sees(t.Entity) && t.To != nil {
 			before := "nothing"
 			if t.From != nil {
 				before = t.From.State

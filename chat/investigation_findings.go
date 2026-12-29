@@ -85,7 +85,7 @@ func (j *Job) validDecision(item wakeItem, d decision) bool {
 	}
 	if d.Finding == "uncertain" || d.Finding == "resolved" || (d.Decision != "notify" && d.Decision != "background") ||
 		(p.Target != "origin" && !slices.Contains(d.Citations, p.Target)) || len(p.Body) > 1024 ||
-		!agenttools.Text(strings.ReplaceAll(p.Body, "\n", " "), 1024) || strings.Contains(p.Body, "://") {
+		!agenttools.Lines(p.Body, 1024) || strings.Contains(p.Body, "://") {
 		return false
 	}
 	switch p.Kind {

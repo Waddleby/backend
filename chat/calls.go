@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/content"
 )
 
@@ -204,7 +205,7 @@ func (j *Job) finishCallSummary(ctx context.Context, tx pgx.Tx, final string) er
 	}
 	work := groundedPromises(reply.Promises, j.lease, func(p promise) bool {
 		for _, line := range owner {
-			if strings.Contains(line, p.Quote) {
+			if agenttools.Quotes(line, p.Quote) {
 				return true
 			}
 		}

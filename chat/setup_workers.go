@@ -83,7 +83,9 @@ func (e setupEvidence) memories(raw string) ([]setupFact, error) {
 	if json.Unmarshal([]byte(raw), &result, json.RejectUnknownMembers(true)) != nil || result.Memories == nil || len(result.Memories) > 6 {
 		return nil, ErrWorkInvalid
 	}
-	for i, n := range result.Memories {
+	for i := range result.Memories {
+		result.Memories[i].Fact = agenttools.OneLine(result.Memories[i].Fact)
+		n := result.Memories[i]
 		var answer string
 		switch n.Source {
 		case "priority":
@@ -93,7 +95,7 @@ func (e setupEvidence) memories(raw string) ([]setupFact, error) {
 		default:
 			return nil, ErrWorkInvalid
 		}
-		if !slices.Contains([]string{"core", "conventions", "delivery", "about", "routines"}, n.Category) || strings.TrimSpace(n.Quote) == "" || !strings.Contains(answer, n.Quote) || !agenttools.Text(n.Fact, 300) || currentOnly(n.Fact) || strings.ContainsAny(n.Fact, "\n\r") || samePassage(n.Fact, n.Quote) || samePassage(n.Fact, answer) {
+		if !slices.Contains([]string{"core", "conventions", "delivery", "about", "routines"}, n.Category) || strings.TrimSpace(n.Quote) == "" || !agenttools.Quotes(answer, n.Quote) || !agenttools.Text(n.Fact, 300) || currentOnly(n.Fact) || samePassage(n.Fact, n.Quote) || samePassage(n.Fact, answer) {
 			return nil, ErrWorkInvalid
 		}
 		for _, prior := range result.Memories[:i] {

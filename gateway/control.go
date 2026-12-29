@@ -100,6 +100,9 @@ func (c Client) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/v1/hooks/") {
 		limit = 2 << 20
 	}
+	if r.URL.Path == "/v1/settings/home" {
+		limit = homeBody
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		w.WriteHeader(413)

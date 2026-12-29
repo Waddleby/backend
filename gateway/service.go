@@ -358,6 +358,7 @@ func (c *Service) apply(ctx context.Context, in change) error {
 	if in.Service == t3code.ID && !in.Remove && coding.Credentials["environment"] == in.bound.Credentials["environment"] {
 		changedAccess = false
 	}
+	known := len(f.Entries)
 	if err = f.Edit(in.Service, in.bound, in.Remove); err != nil {
 		return err
 	}
@@ -393,8 +394,16 @@ func (c *Service) apply(ctx context.Context, in change) error {
 	}
 	if in.Service == home.ID {
 		c.dropHome()
+		if len(f.Entries) > known {
+			if err := c.shareHome(f.Entries[known]); err != nil {
+				return err
+			}
+		}
 		if in.Remove {
 			if err := settings.Save(c.policyDir(), "home-access-"+in.bound.ID, homeAccess{}); err != nil {
+				return err
+			}
+			if err := settings.Save(c.policyDir(), "home-scope-"+in.bound.ID, homeScope{}); err != nil {
 				return err
 			}
 			for _, name := range []string{"home-", "home-cursor-"} {

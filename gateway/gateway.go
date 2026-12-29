@@ -102,8 +102,13 @@ type account struct {
 	Automation      bool                    `json:"automation"`
 	Poll            bool                    `json:"poll"`
 	Tools           []rule                  `json:"tools"`
-	// Devices counts what the owner shared from one home.
-	Devices *int `json:"devices,omitempty"`
+	// Devices counts what the owner picked from one home. It is missing while
+	// the whole home is shared, except for a number of areas and devices.
+	Devices    *int `json:"devices,omitempty"`
+	AllDevices bool `json:"allDevices,omitzero"`
+	Exceptions int  `json:"exceptions,omitzero"`
+	// Review means that something stays hidden until the owner looks at it.
+	Review bool `json:"review,omitzero"`
 	// Projects counts what the owner shared from one T3 Code server. Its
 	// sign-in ends at Expires and cannot be renewed.
 	Projects *int       `json:"projects,omitempty"`
@@ -127,7 +132,7 @@ var errDenied = errors.New("MCP operation unavailable")
 
 func (c *Service) policyDir() string { return filepath.Join(c.Root, "mcp") }
 func (c *Service) policy(t target) (policy, error) {
-	if c.withdrawing != "" && (c.withdrawing == t.ID || c.withdrawing == t.Entry.ID) {
+	if c.withdrawing != "" && (c.withdrawing == t.ID || c.withdrawing == t.Entry.ID || c.withdrawing == t.Entry.ID+"."+turn.HomeShared) {
 		return policy{}, errDenied
 	}
 	if t.Service == "discord" {
@@ -1005,7 +1010,11 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 						w.WriteHeader(503)
 						return
 					}
-					a.Devices = new(len(selection.Devices))
+					if a.AllDevices, a.Exceptions = selection.All, len(selection.Except); !a.AllDevices {
+						a.Devices = new(len(selection.Devices))
+					} else if client := c.homeClient(t.ID); client != nil {
+						a.Review = client.NeedsReview()
+					}
 					if c.homeStatus[t.ID] == "sign_in" {
 						a.AccessIssue = "sign_in"
 					}

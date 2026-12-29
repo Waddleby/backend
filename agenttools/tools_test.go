@@ -58,3 +58,24 @@ func TestFileTools(t *testing.T) {
 		t.Fatal(names)
 	}
 }
+
+// Models break lines anywhere. Only a document has a use for them, and other
+// control characters stay refused with a reason the model can act on.
+func TestLineBreaksInArguments(t *testing.T) {
+	p, err := Parse("create_topic", []byte(`{"title":"Summer\ntrip\n","background":"none","tasks":["Book\r\n\r\nthe train"]}`))
+	if err != nil || p.Title != "Summer trip" || p.Tasks[0] != "Book the train" {
+		t.Errorf("%+v %v", p, err)
+	}
+	p, err = Parse("save_document", []byte(`{"title":"Packing\nlist","detail":"# List\r\n- Tent\n\t- Pegs"}`))
+	if err != nil || p.Title != "Packing list" || p.Detail != "# List\n- Tent\n    - Pegs" {
+		t.Errorf("%+v %v", p, err)
+	}
+	for _, raw := range []string{`{"title":"Trip\u0000"}`, `{"title":"Trip\u001b[31m"}`} {
+		if _, err := Parse("create_task", []byte(raw)); err == nil || Explain("create_task", []byte(raw)) == "" {
+			t.Errorf("no reason for %s", raw)
+		}
+	}
+	if !Quotes("Please\nmove it to May.", "Please move it") || Quotes("Please\nmove it to May.", "Please move them") {
+		t.Error("a quote must match word for word across a line break")
+	}
+}

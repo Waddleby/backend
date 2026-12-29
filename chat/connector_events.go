@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -48,12 +49,14 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	}
 	var first, source, account string
 	var deeper bool
-	err := tx.QueryRow(ctx, `SELECT e.id::text,connector,e.account,e.stage='investigate',CASE WHEN e.state='running' THEN e.started_at ELSE now() END,(SELECT id::text FROM topics WHERE is_chat),
+	var failures int
+	err := tx.QueryRow(ctx, `SELECT e.id::text,connector,e.account,e.stage='investigate',e.failures,CASE WHEN e.state='running' THEN e.started_at ELSE now() END,(SELECT id::text FROM topics WHERE is_chat),
  (SELECT coalesce(jsonb_agg(t),'[]') FROM (SELECT id,work_rev AS rev,name,left(goal,160) AS goal,left(status_line,120) AS status FROM topics WHERE in_workspace AND state='active' ORDER BY pinned DESC,last_activity_at DESC LIMIT 12)t)
  FROM connector_events e JOIN wake_preferences pref USING(id) JOIN connector_accounts a ON e.connector=a.id AND e.account=a.account
- WHERE (($2='' AND e.state='queued') OR ($2<>'' AND e.id::text=$2 AND e.state='running')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND e.received_at>now()-interval '24 hours' AND NOT (SELECT paused FROM chat_automation)
+ WHERE (($2='' AND e.state='queued') OR ($2<>'' AND e.id::text=$2 AND e.state='running')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND `+keptEvent+` AND NOT (SELECT paused FROM chat_automation)
+ AND ($2<>'' OR `+modelReady(eventRole)+` AND `+sourceReady+`)
  AND e.critical=$1 AND e.triage NOT IN ('pending','checking')
- ORDER BY e.priority DESC,(e.stage='investigate') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &source, &account, &deeper, &j.lease, &j.topic, &input.Topics)
+ ORDER BY e.failures>0,e.priority DESC,(e.stage='investigate') DESC,(e.triage='filter' AND e.triage_vote IN ('attention','urgent')) DESC,(pref.choice='helpful') DESC,e.received_at,e.id LIMIT 1`, critical, replay).Scan(&first, &source, &account, &deeper, &failures, &j.lease, &j.topic, &input.Topics)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -76,24 +79,28 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	if j.stage == turn.Route {
 		limit = triage.BatchLimit
 	}
-	rows, err := tx.Query(ctx, `SELECT e.connector,e.account,e.routine,coalesce(e.topic_id::text,''),e.sample,e.pattern,`+matchingRule+`,p.choice,e.id::text,e.body,e.resource_id,e.resource_version,e.conflicting_evidence,CASE WHEN e.resource_id<>'' THEN e.observed_at END,e.audience,e.earlier,
+	if failures > 0 && replay == "" {
+		// One bad update must not take others with it again.
+		limit = 1
+	}
+	rows, err := tx.Query(ctx, `SELECT e.connector,e.account,e.routine,coalesce(e.topic_id::text,''),e.sample,e.pattern,`+matchingRule+`,p.choice,e.id::text,e.body,e.resource_id,e.resource_version,e.conflicting_evidence,CASE WHEN e.resource_id<>'' THEN e.observed_at END,e.audience,e.earlier,e.held_at IS NOT NULL,CASE WHEN e.held_at IS NOT NULL AND e.received_at<$5::timestamptz-interval '30 minutes' THEN e.received_at END,
  coalesce(nullif(e.prior_state,''),(SELECT prev.body FROM connector_events prev WHERE prev.connector=e.connector AND prev.account=e.account AND prev.resource_id=e.resource_id
   AND prev.reason='triage_context' AND prev.body<>'' AND prev.received_at<e.received_at AND prev.received_at>now()-interval '24 hours'
   ORDER BY prev.received_at DESC LIMIT 1),'')
  FROM connector_events e JOIN wake_preferences p ON p.id=e.id
  JOIN connector_events first ON first.id=$1 AND ($4 OR first.connector=e.connector AND first.account=e.account) AND (first.stage='investigate')=(e.stage='investigate') AND first.conflicting_evidence=e.conflicting_evidence
- WHERE (($3 AND e.batch_id=first.id AND e.state='running') OR (NOT $3 AND e.state='queued')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND e.received_at>now()-interval '24 hours'
- AND EXISTS(SELECT FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account)
+ WHERE (($3 AND e.batch_id=first.id AND e.state='running') OR (NOT $3 AND e.state='queued')) AND (e.retry_at IS NULL OR e.retry_at<=now()) AND `+keptEvent+`
+ AND ($3 OR e.id=first.id OR e.failures=0 AND `+sourceReady+`) AND EXISTS(SELECT FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account)
  AND e.triage NOT IN ('pending','checking') AND (e.id=first.id OR (NOT first.critical AND NOT e.critical AND first.resource_id<>'' AND e.resource_id<>''))
  ORDER BY (e.id=first.id) DESC,(e.connector=first.connector AND e.account=first.account) DESC,e.priority DESC,(p.choice='helpful') DESC,
    (e.cohort<>'' AND e.cohort=first.cohort) DESC,
-   (e.trial IS NOT NULL AND e.trial=first.trial) DESC,e.received_at,e.observed_at,e.id LIMIT $2`, first, limit, replay != "", j.stage == turn.Route)
+   (e.trial IS NOT NULL AND e.trial=first.trial) DESC,e.received_at,e.observed_at,e.id LIMIT $2`, first, limit, replay != "", j.stage == turn.Route, now)
 	if err != nil {
 		return nil, err
 	}
 	j.events, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (wakeItem, error) {
 		var item wakeItem
-		err := r.Scan(&item.connector, &item.account, &item.Routine, &item.routineTopic, &item.sample, &item.pattern, &item.Rule, &item.Preference, &item.ID, &item.Text, &item.Resource, &item.version, &item.conflicting, &item.Observed, &item.Audience, &item.Earlier, &item.Previous)
+		err := r.Scan(&item.connector, &item.account, &item.Routine, &item.routineTopic, &item.sample, &item.pattern, &item.Rule, &item.Preference, &item.ID, &item.Text, &item.Resource, &item.version, &item.conflicting, &item.Observed, &item.Audience, &item.Earlier, &item.held, &item.late, &item.Previous)
 		if item.pattern == "unusual" {
 			item.Pattern = "unusual"
 		}
@@ -286,6 +293,8 @@ func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
 	answer, err := run(ctx, turn.Request{History: j.history, Connector: true, Stage: j.stage}, nil, nil)
 	var decisions map[string]decision
 	busy := errors.Is(err, turn.ErrBusy)
+	_, blocked := turn.Trouble(err)
+	unknown := err != nil && !errors.Is(err, turn.ErrFailed) || lostOutcome(err)
 	if err == nil && len(answer.Proposals) == 0 {
 		decisions = classify(j.events, answer.Final)
 	}
@@ -295,7 +304,7 @@ func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
 	var outcome string
 	err = s.connectorChange(commit, func(tx pgx.Tx) (bool, error) {
 		var paused bool
-		err := tx.QueryRow(commit, `SELECT (SELECT paused FROM chat_automation) FROM connector_events WHERE id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes'`, j.id, j.lease).Scan(&paused)
+		err := tx.QueryRow(commit, `SELECT (SELECT paused FROM chat_automation) FROM connector_events WHERE batch_id=$1 AND state='running' AND started_at=$2 AND started_at>now()-interval '3 minutes' LIMIT 1`, j.id, j.lease).Scan(&paused)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
@@ -310,7 +319,11 @@ func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
  WHERE state='running' AND batch_id=$1 AND started_at=$2`, j.id, j.lease)
 			return true, err
 		}
-		outcome, err = s.finishEvents(commit, tx, j, answer, decisions, paused)
+		if blocked {
+			outcome, err = s.holdEvents(commit, tx, j)
+			return true, err
+		}
+		outcome, err = s.finishEvents(commit, tx, j, answer, decisions, paused, unknown)
 		return true, err
 	})
 	if err != nil {
@@ -320,7 +333,17 @@ func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
 	}
 }
 
-func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer turn.Answer, decisions map[string]decision, paused bool) (string, error) {
+func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer turn.Answer, decisions map[string]decision, paused, unknown bool) (string, error) {
+	// The owner may have disconnected an account of a mixed batch meanwhile.
+	rows, err := tx.Query(commit, "SELECT id::text FROM connector_events WHERE batch_id=$1 AND state='running' AND started_at=$2", j.id, j.lease)
+	if err != nil {
+		return "", err
+	}
+	open, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", err
+	}
+	j.events = slices.DeleteFunc(j.events, func(item wakeItem) bool { return !slices.Contains(open, item.ID) })
 	disposition := "committed"
 	if len(decisions) == 0 {
 		disposition = "discarded"
@@ -352,7 +375,9 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 	outcome := "ok"
 	for _, item := range j.events {
 		// Retain successful siblings. Retry a malformed assessment independently.
-		// After two retries, leave a visible failure instead of spinning on bad data.
+		// After two retries, pass it on unchecked instead of spinning on bad data.
+		// A check only reads and commits under its lease, so one whose outcome is
+		// unknown may run again. It waits longer, because it may have been paid for.
 		d, ok := decisions[item.ID]
 		if item.Routine && ok {
 			// A narrow assessment can only withhold or deliver a local alert
@@ -365,10 +390,28 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 			d = decision{ID: item.ID, Decision: d.Decision, Summary: d.Summary, Why: d.Why}
 		}
 		if !ok || !j.validDecision(item, d) {
-			d = decision{}
-			tag, err := tx.Exec(commit, `UPDATE connector_events SET state='queued',busy_delay=0,started_at=NULL,failures=failures+1,
- retry_at=now()+CASE WHEN failures=0 THEN interval '5 seconds' ELSE interval '30 seconds' END
- WHERE id=$1 AND state='running' AND failures<2`, item.ID)
+			if unknown && !paused && j.alarm() {
+				if err := s.tellAlarm(commit, tx, item.ID); err != nil {
+					return "", err
+				}
+				continue
+			}
+			if unknown {
+				// During an outage a lost answer says nothing about the update.
+				tag, err := tx.Exec(commit, `UPDATE connector_events e SET state='queued',busy_delay=0,started_at=NULL,held_at=now(),retry_at=now()+interval '5 minutes'
+ WHERE id=$1 AND state='running' AND NOT `+modelReady(eventRole), item.ID)
+				if err != nil {
+					return "", err
+				}
+				if tag.RowsAffected() > 0 {
+					outcome = "retry"
+					continue
+				}
+			}
+			tag, err := tx.Exec(commit, `UPDATE connector_events e SET state='queued',busy_delay=0,started_at=NULL,failures=failures+1,
+ retry_at=now()+CASE WHEN $2 AND failures=0 THEN interval '5 minutes' WHEN $2 THEN interval '1 hour'
+  WHEN failures=0 THEN interval '5 seconds' ELSE interval '30 seconds' END
+ WHERE id=$1 AND state='running' AND failures<2`, item.ID, unknown)
 			if err != nil {
 				return "", err
 			}
@@ -378,6 +421,11 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 				}
 				continue
 			}
+			if err := s.passOn(commit, tx, item.ID); err != nil {
+				return "", err
+			}
+			outcome = "failed"
+			continue
 		}
 		var metrics any
 		if item.ID == j.id {

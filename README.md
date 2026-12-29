@@ -30,7 +30,7 @@ Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind yo
 
 ## Run your own server
 
-For Linux AMD64 or ARM64, start with the [v0.1.0-beta.12 downloads](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.12) and [verify the signed checksums](deploy/releases.md#verify-the-downloads). The Compose bundle and Helm chart use the same prebuilt images. For a fresh Compose install, run `python3 deploy/install.py` in the extracted directory.
+For Linux AMD64 or ARM64, start with the [v0.1.0-beta.13 downloads](https://github.com/Waddleby/backend/releases/tag/v0.1.0-beta.13) and [verify the signed checksums](deploy/releases.md#verify-the-downloads). The Compose bundle and Helm chart use the same prebuilt images. For a fresh Compose install, run `python3 deploy/install.py` in the extracted directory.
 
 To build from source instead, use Git, Python 3 and Docker Compose v2.24.4 or newer. Run the following in a fresh directory on the Docker host.
 
@@ -102,7 +102,7 @@ The `waddleby` binary routes commands through Cobra. Each role decodes its own V
 
 Core NATS carries immediate change notifications, previews, requests and corrections. A one-second recovery scan picks up queued SQL work after a missed notification. JetStream acknowledges agent results. The [upgrade guide](deploy/README.md) covers the change from schema 013.
 
-Each conversation has one foreground turn. Independent research can run alongside it. A follow-up normally steers that turn. The worker checks the exact input sequence against PostgreSQL before committing the reply and tool actions. An answer or decline, a queued task, or a change to saved memory keeps later questions separate. Each forwarded note enters the destination turn once, either in the initial context or as a live update. Only a confirmed admission refusal is safe to retry automatically after a transport failure. Scheduled retries keep the same occurrence, budget reservation and research scope. Before retrying a Main Chat follow-up, the worker rebuilds its history at the original message sequence so forgotten notes stay out of the retry.
+Each conversation has one foreground turn. Independent research can run alongside it. A follow-up normally steers that turn. The worker checks the exact input sequence against PostgreSQL before committing the reply and tool actions. An answer or decline, a queued task, or a change to saved memory keeps later questions separate. Each forwarded note enters the destination turn once, either in the initial context or as a live update. Only a confirmed admission refusal is safe to retry automatically after a transport failure. Checks of incoming events are the exception. They only read, and their result counts only under a valid lease, so one with an unknown outcome runs again up to twice. Scheduled retries keep the same occurrence, budget reservation and research scope. Before retrying a Main Chat follow-up, the worker rebuilds its history at the original message sequence so forgotten notes stay out of the retry.
 
 ## Skills and evaluation
 

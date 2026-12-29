@@ -11,6 +11,9 @@ func (s *Store) Reminders(ctx context.Context) {
 		if _, err := s.dispatch(ctx, time.Now(), true); err != nil && ctx.Err() == nil {
 			s.Metrics.Warn("reminder", err)
 		}
+		if err := s.tellAlarms(ctx); err != nil && ctx.Err() == nil {
+			s.Metrics.Warn("outage", err)
+		}
 		if err := s.wakeTasks(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			s.Metrics.Warn("task", err)
 		}
@@ -113,6 +116,10 @@ func (s *Store) maintain(ctx context.Context) {
 	}
 	if err := s.eveningBrief(ctx, time.Now()); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("evening", err)
+	}
+	// Before the expiry, so that updates of the last day are marked in time.
+	if err := s.followOutage(ctx); err != nil && ctx.Err() == nil {
+		s.Metrics.Warn("outage", err)
 	}
 	if err := s.expireConnectors(ctx); err != nil && ctx.Err() == nil {
 		s.Metrics.Warn("expiry", err)

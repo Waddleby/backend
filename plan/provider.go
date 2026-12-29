@@ -53,12 +53,16 @@ func (p *Provider) lease(ctx context.Context, role turn.Role) (*lane, error) {
 			return e
 		}
 		if v.Subject == "" || v.ClientID == "" {
-			return errors.New("sign in again")
+			return signedOut("sign in again")
 		}
 		a = *v
 		return nil
 	})
 	if err != nil {
+		if _, known := errors.AsType[*turn.ProviderError](err); !known && ctx.Err() == nil {
+			// The registration is locked or unreadable. No request has left.
+			err = refusal{err, turn.Outage}
+		}
 		return nil, err
 	}
 	// Turns of one role share their tools and instructions, across topics too.

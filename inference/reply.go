@@ -269,7 +269,7 @@ func (s *session) threadParams(text string) (object, error) {
 		if s.home != nil {
 			tools = append(tools, object{
 				"type": "function", "name": "search_home", "deferLoading": false,
-				"description": "Empty query and offset 0 for full snapshot domain counts and sensor classes. Search ID, name, room, class, state or unit. Spaces require all words, | separates alternatives (smoke | carbon_monoxide | moisture). Check targeted pages via next. Current snapshot only. Never count switches as appliances or infer energy trends from a single reading.",
+				"description": "Empty query and offset 0 for full snapshot domain counts and sensor classes. Search ID, name, room, class, state or unit. Spaces require all words, | separates alternatives (smoke | carbon_monoxide | moisture). Check targeted pages via next. Current snapshot only, up to a minute old for readings. technicalNotListed counts diagnostic, configuration and hidden entities, such as batteries or signal strength. Search for them by word. Never count switches as appliances or infer energy trends from a single reading.",
 				"inputSchema": object{"type": "object", "additionalProperties": false, "required": []string{"query", "offset"}, "properties": object{
 					"query": object{"type": "string", "maxLength": 160}, "offset": object{"type": "integer", "minimum": 0},
 				}},

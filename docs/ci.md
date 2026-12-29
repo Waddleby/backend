@@ -37,7 +37,7 @@ The **Publish backend** workflow builds the Linux AMD64 and ARM64 indexes for `g
 | --- | --- |
 | `sha-<40-character commit SHA>` | A protected main push passes through the configured merge queue. |
 | `main` | Both commit images are signed and the commit is still the head of main. |
-| `<version>`, for example `0.1.0-beta.12` | An approved, signed version is published. It matches the chart version, including numbered alpha, beta and release candidate versions. |
+| `<version>`, for example `0.1.0-beta.13` | An approved, signed version is published. It matches the chart version, including numbered alpha, beta and release candidate versions. |
 | `latest` | The highest stable semantic version is released. It stays absent until the first stable release. |
 
 Main images copy in binaries that the runner cross-compiled with a cache only main can write. Release images compile from scratch inside Docker. Both run [deploy/build.sh](../deploy/build.sh), which gives the same files for the same commit and stamps. Files carry fixed timestamps, so unchanged files keep their layer digest and hosts do not download them again. Release images are pushed by digest and receive the version tag after signing.
@@ -52,3 +52,10 @@ GitHub stores signed image attestations. BuildKit includes SBOMs and provenance 
 2. Use **Publish backend** on main with an empty input for a build rehearsal. To prepare a release, choose a reviewed commit on main and sign an annotated tag with an allowed SSH key. Put highlights and upgrade steps in the message body, which becomes the top of the release notes. Use `git tag -s vX.Y.Z COMMIT -F notes.txt --cleanup=verbatim` with `Waddleby vX.Y.Z` as the first line and push only that tag. Prereleases accept `-alpha.N`, `-beta.N` and `-rc.N`. A tag push verifies the signature, signed name and direct target and builds both platforms without publishing.
 3. Check the rehearsal. Run **Publish backend** manually on that tag, entering the complete reviewed 40-character commit SHA as `approved_commit`. This authorizes publication. The workflow repeats the full CI suite, verifies the approval and signature again, then publishes the images, checks the chart by pulling it back, signs provenance and publishes the [verified downloads](../deploy/releases.md) from a draft.
 4. If a run fails before the release appears, read the log and run it again on the same tag with the same commit. It rebuilds the images and replaces an unreleased chart. Once a release or draft exists, the workflow refuses that version. Never move a Git tag. Use a fresh version for corrections. [GHCR defaults new packages to private](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry). Before announcing the first release, explicitly make the backend, agent and charts/waddleby packages public and test unauthenticated installation.
+
+### If the binaries differ
+
+A tag push, a rehearsal and a release each build the binaries twice in `reproducible`. If that job is red, `publish` is skipped and nothing was published.
+
+- **A download, network or runner error:** choose **Re-run failed jobs** on the same tag and commit.
+- **`Binary files … differ` or `Only in …`:** the build depends on something besides the commit. Do not repeat the run until it passes. Build twice in different directories as [reproducible.sh](../.github/ci/reproducible.sh) does, compare `go version -m` of both files and look for a path, time or random value in them. Fix it in a pull request and release a new version. Never move the tag or take `reproducible` out of what `publish` needs.
