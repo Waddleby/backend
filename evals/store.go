@@ -474,6 +474,7 @@ var (
 	secret    = regexp.MustCompile(`\b(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abp]-[\w-]{10,}|eyJ[\w-]{20,}\.[\w-]{10,}|AKIA[0-9A-Z]{16})|BEGIN [A-Z ]*PRIVATE KEY`)
 	mail      = regexp.MustCompile(`[\w.+-]+@([\w-]+\.)+[A-Za-z]{2,}`)
 	reserved  = regexp.MustCompile(`(?i)(^|[@.])(example|invalid|test|localhost)(\.(com|org|net|ch|de))?$`)
+	field     = regexp.MustCompile(`"\w+":`)
 )
 
 // private returns what must not be stored, without the value itself. The
@@ -493,6 +494,7 @@ func private(data []byte, invented []string) string {
 	}
 	if u, err := user.Current(); err == nil {
 		words := strings.Fields(u.Name)
+		data = field.ReplaceAll(data, nil) // A user can be called runner, like a field.
 		for _, word := range append(words, u.Username) {
 			if len(word) > 3 && regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(word)+`\b`).Match(data) {
 				return "the name of this computer's user"
