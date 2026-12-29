@@ -71,6 +71,7 @@ type Job struct {
 	investigation                *investigation
 	memoryVersion                int64
 	events                       []wakeItem
+	names                        handles
 	checkBack                    bool
 	metrics                      turn.Metrics
 	reason                       string

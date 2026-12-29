@@ -201,7 +201,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 		}
 		job := f.run(t, time.Now(), true)
 		s.Process(ctx, job, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-			if !r.Connector || r.Tools || len(r.History) != 1 || r.Recall == nil || strings.Contains(r.History[0].Body, "Leave light changes") || !strings.Contains(r.History[0].Body, `"quietHours":true`) || !strings.Contains(r.History[0].Body, `"initiative":`) {
+			if !r.Connector || r.Tools || len(r.History) != 1 || r.Recall == nil || strings.Contains(r.History[0].Body, "Leave light changes") || !strings.Contains(r.History[0].Body, `"id":"item1"`) || strings.Contains(r.History[0].Body, job.id) || !strings.Contains(r.History[0].Body, `"quietHours":true`) || !strings.Contains(r.History[0].Body, `"initiative":`) {
 				t.Fatal("wrong decision context")
 			}
 			return turn.Answer{Final: response}, nil

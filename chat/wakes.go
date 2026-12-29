@@ -81,22 +81,23 @@ type decision struct {
 
 // Never assign an answer by position. Even a malformed second answer for
 // the same ID makes it ambiguous. Siblings can still have a valid result.
-func classify(items []wakeItem, raw string) map[string]decision {
+func (j *Job) classify(raw string) map[string]decision {
 	var envelope struct {
 		Decisions []jsontext.Value `json:"decisions"`
 	}
 	strict := json.RejectUnknownMembers(true)
 	if json.Unmarshal([]byte(raw), &envelope, strict) != nil {
 		var old decision
-		if len(items) != 1 || json.Unmarshal([]byte(raw), &old, strict) != nil || old.ID != "" {
+		if len(j.events) != 1 || json.Unmarshal([]byte(raw), &old, strict) != nil || old.ID != "" {
 			return nil
 		}
-		old.ID = items[0].ID
+		j.names.resolve(&old)
+		old.ID = j.events[0].ID
 		return map[string]decision{old.ID: old.tidy()}
 	}
 	seen := map[string]bool{}
 	out := map[string]decision{}
-	for _, item := range items {
+	for _, item := range j.events {
 		seen[item.ID] = false
 	}
 	for _, v := range envelope.Decisions {
@@ -105,6 +106,9 @@ func classify(items []wakeItem, raw string) map[string]decision {
 		}
 		if json.Unmarshal(v, &key) != nil {
 			continue
+		}
+		if id, ok := j.names.long[key.ID]; ok {
+			key.ID = id
 		}
 		used, ok := seen[key.ID]
 		if !ok {
@@ -117,6 +121,12 @@ func classify(items []wakeItem, raw string) map[string]decision {
 		seen[key.ID] = true
 		var d decision
 		if json.Unmarshal(v, &d, strict) == nil {
+			j.names.resolve(&d)
+			// An update for a project that was never listed still reaches the
+			// owner. A private handoff needs its exact destination.
+			if d.Decision != "forward" && d.Topic != j.topic && j.targets[d.Topic] == 0 {
+				d.Topic = ""
+			}
 			out[d.ID] = d.tidy()
 		}
 	}
