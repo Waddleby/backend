@@ -131,6 +131,11 @@ func (s *Server) Handler(token string) http.Handler {
 			respond(w, map[string]string{"state": "sent"}, s.store.TellBrowser(r.Context(), r.PathValue("id"), body))
 		}
 	})
+	routes.HandleFunc("POST /v1/chat/browser/runs/{id}/decide", func(w http.ResponseWriter, r *http.Request) {
+		if body, ok := readLimited(w, r, "invalid_decision", 1<<10); ok {
+			respond(w, map[string]string{"state": "sent"}, s.store.DecideBrowser(r.Context(), r.PathValue("id"), body))
+		}
+	})
 	routes.HandleFunc("GET /v1/chat/browser/runs/{id}/pictures/{n}", func(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(r.PathValue("n"))
 		data, err := s.store.BrowserPicture(r.Context(), r.PathValue("id"), n)

@@ -32,7 +32,11 @@ const (
 	browserKeep = 10 * time.Minute
 	// Nobody came to answer or to finish the step.
 	browserPatience = 6 * time.Hour
-	browserReplay   = 7 * 24 * time.Hour
+	// A request that nobody answered can be asked again for this long.
+	browserParked = 7 * 24 * time.Hour
+	browserReplay = 7 * 24 * time.Hour
+	// Then a finished job is gone. Its result stays in the conversation.
+	browserHistory = 90 * 24 * time.Hour
 	// So many finished jobs keep their page for a follow-up.
 	browserKept = 3
 )
@@ -53,6 +57,8 @@ type browserRun struct {
 	// A form that waits for the owner, and what to tell them about it.
 	form  *agenttools.BrowserForm
 	found string
+	// What the model said the current step is for.
+	doing string
 	// Who waits for the report if it is not the conversation.
 	asker, askerID string
 }
@@ -213,7 +219,8 @@ func (j *Job) useBrowser(ctx context.Context, tx pgx.Tx, message string, p agent
 // again with them. A job that waits for its window still waits for it.
 func tellBrowser(ctx context.Context, tx pgx.Tx, id, text, question string) (bool, error) {
 	var state, waits, asked, askedID string
-	err := tx.QueryRow(ctx, "SELECT state,waits_for,coalesce(question->>'text',''),coalesce(question->>'id','') FROM browser_runs WHERE id=$1 AND state<>'stopped' FOR UPDATE", id).Scan(&state, &waits, &asked, &askedID)
+	var choices []string
+	err := tx.QueryRow(ctx, "SELECT state,waits_for,coalesce(question->>'text',''),coalesce(question->>'id',''),ARRAY(SELECT jsonb_array_elements_text(question->'choices')) FROM browser_runs WHERE id=$1 AND state<>'stopped' FOR UPDATE", id).Scan(&state, &waits, &asked, &askedID, &choices)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && (question != "" && question != askedID || waits == "sending") {
 		return false, ErrWorkChanged
 	}
@@ -222,19 +229,27 @@ func tellBrowser(ctx context.Context, tx pgx.Tx, id, text, question string) (boo
 	}
 	note := text
 	if waits == "answer" {
-		note = "You asked: " + asked + "\nThe owner answers: " + text
+		note = "You asked: " + clipBytes(asked, 1000) + "\nThe owner answers: " + text
+	}
+	if waits == "again" {
+		note = askedAgain + "\nThe owner says: " + text
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO browser_notes(run_id,body) VALUES($1,$2)", id, clipBytes(note, 4096)); err != nil {
 		return false, err
 	}
-	if err = sayBrowser(ctx, tx, id, "you", text); err != nil {
+	if waits == "answer" {
+		err = sayDecision(ctx, tx, id, "you", text, answered(asked, text, choices))
+	} else {
+		err = sayBrowser(ctx, tx, id, "you", text)
+	}
+	if err != nil {
 		return false, err
 	}
 	if state == "queued" || state == "running" || waits == "window" {
 		_, err = tx.Exec(ctx, "UPDATE browser_runs SET updated_at=now() WHERE id=$1", id)
 		return false, err
 	}
-	_, err = tx.Exec(ctx, "UPDATE browser_runs SET state='queued',waits_for='',question=NULL,form=NULL,step='Continues',rev=rev+1,updated_at=now() WHERE id=$1", id)
+	_, err = tx.Exec(ctx, "UPDATE browser_runs SET state='queued',waits_for='',question=NULL,form=NULL,step='Continues',closed=false,rev=rev+1,updated_at=now() WHERE id=$1", id)
 	return true, err
 }
 
@@ -293,7 +308,7 @@ func foundBrowser(ctx context.Context, tx pgx.Tx, id string) (string, error) {
   AND at>coalesce((SELECT max(at) FROM browser_messages WHERE run_id=$1 AND message_id IS NOT NULL),'-infinity') ORDER BY n DESC LIMIT 1),
  said AS (SELECT * FROM browser_messages WHERE run_id=$1 ORDER BY n DESC LIMIT 1)
  SELECT coalesce((SELECT state FROM sent),''),waits_for='sending' OR coalesce((SELECT body=$2 FROM browser_notes WHERE run_id=$1 ORDER BY n DESC LIMIT 1),false),step,
-  coalesce((SELECT body FROM said WHERE author='pip' AND message_id IS NULL AND r.waits_for<>'answer' AND at>coalesce((SELECT at FROM sent),'-infinity')),'')
+  coalesce((SELECT body FROM said WHERE author='pip' AND message_id IS NULL AND r.waits_for<>'answer' AND decision IS NULL AND at>coalesce((SELECT at FROM sent),'-infinity')),'')
  FROM browser_runs r WHERE id=$1`, id, formUnsure).Scan(&sent, &unsure, &step, &found); err != nil {
 		return "", err
 	}
@@ -393,18 +408,9 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 		if err != nil {
 			return false, err
 		}
-		rows, err := tx.Query(ctx, "SELECT id::text FROM browser_runs WHERE state IN ('queued','waiting') AND updated_at<$1", time.Now().Add(-browserPatience))
+		late, err := s.lateBrowser(ctx, tx)
 		if err != nil {
 			return false, err
-		}
-		late, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return false, err
-		}
-		for _, id := range late {
-			if err := stopBrowser(ctx, tx, id); err != nil {
-				return false, err
-			}
 		}
 		// Nobody waits for these anymore.
 		gone, err := tx.Exec(ctx, `UPDATE browser_runs r SET state='stopped',waits_for='',question=NULL,form=NULL,claimed_at=NULL,step='Stopped',rev=rev+1,updated_at=now()
@@ -419,12 +425,12 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 		if err != nil {
 			return false, err
 		}
-		return lost.RowsAffected() > 0 || gone.RowsAffected() > 0 || cut.RowsAffected() > 0 || len(late) > 0, nil
+		return lost.RowsAffected() > 0 || gone.RowsAffected() > 0 || cut.RowsAffected() > 0 || late, nil
 	})
 	if err != nil {
 		return err
 	}
-	rows, err := s.db.Query(ctx, `SELECT id::text FROM browser_runs WHERE NOT closed AND (state='stopped' OR state IN ('done','failed') AND (updated_at<$1 OR id NOT IN (SELECT id FROM browser_runs WHERE NOT closed AND state IN ('done','failed') ORDER BY updated_at DESC LIMIT $2)))`, time.Now().Add(-browserKeep), browserKept)
+	rows, err := s.db.Query(ctx, `SELECT id::text FROM browser_runs WHERE NOT closed AND (state='stopped' OR waits_for='again' OR state IN ('done','failed') AND (updated_at<$1 OR id NOT IN (SELECT id FROM browser_runs WHERE NOT closed AND state IN ('done','failed') ORDER BY updated_at DESC LIMIT $2)))`, time.Now().Add(-browserKeep), browserKept)
 	if err != nil {
 		return err
 	}
@@ -436,9 +442,12 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 		if _, err := b.Do(ctx, id, turn.BrowserAction{Action: "end"}); err != nil {
 			return err
 		}
-		if _, err := s.db.Exec(ctx, "UPDATE browser_runs SET closed=true WHERE id=$1 AND state NOT IN ('queued','running','waiting')", id); err != nil {
+		if _, err := s.db.Exec(ctx, "UPDATE browser_runs SET closed=true WHERE id=$1 AND (waits_for='again' OR state NOT IN ('queued','running','waiting'))", id); err != nil {
 			return err
 		}
+	}
+	if _, err = s.db.Exec(ctx, "DELETE FROM browser_runs WHERE state IN ('done','failed','stopped') AND closed AND updated_at<$1", time.Now().Add(-browserHistory)); err != nil {
+		return err
 	}
 	_, err = s.db.Exec(ctx, "UPDATE browser_steps SET picture_key=NULL WHERE picture_key IS NOT NULL AND at<$1", time.Now().Add(-browserReplay))
 	return err
@@ -494,7 +503,8 @@ func (s *Store) returnedWindows(ctx context.Context, b Browser) error {
 }
 
 func resumeBrowser(ctx context.Context, tx pgx.Tx, id, from, note string) error {
-	tag, err := tx.Exec(ctx, "UPDATE browser_runs SET state='queued',waits_for='',question=NULL,form=NULL,step='Continues',rev=rev+1,updated_at=now() WHERE id=$1 AND state='waiting' AND waits_for=$2", id, from)
+	// The owner's hands were on the page, so it can show more than before.
+	tag, err := tx.Exec(ctx, "UPDATE browser_runs SET state='queued',waits_for='',question=NULL,form=NULL,step='Continues',private=private OR $2='window',closed=false,rev=rev+1,updated_at=now() WHERE id=$1 AND state='waiting' AND waits_for=$2", id, from)
 	if err != nil {
 		return err
 	}
@@ -532,17 +542,30 @@ func (s *Store) FinishForm(ctx context.Context, run string, sent remote.Sent) er
 			_, err := tx.Exec(ctx, "UPDATE browser_runs SET waits_for='form',step=$2,rev=rev+1,updated_at=now() WHERE id=$1 AND waits_for='sending'", run, formStep(nil))
 			return true, err
 		}
-		var signIn, opens bool
-		if err := tx.QueryRow(ctx, "SELECT coalesce((form->>'signIn')::boolean,false),coalesce((form->>'opens')::boolean,false) FROM browser_runs WHERE id=$1", run).Scan(&signIn, &opens); err != nil {
+		var form agenttools.BrowserForm
+		err := tx.QueryRow(ctx, "SELECT form FROM browser_runs WHERE id=$1 AND waits_for='sending' FOR UPDATE", run).Scan(&form)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, ErrWorkChanged
+		}
+		if err != nil {
 			return false, err
 		}
 		note := map[string]string{"sent": formSent, "changed": formChanged, "gone": formGone}[sent.State]
 		if note == "" {
 			note = formUnsure
-		} else if sent.State == "sent" && signIn {
+		} else if sent.State == "sent" && form.SignIn {
 			note = formSignedIn
-		} else if sent.State == "sent" && opens {
+		} else if sent.State == "sent" && form.Opens {
 			note = siteOpened
+		}
+		if sent.State != "changed" && sent.State != "gone" {
+			if err = decideForm(ctx, tx, run, &form, false, sent.State != "sent"); err != nil {
+				return false, err
+			}
+			// Another site opens without anything from before.
+			if _, err = tx.Exec(ctx, "UPDATE browser_runs SET private=CASE WHEN $2 THEN false ELSE private OR $3 END WHERE id=$1", run, form.Opens, form.SignIn || len(form.Fields) > 0); err != nil {
+				return false, err
+			}
 		}
 		return true, resumeBrowser(ctx, tx, run, "sending", note)
 	})
@@ -716,7 +739,7 @@ func (s *Store) claimBrowser(ctx context.Context, jobs int) (*browserRun, error)
 	var r *browserRun
 	err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		var v browserRun
-		err := tx.QueryRow(ctx, `UPDATE browser_runs SET state='running',claimed_at=clock_timestamp(),renewed_at=clock_timestamp(),updated_at=now()
+		err := tx.QueryRow(ctx, `UPDATE browser_runs SET state='running',claimed_at=clock_timestamp(),renewed_at=clock_timestamp(),updated_at=now(),doing=''
  WHERE id=(SELECT r.id FROM browser_runs r JOIN topics t ON t.id=r.topic_id WHERE r.state='queued' AND t.state='active'
   AND (SELECT count(*)<$1 FROM browser_runs WHERE state='running') AND NOT (SELECT paused FROM chat_automation)
   AND (r.asker='' OR (SELECT count(*)<$2 FROM browser_runs WHERE state='running' AND asker<>'')) ORDER BY r.asker<>'',r.created_at,r.id LIMIT 1)
@@ -924,6 +947,16 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 	if !slices.Contains([]string{"open", "read", "look", "click", "type", "choose", "scroll", "back", "form", "visit"}, a.Action) {
 		return turn.BrowserView{Problem: "This action is not available."}
 	}
+	if doing := clipRunes(agenttools.OneLine(a.Doing), 60); doing != "" && doing != r.doing {
+		// Before the action, because the owner reads what happens now.
+		if err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
+			_, err := tx.Exec(ctx, "UPDATE browser_runs SET doing=$3 WHERE id=$1 AND claimed_at=$2", r.id, r.lease, doing)
+			return true, err
+		}); err != nil && ctx.Err() == nil {
+			s.Metrics.Warn("browser", err)
+		}
+		r.doing = doing
+	}
 	found := a.Text
 	asks := a.Action == "form" || a.Action == "visit"
 	if asks {
@@ -982,7 +1015,9 @@ func (s *Store) recordStep(ctx context.Context, run string, lease *time.Time, li
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		var key *string
+		var tint string
 		if len(picture) > 0 && validPreview(picture) {
+			tint = pageTint(picture)
 			stored, err := content.Preview.Put(ctx, tx, picture)
 			if err != nil {
 				return false, err
@@ -993,7 +1028,7 @@ func (s *Store) recordStep(ctx context.Context, run string, lease *time.Time, li
 		if st.Box != nil {
 			box, _ = json.Marshal(st.Box)
 		}
-		tag, err := tx.Exec(ctx, "UPDATE browser_runs SET step=$2,link=coalesce(nullif($3,''),link),updated_at=now() WHERE id=$1 AND (claimed_at=$4 OR $4::timestamptz IS NULL AND waits_for='sending')", run, step, agenttools.BrowserLink(link), lease)
+		tag, err := tx.Exec(ctx, "UPDATE browser_runs SET step=$2,link=coalesce(nullif($3,''),link),tint=CASE WHEN $5 THEN $6 ELSE tint END,updated_at=now() WHERE id=$1 AND (claimed_at=$4 OR $4::timestamptz IS NULL AND waits_for='sending')", run, step, agenttools.BrowserLink(link), lease, key != nil, tint)
 		if err != nil || tag.RowsAffected() == 0 {
 			return false, err
 		}
@@ -1081,11 +1116,14 @@ func (s *Store) browserFact(ctx context.Context, b Browser, r *browserRun, quest
 }
 
 func askBrowser(ctx context.Context, tx pgx.Tx, r *browserRun, result turn.BrowserResult) error {
-	text := clipRunes(strings.Join(strings.Fields(result.Text), " "), 240)
-	if err := needOwner(ctx, tx, r, text); err != nil {
+	text := strings.TrimSpace(result.Text)
+	if err := sayDecision(ctx, tx, r.id, "pip", text, browserDecision{Kind: "question"}); err != nil {
 		return err
 	}
-	step := clipRunes(text, 160)
+	if err := queueAlert(ctx, tx, r.message, "update"); err != nil {
+		return err
+	}
+	step := clipRunes(strings.Join(strings.Fields(text), " "), 160)
 	_, err := tx.Exec(ctx, "UPDATE browser_runs SET state='waiting',waits_for='answer',question=$2,claimed_at=NULL,step=$3,rev=rev+1,updated_at=now() WHERE id=$1",
 		r.id, agenttools.BrowserQuestion{ID: newID(), Text: text, Choices: result.Choices}, step)
 	return err
@@ -1104,6 +1142,10 @@ func handOver(ctx context.Context, tx pgx.Tx, r *browserRun, result turn.Browser
 
 const browserCard = `jsonb_strip_nulls(jsonb_build_object('id',b.id,'title',b.title,'for',nullif(b.asker,''),'state',CASE b.state WHEN 'queued' THEN 'working' WHEN 'running' THEN 'working' ELSE CASE b.waits_for WHEN 'sending' THEN 'working' ELSE b.state END END,
   'step',b.step,'link',nullif(b.link,''),'form',CASE b.waits_for WHEN 'form' THEN b.form END,'question',b.question,'yours',CASE WHEN b.state='waiting' AND b.waits_for='window' AND b.step='You’re using this window' THEN true END,
+  'doing',CASE b.state WHEN 'running' THEN nullif(b.doing,'') END,'tint',nullif(b.tint,''),'private',CASE WHEN b.private OR (b.form->>'signIn')::boolean THEN true END,
+  'expired',CASE b.waits_for WHEN 'again' THEN date_trunc('second',b.updated_at) END,
+  'decided',CASE WHEN b.state IN ('queued','running','waiting') THEN (SELECT decision->>'line' FROM browser_messages x WHERE run_id=b.id AND decision ? 'line'
+   AND at>coalesce((SELECT max(at) FROM browser_messages WHERE run_id=b.id AND message_id IS NOT NULL),'-infinity') ORDER BY n DESC LIMIT 1) END,
   'said',CASE b.state WHEN 'waiting' THEN (SELECT body FROM browser_messages WHERE run_id=b.id AND author='pip' ORDER BY n DESC LIMIT 1) END,'updated',date_trunc('second',b.updated_at),
   'shot',(SELECT max(n) FROM browser_steps WHERE run_id=b.id AND picture_key IS NOT NULL)))`
 
@@ -1139,6 +1181,8 @@ type BrowserMessage struct {
 	Author string    `json:"author"`
 	Body   string    `json:"body"`
 	At     time.Time `json:"at"`
+	// Decision is set if these words settled a question or a form.
+	Decision jsontext.Value `json:"decision,omitzero"`
 }
 type BrowserReplayStep struct {
 	N       int            `json:"n"`
@@ -1176,7 +1220,7 @@ func (s *Store) BrowserReplay(ctx context.Context, id string) (BrowserReplay, er
 	if steps != nil {
 		out.Steps = steps
 	}
-	rows, err = s.db.Query(ctx, "SELECT author,body,date_trunc('milliseconds',at) FROM browser_messages WHERE run_id=$1 ORDER BY n LIMIT 200", id)
+	rows, err = s.db.Query(ctx, "SELECT author,body,date_trunc('milliseconds',at),CASE author WHEN 'you' THEN decision END FROM browser_messages WHERE run_id=$1 ORDER BY n LIMIT 200", id)
 	if err != nil {
 		return out, err
 	}

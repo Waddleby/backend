@@ -46,9 +46,9 @@ A research report works the same way. The message keeps the whole report, becaus
 
 ### The card of a running job
 
-The owner approved this design on 29 December 2026. This and the next section are not built yet.
+The owner approved this design on 29 December 2026.
 
-- **Two lines.** The page is on top. Below it are the goal in bold and the current step with its site in small. The step also stands under Pip's name.
+- **Two lines.** The page is on top, and its main color is behind the lines. Below it are the goal in bold and the current step with its site in small. The step also stands under Pip's name.
 - **Not a link preview.** A badge with a browser and a small moving dot marks it. The dot stands still with Reduce Motion.
 - **Controls after a tap.** The opened view has Stop, Take over, the steps and a field to write to Pip.
 - **Needs you.** The badge and the second line turn yellow. A page with private details shows a lock instead of the picture.

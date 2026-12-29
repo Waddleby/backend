@@ -85,6 +85,7 @@ type workFacts struct {
 		Title   string    `json:"title"`
 		State   string    `json:"state"`
 		Step    string    `json:"step"`
+		Expired bool      `json:"expired"`
 		Rev     int64     `json:"rev"`
 		At      time.Time `json:"at"`
 	} `json:"browser"`
@@ -103,7 +104,7 @@ const workFactRows = `(SELECT jsonb_strip_nulls(jsonb_build_object(
    WHERE schedule_id=s.id AND outcome<>'running' ORDER BY started_at DESC,id LIMIT 1) r WHERE s.kind='recurring' AND NOT s.cancelled),
  'stopped',(SELECT jsonb_agg(jsonb_build_object('id',id,'topicId',topic_id,'kind',kind,'detail',detail,'cadence',cadence,'zone',zone,'rev',rev,'dueAt',date_trunc('second',stopped_at)))
    FROM chat_schedules WHERE kind='recurring' AND cancelled AND NOT superseded AND assistant_check IS NULL AND stopped_at>now()-interval '14 days'),
- 'browser',(SELECT jsonb_agg(jsonb_build_object('id',b.id,'topicId',b.topic_id,'messageId',b.message_id,'title',b.title,'state',b.state,'step',b.step,'rev',b.rev,
+ 'browser',(SELECT jsonb_agg(jsonb_build_object('id',b.id,'topicId',b.topic_id,'messageId',b.message_id,'title',b.title,'state',b.state,'step',b.step,'expired',b.waits_for='again','rev',b.rev,
    'at',date_trunc('second',b.updated_at)) ORDER BY b.created_at)
    FROM browser_runs b JOIN topics t ON t.id=b.topic_id AND t.state='active' WHERE b.state IN ('queued','running','waiting')
    AND (b.asker='' OR b.asker='task' AND b.state='waiting')),
@@ -210,7 +211,10 @@ func workItems(w *Workspace, facts workFacts) []WorkItem {
 	for _, b := range facts.Browser {
 		item := WorkItem{ID: b.ID, Kind: "browser", Topic: b.Topic, Message: b.Message, Title: b.Title, Line: b.Step, Group: inProgress, Phase: "working", at: b.At,
 			Actions: WorkActions{Stop: &WorkAction{"stop_browser", b.ID, b.Rev}, Final: true}}
-		if b.State == "waiting" {
+		if b.Expired {
+			// It asks for nothing anymore. The card can ask again.
+			item.Phase = "waiting"
+		} else if b.State == "waiting" {
 			item.Group, item.Phase = needsOwner, "decide"
 		}
 		add(item)

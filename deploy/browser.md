@@ -29,7 +29,7 @@ Docker’s default rules stop Chrome from creating its sandbox. [seccomp.json](b
 
 ## What Pip does in it
 
-Ask for something that needs a website, such as a free table on Saturday. Pip works on it in the browser while you go on talking. A card in the conversation shows each step. **Open** shows the page live, and afterwards the steps stay as a replay with pictures for seven days.
+Ask for something that needs a website, such as a free table on Saturday. Pip works on it in the browser while you go on talking. One card in the conversation shows the page and what Pip does. When Pip needs an answer, a sign-in or an approval, the same card asks for it. Tap the card to see the page live, take over or stop. Afterwards the steps stay as a replay, with pictures for seven days. After 90 days a finished job is deleted with its steps, questions and decisions. Its result stays in the chat.
 
 - Every job has a window of its own without any of your logins. The part of Pip that operates the browser sees the job and the pages, not your conversation, notes or connected apps.
 - It searches, filters and sets dates, numbers and choices. Names, contact details, messages, logins and codes are yours alone. It doesn’t know them, and the browser blocks the fields it recognizes. Every button that submits something, other than a search, waits for you. A site can hide a button’s purpose in its scripts. There only its instructions apply, and such a site still lacks your details.
@@ -77,7 +77,7 @@ What Pip finds on the way, asks or needs confirmed stays with the job. You see a
 | --- | --- |
 | A finished job | After ten minutes without a follow-up, when you close it, or when three newer ones are finished |
 | A stopped job | Right away |
-| A job that waits for you | After six hours |
+| A job that waits for you | After six hours. The card says that the request expired. Within a week you can have Pip ask again, with a new page |
 | One you opened, or took over and kept | When you close it |
 
 Set `WADDLEBY_BROWSER_AGENT=false`, or `browser.agent: false` with Helm, to keep Pip out.
