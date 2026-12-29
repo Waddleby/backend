@@ -2,7 +2,6 @@ package agenttools
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -185,7 +184,7 @@ func exactPassage(page, quote string) bool {
 		left, _ := utf8.DecodeLastRuneInString(before)
 		right, _ := utf8.DecodeRuneInString(after)
 		word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' }
-		if (!word(first) || !word(left)) && (!word(last) || !word(right)) && (!unicode.IsDigit(last) || !decimalContinues(after)) && (!unicode.IsDigit(first) || !decimalPrecedes(before)) {
+		if (!word(first) || !word(left)) && (!word(last) || !word(right)) && (!unicode.IsDigit(last) || !decimalContinues(after)) && (!unicode.IsDigit(first) || !decimalPrecedes(before)) && !splitsPrice(before, quote, after) {
 			return true
 		}
 		page = after
@@ -254,49 +253,10 @@ func (r Record) cite(text string) ([]int, string) {
 	return locs, ""
 }
 
-var moneyNumber = regexp.MustCompile(`[0-9]+(?:[’',.][0-9]+)*`)
-var groupedPrice = regexp.MustCompile(`^[0-9]{1,3}(,[0-9]{3})+(\.[0-9]+)?$`)
-
 func (r Record) mentionsAmount(amount int64) bool {
-	for _, q := range r.Quotes {
-		q = strings.ToUpper(normalized(q))
-		for _, pos := range moneyNumber.FindAllStringIndex(q, -1) {
-			value := q[pos[0]:pos[1]]
-			if strings.Contains(value, ",") && !groupedPrice.MatchString(value) {
-				continue
-			}
-			value = strings.ReplaceAll(value, ",", "")
-			if !PriceEvidence(r.Currency+value, r.Currency, amount) {
-				continue
-			}
-			before, after := strings.TrimSpace(q[:pos[0]]), strings.TrimSpace(q[pos[1]:])
-			if strings.HasSuffix(before, "-") {
-				continue
-			}
-			units := []string{r.Currency}
-			if r.Currency == "EUR" {
-				units = append(units, "€")
-			}
-			if r.Currency == "GBP" {
-				units = append(units, "£")
-			}
-			for _, unit := range units {
-				if left, ok := strings.CutSuffix(before, unit); ok {
-					r, _ := utf8.DecodeLastRuneInString(left)
-					if !unicode.IsLetter(r) {
-						return true
-					}
-				}
-				if right, ok := strings.CutPrefix(after, unit); ok {
-					r, _ := utf8.DecodeRuneInString(right)
-					if !unicode.IsLetter(r) {
-						return true
-					}
-				}
-			}
-		}
-	}
-	return false
+	return slices.ContainsFunc(r.Quotes, func(q string) bool {
+		return slices.ContainsFunc(pricesIn(q, r.Currency, ""), func(p statedPrice) bool { return p.amount == amount && !p.loose })
+	})
 }
 
 // Verbatim amounts and dates can be applied automatically. A human may

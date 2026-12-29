@@ -73,7 +73,10 @@ func splitComparison(body string) (string, *agenttools.Comparison) {
 		return "NO_UPDATE", nil
 	}
 	var c agenttools.Comparison
-	if len(raw) > 12<<10 || json.Unmarshal([]byte(strings.TrimSpace(raw)), &c, json.RejectUnknownMembers(true)) != nil || !c.Valid() {
+	if len(raw) > 12<<10 || json.Unmarshal([]byte(strings.TrimSpace(raw)), &c, json.RejectUnknownMembers(true)) != nil {
+		return text, nil
+	}
+	if c.MarkPrices(); !c.Valid() {
 		return text, nil
 	}
 	for _, o := range c.Options {
@@ -144,6 +147,7 @@ func publishComparisons(ctx context.Context, tx pgx.Tx, topic, msg, turn string)
 		return err
 	}
 	for _, c := range lists {
+		c.MarkPrices() // A held result can be from an earlier version.
 		id, err := saveComparison(ctx, tx, topic, msg, at, c)
 		if err != nil {
 			return err

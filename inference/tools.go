@@ -1159,14 +1159,14 @@ func (s *session) propose(f frame) (resultErr error) {
 			}
 		}
 		if params.Tool == "record_costs" && (err != nil || p.Budget == nil || !p.Budget.StatedIn(s.scope.owner) || !valid || !agenttools.Quotes(s.scope.owner, p.Detail)) {
-			return s.toolResult(f, false, "Use one project and only amounts with exact currency quotes from this message. Include one verbatim excerpt.")
+			return s.toolResult(f, false, "Use one project and only amounts with exact currency quotes from this message. Include one verbatim excerpt. If an amount such as 1.299 could mean two values, ask which.")
 		}
 		if err != nil || !valid || !agenttools.Quotes(s.scope.owner, p.Detail) {
 			return s.toolResult(f, false, "Choose a single active project. Use only explicit owner constraints with a verbatim excerpt. Keep amount, currency and pricing basis together, and provide both ISO dates.")
 		}
 	case "save_shortlist":
 		if err != nil || p.List == nil || !p.List.StatedIn(s.scope.owner) {
-			return s.toolResult(f, false, "Include only options named in the current owner message, with exact currency quotes. Use research_topic for public comparisons.")
+			return s.toolResult(f, false, "Include only options named in the current owner message, with exact currency quotes. If an amount such as 1.299 could mean two values, ask which. Use research_topic for public comparisons.")
 		}
 	case "save_document":
 		if p.Target != "" && (!slices.Contains(s.scope.Documents, workTarget{ID: p.Target}) || slices.ContainsFunc(s.proposals, func(prev agenttools.Proposal) bool { return prev.Tool == "save_document" && prev.Target == p.Target })) {
