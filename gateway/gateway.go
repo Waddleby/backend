@@ -67,6 +67,8 @@ type review struct {
 	// own are writes of this gateway that the subject already has.
 	own  []string
 	etag string
+	// Root is the owner message behind a chain of follow-ups.
+	Root string `json:"root,omitempty"`
 	// Asked orders the actions of one decision. Pip asks for what comes first
 	// before what depends on it.
 	Asked time.Time `json:"asked,omitzero"`
@@ -260,14 +262,14 @@ func (c *Service) prune() {
 			delete(c.eventPreviews, k)
 		}
 	}
-	// Expiry must never turn a partial group into a successful one. Keep
-	// only a veto for as long as any sibling is still present.
+	// Expiry must never turn a partial group into a successful one. Keep a
+	// veto for as long as any sibling is still present.
 	live := map[string]bool{}
 	active := map[string]bool{}
 	for _, v := range c.reviews {
 		live[v.origin] = true
 		if v.State == "pending" || v.State == "running" || v.State == "submitting" {
-			active[v.origin] = true
+			active[v.family()] = true
 		}
 	}
 	for origin := range c.incomplete {
@@ -280,21 +282,29 @@ func (c *Service) prune() {
 			continue
 		}
 		lostSource := v.State == "pending" && !c.validWorkflowSources(v.topic, v.sources)
-		if v.State != "running" && v.State != "submitting" && (lostSource || !time.Now().Before(v.Expires)) {
+		if v.State == "running" || v.State == "submitting" || !lostSource && time.Now().Before(v.Expires) {
+			continue
+		}
+		switch {
+		case v.State == "pending":
 			c.blockResume(v.origin)
-			if v.State == "pending" {
-				c.Metrics.Review("expired")
-			}
-			if v.State == "pending" && v.origin != "" && c.Resume != nil {
-				v.State = "expired"
-				v.settle()
-				c.reviewChanged()
-			} else if v.origin != "" && !v.returned && active[v.origin] && c.Resume != nil {
-				v.result = ""
-				v.Expires = time.Now().UTC().Add(10 * time.Minute)
-			} else {
+			c.Metrics.Review("expired")
+			if v.origin == "" || c.Resume == nil {
 				delete(c.reviews, id)
+				continue
 			}
+			v.State = "expired"
+			v.settle()
+			c.reviewChanged()
+		case v.origin != "" && active[v.family()] && c.Resume != nil:
+			// The receipts of a group stay together while one of it is open.
+			v.result = ""
+			v.Expires = time.Now().UTC().Add(10 * time.Minute)
+		default:
+			if v.State != "completed" && v.Progress != "withdrawn" {
+				c.blockResume(v.origin)
+			}
+			delete(c.reviews, id)
 		}
 	}
 }
@@ -699,6 +709,9 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			if deadline := c.reviews[id].Expires; deadline.Before(v.Expires) {
 				v.Expires = deadline
 			}
+		}
+		if scope.Resume != "" {
+			v.Root = c.family(scope.Resume)
 		}
 		v.OriginID = origin
 		v.EditField = editableField(t.Service, q.Tool)

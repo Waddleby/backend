@@ -29,8 +29,8 @@ func addGatewayTools(params object, interactive, resume, side bool) {
 		guide += " Only listed reads work here."
 	case interactive || resume:
 		add("mcp_result", "Retrieve a reviewed request in this chat. Pass the review ID as tool, or an empty string to find recent review IDs and what each is about.", "tool")
-		guide += " For pending reviews, briefly identify what needs approval. The app groups requests from one turn into a single review in chat and For You. Request only what the owner asked for. Check every item of a group against their exceptions before you request it. The owner can edit supported messages. Use the receipts for outcomes. Do not claim the original wording was sent. Never claim success before confirmation. Pip resumes automatically after all reviews for the reply settle. Do not ask the owner to return for the result. Check mcp_result on follow-up." + proposalGuide
-		// A follow-up starts after its reviews are settled and has none to withdraw.
+		guide += " For pending reviews, briefly identify what needs approval. The app groups requests from one turn into a single review in chat and For You. Request only what the owner asked for. Check every item of a group against their exceptions before you request it. The owner can edit supported messages. Use the receipts for outcomes. Do not claim the original wording was sent. Never claim success before confirmation. A request can wait for hours. Go on with everything that does not depend on it. Pip resumes automatically after each decision, also while others of the reply still wait. Do not remind the owner of an open request or ask them to return for the result. Check mcp_result on follow-up." + proposalGuide
+		// A follow-up reports decisions. Only the owner's words can take one back.
 		if interactive && !resume {
 			add(turn.Withdraw, "Take back one of your own requests in this chat that still waits for approval. Pass the review ID as tool. It never approves or runs anything.", "tool")
 			guide += withdrawGuide

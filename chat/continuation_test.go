@@ -180,6 +180,30 @@ func TestReturnDatabase(t *testing.T) {
 	if !called {
 		t.Fatal("no continuation run")
 	}
+	// Each decision comes back once, also while a sibling waits for hours.
+	split := f.send("", "Write to the hut and move the dinner.")
+	f.complete(split, "Both requests need approval.")
+	first, second := ToolApproval{ID: newID(), Topic: main, Origin: split.id, Title: "Send email", State: "completed"}, ToolApproval{ID: newID(), Topic: main, Origin: split.id, Title: "Update event", State: "pending"}
+	report := func(want string, items ...ToolApproval) {
+		t.Helper()
+		for range 2 {
+			if done, err := s.ContinueReviews(ctx, main, split.id, items); err != nil || !done {
+				t.Fatal("not reported", done, err)
+			}
+		}
+		next, err := s.NextJob(ctx, false)
+		if err != nil || want == "" && next != nil || want != "" && (next == nil || next.resume != split.id || !strings.Contains(next.history[len(next.history)-1].Body, want)) {
+			t.Fatal("wrong follow-up", want, err)
+		}
+		if next != nil {
+			f.complete(next, "Noted.")
+		}
+	}
+	report("pending", first, second)
+	report("", first, second)
+	second.State = "denied"
+	report("denied", first, second)
+	report("", first, second)
 	// A recovered approval follow-up must leave subsequent input for its own turn.
 	origin := f.send("", "Check the outcome.")
 	f.complete(origin, "Waiting for review.")

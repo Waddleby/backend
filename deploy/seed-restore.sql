@@ -18,3 +18,4 @@ INSERT INTO attachments(message_id,position,file_id,file_rev)
   SELECT id,0,:'test_file',1 FROM messages WHERE body='fixture only';
 INSERT INTO assistant.forget_journal(id,ordinal,target_mac,requested_at,blocked_at,external_checkpoint)
   VALUES (gen_random_uuid(),1,decode(repeat('01',32),'hex'),now(),now(),'fixture');
+INSERT INTO assistant.gateway_receipts(id,state,payload,expires) VALUES (gen_random_uuid(),'pending','example private draft',now()+interval '1 day');

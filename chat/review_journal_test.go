@@ -56,6 +56,18 @@ func TestExpiredWorkflowDatabase(t *testing.T) {
 			t.Fatal("missing or repeated return", tc.state, n)
 		}
 	}
+	// A dump restored into another database brings back what was sent since.
+	sent := ReviewRecord{ID: newID(), State: "pending", Payload: []byte("draft"), Expires: time.Now().Add(time.Hour)}
+	if _, e := db.Exec(ctx, "INSERT INTO gateway_receipts(id,state,payload,expires,place) VALUES($1,'pending','draft',$2,'another/database')", sent.ID, sent.Expires); e != nil {
+		t.Fatal(e)
+	}
+	sent.State = "running"
+	if e := s.RecordReviews(ctx, "pending", []ReviewRecord{sent}); e != ErrWorkChanged {
+		t.Fatal("approved a request from a backup", e)
+	}
+	if rows, e := s.LoadReviews(ctx); e != nil || len(rows) != 0 {
+		t.Fatal("offered a request from a backup", rows, e)
+	}
 	// Keep a live sibling and an unrelated approval through two restarts.
 	// A pre-migration receipt cannot prove its group was complete.
 	legacy := newID()

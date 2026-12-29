@@ -179,6 +179,7 @@ admin -c 'CREATE DATABASE restored TEMPLATE template0'
 compose exec -T postgres pg_restore -U postgres -d restored --no-owner --exit-on-error --single-transaction < "$tmp/backup.dump"
 admin -d restored <deploy/checks.sql
 test "$(admin -d restored -Atc 'SELECT id FROM assistant.topics WHERE is_chat')" = "$chat"
+test "$(admin -d restored -Atc 'SELECT count(*) FROM assistant.gateway_receipts')" = 0
 admin -d restored <<'SQL'
 SET search_path = assistant,public;
 DO $$
