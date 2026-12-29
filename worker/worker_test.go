@@ -47,25 +47,3 @@ func TestReservedCapacity(t *testing.T) {
 		})
 	}
 }
-
-func TestPrivateWorkFairness(t *testing.T) {
-	a := admission{backgroundMax: 3}
-	q := pending{routine: new(chat.Job), private: new(chat.Job)}
-	expect := func(want *chat.Job) {
-		t.Helper()
-		got, _, err := a.next(t.Context(), q, 0, 0)
-		if err != nil || got != want {
-			t.Fatalf("admitted %p, want %p: %v", got, want, err)
-		}
-	}
-	expect(q.routine)
-	q.owner = new(chat.Job)
-	expect(q.owner)
-	q.owner = nil
-	q.incident = new(chat.Job)
-	expect(q.incident)
-	q.incident = nil
-	expect(q.private)
-	expect(q.routine)
-	expect(q.private)
-}

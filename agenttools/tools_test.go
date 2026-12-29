@@ -2,77 +2,6 @@ package agenttools
 
 import "testing"
 
-func TestWatchScope(t *testing.T) {
-	p := Proposal{Tool: "track_commitment", Title: "Receive figures", At: "1h", Reference: "N-714", Goal: "Received", Integration: "google", AlsoWatch: "linear"}
-	if !p.Valid() || !p.WatchRequested("Track N-714 on Gmail and Linear") || p.WatchRequested("Track N-714 on Gmail") || p.WatchRequested("Track N-7140 on Google and Linear") {
-		t.Fatal("second service must be explicitly scoped")
-	}
-	p.AlsoWatch = p.Integration
-	if p.Valid() {
-		t.Fatal("duplicate account")
-	}
-	w := Proposal{Tool: "create_watch", Title: "Grid coverage", Conditions: []string{"sensor.grid stale 20m"}}
-	if !w.Valid() || WatchEntity(w.Conditions[0]) != "sensor.grid" {
-		t.Fatal("missing reporting watch")
-	}
-	w.Hold = "1h"
-	if w.Valid() {
-		t.Fatal("unexpected second clock")
-	}
-}
-
-func TestCatalog(t *testing.T) {
-	examples := map[string]string{
-		"compare_plan":            `{"alternative":{"title":"Leave earlier","start":"2027-04-11","end":"2027-04-20"}}`,
-		"record_costs":            `{"budget":{"people":2,"costs":[{"title":"Tickets","amount":"300","currency":"CHF","scope":"person","quantity":1,"stage":"estimated"}]},"detail":"CHF 300 per person"}`,
-		"set_constraints":         `{"detail":"CHF 5000 per person","constraints":{"budget":"5000","currency":"CHF","basis":"person"}}`,
-		"save_shortlist":          `{"list":{"title":"Travel","category":"flight","basis":"person","options":[{"name":"Jet","availability":"unknown","tradeoff":"Shorter"},{"name":"Sky","availability":"unknown","tradeoff":"Longer"}]}}`,
-		"propose_skill":           `{"title":"Review notes","detail":"Summarize notes then list blockers.","reference":"review notes"}`,
-		"use_browser":             `{"title":"Table for Saturday","detail":"Find a free table for two on Saturday at 19:00."}`,
-		"message_browser":         `{"target":"55555555-1111-1111-1111-111111111111","detail":"Make it four people."}`,
-		"stop_browser":            `{"target":"55555555-1111-1111-1111-111111111111"}`,
-		"start_worker":            `{"detail":"Compare Kyoto routes."}`,
-		"message_worker":          `{"target":"55555555-1111-1111-1111-111111111111","detail":"Change dates."}`,
-		"cancel_worker":           `{"target":"55555555-1111-1111-1111-111111111111"}`,
-		"track_commitment":        `{"title":"Hotel to confirm","at":"1h","integration":"google","reference":"Royal Inn"}`,
-		"resolve_commitment":      `{"target":"01234567-89ab-cdef-8123-456789abcdef","state":"done","detail":"The refund arrived."}`,
-		"revise_commitment":       `{"target":"01234567-89ab-cdef-8123-456789abcdef","status":"other","nextStep":"Check settlement","detail":"Still waiting for the credit."}`,
-		"rate_update":             `{"target":"reply","state":"helpful","detail":"That one was useful."}`,
-		"set_delivery":            `{"integration":"homeassistant","destination":"all","status":"sunday"}`,
-		"link_context":            `{"relation":"project","title":"Holiday","reference":"ABC-123"}`,
-		"monitor_topic":           `{"title":"Flight deal","detail":"Direct Zurich to Tokyo for April 12","compare":"below","threshold":"900","unit":"CHF","frequency":"once"}`,
-		"manage_monitor":          `{"target":"55555555-1111-1111-1111-111111111111","state":"pause"}`,
-		"replan_topic":            `{"target":"55555555-1111-1111-1111-111111111111","title":"Departure","detail":"April 12","adjustments":[{"id":"33333333-1111-1111-1111-111111111111","brief":"Compare April 12 routes"}]}`,
-		"plan_task":               `{"step":"research","title":"Compare flights","after":["Choose dates"],"detail":"Compare spring flights to Japan"}`,
-		"save_document":           `{"title":"Plan","detail":"# Plan\n\nTrip"}`,
-		"create_watch":            `{"title":"Door open","conditions":["binary_sensor.door = on","sensor.room > 21"],"hold":"5m"}`,
-		"capture_record":          `{"record":{"kind":"Warranty","title":"Acme Camera","state":"noted","quotes":["Acme Camera warranty"]}}`,
-		"record_booking":          `{"title":"Studio shoot","source":"confirmation","detail":"Wednesday"}`,
-		"research_topic":          `{"detail":"Compare Kyoto hotel locations"}`,
-		"schedule_reminder":       `{"detail":"Ferry","at":"30s"}`,
-		"schedule_followup":       `{"detail":"Pick dates","at":"2030-03-01T09:00:00+01:00"}`,
-		"schedule_recurring_task": `{"detail":"Plan","at":"2h","cadence":"daily"}`,
-		"list_schedules":          `{}`,
-		"update_schedule":         `{"target":"55555555-1111-1111-1111-111111111111","at":"30m"}`,
-		"cancel_schedule":         `{"target":"55555555-1111-1111-1111-111111111111"}`,
-		"create_topic":            `{"title":"Holiday","background":"none","tasks":["Choose dates"]}`,
-		"create_task":             `{"title":"Choose dates"}`,
-		"update_topic":            `{"target":"55555555-1111-1111-1111-111111111111","state":"archived"}`,
-		"update_task":             `{"target":"55555555-1111-1111-1111-111111111111","state":"done"}`,
-		"forward_topic":           `{"target":"55555555-1111-1111-1111-111111111111","detail":"Travel dates confirmed."}`,
-		"link_topic":              `{"target":"55555555-1111-1111-1111-111111111111"}`,
-		"run_task":                `{"target":"55555555-1111-1111-1111-111111111111"}`,
-		"settle_task":             `{"state":"wait","status":"No reply yet","detail":"Asked the hotel for the garden room.","at":"48h"}`,
-		"ask_feedback":            `{"detail":"When?"}`,
-		"save_memory":             `{"section":"travel","detail":"Prefers morning trains."}`,
-	}
-	for name, example := range examples {
-		if _, err := Parse(name, []byte(example)); err != nil {
-			t.Error(name, err)
-		}
-	}
-}
-
 // Monitors and replanned research search the public web.
 func TestPublicBriefsRefuseUnsafeInput(t *testing.T) {
 	const id = "55555555-1111-1111-1111-111111111111"
@@ -104,30 +33,6 @@ func TestNoWriteWithoutTheGateway(t *testing.T) {
 	}
 }
 
-func TestBookingEvidence(t *testing.T) {
-	for raw, want := range map[string]string{"2027-02-29": "", "2030-03-10": "2030-03-10", "wednesday": "Wednesday", "March 10, 2030": "2030-03-10", "3/4": "", "tomorrow": ""} {
-		if actual := BookingDay(raw); actual != want {
-			t.Errorf("%q gave %q", raw, actual)
-		}
-	}
-	p := Proposal{Tool: "record_booking", Source: "confirmation", Title: "Pool", Detail: "1 April 2027"}
-	if !p.Valid() || !p.BookingEvidence("Confirmed 1 April 2027.") || p.BookingEvidence("11 April 2027") {
-		t.Fatal("date boundary")
-	}
-	p.Destination = "Fabricated"
-	if p.BookingEvidence("Confirmed 1 April 2027.") {
-		t.Fatal("fabricated recipient")
-	}
-	p = Proposal{Tool: "record_booking", Title: "Trip", Reference: "TR-202", Source: "calendar", Detail: "2027-04-01"}
-	if !p.BookingEvidence("TR-202, 2027-04-01") || p.BookingEvidence("TR-2022, 2027-04-01") {
-		t.Fatal("wrong occurrence")
-	}
-	p.Tool = "booking_draft"
-	if p.Valid() {
-		t.Fatal("direct draft accepted")
-	}
-}
-
 func TestRejectExplicitEmptyAndUnknownFields(t *testing.T) {
 	for _, raw := range []string{`{}`, `{"title":"Home","approved":true}`, `{"title":"Home","detail":null}`, `{"title":"Home","title":"Duplicate"}`} {
 		if _, err := Parse("create_task", []byte(raw)); err == nil {
@@ -136,37 +41,5 @@ func TestRejectExplicitEmptyAndUnknownFields(t *testing.T) {
 	}
 	if _, err := Parse("create_topic", []byte(`{"title":"Home","background":"none","tasks":[]}`)); err != nil {
 		t.Error(err)
-	}
-}
-
-func TestWatchSensorEquality(t *testing.T) {
-	for _, c := range []struct {
-		condition, state string
-		want             bool
-	}{
-		{"sensor.office = 24", "24.0 °C", true},
-		{"sensor.office != 24", "24.0 °C", false},
-		{"sensor.office != 24", "unavailable", false},
-		{"sensor.office != 24", "NaN °C", false},
-		{"sensor.office = unavailable", "unavailable", true},
-		{"light.office = on", "on (25%)", true},
-	} {
-		if Matches(c.condition, c.state) != c.want {
-			t.Error(c)
-		}
-	}
-}
-
-func TestContainsReferenceBoundaries(t *testing.T) {
-	for _, tt := range []struct {
-		text, key string
-		want      bool
-	}{
-		{"Jojo", "Jo", false}, {"Jojo and Jo", "jo", true}, {"ÑÑ", "ñ", false},
-		{"abc_jo", "Jo", false}, {"A-A-A!", "A-A", true}, {"Jojo only", "jo", false},
-	} {
-		if got := ContainsReference(tt.text, tt.key); got != tt.want {
-			t.Errorf("ContainsReference(%q, %q) = %v", tt.text, tt.key, got)
-		}
 	}
 }

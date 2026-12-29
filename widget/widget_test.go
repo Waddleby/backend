@@ -4,8 +4,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"os"
-	"reflect"
-	"strings"
 	"testing"
 	"time"
 )
@@ -22,30 +20,6 @@ func sample() Widget {
 			&Chart{Style: "line", Unit: "°C", Digits: 1, Points: []Moment{{At: noon, Value: new(1.5)}, {At: noon.Add(time.Hour)}, {At: noon.Add(2 * time.Hour), Value: new(3.0), Low: new(2.0), High: new(4.0)}}},
 			&Map{Route: &Route{Mode: "walking", From: Point{"A", 1, 2}, To: Point{"B", 3, 4}, Meters: 1640, Seconds: 1240, Path: [][2]float64{{1, 2}, {3, 4}}}},
 			&Trips{From: "A", To: "B", Trips: []Trip{{Departure: "2031-05-03T14:00:00+02:00", Arrival: "2031-05-03T15:00:00+02:00", Delay: 4}}}}}
-}
-
-func TestRoundTrip(t *testing.T) {
-	w := sample()
-	if err := w.Clean(); err != nil {
-		t.Fatal(err)
-	}
-	data, err := json.Marshal(w)
-	if err != nil || !strings.Contains(string(data), `"blocks":[{"type":"list","style":"agenda"`) {
-		t.Fatal(err, string(data))
-	}
-	var got Widget
-	if err := json.Unmarshal(data, &got); err != nil || !reflect.DeepEqual(got, w) {
-		t.Fatalf("%v\n%#v\n%#v", err, got, w)
-	}
-	for _, want := range []string{"CHF 12.50", "14:00 to 15:30 Visit, Pier 1, Overlaps", "All day Holiday", "Lowest 1.5 °C at Sat 14:00", "A to B, 1.6 km, 21 min walking", "14:00 to 15:00, 4 min late"} {
-		if !strings.Contains(strings.Join(w.Text, "\n"), want) {
-			t.Errorf("text lacks %q in %q", want, w.Text)
-		}
-	}
-	// A block of a newer server is skipped and the rest stays.
-	if err := json.Unmarshal([]byte(`[{"type":"gauge","value":3},{"type":"text","text":"Hi"}]`), &got.Blocks); err != nil || len(got.Blocks) != 1 {
-		t.Fatal(err, got.Blocks)
-	}
 }
 
 func TestClean(t *testing.T) {

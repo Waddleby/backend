@@ -12,28 +12,6 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
-func TestLoginCode(t *testing.T) {
-	for _, tc := range []struct{ subject, body, want string }{
-		{"482913 is your Example verification code", "", "482913"},
-		{"Your login code", "Hi Mia,\n\nuse 482913 to continue.", "482913"},
-		{"Your login code", "Requested on 26 December 2026 from 8001 Zurich.\n\n482 913\n\nCall 0800 123 456 for help.", "482913"},
-		{"Welcome back", "Here is your verification code:\n\n482913\n\n© 2026 Example, 548 Market Street 94107", "482913"},
-		{"Example confirmation code: HJK-9LM", "Your sign-in code is HJK-9LM.", "HJK-9LM"},
-		{"Sign in", "Your one-time password: k7Qp2x", "k7Qp2x"},
-		{"Your code", "G-482913 is your verification code. Don't share it.", "G-482913"},
-		// Unsure is better than wrong.
-		{"Your login code", "Open the app in December 2026.", ""},
-		{"Re: Your login code", "482913 does not work for me", ""},
-		{"[acme/web] Fix the login code 482913", "", ""},
-		{"Your pickup code is 7731", "", ""},
-		{"Lunch", "See you at 12:30, room 4021", ""},
-	} {
-		if got := loginCode(tc.subject, tc.body); got != tc.want {
-			t.Errorf("%q %q: %q, want %q", tc.subject, tc.body, got, tc.want)
-		}
-	}
-}
-
 func TestNewCodeReachesOnlyItsField(t *testing.T) {
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()

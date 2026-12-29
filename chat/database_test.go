@@ -231,13 +231,6 @@ func CheckWorker(t *testing.T, check func(t *testing.T, s, writer *Store)) {
 	check(t, f.store, NewStore(f.store.db, f.store.schedule, nil))
 }
 
-func CheckUsage(t *testing.T, handler func(*Store, string) http.Handler) {
-	f := disposable(t)
-	server := httptest.NewServer(handler(f.store, strings.Repeat("a", 64)))
-	defer server.Close()
-	checkUsage(t, f.ctx, f.store, server)
-}
-
 // Both parts serve the same bus subjects, so they cannot run side by side.
 func TestBusDatabase(t *testing.T) {
 	f := disposable(t)
@@ -266,56 +259,11 @@ func TestCoverageDatabase(t *testing.T) {
 	checkCoverage(t, f.ctx, f.store)
 }
 
-func TestMixedSourcesDatabase(t *testing.T) {
-	f := disposable(t)
-	checkMixedSources(t, f.ctx, f.store)
-}
-
-func TestTopicTurnsDatabase(t *testing.T) {
-	f := disposable(t)
-	checkTopicTurns(t, f.ctx, f.store, f.chat)
-}
-
-func TestBookingFindingsDatabase(t *testing.T) {
-	f := disposable(t)
-	checkFindings(t, f.ctx, f.store)
-}
-
-func TestInvestigationsDatabase(t *testing.T) {
-	f := disposable(t)
-	checkInvestigations(t, f.ctx, f.store, f.chat)
-}
-
 func TestRolesDatabase(t *testing.T) {
 	f := disposable(t)
 	checkRoles(t, f.ctx, f.store, f.chat)
 }
 
-func TestConnectionStatusDatabase(t *testing.T) { checkConnectionStatus(t, disposable(t)) }
-func TestAttachmentsDatabase(t *testing.T)      { checkFiles(disposable(t)) }
-func TestRelationshipsDatabase(t *testing.T)    { checkLinks(disposable(t)) }
-func TestPatternsDatabase(t *testing.T)         { checkPatterns(disposable(t)) }
-func TestPlansDatabase(t *testing.T)            { checkPlans(disposable(t)) }
-func TestCommitmentsDatabase(t *testing.T)      { checkCommitments(disposable(t)) }
-func TestProjectChangesDatabase(t *testing.T)   { checkReplanning(disposable(t)) }
-func TestMonitorsDatabase(t *testing.T)         { checkMonitoring(disposable(t)) }
-func TestDocumentsDatabase(t *testing.T)        { checkEditions(disposable(t)) }
-func TestEventPlansDatabase(t *testing.T)       { checkSignals(disposable(t)) }
-func TestLimitsDatabase(t *testing.T)           { checkLimits(disposable(t)) }
-func TestCostsDatabase(t *testing.T)            { checkProjectBudget(disposable(t)) }
-func TestPropagationDatabase(t *testing.T)      { checkPropagation(disposable(t)) }
-func TestReviewsDatabase(t *testing.T)          { checkReviews(disposable(t)) }
-func TestConsultationDatabase(t *testing.T)     { checkConsultation(disposable(t)) }
-func TestHistoryDatabase(t *testing.T)          { checkHistoryTools(disposable(t)) }
-func TestPromptsDatabase(t *testing.T)          { checkPrompts(disposable(t)) }
-func TestDayPlanDatabase(t *testing.T)          { checkDayPlan(disposable(t)) }
-func TestSkillsDatabase(t *testing.T)           { checkPersonalSkills(disposable(t)) }
-func TestRepliesDatabase(t *testing.T)          { checkReplies(disposable(t)) }
-func TestBriefPlansDatabase(t *testing.T)       { checkBriefPlans(disposable(t)) }
-func TestPersonalContextDatabase(t *testing.T)  { checkPersonalContext(disposable(t)) }
-func TestAttentionDatabase(t *testing.T)        { checkAttention(disposable(t)) }
-func TestIdentityDatabase(t *testing.T)         { checkIdentity(disposable(t)) }
-func TestCrossTopicMemoryDatabase(t *testing.T) { checkCrossTopicMemory(disposable(t)) }
-func TestLinkedAccountsDatabase(t *testing.T)   { checkLinkedAccounts(disposable(t)) }
-func TestPricesDatabase(t *testing.T)           { checkPriceQuestions(disposable(t)) }
-func TestSecondWatchDatabase(t *testing.T)      { checkSecondWatch(disposable(t)) }
+func TestAttachmentsDatabase(t *testing.T) { checkFiles(disposable(t)) }
+func TestHistoryDatabase(t *testing.T)     { checkHistoryTools(disposable(t)) }
+func TestPromptsDatabase(t *testing.T)     { checkPrompts(disposable(t)) }

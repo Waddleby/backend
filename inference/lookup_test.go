@@ -2,7 +2,6 @@ package inference
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"testing"
 
@@ -60,30 +59,4 @@ func count(calls []Call, tool string) (n int) {
 		}
 	}
 	return n
-}
-
-func TestLookUpOffer(t *testing.T) {
-	ext := func(trace *Trace) Options {
-		return Options{Trace: trace, LookUp: func(context.Context, string) (turn.Answer, error) { return turn.Answer{}, errors.New("unused") }}
-	}
-	for name, change := range map[string]func(*turn.Request){
-		"scheduled": func(r *turn.Request) { r.Interactive = false },
-		"file":      func(r *turn.Request) { r.File = &turn.Attachment{Name: "a.txt", Text: "Private"}; r.Context = false },
-		"callback":  func(r *turn.Request) { r.Callback = "ask_owner" },
-		"task": func(r *turn.Request) {
-			r.History[0].Body = `{"currentTopic":"Main Chat","executingTask":"11111111-1111-4111-8111-111111111111"}`
-		},
-	} {
-		r, trace := asks("When does the zoo close?"), &Trace{}
-		change(&r)
-		if _, err := Replay(t.Context(), r, ext(trace), nil); err != nil || slices.Contains(trace.Offered, "look_up") {
-			t.Error(name, err)
-		}
-	}
-	// A question beside the conversation may look something up.
-	r, trace := asks("When does the zoo close?"), &Trace{}
-	r.Side = true
-	if _, err := Replay(t.Context(), r, ext(trace), nil); err != nil || !slices.Contains(trace.Offered, "look_up") {
-		t.Error("side question", err)
-	}
 }

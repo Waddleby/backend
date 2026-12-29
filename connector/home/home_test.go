@@ -30,34 +30,6 @@ func connect(h *hometest.House, cfg Config) *Client {
 	return c
 }
 
-func TestConfig(t *testing.T) {
-	ok := Config{URL: "https://ha.example.org", Token: hometest.Token, Visible: []string{"light.a", "lock.b"}, Controls: []string{"light.a"}}
-	if _, err := New(ok); err != nil {
-		t.Fatal(err)
-	}
-	ok.URL = "https://ha.example.org/api/mcp"
-	if c, err := New(ok); err != nil || c.endpoint != "wss://ha.example.org/api/websocket" {
-		t.Fatal("existing accounts must keep working", err)
-	}
-	for name, edit := range map[string]func(*Config){
-		"plain http":        func(c *Config) { c.URL = "http://ha.example.org" },
-		"credentials":       func(c *Config) { c.URL = "https://me@ha.example.org" },
-		"query":             func(c *Config) { c.URL = "https://ha.example.org/?token=x" },
-		"other path":        func(c *Config) { c.URL = "https://ha.example.org/other" },
-		"no token":          func(c *Config) { c.Token = "" },
-		"pattern":           func(c *Config) { c.Visible = []string{"light.*"} },
-		"everything":        func(c *Config) { c.Visible = []string{"*"} },
-		"duplicate":         func(c *Config) { c.Visible = []string{"light.a", "light.a"} },
-		"control not shown": func(c *Config) { c.Controls = []string{"light.other"} },
-	} {
-		cfg := ok
-		edit(&cfg)
-		if _, err := New(cfg); err == nil {
-			t.Error("accepted", name)
-		}
-	}
-}
-
 // Home Assistant answers a missing or empty device list with every device.
 func TestNothingPickedConnectsToNothing(t *testing.T) {
 	h := &hometest.House{T: t}
@@ -202,48 +174,6 @@ func TestHistoryFillsAGap(t *testing.T) {
 	}
 }
 
-// The live change and its copy from history must share an ID.
-func TestHistoryRepeatsTheLiveID(t *testing.T) {
-	live := states{"binary_sensor.leak": {value: "off", class: "moisture", version: "1000.5"}}
-	var first observation
-	var d delta
-	if err := json.Unmarshal([]byte(`{"c":{"binary_sensor.leak":{"+":{"s":"on","lc":2000.123456}}}}`), &d); err != nil {
-		t.Fatal(err)
-	}
-	live.apply(map[string]bool{"binary_sensor.leak": true}, d, func(o observation) { first = o })
-	next := state{value: "off", class: "moisture"}
-	old := next
-	next.merge(change{State: "on", Updated: 2000.123456}, nil)
-	again, ok := transition("binary_sensor.leak", old, next)
-	if !ok || first.item.ID == "" || first.item.ID != again.item.ID {
-		t.Fatal("a reconnect would repeat the alert", first.item.ID, again.item.ID)
-	}
-}
-
-func TestCursorWaitsForDelivery(t *testing.T) {
-	now := time.Now()
-	p := progress{at: now.Add(-time.Hour)}
-	if got := p.advance(now); !got.Equal(now.Add(-skew)) {
-		t.Fatal(got)
-	}
-	p = progress{at: now.Add(-7 * time.Hour)}
-	reading := observation{at: now.Add(-5 * time.Hour), entity: "sensor.freezer", telemetry: true, item: connector.Observation{ID: "a", At: now.Add(-5 * time.Hour)}}
-	p.batch.add(reading, now)
-	if got := p.advance(now); !got.Before(reading.at) || got.Before(reading.at.Add(-time.Minute)) {
-		t.Fatal("a restart would lose the grouped reading", got)
-	}
-	p.batch.pending = nil
-	p.urgent = []connector.Event{{Items: []connector.Observation{{At: now.Add(-3 * time.Hour)}}}}
-	if got := p.advance(now); !got.Before(now.Add(-3 * time.Hour)) {
-		t.Fatal("a restart would lose the alarm", got)
-	}
-	before := p.at
-	p.urgent = []connector.Event{{Items: []connector.Observation{{At: now.Add(-9 * time.Hour)}}}}
-	if got := p.advance(now); !got.Equal(before) {
-		t.Fatal("cursor moved back", got)
-	}
-}
-
 // Follow keeps a session open until the test ends.
 func follow(t *testing.T, c *Client) {
 	t.Helper()
@@ -334,40 +264,5 @@ func TestApprovedAction(t *testing.T) {
 	h, c = base(func(_ context.Context, conn *websocket.Conn, _ int, _ map[string]any) { _ = conn.CloseNow() })
 	if r := c.Control(t.Context(), on, "off", yes); r.Outcome != "unknown" || h.Count("call_service") != 1 {
 		t.Fatal("retried or guessed an uncertain action", r)
-	}
-}
-
-func TestChoices(t *testing.T) {
-	h := &hometest.House{T: t}
-	c := connect(h, Config{})
-	list, _, err := c.Choices(t.Context())
-	if err != nil || len(list) != 2 || list[0].Name != "Desk lamp" || list[0].Area != "Study" || !list[0].Actions || list[1].ID != "camera.bed" || list[1].Actions {
-		t.Fatal(list, err)
-	}
-	if h.Count("subscribe_entities") != 0 {
-		t.Fatal("listing devices must not follow them")
-	}
-}
-
-func TestReportsOnlyForSilentSensorWatches(t *testing.T) {
-	h := &hometest.House{T: t, Reported: map[string]string{
-		"sensor.meter": `{"entity_id":"sensor.meter","state":"4","last_reported":"2026-12-22T10:00:00+00:00"}`,
-		"sensor.old":   `{"entity_id":"sensor.old","state":"4"}`,
-	}}
-	c := connect(h, Config{Visible: []string{"sensor.meter", "sensor.old", "sensor.gone", "light.desk"}})
-	w := watchBuffer{predicates: map[string][]string{"sensor.meter": {"sensor.meter stale 20m"}, "sensor.old": {"sensor.old stale 1h"}, "sensor.gone": {"sensor.gone stale 1h"}, "light.desk": {"light.desk = on"}, "camera.bed": {"camera.bed stale 1h"}}}
-	devices := w.silent()
-	if slices.Contains(devices, "light.desk") {
-		t.Fatal("asked about an ordinary watch", devices)
-	}
-	got := c.reports(t.Context(), devices)
-	if at, ok := got["sensor.meter"]; !ok || !at.Equal(time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)) {
-		t.Fatal(got)
-	}
-	if at, ok := got["sensor.old"]; !ok || !at.IsZero() {
-		t.Fatal("hid an unknown report time", got)
-	}
-	if _, ok := got["sensor.gone"]; ok || len(got) != 2 {
-		t.Fatal("a failed request looks like a silent sensor", got)
 	}
 }

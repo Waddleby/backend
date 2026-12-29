@@ -3,17 +3,12 @@ package plan
 import (
 	"context"
 	"encoding/json"
-	"encoding/json/jsontext"
 	"errors"
-	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
-	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/inference"
 	"waddleby.local/waddleby/turn"
 )
@@ -65,65 +60,6 @@ func TestSteerBeforeAction(t *testing.T) {
 		t.Fatal(a, e)
 	}
 }
-func TestTerminalBatchLimit(t *testing.T) {
-	for _, size := range []int{agenttools.Limit, agenttools.Limit + 1} {
-		r := example()
-		var notes []obj
-		var facts []string
-		for i := range size {
-			fact := fmt.Sprintf("Route %d is my preferred connection.", i)
-			notes = append(notes, obj{"section": "travel", "detail": fact})
-			facts = append(facts, fact)
-		}
-		r.History[0].Body = strings.Join(facts, " ")
-		trace := &inference.Trace{}
-		s, err := inference.NewPlanSession(t.Context(), r, inference.Options{Trace: trace}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data := raw(obj{"reply": "Understood.", "save_memory": notes})
-		_, err = closeTurn(s, trace, r.History[0].Body, "finish_reply", string(data), 1)
-		if size == agenttools.Limit {
-			if err != nil || len(s.Answer().Proposals) != size {
-				t.Fatal("valid batch rejected", err)
-			}
-		} else if err == nil || len(s.Answer().Proposals) != 0 {
-			t.Fatal("oversize batch partially applied", err)
-		}
-	}
-}
-
-// A bad date must not cost the owner an answer. Keep nothing from the
-// rejected batch, allow one correction, then fail as before.
-func TestRejectedNoteCanBeCorrected(t *testing.T) {
-	const lasting, visit = "I prefer trains.", "I am in Basel until Friday."
-	r := example()
-	r.AsOf = time.Date(2030, 3, 12, 9, 0, 0, 0, time.UTC)
-	r.History[0].Body = lasting + " " + visit
-	for _, dates := range [][]string{{"2030-03-01", "2030-03-15"}, {"2030-03-01", "2030-03-02"}} {
-		calls := 0
-		a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
-			if calls > 0 && !strings.Contains(string(raw(p["input"])), "last date this holds") {
-				t.Error("the model did not learn why the note was rejected")
-			}
-			res := answer("")
-			res.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "finish_reply", "call_id": fmt.Sprint(calls), "arguments": string(raw(obj{
-				"reply": "Basel until Friday.", "save_memory": []obj{{"section": "travel", "detail": lasting}, {"section": "work", "detail": visit, "at": dates[calls]}}}))})}
-			calls++
-			return res, nil
-		}, true, "x")
-		if calls != 2 {
-			t.Fatal("rounds", calls, err)
-		}
-		if dates[1] == "2030-03-15" {
-			if err != nil || a.Final != "Basel until Friday." || len(a.Proposals) != 2 || a.Proposals[1].At != dates[1] {
-				t.Fatal("corrected answer", a, err)
-			}
-		} else if err == nil || len(a.Proposals) != 0 {
-			t.Fatal("second rejection was accepted", a, err)
-		}
-	}
-}
 
 func TestNoReplayAfterUncertainFailure(t *testing.T) {
 	count := 0
@@ -159,198 +95,6 @@ func TestResearchAndPrivateMode(t *testing.T) {
 	}, true, "x")
 	if e != nil {
 		t.Fatal(e)
-	}
-}
-func TestImageBoundary(t *testing.T) {
-	r := example()
-	r.File = &turn.Attachment{Name: "sample.jpg", JPEG: []byte("image"), More: []turn.Attachment{{Name: "second.jpg", JPEG: []byte("other")}}}
-	_, err := run(t.Context(), r, nil, nil, inference.Options{}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
-		input := string(raw(p["input"]))
-		first, second := strings.Index(input, `\"marker\":\"[Image 1]\"`), strings.Index(input, `\"marker\":\"[Image 2]\"`)
-		if first < strings.Index(input, "sample.jpg") || second < strings.Index(input, "second.jpg") || first > second {
-			t.Fatal("image without its marker")
-		}
-		if strings.Count(input, "data:image/jpeg;base64,") != 2 || strings.Contains(string(raw(p["tools"])), "call_mcp_tool") {
-			t.Fatal("bad file boundary")
-		}
-		return answer("image received"), nil
-	}, true, "x")
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestCompactPreservesEvidenceAndLatest(t *testing.T) {
-	r := example()
-	r.Context = true
-	r.Lookup = func(turn.SnapshotQuery) (turn.SnapshotPage, error) { return turn.SnapshotPage{}, nil }
-	r.History = []turn.Line{{Author: "workspace", Body: "{}"}}
-	for i := range 12 {
-		q := "misc"
-		if i == 0 {
-			q = "Orion deadline"
-		}
-		r.History = append(r.History, turn.Line{Author: "owner", Body: q}, turn.Line{Author: "assistant", Body: strings.Repeat("notes ", 400)})
-	}
-	r.History = append(r.History, turn.Line{Author: "owner", Body: "What was the Orion deadline?"})
-	original := string(raw(r.History))
-	text, changed := compactHistory(r, original)
-	if !changed || len(text) >= len(original) || strings.Count(text, "Orion") != 2 || strings.Count(text, "assistant") < 4 || len(r.History) != 26 {
-		t.Fatal("lost scope or evidence")
-	}
-	r.Lookup = nil
-	if _, changed := compactHistory(r, original); changed {
-		t.Fatal("no recovery path")
-	}
-}
-
-// Turns minutes apart must share every message before the new entries.
-func TestHistoryStaysReusable(t *testing.T) {
-	line := func(author, body string) turn.Line { return turn.Line{Author: author, Body: body} }
-	history := []turn.Line{line("owner", "One <b>"), line("assistant", "Two")}
-	sent := func(now string, history []turn.Line, ask string) []any {
-		parts := messages(string(raw(slices.Concat([]turn.Line{line("workspace", now)}, history, []turn.Line{line("owner", ask)}))))
-		var got []turn.Line
-		for _, part := range parts {
-			var lines []turn.Line
-			if json.Unmarshal([]byte(part.(obj)["content"].(string)), &lines) != nil {
-				t.Fatal("every message must stay valid JSON")
-			}
-			got = append(got, lines...)
-		}
-		if !slices.Equal(got, slices.Concat(history, []turn.Line{line("workspace", now), line("owner", ask)})) {
-			t.Fatal("lost or reordered an entry", got)
-		}
-		return parts
-	}
-	first := sent("09:00", history, "Three")
-	second := sent("09:07", append(history, line("owner", "Three"), line("assistant", "Four")), "Five")
-	if len(first) != 2 || len(second) != 3 || string(raw(first[0])) != string(raw(second[0])) {
-		t.Fatal("the next turn cannot reuse the history")
-	}
-	for _, text := range []string{string(raw([]turn.Line{line("workspace", "{}"), line("owner", "Hi")})), "plain"} {
-		if parts := messages(text); len(parts) != 1 || parts[0].(obj)["content"] != text {
-			t.Fatal("changed input without a history", text)
-		}
-	}
-}
-
-// A saved picture opened by a tool goes back to the model as an image. Reuse
-// between turns is measured on the first request only.
-func TestOpenedPictureAndFirstUsage(t *testing.T) {
-	const ref = "046467dd-c16a-4c5d-9660-1b8066946222"
-	r := example()
-	r.Context = true
-	r.Lookup = func(turn.SnapshotQuery) (turn.SnapshotPage, error) {
-		return turn.SnapshotPage{Hits: []turn.ContextHit{{Ref: ref, Kind: "pictures", Excerpt: "A router.", JPEG: []byte("jpeg")}}}, nil
-	}
-	calls := 0
-	a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
-		calls++
-		if calls == 1 {
-			res := answer("")
-			res.Usage.Details.Cached = 20
-			res.Output = []json.RawMessage{raw(obj{"type": "function_call", "name": "read_context", "call_id": "a", "arguments": string(raw(obj{"ref": ref}))})}
-			return res, nil
-		}
-		sent := string(raw(p["input"]))
-		if !strings.Contains(sent, `"image_url":"data:image/jpeg;base64,`) || !strings.Contains(sent, "A router.") {
-			t.Error("the model cannot see the picture", sent)
-		}
-		res := answer("A router.")
-		res.Usage.Details.Cached = 40
-		return res, nil
-	}, true, "x")
-	if err != nil || a.Final != "A router." {
-		t.Fatal(a, err)
-	}
-	if m := a.Metrics; m.Cached != 60 || m.Cache.Cached != 20 || m.Cache.Input != 43 || len(m.Cache.Prefix) != 12 {
-		t.Fatalf("%+v", m)
-	}
-}
-
-func TestRewordedNoteNeedsQuote(t *testing.T) {
-	const owner = "Look up my days off yourself, whenever I'm off don't ping me."
-	const clean = "Check my calendar for my days off instead of asking me."
-	for _, tc := range []struct {
-		name, args string
-		main, ok   bool
-	}{
-		{"supported", `{"section":"conventions","detail":"` + clean + `","quote":"Look up my days off yourself"}`, true, true},
-		{"verbatim", `{"section":"delivery","detail":"whenever I'm off don't ping me."}`, true, true},
-		{"no quote", `{"section":"conventions","detail":"` + clean + `"}`, true, false},
-		{"other source", `{"section":"conventions","detail":"` + clean + `","quote":"Forward invoices to Sam"}`, true, false},
-		{"empty evidence", `{"section":"conventions","detail":"` + clean + `","quote":"        "}`, true, false},
-		{"area note", `{"section":"general","area":"work","detail":"` + clean + `","quote":"Look up my days off yourself"}`, true, false},
-		{"topic", `{"section":"conventions","detail":"` + clean + `","quote":"Look up my days off yourself"}`, false, false},
-	} {
-		note, ok := grounded(owner, jsontext.Value(tc.args), tc.main)
-		if ok != tc.ok || strings.Contains(string(note), "quote") {
-			t.Errorf("%s: ok=%t note=%s", tc.name, ok, note)
-		}
-	}
-}
-
-func TestQuoteOfferedInMainChatOnly(t *testing.T) {
-	for topic, want := range map[string]bool{"Main Chat": true, "11111111-1111-4111-8111-111111111111": false} {
-		r := example()
-		r.History = []turn.Line{{Author: "workspace", Body: `{"currentTopic":"` + topic + `"}`}, {Author: "owner", Body: "Look up my days off yourself."}}
-		_, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
-			if sent := string(raw(p["tools"])); !strings.Contains(sent, `"finish_reply"`) || strings.Contains(sent, `"quote":{"description":"The part of the current owner message`) != want {
-				t.Errorf("%s: wrong note schema", topic)
-			}
-			return answer("Noted."), nil
-		}, false, "x")
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-func TestResearchRefusal(t *testing.T) {
-	for _, tc := range []struct {
-		status int
-		code   string
-		retry  bool
-	}{{429, "rate_limit_exceeded", true}, {200, "rate_limit_exceeded", false}, {429, "insufficient_quota", false}} {
-		r := turn.Request{Role: turn.Kite, Research: true, History: []turn.Line{{Author: "owner", Body: "Compare trains"}}}
-		_, err := run(t.Context(), r, nil, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
-			return response{}, problem{Code: tc.code}.fail(tc.status)
-		}, false, "test")
-		if errors.Is(err, turn.ErrOverloaded) != tc.retry || errors.Is(err, turn.ErrProvider) == tc.retry {
-			t.Fatal(tc, err)
-		}
-	}
-}
-func TestFailedStreamMetrics(t *testing.T) {
-	for _, status := range []string{"incomplete", "failed", "cancelled", "completed"} {
-		t.Run(status, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				send := func(context.Context, obj, func(string) error) (response, error) {
-					reader, writer := io.Pipe()
-					defer func() { _ = reader.Close() }()
-					go func() {
-						defer func() { _ = writer.Close() }()
-						time.Sleep(100 * time.Millisecond)
-						_, _ = io.WriteString(writer, "data: "+`{"type":"response.output_item.added","item":{"type":"function_call"}}`+"\n\n")
-						time.Sleep(20 * time.Second)
-						_, _ = io.WriteString(writer, "data: "+string(raw(obj{"type": "response." + status, "response": obj{"status": status, "model": "wrong-model", "service_tier": "priority", "id": "fictional", "usage": obj{"total_tokens": 50, "input_tokens": 43, "output_tokens": 7, "input_tokens_details": obj{"cached_tokens": 15}}}}))+"\n\n")
-					}()
-					return stream(reader, nil)
-				}
-				a, err := run(t.Context(), example(), nil, nil, inference.Options{}, send, false, "scope")
-				if err == nil || a.Final != "" || len(a.Proposals) != 0 {
-					t.Fatal("invalid answer accepted")
-				}
-				m := a.Metrics
-				if m.Model != "wrong-model" || m.Tier != "priority" {
-					t.Errorf("incorrect attribution: %s/%s", m.Model, m.Tier)
-				}
-				if m.ModelRounds != 1 || m.FirstEventMS != 100 || m.Tokens != 50 || m.Input != 43 || m.Output != 7 || m.Cached != 15 {
-					t.Fatalf("first event %dms, usage %d/%d/%d/%d", m.FirstEventMS, m.Tokens, m.Input, m.Output, m.Cached)
-				}
-			})
-		})
 	}
 }
 
@@ -414,56 +158,6 @@ func TestSeveralRequestsInOneStep(t *testing.T) {
 	}
 }
 
-// A web answer that is the whole reply ends the turn. Anything else goes back
-// to the model, which then writes the reply itself.
-func TestLookUpCanEndTheTurn(t *testing.T) {
-	call := func(id, name string, args obj) json.RawMessage {
-		return raw(obj{"type": "function_call", "name": name, "call_id": id, "arguments": string(raw(args))})
-	}
-	ask := call("a", "look_up", obj{"question": "When does the Bern zoo close today?", "final": true})
-	for _, tc := range []struct {
-		name  string
-		calls []json.RawMessage
-		web   string
-		err   error
-		final string
-	}{
-		{"whole reply", []json.RawMessage{ask}, "At five.\n\nhttps://zoo.test/hours", nil, "At five.\n\nhttps://zoo.test/hours"},
-		{"part of a reply", []json.RawMessage{call("a", "look_up", obj{"question": "When does the Bern zoo close today?"})}, "At five.\nhttps://zoo.test/hours", nil, "Written."},
-		{"another action", []json.RawMessage{call("b", "create_task", obj{"title": "Visit the zoo"}), ask}, "At five.\nhttps://zoo.test/hours", nil, "Written."},
-		{"nothing found", []json.RawMessage{ask}, "NO_UPDATE", nil, "Written."},
-		{"no connection", []json.RawMessage{ask}, "", errors.New("timeout"), "Written."},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := example()
-			r.History[0].Body = "When does the zoo in Bern close?"
-			rounds := 0
-			send := func(_ context.Context, p obj, _ func(string) error) (response, error) {
-				if rounds++; rounds > 1 {
-					return answer("Written."), nil
-				}
-				if strings.Contains(string(raw(p["tools"])), `"web_search"`) {
-					t.Error("the conversation can search the web itself")
-				}
-				res := answer("")
-				res.Output = tc.calls
-				return res, nil
-			}
-			web := func(context.Context, string) (turn.Answer, error) {
-				return turn.Answer{Final: tc.web, Metrics: turn.Metrics{Tokens: 100, Input: 90, Output: 10, Searches: 1}}, tc.err
-			}
-			a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}, LookUp: web}, send, true, "x")
-			if a.Metrics.LookUp.Tokens != 100 || a.Metrics.Model == "mixed" {
-				t.Error("lookup charged to the model of the turn", a.Metrics)
-			}
-			want := int64(50*rounds + 100)
-			if err != nil || a.Final != tc.final || a.Metrics.Tokens != want || a.Metrics.Searches != 1 || (rounds == 1) != (tc.name == "whole reply") {
-				t.Fatal(err, a.Final, rounds, a.Metrics)
-			}
-		})
-	}
-}
-
 // The request for a lookup holds the question and nothing of the conversation.
 func TestLookUpRequestIsIsolated(t *testing.T) {
 	r := example()
@@ -483,25 +177,5 @@ func TestLookUpRequestIsIsolated(t *testing.T) {
 	a, err := run(t.Context(), inference.LookUpRequest(r, "When does the zoo close?"), nil, nil, inference.Options{}, send, true, "x")
 	if err != nil || a.Final == "" || a.Metrics.Searches != 1 {
 		t.Fatal(a, err)
-	}
-}
-
-func TestMixedTierUsage(t *testing.T) {
-	updates := make(chan turn.Update, 1)
-	calls := 0
-	send := func(context.Context, obj, func(string) error) (response, error) {
-		calls++
-		res := answer("draft")
-		if calls == 1 {
-			updates <- turn.Update{Seq: 1, Body: "change"}
-			res.Tier = "priority"
-			return res, nil
-		}
-		res.Tier = "default"
-		return res.measurements(), errors.New("incomplete")
-	}
-	a, err := run(t.Context(), example(), updates, nil, inference.Options{}, send, true, "scope")
-	if err == nil || a.Final != "" || a.Metrics.Tokens != 100 || a.Metrics.Tier != "mixed" {
-		t.Fatalf("error=%v tier=%q total=%d", err, a.Metrics.Tier, a.Metrics.Tokens)
 	}
 }

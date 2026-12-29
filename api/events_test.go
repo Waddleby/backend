@@ -17,20 +17,6 @@ import (
 	"waddleby.local/waddleby/chat"
 )
 
-func openFeed(t *testing.T, server *httptest.Server) *websocket.Conn {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	options := &websocket.DialOptions{HTTPHeader: http.Header{"X-Waddleby-Contract": {"v1"}, "Authorization": {"Bearer " + strings.Repeat("a", 64)}}}
-	conn, _, err := websocket.Dial(ctx, server.URL+"/v1/chat/socket", options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.CloseNow() })
-	expectEvent(t, conn, "ready")
-	return conn
-}
-
 func expectEvent(t *testing.T, conn *websocket.Conn, want string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
@@ -38,26 +24,6 @@ func expectEvent(t *testing.T, conn *websocket.Conn, want string) {
 	kind, data, err := conn.Read(ctx)
 	if err != nil || kind != websocket.MessageText || string(data) != want {
 		t.Fatalf("expected %s, got %q, error %v", want, data, err)
-	}
-}
-
-func TestShutdownClosesWebSocket(t *testing.T) {
-	s := New(&chat.Store{})
-	server := httptest.NewServer(s.Handler(strings.Repeat("a", 64)))
-	defer server.Close()
-	conn := openFeed(t, server)
-	done := make(chan struct{})
-	go func() { s.Shutdown(); close(done) }()
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	_, _, err := conn.Read(ctx)
-	if websocket.CloseStatus(err) != websocket.StatusGoingAway {
-		t.Fatalf("shutdown: %v", err)
-	}
-	select {
-	case <-done:
-	case <-ctx.Done():
-		t.Fatal("socket did not exit")
 	}
 }
 

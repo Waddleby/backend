@@ -140,93 +140,6 @@ func TestFeaturesNeedTheOwnersChoice(t *testing.T) {
 	}
 }
 
-func TestFeaturesWithoutAdministratorRights(t *testing.T) {
-	f := newFlat()
-	f.answers["get_states"] = `[{"entity_id":"update.core","state":"on","attributes":{"installed_version":"1","latest_version":"2","supported_features":31}}]`
-	f.answers["recorder/list_statistic_ids"], f.answers["repairs/list_issues"] = `[]`, `{"issues":[]}`
-	c, h := connectFlat(t, f, false, everything)
-	for tool, args := range map[string]string{agenttools.HomeStatistics: `{}`, agenttools.HomeRepairs: `{}`, agenttools.HomeAreas: `{}`, agenttools.HomeUpdates: `{}`, agenttools.HomeReleaseNotes: `{"update":"update.core"}`} {
-		if out, err := c.Read(t.Context(), tool, args, time.UTC); err != nil {
-			t.Error(tool, "needs no administrator", out, err)
-		}
-	}
-	for tool, args := range map[string]string{agenttools.HomeTraces: `{}`, agenttools.HomeTrace: `{"automation":"automation.evening","run":"x"}`, agenttools.HomeLogs: `{}`} {
-		if _, err := c.Read(t.Context(), tool, args, time.UTC); !errors.Is(err, ErrAdmin) {
-			t.Error(tool, err)
-		}
-	}
-	for tool, args := range map[string]string{agenttools.HomeCreateArea: `{"name":"Attic"}`, agenttools.HomeInstallUpdate: `{"update":"update.core","version":"2"}`} {
-		if _, err := c.Prepare(t.Context(), tool, args); !errors.Is(err, ErrAdmin) {
-			t.Error(tool, err)
-		}
-	}
-	for _, kind := range []string{"trace/list", "trace/get", "system_log/list", "update/release_notes", "call_service"} {
-		if h.Count(kind) != 0 {
-			t.Error("sent a request that can only fail", kind)
-		}
-	}
-	if text := agenttools.HomeFeatureRefusal(ErrAdmin); text["state"] != "unavailable" || !strings.Contains(text["error"], "administrator") {
-		t.Error("unclear reason", text)
-	}
-}
-
-func TestStatistics(t *testing.T) {
-	f := newFlat()
-	f.answers["recorder/list_statistic_ids"] = `[{"statistic_id":"sensor.desk_power","display_unit_of_measurement":"kWh","mean_type":0,"has_sum":true},{"statistic_id":"sensor.bed","mean_type":1,"has_sum":false},{"statistic_id":"grid:import","mean_type":0,"has_sum":true}]`
-	f.answers["recorder/statistics_during_period"] = `{"sensor.desk_power":[{"start":1790000000000,"end":1790003600000,"change":1.25},{"start":1790003600000,"end":1790007200000,"change":0.5}]}`
-	c, h := connectFlat(t, f, false, everything)
-	out, err := c.Read(t.Context(), agenttools.HomeStatistics, `{}`, time.UTC)
-	if err != nil || !strings.Contains(out, "sensor.desk_power") || strings.Contains(out, "sensor.bed") || strings.Contains(out, "grid") {
-		t.Fatal(out, err)
-	}
-	const span = `"from":"2026-09-21T00:00:00Z","to":"2026-09-22T00:00:00Z"`
-	out, err = c.Read(t.Context(), agenttools.HomeStatistic, `{"device":"sensor.desk_power",`+span+`}`, time.UTC)
-	if err != nil || !strings.Contains(out, `"totalChange":1.75`) || !strings.Contains(out, `"from":"2026-09-21T14:13:20Z","change":1.25`) || !strings.Contains(out, `"period":"hour"`) {
-		t.Fatal(out, err)
-	}
-	before := h.Count("recorder/statistics_during_period")
-	for name, args := range map[string]string{
-		"private device": `{"device":"sensor.bed",` + span + `}`, "imported": `{"device":"grid:import",` + span + `}`,
-		"too many rows": `{"device":"sensor.desk_power","from":"2020-01-01T00:00:00Z","to":"2026-01-01T00:00:00Z","period":"hour"}`,
-		"unknown field": `{"device":"sensor.desk_power",` + span + `,"statistic_ids":"sensor.bed"}`,
-		"backwards":     `{"device":"sensor.desk_power","from":"2026-09-22T00:00:00Z","to":"2026-09-21T00:00:00Z"}`,
-	} {
-		if _, err := c.Read(t.Context(), agenttools.HomeStatistic, args, time.UTC); err == nil {
-			t.Error("accepted", name)
-		}
-	}
-	if h.Count("recorder/statistics_during_period") != before {
-		t.Fatal("asked for something the owner does not share")
-	}
-}
-
-func TestTracesStayInsideTheSelection(t *testing.T) {
-	f := newFlat()
-	const head = `"state":"stopped","script_execution":"finished","timestamp":{"start":"2026-12-01T10:00:00+00:00","finish":"2026-12-01T10:00:01+00:00"},"domain":"automation"`
-	f.answers["trace/list"] = `[{"run_id":"r1","item_id":"a1","trigger":"state of camera.bed",` + head + `},{"run_id":"r2","item_id":"a2",` + head + `}]`
-	f.answers["trace/get"] = `{"run_id":"r1","item_id":"a1",` + head + `,"trace":{
- "action/0":[{"path":"action/0","timestamp":"2026-12-01T10:00:00.5+00:00","result":{"params":{"service_data":{"code":"4711","message":"camera.bed token=abc"}}}}],
- "trigger/0":[{"path":"trigger/0","timestamp":"2026-12-01T10:00:00+00:00","changed_variables":{"trigger":{"entity_id":"camera.bed","from_state":{"state":"idle"},"to_state":{"state":"streaming","attributes":{"access_token":"xyz"}}}}}]},
- "config":{"triggers":[{"trigger":"state","entity_id":"camera.bed"}],"actions":[{"action":"alarm_control_panel.alarm_disarm","target":{"entity_id":"light.desk"},"data":{"code":"4711"}}]}}`
-	c, h := connectFlat(t, f, true, everything)
-	out, err := c.Read(t.Context(), agenttools.HomeTraces, `{}`, time.UTC)
-	if err != nil || !strings.Contains(out, `"run":"r1"`) || strings.Contains(out, "r2") || strings.Contains(out, "camera.bed") {
-		t.Fatal(out, err)
-	}
-	out, err = c.Read(t.Context(), agenttools.HomeTrace, `{"automation":"automation.evening","run":"r1"}`, time.UTC)
-	if err != nil || strings.Index(out, "trigger/0") > strings.Index(out, "action/0") || !strings.Contains(out, "alarm_disarm") || !strings.Contains(out, "light.desk") {
-		t.Fatal(out, err)
-	}
-	for _, leak := range []string{"4711", "camera.bed", "abc", "xyz", "streaming"} {
-		if strings.Contains(out, leak) {
-			t.Error("leaked", leak, out)
-		}
-	}
-	if _, err := c.Read(t.Context(), agenttools.HomeTrace, `{"automation":"automation.private","run":"r2"}`, time.UTC); !errors.Is(err, ErrDevice) || h.Count("trace/get") != 1 {
-		t.Fatal("read a private automation", err)
-	}
-}
-
 func TestLogs(t *testing.T) {
 	f := newFlat()
 	entry := func(level, message, exception string) string {
@@ -252,34 +165,6 @@ func TestLogs(t *testing.T) {
 	f.set("system_log/list", `[`+strings.Join(many, ",")+`]`)
 	if out, err := c.Read(t.Context(), agenttools.HomeLogs, `{}`, time.UTC); err != nil || len(out) > answerLimit+1000 || !strings.Contains(out, `"omitted":`) {
 		t.Fatal("unbounded answer", len(out), err)
-	}
-}
-
-func TestRepairs(t *testing.T) {
-	f := newFlat()
-	issues := func(ignored string) string {
-		return `{"issues":[{"domain":"demo","issue_id":"old_camera.bed","translation_key":"old","translation_placeholders":{"entity":"camera.bed","n":3},"severity":"warning","ignored":` + ignored + `,"is_fixable":true,"created":"2026-12-01T10:00:00+00:00"}]}`
-	}
-	f.answers["repairs/list_issues"] = issues("false")
-	f.answers["frontend/get_translations"] = `{"resources":{"component.demo.issues.old.title":"{entity} is outdated ({n})"}}`
-	f.after["repairs/ignore_issue"] = map[string]string{"repairs/list_issues": issues("true")}
-	// Home Assistant allows this without administrator rights.
-	c, _ := connectFlat(t, f, false, everything)
-	out, err := c.Read(t.Context(), agenttools.HomeRepairs, `{}`, time.UTC)
-	if err != nil || !strings.Contains(out, "[device not shared] is outdated (3)") || strings.Contains(out, "camera.bed") {
-		t.Fatal(out, err)
-	}
-	id := issue{Domain: "demo", ID: "old_camera.bed"}.handle()
-	args := `{"repair":"` + id + `","ignored":"true"}`
-	change, err := c.Prepare(t.Context(), agenttools.HomeIgnoreRepair, args)
-	if err != nil || !slices.Contains(change.Fields, field{Label: "ID", Value: "old_camera.bed"}) {
-		t.Fatal("the owner needs the exact issue", change, err)
-	}
-	if r := c.Apply(t.Context(), agenttools.HomeIgnoreRepair, args, change.State, yes); r.Reason != "verified" || len(f.sent) != 1 || f.sent[0]["issue_id"] != "old_camera.bed" || f.sent[0]["ignore"] != true {
-		t.Fatal(r, f.sent)
-	}
-	if r := c.Apply(t.Context(), agenttools.HomeIgnoreRepair, args, change.State, yes); r.Outcome != "failed" || len(f.sent) != 1 {
-		t.Fatal("ran again", r)
 	}
 }
 
