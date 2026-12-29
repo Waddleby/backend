@@ -56,19 +56,21 @@ const (
 
 var closing = regexp.MustCompile(`^[.?!…。？！]+$`)
 
-func (t *liveTalk) receive(e liveEvent) {
+// receive reports whether the caller said something new. Noise, silence and a
+// muted microphone produce no words.
+func (t *liveTalk) receive(e liveEvent) (spoke bool) {
 	if e.ID != "" && !t.first(e.ID) {
-		return
+		return false
 	}
 	switch e.Type {
 	case "session.input_transcript.delta", "session.output_transcript.delta":
 		if e.Delta == "" || e.Start == nil || e.End == nil || *e.Start < 0 || *e.End < *e.Start {
-			return
+			return false
 		}
 		s := said{e.Type == "session.input_transcript.delta", e.Delta, *e.Start, *e.End}
 		if mark := strings.TrimSpace(s.text); closing.MatchString(mark) {
 			t.close(s, mark)
-			return
+			return false
 		}
 		t.lines = extend(t.lines, s)
 		if s.owner {
@@ -78,11 +80,13 @@ func (t *liveTalk) receive(e liveEvent) {
 		if len(t.lines) > 200 {
 			t.lines = slices.Clone(t.lines[100:])
 		}
+		return s.owner && strings.TrimSpace(s.text) != ""
 	case "session.delegation.created":
 		if e.Delegation.ID != "" && e.Delegation.Target == "client" && e.Offset != nil && *e.Offset > t.cutoff && t.first("delegation "+e.Delegation.ID) {
 			t.pending = append(t.pending, e)
 		}
 	}
+	return false
 }
 
 // first is false for an event that the provider repeats after reconnecting.

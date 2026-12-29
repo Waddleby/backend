@@ -33,7 +33,7 @@ func TestBrowserSocket(t *testing.T) {
 	defer service.Close()
 	revoked := make(chan struct{})
 	s := New(nil)
-	s.WebSession = func(key string, _ bool) bool { return key == "session" }
+	s.Web = &fakeSessions{key: "session"}
 	s.Device = func(key string) <-chan struct{} {
 		if key == "device" {
 			return revoked

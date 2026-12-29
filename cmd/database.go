@@ -204,7 +204,7 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 		return err
 	}
 	srv.Device = web.Device
-	srv.WebSession = web.WebSession
+	srv.Web = web
 	store.LinkedApps = client.Apps
 	store.Approvals = client
 	store.DiscardReview = client.Discard

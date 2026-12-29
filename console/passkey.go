@@ -274,7 +274,7 @@ func (c *Console) passkeys(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 		return
 	}
-	c.issueSession(w)
+	c.issueSession(w, r)
 }
 
 func (c *Console) passkeyStatus(r *http.Request) string {

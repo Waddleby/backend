@@ -37,6 +37,8 @@ type callStore interface {
 // connection and offers no way to refuse it. It is dropped unread.
 type managedCall struct {
 	chat.LiveCall
+	holder
+	until time.Time // Only for a call that keeps a browser session open.
 	store callStore
 	voice *liveVoice
 	url   string
@@ -59,15 +61,20 @@ const (
 	joinTimeout = 4 * time.Second
 	// A lost connection usually returns at once. After this the call is gone.
 	rejoinFor = time.Minute
+	// The page ends a call after an hour and says why. This is for a page that
+	// does not, because speech keeps its session open.
+	longestCall = 61 * time.Minute
+	// The provider finishes what it is saying first.
+	closeTimeout = 15 * time.Second
 )
 
 // joinCall connects before the app gets its answer. If that fails the app
 // handles the call alone.
-func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall) bool {
+func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall, h holder) bool {
 	if c.Session == "" {
 		return false
 	}
-	m := &managedCall{LiveCall: c, store: s.store, voice: v, url: s.liveURL()}
+	m := &managedCall{LiveCall: c, holder: h, until: time.Now().Add(longestCall), store: s.store, voice: v, url: s.liveURL()}
 	dial, cancel := context.WithTimeout(ctx, joinTimeout)
 	defer cancel()
 	conn, err := m.attach(dial)
@@ -225,7 +232,14 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 	if len(m.talk.pending) > 0 {
 		settled = time.After(lateMS * time.Millisecond)
 	}
+	var limit <-chan time.Time
+	if m.heard != nil {
+		limit = time.After(time.Until(m.until))
+	}
 	for {
+		if m.over() {
+			return m.hangUp(ctx, conn, events, failed)
+		}
 		changed := m.store.Watch()
 		if err := m.report(ctx, conn); err != nil {
 			return err
@@ -237,6 +251,9 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 		case err := <-failed:
 			return err
 		case <-changed:
+		case <-m.gone:
+		case <-limit:
+			return m.hangUp(ctx, conn, events, failed)
 		case <-alive.C:
 			_ = m.store.KeepCall(ctx, m.ID)
 		case <-settled:
@@ -256,13 +273,38 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 				}
 			default:
 				waiting := len(m.talk.pending)
-				m.talk.receive(e)
+				if m.talk.receive(e) && m.heard != nil {
+					m.heard()
+				}
 				// Let the captions catch up with the signal.
 				if len(m.talk.pending) > waiting {
 					settled = time.After(lateMS * time.Millisecond)
 				}
 			}
 			goto wait
+		}
+	}
+}
+
+// hangUp ends the call for everyone in it. A page or an app that lost its
+// access may not do that anymore.
+func (m *managedCall) hangUp(ctx context.Context, conn *websocket.Conn, events <-chan liveEvent, failed <-chan error) error {
+	ctx, cancel := context.WithTimeout(ctx, closeTimeout)
+	defer cancel()
+	if err := wsjson.Write(ctx, conn, map[string]string{"type": "session.close", "event_id": "hang_up"}); err != nil {
+		return err
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			slog.Warn("live call", "stage", "hang_up", "reason", "unconfirmed")
+			return errCallOver
+		case err := <-failed:
+			return err
+		case e := <-events:
+			if e.Type == "session.closed" {
+				return errCallOver
+			}
 		}
 	}
 }
@@ -275,6 +317,9 @@ func copiedAudio(data []byte) bool {
 // request hands the caller's words to the owner's agent. The ID follows from
 // the delegation, so a repeated event never starts the work twice.
 func (m *managedCall) request(ctx context.Context, conn *websocket.Conn) error {
+	if m.over() {
+		return nil
+	}
 	id, words := m.talk.take()
 	if id == "" {
 		return nil

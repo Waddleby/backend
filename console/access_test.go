@@ -172,3 +172,104 @@ func TestOneTimeEnrollment(t *testing.T) {
 		t.Fatal("reissued password after setup")
 	}
 }
+
+// Words in a call keep the page open for the call and for nothing else.
+func TestCallKeepsSession(t *testing.T) {
+	c, mux := testServer(t)
+	var out strings.Builder
+	if err := c.OpenEnrollment(&out, ""); err != nil {
+		t.Fatal(err)
+	}
+	words := strings.Fields(out.String())
+	invoke := func(method, path, key, body string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, "https://example.org/v1/settings"+path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			r.Header.Set("Authorization", "Bearer "+key)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatal(method, path, w.Code, want)
+		}
+		return w
+	}
+	login := func(key, bootstrap string) string {
+		t.Helper()
+		var reply map[string]string
+		body := `{"password":"a synthetic choice","bootstrap":"` + bootstrap + `"}`
+		if err := json.Unmarshal(invoke("POST", "/login", key, body, 200).Body.Bytes(), &reply); err != nil {
+			t.Fatal(err)
+		}
+		return reply["session"]
+	}
+	state := func(key string, open bool, call string) {
+		t.Helper()
+		if gotOpen, gotCall := c.WebSession(key, true); gotOpen != open || gotCall != call {
+			t.Fatal("session", gotOpen, gotCall)
+		}
+	}
+	tab := login("", words[len(words)-1])
+	s := c.access.sessions[tab]
+	ago := func(used, heard time.Duration) { s.used, s.heard = time.Now().Add(-used), time.Now().Add(-heard) }
+
+	// A list that refreshes itself is no use of the page. A click is.
+	ago(29*time.Minute, time.Hour)
+	invoke("GET", "", tab, "", 200)
+	if time.Since(s.used) < 29*time.Minute {
+		t.Fatal("reading settings extended the session")
+	}
+	invoke("GET", "/devices", tab, "", 200)
+	if time.Since(s.used) > time.Minute {
+		t.Fatal("a click did not extend the session")
+	}
+
+	ago(31*time.Minute, time.Hour)
+	s.heard = time.Now().Add(-29 * time.Minute)
+	c.Heard(tab, "call")
+	state(tab, true, "call")
+	state(tab, true, "call") // The touch before changed nothing.
+	for _, path := range []string{"", "/devices", "/gateway", "/passkeys", "/skills"} {
+		if w := invoke("GET", path, tab, "", 401); !strings.Contains(w.Header().Get("WWW-Authenticate"), "insufficient_user_authentication") {
+			t.Fatal("no request to sign in again", path)
+		}
+	}
+	invoke("POST", "/password", tab, `{"current":"a synthetic choice","password":"another choice"}`, 401)
+	invoke("POST", "/login", tab, `{"password":"a wrong choice"}`, 401)
+	state(tab, true, "call")
+	if login(tab, "") != tab {
+		t.Fatal("signing in again would end the call")
+	}
+	state(tab, true, "")
+
+	// The usual half hour starts from the last words. Nothing revives it.
+	ended := c.Ended(tab)
+	ago(31*time.Minute, 31*time.Minute)
+	c.Heard(tab, "call")
+	state(tab, false, "")
+	select {
+	case <-ended:
+	default:
+		t.Fatal("the call of an expired session goes on")
+	}
+
+	// Another tab changes the password, or this one signs out during a call.
+	one, other := login("", ""), login("", "")
+	ended = c.Ended(other)
+	invoke("POST", "/password", one, `{"current":"a synthetic choice","password":"another choice"}`, 204)
+	select {
+	case <-ended:
+	default:
+		t.Fatal("the call of another session goes on")
+	}
+	s, ended = c.access.sessions[one], c.Ended(one)
+	ago(31*time.Minute, 0)
+	c.Heard(one, "call")
+	invoke("DELETE", "/devices", one, "", 204)
+	select {
+	case <-ended:
+	default:
+		t.Fatal("signing out left the call open")
+	}
+}

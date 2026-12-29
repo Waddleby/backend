@@ -24,6 +24,10 @@ The v1 workspace feature `profileContext` uses memory.change with category ident
 
 An unclaimed server prints a temporary password on startup, valid for 30 minutes. Send it as `bootstrap` with a distinct new password (at least 8 characters, at most 512 UTF-8 bytes) to settings login. The returned session can also authorize v1 chat HTTP requests with the normal contract header. Browser sockets offer the `waddleby.v1` subprotocol on the same origin and send that session as their first text frame within five seconds. No history or previews are sent before authentication. Native clients retain their bearer headers. Locking ends both forms of browser access.
 
+A browser session ends 30 minutes after its last use. Requests that change something count as use, and so does `GET /v1/settings/devices`, which a page sends after a click or key press. Other reads and the saved call record do not. With the `callSession` feature, the caller's words in a `managed` call keep the session open too. The server counts only words that its own connection to the call receives, never a report from the page. Without them the session ends 30 minutes after the last use or the last words, whichever is later.
+
+Once only a call keeps a session open, it can read the newest messages of the conversation the call started in (`chat.history` with its `scope` and without `before`), follow the socket and save the call record. Everything else answers 401 with `sign_in_again` and `WWW-Authenticate: Bearer error="insufficient_user_authentication"`, on the socket `sign_in_again` alone. The browser socket closes with 3003. Nothing ran. Keep the page and the call open, and sign in with the current session in `Authorization`. That renews the same session. Do not repeat the refused request by yourself, because someone else may have started it. Any other 401 ends the session.
+
 On an explicitly configured HTTPS origin the login response indicates passkey availability. Begin with passkey register or login. Use the returned publicKey options with the browser credential API, then submit the JSON result with X-Waddleby-Challenge set to the returned id. Registration and removal require a settings session. Each ceremony is single use, verifies the owner locally and expires after two minutes. List registered passkeys with `GET /v1/settings/passkeys` and remove one by its `id` with passkey revoke. `remove` still clears all of them. These routes are additive, so a server without them answers 404.
 
 ## Side questions
@@ -268,6 +272,7 @@ HTTP application errors use `{"error":"reason"}`. WebSocket errors add the corre
 | --- | --- | --- |
 | 400, 413, 415, 422 | `invalid_window`, `invalid_body`, `json_required`, `invalid_message`, `invalid_work`, `invalid_prompt`, `invalid_memory`, `memory_full`, `invalid_voice_offer` | Keep editable input and correct the request. |
 | 401 | `unauthorized` | Stop retries and request a new connection. |
+| 401 | `sign_in_again` | Only a call keeps this browser session open. See [Web access](#web-access). |
 | 404 | `voice_disabled` | Disable the optional feature. |
 | 409 | `command_conflict`, `prompt_changed`, `work_changed`, `work_busy`, `memory_changed`, `memory_duplicate` | Distinguish ID reuse, stale evidence, busy work and duplicate notes. Refresh and retain drafts. Never automatically reapprove. |
 | 410 | `prompt_gone` | Remove the prompt and refresh. |
@@ -390,6 +395,7 @@ With the `managedCalls` feature, create the ID of the call record first and send
 - It reads the transcript of both sides, turns each delegation into a request and sends it to the owner's agent.
 - It returns every reply, and the result of research that the call started. Later words never cancel a result. Only a correction or a cancellation of the work does.
 - It reconnects by itself and never repeats a request or a result.
+- It ends the call at the provider when the browser session that started it ends, or when the device is removed. A call from a browser also ends after 61 minutes. The page ends it after an hour and says why.
 
 The client then ignores `session.delegation.created` and sends no replies to the voice. It still sends what only it knows: the greeting, open questions, cards on screen, and when the camera starts or stops. It still uploads the call record under the same ID. Without `managed` the server could not connect, so the client handles delegations as described next.
 

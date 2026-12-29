@@ -129,11 +129,14 @@ func (b *sideband) expect(c *websocket.Conn, kind, text string) sideEvent {
 	return e
 }
 
-func startManaged(t *testing.T, b *sideband) (*fakeCalls, *Server) {
+func startManaged(t *testing.T, b *sideband, hold ...func(*managedCall)) (*fakeCalls, *Server) {
 	f := &fakeCalls{changed: make(chan struct{}), told: map[string]int{}, closed: make(chan struct{})}
 	s := New(nil)
 	m := &managedCall{ID: "046467dd-c16a-4c5d-9660-1b8066946222", Session: "live_1", store: f,
 		voice: &liveVoice{key: "key", transport: http.DefaultTransport}, url: b.url}
+	for _, set := range hold {
+		set(m)
+	}
 	// As in joinCall, the deadline of the handshake ends before the call does.
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	conn, err := m.attach(ctx)
@@ -237,4 +240,56 @@ func TestManagedCallReconnects(t *testing.T) {
 		t.Fatal("shutdown ended the call")
 	default:
 	}
+}
+
+// Only the caller's own words keep a browser session open. Signing out and the
+// hour end the call at the provider, whatever the page does.
+func TestCallHoldsSession(t *testing.T) {
+	b := newSideband(t)
+	web := &fakeSessions{key: "tab", ended: make(chan struct{})}
+	s := New(nil)
+	s.Web = web
+	signedIn := context.WithValue(t.Context(), sessionKey{}, "tab")
+	hold := func(until time.Duration) func(*managedCall) {
+		return func(m *managedCall) {
+			m.holder, m.until = s.holder(signedIn, voiceOffer{ChatID: m.ID}), time.Now().Add(until)
+		}
+	}
+	hungUp := func(f *fakeCalls, c *websocket.Conn) {
+		t.Helper()
+		var e sideEvent
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if err := wsjson.Read(ctx, c, &e); err != nil || e.Type != "session.close" {
+			t.Fatal("the call went on", e, err)
+		}
+		b.say(c, `{"type":"session.closed"}`)
+		select {
+		case <-f.closed:
+		case <-ctx.Done():
+			t.Fatal("call stayed open")
+		}
+	}
+	f, _ := startManaged(t, b, hold(time.Hour))
+	c := b.next()
+	// A muted microphone still sends audio, and the voice may talk to itself.
+	b.say(c, `{"type":"session.input_audio.append","audio":"AAAA"}`, heardQuestion,
+		`{"type":"session.input_transcript.delta","event_id":"dot","start_ms":1000,"end_ms":1100,"delta":"."}`)
+	f.add(chat.CallNews{Turn: "one", Body: "Still quiet."})
+	b.expect(c, "commentary", "Still quiet.")
+	if n := web.heard.Load(); n != 0 {
+		t.Fatal("silence kept the session open", n)
+	}
+	// The provider replays words after a reconnect.
+	b.say(c, heardAnswer, heardAnswer, firstRequest)
+	b.expect(c, "thinking", "accepted")
+	if n := web.heard.Load(); n != 1 {
+		t.Fatal("speech was not counted once", n)
+	}
+	close(web.ended)
+	hungUp(f, c)
+
+	web.ended = make(chan struct{})
+	f, _ = startManaged(t, b, hold(0))
+	hungUp(f, b.next())
 }

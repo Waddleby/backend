@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/http"
 	"time"
 
@@ -22,7 +23,7 @@ func (s *Server) Shutdown() {
 // which has already sent its key as a header.
 func (s *Server) accept(w http.ResponseWriter, r *http.Request) (conn *websocket.Conn, session string, ok bool) {
 	w.Header().Del("Content-Type")
-	browser := s.WebSession != nil && r.Header.Get("Authorization") == "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol
+	browser := s.Web != nil && r.Header.Get("Authorization") == "" && r.Header.Get("Sec-WebSocket-Protocol") == browserProtocol
 	var opts *websocket.AcceptOptions
 	if browser {
 		opts = &websocket.AcceptOptions{Subprotocols: []string{browserProtocol}}
@@ -41,7 +42,11 @@ func (s *Server) accept(w http.ResponseWriter, r *http.Request) (conn *websocket
 	defer stop()
 	kind, raw, err := conn.Read(read)
 	session = string(raw)
-	if err != nil || kind != websocket.MessageText || session == "" || !s.WebSession(session, false) {
+	open := false
+	if err == nil && kind == websocket.MessageText && session != "" {
+		open, _ = s.Web.WebSession(session, false)
+	}
+	if !open {
 		s.Metrics.Count("socket", "denied")
 		_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
 		_ = conn.CloseNow()
@@ -103,8 +108,16 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	// First snapshot includes any answer already in progress on reconnect.
 	flush := time.After(0)
 	revoked, _ := r.Context().Value(revocationKey{}).(<-chan struct{})
+	if browser {
+		revoked = s.Web.Ended(session)
+	}
+	call := ""
 	valid := func(touch bool) bool {
-		if !browser || s.WebSession(session, touch) {
+		if !browser {
+			return true
+		}
+		var open bool
+		if open, call = s.Web.WebSession(session, touch); open {
 			return true
 		}
 		outcome = "denied"
@@ -117,6 +130,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-revoked:
 			outcome = "denied"
+			if browser {
+				_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
+			}
 			return
 		default:
 		}
@@ -139,13 +155,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			_ = conn.Close(websocket.StatusGoingAway, "server shutting down")
 			return
 		case <-revoked:
-			outcome = "denied"
-			return
+			continue // The loop starts with the refusal.
 		case request := <-requests:
 			select {
 			case <-revoked:
-				outcome = "denied"
-				return
+				continue
 			default:
 			}
 			req, ok := decodeSocketRequest(request)
@@ -156,7 +170,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			if !valid(req.mutation()) {
 				return
 			}
-			frame, err = s.respond(ctx, req, browser)
+			if call != "" && !req.duringCall(call) {
+				frame, err = json.Marshal(socketResponse{ID: req.ID, Error: signInAgain})
+			} else {
+				frame, err = s.respond(ctx, req, browser)
+			}
 			if err != nil {
 				return
 			}
