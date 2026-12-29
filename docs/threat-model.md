@@ -19,6 +19,7 @@ A model request can include relevant private data even when the agent has no dir
 ## Review and recovery
 
 - Recheck permissions and the exact proposed action at execution. A changed recipient, payload or account requires a fresh decision. If delivery is uncertain, check the provider before retrying.
+- An open approval can wait [up to a day](../deploy/connectors.md#how-long-an-approval-waits). Whoever holds an unlocked paired device or an open web session can read and decide it during that time. The same person could already ask Pip for a new action and approve it, so the window adds the text of waiting requests and no new power. What limits it: removing the device or signing out ends access at once, changing the permissions or the account ends its open requests, no decision can change a recipient or a target, each request runs at most once, and what it is about is read again first. Database backups made in that time contain the arguments of open requests.
 - Keep the HTTP listener on loopback. Use [HTTPS](../deploy/web.md#https-with-caddy) and a trusted network for remote access. Keep [metrics](../deploy/metrics.md) on their private network.
 - Remove a lost device in Settings. Revoke exposed grants at the provider and rotate affected credentials. Protect logs and snapshots separately, including historical copies made before a deletion.
 - Restore only a matching database and content snapshot. Keep automation and external integrations stopped while checking a restore. Reconcile pending actions before resuming.

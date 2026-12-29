@@ -153,7 +153,7 @@ Chat decisions work without push. APNs requires an Apple developer account, a si
 docker compose up -d --build --wait chat
 ```
 
-Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. If a ten-minute review expires during quiet hours it cannot be acted on later. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Delivery is best effort. The alert has generic text and opaque conversation and prompt or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval appears in Chat and For You. Opening a notification cannot grant consent.
+Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. A request that [waits for hours](#how-long-an-approval-waits) is announced when the quiet hours end. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Delivery is best effort. The alert has generic text and opaque conversation and prompt or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval appears in Chat and For You. Opening a notification cannot grant consent.
 
 Apple documents [client registration](https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns), [provider signing](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns) and [HTTP/2 delivery](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns).
 
@@ -161,6 +161,28 @@ Apple documents [client registration](https://developer.apple.com/documentation/
 ## Connector review cards
 
 Implement a local [PresentApproval](../connector/approval.go) function and register it in [approvalPresenters](../console/approval_cards.go). Render a copy of the arguments. Use ordered fields for the destination, timing and exact content. Explain any notifications or other effects. Name the confirmation after the action, and make refusal unambiguous. See [Calendar](../console/google_calendar.go) and [Discord](../connector/discord/settings.go). The gateway includes remaining inputs and keeps the immutable query for execution. Remote MCP servers receive a generic review with expanded arguments. No connector can inject scripts or choose an approval endpoint.
+
+### How long an approval waits
+
+| Request | Waits for up to |
+| --- | --- |
+| Email, draft, label on one message, reply in a Slack thread or direct message | 24 hours |
+| Answer to an invitation | 24 hours, at most until the meeting starts |
+| New or changed event, new time for a meeting | 24 hours, at most until the event is over or the new time has come |
+| Other changes in Drive, Sheets and Tasks, new files and documents, new issue or page on GitHub, Linear or Notion | 24 hours |
+| Read that needs approval | 24 hours. Nothing is read before |
+| Areas of Home Assistant | 24 hours |
+| Changes in an existing Doc or presentation | 12 hours. Google keeps a revision valid for 24, and Pip read it earlier |
+| Comment or pull request on GitHub, Linear or Notion, message to a Slack channel or on Discord | 4 hours. The gateway does not see how the conversation moves on |
+| Updates and repairs of Home Assistant | 4 hours |
+| Sharing or trashing a file, a mail filter, deleting an event | 1 hour |
+| Home Assistant device, such as a light or a lock | 10 minutes |
+| Any other change on a remote MCP server | 10 minutes. The gateway cannot read it again |
+| Step of a workflow | 10 minutes. The next step needs results that are only kept that long |
+
+If the gateway could not read what a request is about when Pip asked, for example because reading is blocked, the request also gets 10 minutes. Changing the permissions, the sign-in or the account ends its open requests at once.
+
+### The check before it runs
 
 Before an approved change runs, the gateway reads its subject again and compares it with what it read when Pip asked. If something differs, nothing runs and the card says what changed. If the gateway cannot look, nothing runs either. The account, its permission and the tool must still be the ones of the request.
 
