@@ -109,8 +109,10 @@ type Message struct {
 	Author        string                   `json:"author"`
 	Body          string                   `json:"body"`
 	CreatedAt     time.Time                `json:"createdAt"`
-	ReplyTo       *string                  `json:"replyTo,omitempty"`
-	State         *string                  `json:"state,omitempty"`
+	// MovedAt is when the reply to this message left the conversation to go on beside it.
+	MovedAt *time.Time `json:"movedAt,omitempty"`
+	ReplyTo *string    `json:"replyTo,omitempty"`
+	State   *string    `json:"state,omitempty"`
 }
 
 // LoginCode is gone after a few minutes. A client hides it then as well and
@@ -135,6 +137,8 @@ type ReplyChange struct {
 	State       string    `json:"state"`
 	CanRetry    bool      `json:"canRetry,omitzero"`
 	Retrying    bool      `json:"retrying,omitzero"`
+	// The reply goes on beside the conversation, or did so until it ended.
+	MovedAt *time.Time `json:"movedAt,omitempty"`
 }
 
 // ClientCapabilities describes wire support. It never grants permission or
@@ -219,11 +223,11 @@ func (s *Store) Ready(ctx context.Context) error {
 const retryableReply = `m.author='owner' AND e.state='failed' AND t.state='active'
     AND NOT e.memory_command AND e.steered_into IS NULL
     AND NOT EXISTS (SELECT FROM messages WHERE reply_to=m.id)
-    AND NOT EXISTS (SELECT FROM chat_entries n JOIN messages newer ON newer.id=n.message_id
-        WHERE n.conversation=e.conversation AND n.seq>e.seq AND (newer.author='owner' OR n.state IS NOT NULL))
+    AND (e.moved_at IS NOT NULL OR NOT EXISTS (SELECT FROM chat_entries n JOIN messages newer ON newer.id=n.message_id
+        WHERE n.conversation=e.conversation AND n.seq>e.seq AND (newer.author='owner' OR n.state IS NOT NULL)))
     AND NOT EXISTS (SELECT FROM chat_requests WHERE topic_id=m.topic_id AND response_seq>e.seq)`
 
-const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,''),e.memories_saved,e.memories_suggested,coalesce(e.steered_into::text,''),m.id::text, e.seq, m.author, m.body, m.rev,
+const messageBase = `SELECT date_trunc('second',e.moved_at),` + callProjection + `,coalesce(e.voice_call::text,''),e.memories_saved,e.memories_suggested,coalesce(e.steered_into::text,''),m.id::text, e.seq, m.author, m.body, m.rev,
        CASE WHEN e.state='failed' THEN ` + retryableReply + ` ELSE false END,
        e.retried AND coalesce(e.state IN ('queued','running'),false),
        date_trunc('second',m.created_at),m.reply_to::text,CASE WHEN m.author='owner' THEN e.state END,CASE WHEN t.is_chat THEN '' ELSE m.topic_id::text END,
@@ -259,7 +263,7 @@ func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
 	var card *messageWidget
 	var asked []Request
-	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Jobs, &m.Browsed, &m.Session, &m.Brief, &m.LoginCode)
+	err := row.Scan(&m.MovedAt, &m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Jobs, &m.Browsed, &m.Session, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
 	m.Widget = card.current()
 	m.Prompts = asPrompts(asked)
@@ -327,7 +331,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		if w.Forward {
 			rows, err := tx.Query(ctx, `SELECT `+callProjection+`,coalesce(e.steered_into::text,''),m.id::text,e.seq,m.rev,e.state,
                  CASE WHEN e.state='failed' THEN `+retryableReply+` ELSE false END,
-                 e.retried AND e.state IN ('queued','running')
+                 e.retried AND e.state IN ('queued','running'),date_trunc('second',e.moved_at)
                FROM chat_entries e JOIN messages m ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
                WHERE e.reply_seq>$1 AND e.seq<=$1 AND m.author='owner' AND (t.is_chat OR t.in_workspace)
                  AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))`, w.Cursor)
@@ -341,7 +345,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: "1.14.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "browserDecisions", "presence", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: "1.15.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "browserDecisions", "presence", "longReplies", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Prompts: integration.PromptKinds(),
 	}
 	p.Workspace, err = readWorkspace(ctx, tx)

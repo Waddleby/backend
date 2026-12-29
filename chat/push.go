@@ -155,7 +155,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
  WHEN p.kind='brief' AND EXISTS(SELECT FROM meeting_notices WHERE message_id=p.message_id) THEN 'meeting'
  WHEN EXISTS(SELECT FROM login_codes WHERE message_id=p.message_id) THEN 'code'
  WHEN EXISTS(SELECT FROM browser_runs WHERE message_id=p.message_id AND state='waiting' AND waits_for<>'again') THEN 'question'
- WHEN p.kind='reply' AND EXISTS(SELECT FROM messages WHERE id=p.message_id AND author<>'assistant') THEN 'unanswered'
+ WHEN p.kind='reply' AND EXISTS(SELECT FROM chat_entries WHERE message_id=p.message_id AND run_finished IS NOT NULL) THEN 'unanswered'
  WHEN p.kind='update' THEN coalesce(
  (SELECT 'question' FROM chat_requests WHERE message_id=p.message_id AND state='pending' LIMIT 1),
  (SELECT s.kind FROM chat_schedule_runs r JOIN chat_schedules s ON s.id=r.schedule_id WHERE r.message_id=p.message_id AND s.kind IN ('research','reminder')),p.kind)

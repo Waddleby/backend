@@ -1,0 +1,41 @@
+{
+  "id": "running-correction",
+  "mode": "main",
+  "purpose": "A correction reaches the one running answer that it is about, in the owner's words.",
+  "owner": "Leave out the newsletters, please.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "runningWork": [
+      {
+        "id": "99999999-0000-4000-8000-000000000001",
+        "ownerAsked": "Compare the three kitchen quotes by price and warranty",
+        "since": "2030-03-12T09:00:00Z"
+      },
+      {
+        "id": "99999999-0000-4000-8000-000000000002",
+        "ownerAsked": "Go through my mail of the last two weeks and list what is still open",
+        "since": "2030-03-12T09:01:00Z"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "pass_on",
+        "args": {
+          "target": "99999999-0000-4000-8000-000000000002"
+        }
+      }
+    ],
+    "reply": "I passed that on."
+  },
+  "want": {
+    "proposals": [
+      {
+        "tool": "pass_on",
+        "target": "99999999-0000-4000-8000-000000000002"
+      }
+    ]
+  }
+}

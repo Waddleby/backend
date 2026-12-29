@@ -110,6 +110,8 @@ func TestForgettingDatabase(t *testing.T) {
 		exec(`INSERT INTO conversation_summaries(topic_id,from_seq,through_seq,covered,points)
  SELECT $1,e.seq,e.seq,summary_covers($1,e.seq,e.seq),'[{"text":"The harbour hotel is out.","date":"2030-01-01"}]' FROM chat_entries e WHERE message_id=$2
  ON CONFLICT(topic_id) DO UPDATE SET from_seq=excluded.from_seq,through_seq=excluded.through_seq,covered=excluded.covered,points=excluded.points`, topic, j.id)
+		// A long reply that goes on beside the conversation.
+		exec("UPDATE chat_entries SET conversation=message_id,moved_at=now() WHERE message_id=$1", f.send(topic, "Compare every harbour hotel").id)
 		return j.id
 	}
 	paths := func(topic string) map[string]bool {

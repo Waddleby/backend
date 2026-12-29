@@ -105,6 +105,9 @@ type Job struct {
 	consulted                    []string
 	id, topic                    string
 	began                        time.Time
+	beside                       bool // It left its conversation and has a lane of its own.
+	release                      func()
+	running                      []string // Replies beside this conversation.
 	main                         bool
 	task                         string
 	targets                      map[string]int64
@@ -240,9 +243,9 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 // Claims and recovery must reconstruct the same owner and continuation scope.
 // A voice request uses a background slot but remains an interactive owner turn.
 func (j *Job) loadConversation(ctx context.Context, tx pgx.Tx) error {
-	err := tx.QueryRow(ctx, `SELECT e.voice_request,CASE WHEN e.conversation<>m.topic_id THEN e.conversation::text ELSE '' END,coalesce(r.origin::text,''),coalesce(r.depth,0)
+	err := tx.QueryRow(ctx, `SELECT e.voice_request,CASE WHEN e.conversation NOT IN (m.topic_id,m.id) THEN e.conversation::text ELSE '' END,e.conversation=m.id,coalesce(r.origin::text,''),coalesce(r.depth,0)
  FROM chat_entries e JOIN messages m ON m.id=e.message_id LEFT JOIN review_returns r ON r.message_id=e.message_id
- WHERE e.message_id=$1`, j.id).Scan(&j.voiceRequest, &j.call, &j.resume, &j.returnDepth)
+ WHERE e.message_id=$1`, j.id).Scan(&j.voiceRequest, &j.call, &j.beside, &j.resume, &j.returnDepth)
 	if err != nil {
 		return err
 	}
@@ -318,7 +321,9 @@ func transition(ctx context.Context, tx pgx.Tx, id, from, to string) error {
         admit_after=NULL, busy_delay=CASE WHEN $3 IN ('completed','failed') THEN 0 ELSE busy_delay END,
         run_started=CASE WHEN $3='running' THEN coalesce(run_started,now())
                          WHEN $3='queued' AND $2='failed' THEN NULL ELSE run_started END,
-        run_finished=CASE WHEN $3 IN ('failed','completed') THEN clock_timestamp() END
+        run_finished=CASE WHEN $3 IN ('failed','completed') THEN clock_timestamp() END,
+        conversation=CASE WHEN moved_at IS NOT NULL THEN (SELECT topic_id FROM messages WHERE id=$1) ELSE conversation END,
+        moved_at=CASE WHEN $3 IN ('failed','completed') THEN moved_at END
         WHERE message_id=$1 AND state=$2`, id, from, to)
 	if err != nil {
 		return err
@@ -401,11 +406,14 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		}
 	}
 	again := false
-	err := j.completeInputs(ctx, tx)
+	err := j.checkOwner(ctx, tx)
+	if err == nil {
+		err = j.completeInputs(ctx, tx)
+	}
 	if err == nil {
 		err = j.checkReads(ctx, tx)
 	}
-	if err == nil && j.main && j.attempt != "" {
+	if err == nil && j.main && j.attempt != "" && (!j.beside || len(j.proposals) > 0) {
 		err = j.checkDay(ctx, tx, s.schedule.now())
 	}
 	if errors.Is(err, errNewInput) {

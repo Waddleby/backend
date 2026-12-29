@@ -103,7 +103,7 @@ func (d approvalDelivery) sendOne(ctx context.Context, s *Store, send sendAlert)
     SELECT CASE WHEN $7 THEN md5($1::uuid::text||'/last')::uuid ELSE $1::uuid END,$4 FROM topics t WHERE t.id=$2 AND (t.is_chat OR t.in_workspace) AND t.state='active'
     AND attention_allowed(topic_area(t.id),$3::text::timestamp,false)
     AND EXISTS(SELECT FROM push_devices WHERE id=$4 AND token=$5)
-    AND ($6='' OR EXISTS (SELECT FROM chat_entries e WHERE e.message_id=$1 AND e.state='completed'))
+    AND ($6='' OR EXISTS (SELECT FROM chat_entries e WHERE e.message_id=$1 AND (e.state='completed' OR e.moved_at IS NOT NULL)))
     AND (NOT $7 OR EXISTS(SELECT FROM push_attempts WHERE notice_id=$1 AND review_device=$4 AND outcome='accepted' AND started_at<$8::timestamptz-interval '1 hour'))
     ON CONFLICT DO NOTHING RETURNING id::text`, key, r.Topic, wall(now.In(s.schedule.zone)), dev.ID, dev.Token, r.Group, r.last, now).Scan(&attempt)
 			if errors.Is(err, pgx.ErrNoRows) {

@@ -22,10 +22,10 @@ const (
 
 // tellAnswer notifies the devices of an answer, or of a question that got none.
 // Whether the owner is still there turns out during the pause. Nothing happens
-// for an app that never says where it is. A caller hears the answer, and a
-// report that Pip passes on has its own rules.
+// for an app that never says where it is. A caller hears the answer, and tasks
+// and reports that Pip passes on have their own rules.
 func (j *Job) tellAnswer(ctx context.Context, tx pgx.Tx, id string) error {
-	if !j.interactive || j.callback != "" {
+	if !j.interactive || j.callback != "" || j.task != "" {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO chat_push(message_id,device_id,kind,due_at)
@@ -35,7 +35,8 @@ func (j *Job) tellAnswer(ctx context.Context, tx pgx.Tx, id string) error {
 }
 
 // answerSettled is true once the owner was in front after the turn ended, was
-// already called for an approval of it, or tried a failed question again.
+// already called for an approval of it, or tried a failed question again. An
+// alert for a failure has the ID of the turn itself, which then has an end.
 const answerSettled = `p.kind='reply' AND EXISTS(SELECT FROM messages m JOIN chat_entries e ON e.message_id=m.id,owner_seen o WHERE m.id=p.message_id
- AND (o.until>CASE WHEN m.author='assistant' THEN m.created_at ELSE e.run_finished END OR m.author<>'assistant' AND e.state<>'failed'
-  OR EXISTS(SELECT FROM push_attempts a WHERE a.notice_id=m.reply_to AND a.outcome='accepted')))`
+ AND (o.until>coalesce(e.run_finished,m.created_at) OR e.run_finished IS NOT NULL AND e.state<>'failed'
+  OR EXISTS(SELECT FROM push_attempts a WHERE a.notice_id=m.reply_to AND a.outcome='accepted' AND a.started_at>=m.created_at)))`

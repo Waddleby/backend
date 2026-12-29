@@ -139,8 +139,8 @@ func validatedTranscript(r turn.Request, updates <-chan turn.Update) (string, er
 	if r.Quick && (!r.Research || r.Long || r.Team != "" || r.Monitor) {
 		return "", errors.New("invalid lookup scope")
 	}
-	if r.Long && (r.Interactive || r.Tools) {
-		return "", errors.New("a conversation has a time limit")
+	if r.Long && (r.Call || r.Interactive && r.Research || r.Tools && !r.Interactive) {
+		return "", errors.New("this work has a time limit")
 	}
 	return transcript(r.History, size)
 }
@@ -161,7 +161,7 @@ func newSession(r turn.Request, ext Options) *session {
 		asOf: r.AsOf, guidance: ext.Skills, review: r.Review,
 		file: r.File, profiles: ext.Profiles,
 		role: r.Role, difficult: r.Difficult, private: r.Private, preparation: r.Preparation, memory: r.Memory, recall: r.Recall,
-		stage: r.Stage, connector: r.Connector, research: r.Research, monitor: r.Monitor, interactive: r.Interactive, tools: r.Tools, quick: r.Quick,
+		stage: r.Stage, connector: r.Connector, research: r.Research, monitor: r.Monitor, interactive: r.Interactive, patient: r.Patient(), tools: r.Tools, quick: r.Quick,
 		scope: scopeFor(r.History), projects: projectText(r.History), trace: ext.Trace,
 	}
 	if r.Private && r.Role == turn.Owl && len(r.History) == 1 {
@@ -284,6 +284,9 @@ func (s *session) threadParams(text string) (object, error) {
 			guide.WriteString(instructions)
 			guide.WriteString(toolInstructions)
 			guide.WriteString(s.scope.planningInstructions())
+			if s.scope.allows("pass_on") {
+				guide.WriteString(runningGuide)
+			}
 			if s.contextLookup != nil {
 				guide.WriteString(historyGuide + readGuideInstructions)
 			}
