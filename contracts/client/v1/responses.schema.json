@@ -173,6 +173,7 @@
         "hook":{"type":"string"},"signed":{"type":"boolean"},"pending":{"type":"boolean"},
         "accessIssue": {"enum": ["denied","sign_in","service_disabled"]},
         "devices": {"type":"integer","minimum":0,"description":"Home Assistant devices the owner picked. Missing while all are shared."},
+        "connection": {"enum":["offline","setup"],"description":"Missing while all is well. offline: nothing has arrived from Home Assistant for a minute, or the server cannot store it. setup: the connection settings cannot be used. What is shared does not change."},
         "allDevices": {"type":"boolean","description":"The whole home is shared, except for exceptions."},
         "exceptions": {"type":"integer","minimum":0,"description":"Areas and devices left out while the whole home is shared."},
         "review": {"type":"boolean","description":"Something in the home stays hidden until the owner looks at its exceptions and saves."},

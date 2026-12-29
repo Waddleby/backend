@@ -79,6 +79,10 @@ type Client struct {
 	// try counts as a failed login there and can get this address banned. The
 	// gateway makes a new client once the owner replaces the token.
 	refused atomic.Bool
+	// heard is when the worker last had news from Home Assistant, in Unix
+	// nanoseconds, or when Run started to look for it. Without shared devices
+	// it is when Home Assistant last answered.
+	heard atomic.Int64
 	// paused ends a break for requests outside the socket, in Unix nanoseconds.
 	paused atomic.Int64
 
@@ -143,6 +147,17 @@ func (c *Client) Connected() bool {
 	defer c.mu.Unlock()
 	return c.live != nil
 }
+
+// offlineAfter leaves time for a restart of either side.
+const offlineAfter = time.Minute
+
+// Offline reports that nothing gets from Home Assistant to the worker, no
+// matter which of them is missing.
+func (c *Client) Offline() bool {
+	at := c.heard.Load()
+	return at > 0 && time.Since(time.Unix(0, at)) > offlineAfter
+}
+
 func (c *Client) show(m states, labels map[string]label, services catalog) {
 	c.mu.Lock()
 	c.live, c.labels, c.services = m, labels, services
@@ -156,14 +171,19 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 		return ErrConfig
 	}
 	// Home Assistant reads a missing or empty device list as every device.
+	session := func(ctx context.Context) error { return c.session(ctx, exchange) }
 	if !c.cfg.All && len(c.scope().visible) == 0 {
-		<-ctx.Done()
-		return nil
+		if len(c.cfg.Access) == 0 {
+			<-ctx.Done()
+			return nil
+		}
+		session = c.linger
 	}
+	c.heard.Store(time.Now().UnixNano())
 	delay := retryAfter
 	for ctx.Err() == nil {
 		start := time.Now()
-		err := c.session(ctx, exchange)
+		err := session(ctx)
 		c.show(nil, nil, nil)
 		if c.cfg.All {
 			c.shared.Store(nil)
@@ -193,6 +213,30 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 		delay = min(2*delay, 30*time.Second)
 	}
 	return nil
+}
+
+// linger only finds out whether Home Assistant answers. The optional features
+// connect on their own when they are used, so nobody else would notice.
+func (c *Client) linger(ctx context.Context) error {
+	setup, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	s, err := c.dial(setup)
+	if err != nil {
+		return err
+	}
+	defer s.close()
+	alive := func() { c.heard.Store(time.Now().UnixNano()) }
+	alive()
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { return s.keepAlive(ctx, alive) })
+	group.Go(func() error {
+		for { // an answer to a ping only arrives while something reads
+			if _, err := s.receive(ctx); err != nil {
+				return err
+			}
+		}
+	})
+	return group.Wait()
 }
 
 // Tests wait less.
@@ -254,7 +298,7 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 	client := connector.Client{Account: account, Exchange: exchange}
 	queue := make(chan observation, 256)
 	group, ctx := errgroup.WithContext(parent)
-	group.Go(func() error { return s.keepAlive(ctx) })
+	group.Go(func() error { return s.keepAlive(ctx, func() {}) })
 	group.Go(func() error { return c.publish(ctx, client, queue) })
 
 	mu := &c.mu
@@ -314,6 +358,9 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 				return err
 			}
 			mu.Lock()
+			if err == nil && result.OK {
+				c.heard.Store(time.Now().UnixNano())
+			}
 			if err != nil || !result.OK {
 				inventory.changed = true
 				// Send the same changes again. The worker ignores what it has seen.

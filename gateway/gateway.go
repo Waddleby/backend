@@ -120,6 +120,8 @@ type account struct {
 	Devices    *int `json:"devices,omitempty"`
 	AllDevices bool `json:"allDevices,omitzero"`
 	Exceptions int  `json:"exceptions,omitzero"`
+	// Connection is offline or setup while a home cannot be followed.
+	Connection string `json:"connection,omitempty"`
 	// Review means that something stays hidden until the owner looks at it.
 	Review bool `json:"review,omitzero"`
 	// Projects counts what the owner shared from one T3 Code server. Its
@@ -1078,8 +1080,13 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 					} else if client := c.homeClient(t.ID); client != nil {
 						a.Review = client.NeedsReview()
 					}
-					if c.homeStatus[t.ID] == "sign_in" {
+					switch client := c.homeClient(t.ID); {
+					case c.homeStatus[t.ID] == "sign_in":
 						a.AccessIssue = "sign_in"
+					case c.homeStatus[t.ID] == "setup":
+						a.Connection = "setup"
+					case client != nil && client.Offline():
+						a.Connection = "offline"
 					}
 				}
 				if t.Service == t3code.ID {
