@@ -200,8 +200,20 @@ func TestDependentActions(t *testing.T) {
 // Replacing a file and sharing it belong together. An edit by someone else in
 // between does not.
 func TestOwnFileChange(t *testing.T) {
-	for name, other := range map[string]bool{"only the own change": false, "someone edited it in between": true} {
-		t.Run(name, func(t *testing.T) {
+	const upload, rename = `{"fileId":"plan","textContent":"Clean"}`, `{"fileId":"plan","title":"Plan B.txt"}`
+	for _, tc := range []struct {
+		name, tool, args string
+		// What Drive reports for the own write, and for the file after it.
+		title, head, after string
+		shared             int
+	}{
+		{"replaced", "upload_file_revision", upload, "Plan.txt", "r2", "2031-03-02T10:00:00.000Z", 1},
+		{"renamed", "update_file", rename, "Plan B.txt", "r1", "2031-03-02T10:00:00.000Z", 1},
+		{"someone edited it right after", "upload_file_revision", upload, "Plan.txt", "r2", "2031-03-02T10:00:01.000Z", 0},
+		{"someone edited it during the rename", "update_file", rename, "Plan B.txt", "r2", "2031-03-02T10:00:00.000Z", 0},
+		{"someone renamed it during the replacement", "upload_file_revision", upload, "Salaries.txt", "r2", "2031-03-02T10:00:00.000Z", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			f := proposals(t)
 			const id = "google_3333333333333333"
 			e := settings.Entry{ID: id, Name: "Studio", GrantID: "drive", Write: true, Token: `{"client_id":"test","refresh_token":"fixture","scopes":["https://www.googleapis.com/auth/drive.readonly","https://www.googleapis.com/auth/drive.file"]}`}
@@ -222,34 +234,30 @@ func TestOwnFileChange(t *testing.T) {
 			if err := settings.Save(f.policyDir(), "permissions-"+target.ID, p); err != nil {
 				t.Fatal(err)
 			}
-			edited, shared := "2031-03-01T10:00:00.000Z", 0
+			title, head, edited, shared := "Plan.txt", "r1", "2031-03-01T10:00:00.000Z", 0
 			http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
 				switch r.Method {
 				case "PATCH":
-					edited = "2031-03-02T10:00:00.000Z"
-					reply := `{"id":"plan","name":"Plan.txt","modifiedTime":"` + edited + `"}`
-					if other {
-						edited = "2031-03-02T10:00:01.000Z"
-					}
-					return gmailResponse(200, reply), nil
+					title, head, edited = tc.title, tc.head, tc.after
+					return gmailResponse(200, `{"id":"plan","name":"`+title+`","modifiedTime":"2031-03-02T10:00:00.000Z","headRevisionId":"`+head+`"}`), nil
 				case "POST":
 					shared++
 					return gmailResponse(200, `{"id":"permission"}`), nil
 				}
-				return gmailResponse(200, `{"name":"Plan.txt","mimeType":"text/plain","modifiedTime":"`+edited+`"}`), nil
+				return gmailResponse(200, `{"name":"`+title+`","mimeType":"text/plain","modifiedTime":"`+edited+`","headRevisionId":"`+head+`"}`), nil
 			})
 			ask := func(tool, args string) {
 				if out, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: target.ID, Tool: tool, Arguments: args}); err != nil || !strings.Contains(out, "pending") {
 					t.Fatal(out, err)
 				}
 			}
-			ask("upload_file_revision", `{"fileId":"plan","textContent":"Clean"}`)
+			ask(tc.tool, tc.args)
 			ask("share_file", `{"fileId":"plan","emailAddress":"tom@example.org","role":"reader"}`)
 			var all []integration.PromptDecision
 			for _, p := range f.Prompts() {
 				all = append(all, integration.PromptDecision{ID: p.ID, Action: "approve"})
 			}
-			if out, err := f.Decide(t.Context(), all); err != nil || shared != map[bool]int{false: 1}[other] {
+			if out, err := f.Decide(t.Context(), all); err != nil || shared != tc.shared {
 				t.Fatal(out, err, shared)
 			}
 		})

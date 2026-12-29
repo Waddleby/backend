@@ -246,18 +246,21 @@ func (c *Service) run(ctx context.Context, batch []*review) {
 		if skip != "" && ctx.Err() != nil {
 			skip = "interrupted"
 		}
-		clean := map[*review]bool{}
+		same := map[*review]*sighting{}
 		for _, o := range order[i+1:] {
-			if skip == "" && o.follows(v) {
-				clean[o] = v.Service == "calendar" || v.Service == "gmail" || v.Service == "slack" || c.untouched(ctx, o)
+			if skip != "" || !o.follows(v) {
+				continue
+			}
+			if slices.Contains([]string{"calendar", "gmail", "slack"}, v.Service) {
+				same[o] = nil
+			} else if before := c.untouched(ctx, o); before != nil {
+				same[o] = before
 			}
 		}
 		switch state := c.dispatchReview(ctx, v, skip); {
 		case state == "completed":
-			for o, ok := range clean {
-				if ok {
-					c.wrote(ctx, v, o, ok)
-				}
+			for o, before := range same {
+				c.wrote(ctx, v, o, before)
 			}
 		case skip != "":
 		case state == "unconfirmed":

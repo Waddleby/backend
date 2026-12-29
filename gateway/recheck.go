@@ -41,7 +41,10 @@ type sighting struct {
 	From time.Time `json:"from,omitzero"`
 	To   time.Time `json:"to,omitzero"`
 	// mine means that this account made the last edit of a file.
-	mine  bool
+	mine bool
+	// head is the revision of what is in a file. A new name keeps it. Google's
+	// own documents have none.
+	head  string
 	event eventContext
 	file  string
 	// guests are the other people of an event.
@@ -50,6 +53,14 @@ type sighting struct {
 
 func (s *sighting) fact(label, value string) {
 	s.Facts = append(s.Facts, connector.ApprovalField{Label: label, Value: strings.Join(strings.Fields(value), " ")})
+}
+
+// name is the first fact, which for a file is what it is called.
+func (s *sighting) name() string {
+	if s == nil || len(s.Facts) == 0 {
+		return ""
+	}
+	return s.Facts[0].Value
 }
 
 func (s *sighting) hide(name, value string) {
@@ -284,7 +295,7 @@ func (c *Service) lookEvent(ctx context.Context, t target, p policy, q turn.Tool
 }
 
 func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs, own []string, reader func() (googleReader, error)) (*sighting, error) {
-	path, fields, needs := "", "name,trashed,modifiedTime,lastModifyingUser(me)", "get_file_metadata"
+	path, fields, needs := "", "name,trashed,modifiedTime,headRevisionId,lastModifyingUser(me)", "get_file_metadata"
 	switch tool {
 	case "update_file", "upload_file_revision", "trash_file", "share_file", "copy_file":
 	case "add_comment_reply", "resolve_comment_thread":
@@ -304,6 +315,7 @@ func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs
 		Name    string `json:"name"`
 		Trashed bool   `json:"trashed"`
 		Edited  string `json:"modifiedTime"`
+		Head    string `json:"headRevisionId"`
 		By      struct {
 			Me bool `json:"me"`
 		} `json:"lastModifyingUser"`
@@ -324,7 +336,7 @@ func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs
 	if err != nil {
 		return nil, err
 	}
-	s := &sighting{mine: file.By.Me}
+	s := &sighting{mine: file.By.Me, head: file.Head}
 	if path != "" {
 		var text strings.Builder
 		text.WriteString(file.Text)
@@ -474,20 +486,25 @@ func (o *review) follows(v *review) bool {
 	return o.State == "running" && o.Seen != nil && !o.Seen.Card && subject(o.Query) != "" && subject(o.Query) == subject(v.Query)
 }
 
-// untouched reports whether nobody changed the subject of o so far.
-func (c *Service) untouched(ctx context.Context, o *review) bool {
+// untouched is the subject of o as it is now, or nothing if somebody changed it.
+func (c *Service) untouched(ctx context.Context, o *review) *sighting {
 	now := c.sight(ctx, o)
-	return now != nil && o.Seen.changes(o.Card.Fields, *now) == ""
+	if now == nil || o.Seen.changes(o.Card.Fields, *now) != "" {
+		return nil
+	}
+	return now
 }
 
 // wrote tells o what v just changed, so that it does not take this for a
 // change by someone else. It names exactly the own write. If that is not
-// possible, o keeps its sighting and does not run.
-func (c *Service) wrote(ctx context.Context, v, o *review, clean bool) {
+// possible, o keeps its sighting and does not run. before is how a file was
+// right before the write. Other services need none.
+func (c *Service) wrote(ctx context.Context, v, o *review, before *sighting) {
 	var out struct {
 		ID      string   `json:"id"`
 		Name    string   `json:"name"`
 		Edited  string   `json:"modifiedTime"`
+		Head    string   `json:"headRevisionId"`
 		Sent    string   `json:"message_ts"`
 		Message gmailRef `json:"message"`
 	}
@@ -515,11 +532,20 @@ func (c *Service) wrote(ctx context.Context, v, o *review, clean bool) {
 			o.own = append(o.own, out.ID)
 			break
 		}
+		// Someone else can be faster by a moment. A new name must not hide
+		// their text, and a new text must not hide their name.
+		var a googleArgs
+		_ = json.Unmarshal([]byte(v.Query.Arguments), &a)
+		expected := sighting{}
+		expected.fact("File", cmp.Or(a.str("title"), before.name()))
+		seen.Facts = nil
+		seen.fact("File", out.Name)
+		if expected.name() != seen.name() || v.Query.Tool != "upload_file_revision" && out.Head != before.head {
+			return
+		}
 		if seen.Version != "" && out.Edited != "" {
 			seen.Version = out.Edited
 		}
-		seen.Facts = nil
-		seen.fact("File", out.Name)
 	case "calendar", "docs", "sheets", "slides":
 		c.mu.Unlock()
 		now := c.sight(ctx, o)
@@ -529,12 +555,13 @@ func (c *Service) wrote(ctx context.Context, v, o *review, clean bool) {
 		}
 		if v.Service == "calendar" {
 			expected := seen.edited(v.Query, *now, c.Zone)
-			clean = expected.changes(nil, *now) == ""
-		} else {
-			// These writes only succeed on the text that Pip read.
-			clean = clean && now.mine
-		}
-		if !clean {
+			if expected.changes(nil, *now) != "" {
+				return
+			}
+		} else if !now.mine {
+			// Docs and Slides refuse a write on another text than Pip read.
+			// Sheets compares only the edited cells, so an edit of other cells
+			// right before the write passes for an own one.
 			return
 		}
 		seen = *now
