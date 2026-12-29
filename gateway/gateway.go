@@ -77,7 +77,9 @@ type review struct {
 	Progress string `json:"progress,omitempty"`
 	// Subject replaces the first field of a card wherever a model or the
 	// journal of settled approvals gets it.
-	Subject            string `json:"subject,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	// Via is the service that sends it, if that is not Service.
+	Via                string `json:"via,omitempty"`
 	topic, rev, result string
 }
 type account struct {
@@ -401,14 +403,14 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return "", errDenied
 		}
 		if q.Tool == "" && scope.Topic != "" && !scope.Scheduled && scope.Resume == "" {
-			type summary struct{ ID, Account, Tool, State string }
+			type summary struct{ ID, Account, Tool, State, Title, About string }
 			var list []summary
 			lookup := c.linkLookup()
 			for _, v := range c.reviews {
 				if !v.creating && v.topic == scope.Topic {
 					_, p, err := lookup(v.Query.Account)
 					if err == nil && v.rev == p.Rev {
-						list = append(list, summary{v.ID, v.Query.Account, v.Query.Tool, v.State})
+						list = append(list, summary{v.ID, v.Query.Account, v.Query.Tool, v.State, v.Card.Title, v.line()})
 					}
 				}
 			}
@@ -423,6 +425,10 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return "", errDenied
 		}
 		return encode(map[string]string{"state": v.State, "result": c.recognize(scope, owner, p, v.Query, v.result)})
+	}
+	if q.Action == turn.Withdraw {
+		defer c.mu.Unlock()
+		return c.withdraw(ctx, scope, q.Tool)
 	}
 	t, p, err := c.lookup(q.Account)
 	r, ok := permitted(t, p, q, scope.Scheduled)
@@ -543,6 +549,23 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			return "", errGoogleArguments
 		}
 	}
+	var draft proposal
+	if t.Service == "calendar" && q.Tool == proposeTime {
+		c.mu.Unlock()
+		draft, err = c.prepareProposal(ctx, t, p, q)
+		c.mu.Lock()
+		if !unchanged() {
+			err = errDenied
+		}
+		if err != nil {
+			c.mu.Unlock()
+			if reason, ok := errors.AsType[noProposal](err); ok {
+				outcome = "policy"
+				return refused(string(reason), "")
+			}
+			return "", err
+		}
+	}
 	if r.Mode == "ask" && t.Service == "gmail" && editableField(t.Service, q.Tool) != "" && c.addresses[t.Entry.GrantID].value == "" {
 		// The hour between two attempts is for scheduled checks, not for this.
 		delete(c.addresses, t.Entry.GrantID)
@@ -578,6 +601,16 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 				return pending(v)
 			}
 		}
+		if t.Service == "calendar" && scope.StepRevision == "" {
+			for _, v := range c.reviews {
+				if v.State == "pending" && v.topic == scope.Topic && invitation(q) != "" && invitation(v.Query) == invitation(q) {
+					return refused("Another answer to this invitation still waits for approval. If the owner wants this one instead, withdraw that one first.", v.ID)
+				}
+				if draft.repeats(v) {
+					return refused("The same proposal was already requested. It is "+v.State+". Do not send it twice.", v.ID)
+				}
+			}
+		}
 		provider := settings.Definition(t.Service).Name
 		if provider == "" {
 			provider = "MCP"
@@ -601,6 +634,9 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if change.State != "" {
 			v.etag, v.Subject = change.State, change.Subject
 			presentHome(&v.Card, change)
+		}
+		if draft.version != "" {
+			v.etag, v.Card, v.Via, v.Provider, v.Label = draft.version, draft.card, "gmail", settings.Definition("gmail").Name, draft.sender.Name
 		}
 		// Never offer a deadline beyond that of an input the step used.
 		for id := range v.sources {
@@ -729,6 +765,9 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 	}
 	if t.Service == "slack" {
 		return c.executeSlack(ctx, t, p, q)
+	}
+	if t.Service == "calendar" && q.Tool == proposeTime {
+		return c.sendProposal(ctx, t, p, q, etag)
 	}
 	if googleService(t.Service) {
 		token, e := c.accountToken(ctx, t)

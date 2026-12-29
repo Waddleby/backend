@@ -54,6 +54,10 @@ func (c *Service) returnReviews(ctx context.Context) {
 		if waiting[origin] {
 			continue
 		}
+		// Pip said so itself when it withdrew all of them.
+		if !slices.ContainsFunc(batch, func(r integration.ToolApproval) bool { return r.State != "withdrawn" }) {
+			continue
+		}
 		slices.SortFunc(batch, func(a, b integration.ToolApproval) int { return strings.Compare(a.ID, b.ID) })
 		done, err := c.Resume(ctx, batch[0].Topic, origin, batch)
 		if err != nil && ctx.Err() == nil {
@@ -90,6 +94,9 @@ func (c *Service) resumeAllowed(scope turn.Scope, q turn.ToolQuery, r rule, rev 
 	matched := false
 	for _, item := range c.reviews {
 		if item.origin != scope.Resume || item.topic != scope.Topic {
+			continue
+		}
+		if item.State == "withdrawn" {
 			continue
 		}
 		if item.State != "completed" {

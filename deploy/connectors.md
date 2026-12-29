@@ -76,6 +76,27 @@ An SBB profile can tell the owner when to leave for an appointment. Set **Start 
 - The first lookup happens within five hours of the appointment and again just before the message, ten minutes before leaving. If another appointment with an address ends up to three hours earlier, the journey starts there.
 - One message per appointment, without a model. Moving the appointment starts over. Quiet hours hold the push but not the message. Pip does not know where the owner is, so the message names a different starting point.
 
+### Invitations and new times
+
+Every change needs approval of the exact card. The Google sign-in needs no new scope.
+
+| What Pip can do | Tool | Google scope | Who hears about it |
+| --- | --- | --- | --- |
+| Accept, decline or answer maybe, with an optional comment | Calendar `respond_to_event` | `calendar.events` | The organizer. Every guest can read the comment |
+| Ask for another time | Calendar `propose_new_time` | `calendar.events` and `gmail.modify` | Only the organizer, by email |
+| Create or move the owner's own event | Calendar `create_event`, `update_event` | `calendar.events` | All guests |
+| Write an email in plain text, without attachments | Gmail `send_message`, `reply` | `gmail.modify` | One recipient |
+
+The [Calendar API](https://developers.google.com/workspace/calendar/api/v3/reference/events) has no call for “Propose a new time”. The gateway sends the organizer an iTIP `COUNTER` ([RFC 5546](https://www.rfc-editor.org/rfc/rfc5546#section-3.2.7)) with a readable text beside it. Calendars exchange such proposals by mail themselves.
+
+- It needs a linked Gmail account with the invited address and permission to send mail. Without one Pip offers a maybe with a comment instead.
+- The organizer's calendar shows the owner as Maybe, even after an earlier yes or no. The meeting moves only if the organizer accepts. What they see depends on their calendar. At worst it is an ordinary email.
+- The card names conflicts in the owner's primary calendar. Just before sending, the gateway reads the event and that calendar again. If any line of the card is no longer true, nothing is sent.
+- Pip refuses all-day events, a whole series, more than 200 guests, and organizers without a mailbox. [Google](https://support.google.com/calendar/answer/37135) and [Outlook](https://support.microsoft.com/en-us/outlook/calendar/propose-a-new-meeting-time-in-outlook) offer no proposals for most of these. The Calendar API does not say whether an organizer turned proposals off.
+- Permissions saved before this tool existed treat it like `respond_to_event`.
+
+Pip can withdraw its own request while it waits, in the same conversation only. The card then says that it was withdrawn. If the owner decides at the same moment, the first decision counts.
+
 ## Optional Decisions service
 
 Screening is off by default. It can use OpenAI Decisions, described first, or [another provider or your own server](#another-provider-or-your-own-server). Events go to the one you choose and never to a second one.

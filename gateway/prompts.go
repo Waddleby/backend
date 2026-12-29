@@ -75,7 +75,7 @@ var promptHomes = map[string]string{
 
 var promptStates = map[string]string{
 	"pending": "pending", "running": "running", "submitting": "running", "completed": "done", "denied": "declined",
-	"expired": "expired", "changed": "changed", "unconfirmed": "unknown",
+	"withdrawn": "declined", "expired": "expired", "changed": "changed", "unconfirmed": "unknown",
 }
 
 func (c *Service) prompt(v *review) integration.Prompt {
@@ -94,7 +94,7 @@ func (c *Service) prompt(v *review) integration.Prompt {
 	case "pending":
 		p.Expires = v.Expires.Truncate(time.Second)
 	case "unknown":
-		if home := promptHomes[v.Service]; home != "" {
+		if home := promptHomes[cmp.Or(v.Via, v.Service)]; home != "" {
 			p.Links = []widget.Link{{Kind: "web", Label: "Open " + v.Provider, URL: home, Own: true}}
 		}
 	}
@@ -153,6 +153,9 @@ func (v *review) outcome(zone *time.Location) string {
 		}
 		return at(word("Sent", "Done"))
 	case "declined":
+		if v.State == "withdrawn" {
+			return at("Withdrawn") + word(". Nothing was sent.", ". Nothing was changed.")
+		}
 		return word("Not sent", "Not done")
 	case "expired":
 		return at("Expired") + word(". Nothing was sent.", ". Nothing was changed.")

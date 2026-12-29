@@ -10,6 +10,7 @@ import (
 	"waddleby.local/waddleby/connector/discord"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/settings"
+	"waddleby.local/waddleby/turn"
 )
 
 func editableField(service, tool string) string {
@@ -120,6 +121,15 @@ func (c *Service) reserve(ctx context.Context, choices []integration.PromptDecis
 		}
 		batch = append(batch, &next)
 	}
+	if err := c.commit(ctx, batch); err != nil {
+		return nil, err
+	}
+	return batch, nil
+}
+
+// commit replaces pending reviews once the journal has moved all of them out
+// of pending. Whoever comes second gets a conflict. Call with c.mu held.
+func (c *Service) commit(ctx context.Context, batch []*review) error {
 	// Keep the old snapshots visible but prevent duplicate decisions. The
 	// worker conditionally transitions the entire batch before dispatch.
 	for _, v := range batch {
@@ -137,13 +147,55 @@ func (c *Service) reserve(ctx context.Context, choices []integration.PromptDecis
 		}
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, v := range batch {
 		c.reviews[v.ID] = v
 	}
 	c.reviewChanged()
-	return batch, nil
+	return nil
+}
+
+// withdraw takes back a request that Pip made in this conversation and the
+// owner has not decided yet. It never runs or approves anything. Call with
+// c.mu held.
+func (c *Service) withdraw(ctx context.Context, scope turn.Scope, id string) (string, error) {
+	v := c.reviews[id]
+	if scope.ReadOnly || scope.Scheduled || scope.Topic == "" || scope.Resume != "" || scope.StepRevision != "" ||
+		v == nil || v.creating || v.Workflow || v.topic != scope.Topic {
+		return "", errDenied
+	}
+	next := *v
+	next.State = "withdrawn"
+	next.settle()
+	err := settings.ErrConflict
+	if v.State == "pending" && !v.reserving {
+		err = c.commit(ctx, []*review{&next})
+	}
+	if errors.Is(err, settings.ErrConflict) {
+		state := "decided"
+		if now := c.reviews[id]; now != nil && now.State != "pending" {
+			state = now.State
+		}
+		return encode(map[string]string{"state": state, "error": "Not withdrawn. The owner decided first, or it expired. Report this state."})
+	}
+	if err != nil {
+		return "", err
+	}
+	c.Metrics.Review(next.State)
+	return encode(map[string]string{"state": next.State, "reviewId": id})
+}
+
+// invitation names what an answer to an invitation is about.
+func invitation(q turn.ToolQuery) string {
+	var args struct {
+		Calendar string `json:"calendarId"`
+		Event    string `json:"eventId"`
+	}
+	if q.Tool != "respond_to_event" && q.Tool != proposeTime || json.Unmarshal([]byte(q.Arguments), &args) != nil {
+		return ""
+	}
+	return q.Account + "/" + calendarID(args.Calendar) + "/" + args.Event
 }
 
 // settle keeps the outcome readable for a few minutes.

@@ -76,7 +76,8 @@ var googleTools = map[string][]toolSpec{
 		{"suggest_time", "ask", "Find the earliest shared opening across the primary calendar and attendee addresses. Give a window up to 31 days. Does not reserve the slot.", "attendeeEmails! durationMinutes! startTime! endTime! timeZone"},
 		{"create_event", "ask", "Create a timed event. Attendees receive invitations.", "calendarId summary! startTime! endTime! timeZone description location attendeeEmails"},
 		{"update_event", "ask", "Update event details. Changes notify attendees.", "calendarId eventId! summary startTime endTime timeZone description location"},
-		{"respond_to_event", "ask", "Set your RSVP to accepted, tentative or declined. Notify the organizer.", "calendarId eventId! responseStatus!"},
+		{"respond_to_event", "ask", "Set your RSVP to accepted, tentative or declined. Notify the organizer. Every guest can read the optional comment. If the owner wants another time, use propose_new_time instead.", "calendarId eventId! responseStatus! comment"},
+		{proposeTime, "ask", "Ask the organizer of a meeting the owner was invited to for another time. Never declines. Use the ID of one occurrence from list_events. Without endTime the length stays the same. The optional message goes to the organizer. Check the owner's calendar for that time first. For a meeting the owner organizes use update_event.", "calendarId eventId! startTime! endTime timeZone message"},
 		{"delete_event", "blocked", "Delete an event and notify attendees.", "calendarId eventId!"},
 	},
 	"drive": {
@@ -238,8 +239,13 @@ func fixedPolicy(t target, saved policy, specs []toolSpec) policy {
 		if fresh {
 			mode = spec.mode
 		} else {
+			name := tool.Name
+			// Permissions saved before this tool existed treat it like an RSVP.
+			if name == proposeTime && !slices.ContainsFunc(saved.Tools, func(r rule) bool { return r.Name == name }) {
+				name = "respond_to_event"
+			}
 			for _, old := range saved.Tools {
-				if old.Name == tool.Name && old.Read == tool.Read && (old.Mode == "ask" || old.Mode == "allow" && tool.Read) {
+				if old.Name == name && old.Read == tool.Read && (old.Mode == "ask" || old.Mode == "allow" && tool.Read) {
 					mode = old.Mode
 					break
 				}

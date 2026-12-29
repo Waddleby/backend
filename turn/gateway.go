@@ -62,6 +62,9 @@ type ToolAccount struct {
 	Departures bool `json:"departures,omitzero"`
 }
 
+// Withdraw takes back a request that still waits for the owner.
+const Withdraw = "withdraw_mcp_request"
+
 // CalendarPoll is a worker operation, never offered to the model.
 const WelcomeInbox = "welcome_inbox"
 const CalendarPoll = "poll_calendar"

@@ -180,7 +180,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		if r.MCP {
 			r.Resume = j.resume != ""
 			r.Invoke = func(q turn.ToolQuery) (string, error) {
-				if q.Action != "list_mcp_tools" && q.Action != "inspect_mcp_tool" && q.Action != "call_mcp_tool" && q.Action != "mcp_result" {
+				if q.Action != "list_mcp_tools" && q.Action != "inspect_mcp_tool" && q.Action != "call_mcp_tool" && q.Action != "mcp_result" && q.Action != turn.Withdraw {
 					return "", ErrWorkInvalid
 				}
 				scope := turn.Scope{ReadOnly: j.side != "", Scheduled: j.scheduled, Topic: j.topic, Origin: j.id, Resume: j.resume, Depth: j.returnDepth}
