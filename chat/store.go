@@ -79,7 +79,10 @@ type Message struct {
 	// Jobs in the shared browser that stand under this message.
 	Jobs []agenttools.BrowserWork `json:"jobs,omitempty"`
 	// Browsed is the job in the shared browser that this message has the result of.
-	Browsed       *agenttools.BrowserWork  `json:"browsed,omitempty"`
+	// Its text is only a summary. Results since then use Session.
+	Browsed *agenttools.BrowserWork `json:"browsed,omitempty"`
+	// Session is the job in the shared browser that this message has the complete result of.
+	Session       *agenttools.BrowserWork  `json:"session,omitempty"`
 	LoginCode     *LoginCode               `json:"loginCode,omitempty"`
 	Quote         *Quote                   `json:"quote,omitempty"`
 	SteeredInto   string                   `json:"steeredInto,omitempty"`
@@ -242,7 +245,7 @@ const messageBase = `SELECT ` + callProjection + `,coalesce(e.voice_call::text,'
         JOIN chat_entries se ON se.message_id=src.id
         WHERE l.destination_id=m.id AND l.topic_id=m.topic_id AND orig.is_chat AND src.erased_at IS NULL
         ORDER BY se.seq LIMIT 1),
-       ` + hasSources + `,` + quoteInfo + `, ` + storedWidget + `, ` + jobCards + `, ` + browsedCard + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
+       ` + hasSources + `,` + quoteInfo + `, ` + storedWidget + `, ` + jobCards + `, ` + browsedCard + `, ` + sessionCard + `, (SELECT content FROM chat_briefs WHERE message_id=m.id),
        (SELECT jsonb_build_object('code',code,'expiresAt',date_trunc('second',expires_at)) FROM login_codes WHERE message_id=m.id AND expires_at>now())
        FROM chat_entries e JOIN messages m ON m.id=e.message_id
        JOIN topics t ON t.id=m.topic_id WHERE m.author IN ('owner','assistant') AND m.erased_at IS NULL AND (m.modality='text' AND m.call_id IS NULL OR EXISTS(SELECT FROM voice_calls vc WHERE vc.message_id=m.id))
@@ -254,7 +257,7 @@ func scanMessage(row pgx.Row) (Message, error) {
 	var m Message
 	var card *messageWidget
 	var asked []Request
-	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Jobs, &m.Browsed, &m.Brief, &m.LoginCode)
+	err := row.Scan(&m.Call, &m.CallID, &m.MemoriesSaved, &m.MemoriesSuggested, &m.SteeredInto, &m.ID, &m.Seq, &m.Author, &m.Body, &m.Rev, &m.CanRetry, &m.Retrying, &m.CreatedAt, &m.ReplyTo, &m.State, &m.TopicID, &m.TopicLinks, &m.Records, &m.ScheduleLinks, &m.Documents, &m.BriefLinks, &asked, &m.File, &m.MoreImages, &m.FromMainChat, &m.Destinations, &m.ForwardedFrom, &m.Sources, &m.Quote, &card, &m.Jobs, &m.Browsed, &m.Session, &m.Brief, &m.LoginCode)
 	m.CreatedAt = m.CreatedAt.UTC()
 	m.Widget = card.current()
 	m.Prompts = asPrompts(asked)
@@ -336,7 +339,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: "1.12.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: "1.13.0", Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Prompts: integration.PromptKinds(),
 	}
 	p.Workspace, err = readWorkspace(ctx, tx)

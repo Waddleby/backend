@@ -1229,7 +1229,7 @@ func (s *session) propose(f frame) (resultErr error) {
 			result = "All independent reviews accepted. They start now and return together for one consolidated recommendation. Acknowledge briefly. Do not substitute your own analysis."
 		}
 	case "use_browser":
-		result = "The browser starts with your reply. A card below it shows each step, and its summary arrives here as a message of its own. Say in one short sentence what you are starting. You know no result yet."
+		result = "The browser starts with your reply. A card below it shows each step, and its complete result arrives here as a message of its own. Say in one short sentence what you are starting. You know no result yet."
 	case "message_browser":
 		result = "The browser job gets this with your reply and goes on. Confirm in one short sentence. You know no result yet."
 	case "stop_browser":
