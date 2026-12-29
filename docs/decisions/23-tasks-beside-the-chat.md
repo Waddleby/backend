@@ -19,7 +19,7 @@ The first draft let the model write a title and an interim sentence. The owner's
 | Topic | Rule |
 | --- | --- |
 | How many | Three moved runs at once in the whole installation. A fourth stays in its conversation, still without the two-minute limit, and new messages join it as today. A moved run frees its ordinary place, so other work goes on |
-| How long | 20 minutes for each run. Two minutes before, the model is told to answer with what it has. Up to 40 tool calls instead of 12, as long as what it read stays small enough |
+| How long | 20 minutes for each run, up to 40 tool calls instead of 12, 60 steps, and a size of 200,000 fresh tokens. A cached token counts a twentieth of a fresh one and a written one five times as much, as in the plan. At any of these limits the model gets no more tools and answers with what it has |
 | Speed | Standard tier from the move on, because nobody waits in front of it |
 | Which work | Chats and topics. Research and browser jobs have their own rows already and get no second one. Calls and side questions never move |
 | What the owner sees | One card under the question, the same component as a browser job: the owner's words in one line, the current step below. Stop is inside. It says nothing under Pip's name while a new answer runs there |
@@ -39,6 +39,8 @@ Pip sees every running Task of the conversation with the owner's words and when 
 - The run keeps exactly the rights of the turn it came from: its conversation, accounts and tools. A Task from a topic never reads another one because it became a Task.
 - It may ask for approval, because the owner asked for this work directly. The request stands at the Task and under Needs you. This differs from [decision 18](18-always-on-tasks.md#what-stays-the-same), where a task turn cannot propose an external change. Tasks that wake up by themselves keep that limit.
 - Notes, tasks and reminders are saved with the final answer, after the existing version checks. If the chat changed the same record meanwhile, the answer is saved without them and says so. Doing minutes of work again would cost more than asking.
+- While a newer message of the owner in the conversation has no answer yet, an answer with such changes waits. That message can be "no, don't save it".
+- A request for approval rings at once after the move, because it can end before the run does.
 - A question ends the run, as in the chat. The owner's answer starts the next turn in the conversation.
 
 ## Endings

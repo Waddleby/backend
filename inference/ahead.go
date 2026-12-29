@@ -19,13 +19,17 @@ func (s *session) maxCalls() int {
 	return 12
 }
 
-// callLimit ends a turn that goes on asking for tools after it was refused.
+// callLimit ends a turn that goes on asking for tools after it was refused. A
+// patient one gets no tools anymore before that, see Exhausted.
 func (s *session) callLimit() int {
 	if s.patient {
-		return 80
+		return 200
 	}
 	return 24
 }
+
+// Exhausted is true once every further call would be refused.
+func (p *PlanSession) Exhausted() bool { return len(p.s.calls) >= p.s.maxCalls() }
 
 // During an update an older worker or gateway refuses a call that runs ahead,
 // at once and without a reason. It then runs alone in its place.

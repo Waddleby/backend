@@ -271,7 +271,14 @@ const (
 	MoveAfter   = 45 * time.Second
 	MostMoved   = 3
 	LongestTurn = 20 * time.Minute
+	// LargestTurn is counted in fresh input tokens. It leaves room for about 25
+	// steps that read 400 KB, and stops a turn that goes in circles.
+	LargestTurn = 200_000
 )
+
+// Size weighs what a turn used the way the plan does: a cached token counts a
+// twentieth of a fresh one, and a written one five times as much.
+func (m Metrics) Size() int64 { return m.Input - m.Cached + m.Cached/20 + 5*m.Output }
 
 // Patient is a reply to someone who types. It has no two-minute limit.
 func (r Request) Patient() bool { return r.Long && r.Interactive }

@@ -39,4 +39,4 @@ func (j *Job) tellAnswer(ctx context.Context, tx pgx.Tx, id string) error {
 // alert for a failure has the ID of the turn itself, which then has an end.
 const answerSettled = `p.kind='reply' AND EXISTS(SELECT FROM messages m JOIN chat_entries e ON e.message_id=m.id,owner_seen o WHERE m.id=p.message_id
  AND (o.until>coalesce(e.run_finished,m.created_at) OR e.run_finished IS NOT NULL AND e.state<>'failed'
-  OR EXISTS(SELECT FROM push_attempts a WHERE a.notice_id=m.reply_to AND a.outcome='accepted')))`
+  OR EXISTS(SELECT FROM push_attempts a WHERE a.notice_id=m.reply_to AND a.outcome='accepted' AND a.started_at>=m.created_at)))`

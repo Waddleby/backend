@@ -2,9 +2,12 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
@@ -147,6 +150,24 @@ func TestReplyBesideDatabase(t *testing.T) {
 	default:
 	}
 
+	// An answer with changes waits until the owner's newer message is answered.
+	runs[2].finish <- turn.Answer{Final: "Three.", Proposals: []agenttools.Proposal{{Tool: "create_topic", Title: "Three", Background: "none"}}}
+	wait("the changes", runs[2].done)
+	if state, reply, _ := state(runs[2].job.id); state != "completed" || reply != "Three." {
+		t.Fatal(state, reply)
+	}
+	objection := f.send("", "No, save nothing")
+	held := Job{id: runs[1].job.id, topic: main, seq: runs[1].job.seq, beside: true, proposals: next.proposals}
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return held.checkOwner(ctx, tx) }); !errors.Is(err, errOwnerWriting) {
+		t.Fatal("changes were saved over the owner's head", err)
+	}
+	if err := s.finish(ctx, objection, "Nothing saved."); err != nil {
+		t.Fatal(err)
+	}
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return held.checkOwner(ctx, tx) }); err != nil {
+		t.Fatal(err)
+	}
+
 	// Stop ends the run and saves nothing.
 	var rev int64
 	if err := db.QueryRow(ctx, "SELECT rev FROM messages WHERE id=$1", runs[0].job.id).Scan(&rev); err != nil {
@@ -172,6 +193,4 @@ func TestReplyBesideDatabase(t *testing.T) {
 	if err != nil || *m.State != "failed" || !m.CanRetry || m.MovedAt == nil {
 		t.Fatal(*m.State, m.CanRetry, m.MovedAt, err)
 	}
-	runs[2].finish <- turn.Answer{Final: "Three."}
-	wait("the last answer", runs[2].done)
 }

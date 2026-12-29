@@ -406,7 +406,10 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		}
 	}
 	again := false
-	err := j.completeInputs(ctx, tx)
+	err := j.checkOwner(ctx, tx)
+	if err == nil {
+		err = j.completeInputs(ctx, tx)
+	}
 	if err == nil {
 		err = j.checkReads(ctx, tx)
 	}

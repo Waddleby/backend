@@ -372,7 +372,9 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 		cancel()
 		live, cancel = context.WithTimeout(ctx, turn.LongestTurn)
 		r.Long = true
-		go s.keepLease(live, j)
+		renew, stop := context.WithCancel(ctx)
+		defer stop()
+		go s.keepLease(renew, j) // Also while a finished answer waits.
 	}
 	if j.scheduled && r.Research && !r.Monitor {
 		r.Visit = func(host string) { s.recordResearch(live, j.id, []string{host}, nil) }
@@ -438,8 +440,6 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	j.metrics = a.Metrics
 	j.proposals = a.Proposals
 	j.accepted = append(j.accepted, a.Accepted...)
-	save, stop := saveContext(ctx, 8*time.Second)
-	defer stop()
 	var err error
 	// Give a delayed turn one last chance. Only another explicit refusal
 	// ends the wait. A successful admission still runs to completion.
@@ -453,8 +453,10 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	j.busy = !blocked
 	owed := j.retryCallback() && ctx.Err() == nil
 	if !busy && !retry && !owed {
-		err = s.finishBeside(save, j, a.Final, s.finish(save, j, a.Final))
+		err = s.finishAnswer(ctx, j, a.Final)
 	}
+	save, stop := saveContext(ctx, 8*time.Second)
+	defer stop()
 	// Retrying an oversized batch would keep producing the same truncated prompt.
 	// Leave unmerged corrections queued for their own turn if steering missed them.
 	requeue := retry || busy || owed || errors.Is(err, errNewInput) && !j.scheduled && !overflow

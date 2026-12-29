@@ -98,6 +98,46 @@ func (s *Store) stepAside(ctx context.Context, j *Job, cursor int64) error {
 	return nil
 }
 
+// errOwnerWriting holds an answer with changes back while a newer message of the
+// owner in the conversation has no answer yet. It can be "no, don't save it".
+var errOwnerWriting = errors.New("a newer message is not answered yet")
+
+func (j *Job) checkOwner(ctx context.Context, tx pgx.Tx) error {
+	if !j.beside || len(j.proposals) == 0 {
+		return nil
+	}
+	var writing bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM chat_entries e JOIN messages m ON m.id=e.message_id
+ WHERE e.conversation=$1 AND e.seq>$2 AND m.author='owner' AND e.state IN ('queued','running'))`, j.topic, j.seq).Scan(&writing)
+	if err == nil && writing {
+		return errOwnerWriting
+	}
+	return err
+}
+
+// finishAnswer saves the reply. The turn that holds it back ends within a
+// minute, or leaves the conversation as well.
+func (s *Store) finishAnswer(ctx context.Context, j *Job, body string) error {
+	for {
+		next := s.Watch()
+		save, stop := saveContext(ctx, 8*time.Second)
+		err := s.finishBeside(save, j, body, s.finish(save, j, body))
+		stop()
+		if !errors.Is(err, errOwnerWriting) {
+			return err
+		}
+		if ctx.Err() != nil { // The worker stops. Nobody can wait for the owner now.
+			j.proposals, body = nil, body+unsaved
+			continue
+		}
+		select {
+		case <-ctx.Done():
+		case <-next:
+		case <-time.After(time.Second):
+		}
+	}
+}
+
 // unsaved follows an answer whose changes no longer fit. Doing minutes of work
 // again would cost more than asking.
 const unsaved = "\n\nI didn’t save the changes to your notes and tasks that belong to this, because something changed in the meantime. Tell me if you still want them."
