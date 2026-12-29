@@ -291,14 +291,19 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 		p["input"] = input
 		then := time.Now()
 		var preview func(string) error
-		if emit != nil && len(s.Answer().Proposals) == 0 && r.Interactive {
-			size := 0
+		if emit != nil && r.Interactive {
+			size, quiet := 0, len(s.Answer().Proposals) > 0
 			preview = func(delta string) error {
 				size += len(delta)
 				if size > 32<<10 || strings.ContainsRune(delta, 0) {
 					return errors.New("invalid preview")
 				}
+				// The apps show a typing bubble from here on. Text that the provider
+				// marks as interim never gets here.
 				s.Progress(turn.Writing)
+				if quiet {
+					return nil
+				}
 				return emit(delta)
 			}
 		}
