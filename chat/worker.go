@@ -460,6 +460,8 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 	}
 	if j.task != "" {
 		err = j.settleTask(ctx, tx, id, body, waiting)
+	} else {
+		err = j.tellAnswer(ctx, tx, id)
 	}
 	if err != nil {
 		return err

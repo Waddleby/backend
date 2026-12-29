@@ -4,6 +4,7 @@
   "description": "Use ClientFrame and ServerFrame by direction. Validate raw text control words as strings, all other text as parsed JSON. Match success.result to the paired HTTP success schema using the outstanding request ID.",
   "$defs": {
     "Control": {"type": "string", "enum": ["ready", "changed", "heartbeat"]},
+    "Presence": {"type": "string", "enum": ["front", "away"], "description": "A text frame of the client, only with the workspace feature presence. It has no reply."},
     "Preview": {
       "type": "object",
       "properties": {
