@@ -50,6 +50,7 @@ type sighting struct {
 	file  string
 	// Who already takes part, for the warnings.
 	people []string
+	unread bool // A header with more of them could not be read.
 	// read means that the gateway saw what the request is about, not only the
 	// account it uses. Without that nobody would notice a change.
 	read bool
@@ -208,7 +209,8 @@ func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string,
 			if slices.Contains(m.Labels, "DRAFT") || slices.Contains(own, m.ID) {
 				continue
 			}
-			s.people = append(s.people, m.people()...)
+			people, all := m.people()
+			s.people, s.unread = append(s.people, people...), s.unread || !all
 			who := "Someone"
 			if from, e := mail.ParseAddress(m.envelope(false)["from"]); e == nil {
 				who = cmp.Or(from.Name, from.Address)

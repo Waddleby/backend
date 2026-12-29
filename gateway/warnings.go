@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"io"
+	"mime"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -291,6 +293,7 @@ func (c *Service) strangers(ctx context.Context, t target, to []string, seen *si
 	var here []string
 	if seen != nil {
 		here = seen.people
+		compared = compared && (len(fresh) == 0 || !seen.unread)
 	}
 	for _, address := range to {
 		if slices.Contains(failed, address) {
@@ -315,7 +318,7 @@ func (c *Service) strangers(ctx context.Context, t target, to []string, seen *si
 	unlike := func(s stranger) bool { return s.like == "" && !s.unchecked }
 	first := slices.IndexFunc(found, unlike)
 	if first < 0 {
-		return found, true
+		return found, compared
 	}
 	// Only the line about a single one has room for the domain.
 	if one := found[first].address; slices.Contains(plain, one) && !slices.ContainsFunc(found[first+1:], unlike) {
@@ -436,17 +439,17 @@ func (g googleReader) wroteToEach(ctx context.Context, whom []string) (wrote, fa
 func (g googleReader) correspondents(ctx context.Context, names []string) (out []string, all bool) {
 	hits, failed := g.wroteToEach(ctx, names)
 	// Gmail limits the requests of one second, so many names get fewer mails each.
-	each := strconv.Itoa(max(3, 10/max(1, len(hits))))
+	each := max(3, 10/max(1, len(hits)))
 	rows, errs := make([][]string, len(hits)+1), make([]error, len(hits)+1)
 	var group errgroup.Group
 	group.SetLimit(4)
 	group.Go(func() error {
-		rows[0], errs[0] = g.recipients(ctx, url.Values{"labelIds": {"SENT"}, "maxResults": {"25"}})
+		rows[0], errs[0] = g.recipients(ctx, url.Values{"labelIds": {"SENT"}}, 25)
 		return nil
 	})
 	for i, name := range hits {
 		group.Go(func() error {
-			rows[i+1], errs[i+1] = g.recipients(ctx, url.Values{"q": {sentTo(name)}, "maxResults": {each}})
+			rows[i+1], errs[i+1] = g.recipients(ctx, url.Values{"q": {sentTo(name)}}, each)
 			return nil
 		})
 	}
@@ -454,16 +457,18 @@ func (g googleReader) correspondents(ctx context.Context, names []string) (out [
 	return slices.Concat(rows...), len(failed) == 0 && errors.Join(errs...) == nil
 }
 
-// recipients are the people of some sent mails. Only an address the owner never
+// recipients are the people of at most this many sent mails. Only an address the owner never
 // wrote to is compared with them, so this is rarely read.
-func (g googleReader) recipients(ctx context.Context, params url.Values) ([]string, error) {
+func (g googleReader) recipients(ctx context.Context, params url.Values, most int) ([]string, error) {
 	var page struct {
 		Messages []gmailRef `json:"messages"`
 	}
 	params.Set("fields", "messages(id)")
+	params.Set("maxResults", strconv.Itoa(most))
 	if err := g.get(ctx, "messages", params, &page); err != nil {
 		return nil, err
 	}
+	page.Messages = page.Messages[:min(len(page.Messages), most)]
 	rows, errs := make([][]string, len(page.Messages)), make([]error, len(page.Messages))
 	var group errgroup.Group
 	group.SetLimit(8)
@@ -473,8 +478,12 @@ func (g googleReader) recipients(ctx context.Context, params url.Values) ([]stri
 		}
 		group.Go(func() error {
 			var one apiMail
-			errs[i] = g.get(ctx, "messages/"+m.ID, url.Values{"format": {"metadata"}, "metadataHeaders": {"To", "Cc"}, "fields": {"payload(headers)"}}, &one)
-			rows[i] = one.people()
+			err := g.get(ctx, "messages/"+m.ID, url.Values{"format": {"metadata"}, "metadataHeaders": {"To", "Cc"}, "fields": {"payload(headers)"}}, &one)
+			var all bool
+			if rows[i], all = one.people(); err == nil && !all {
+				err = errUnreadable
+			}
+			errs[i] = err
 			return nil
 		})
 	}
@@ -482,14 +491,24 @@ func (g googleReader) recipients(ctx context.Context, params url.Values) ([]stri
 	return slices.Concat(rows...), errors.Join(errs...)
 }
 
+var errUnreadable = errors.New("unreadable address header")
+
+// addressList needs only the addresses, so a name in a character set that Go
+// does not know is no reason to give up on them.
+var addressList = mail.AddressParser{WordDecoder: &mime.WordDecoder{CharsetReader: func(_ string, in io.Reader) (io.Reader, error) { return in, nil }}}
+
 // people are the addresses in the headers of a mail. A quoted name can hold
-// whole sentences, and a warning names these addresses, so it is left out.
-func (m apiMail) people() []string {
-	var out []string
+// whole sentences, and a warning names these addresses, so it is left out. Not
+// all means that a header could not be read.
+func (m apiMail) people() (out []string, all bool) {
+	all = true
 	for _, h := range m.Payload.Headers {
 		switch strings.ToLower(h.Name) {
 		case "from", "to", "cc", "reply-to":
-			list, _ := mail.ParseAddressList(h.Value)
+			list, err := addressList.ParseList(h.Value)
+			if err != nil && strings.TrimSpace(h.Value) != "" {
+				all = false
+			}
 			for _, a := range list {
 				if mailAddress(a.Address) {
 					out = append(out, a.Address)
@@ -497,7 +516,7 @@ func (m apiMail) people() []string {
 			}
 		}
 	}
-	return out
+	return out, all
 }
 
 // lookalike finds a known address that a reader would take for this one.
