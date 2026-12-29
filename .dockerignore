@@ -32,6 +32,7 @@
 !connector/discord/*.go
 !connector/daily/*.go
 !connector/home/*.go
+!connector/home/hometest/*.go
 !connector/t3code/*.go
 !connector/capabilities.json
 !push/*.go

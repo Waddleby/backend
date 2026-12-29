@@ -81,7 +81,7 @@ func (s *Store) Webhook(ctx context.Context, a connector.Account, delivery, kind
 		if !e.Valid() {
 			return false, ErrWorkInvalid
 		}
-		if _, err := updateInventory(ctx, tx, connector.Call{Account: a}); err != nil {
+		if _, err := updateInventory(ctx, tx, connector.Call{Account: a, Event: &e}); err != nil {
 			return false, err
 		}
 		return s.recordEvent(ctx, tx, a, e, now)
