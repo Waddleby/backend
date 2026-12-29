@@ -81,7 +81,12 @@ func (s *session) retrieve(f frame, name string, raw []byte) error {
 		return s.toolResult(f, false, "The source is unavailable or has changed. Do not assume it was empty.")
 	}
 	if lookup.Source == "context/people" && len(page.Hits) == 0 {
-		return s.toolResult(f, true, "No unique confirmed contact. Ask for the full name or a confirmed link.")
+		missing := "No unique confirmed contact. Ask for the full name or a confirmed link."
+		if s.invoke != nil {
+			// Most people are only in the connected accounts.
+			missing = "No unique confirmed contact in this list. Now search the connected accounts for the name, such as contacts, mail or calendar. If exactly one person fits, go on and name them in full. If several fit, ask which one and offer their names. Ask for the full name only if nobody fits."
+		}
+		return s.toolResult(f, true, missing)
 	}
 	if name == "consult_topic" && len(page.Hits) == 0 {
 		return s.toolResult(f, true, "No unique active project matches that phrase. Ask which project the owner means.")
