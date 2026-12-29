@@ -397,9 +397,10 @@ func (s *Store) retryHistory(ctx context.Context, j *Job) ([]line, error) {
 	return history, err
 }
 
-// repeatFollowup makes a follow-up due again whose notes or other evidence
-// changed while it ran. Nothing was sent and it only reads, so the same
-// occurrence can run once more. Changes that never settle end after three runs.
+// repeatFollowup makes a follow-up due again if the owner wrote or its notes or
+// other evidence changed while it ran. Nothing was sent and it only reads, so
+// the same occurrence can run once more, after the owner's own turn. Changes
+// that never settle end after three runs.
 func (j *Job) repeatFollowup(ctx context.Context, tx pgx.Tx) (bool, error) {
 	if !j.scheduled || j.research || j.check != nil || j.reviewID != "" || j.editingDocuments {
 		return false, nil

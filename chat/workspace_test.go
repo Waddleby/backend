@@ -552,42 +552,64 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 		t.Fatal("missing follow-up link")
 	}
 
-	f.checkChangedWish(t, now)
+	f.checkInterruptedFollowup(t, now)
 	return trip, now
 }
 
-// Forgetting a wish while a one-time follow-up runs must not cost the follow-up.
-func (f workspaceFixture) checkChangedWish(t *testing.T, now time.Time) {
-	j := f.send("", "Ask me about the tent later")
-	j.proposals = []agenttools.Proposal{{Tool: "schedule_followup", At: "5m", Detail: "Ask about the tent"}}
-	f.complete(j, "Planned.")
-	before := len(f.history(""))
-	run := func(want, forget bool, answer string) {
-		t.Helper()
-		j := f.run(t, now, true)
-		f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-			if strings.Contains(r.History[0].Body, "Keep follow-ups short.") != want {
-				t.Errorf("wish in the prompt: %v", !want)
-			}
-			if forget {
-				if _, err := f.store.Send(f.ctx, Command{CommandID: newID(), Body: "/forget Keep follow-ups short."}, ""); err != nil {
-					t.Error(err)
+// The owner writes or forgets a wish while a one-time follow-up runs. It must
+// arrive once, after the answer to the owner.
+func (f workspaceFixture) checkInterruptedFollowup(t *testing.T, now time.Time) {
+	const wish, message = "Keep follow-ups short.", "Is the stove packed?"
+	for _, during := range [][]string{{"/forget " + wish}, {message}, {message, "/forget " + wish}} {
+		if len(during) > 1 {
+			f.wish(t, wish)
+		}
+		j := f.send("", "Ask me about the tent later")
+		j.proposals = []agenttools.Proposal{{Tool: "schedule_followup", At: "5m", Detail: "Ask about the tent"}}
+		f.complete(j, "Planned.")
+		before := len(f.history(""))
+		run := func(send []string, answer string) {
+			t.Helper()
+			now = now.Add(time.Minute)
+			j := f.run(t, now, true)
+			f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+				if send == nil && slices.Contains(during, "/forget "+wish) && strings.Contains(r.History[0].Body, wish) {
+					t.Error("forgotten wish in the prompt")
 				}
+				for _, text := range send {
+					if _, err := f.store.Send(f.ctx, Command{CommandID: newID(), Body: text}, ""); err != nil {
+						t.Error(err)
+					}
+				}
+				return turn.Answer{Final: answer}, nil
+			}, nil)
+		}
+		run(during, "Too early.")
+		if a := f.snapshot().Activity[0]; a.Outcome != "silent" {
+			t.Fatal("interrupted follow-up", during, a.Outcome)
+		}
+		want := []string{"Did you order the tent?"}
+		if during[0] == message {
+			f.run(t, now, false)
+			owner, err := f.store.claim(f.ctx)
+			if err != nil || owner == nil {
+				t.Fatal("owner waits", err)
 			}
-			return turn.Answer{Final: answer}, nil
-		}, nil)
+			f.complete(owner, "Yes, it is.")
+			want = append([]string{"Yes, it is."}, want...)
+		}
+		run(nil, "Did you order the tent?")
+		f.run(t, now, false)
+		var got []string
+		for _, m := range f.history("")[before:] {
+			if m.Author == "assistant" && !strings.HasPrefix(m.Body, "Forgot the note") {
+				got = append(got, m.Body)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("after %q got %q, want %q", during, got, want)
+		}
 	}
-	run(true, true, "Short: tent?")
-	if a := f.snapshot().Activity[0]; a.Outcome != "silent" {
-		t.Fatal("changed wish", a.Outcome)
-	}
-	now = now.Add(time.Minute)
-	run(false, false, "Did you order the tent?")
-	rows := f.history("")
-	if f.snapshot().Activity[0].Outcome != "delivered" || rows[len(rows)-1].Body != "Did you order the tent?" || slices.ContainsFunc(rows[before:], func(m Message) bool { return m.Body == "Short: tent?" }) {
-		t.Fatal("lost follow-up", rows[before:])
-	}
-	f.run(t, now, false)
 }
 func (f workspaceFixture) run(t *testing.T, at time.Time, want bool) *Job {
 	t.Helper()

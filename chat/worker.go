@@ -395,7 +395,10 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		}
 	}
 	again := false
-	err := j.checkReads(ctx, tx)
+	err := j.completeInputs(ctx, tx)
+	if err == nil {
+		err = j.checkReads(ctx, tx)
+	}
 	if err == nil && j.main && j.attempt != "" {
 		err = j.checkDay(ctx, tx, s.schedule.now())
 	}
@@ -408,9 +411,6 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 	if again {
 		body, j.reason = "NO_UPDATE", "superseded"
 	} else if err != nil {
-		return err
-	}
-	if err := j.completeInputs(ctx, tx); err != nil {
 		return err
 	}
 	if err := transition(ctx, tx, j.id, "running", "completed"); err != nil {
