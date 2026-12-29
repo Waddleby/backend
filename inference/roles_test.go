@@ -26,10 +26,31 @@ func TestProfileOverrides(t *testing.T) {
 			t.Errorf("%s: %+v", tc.name, got)
 		}
 	}
-	for _, bad := range []Profiles{{"chat": {}}, {"look-up": {Model: "own"}}, {"pip": {Model: "not a model"}}, {"robin": {Effort: "off"}}, {"owl": {Effort: "always"}}} {
+	for _, bad := range []Profiles{{"chat": {}}, {"look-up": {Model: "own"}}, {"pip": {Model: "not a model"}}, {"robin": {Effort: "off"}}, {"owl": {Effort: "always"}},
+		{"wren": {Effort: "none"}}, {"lark": {Effort: "persistent"}}, {"kite": {Model: "gpt-6.1-terra"}, "kite-complex": {Effort: "ultra"}}} {
 		if bad.Validate() == nil {
 			t.Errorf("accepted %+v", bad)
 		}
+	}
+	for _, good := range []Profiles{{}, {"pip": {Model: "gpt-6.1-terra", Effort: "none"}}, {"pip": {Model: "gpt-7-nova", Effort: "ultra"}}, {"kite": {Effort: "max"}, "kite-complex": {Effort: "off"}}} {
+		if err := good.Validate(); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// Calls keep their own model whatever Pip uses, and a model that only answers
+// quick questions has a substitute.
+func TestRequiredModels(t *testing.T) {
+	uses := Profiles{"pip": {Model: "gpt-6.1-terra"}, "wren": {Model: "own"}}.Models()
+	want := map[string]string{"gpt-6.1-terra": "Pip, quick web questions", "gpt-6.3-astra": "Robin, Kite, Complex Kite, Owl, Lark, Jay, calls and meeting notes", "own": "Wren"}
+	for _, u := range uses {
+		if want[u.Model] != strings.Join(u.For, ", ") || u.Optional {
+			t.Errorf("%+v", u)
+		}
+	}
+	if uses = (Profiles{}).Models(); len(uses) != 3 || uses[2].Model != "gpt-6.1-terra" || !uses[2].Optional {
+		t.Errorf("%+v", uses)
 	}
 }
 

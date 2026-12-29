@@ -15,8 +15,8 @@ const (
 	Jay Role = "jay"
 )
 
-// ValidEffort covers the reasoning levels in the pinned provider protocol.
-// The agent still checks the selected model's advertised capabilities.
+// ValidEffort covers every level that a setting or an old record can name.
+// The agent refuses at startup what a known model does not offer.
 func ValidEffort(v string) bool {
 	switch v {
 	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent":

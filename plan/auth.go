@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+
+	"waddleby.local/waddleby/inference"
 )
 
 const issuer = "https://auth.openai.com"
@@ -384,20 +386,39 @@ func Account(ctx context.Context, dir, action string) error {
 			return a.login(ctx, path)
 		case "logout":
 			return a.logout(ctx, path)
-		case "check":
-			if err := a.authorize(ctx, path); err != nil {
-				return err
-			}
-			names, err := a.models(ctx)
-			if err != nil {
-				return err
-			}
-			if !slices.Contains(names, model) {
-				return errors.New("plan does not include Astra")
-			}
-			return nil
 		default:
-			return errors.New("expected login, check or logout")
+			return errors.New("expected login or logout")
 		}
 	})
+}
+
+// Offer tells whether the plan lists a model that this configuration uses.
+type Offer struct {
+	inference.ModelUse
+	Available bool `json:"available"`
+}
+
+// Offers reads the plan's model list once. It runs no model.
+func Offers(ctx context.Context, dir string, profiles inference.Profiles) ([]Offer, error) {
+	var a connection
+	// Turns wait for this lock, so the request happens after it.
+	if err := withAccount(ctx, dir, false, func(v *connection, path string) error {
+		err := v.authorize(ctx, path)
+		a = *v
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	// The settings page waits for this.
+	ctx, stop := context.WithTimeout(ctx, 5*time.Second)
+	defer stop()
+	names, err := a.models(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var offers []Offer
+	for _, use := range profiles.Models() {
+		offers = append(offers, Offer{use, slices.Contains(names, use.Model)})
+	}
+	return offers, nil
 }

@@ -2,17 +2,28 @@ package plan
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"strings"
 	"time"
+
+	"waddleby.local/waddleby/inference"
 )
 
 // WebLogin is called serially by the agent's dedicated settings subscription.
 // Only the authorization link and status cross back to the web service.
-func WebLogin(dir string) func(context.Context, string) string {
+func WebLogin(dir string, profiles inference.Profiles) func(context.Context, string) string {
 	var pending pendingLogin
 	return func(ctx context.Context, request string) string {
 		action, value, _ := strings.Cut(request, " ")
+		if action == "models" {
+			offers, err := Offers(ctx, dir, profiles)
+			if err != nil {
+				return "unavailable"
+			}
+			data, _ := json.Marshal(offers)
+			return string(data)
+		}
 		status := "unavailable"
 		err := withAccount(ctx, dir, true, func(a *connection, path string) error {
 			switch action {

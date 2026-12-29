@@ -65,6 +65,8 @@ Some settings only had one sensible value or repeated another one. An old value 
 
 Wren, which sorts updates from connected apps, now uses GPT-6.2 Sol wherever no model is set. Compose already did this. Helm installations used GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL=gpt-6.3-astra` on the agent to keep it, or if your plan has no Sol.
 
+The agent no longer starts with a reasoning level that OpenAI doesn’t offer for a known model, such as `none` for GPT-6.2 Sol or `persistent` for GPT-6.3 Astra. The message names the setting and the levels you can use. See [the settings](agents.md#configuration).
+
 Run `python3 deploy/prepare.py` after updating. It refreshes `private/apps.json` and checks `.env`.
 
 ## Upgrading to 105

@@ -2,10 +2,14 @@ package plan
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func raw(v any) json.RawMessage {
@@ -52,7 +56,7 @@ func TestWebLoginCancellation(t *testing.T) {
 	if err := os.Chmod(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	login := WebLogin(dir)
+	login := WebLogin(dir, nil)
 	if login(t.Context(), "status") != "disconnected" || login(t.Context(), "start https://example.org/auth/callback") != "unavailable" {
 		t.Fatal("invalid initial status or redirect")
 	}
@@ -62,5 +66,27 @@ func TestWebLoginCancellation(t *testing.T) {
 	}
 	if login(t.Context(), "finish state="+u.Query().Get("state")+"&error=access_denied") != "unavailable" || login(t.Context(), "status") != "disconnected" {
 		t.Fatal("decline connected account")
+	}
+}
+
+// The web settings show this list. A model that the plan hides counts as missing.
+func TestModelOffers(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(filepath.Join(dir, "connection.json"), connection{Host: "h", Until: time.Now().Add(time.Hour), Token: grant{Access: "synthetic", Scope: permission}}); err != nil {
+		t.Fatal(err)
+	}
+	mock(t, func(r *http.Request) (*http.Response, error) {
+		if r.URL.String() != api+"/models" {
+			t.Error("more than a look at the list", r.URL)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"models":[{"slug":"gpt-6.3-astra","visibility":"list"},{"slug":"gpt-6.2-sol","visibility":"hide"}]}`))}, nil
+	})
+	const want = `[{"model":"gpt-6.3-astra","for":["Pip","Robin","Kite","Complex Kite","Owl","Lark","Jay","calls and meeting notes"],"available":true},` +
+		`{"model":"gpt-6.2-sol","for":["Wren"],"available":false},{"model":"gpt-6.1-terra","for":["quick web questions"],"optional":true,"available":false}]`
+	if got := WebLogin(dir, nil)(t.Context(), "models"); got != want {
+		t.Fatal(got)
 	}
 }

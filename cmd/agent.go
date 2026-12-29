@@ -67,7 +67,7 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 		return err
 	}
 	if err := cfg.Models.Validate(); err != nil {
-		return startupError{err, "check inference model profiles"}
+		return startupError{err, "check the model settings, " + err.Error()}
 	}
 	if _, err := inference.LoadSkills(cfg.Skills); err != nil {
 		return startupError{err, "check the skills directory"}
@@ -80,7 +80,7 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 	b.Observe(telemetry.New("agent", os.Stderr))
 	provider := plan.New(cfg.PlanDir)
 	defer provider.Close()
-	if err := b.ServeLogin(ctx, plan.WebLogin(cfg.PlanDir)); err != nil {
+	if err := b.ServeLogin(ctx, plan.WebLogin(cfg.PlanDir, cfg.Models)); err != nil {
 		return err
 	}
 	var subscribed atomic.Bool

@@ -15,9 +15,19 @@ Waddleby runs seven logical roles on the existing worker and agent processes. No
 | Lark | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences |
 | Jay | A job for the optional [shared browser](browser.md) | GPT-6.3 Astra, medium | That job and the pages of its own signed-out window. No history, notes, accounts or web search. |
 
-The agent sends the configured model and reasoning level as they are. A model or level the account lacks fails the turn. `waddleby plan check` confirms the plan includes the recommended model. If Wren flags contradictory evidence, Go isolates that investigation from routine events. Kite can request High when at least two additional observations are available in scope. There is no speculative retry at another price.
+The agent sends the configured model and reasoning level as they are. A model the plan lacks fails the turn. Only a [quick web question](#configuration) falls back to another one. To see which models your settings use and which of them the plan has, run [`waddleby plan check`](plan.md#connect) or open **Settings → Account → ChatGPT**. There is no speculative retry at another price.
 
 To choose a model for a role, see [Configuration](#configuration). Rebuild the worker, agent, API and enabled connectors together during the [081 upgrade](README.md#upgrading-to-081). The selector is in [inference/roles.go](../inference/roles.go). A role name grants no permissions.
+
+### High effort
+
+| Work | Runs with |
+| --- | --- |
+| A request spoken in a call | Always GPT-6.3 Astra, high. Settings for Pip and Robin don’t apply. |
+| Notes from a meeting file in a chat | The same |
+| Combining the results of several searches | The `KITE_COMPLEX` settings, high by default |
+| An investigation with contradictory evidence | The same. Wren has to flag the contradiction, and at least two more observations must be in scope. Go keeps it apart from routine events. |
+| A project review with more than 4 KB of project data | Robin’s model, high. An effort other than `medium` set for Robin stays. |
 
 ## Turn startup
 
@@ -47,7 +57,9 @@ A [quick web question](chat.md#private-text-in-a-search) always uses GPT-6.1 Ter
 | Setting | Values |
 | --- | --- |
 | MODEL | An account model ID, `default` for the provider default, or `auto` for the recommended model |
-| EFFORT | `auto`, `default`, `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
+| EFFORT | `auto`, `default` or a level the model has. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
+
+[OpenAI’s model pages](https://developers.openai.com/api/docs/models) list `low`, `medium`, `high`, `xhigh` and `max` for GPT-6.3 Astra and GPT-6.2 Sol, and also `none` for GPT-6.1 Terra and GPT-6 Luna (checked on 29 December 2026). The agent refuses to start with any other level for a model it knows. For a model it doesn’t know it also accepts `minimal`, `ultra` and `persistent`, and the provider decides.
 
 An unset complex model is Kite’s. Calls and quick web questions ask the plan for its [priority tier](plan.md#connect), other turns never do. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"waddleby.local/waddleby/turn"
 )
@@ -29,6 +30,69 @@ var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
 
 func ValidModelID(id string) bool { return modelID.MatchString(id) }
 
+// documented holds the models whose page lists their reasoning levels and says
+// whether none is one of them. All of them have low to max, and OpenAI offers
+// no other level. The provider judges a model that is not listed here.
+// https://developers.openai.com/api/docs/guides/reasoning, 2026-12-29
+var documented = map[string]bool{
+	"gpt-6.3-astra": false, "gpt-6.2-astra": false, "gpt-6-astra": false,
+	"gpt-6.2-sol": false, "gpt-6.1-sol": false, "gpt-6-sol": true,
+	"gpt-6.1-terra": true, "gpt-6-luna": true,
+	"gpt-5.6-sol": true, "gpt-5.6-terra": true, "gpt-5.6-luna": true,
+}
+
+func checkEffort(p Preference) error {
+	none, known := documented[p.Model]
+	levels := []string{"low", "medium", "high", "xhigh", "max"}
+	if !known || p.Effort == "default" || none && p.Effort == "none" || slices.Contains(levels, p.Effort) {
+		return nil
+	}
+	if none {
+		levels = slices.Insert(levels, 0, "none")
+	}
+	return fmt.Errorf("%s has no reasoning level %q, use %s", p.Model, p.Effort, strings.Join(levels, ", "))
+}
+
+// duties lists the kinds of turns that can use a model of their own.
+var duties = []struct {
+	name, profile string
+	turn          turn.Request
+}{
+	{"Pip", "pip", turn.Request{Role: turn.Pip}},
+	{"Robin", "robin", turn.Request{Role: turn.Robin}},
+	{"Wren", "wren", turn.Request{Role: turn.Wren}},
+	{"Kite", "kite", turn.Request{Role: turn.Kite}},
+	{"Complex Kite", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true}},
+	{"Owl", "owl", turn.Request{Role: turn.Owl}},
+	{"Lark", "lark", turn.Request{Role: turn.Lark}},
+	{"Jay", "jay", turn.Request{Role: turn.Jay}},
+	{"calls and meeting notes", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true}},
+	{"quick web questions", "", turn.Request{Quick: true}},
+}
+
+// ModelUse is one model that this configuration asks the plan for.
+type ModelUse struct {
+	Model string   `json:"model"`
+	For   []string `json:"for"`
+	// Without an optional model its turns use another one. The others fail.
+	Optional bool `json:"optional,omitzero"`
+}
+
+func (profiles Profiles) Models() []ModelUse {
+	var uses []ModelUse
+	for _, d := range duties {
+		model := profiles.TurnProfile(d.turn).Model
+		i := slices.IndexFunc(uses, func(u ModelUse) bool { return u.Model == model })
+		if i < 0 {
+			i = len(uses)
+			uses = append(uses, ModelUse{Model: model, Optional: true})
+		}
+		uses[i].For = append(uses[i].For, d.name)
+		uses[i].Optional = uses[i].Optional && d.turn.Quick
+	}
+	return uses
+}
+
 func (profiles Profiles) Validate() error {
 	names := ProfileNames()
 	for name, p := range profiles {
@@ -41,6 +105,14 @@ func (profiles Profiles) Validate() error {
 		if p.Effort != "" && p.Effort != "auto" && p.Effort != "default" && !turn.ValidEffort(p.Effort) &&
 			(name != "kite-complex" || p.Effort != "off") {
 			return fmt.Errorf("unsupported models.%s.effort", name)
+		}
+	}
+	for _, d := range duties {
+		if d.profile == "" {
+			continue
+		}
+		if err := checkEffort(profiles.TurnProfile(d.turn)); err != nil {
+			return fmt.Errorf("models.%s.effort: %w", d.profile, err)
 		}
 	}
 	return nil

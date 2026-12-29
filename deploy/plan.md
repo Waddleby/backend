@@ -20,6 +20,12 @@ go run ./cmd/waddleby plan login --plan-dir "$WADDLEBY_PLAN_DIR"
 go run ./cmd/waddleby plan check --plan-dir "$WADDLEBY_PLAN_DIR"
 ```
 
+The check lists every model your [role settings](agents.md#configuration) use, the roles that need it and whether the plan has it. It fails if a required model is missing. Only GPT-6.1 Terra for quick web questions is optional, because another model takes over. The check reads the plan’s model list and runs no model. Give it the same `WADDLEBY_MODELS_*` settings as the agent, or run it where they are already set:
+
+```sh
+docker compose exec agent waddleby plan check
+```
+
 Use the system browser to approve plan usage. Waddleby exchanges a PKCE code on loopback and validates the ID token, state, nonce, identity and scope. The registration and rotating grant are stored in an owner-only directory and file, without application-level encryption. Keep that folder on an encrypted disk and out of source control and shared backups. Restrict access to the owner and the local agent. A pre-existing Waddleby registration can be reused on the same installation. Stop the agent before switching registrations or signing out. Use `plan logout --plan-dir "$WADDLEBY_PLAN_DIR"` to clear the grant and request revocation.
 
 For a host directory append `deploy/compose/plan.yaml` to the Compose file list and set its absolute path in `WADDLEBY_PLAN_DIR`. Background work used to be off with this overlay, so in this release it also needs `WADDLEBY_PLAN_BACKGROUND=true` as your agreement.

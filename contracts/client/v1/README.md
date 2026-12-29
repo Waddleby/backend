@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.7.0 · Owner API**
+**Contract 1.8.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -57,7 +57,7 @@ A global note with `profilePage` belongs to Account or the assistant editor. Sho
 
 The preferred `setup.ownerName` becomes a global owner note in USER.md. At confirmation, web settings computes `setup.firstDay` from all current accounts with eligible background reads. With none, the review is skipped. Setup text is private system input and never a visible owner message. The scheduled check offers suggestions using ordinary questions. Calendar `GatewayEdit.notes` selects the Drive account for post-meeting checks, or omit it on save to stop. Both services must allow the required automatic reads.
 
-The web session checks `GET /v1/settings/plan` and starts sign-in with `POST /v1/settings/plan` on loopback. Only the agent holds the verifier and registration. Complete sign-in through the same browser and host, then refresh status. Device tokens cannot manage this connection.
+The web session checks `GET /v1/settings/plan` and starts sign-in with `POST /v1/settings/plan` on loopback. Only the agent holds the verifier and registration. Complete sign-in through the same browser and host, then refresh status. Device tokens cannot manage this connection. While connected, the reply can list the `models` that the role settings use, with the roles in `for` and whether the plan has each one. A missing model that is `optional` is replaced by another one. Turns that need any other missing model fail. No list means that it could not be read, not that a model is missing.
 
 For later edits use the latest positive revision, the full name in `title` and the color in `status`. Omit `answer`. Photos stay on device. A stale revision requires a refresh. Neither operation changes permission to perform background work.
 
