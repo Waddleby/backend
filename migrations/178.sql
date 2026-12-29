@@ -11,6 +11,16 @@ ALTER TABLE browser_runs
  -- Nobody answered in time. The page is closed until the owner asks again.
  ADD CONSTRAINT browser_runs_waits_for_check CHECK(waits_for IN ('','answer','window','form','sending','again'));
 
+-- Jobs where a form was sent can have been signed in, and nothing tells which.
+UPDATE browser_runs r SET private=true WHERE EXISTS(SELECT FROM browser_steps WHERE run_id=r.id AND kind='send');
+-- A picture that can show details of the owner never stands in for a later page.
+ALTER TABLE browser_steps ADD COLUMN private boolean NOT NULL DEFAULT false;
+UPDATE browser_steps s SET private=true WHERE n>=(SELECT min(n) FROM browser_steps WHERE run_id=s.run_id AND kind='send');
+
+-- A document with the rest of a long result stays out of later prompts, also
+-- after its job is deleted.
+UPDATE chat_documents d SET source_kind='browser' WHERE EXISTS(SELECT FROM browser_messages WHERE message_id=d.message_id);
+
 -- What the owner decided: an answer, or a form as it stood on the page. It never
 -- has what they entered.
 ALTER TABLE browser_messages ADD COLUMN decision jsonb CHECK(octet_length(decision::text)<=32768);

@@ -35,7 +35,8 @@ const (
 	// A request that nobody answered can be asked again for this long.
 	browserParked = 7 * 24 * time.Hour
 	browserReplay = 7 * 24 * time.Hour
-	// Then a finished job is gone. Its result stays in the conversation.
+	// Then a finished job is gone. Its result stays in the conversation. An
+	// earlier job whose message only has a summary stays, because it has the rest.
 	browserHistory = 90 * 24 * time.Hour
 	// So many finished jobs keep their page for a follow-up.
 	browserKept = 3
@@ -446,7 +447,8 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 			return err
 		}
 	}
-	if _, err = s.db.Exec(ctx, "DELETE FROM browser_runs WHERE state IN ('done','failed','stopped') AND closed AND updated_at<$1", time.Now().Add(-browserHistory)); err != nil {
+	if _, err = s.db.Exec(ctx, `DELETE FROM browser_runs r WHERE state IN ('done','failed','stopped') AND closed AND updated_at<$1
+ AND NOT EXISTS(SELECT FROM browser_messages x JOIN messages m ON m.id=x.message_id WHERE x.run_id=r.id AND NOT `+wholeResult+`)`, time.Now().Add(-browserHistory)); err != nil {
 		return err
 	}
 	_, err = s.db.Exec(ctx, "UPDATE browser_steps SET picture_key=NULL WHERE picture_key IS NOT NULL AND at<$1", time.Now().Add(-browserReplay))
@@ -533,7 +535,7 @@ func (s *Store) ClaimForm(ctx context.Context, run, form string) error {
 // FinishForm records the outcome. It gets no value that the owner entered.
 func (s *Store) FinishForm(ctx context.Context, run string, sent remote.Sent) error {
 	if sent.Step != nil {
-		if err := s.recordStep(ctx, run, nil, sent.URL, sent.Step, sent.Picture); err != nil {
+		if err := s.recordStep(ctx, run, nil, sent.URL, sent.Step, sent.Picture, sent.Private); err != nil {
 			s.Metrics.Warn("browser", err)
 		}
 	}
@@ -638,7 +640,7 @@ func tellResult(ctx context.Context, tx pgx.Tx, id, topic, text string, alert bo
 		if err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, "INSERT INTO chat_documents(topic_id,message_id,title,content_key,body_bytes,json_bytes,checked_at) VALUES($1,$2,$3,$5,octet_length($4::text),octet_length(to_jsonb($4::text)::text),now())", topic, message, title, text, key); err != nil {
+		if _, err = tx.Exec(ctx, "INSERT INTO chat_documents(topic_id,message_id,title,content_key,body_bytes,json_bytes,checked_at,source_kind) VALUES($1,$2,$3,$5,octet_length($4::text),octet_length(to_jsonb($4::text)::text),now(),'browser')", topic, message, title, text, key); err != nil {
 			return err
 		}
 	}
@@ -999,12 +1001,12 @@ func (s *Store) recordBrowser(ctx context.Context, r *browserRun, out remote.Rep
 	if len(picture) == 0 {
 		picture = out.Image
 	}
-	return s.recordStep(ctx, r.id, &r.lease, r.link, out.Step, picture)
+	return s.recordStep(ctx, r.id, &r.lease, r.link, out.Step, picture, out.Private)
 }
 
 // recordStep keeps what the service reports about a running turn, or without a
 // lease about a form that is being sent.
-func (s *Store) recordStep(ctx context.Context, run string, lease *time.Time, link string, st *remote.Step, picture []byte) error {
+func (s *Store) recordStep(ctx context.Context, run string, lease *time.Time, link string, st *remote.Step, picture []byte, private bool) error {
 	if st == nil || st.State == "doing" {
 		return nil
 	}
@@ -1028,12 +1030,12 @@ func (s *Store) recordStep(ctx context.Context, run string, lease *time.Time, li
 		if st.Box != nil {
 			box, _ = json.Marshal(st.Box)
 		}
-		tag, err := tx.Exec(ctx, "UPDATE browser_runs SET step=$2,link=coalesce(nullif($3,''),link),tint=CASE WHEN $5 THEN $6 ELSE tint END,updated_at=now() WHERE id=$1 AND (claimed_at=$4 OR $4::timestamptz IS NULL AND waits_for='sending')", run, step, agenttools.BrowserLink(link), lease, key != nil, tint)
+		tag, err := tx.Exec(ctx, "UPDATE browser_runs SET step=$2,link=coalesce(nullif($3,''),link),tint=CASE WHEN $5 THEN $6 ELSE tint END,private=private OR $7,updated_at=now() WHERE id=$1 AND (claimed_at=$4 OR $4::timestamptz IS NULL AND waits_for='sending')", run, step, agenttools.BrowserLink(link), lease, key != nil, tint, private)
 		if err != nil || tag.RowsAffected() == 0 {
 			return false, err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO browser_steps(run_id,n,kind,state,label,site,box,picture_key)
- VALUES($1,(SELECT coalesce(max(n),0)+1 FROM browser_steps WHERE run_id=$1),$2,$3,$4,$5,$6,$7)`, run, st.Kind, st.State, label, siteOf(link), box, key)
+		_, err = tx.Exec(ctx, `INSERT INTO browser_steps(run_id,n,kind,state,label,site,box,picture_key,private)
+ VALUES($1,(SELECT coalesce(max(n),0)+1 FROM browser_steps WHERE run_id=$1),$2,$3,$4,$5,$6,$7,$8)`, run, st.Kind, st.State, label, siteOf(link), box, key, private)
 		return true, err
 	})
 }
@@ -1142,12 +1144,12 @@ func handOver(ctx context.Context, tx pgx.Tx, r *browserRun, result turn.Browser
 
 const browserCard = `jsonb_strip_nulls(jsonb_build_object('id',b.id,'title',b.title,'for',nullif(b.asker,''),'state',CASE b.state WHEN 'queued' THEN 'working' WHEN 'running' THEN 'working' ELSE CASE b.waits_for WHEN 'sending' THEN 'working' ELSE b.state END END,
   'step',b.step,'link',nullif(b.link,''),'form',CASE b.waits_for WHEN 'form' THEN b.form END,'question',b.question,'yours',CASE WHEN b.state='waiting' AND b.waits_for='window' AND b.step='You’re using this window' THEN true END,
-  'doing',CASE b.state WHEN 'running' THEN nullif(b.doing,'') END,'tint',nullif(b.tint,''),'private',CASE WHEN b.private OR (b.form->>'signIn')::boolean THEN true END,
+  'doing',CASE b.state WHEN 'running' THEN nullif(b.doing,'') END,'tint',CASE WHEN NOT b.private THEN nullif(b.tint,'') END,'private',CASE WHEN b.private OR (b.form->>'signIn')::boolean THEN true END,
   'expired',CASE b.waits_for WHEN 'again' THEN date_trunc('second',b.updated_at) END,
   'decided',CASE WHEN b.state IN ('queued','running','waiting') THEN (SELECT decision->>'line' FROM browser_messages x WHERE run_id=b.id AND decision ? 'line'
    AND at>coalesce((SELECT max(at) FROM browser_messages WHERE run_id=b.id AND message_id IS NOT NULL),'-infinity') ORDER BY n DESC LIMIT 1) END,
   'said',CASE b.state WHEN 'waiting' THEN (SELECT body FROM browser_messages WHERE run_id=b.id AND author='pip' ORDER BY n DESC LIMIT 1) END,'updated',date_trunc('second',b.updated_at),
-  'shot',(SELECT max(n) FROM browser_steps WHERE run_id=b.id AND picture_key IS NOT NULL)))`
+  'shot',CASE WHEN NOT b.private THEN (SELECT max(n) FROM browser_steps WHERE run_id=b.id AND picture_key IS NOT NULL AND n>coalesce((SELECT max(n) FROM browser_steps WHERE run_id=b.id AND private),0)) END))`
 
 // jobCards are the jobs that stand under a message. A follow-up moves its job down.
 const jobCards = `(SELECT jsonb_agg(` + browserCard + ` ORDER BY b.created_at,b.id) FROM browser_runs b WHERE b.message_id=m.id)`

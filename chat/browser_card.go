@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -42,8 +43,15 @@ type browserDecision struct {
 // decideForm records what became of a form. The text for the thread has the site
 // alone, because agents read it as the owner's words and a page wrote the rest.
 func decideForm(ctx context.Context, tx pgx.Tx, id string, f *agenttools.BrowserForm, declined, unsure bool) error {
-	d := browserDecision{Kind: "approve", Site: f.Site, Button: f.Button, Details: f.Details, Summary: f.Summary, Unsure: unsure}
-	button := "“" + clipRunes(agenttools.OneLine(f.Button), 60) + "”"
+	d := browserDecision{Kind: "approve", Site: f.Site, Button: plainLine(f.Button, 200), Unsure: unsure}
+	// A page decides how much stands in its form. The record only has to be readable.
+	for _, v := range f.Details[:min(len(f.Details), 20)] {
+		d.Details = append(d.Details, agenttools.BrowserFormEntry{Label: plainLine(v.Label, 120), Value: plainLine(v.Value, 300)})
+	}
+	for _, line := range f.Summary[:min(len(f.Summary), 6)] {
+		d.Summary = append(d.Summary, plainLine(line, 200))
+	}
+	button := "“" + plainLine(f.Button, 60) + "”"
 	d.Line = "You approved " + button
 	text := "Approved the form on " + f.Site + "."
 	switch {
@@ -57,8 +65,16 @@ func decideForm(ctx context.Context, tx pgx.Tx, id string, f *agenttools.Browser
 	case f.SignIn:
 		d.Kind, d.Line, text = "signIn", "You signed in to "+f.Site, "Signed in to "+f.Site+"."
 	}
+	if unsure {
+		d.Line += ", with an unclear result"
+	}
 	d.Line = clipRunes(d.Line, 160)
 	return sayDecision(ctx, tx, id, "you", text, d)
+}
+
+// plainLine is one line without anything that a page could hide in it.
+func plainLine(s string, n int) string {
+	return clipRunes(strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " "), n)
 }
 
 func sayDecision(ctx context.Context, tx pgx.Tx, id, author, text string, d browserDecision) error {

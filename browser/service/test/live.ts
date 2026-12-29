@@ -58,7 +58,7 @@ class Owner {
   close() { this.#ws.close() }
 }
 const run = (n: number) => `${n}1111111-1111-4111-8111-111111111111`
-interface Answer { open: boolean; driver: string; asks?: string; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string }
+interface Answer { open: boolean; driver: string; asks?: string; private?: boolean; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string }
 async function pip(body: object): Promise<Answer> {
   const r = await fetch('http://browser:9400/v1/agent', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })
   return { status: r.status, ...(await r.json() as Omit<Answer, 'status'>) }
@@ -444,6 +444,7 @@ test('Pip asks for another site, and the owner allows one exact address without 
   assert.equal(await heard(), '/menu?q=cable')
   const there = await pip({ action: 'read' })
   assert.equal(there.title, 'Menu')
+  assert.deepEqual([member.private, there.private], [true, undefined], 'the new site knows nobody')
   assert.ok(!owner.window(member.window), 'the old tab is closed')
   assert.match((await pip({ action: 'open', url: 'http://lago.test/member' })).error, /allowed only other\.test/)
   for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
@@ -512,7 +513,8 @@ test('after the owner signed in by hand, Pip goes on under the same rules', asyn
   await sleep(400)
   owner.send({ type: 'give' })
   await until('Pip to have it', () => owner.window(id)?.driver === 'pip')
-  const { page } = await pip({ action: 'read' })
+  const { page, private: hidden } = await pip({ action: 'read' })
+  assert.equal(hidden, true, 'its pictures stay off the card')
   assert.doesNotMatch(page, /hunter2/)
   assert.match((await pip({ action: 'click', ref: ref(page, 'Reserve now') })).error, /confirm/)
   assert.match((await pip({ action: 'open', url: 'http://demo.test/' })).error, /used lago\.test themselves/)

@@ -44,7 +44,7 @@ async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
   return submit.evaluate((button, given): Seen => {
     // The types of nested elements are too deep for the compiler.
     const { handles, secrets, tokens } = given as unknown as { handles: Element[]; secrets: string; tokens: string[] }
-    const clean = (s: string | null | undefined, n: number) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
+    const clean = (s: string | null | undefined, n: number) => (s ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, n)
     const label = (e: Element) => {
       const by = e.getAttribute('aria-labelledby')?.split(/\s+/).map((id) => document.getElementById(id)?.textContent).join(' ')
       const own = [...((e as HTMLInputElement).labels ?? [])].map((l) => {

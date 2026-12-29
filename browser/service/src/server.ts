@@ -117,7 +117,7 @@ const server = createServer(async (request, response) => {
     }
     reply(200, await pip.run(JSON.parse(body) as Request))
   } catch (error) {
-    if (error instanceof Refused) return reply(409, { error: error.message, taken: error.taken, step: error.step, picture: error.picture })
+    if (error instanceof Refused) return reply(409, { error: error.message, taken: error.taken, private: error.private, step: error.step, picture: error.picture })
     // An error about a form could quote what the owner entered.
     log('ERROR', form ? 'form failed' : 'agent action failed', form ? {} : { reason: String(error).split('\n')[0] })
     reply(503, { error: 'The browser is not available.' })
