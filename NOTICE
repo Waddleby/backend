@@ -11,3 +11,16 @@ services it connects to.
 The chat and agent images include the Go toolchain license, the resolved
 production module list, and module license and notice files under
 /usr/share/doc/waddleby.
+
+Artwork
+The Apache License covers the code. It does not cover our artwork: Pip, the app
+icons, the logo, and our own pictures and screenshots. All rights to it are
+reserved. In this repository that is
+
+  everything in docs/images
+
+For Pip in the web client, see the NOTICE of app-web.
+
+You may use the artwork unchanged to build, run, contribute to and pass on
+Waddleby itself, including its container images. You may not use it for another
+product, or to make a changed version look like the official Waddleby.
