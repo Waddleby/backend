@@ -394,13 +394,21 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 			return err
 		}
 	}
-	if err := j.checkReads(ctx, tx); err != nil {
-		return err
+	again := false
+	err := j.checkReads(ctx, tx)
+	if err == nil && j.main && j.attempt != "" {
+		err = j.checkDay(ctx, tx, s.schedule.now())
 	}
-	if j.main && j.attempt != "" {
-		if err := j.checkDay(ctx, tx, s.schedule.now()); err != nil {
-			return err
+	if errors.Is(err, errNewInput) {
+		var e error
+		if again, e = j.repeatFollowup(ctx, tx); e != nil {
+			return e
 		}
+	}
+	if again {
+		body, j.reason = "NO_UPDATE", "superseded"
+	} else if err != nil {
+		return err
 	}
 	if err := j.completeInputs(ctx, tx); err != nil {
 		return err
@@ -412,7 +420,7 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		if err := s.finishScheduled(ctx, tx, j, body, s.schedule.quiet(s.schedule.now())); err != nil {
 			return err
 		}
-		return j.recordActivity(ctx, tx, true)
+		return j.recordActivity(ctx, tx, !again)
 	}
 	if j.callback != "" && len(j.proposals) == 0 && strings.TrimSpace(body) == "NO_UPDATE" {
 		return j.recordActivity(ctx, tx, true)

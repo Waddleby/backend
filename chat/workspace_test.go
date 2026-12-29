@@ -552,7 +552,42 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 		t.Fatal("missing follow-up link")
 	}
 
+	f.checkChangedWish(t, now)
 	return trip, now
+}
+
+// Forgetting a wish while a one-time follow-up runs must not cost the follow-up.
+func (f workspaceFixture) checkChangedWish(t *testing.T, now time.Time) {
+	j := f.send("", "Ask me about the tent later")
+	j.proposals = []agenttools.Proposal{{Tool: "schedule_followup", At: "5m", Detail: "Ask about the tent"}}
+	f.complete(j, "Planned.")
+	before := len(f.history(""))
+	run := func(want, forget bool, answer string) {
+		t.Helper()
+		j := f.run(t, now, true)
+		f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			if strings.Contains(r.History[0].Body, "Keep follow-ups short.") != want {
+				t.Errorf("wish in the prompt: %v", !want)
+			}
+			if forget {
+				if _, err := f.store.Send(f.ctx, Command{CommandID: newID(), Body: "/forget Keep follow-ups short."}, ""); err != nil {
+					t.Error(err)
+				}
+			}
+			return turn.Answer{Final: answer}, nil
+		}, nil)
+	}
+	run(true, true, "Short: tent?")
+	if a := f.snapshot().Activity[0]; a.Outcome != "silent" {
+		t.Fatal("changed wish", a.Outcome)
+	}
+	now = now.Add(time.Minute)
+	run(false, false, "Did you order the tent?")
+	rows := f.history("")
+	if f.snapshot().Activity[0].Outcome != "delivered" || rows[len(rows)-1].Body != "Did you order the tent?" || slices.ContainsFunc(rows[before:], func(m Message) bool { return m.Body == "Short: tent?" }) {
+		t.Fatal("lost follow-up", rows[before:])
+	}
+	f.run(t, now, false)
 }
 func (f workspaceFixture) run(t *testing.T, at time.Time, want bool) *Job {
 	t.Helper()

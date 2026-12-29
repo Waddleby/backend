@@ -216,13 +216,13 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		return nil, err
 	}
 	raw, err := json.Marshal(input, json.Deterministic(true))
-	if len(raw) > 16<<10 && input.Updates != nil {
-		input.Updates.Recent = nil
-		raw, err = json.Marshal(input, json.Deterministic(true))
-	}
-	// The style of a notice matters less than where it can go.
+	// The style of a notice matters less than anything it is based on.
 	if len(raw) > 16<<10 && input.Wishes != nil {
 		input.Wishes, j.wishRefs = nil, nil
+		raw, err = json.Marshal(input, json.Deterministic(true))
+	}
+	if len(raw) > 16<<10 && input.Updates != nil {
+		input.Updates.Recent = nil
 		raw, err = json.Marshal(input, json.Deterministic(true))
 	}
 	if len(raw) > 16<<10 {
