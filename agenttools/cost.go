@@ -2,7 +2,6 @@ package agenttools
 
 import (
 	"math/big"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -52,18 +51,15 @@ func (u CostUpdate) Valid() bool {
 	return true
 }
 
-var rateInText = regexp.MustCompile(`(?i)(?:[a-z]{3}|[€$£¥])\s*[0-9]+(?:[’',][0-9]{3})*(?:\.[0-9]+)?|[0-9]+(?:[’',][0-9]{3})*(?:\.[0-9]+)?\s*(?:[a-z]{3}|[€$£¥])`)
-
 // The model may label a stated expense. It cannot turn a web quote,
 // a prior message or its own estimate into owner-reported spending.
 func (u CostUpdate) StatedIn(owner string) bool {
 	if !u.Valid() {
 		return false
 	}
-	quotes := rateInText.FindAllString(owner, -1)
 	for _, c := range u.Costs {
 		n, _ := Measured(c.Amount)
-		if !slices.ContainsFunc(quotes, func(q string) bool { return PriceEvidence(strings.ReplaceAll(q, ",", ""), c.Currency, n) }) {
+		if !slices.ContainsFunc(pricesIn(owner, c.Currency, ""), func(p statedPrice) bool { return p.amount == n }) {
 			return false
 		}
 	}

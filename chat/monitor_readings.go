@@ -46,7 +46,7 @@ func (m WebMonitor) parse(text string) (webReading, bool) {
 		return r, agenttools.ContainsReference(r.Evidence, r.Value)
 	default:
 		v, valid := agenttools.Measured(r.Value)
-		return r, valid && agenttools.PriceEvidence(r.Evidence, m.Unit, v)
+		return r, valid && agenttools.PriceEvidence(r.Evidence, m.Unit, source, v)
 	}
 }
 

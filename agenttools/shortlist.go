@@ -55,15 +55,41 @@ func (c Comparison) Valid() bool {
 				return false
 			}
 		}
-		if o.Price != "" {
-			if amount, ok := Measured(o.Price); !ok || !PriceEvidence(o.Quote, o.Currency, amount) || !currencyCode.MatchString(o.Currency) || !Text(o.Quote, 80) {
-				return false
-			}
-		} else if o.Currency != "" || o.Quote != "" {
+		if !o.confirmed() {
 			return false
 		}
 	}
 	return true
+}
+
+// confirmed is also true without any price.
+func (o Option) confirmed() bool {
+	if o.Price == "" {
+		return o.Currency == "" && o.Quote == ""
+	}
+	amount, ok := Measured(o.Price)
+	return ok && currencyCode.MatchString(o.Currency) && Text(o.Quote, 80) && PriceEvidence(o.Quote, o.Currency, o.Source, amount)
+}
+
+// MarkPrices keeps an option whose price fails the check. The amount leaves
+// every comparison, and the owner reads that it was not confirmed.
+func (c *Comparison) MarkPrices() {
+	for i := range c.Options {
+		o := &c.Options[i]
+		if o.confirmed() {
+			continue
+		}
+		note := "Price not confirmed. "
+		if Text(o.Quote, 40) && !strings.Contains(o.Quote, "://") {
+			note = "Price not confirmed: " + strings.TrimSpace(o.Quote) + ". "
+		}
+		if text := []rune(note + o.Tradeoff); len(text) > 220 && Text(o.Tradeoff, 220) {
+			o.Tradeoff = string(text[:219]) + "…"
+		} else {
+			o.Tradeoff = string(text)
+		}
+		o.Price, o.Currency, o.Quote = "", "", ""
+	}
 }
 
 // In a direct conversation only organize choices the owner supplied.
@@ -74,6 +100,10 @@ func (c Comparison) StatedIn(owner string) bool {
 	}
 	for _, o := range c.Options {
 		if !ContainsReference(owner, o.Name) || o.Availability != "unknown" || o.Quote != "" && !ContainsReference(owner, o.Quote) || !strings.Contains(owner, o.Source) || !strings.Contains(owner, o.Start) || !strings.Contains(owner, o.End) {
+			return false
+		}
+		// The quote can be a part of a longer amount.
+		if amount, ok := Measured(o.Price); ok && !slices.ContainsFunc(pricesIn(owner, o.Currency, o.Source), func(p statedPrice) bool { return p.amount == amount }) {
 			return false
 		}
 	}
@@ -88,52 +118,4 @@ func comparisonSchema() map[string]any {
 	}
 	opt := object(map[string]any{"name": text(100), "tradeoff": text(220), "availability": enum([]string{"unknown"}), "price": text(16), "currency": text(3), "quote": text(80), "source": text(1200), "start": text(10), "end": text(10)}, "name", "tradeoff", "availability")
 	return object(map[string]any{"title": text(80), "category": enum(comparisonKinds), "basis": enum(priceBases), "options": map[string]any{"type": "array", "minItems": 2, "maxItems": 6, "items": opt}}, "title", "category", "basis", "options")
-}
-
-var quotedAmount = regexp.MustCompile(`^(?:[0-9]+|[0-9]{1,3}(?:['’][0-9]{3})+)(?:\.[0-9]+)?$`)
-
-// Require a single paired amount and unit. The normalized unit in the
-// observation must separately agree with the owner's rule. Never convert.
-func PriceEvidence(evidence, unit string, amount int64) bool {
-	text := strings.ToUpper(strings.TrimSpace(evidence))
-	code := strings.ToUpper(unit)
-	names := []string{code}
-	switch code {
-	case "USD":
-		names = append(names, "US$", "$")
-	case "EUR":
-		names = append(names, "€")
-	case "GBP":
-		names = append(names, "£")
-	case "JPY":
-		names = append(names, "¥", "円")
-	case "CAD":
-		names = append(names, "CA$", "C$")
-	case "AUD":
-		names = append(names, "A$")
-	case "CHF":
-		names = append(names, "FR.", "SFR.")
-	}
-	for _, name := range names {
-		raw, ok := strings.CutPrefix(text, name)
-		if !ok {
-			raw, ok = strings.CutSuffix(text, name)
-		}
-		if !ok {
-			continue
-		}
-		raw = strings.TrimSpace(raw)
-		if code == "CHF" {
-			raw = strings.TrimSuffix(raw, ".–")
-		}
-		if !quotedAmount.MatchString(raw) {
-			continue
-		}
-		raw = strings.ReplaceAll(strings.ReplaceAll(raw, "'", ""), "’", "")
-		v, ok := Measured(raw)
-		if ok && v == amount {
-			return true
-		}
-	}
-	return false
 }
