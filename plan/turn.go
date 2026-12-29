@@ -349,7 +349,8 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			return err
 		}
 		input = append(input, obj{"type": "message", "role": "developer", "content": note}, message(string(data)))
-		last, corrected = min(round+more, max(40, more)), 0
+		// There is always one more step to answer what came in the last one.
+		last, corrected = max(min(round+more, max(40, more)), round+1), 0
 		return nil
 	}
 	held := false // Something newer waits, so changes don't run.

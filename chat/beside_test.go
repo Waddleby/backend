@@ -167,6 +167,20 @@ func TestReplyBesideDatabase(t *testing.T) {
 	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return held.checkOwner(ctx, tx) }); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.finish(ctx, f.send("", "Really, save nothing"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return held.checkOwner(ctx, tx) }); !errors.Is(err, ErrWorkChanged) {
+		t.Fatal("changes were saved although nobody read the objection", err)
+	}
+	// Another one that takes long itself counts the same.
+	if _, err := db.Exec(ctx, "UPDATE chat_entries SET state='completed' WHERE state='failed'"); err != nil {
+		t.Fatal(err)
+	}
+	held.id, held.seq = runs[0].job.id, runs[0].job.seq
+	if err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error { return held.checkOwner(ctx, tx) }); !errors.Is(err, ErrWorkChanged) {
+		t.Fatal("changes were saved over a newer long question", err)
+	}
 
 	// Stop ends the run and saves nothing.
 	var rev int64

@@ -98,25 +98,33 @@ func (s *Store) stepAside(ctx context.Context, j *Job, cursor int64) error {
 	return nil
 }
 
-// errOwnerWriting holds an answer with changes back while a newer message of the
-// owner in the conversation has no answer yet. It can be "no, don't save it".
+// errOwnerWriting holds an answer with changes back while the conversation still
+// works on a newer message of the owner. It can be "no, don't save it". Changes
+// are saved only once every newer message has an answer.
 var errOwnerWriting = errors.New("a newer message is not answered yet")
 
 func (j *Job) checkOwner(ctx context.Context, tx pgx.Tx) error {
 	if !j.beside || len(j.proposals) == 0 {
 		return nil
 	}
-	var writing bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM chat_entries e JOIN messages m ON m.id=e.message_id
- WHERE e.conversation=$1 AND e.seq>$2 AND m.author='owner' AND e.state IN ('queued','running'))`, j.topic, j.seq).Scan(&writing)
-	if err == nil && writing {
+	var writing, unread bool
+	err := tx.QueryRow(ctx, `SELECT coalesce(bool_or(e.state IN ('queued','running') AND e.conversation=$1),false),
+ coalesce(bool_or(e.state='failed' OR e.state='running' AND e.conversation=e.message_id),false)
+ FROM chat_entries e JOIN messages m ON m.id=e.message_id WHERE m.topic_id=$1 AND e.seq>$2 AND m.author='owner' AND m.erased_at IS NULL`, j.topic, j.seq).Scan(&writing, &unread)
+	switch {
+	case err != nil:
+		return err
+	case writing:
 		return errOwnerWriting
+	case unread: // It failed or takes long itself, so nobody knows yet what it means.
+		return ErrWorkChanged
 	}
-	return err
+	return nil
 }
 
-// finishAnswer saves the reply. The turn that holds it back ends within a
-// minute, or leaves the conversation as well.
+// finishAnswer saves the reply. The turn that holds it back usually ends within
+// a minute or leaves the conversation as well. It can take as long as any other
+// if three are already beside theirs.
 func (s *Store) finishAnswer(ctx context.Context, j *Job, body string) error {
 	for {
 		next := s.Watch()
@@ -140,7 +148,7 @@ func (s *Store) finishAnswer(ctx context.Context, j *Job, body string) error {
 
 // unsaved follows an answer whose changes no longer fit. Doing minutes of work
 // again would cost more than asking.
-const unsaved = "\n\nI didn’t save the changes to your notes and tasks that belong to this, because something changed in the meantime. Tell me if you still want them."
+const unsaved = "\n\nI didn’t save the changes to your notes and tasks that belong to this, because something newer came up in the meantime. Tell me if you still want them."
 
 // finishBeside saves the answer without its changes if only those are stale.
 func (s *Store) finishBeside(ctx context.Context, j *Job, body string, err error) error {
