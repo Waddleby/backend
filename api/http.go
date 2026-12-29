@@ -35,7 +35,6 @@ type Server struct {
 	sockets   sync.RWMutex
 	closing   chan struct{}
 	preview   preview
-	presence  presence
 	browser   *liveBrowser
 }
 

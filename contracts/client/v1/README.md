@@ -489,9 +489,9 @@ The optional `push.register` availability is `active`, `busy` or `idle`. Omit it
 
 ### Answers after leaving
 
-When the owner asks something, leaves every app and the answer arrives, the registered devices get a notification. The client only says whether it is in front, with the control words `front` and `away`. A closed connection counts as `away`, and a phone that no longer answers the server's ping after at most 45 seconds.
+When the owner asks something, leaves every app and the answer arrives, the registered devices get a notification. The client only says whether it is in front, with the control words `front` and `away`. The server notes every ten seconds that an app in front still answers its ping.
 
-The notification waits 15 seconds and is dropped if an app is in front again or if the same turn already asked for an approval. Quiet hours and the rules of each area apply. Without the `presence` feature on both sides nothing changes. Presence never authorizes access and is stored as one time, without a device.
+The notification waits 25 seconds. It is dropped if an app was in front in that time or if the same turn already asked for an approval. A question that failed rings the same way, unless it was tried again. Its notification has the ID of the question. Quiet hours and the rules of each area apply. Without the `presence` feature on both sides nothing changes. Presence never authorizes access and is stored as one time, without a device.
 
 ### People, focus and workflows
 

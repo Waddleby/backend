@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,30 +20,35 @@ func TestAnswerAlertDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Whoever was seen before this question was not there when they asked.
+	forget := func() { exec("UPDATE owner_seen SET until='-infinity'") }
 	exec(`INSERT INTO push_devices(id,token,quiet,zone) VALUES('5d5b1f0e-3c57-4c0e-9d7c-0f6d1c1b7a10',repeat('ab',32),false,'UTC')`)
 	f := workspaceFixture{t, ctx, s, ""}
-	front := func(on bool) {
+	seen := func(string) {
 		t.Helper()
-		if err := s.Seen(ctx, on); err != nil {
+		if err := s.Seen(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
+	nothing := func(string) {}
 	for _, tc := range []struct {
 		name          string
 		before, after func(turn string)
-		want          int
+		answer, want  string
 	}{
-		{"an app that never says where it is", func(string) {}, func(string) {}, 0},
-		{"still in front", func(string) { front(true) }, func(string) {}, 0},
-		{"left", func(string) { front(false) }, func(string) {}, 1},
-		{"back before the alert", func(string) { front(false) }, func(string) { front(true) }, 0},
-		{"asked for an approval", func(string) { front(false) }, func(turn string) {
+		{"an app that never says where it is", nothing, nothing, "Nothing.", ""},
+		{"left, or lost without a word", seen, nothing, "Nothing.", "reply"},
+		{"still there, or back", seen, seen, "Nothing.", ""},
+		{"asked for an approval", seen, func(turn string) {
 			exec("INSERT INTO push_attempts(notice_id,outcome) VALUES($1,'accepted')", turn)
-		}, 0},
+		}, "Nothing.", ""},
+		{"failed", seen, nothing, "", "unanswered"},
+		{"failed, and back", seen, seen, "", ""},
 	} {
+		forget()
 		j := f.send("", "What is new?")
 		tc.before(j.id)
-		if err := s.finish(ctx, j, "Nothing."); err != nil {
+		if err := s.finish(ctx, j, tc.answer); err != nil {
 			t.Fatal(tc.name, err)
 		}
 		tc.after(j.id)
@@ -51,7 +57,7 @@ func TestAnswerAlertDatabase(t *testing.T) {
 		if err := s.deliverOne(ctx, func(_ context.Context, a push.Alert) push.Outcome {
 			sent = append(sent, a.Kind)
 			return push.Sent
-		}); err != nil || len(sent) != tc.want || tc.want == 1 && sent[0] != "reply" {
+		}); err != nil || strings.Join(sent, " ") != tc.want {
 			t.Fatal(tc.name, sent, err)
 		}
 	}
