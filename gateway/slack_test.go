@@ -108,7 +108,7 @@ func TestSlackLink(t *testing.T) {
 		var result string
 		switch r.URL.Path {
 		case "/api/conversations.history", "/api/conversations.replies":
-			if r.FormValue("channel") != "C1" || r.FormValue("limit") != "8" {
+			if r.FormValue("channel") != "C1" || r.FormValue("limit") != "8" && r.FormValue("limit") != "1" {
 				t.Error("unbounded read")
 			}
 			result = `{"ok":true,"messages":[{"ts":"1234567890.123456","user":"U3","text":"fixture","files":[{"url_private":"private"}],"attachments":[{"is_msg_unfurl":true,"author_name":"Mia","text":"passed on"}]}]}`

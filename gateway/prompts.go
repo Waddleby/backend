@@ -163,7 +163,14 @@ func (v *review) outcome(zone *time.Location) string {
 		if v.Progress == "refused" {
 			return v.Provider + " refused it. Nothing was sent. Check the account in Settings."
 		}
-		return "It changed in the meantime. Ask again to review the new version."
+		nothing := word("Nothing was sent.", "Nothing was changed.")
+		if v.Progress == "unchecked" {
+			return nothing + " Couldn’t check in " + v.Provider + " whether this is still current. Ask again later."
+		}
+		if v.Changes != "" {
+			return nothing + "\n" + integration.Visible(v.Changes)
+		}
+		return nothing + " It changed in the meantime. Ask again to review the new version."
 	case "unknown":
 		return word("It may have been sent.", "It may be done already.") + " Check " + v.Provider + " before you ask again."
 	}

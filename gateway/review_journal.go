@@ -62,7 +62,7 @@ func (c *Service) record(ctx context.Context, from string, items ...*review) err
 		copy := *v
 		if v.State != "pending" {
 			copy.Query.Arguments = ""
-			copy.Card = v.remembered()
+			copy.Card, copy.Seen = v.remembered(), nil
 		}
 		raw, err := json.Marshal(storedReview{v.sources, copy, v.topic, v.origin, v.rev, v.etag})
 		if err != nil {

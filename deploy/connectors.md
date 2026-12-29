@@ -162,4 +162,18 @@ Apple documents [client registration](https://developer.apple.com/documentation/
 
 Implement a local [PresentApproval](../connector/approval.go) function and register it in [approvalPresenters](../console/approval_cards.go). Render a copy of the arguments. Use ordered fields for the destination, timing and exact content. Explain any notifications or other effects. Name the confirmation after the action, and make refusal unambiguous. See [Calendar](../console/google_calendar.go) and [Discord](../connector/discord/settings.go). The gateway includes remaining inputs and keeps the immutable query for execution. Remote MCP servers receive a generic review with expanded arguments. No connector can inject scripts or choose an approval endpoint.
 
-Calendar reviews can reuse a listing already obtained with the same permission revision, account, topic and calendar. When Google supplied a version tag, the approved update includes an If-Match condition. An event changed since review needs a fresh request. When the title is unavailable the card identifies the event by ID.
+Before an approved change runs, the gateway reads its subject again and compares it with what it read when Pip asked. If something differs, nothing runs and the card says what changed. If the gateway cannot look, nothing runs either. The account, its permission and the tool must still be the ones of the request.
+
+| Change | Read again |
+| --- | --- |
+| Email, draft | The sending address. For a reply, whether anyone wrote in the conversation since. For a saved draft, whether it was edited |
+| Calendar event | Title, time, your own reply, and for an edit also the place and description. Answers of other guests do not count |
+| New time for a meeting | Every line of the card |
+| Slack reply or direct message | Whether there is a newer message. A message to a whole channel answers nobody, so nothing is compared |
+| Discord message | The channel |
+| Drive file or comment | Name and trash, and for changes that depend on the content the time of the last edit |
+| Docs, Slides, Sheets, Tasks | Google or the gateway compares the version or the old cells during the write |
+| Home Assistant | The state of the device, or every line of the card |
+| Remote MCP server | Only the tool definition. Its answers have no fixed form, so the gateway cannot compare them |
+
+What the gateway reads for this goes to the card and never to the model, unless Pip may read it without asking. Blocked reads stay blocked. When the title is unavailable the card identifies the event by ID.
