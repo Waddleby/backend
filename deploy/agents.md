@@ -9,7 +9,7 @@ Waddleby runs seven logical roles on the existing worker and agent processes. No
 | Pip | Direct Main Chat input and inline replies | GPT-6.3 Astra, low | Main Chat history, active workspace summaries, global memory and owner tools |
 | Pip or Robin | A request spoken in a call | GPT-6.3 Astra, high, Priority | As above, with the last minutes of the call. A call from a topic also reads recent Main Chat messages. |
 | Robin | A topic conversation or ordinary scheduled follow-up | GPT-6.3 Astra, medium | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
-| Wren | A routine group that survived connector filtering | GPT-6.2 Sol, low | Event metadata, delivery preferences, topic goals and opt-in worker routing labels |
+| Wren | A routine group that survived connector filtering | GPT-6.2 Sol, low | Event metadata, delivery preferences, global communication preferences for the wording, topic goals and opt-in worker routing labels |
 | Kite | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
 | Owl | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
 | Lark | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences, and in briefs the global communication preferences |

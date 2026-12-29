@@ -397,6 +397,20 @@ func (s *Store) retryHistory(ctx context.Context, j *Job) ([]line, error) {
 	return history, err
 }
 
+// repeatFollowup makes a follow-up due again if the owner wrote or its notes or
+// other evidence changed while it ran. Nothing was sent and it only reads, so
+// the same occurrence can run once more, after the owner's own turn. Changes
+// that never settle end after three runs.
+func (j *Job) repeatFollowup(ctx context.Context, tx pgx.Tx) (bool, error) {
+	if !j.scheduled || j.research || j.check != nil || j.reviewID != "" || j.editingDocuments {
+		return false, nil
+	}
+	tag, err := tx.Exec(ctx, `UPDATE chat_schedules s SET due_at=now(),checks_left=CASE WHEN s.stop_when='' THEN s.checks_left ELSE least(3,s.checks_left+1) END,rev=rev+1
+ FROM chat_schedule_runs r WHERE r.turn_id=$1 AND r.outcome='running' AND s.id=r.schedule_id AND NOT s.cancelled
+ AND (SELECT count(*) FROM chat_schedule_runs recent WHERE recent.schedule_id=s.id AND recent.started_at>now()-interval '1 hour')<3`, j.id)
+	return tag.RowsAffected() == 1, err
+}
+
 func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body string, quiet bool) error {
 	if _, err := tx.Exec(ctx, "UPDATE chat_schedules s SET failures=0 FROM chat_schedule_runs r WHERE r.turn_id=$1 AND s.id=r.schedule_id AND s.failures>0", j.id); err != nil {
 		return err

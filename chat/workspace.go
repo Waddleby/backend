@@ -288,6 +288,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		Topics  []WorkTopic     `json:"topics,omitempty"`
 		Tasks   []WorkTask      `json:"tasks,omitempty"`
 		Run     string          `json:"executingTask,omitempty"`
+		Wishes  *messageWishes  `json:"wishes,omitempty"`
 	}
 	loc, err := time.LoadLocation(j.zone)
 	if err != nil {
@@ -322,6 +323,13 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	view.Profile, err = j.profile(ctx, tx)
 	if err != nil {
 		return "", err
+	}
+	// A follow-up nobody waits for has no profile. The rest of it is rebuilt for
+	// a retry, so a forgotten wish cannot stay behind in the text of the prompt.
+	if j.scheduled {
+		if view.Wishes, err = j.wishesForNotice(ctx, tx); err != nil {
+			return "", err
+		}
 	}
 	view.PendingQuestions, err = j.openQuestions(ctx, tx)
 	if err != nil {
