@@ -170,7 +170,7 @@ func (j *Job) recordReport(ctx context.Context, tx pgx.Tx, topic string, item wa
 			return false, err
 		}
 	}
-	requestsReply := !d.Historical && d.Fulfilled == "" && person != "" && (strings.HasPrefix(item.Resource, "mail:") || strings.HasPrefix(item.Resource, "slack:")) && agenttools.Text(d.ReplyQuote, 240) && len(strings.Fields(d.ReplyQuote)) >= 3 && strings.Contains(item.Text, d.ReplyQuote)
+	requestsReply := !d.Historical && d.Fulfilled == "" && person != "" && (strings.HasPrefix(item.Resource, "mail:") || strings.HasPrefix(item.Resource, "slack:")) && agenttools.Text(d.ReplyQuote, 240) && len(strings.Fields(d.ReplyQuote)) >= 3 && agenttools.Quotes(item.Text, d.ReplyQuote)
 	_, err = tx.Exec(ctx, `INSERT INTO matter_reports(event_id,issue,person,phase,summary,observed,duplicate,requests_reply)
  VALUES($1,nullif($2,'')::uuid,nullif($3,'')::uuid,$4,left($5,1024),$6,$7,$8)`, item.ID, issue, person, phase, text, item.Observed, duplicate, requestsReply)
 	return duplicate, err

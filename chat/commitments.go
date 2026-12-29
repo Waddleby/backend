@@ -192,7 +192,7 @@ func (item wakeItem) fulfill(ctx context.Context, tx pgx.Tx, d decision) error {
 	if len(item.Waiting) == 0 || d.Historical {
 		return nil
 	}
-	if d.Fulfilled == "" || !agenttools.Text(d.Proof, 240) || len(strings.Fields(d.Proof)) < 2 || !strings.Contains(item.Text, d.Proof) {
+	if d.Fulfilled == "" || !agenttools.Text(d.Proof, 240) || len(strings.Fields(d.Proof)) < 2 || !agenttools.Quotes(item.Text, d.Proof) {
 		return nil
 	}
 	for _, c := range item.Waiting {

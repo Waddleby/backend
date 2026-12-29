@@ -254,11 +254,11 @@ func (j *Job) finishReview(ctx context.Context, tx pgx.Tx, final string) error {
 		if json.Unmarshal([]byte(final), &out, json.RejectUnknownMembers(true)) != nil {
 			return ErrWorkInvalid
 		}
-		text := strings.TrimSpace(out.Summary)
+		text := strings.TrimSpace(agenttools.OneLine(out.Summary))
 		if text == "" || len([]rune(text)) >= len([]rune(sources[0].Text)) {
 			return nil
 		}
-		if len(text) > 512 || strings.ContainsAny(text, "\x00\r\n") || currentOnly(text) {
+		if len(text) > 512 || strings.ContainsRune(text, 0) || currentOnly(text) {
 			return ErrWorkInvalid
 		}
 		key, err := content.Memory.Put(ctx, tx, []byte(text))

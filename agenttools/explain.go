@@ -166,6 +166,9 @@ func (f *fieldSchema) problem(path string, raw jsontext.Value) string {
 		if strings.TrimSpace(s) == "" {
 			return name + " is empty. Fill it or omit it."
 		}
+		if !Lines(s, utf8.RuneCountInString(s)) {
+			return name + " contains a control character. Use plain text."
+		}
 		if n := utf8.RuneCountInString(s); f.MaxLength > 0 && n > f.MaxLength {
 			return fmt.Sprintf("%s has %d characters. At most %d are allowed.", name, n, f.MaxLength)
 		}

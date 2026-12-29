@@ -30,11 +30,12 @@ func (c *assistantCheck) supported(points []meetingPoint) []string {
 		if len(result) >= 3 {
 			break
 		}
+		p.Text, p.Quote = agenttools.OneLine(p.Text), agenttools.OneLine(p.Quote)
 		if !agenttools.Text(p.Text, 220) || !agenttools.Text(p.Quote, 320) || len(strings.Fields(p.Quote)) < 3 {
 			continue
 		}
 		found := false
-		c.notes.Range(func(text, _ any) bool { found = strings.Contains(text.(string), p.Quote); return !found })
+		c.notes.Range(func(text, _ any) bool { found = agenttools.Quotes(text.(string), p.Quote); return !found })
 		if found {
 			result = append(result, strings.Join(strings.Fields(p.Text), " "))
 		}

@@ -165,7 +165,9 @@ func parseMilestones(body string) []milestone {
 		return nil
 	}
 	seen := map[string]bool{}
-	for i, v := range plan.Milestones {
+	for i := range plan.Milestones {
+		plan.Milestones[i].Title = agenttools.OneLine(plan.Milestones[i].Title)
+		v := plan.Milestones[i]
 		key := strings.ToLower(strings.TrimSpace(v.Title))
 		if key == "" || seen[key] || !agenttools.Text(v.Title, 160) {
 			return nil
@@ -251,7 +253,12 @@ func managedIntervention(body string, facts []ReviewItem) string {
 		Why   string `json:"why"`
 		Draft string `json:"draft"`
 	}
-	if json.Unmarshal([]byte(body), &v, json.RejectUnknownMembers(true)) != nil || !ValidID(v.Risk) || !agenttools.Text(v.Why, 320) || !agenttools.Text(strings.ReplaceAll(v.Draft, "\n", " "), 600) || strings.ContainsAny(v.Draft+v.Why, "<>@") || strings.Contains(v.Draft+v.Why, "://") {
+	if json.Unmarshal([]byte(body), &v, json.RejectUnknownMembers(true)) != nil || !ValidID(v.Risk) {
+		return ""
+	}
+	// The reason stands above the evidence that the app adds itself.
+	v.Why, v.Draft = agenttools.OneLine(v.Why), agenttools.Paragraphs(v.Draft)
+	if !briefText(v.Why, 320) || !briefText(v.Draft, 600) {
 		return ""
 	}
 	if !slices.ContainsFunc(facts, func(i ReviewItem) bool { return i.Kind == "goal" }) {

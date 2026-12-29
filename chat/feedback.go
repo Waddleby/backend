@@ -85,7 +85,7 @@ func (c WorkChange) feedback(ctx context.Context, tx pgx.Tx) error {
 // update found or quoted in this turn that really reached them. A rating is a
 // hint, so one that no longer applies is dropped instead of failing the reply.
 func (j *Job) rateReceived(ctx context.Context, tx pgx.Tx, p agenttools.Proposal) error {
-	if !j.interactive || j.scheduled || j.callback != "" || j.file != nil || j.task != "" || currentOnly(j.owner) || !strings.Contains(j.owner, p.Detail) || p.Target != "reply" && (!j.main || j.attempt == "") {
+	if !j.interactive || j.scheduled || j.callback != "" || j.file != nil || j.task != "" || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) || p.Target != "reply" && (!j.main || j.attempt == "") {
 		return ErrWorkInvalid
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO delivery_feedback(event_id,connector,account,subject,rating,revision)

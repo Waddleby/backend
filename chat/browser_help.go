@@ -171,7 +171,7 @@ func resumeTask(ctx context.Context, tx pgx.Tx, id, task, body string) (bool, er
 // helpWorker starts a job for private work. Everything a private job reads could
 // end up on a website, so the goal may only contain what the owner said.
 func (j *Job) helpWorker(ctx context.Context, tx pgx.Tx, r report) (string, string, error) {
-	q := turn.BrowserTask{Title: strings.TrimSpace(r.Title), Goal: strings.Join(strings.Fields(r.Detail), " ")}
+	q := turn.BrowserTask{Title: strings.TrimSpace(agenttools.OneLine(r.Title)), Goal: strings.Join(strings.Fields(r.Detail), " ")}
 	if !q.Valid() {
 		return "", "", ErrWorkInvalid
 	}

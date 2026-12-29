@@ -76,6 +76,7 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 	cleanMetrics(&a.Metrics)
 	var recovered bool
 	var operation, result string
+	var finished *Job
 	err := s.withClock(ctx, "recovery", func(tx pgx.Tx) error {
 		outcome := "returned"
 		if readErr != nil {
@@ -120,6 +121,7 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 				}
 			}
 			result, err = s.finishPrivate(ctx, tx, j, a, readErr)
+			finished = j
 			return err
 		}
 		if j.event {
@@ -189,6 +191,9 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 		s.Metrics.Count("recovery", "recovered")
 		if result != "" {
 			s.Metrics.Count(operation, result)
+		}
+		if finished != nil {
+			s.reportLost(finished)
 		}
 		s.changes.notify()
 	}

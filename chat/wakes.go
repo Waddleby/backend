@@ -90,7 +90,7 @@ func classify(items []wakeItem, raw string) map[string]decision {
 			return nil
 		}
 		old.ID = items[0].ID
-		return map[string]decision{old.ID: old}
+		return map[string]decision{old.ID: old.tidy()}
 	}
 	seen := map[string]bool{}
 	out := map[string]decision{}
@@ -115,10 +115,23 @@ func classify(items []wakeItem, raw string) map[string]decision {
 		seen[key.ID] = true
 		var d decision
 		if json.Unmarshal(v, &d, strict) == nil {
-			out[d.ID] = d
+			out[d.ID] = d.tidy()
 		}
 	}
 	return out
+}
+
+// tidy puts every field that is shown or stored as one line on one line. A
+// draft keeps its paragraphs, but never its subject, which becomes a header.
+func (d decision) tidy() decision {
+	d.Why, d.Suggestion = agenttools.OneLine(d.Why), agenttools.OneLine(d.Suggestion)
+	d.Proof, d.ReplyQuote = agenttools.OneLine(d.Proof), agenttools.OneLine(d.ReplyQuote)
+	if d.Draft != nil {
+		draft := *d.Draft
+		draft.Subject, draft.Body = agenttools.OneLine(draft.Subject), agenttools.Paragraphs(draft.Body)
+		d.Draft = &draft
+	}
+	return d
 }
 
 func (d decision) outcome(quiet bool) (state, reason, alert string) {
@@ -469,7 +482,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 		return "", err
 	}
 	if d.Promise != nil && !paused && stale == "" && !d.Historical && d.Fulfilled == "" && len(item.Waiting) == 0 && (strings.HasPrefix(item.Resource, "mail:") || strings.HasPrefix(item.Resource, "slack:") && slackAuthor.MatchString(item.Text)) {
-		work := groundedPromises([]promise{*d.Promise}, now.In(s.schedule.zone), func(p promise) bool { return p.Who == "other" && strings.Contains(item.Text, p.Quote) })
+		work := groundedPromises([]promise{*d.Promise}, now.In(s.schedule.zone), func(p promise) bool { return p.Who == "other" && agenttools.Quotes(item.Text, p.Quote) })
 		if state == "deferred" {
 			err = queuePromises(ctx, tx, id, work)
 		} else if state == "delivered" && message != nil {

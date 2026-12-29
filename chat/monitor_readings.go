@@ -30,7 +30,11 @@ func (m WebMonitor) parse(text string) (webReading, bool) {
 	source = strings.TrimSpace(source)
 	u, err := url.Parse(source)
 	if !ok || err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || len(source) > 2048 || strings.ContainsAny(source, " \n\t") ||
-		json.Unmarshal([]byte(raw), &r, json.RejectUnknownMembers(true)) != nil || !agenttools.Text(r.Value, 120) || !agenttools.Text(r.Summary, 320) || !agenttools.Text(r.Evidence, 160) ||
+		json.Unmarshal([]byte(raw), &r, json.RejectUnknownMembers(true)) != nil {
+		return webReading{}, false
+	}
+	r.Value, r.Summary, r.Evidence = agenttools.OneLine(r.Value), agenttools.OneLine(r.Summary), agenttools.OneLine(r.Evidence)
+	if !agenttools.Text(r.Value, 120) || !agenttools.Text(r.Summary, 320) || !agenttools.Text(r.Evidence, 160) ||
 		len(strings.Fields(r.Evidence)) > 10 || strings.Contains(r.Summary+r.Evidence+r.Value, "://") || !strings.EqualFold(r.Unit, m.Unit) {
 		return webReading{}, false
 	}
