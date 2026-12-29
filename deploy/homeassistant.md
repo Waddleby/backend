@@ -32,7 +32,7 @@ What you leave out stays out. Home Assistant can rename, move or replace things,
 - **An entity without a device**, such as a helper or script, is recognized by its registry entry. Some entities defined in YAML have no unique ID and therefore no entry. They are only known by their entity ID, so a renamed one counts as new.
 - **Groups, scenes, scripts, automations and templates** can show or change devices that you left out. Leave them out as well if that matters. The approval for a scene, script, automation or old-style group says so.
 
-While Home Assistant changes its registry in a way that could affect an exception, the gateway shares nothing until it has read the registry again, usually for a second or two. A new device appears after about half a minute. If devices keep arriving, the gateway looks again every five minutes at most. Neither interrupts watches or requests.
+While Home Assistant changes its registry in a way that could affect an exception, the gateway shares nothing until it has read the registry again, usually for a second or two. A new device appears after about half a minute. If entities keep arriving, the gateway looks again every five minutes at most, without interrupting watches or requests. While something is left out, a new device can be the same hardware, so it interrupts sharing for a second or two as well.
 
 If you go back to an older version, nothing is shared until you upgrade again or pick devices there.
 

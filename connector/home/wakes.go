@@ -252,16 +252,18 @@ func (p *progress) since() time.Time {
 	return p.at
 }
 
-// withdraw drops what was waiting for the worker about something that is no
-// longer shared. No session delivers anything at that time.
+// withdraw drops what was waiting for the worker about something that is left
+// out now. A device that is only missing keeps its changes. No session delivers
+// anything at that time.
 func (p *progress) withdraw(shared *scope) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	maps.DeleteFunc(p.batch.pending, func(id string, _ latest) bool { return !shared.visible[id] })
+	hidden := func(id string) bool { return len(shared.hidden([]string{id})) > 0 }
+	maps.DeleteFunc(p.batch.pending, func(id string, _ latest) bool { return hidden(id) })
 	for _, list := range []*[]connector.Event{&p.urgent, &p.regular} {
 		var kept []connector.Event
 		for _, e := range *list {
-			items := slices.DeleteFunc(slices.Clone(e.Items), func(o connector.Observation) bool { return !shared.visible[o.Resource] })
+			items := slices.DeleteFunc(slices.Clone(e.Items), func(o connector.Observation) bool { return hidden(o.Resource) })
 			if len(items) == 0 {
 				continue
 			}

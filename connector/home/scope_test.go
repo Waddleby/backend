@@ -176,7 +176,14 @@ func TestWholeHomeNeverShowsWhatIsLeftOut(t *testing.T) {
 	for _, id := range v.states {
 		h.States[id] = `{"s":"on","lc":1790000000}`
 	}
-	c := connect(h, Config{All: true, Except: v.census(t).remember([]Limit{{Kind: KindDevice, ID: "lock1", Access: AccessNone}, {Kind: KindArea, ID: "bed", Access: AccessNone}, {Kind: KindDevice, ID: "plug", Access: AccessRead}}, nil, 3)})
+	var stored []Exception
+	learn := func(now []Exception) error {
+		mu.Lock()
+		defer mu.Unlock()
+		stored = now
+		return nil
+	}
+	c := connect(h, Config{All: true, Learn: learn, Except: v.census(t).remember([]Limit{{Kind: KindDevice, ID: "lock1", Access: AccessNone}, {Kind: KindArea, ID: "bed", Access: AccessNone}, {Kind: KindDevice, ID: "plug", Access: AccessRead}}, nil, 3)})
 	on := func(id string) string { return fmt.Sprintf(`{"device":%q,"action":"turn_on"}`, id) }
 	if _, err := c.Propose(on("light.hall")); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("decided without knowing the home", err)
@@ -251,6 +258,18 @@ func TestWholeHomeNeverShowsWhatIsLeftOut(t *testing.T) {
 		runtime.Gosched()
 	}
 	until("light.hall", "script.party", "switch.outlet")
+
+	// Another device takes over the ID that the lock only got after the save.
+	mu.Lock()
+	v.devices = append(v.devices, `{"id":"other","area_id":"hall"}`)
+	v.entities = append(swap(v.entities, "event.ring", "event.old"), `{"entity_id":"event.ring","id":"r10","device_id":"other"}`, `{"entity_id":"light.last","id":"r11"}`)
+	h.States["light.last"] = h.States["light.hall"]
+	if !slices.ContainsFunc(stored, func(e Exception) bool { return e.Entities["event.ring"] == "r8" }) {
+		t.Error("a restart would forget what the lock was called", stored)
+	}
+	mu.Unlock()
+	h.Announce("device_registry_updated", `{"event_type":"device_registry_updated","data":{"action":"create","device_id":"other"}}`)
+	until("light.hall", "light.last", "script.party", "switch.outlet")
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)

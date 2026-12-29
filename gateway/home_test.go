@@ -330,7 +330,12 @@ func TestWholeHomeNeedsTheOwner(t *testing.T) {
 	locked := []home.Limit{{Kind: home.KindDevice, ID: "d1", Access: home.AccessNone}}
 	whole := save(homeRequest{Rev: picked.Rev, Mode: "all", Devices: picked.Devices, Except: locked}, 200)
 	shares("light.desk")
-	eventually(t, "a session", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.homeClient(id).Connected() })
+	eventually(t, "a session", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		client := c.homeClient(id) // nil until the new choice has its own
+		return client != nil && client.Connected()
+	})
 	if _, err := invoke(turn.Scope{Scheduled: true}, agenttools.HomeHistory, past); !errors.Is(err, errDenied) {
 		t.Fatal("an earlier consent covers the whole home", err)
 	}
