@@ -184,6 +184,12 @@ func TestManagedCall(t *testing.T) {
 	f.mu.Lock()
 	request := f.sent[0]
 	f.mu.Unlock()
+	for i, l := range request.Heard {
+		if since := time.Since(l.At); since < transcriptLag || since > time.Minute {
+			t.Fatal("a spoken line has no usable time", l)
+		}
+		request.Heard[i].At = time.Time{}
+	}
 	if len(f.sent) != 1 || request.Body != "The second one" || !request.VoiceRequest || request.CallID == "" || !chat.ValidID(request.CommandID) ||
 		!slices.Equal(request.Heard, []chat.CallLine{{From: chat.Assistant, Text: "Zurich or Bern?"}, {From: chat.Caller, Text: "The second one"}}) {
 		t.Fatalf("%+v", request)

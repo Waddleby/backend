@@ -221,7 +221,7 @@ func comparisonContext(ctx context.Context, tx pgx.Tx, topic string) ([]shortlis
  'options',(SELECT jsonb_agg(jsonb_build_object('name',o.label,'state',o.state,'current',o.current,'hasFeedback',o.feedback))
  FROM (SELECT o.label,o.state,o.outcome<>'' AND o.feedback_seq>coalesce((SELECT max(context_floor) FROM chat_memory c JOIN topics t ON t.id=c.chat_id WHERE t.is_chat OR t.id=b.topic_id),0) AS feedback,EXISTS(SELECT FROM option_reports r WHERE r.option_id=o.id AND r.message_id=b.message_id) AS current
  FROM shortlist_options o WHERE o.list_id=b.id ORDER BY state='selected' DESC,3 DESC,o.label LIMIT 8)o)))
- FROM (SELECT * FROM shortlists WHERE topic_id=$1 ORDER BY observed_at DESC LIMIT 4)b`, topic).Scan(&out)
+ FROM (SELECT * FROM shortlists WHERE topic_id=$1 AND `+afterForgetting("message_id", "topic_id")+` ORDER BY observed_at DESC LIMIT 4)b`, topic).Scan(&out)
 	return out, err
 }
 

@@ -124,7 +124,7 @@ func TestCallContextDatabase(t *testing.T) {
 
 	// The chat is busy with something typed. Neither waits for the other.
 	typed := f.send("", "Compare three venues for dinner.")
-	j := say("", call, "The second one", CallLine{Assistant, "Zurich or Bern?"}, CallLine{Caller, "The second one"})
+	j := say("", call, "The second one", CallLine{From: Assistant, Text: "Zurich or Bern?"}, CallLine{From: Caller, Text: "The second one"})
 	if !seen(j, "lantern walk") || !seen(j, `"transcript":[{"from":"you","text":"Zurich or Bern?"}`) {
 		t.Fatal("the call lacks its context")
 	}

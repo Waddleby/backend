@@ -42,6 +42,8 @@ type Note struct {
 	ID          string     `json:"id"`
 	Body        string     `json:"body"`
 	After       int64      `json:"after"` // Never include this note in an earlier queued turn.
+	// When the owner last reworded the note. For the server only.
+	Corrected *time.Time `json:"-"`
 }
 
 type MemorySnapshot struct {
@@ -96,8 +98,8 @@ func reportUnsaved(ctx context.Context, tx pgx.Tx, topic string, notes []string)
 // messages may repeat wording the note no longer shows, here or in a note
 // derived from it. Forgetting the note later hides those messages as well.
 type noteHistory struct {
-	corrected *time.Time
-	reach     []string
+	corrected      *time.Time
+	reach, sources []string
 }
 
 type MemoryChange struct {
@@ -156,6 +158,7 @@ func readMemory(ctx context.Context, db interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, chat string) (*MemorySnapshot, error) {
 	var m MemorySnapshot
+	var corrected map[string]*time.Time
 	err := db.QueryRow(ctx, `SELECT chat_id::text,version,context_floor,(SELECT is_chat FROM topics WHERE id=chat_id),
     coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'savedBy',saved_by,'body',content_key,'lesson',lesson,'recalledAt',recalled_at,'concise',coalesce(concise_key,''),'after',after_seq,'ref',ref,'revision',revision,
         'area',area,'category',category,'origin',origin,'sourceTopic',coalesce(source_topic::text,''),'observed',observed_at,
@@ -166,12 +169,14 @@ func readMemory(ctx context.Context, db interface {
           AND e.state='completed' AND NOT e.private_input AND NOT e.memory_command
           AND e.seq>greatest(m.context_floor,coalesce((SELECT context_floor FROM chat_memory g JOIN topics t ON t.id=g.chat_id WHERE t.is_chat),0))
           ORDER BY e.seq DESC LIMIT 3) END) ORDER BY observed_at,id)
-        FROM memory_records WHERE book=m.chat_id AND (expires_at IS NULL OR expires_at>now())),'[]'::jsonb)
-    FROM chat_memory m WHERE chat_id=$1`, chat).Scan(&m.Book, &m.Version, &m.floor, &m.global, &m.Notes)
+        FROM memory_records WHERE book=m.chat_id AND (expires_at IS NULL OR expires_at>now())),'[]'::jsonb),
+    coalesce((SELECT jsonb_object_agg(id,corrected_at) FROM memory_records WHERE book=m.chat_id AND corrected_at IS NOT NULL),'{}'::jsonb)
+    FROM chat_memory m WHERE chat_id=$1`, chat).Scan(&m.Book, &m.Version, &m.floor, &m.global, &m.Notes, &corrected)
 	if err != nil {
 		return nil, err
 	}
 	for i := range m.Notes {
+		m.Notes[i].Corrected = corrected[m.Notes[i].ID]
 		if m.Notes[i].Concise != "" {
 			if err := content.Memory.Load(&m.Notes[i].Concise); err != nil {
 				return nil, err
@@ -263,16 +268,16 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	}
 	// New wording keeps the conversation and marks the note as corrected, so
 	// that Pip follows it over older messages. Accepting Pip's shorter wording
-	// is no correction. Forgetting a note or moving it to another area hides
-	// everything said before.
+	// is no correction. Forgetting a note, clearing a field of a profile form
+	// or moving a note to another area hides everything said before.
 	var past noteHistory
 	if index >= 0 {
-		if err := tx.QueryRow(ctx, "SELECT corrected_at,reach::text[] FROM memory_records WHERE ref=$1", m.Notes[index].Ref).Scan(&past.corrected, &past.reach); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT corrected_at,reach::text[],sources::text[] FROM memory_records WHERE ref=$1", m.Notes[index].Ref).Scan(&past.corrected, &past.reach, &past.sources); err != nil {
 			return err
 		}
 	}
 	reworded := c.Action == "edit" && m.Notes[index].Body != c.Body && m.Notes[index].Concise != c.Body
-	hide := c.Action == "forget" || c.Action == "edit" && m.Notes[index].Area != area
+	hide := c.Action == "forget" || c.Action == "edit" && (m.Notes[index].Area != area || clearsProfileField(m.Notes[index].Body, c.Body))
 	// Resetting the reply style removes nothing that the owner wrote.
 	cut := hide && (c.Action != "forget" || !onlyReplyChoices(m.Notes[index].Body) || slices.Contains(past.reach, c.ChatID))
 	next := MemorySnapshot{Version: m.Version + 1, Notes: slices.Clone(m.Notes), floor: m.floor}
@@ -313,6 +318,12 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		past.reach = reached
 		if hide {
 			past.reach = nil
+		}
+		if cut {
+			declined := c.Action == "forget" && m.Notes[index].Origin == "suggestion"
+			if err := dropSuggestions(ctx, tx, c.ChatID, past.sources, declined); err != nil {
+				return err
+			}
 		}
 	}
 	if c.Action != "forget" {

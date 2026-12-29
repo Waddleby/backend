@@ -247,6 +247,11 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 
 // Never deliver or act on a withdrawn revision, including a recovered answer.
 func (j *Job) checkReads(ctx context.Context, tx pgx.Tx) error {
+	if forgotten, err := j.forgottenSince(ctx, tx); err != nil {
+		return err
+	} else if forgotten {
+		return errNewInput
+	}
 	if err := j.checkProfile(ctx, tx); err != nil {
 		return err
 	}

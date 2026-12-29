@@ -95,7 +95,7 @@ func (j *Job) loadBrowser(ctx context.Context, tx pgx.Tx) (*browserContext, erro
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `SELECT id::text,title,state,to_char(updated_at,'YYYY-MM-DD') FROM browser_runs WHERE topic_id=$1
- AND state IN ('done','failed','stopped') AND (asker IN ('','task') OR EXISTS(SELECT FROM browser_messages WHERE run_id=browser_runs.id)) ORDER BY updated_at DESC LIMIT 8`, j.topic)
+ AND state IN ('done','failed','stopped') AND created_at>coalesce(history_hidden_at($1),'-infinity') AND (asker IN ('','task') OR EXISTS(SELECT FROM browser_messages WHERE run_id=browser_runs.id)) ORDER BY updated_at DESC LIMIT 8`, j.topic)
 	if err != nil {
 		return nil, err
 	}

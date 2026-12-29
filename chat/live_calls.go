@@ -15,6 +15,8 @@ import (
 type CallLine struct {
 	From string `json:"from"`
 	Text string `json:"text"`
+	// When the server heard it. The model never gets this.
+	At time.Time `json:"at,omitzero"`
 }
 
 const (
@@ -62,10 +64,19 @@ func (j *Job) spoken(ctx context.Context, tx pgx.Tx) (*callContext, error) {
 		return nil, nil
 	}
 	c := &callContext{}
+	var hidden *time.Time
+	if err := tx.QueryRow(ctx, "SELECT history_hidden_at($1)", j.topic).Scan(&hidden); err != nil {
+		return nil, err
+	}
 	err := tx.QueryRow(ctx, `SELECT s.lines FROM spoken_context s JOIN chat_entries e ON e.message_id=s.message_id
  WHERE e.conversation=$1 AND e.seq<=$2 ORDER BY e.seq DESC LIMIT 1`, j.call, j.seq).Scan(&c.Lines)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	// What was said before something was forgotten leaves the running call too.
+	c.Lines = slices.DeleteFunc(c.Lines, func(l CallLine) bool { return hidden != nil && !l.At.After(*hidden) })
+	for i := range c.Lines {
+		c.Lines[i].At = time.Time{}
 	}
 	if !j.main {
 		var main string

@@ -129,20 +129,11 @@ func revokeStaleJobs(ctx context.Context, tx pgx.Tx) error {
 
 func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, cut bool) error {
 	if cut {
-		// A finished private report may be reopened. Retire the complete
-		// tree if its root grant or a read at any step is no longer valid.
-		if err := revokeStaleJobs(ctx, tx); err != nil {
-			return err
-		}
-		// A summary must not outlive the messages behind the new boundary.
-		if _, err := tx.Exec(ctx, `DELETE FROM conversation_summaries WHERE topic_id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)`, book); err != nil {
+		if err := hideHistory(ctx, tx, book, head); err != nil {
 			return err
 		}
 	}
-	// Working documents, meeting notes and relationships look only at the
-	// boundary of their own topic, so a global one is set there as well.
-	if _, err := tx.Exec(ctx, `UPDATE chat_memory SET version=version+(chat_id=$1)::int,context_floor=CASE WHEN $3 THEN $2 ELSE context_floor END
-        WHERE chat_id=$1 OR $3 AND EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)`, book, head, cut); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE chat_memory SET version=version+1 WHERE chat_id=$1`, book); err != nil {
 		return err
 	}
 	// The first change seals the boundary even if another edit follows it.
@@ -190,7 +181,29 @@ func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string, forget b
 			return false, err
 		}
 	}
+	if forget && len(books) > 0 {
+		if err = dropSuggestions(ctx, tx, book, nil, false); err != nil {
+			return false, err
+		}
+	}
 	return len(books) > 0, revokeStaleJobs(ctx, tx)
+}
+
+// corrected finds reworded notes on the subject of an old wording. The old
+// text itself is not stored.
+func (m *MemorySnapshot) corrected(match string) []string {
+	var bodies, similar []string
+	for _, n := range m.Notes {
+		if n.Corrected != nil {
+			bodies = append(bodies, n.Body)
+		}
+	}
+	for _, found := range agenttools.MatchNotes(match, bodies) {
+		if len(similar) < 3 {
+			similar = append(similar, agenttools.OneLine(bodies[found.Index]))
+		}
+	}
+	return similar
 }
 
 func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation, id string) (*MemorySnapshot, error) {
@@ -215,8 +228,16 @@ func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation
 				if e != nil {
 					return nil, e
 				}
+				if !held && c.action == "forget" {
+					if similar := m.corrected(match); len(similar) > 0 {
+						reply = "No note says that any more, so nothing is hidden. You changed this one:\n\n- " + strings.Join(similar, "\n- ") + "\n\nForget it with /forget and its current text, or in Memory. That also hides earlier messages, which may still have the old wording."
+					}
+				}
 				if held {
 					reply = "I’ve paused use of the matching notes. Choose the one to edit or forget in Memory, then confirm any others you want to keep."
+					if c.action == "forget" {
+						reply += " I also no longer use our earlier messages, documents and meeting notes" + map[bool]string{true: " in any topic", false: " in this topic"}[m.global] + ". Confirming a note does not bring them back."
+					}
 					m, err = readMemory(ctx, tx, book)
 					if err != nil {
 						return nil, err
@@ -229,7 +250,7 @@ func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation
 		change.ID = m.Notes[i].ID
 		reply = "Updated the note in Memory."
 		if c.action == "forget" {
-			reply = "Forgot the note and its derived memories. Earlier messages stay in chat, but I no longer use them."
+			reply = "Forgot the note and its derived memories. Earlier messages, documents and meeting notes stay here, but I no longer use them."
 		}
 	}
 	err = m.apply(ctx, tx, change)

@@ -200,7 +200,7 @@ go run ./cmd/waddleby eval --suite evals/challenges/corrections
 sh deploy/eval.sh --live --repeat 5 --suite /opt/waddleby/evals/challenges/corrections
 ```
 
-`TestForgettingDatabase` checks which old messages reach a prompt after a note is reworded, paused, moved or forgotten.
+`TestForgettingDatabase` checks what still reaches a prompt after a note is reworded, paused, moved or forgotten, also during a reply or a call.
 
 ## Ask beside a conversation
 

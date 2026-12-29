@@ -56,9 +56,9 @@ A note with an end date takes priority over a lasting one until then. Between tw
 
 ## Change a note or forget it
 
-Changing a note keeps the conversation. Forgetting it hides the conversation from Pip. The messages stay in the chat either way.
+Changing a note keeps the conversation. Forgetting it hides the conversation from Pip. The owner still sees everything either way.
 
-| What the owner does | Earlier messages, search, summaries and documents |
+| What the owner does | Earlier messages, search, summaries, documents and meeting notes |
 | --- | --- |
 | Reword or correct a note, in the editor or with an exact `/correct` | Pip keeps them. The new wording is valid. |
 | Change the role, style or habits, or return the reply style to its defaults | Pip keeps them. |
@@ -66,17 +66,22 @@ Changing a note keeps the conversation. Forgetting it hides the conversation fro
 | A note is paused because Pip replaced it or a `/correct` matched only part of it | Pip keeps them and stops using the paused note. |
 | A note is paused because a `/forget` matched only part of it | Hidden at once. Confirming the note later does not bring them back. |
 | Forget a note, or remove a role, a profile detail or written instructions | Hidden. |
+| Clear a field with the owner’s own words in the account or reply style form | Hidden, although the rest of the form stays. |
 | Move a note to another area, with or without new wording | Hidden. |
 
-**Why.** Until migration 175, rewording a note hid the conversation too, so that its old content could not return through old messages. One corrected address or a shorter reply style then cost Pip the decisions and documents of every topic. On 29 December 2026 the owner chose to keep the conversation, knowing that the old wording can still appear in it. Somebody who wants the content gone forgets the note. That rule did not loosen.
+**Why.** Until migration 177, rewording a note hid the conversation too, so that its old content could not return through old messages. One corrected address or a shorter reply style then cost Pip the decisions and documents of every topic. On 29 December 2026 the owner chose to keep the conversation, knowing that the old wording can still appear in it. Somebody who wants the content gone forgets the note. That rule did not loosen.
 
-**The corrected note wins.** The server stores when a note was last reworded, never what it said before. Every prompt that contains the conversation also gets the current wording of reworded notes as `correctedNotes`, with that time and the number of messages the owner has sent there since. Without this Pip could not tell which messages are older, because the exchanges in a prompt carry no dates. The newest corrections come first, up to 2,048 bytes. Memory search returns the time as well. Owl does not suggest something on the same subject from messages that came before the correction. A reply in progress starts over when one of its notes changes.
+**The corrected note wins.** The server stores when a note was last reworded, never what it said before. Every prompt that contains the conversation also gets the current wording of reworded notes as `correctedNotes`, with that time and the number of messages the owner has sent there since. Without this Pip could not tell which messages are older, because the exchanges in a prompt carry no dates. The newest corrections come first, up to 2,048 bytes. `correctedNotesMissing` counts those left out, and in Main Chat names the areas of corrected notes that it may not show, so that Pip looks them up or asks. A call starts without any notes. Its recent messages from before a correction carry a mark, and the voice asks Pip before it repeats a fact from them. Memory search returns the time as well. Owl does not suggest something on the same subject from messages that came before the correction. A reply in progress starts over when one of its notes changes.
 
-**Forgetting reaches back.** Rewording a note removes everything derived from it. The new revision remembers which notebooks the earlier wording had reached. Forgetting it later hides the messages there too. Forgetting a global note applies to every topic, including its working documents, meeting notes and relationships. To hide the previous wording as well, forget the note and save it again.
+**Forgetting reaches back.** Rewording a note removes everything derived from it. The new revision remembers which notebooks the earlier wording had reached. Forgetting it later hides the messages there too. Forgetting a global note applies to every topic, including its working documents, meeting notes and relationships. To hide the previous wording as well, forget the note and save it again. `/forget` with an old wording finds no note, so Pip names the changed one instead.
 
-**Conversations hidden earlier stay hidden.** The old boundary was one number for each notebook. It does not say whether an edit or an erasure set it, and a later edit overwrote the position of an earlier erasure. Restoring could reveal something that was forgotten, so migration 175 leaves every boundary in place.
+**What happens to work in progress.** A reply that started before starts over. The transcript of a running call loses the lines from before, and the record of a call that spans the moment stays with the owner. The voice itself remembers what it heard until the call ends. Private workers and their reports are cancelled, and a follow-up held for the next brief is dropped. Suggestions that wait for review go too if they rest on hidden messages. Declining a single suggestion removes only those from the same messages.
 
-**Rollback.** A binary from before migration 175 refuses the newer schema. Going back means restoring the database and content backup from before the upgrade together. That also restores notes forgotten since then, so forget them again. Boundaries are never lowered, but messages kept by a rewording after the upgrade have none.
+**What stays.** The owner decided on 29 December 2026 that tasks, reminders and promises stay, because they were set up on purpose. The same goes for the project page with its goal, status, budget, alternatives and links, for workflows, watches and research that was ordered before, and for data from connected apps. Pip can still read their text.
+
+**Conversations hidden earlier stay hidden.** The old boundary was one number for each notebook. It does not say whether an edit or an erasure set it, and a later edit overwrote the position of an earlier erasure. Restoring could reveal something that was forgotten, so migration 177 leaves every boundary in place. A global note forgotten before the upgrade hid messages in all topics, and documents and relationships only in Main Chat. That does not change either. To hide them too, forget any global note after the upgrade.
+
+**Rollback.** A binary from before migration 177 refuses the newer schema. Going back means restoring the database and content backup from before the upgrade together. That also restores notes forgotten since then, so forget them again. Boundaries are never lowered, but messages kept by a rewording after the upgrade have none.
 
 If the worker cannot accept a note, for example because its date has passed, Pip gets one chance to correct it. The worker saves nothing from the rejected attempt.
 

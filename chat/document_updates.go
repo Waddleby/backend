@@ -80,7 +80,7 @@ func markDocuments(ctx context.Context, tx pgx.Tx, topic, source, reason string)
 	}
 	_, err := tx.Exec(ctx, `WITH dirty AS (
    UPDATE chat_documents d SET outdated=true
-   WHERE d.topic_id=$1 AND d.following AND d.message_id IS DISTINCT FROM $2::uuid AND d.source_kind<>'research'
+   WHERE d.topic_id=$1 AND d.following AND d.message_id IS DISTINCT FROM $2::uuid AND d.source_kind<>'research' AND `+afterForgetting("d.message_id", "d.topic_id")+`
    AND NOT EXISTS(SELECT FROM research_editions r WHERE r.document_id=d.id)
    RETURNING d.id,d.rev,d.message_id,d.json_bytes AS bytes
  )
@@ -250,12 +250,12 @@ func readEditBatch(ctx context.Context, tx pgx.Tx, j *Job) ([]line, []editionInp
 		return nil, nil, ErrWorkChanged
 	}
 	var decisions []string
-	err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT left(label||' · '||detail,340) FROM (`+latestDecisions+` WHERE c.topic_id=$1 `+decisionOrder+`) facts ORDER BY created_at DESC,id LIMIT 8)`, j.topic).Scan(&decisions)
+	err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT left(label||' · '||detail,340) FROM (`+latestDecisions+` WHERE c.topic_id=$1 AND `+afterForgetting("c.message_id", "c.topic_id")+decisionOrder+`) facts ORDER BY created_at DESC,id LIMIT 8)`, j.topic).Scan(&decisions)
 	if err != nil {
 		return nil, nil, err
 	}
 	var research []string
-	err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT content_key FROM chat_documents WHERE topic_id=$1 AND source_kind='research' AND NOT outdated ORDER BY coalesce(updated_at,created_at) DESC,id LIMIT 2)`, j.topic).Scan(&research)
+	err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT content_key FROM chat_documents WHERE topic_id=$1 AND source_kind='research' AND NOT outdated AND `+afterForgetting("message_id", "topic_id")+` ORDER BY coalesce(updated_at,created_at) DESC,id LIMIT 2)`, j.topic).Scan(&research)
 	if err != nil {
 		return nil, nil, err
 	}

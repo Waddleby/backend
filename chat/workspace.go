@@ -250,6 +250,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		Attention        *Attention                  `json:"attention,omitempty"`
 		Profile          []profileEntry              `json:"profile,omitempty"`
 		Corrected        []profileEntry              `json:"correctedNotes,omitempty"`
+		Missing          *missingCorrections         `json:"correctedNotesMissing,omitempty"`
 		PendingQuestions []openQuestion              `json:"pendingQuestions,omitempty"`
 		ReplyContext     map[string]string           `json:"replyContext,omitempty"`
 		Skills           []turn.SkillRef             `json:"personalSkills,omitempty"`
@@ -332,7 +333,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			return "", err
 		}
 	}
-	view.Corrected, err = j.corrections(ctx, tx)
+	view.Corrected, view.Missing, err = j.corrections(ctx, tx)
 	if err != nil {
 		return "", err
 	}
@@ -360,7 +361,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		if err := tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('endedAt',ended,'summary',summary) ORDER BY ended DESC) FROM (
  SELECT m.created_at ended,c.summary FROM voice_calls c JOIN messages m ON m.id=c.message_id
  JOIN chat_entries e ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
- WHERE m.topic_id=$1 AND m.erased_at IS NULL AND t.state='active' AND (t.is_chat OR t.in_workspace)
+ WHERE m.topic_id=$1 AND m.erased_at IS NULL AND NOT c.forgotten AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND e.seq<$2 AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory b JOIN topics x ON x.id=b.chat_id WHERE x.is_chat OR b.chat_id=$1),0)
  ORDER BY e.seq DESC LIMIT 3) recent`, j.topic, j.seq).Scan(&view.RecentCalls); err != nil {
 			return "", err
@@ -466,6 +467,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		err = tx.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('title',label,'confirmed',confirmed,'calendar',calendar)),'[]')
 			FROM (SELECT label,confirmed,calendar FROM chat_booking_dates
 			WHERE topic_id=$1 AND booking_key LIKE 'chat:%' AND updated_at>now()-interval '30 days'
+			AND updated_at>coalesce(history_hidden_at($1),'-infinity')
 			AND (updated_at>now()-interval '7 days' OR (confirmed !~ '^[A-Za-z]' AND calendar !~ '^[A-Za-z]'))
 			ORDER BY updated_at DESC LIMIT 6) recent`, j.topic).Scan(&view.Bookings)
 		if err != nil {
@@ -715,6 +717,10 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		}
 		if n := len(view.Corrected); n > 0 && len(view.Topics) <= 1 {
 			view.Corrected = view.Corrected[:n-1]
+			if view.Missing == nil {
+				view.Missing = &missingCorrections{}
+			}
+			view.Missing.More++
 			continue
 		}
 		n := len(view.Topics)

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -35,7 +36,11 @@ type said struct {
 	owner      bool
 	text       string
 	start, end int
+	at         time.Time // Heard no earlier than this, by the server's clock.
 }
+
+// The transcript arrives a moment after the words.
+const transcriptLag = 5 * time.Second
 
 // liveTalk turns transcript fragments into requests. A delegation carries a
 // time and no words, so the words come from here.
@@ -69,7 +74,7 @@ func (t *liveTalk) receive(e liveEvent) (spoke bool) {
 		if e.Delta == "" || e.Start == nil || e.End == nil || *e.Start < 0 || *e.End < *e.Start {
 			return false
 		}
-		s := said{e.Type == "session.input_transcript.delta", e.Delta, *e.Start, *e.End}
+		s := said{owner: e.Type == "session.input_transcript.delta", text: e.Delta, start: *e.Start, end: *e.End, at: time.Now().Add(-transcriptLag)}
 		if mark := strings.TrimSpace(s.text); closing.MatchString(mark) {
 			t.close(s, mark)
 			return false
@@ -170,7 +175,7 @@ func (t *liveTalk) take() (id, words string) {
 func (t *liveTalk) heard() []chat.CallLine {
 	out := slices.Clone(t.earlier)
 	for _, s := range t.lines {
-		l := chat.CallLine{From: chat.Assistant, Text: strings.TrimSpace(s.text)}
+		l := chat.CallLine{From: chat.Assistant, Text: strings.TrimSpace(s.text), At: s.at}
 		if s.owner {
 			l.From = chat.Caller
 		}

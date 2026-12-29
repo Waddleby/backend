@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -58,6 +59,33 @@ func TestForgettingDatabase(t *testing.T) {
 		j := f.send(topic, "The harbour hotel is out because of the stairs.")
 		j.proposals = []agenttools.Proposal{{Tool: "save_document", Title: "Harbour plan", Detail: "Harbour hotel ruled out"}}
 		f.complete(j, "Noted, no harbour hotel.")
+		// What a conversation leaves behind outside its messages.
+		exec(`INSERT INTO project_changes(topic_id,message_id,label,detail,affected,reason,effects) VALUES($1,$2,'Harbour hotel','Ruled out','{}','Stairs','{}')`, topic, j.id)
+		note := newID()
+		if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+			if _, err := appendMessage(ctx, tx, topic, note, "Ask about the harbour view", nil, nil); err != nil {
+				return err
+			}
+			if err := linkMessage(ctx, tx, j.id, topic, note); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, "INSERT INTO chat_topic_notes(note_id,source_id,topic_id) VALUES($1,$2,$3)", note, j.id, topic); err != nil {
+				return err
+			}
+			m, err := readMemory(ctx, tx, topic)
+			if err != nil {
+				return err
+			}
+			return m.apply(ctx, tx, MemoryChange{ChatID: topic, Version: m.Version, Action: "add", ID: newID(), Body: "Avoids stairs " + note, origin: "suggestion", sources: []string{j.id}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		exec(`INSERT INTO agent_jobs(job_key,topic_id,kind,objective,state,result,ready_at) VALUES($1,$2,'worker','Compare the harbour hotels','done','None fit',now()),($1||'later',$2,'worker','Watch the harbour hotels','queued','',now()+interval '1 day')`, note, topic)
+		// A follow-up held back during quiet hours, waiting for the next brief.
+		exec(`WITH plan AS (INSERT INTO chat_schedules(id,topic_id,kind,detail,cadence,zone,anchor) VALUES(gen_random_uuid(),$1,'followup','Check the hotels','once','UTC',now()) RETURNING id),
+ run AS (INSERT INTO chat_schedule_runs(schedule_id,scheduled_for,detail,outcome) SELECT id,now(),'Check the hotels','deferred' FROM plan RETURNING id)
+ INSERT INTO brief_items(source_id,kind,topic_id,body) SELECT id,'schedule',$1,'Still no harbour hotel' FROM run`, topic)
+		exec(`INSERT INTO side_questions(id,panel,topic_id,question,answer,state) VALUES($1,$2,$2,'Which hotel?','Not the harbour one.','done')`, note, topic)
 		exec(`INSERT INTO conversation_summaries(topic_id,from_seq,through_seq,covered,points)
  SELECT $1,e.seq,e.seq,summary_covers($1,e.seq,e.seq),'[{"text":"The harbour hotel is out.","date":"2030-01-01"}]' FROM chat_entries e WHERE message_id=$2
  ON CONFLICT(topic_id) DO UPDATE SET from_seq=excluded.from_seq,through_seq=excluded.through_seq,covered=excluded.covered,points=excluded.points`, topic, j.id)
@@ -69,8 +97,22 @@ func TestForgettingDatabase(t *testing.T) {
 		j := f.send(topic, "What did we rule out?")
 		for _, l := range j.history {
 			seen["prompt"] = seen["prompt"] || l.Author != "workspace" && strings.Contains(l.Body, "harbour")
-			seen["workspace"] = seen["workspace"] || l.Author == "workspace" && strings.Contains(strings.ToLower(l.Body), "harbour")
+			if l.Author == "workspace" {
+				var view struct{ Profile, Documents, Workers, RecentProjectUpdates, ProjectDecisions jsontext.Value }
+				if err := json.Unmarshal([]byte(l.Body), &view, json.MatchCaseInsensitiveNames(true)); err != nil {
+					t.Fatal(err)
+				}
+				for name, part := range map[string]jsontext.Value{"documents in the prompt": view.Documents, "workers": view.Workers, "forwarded notes": view.RecentProjectUpdates, "decisions": view.ProjectDecisions} {
+					seen[name] = strings.Contains(strings.ToLower(string(part)), "harbour")
+				}
+				seen["workspace"] = strings.Contains(strings.ToLower(l.Body), "harbour")
+			}
 		}
+		side := Job{id: newID(), side: topic, topic: topic, seq: j.seq, owner: "And?", history: []line{{Author: "owner", Body: "And?"}}}
+		if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return side.sideHistory(ctx, tx) }); err != nil {
+			t.Fatal(err)
+		}
+		seen["side panel"] = strings.Contains(fmt.Sprint(side.history), "harbour")
 		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			for _, kind := range []string{"conversation", "documents", "timeline"} {
 				page, err := r.Lookup(turn.SnapshotQuery{Source: "context/" + kind, Query: "harbour"})
@@ -81,6 +123,11 @@ func TestForgettingDatabase(t *testing.T) {
 			}
 			return turn.Answer{Final: "Checked."}, nil
 		}, nil)
+		var held bool
+		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM brief_items WHERE topic_id=$1 AND body LIKE '%harbour%')", topic).Scan(&held); err != nil {
+			t.Fatal(err)
+		}
+		seen["held follow-up"] = held
 		lines, err := recentLines(ctx, s.db, topic, time.Now(), time.Hour, 1<<62)
 		if err != nil {
 			t.Fatal(err)
@@ -150,7 +197,7 @@ func TestForgettingDatabase(t *testing.T) {
 	if _, err := s.Send(ctx, Command{CommandID: newID(), TopicID: trip, Body: "/correct three => We need four rooms"}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if m := book(trip); !m.Notes[0].Disputed {
+	if m := book(trip); !slices.ContainsFunc(m.Notes, func(n Note) bool { return n.ID == local && n.Disputed }) {
 		t.Fatal("ambiguous note still in use")
 	}
 	expect("misquoted correction", trip, true)
@@ -158,6 +205,9 @@ func TestForgettingDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect("/forget of a paused note", trip, false)
+	if slices.ContainsFunc(book(trip).Notes, func(n Note) bool { return n.Origin == "suggestion" }) || len(book(home).Notes) == 0 {
+		t.Fatal("suggestions from hidden messages stay, or others went")
+	}
 	talk(trip)
 
 	// Forgetting a reworded topic note reaches its own topic and no other.
@@ -190,14 +240,16 @@ func TestForgettingDatabase(t *testing.T) {
 		t.Fatal("a note reached a topic outside its area", notes)
 	}
 
-	// The owner's own words in a style note are forgotten like any other, even
-	// after an edit already removed them from the note.
+	// A profile form is one note. Clearing the owner's own words in it forgets
+	// them, although the app sends an edit.
 	change("", MemoryChange{Action: "add", ID: style, Body: "Written replies\nReply instructions: Mind my hearing loss.", Category: "communication"})
 	talk(trip)
 	change("", MemoryChange{Action: "edit", ID: style, Body: "Written replies\nWarmth: More."})
-	expect("reworded style", trip, true)
+	expect("cleared instructions", trip, false)
+	talk(trip)
+	change("", MemoryChange{Action: "edit", ID: style, Body: "Written replies\nWarmth: Less."})
 	change("", MemoryChange{Action: "forget", ID: style})
-	expect("forgotten style", trip, false)
+	expect("plain style choices", trip, true)
 
 	// A misquoted /forget hides first and asks later. A later edit of another
 	// note never brings anything back.
@@ -208,6 +260,98 @@ func TestForgettingDatabase(t *testing.T) {
 	}
 	change("", MemoryChange{Action: "edit", ID: source, Body: "I collect lake maps"})
 	expect("paused by /forget", trip, false)
+
+	// The old wording is gone from the note. Naming it offers the note instead.
+	talk(trip)
+	if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "/forget I collect harbour maps"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if rows := f.history(f.chat); !strings.Contains(rows[len(rows)-1].Body, "I collect lake maps") {
+		t.Fatal("no way to forget the old wording", rows[len(rows)-1].Body)
+	}
+	expect("offered note", trip, true)
+
+	// A call and a reply are under way while the owner forgets the note.
+	call, plain := newID(), newID()
+	change("", MemoryChange{Action: "add", ID: plain, Body: "I swim on Mondays"})
+	if err := s.OpenCall(ctx, LiveCall{ID: call, Topic: trip, Session: "live"}); err != nil {
+		t.Fatal(err)
+	}
+	say := func(lines ...CallLine) *Job {
+		t.Helper()
+		c := Command{CommandID: newID(), TopicID: trip, Body: "What about breakfast?", VoiceRequest: true, CallID: call, Heard: lines}
+		if _, err := s.Send(ctx, c, ""); err != nil {
+			t.Fatal(err)
+		}
+		j, err := s.NextJob(ctx, true)
+		if err != nil || j == nil || j.id != c.CommandID {
+			t.Fatal("no spoken turn", err)
+		}
+		return j
+	}
+	old := CallLine{From: Caller, Text: "The harbour hotel has stairs", At: time.Now()}
+	reply := say(old)
+	if !strings.Contains(fmt.Sprint(reply.history), old.Text) {
+		t.Fatal("the call lost its transcript")
+	}
+	// Only messages here, and the note was not in the prompt. Nothing but the
+	// boundary can stop this reply.
+	bare := newID()
+	f.do(WorkChange{CommandID: bare, Action: "create_topic", Title: "Weekend"}, nil)
+	f.complete(f.send(bare, "The harbour hotel has stairs."), "Noted.")
+	pending := f.send(bare, "Which hotel is out?")
+	change("", MemoryChange{Action: "forget", ID: plain})
+	f.restarts(pending, "The harbour hotel, because of the stairs.")
+	f.restarts(reply, "Not the harbour hotel, because of the stairs.")
+	change("", MemoryChange{Action: "forget", ID: source})
+	next := say(old, CallLine{From: Caller, Text: "Somewhere by the lake", At: time.Now()})
+	if text := fmt.Sprint(next.history); strings.Contains(text, "harbour") || !strings.Contains(text, "by the lake") {
+		t.Fatal("the running call kept forgotten lines or lost new ones", text)
+	}
+	f.complete(next, "At eight.")
+	if err := s.CloseCall(ctx, call); err != nil {
+		t.Fatal(err)
+	}
+	recap := func(id, text string) bool {
+		t.Helper()
+		if err := s.SaveCall(ctx, CallRecord{ID: id, ChatID: f.chat, TopicID: trip, Seconds: 1, Turns: []CallTurn{{Owner: true, Text: text}}}); err != nil {
+			t.Fatal(err)
+		}
+		var found bool
+		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM owner_evidence WHERE kind='calls' AND source=$1)", "call/"+id).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if recap(call, "The harbour hotel has stairs") {
+		t.Fatal("the record of the call brings forgotten content back")
+	}
+	expect("forgotten during a call", trip, false)
+	later := newID()
+	if err := s.OpenCall(ctx, LiveCall{ID: later, Topic: trip, Session: "later"}); err != nil {
+		t.Fatal(err)
+	}
+	if !recap(later, "Somewhere by the lake") {
+		t.Fatal("a later call disappeared")
+	}
+
+	// Pip learns that a correction is missing, never its text.
+	change("", MemoryChange{Action: "add", ID: source, Body: "School starts at eight", Category: "home", Area: new("family")})
+	change("", MemoryChange{Action: "edit", ID: source, Body: "School starts at nine"})
+	if body, _ = corrected(""); !strings.Contains(body, `"correctedNotesMissing":{"areas":["family"]}`) || strings.Contains(body, "nine") {
+		t.Fatal("Main Chat does not know about the corrected note of an area")
+	}
+	for i := range 3 {
+		change(trip, MemoryChange{Action: "add", ID: newID(), Body: fmt.Sprint("Day ", i, strings.Repeat(" walk", 180))})
+	}
+	for _, n := range book(trip).Notes {
+		if n.Origin == "owner" {
+			change(trip, MemoryChange{Action: "edit", ID: n.ID, Body: n.Body + " slowly"})
+		}
+	}
+	if body, notes = corrected(trip); len(notes) != 2 || !strings.Contains(body, `"correctedNotesMissing":{"notShown":1}`) {
+		t.Fatal("a correction was left out silently", len(notes))
+	}
 }
 
 func checkMemory(t *testing.T, ctx context.Context, s *Store, server *httptest.Server, chat string) {

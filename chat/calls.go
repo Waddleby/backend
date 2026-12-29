@@ -87,6 +87,13 @@ func (s *Store) SaveCall(ctx context.Context, c CallRecord) error {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return false, err
 		}
+		// The record of a call that spans a forgotten note stays with the
+		// owner. Without a known start, a late record could span it as well.
+		var forgotten bool
+		if err := tx.QueryRow(ctx, `SELECT coalesce(history_hidden_at($1)>coalesce((SELECT started_at FROM live_calls WHERE id=$2),
+ now()-make_interval(secs=>$3)-interval '1 day'),false)`, topic, c.ID, c.Seconds).Scan(&forgotten); err != nil {
+			return false, err
+		}
 		key, err := content.Transcript.Put(ctx, tx, data)
 		if err != nil {
 			return false, err
@@ -106,7 +113,7 @@ func (s *Store) SaveCall(ctx context.Context, c CallRecord) error {
 		if _, err = tx.Exec(ctx, "INSERT INTO chat_entries(message_id,seq,state,private_input) VALUES($1,$2,'stored',true)", c.ID, seq); err != nil {
 			return false, err
 		}
-		if _, err = tx.Exec(ctx, "INSERT INTO voice_calls(message_id,transcript_key,seconds,summary,video_seconds) VALUES($1,$2,$3,$4,$5)", c.ID, key, c.Seconds, summary, c.Video); err != nil {
+		if _, err = tx.Exec(ctx, "INSERT INTO voice_calls(message_id,transcript_key,seconds,summary,video_seconds,forgotten) VALUES($1,$2,$3,$4,$5,$6)", c.ID, key, c.Seconds, summary, c.Video, forgotten); err != nil {
 			return false, err
 		}
 		if err = c.recordPictures(ctx, tx, topic); err != nil {
@@ -115,7 +122,7 @@ func (s *Store) SaveCall(ctx context.Context, c CallRecord) error {
 		if _, err = tx.Exec(ctx, "UPDATE topics SET rev=rev+1,last_activity_at=clock_timestamp() WHERE id=$1", topic); err != nil {
 			return false, err
 		}
-		if len(c.Turns) > 0 {
+		if len(c.Turns) > 0 && !forgotten {
 			_, err = tx.Exec(ctx, `INSERT INTO agent_jobs(job_key,topic_id,kind,version,objective,origin_id)
    SELECT $1,id,'reflection','call-summary','Summarize this completed voice call.',$2 FROM topics WHERE id=$3 AND state='active' AND (is_chat OR in_workspace)`, "call:"+c.ID, c.ID, topic)
 		}

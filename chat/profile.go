@@ -40,36 +40,44 @@ const maxCorrected = 2048
 // corrections accompanies the replayed conversation. A reworded note leaves
 // older messages in place, so every prompt that contains them also needs the
 // current wording, newest first. The old wording is never stored or repeated.
-func (j *Job) corrections(ctx context.Context, tx pgx.Tx) ([]profileEntry, error) {
+func (j *Job) corrections(ctx context.Context, tx pgx.Tx) (entries []profileEntry, missing *missingCorrections, err error) {
 	if currentOnly(j.owner) {
-		return nil, nil
+		return nil, nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT m.ref::text,m.revision,m.content_key,`+noteCorrection+`
+	rows, err := tx.Query(ctx, `SELECT m.ref::text,m.revision,m.content_key,m.area,m.area IN ('',topic_area($1)),`+noteCorrection+`
       FROM memory_records m JOIN topics t ON m.book=t.id
       WHERE m.corrected_at IS NOT NULL AND t.state='active' AND (t.is_chat OR t.id=$1 AND t.in_workspace)
       AND (m.lesson<>'episode' OR t.id=$1) AND NOT m.disputed AND m.after_seq<$2
       AND (m.expires_at IS NULL OR m.expires_at>now())
-      AND (m.area='' OR m.area=topic_area($1))
       AND m.ref<>ALL(coalesce($3::uuid[],'{}'))
       ORDER BY m.corrected_at DESC,m.ref`, j.topic, j.seq, j.profileRefs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 	remaining := maxCorrected
-	var entries []profileEntry
+	var left missingCorrections
 	for rows.Next() {
-		var ref string
+		var ref, area string
+		var here bool
 		var revision int64
 		var at *time.Time
 		var e profileEntry
-		if err := rows.Scan(&ref, &revision, &e.Text, &at, &e.Since); err != nil {
-			return nil, err
+		if err := rows.Scan(&ref, &revision, &e.Text, &area, &here, &at, &e.Since); err != nil {
+			return nil, nil, err
+		}
+		if !here {
+			// Main Chat covers every area, but learns only that there is one.
+			if j.main && !slices.Contains(left.Areas, area) {
+				left.Areas = append(left.Areas, area)
+			}
+			continue
 		}
 		if err := content.Memory.Load(&e.Text); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(e.Text) > remaining {
+			left.More++
 			continue
 		}
 		remaining -= len(e.Text)
@@ -78,7 +86,16 @@ func (j *Job) corrections(ctx context.Context, tx pgx.Tx) ([]profileEntry, error
 		j.profileRefs = append(j.profileRefs, ref)
 		j.profileVersions = append(j.profileVersions, fmt.Sprintf("Corrected note · r%d", revision))
 	}
-	return entries, rows.Err()
+	if left.More > 0 || len(left.Areas) > 0 {
+		missing = &left
+	}
+	return entries, missing, rows.Err()
+}
+
+// missingCorrections tells the model that a note it cannot see was reworded.
+type missingCorrections struct {
+	More  int      `json:"notShown,omitzero"`
+	Areas []string `json:"areas,omitempty"`
 }
 
 func (j *Job) profile(ctx context.Context, tx pgx.Tx) ([]profileEntry, error) {
@@ -163,30 +180,57 @@ func (j *Job) checkProfile(ctx context.Context, tx pgx.Tx) error {
 
 // The fixed choices of the reply style form in the apps.
 var replyChoices = map[string][]string{
-	"Base style and tone": {"Professional.", "Friendly.", "Candid.", "Quirky.", "Efficient.", "Cynical."},
-	"Warmth":              {"More.", "Less."},
-	"Enthusiasm":          {"More.", "Less."},
-	"Emoji":               {"More.", "Less."},
-	"Visual answers":      {"Simple."},
-	"Headings and lists":  {"More.", "Less."},
-	"Start replies with":  {"The answer.", "A recommendation.", "What changed.", "The trade-offs."},
-	"Level of detail":     {"Brief.", "Summary and next steps.", "Detailed."},
+	"Base style and tone: ": {"Professional.", "Friendly.", "Candid.", "Quirky.", "Efficient.", "Cynical."},
+	"Warmth: ":              {"More.", "Less."},
+	"Enthusiasm: ":          {"More.", "Less."},
+	"Emoji: ":               {"More.", "Less."},
+	"Visual answers: ":      {"Simple."},
+	"Headings and lists: ":  {"More.", "Less."},
+	"Start replies with: ":  {"The answer.", "A recommendation.", "What changed.", "The trade-offs."},
+	"Level of detail: ":     {"Brief.", "Summary and next steps.", "Detailed."},
+}
+
+// ownFields returns the fields of a profile form that hold the owner's own
+// words. The apps save a form as one note. Any other note is not a form.
+func ownFields(body string) (fields []string, form bool) {
+	labels := []string{"My full name is ", "Call me ", "My occupation is ", "My home base is "}
+	rest, style := strings.CutPrefix(body, "Written replies\n")
+	last := "More about me: "
+	if style {
+		labels, last = nil, "Reply instructions: "
+	}
+	for rest != "" {
+		// The last field can have several lines.
+		if strings.HasPrefix(rest, last) {
+			return append(fields, last), true
+		}
+		line, next, _ := strings.Cut(rest, "\n")
+		rest = next
+		if at := strings.Index(line, ": "); style && at >= 0 && slices.Contains(replyChoices[line[:at+2]], line[at+2:]) {
+			continue
+		}
+		at := slices.IndexFunc(labels, func(l string) bool { return strings.HasPrefix(line, l) })
+		if at < 0 {
+			return nil, false
+		}
+		fields = append(fields, labels[at])
+	}
+	return fields, true
 }
 
 // onlyReplyChoices reports a style note without a word of the owner's own.
 // The apps remove it when every choice returns to its default.
 func onlyReplyChoices(body string) bool {
-	choices, ok := strings.CutPrefix(body, "Written replies\n")
-	if !ok {
-		return false
-	}
-	for line := range strings.SplitSeq(choices, "\n") {
-		label, value, _ := strings.Cut(line, ": ")
-		if !slices.Contains(replyChoices[label], value) {
-			return false
-		}
-	}
-	return true
+	fields, form := ownFields(body)
+	return form && len(fields) == 0
+}
+
+// clearsProfileField reports an edit that removes a whole field the owner had
+// written. The rest of the form stays, but that is forgetting all the same.
+func clearsProfileField(old, next string) bool {
+	before, form := ownFields(old)
+	after, still := ownFields(next)
+	return form && still && slices.ContainsFunc(before, func(f string) bool { return !slices.Contains(after, f) })
 }
 
 // The label is a preference for ordering information, not an opening line.
