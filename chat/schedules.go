@@ -239,7 +239,7 @@ type ScheduleRun struct {
 const scheduleFields = `jsonb_build_object('recordId',(SELECT a.record_id FROM record_followups a JOIN project_records pr ON pr.id=a.record_id
  WHERE a.schedule_id=s.id AND pr.status='current' LIMIT 1),'managed',s.document_update OR s.project_review OR s.assistant_check IS NOT NULL OR EXISTS(SELECT FROM record_followups WHERE schedule_id=s.id) OR EXISTS(SELECT FROM scenario_checks WHERE schedule_id=s.id),'id',s.id,'topicId',s.topic_id,'kind',s.kind,'detail',s.detail,
  'cadence',s.cadence,'zone',s.zone,'dueAt',date_trunc('second',s.due_at),'rev',s.rev,
- 'parts',CASE WHEN EXISTS(SELECT FROM chat_schedule_runs WHERE schedule_id=s.id AND outcome='running' AND reserved=1) THEN '{}'::text[] ELSE s.research_parts END,'finishedParts',coalesce((SELECT finished_parts FROM chat_schedule_runs WHERE schedule_id=s.id AND outcome='running'),0),'stopWhen',s.stop_when,'expiresAt',date_trunc('second',s.expires_at),'checksLeft',s.checks_left,'running',EXISTS(SELECT FROM chat_schedule_runs WHERE schedule_id=s.id AND outcome='running'))`
+ 'parts',s.research_parts,'finishedParts',coalesce((SELECT finished_parts FROM chat_schedule_runs WHERE schedule_id=s.id AND outcome='running'),0),'stopWhen',s.stop_when,'expiresAt',date_trunc('second',s.expires_at),'checksLeft',s.checks_left,'running',EXISTS(SELECT FROM chat_schedule_runs WHERE schedule_id=s.id AND outcome='running'))`
 const activeSchedules = ` FROM chat_schedules s WHERE NOT s.cancelled AND s.kind<>'monitor' AND
  (s.due_at IS NOT NULL OR EXISTS(SELECT FROM chat_schedule_runs WHERE schedule_id=s.id AND outcome='running'))`
 

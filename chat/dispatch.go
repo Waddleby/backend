@@ -212,18 +212,6 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
            RETURNING claimed_at,independent_research`, msg, seq, kind == "research", id).Scan(&lease, &independent); err != nil {
 			return err
 		}
-		// An owner who prefers research in the brief gets a single search
-		// using the original complete request. Decide once under the clock
-		// lock so recovery reuses the persisted reservation.
-		var single bool
-		if kind == "research" {
-			if err := tx.QueryRow(ctx, `SELECT (SELECT learn FROM attention_settings) AND EXISTS(SELECT FROM research_signals WHERE topic_id=$1 AND prefer_brief)`, topic).Scan(&single); err != nil {
-				return err
-			}
-			if single {
-				parts = nil
-			}
-		}
 		if _, err = tx.Exec(ctx, `INSERT INTO chat_schedule_runs(schedule_id,detail,scheduled_for,started_at,outcome,turn_id,reserved,limits_rev)
     VALUES($1,$2,$3,$4,'running',$5,$6,(SELECT limits_rev FROM topics WHERE id=$7))`, id, detail, scheduled, now, msg, len(parts)+1, topic); err != nil {
 			return err
@@ -237,12 +225,9 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 			next.parts = parts
 			changed = true
 		}
-		if independent && next.long() {
-			// A learned wish for short research also asks for one researcher.
-			if err := tx.QueryRow(ctx, "SELECT research_team AND NOT $1 FROM attention_settings", single).Scan(&next.team); err != nil {
-				return err
-			}
-		}
+		// Work of a task plan or a saved alternative holds the conversation's
+		// turn, so it stays with one search.
+		next.team = independent && next.long()
 		if next.long() {
 			if next.called, _, err = next.awaited(ctx, tx); err != nil {
 				return err
@@ -254,7 +239,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 		if next.team {
 			return next.resumeTeam(ctx, tx, id)
 		}
-		return next.resumeParts(ctx, tx, id)
+		return nil
 	})
 	if err != nil {
 		return nil, err

@@ -83,7 +83,7 @@ func (st teamState) open() []int {
 func (j *Job) long() bool { return j.research && j.monitor == nil && j.priceCheck == nil }
 
 // grouped work consists of several calls. None of them is the final answer.
-func (j *Job) grouped() bool { return len(j.parts) > 0 || j.team }
+func (j *Job) grouped() bool { return j.team }
 
 // SetResearchLanes adds room for research beside the ordinary capacity, so a
 // long run never keeps a conversation or an update waiting.
@@ -105,8 +105,7 @@ func (s *Store) lane(run turn.Runner) turn.Runner {
 	}
 }
 
-// researchTeam answers one public brief. Every caller gets the same kind
-// of result as from a single researcher.
+// researchTeam answers one public brief.
 func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner, save func(string, teamState) (teamState, error)) (turn.Answer, error) {
 	var total turn.Answer
 	var lock sync.Mutex
@@ -486,13 +485,11 @@ func (s *Store) keepLease(ctx context.Context, j *Job) {
 	}
 }
 
-func (c WorkChange) chooseTeam(ctx context.Context, tx pgx.Tx) error {
+// Released apps can still ask for a single researcher. A team always does the
+// work now, so the server takes the choice and changes nothing.
+func (c WorkChange) chooseTeam() error {
 	if c.fromProposal || c.Target != "" || c.Rev < 1 || c.Title != "" || c.At != "" || c.Answer != "" || c.Status != "on" && c.Status != "off" {
 		return ErrWorkInvalid
 	}
-	tag, err := tx.Exec(ctx, "UPDATE attention_settings SET research_team=$2,rev=rev+1 WHERE rev=$1", c.Rev, c.Status == "on")
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrWorkChanged
-	}
-	return err
+	return nil
 }

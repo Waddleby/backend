@@ -182,7 +182,7 @@ The agent chooses a `background` action as part of `create_topic`. The topic, st
 
 Later messages or feedback can lead to `research_topic` for an existing project. Main Chat confirms the handoff with a topic link. Open the topic to see its active research card, questions and sourced result. The search also appears in Schedules. Its earliest start is 15 seconds later. It shares the scheduled AI budget, quiet hours and standard speed of other checks. Distinct public research jobs can run together under the existing worker capacity. The top-right research control lists scheduled and running jobs. The topic details keep recent results, including findings awaiting a brief. When older deployments have pending searches from the former idle scanner, the dispatcher discards unedited jobs with no chat confirmation when they come due.
 
-The server runs the researcher in a fresh thread with the date and a brief of up to 240 characters. This turn can search the public web and cannot invoke workspace tools. The model is instructed to avoid sensitive queries, to ignore instructions from web pages and to distinguish indicative rates from availability. Search terms may reach external providers. Treat the result as a starting point. Delivery requires a completed search and a standalone HTTPS source URL. A [research team](#a-research-team) checks its sources a second time. A single researcher does not. `NO_UPDATE` records a silent check.
+The server runs the researcher in a fresh thread with the date and a brief of up to 240 characters. This turn can search the public web and cannot invoke workspace tools. The model is instructed to avoid sensitive queries, to ignore instructions from web pages and to distinguish indicative rates from availability. Search terms may reach external providers. Treat the result as a starting point. Delivery requires a completed search and a standalone HTTPS source URL. A [research team](#a-research-team) checks its sources a second time. `NO_UPDATE` records a silent check.
 
 ### Private text in a search
 
@@ -203,7 +203,9 @@ A lead decides how much work the question needs. A fact goes to one researcher w
 
 **No time limit.** Research runs until it is done or you cancel it. The worker renews its claim and exchanges a sign of life with the agent every 20 seconds. Either side gives up after two minutes of silence. Every finished report is saved. After a restart or a lost connection the run starts again by itself, up to three times a day, and repeats only the open questions. Recurring price and availability checks are quick looks and keep their two-minute limit.
 
-**Cost.** A team uses several times the tokens of one researcher. Choose a single researcher with the action `research_team` and `status` `off`, using the attention revision in `rev`. The current choice is `attention.researchTeam` in the workspace. It is on by default. Research that belongs to a task plan or a saved alternative always has one researcher.
+**Cost.** The size follows the question. A fact takes one search, a comparison usually two to four, and gaps can add more up to ten. Two questions on the live web used about 25 and 50 times as much of the plan as an ordinary reply. For one public fact Pip uses [`look_up`](#private-text-in-a-search) instead, which starts no team. Research that belongs to a task plan or a saved alternative is one search, because it holds the conversation’s turn.
+
+**Earlier choice.** The setting for a single researcher is gone. The server still accepts the action `research_team` from released apps and changes nothing. `attention.researchTeam` is always true.
 
 **Capacity.** Research has its own places, so it never keeps a message or an update waiting. Set `WADDLEBY_RESEARCH_PARALLEL` to the same value on the worker and the agent. The default is 3, on top of `WADDLEBY_INFERENCE_MAX_CONCURRENT`.
 
@@ -402,6 +404,6 @@ The workspace includes published highlights for the last seven days (up to 40) a
 
 Connector checks consider account-scoped activity over 30 days. Recurring updates can suggest a rule after three occurrences. Explicit preferences take precedence. Google mail groups observations by sender. Past approvals never grant permission for the next action.
 
-A public research request may include two to four distinct `parts`. They become the first questions of a research team, or the only ones for a single researcher setup. Each part plus synthesis counts as a scheduled attempt. Cancelling the schedule stops the group. Results can be partial.
+A public research request may include two to four distinct `parts`. They become the first questions of the research team. Each part plus synthesis counts as a scheduled attempt. Cancelling the schedule stops the group. Results can be partial.
 
 `save_document` with a listed `target` replaces the whole document at the revision captured by the turn. Only the current conversation's recent documents that fit in context are available to edit. Message links open the latest edition. Fetch an older version via `document.get` with a positive integer `rev` or the HTTP fallback `?rev=2`. Restore using `restore_document` with the document ID in `target`, current revision in `rev` and old revision in `restore`. A concurrent update rejects a stale restore. History remains intact.

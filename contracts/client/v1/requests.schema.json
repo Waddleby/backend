@@ -2419,7 +2419,7 @@
         "rev": {"type": "integer", "format": "int64", "minimum": 1},
         "status": {"type": "string", "enum": ["on", "off"]}
       },
-      "description": "Whether larger questions get several researchers and a source check. Uses the attention revision."
+      "description": "Accepted for released apps and without effect. A team always does larger research."
     },
     "DoMarkMissed": {
       "type": "object",

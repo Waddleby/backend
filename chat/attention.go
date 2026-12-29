@@ -28,14 +28,14 @@ type Attention struct {
 	SignIn   string              `json:"signIn"`
 	// Hide, notify or show login codes in mail.
 	LoginCodes string `json:"loginCodes"`
-	// Whether larger questions get several researchers and a source check.
+	// Always true. Released apps read it to offer a choice that is gone.
 	ResearchTeam bool `json:"researchTeam"`
 	// The hours in force, whether the owner or the server set them.
 	QuietStart string `json:"quietStart,omitempty"`
 	QuietEnd   string `json:"quietEnd,omitempty"`
 }
 
-const attentionJSON = `(SELECT jsonb_build_object('rev',rev,'adaptive',learn,'meetingLead',lead_minutes,'learned',` + visibleAdaptations + `,'hoursSet',hours_set,'days',days,'start',starts,'end',ends,'areas',areas,'signIn',sign_in,'loginCodes',login_codes,'researchTeam',research_team,'quietStart',quiet_start,'quietEnd',quiet_end) FROM attention_settings)`
+const attentionJSON = `(SELECT jsonb_build_object('rev',rev,'adaptive',learn,'meetingLead',lead_minutes,'learned',` + visibleAdaptations + `,'hoursSet',hours_set,'days',days,'start',starts,'end',ends,'areas',areas,'signIn',sign_in,'loginCodes',login_codes,'researchTeam',true,'quietStart',quiet_start,'quietEnd',quiet_end) FROM attention_settings)`
 
 // SQL receives a wall time in the installation's zone. Avoid mixing the
 // database host timezone, a travelling phone and the owner's business clock.

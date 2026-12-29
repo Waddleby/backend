@@ -28,7 +28,7 @@ type admission struct {
 
 // The caller has a free slot. Reserve the last background slot for incidents
 // only if there is also room for ordinary work.
-func (a *admission) next(ctx context.Context, q queue, background, incidents int) (*chat.Job, int, error) {
+func (a *admission) next(ctx context.Context, q queue, background, incidents int) (*chat.Job, error) {
 	free := a.backgroundMax - background
 	if a.backgroundMax > 1 && incidents == 0 {
 		free--
@@ -38,20 +38,20 @@ func (a *admission) next(ctx context.Context, q queue, background, incidents int
 		if err == nil && j == nil && background < a.backgroundMax {
 			j, err = q.NextIncident(ctx)
 		}
-		return j, 1, err
+		return j, err
 	}
 
 	// Alternate private and routine work without delaying owner input or incidents.
 	if a.preferPrivate {
 		if j, err := q.NextJob(ctx, true); err != nil || j != nil {
-			return j, 1, err
+			return j, err
 		}
 		if j, err := q.NextIncident(ctx); err != nil || j != nil {
-			return j, 1, err
+			return j, err
 		}
 		if j, err := q.NextPrivate(ctx); err != nil || j != nil {
 			a.preferPrivate = false
-			return j, free, err
+			return j, err
 		}
 	}
 	j, err := q.NextJob(ctx, false)
@@ -60,7 +60,7 @@ func (a *admission) next(ctx context.Context, q queue, background, incidents int
 	} else if j != nil && !j.Interactive() && !j.Incident() {
 		a.preferPrivate = true
 	}
-	return j, free, err
+	return j, err
 }
 
 func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner, preview func(string, string), connected func() bool) error {
@@ -87,12 +87,12 @@ func Run(ctx context.Context, s *chat.Store, capacity Capacity, run turn.Runner,
 		s.Metrics.Slots("incident", incidents)
 		ready := s.Watch()
 		if active < capacity.Total && connected() {
-			j, free, err := admit.next(ctx, s, background, incidents)
+			j, err := admit.next(ctx, s, background, incidents)
 			if err != nil && ctx.Err() == nil {
 				s.Metrics.Warn("claim", err)
 			}
 			if err == nil && j != nil {
-				slots := j.ReserveSlots(min(capacity.Total-active, free))
+				slots := j.Slots()
 				active += slots
 				if j.Incident() {
 					incidents++

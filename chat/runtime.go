@@ -364,10 +364,6 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 		if runErr = s.checkJobAccess(live, j); runErr == nil {
 			a, runErr = j.researchTeam(live, r, run, func(index string, st teamState) (teamState, error) { return s.saveTeam(live, j, index, st) })
 		}
-	} else if len(j.parts) > 0 {
-		a, runErr = j.researchGroup(live, r, run, func(index int, report string) error {
-			return s.checkpoint(live, j, index, report)
-		})
 	} else {
 		if runErr = s.checkJobAccess(live, j); runErr == nil {
 			a, runErr = run(live, r, updates, preview)

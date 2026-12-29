@@ -154,11 +154,6 @@ func disposableChat(t *testing.T) (context.Context, *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	// Most scenarios script a single researcher. TestResearchTeamDatabase
-	// switches the team on.
-	if _, err := db.Exec(ctx, "UPDATE attention_settings SET research_team=false"); err != nil {
-		t.Fatal(err)
-	}
 	return ctx, db
 }
 
