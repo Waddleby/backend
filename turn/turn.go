@@ -23,14 +23,14 @@ type Line struct {
 // Tool names map to existing lookup requests. Only Main Chat has access
 // to the project directory. All other results are conversation-local.
 func ContextSource(kind string, main bool) bool {
-	switch kind {
-	case "topics", "people":
-		return main
-	case "briefs", "calls", "pictures", "images", "conversation", "outcomes", "decisions", "documents", "research", "records", "alerts", "recommendations", "changes", "timeline", "open":
-		return true
-	}
-	return false
+	onlyMain, known := ContextKinds[kind]
+	return known && (main || !onlyMain)
 }
+
+// ContextKinds are what search_context can look through. The value is true for
+// a kind that only Main Chat has.
+var ContextKinds = map[string]bool{"topics": true, "people": true, "briefs": false, "calls": false, "pictures": false, "images": false, "conversation": false, "outcomes": false,
+	"decisions": false, "documents": false, "research": false, "records": false, "alerts": false, "recommendations": false, "changes": false, "timeline": false, "open": false}
 
 // ProjectSections are compact, read-only answers for a named project.
 var ProjectSections = []string{"budget", "dates", "progress", "selections", "history", "impact"}

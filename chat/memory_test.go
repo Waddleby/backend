@@ -53,6 +53,7 @@ func TestForgettingDatabase(t *testing.T) {
 			t.Fatal(c.Action, err)
 		}
 	}
+	cards := map[string]string{} // The newest question card of each topic.
 	// Everything that can carry an old message into a prompt.
 	talk := func(topic string) string {
 		t.Helper()
@@ -80,7 +81,27 @@ func TestForgettingDatabase(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		exec(`INSERT INTO agent_jobs(job_key,topic_id,kind,objective,state,result,ready_at) VALUES($1,$2,'worker','Compare the harbour hotels','done','None fit',now()),($1||'later',$2,'worker','Watch the harbour hotels','queued','',now()+interval '1 day')`, note, topic)
+		var answer string
+		if err := s.db.QueryRow(ctx, "SELECT id::text FROM messages WHERE reply_to=$1", j.id).Scan(&answer); err != nil {
+			t.Fatal(err)
+		}
+		cards[topic] = answer
+		exec(`INSERT INTO chat_requests(topic_id,message_id,proposal,target_rev) VALUES($1,$2,'{"tool":"ask_feedback","detail":"Is another harbour hotel fine?"}',0)`, topic, answer)
+		exec(`WITH l AS (INSERT INTO shortlists(topic_id,title,category,basis,observed_at,message_id) VALUES($1,'Harbour hotels '||$3::text,'lodging','night',now(),$2) RETURNING id)
+ INSERT INTO shortlist_options(list_id,label) SELECT id,'Harbour House' FROM l`, topic, answer, note)
+		exec(`INSERT INTO browser_runs(topic_id,message_id,title,goal,state,created_at,step) VALUES($1,$2,'Harbour hotel rooms','Read the page','done',clock_timestamp(),'Done'),($1,$2,'Harbour hotel stairs','Read the page','queued',clock_timestamp(),'Starting')`, topic, answer)
+		exec(`INSERT INTO chat_booking_dates(topic_id,booking_key,label,confirmed,updated_at) VALUES($1,'chat:'||$2::text,'Harbour hotel','2030-01-01',clock_timestamp())`, topic, note)
+		ended := newID()
+		if err := s.OpenCall(ctx, LiveCall{ID: ended, Topic: topic, Session: "ended"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.CloseCall(ctx, ended); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SaveCall(ctx, CallRecord{ID: ended, ChatID: f.chat, TopicID: topic, Seconds: 1, Turns: []CallTurn{{Owner: true, Text: "No harbour hotel"}}}); err != nil {
+			t.Fatal(err)
+		}
+		exec(`INSERT INTO agent_jobs(job_key,topic_id,origin_id,kind,objective,state,result,ready_at) VALUES($1,$2,$3,'worker','Compare the harbour hotels','done','None fit',now()),($1||'later',$2,$3,'worker','Watch the harbour hotels','queued','',now()+interval '1 day')`, note, topic, answer)
 		// A follow-up held back during quiet hours, waiting for the next brief.
 		exec(`WITH plan AS (INSERT INTO chat_schedules(id,topic_id,kind,detail,cadence,zone,anchor) VALUES(gen_random_uuid(),$1,'followup','Check the hotels','once','UTC',now()) RETURNING id),
  run AS (INSERT INTO chat_schedule_runs(schedule_id,scheduled_for,detail,outcome) SELECT id,now(),'Check the hotels','deferred' FROM plan RETURNING id)
@@ -94,16 +115,23 @@ func TestForgettingDatabase(t *testing.T) {
 	paths := func(topic string) map[string]bool {
 		t.Helper()
 		seen := map[string]bool{}
-		j := f.send(topic, "What did we rule out?")
+		c := Command{CommandID: newID(), TopicID: topic, Body: "What did we rule out?", QuoteID: cards[topic]}
+		if _, err := s.Send(ctx, c, ""); err != nil {
+			t.Fatal(err)
+		}
+		j, err := s.claim(ctx)
+		if err != nil || j == nil || j.id != c.CommandID {
+			t.Fatal("no turn", err)
+		}
 		for _, l := range j.history {
 			seen["prompt"] = seen["prompt"] || l.Author != "workspace" && strings.Contains(l.Body, "harbour")
 			if l.Author == "workspace" {
-				var view struct{ Profile, Documents, Workers, RecentProjectUpdates, ProjectDecisions jsontext.Value }
-				if err := json.Unmarshal([]byte(l.Body), &view, json.MatchCaseInsensitiveNames(true)); err != nil {
+				var view map[string]jsontext.Value
+				if err := json.Unmarshal([]byte(l.Body), &view); err != nil {
 					t.Fatal(err)
 				}
-				for name, part := range map[string]jsontext.Value{"documents in the prompt": view.Documents, "workers": view.Workers, "forwarded notes": view.RecentProjectUpdates, "decisions": view.ProjectDecisions} {
-					seen[name] = strings.Contains(strings.ToLower(string(part)), "harbour")
+				for _, part := range hiddenParts(promptSources) {
+					seen[part] = strings.Contains(strings.ToLower(string(view[part])), "harbour")
 				}
 				seen["workspace"] = strings.Contains(strings.ToLower(l.Body), "harbour")
 			}
@@ -114,12 +142,12 @@ func TestForgettingDatabase(t *testing.T) {
 		}
 		seen["side panel"] = strings.Contains(fmt.Sprint(side.history), "harbour")
 		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-			for _, kind := range []string{"conversation", "documents", "timeline"} {
+			for _, kind := range hiddenParts(searchSources) {
 				page, err := r.Lookup(turn.SnapshotQuery{Source: "context/" + kind, Query: "harbour"})
 				if err != nil {
 					t.Error(kind, err)
 				}
-				seen[kind] = len(page.Hits) > 0
+				seen["search "+kind] = len(page.Hits) > 0
 			}
 			return turn.Answer{Final: "Checked."}, nil
 		}, nil)
@@ -132,7 +160,7 @@ func TestForgettingDatabase(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		seen["call"] = strings.Contains(fmt.Sprint(lines), "harbour")
+		seen["call opening"] = strings.Contains(fmt.Sprint(lines), "harbour")
 		var review bool
 		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM dream_material WHERE topic_id=$1 AND body ILIKE '%harbour%')", topic).Scan(&review); err != nil {
 			t.Fatal(err)
@@ -227,7 +255,21 @@ func TestForgettingDatabase(t *testing.T) {
 		t.Fatal("a derived note kept the old wording")
 	}
 	expect("reworded source", trip, true)
+	aside := f.send("", "A harbour view would be nice")
+	f.complete(aside, "Noted.")
+	if err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		m, err := readMemory(ctx, tx, f.chat)
+		if err != nil {
+			return err
+		}
+		return m.apply(ctx, tx, MemoryChange{ChatID: f.chat, Version: m.Version, Action: "add", ID: newID(), Body: "Likes a harbour view", origin: "suggestion", sources: []string{aside.id}})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	change(home, MemoryChange{Action: "forget", ID: source})
+	if slices.ContainsFunc(book("").Notes, func(n Note) bool { return n.Origin == "suggestion" }) {
+		t.Fatal("a suggestion survived in Main Chat, which the note had reached")
+	}
 	expect("forgotten source", trip, false)
 	expect("forgotten source", home, false)
 
@@ -334,6 +376,94 @@ func TestForgettingDatabase(t *testing.T) {
 	if !recap(later, "Somewhere by the lake") {
 		t.Fatal("a later call disappeared")
 	}
+
+	// The question itself holds the fact, and the owner forgets the note while
+	// Pip answers. The owner gets the answer. Nothing in it counts as new.
+	forget := func(body string) {
+		t.Helper()
+		id := newID()
+		change("", MemoryChange{Action: "add", ID: id, Body: body})
+		change("", MemoryChange{Action: "forget", ID: id})
+	}
+	var answered string
+	asked := f.send(bare, "Remind me why the harbour hotel is out, and remember it")
+	forget("I row on Tuesdays")
+	if err := s.finish(ctx, asked, "Because of the stairs."); !errors.Is(err, errNewInput) {
+		t.Fatal("the first answer was not refused", err)
+	}
+	if err := s.withClock(ctx, "requeue", func(tx pgx.Tx) error { return asked.requeue(ctx, tx, nil) }); err != nil {
+		t.Fatal(err)
+	}
+	again, err := s.claim(ctx)
+	if err != nil || again == nil || again.id != asked.id {
+		t.Fatal("the question was not asked again", err)
+	}
+	again.proposals = []agenttools.Proposal{
+		{Tool: "save_document", Title: "Harbour hotel", Detail: "Out because of the harbour stairs"},
+		{Tool: "save_memory", Section: "travel", Detail: "The harbour hotel has too many stairs"},
+		{Tool: "start_worker", Detail: "Compare other harbour hotels"},
+		{Tool: "use_browser", Title: "Harbour hotels", Detail: "Find harbour hotels without stairs"},
+	}
+	f.complete(again, "The harbour hotel is out because of the stairs.")
+	if err := s.db.QueryRow(ctx, "SELECT id::text FROM messages WHERE reply_to=$1 AND body LIKE 'The harbour%'", asked.id).Scan(new(string)); err != nil {
+		t.Fatal("the owner did not get the answer", err)
+	}
+	if m := book(bare); len(m.Notes) != 0 {
+		t.Fatal("the answer saved the forgotten fact again", m.Notes)
+	}
+	if rows := f.history(bare); !strings.Contains(rows[len(rows)-1].Body, "I didn’t save this") {
+		t.Fatal("the owner does not learn that nothing was saved", rows[len(rows)-1].Body)
+	}
+	if err := s.db.QueryRow(ctx, "SELECT id::text FROM messages WHERE reply_to=$1 ORDER BY created_at LIMIT 1", asked.id).Scan(&answered); err != nil {
+		t.Fatal(err)
+	}
+	cards[bare] = answered
+	expect("answered an old question", bare, false)
+	// What that answer started reports later. The mark goes along.
+	var run, worker string
+	if err := s.db.QueryRow(ctx, "SELECT (SELECT id::text FROM browser_runs WHERE topic_id=$1),(SELECT id::text FROM agent_jobs WHERE topic_id=$1 AND kind='worker')", bare).Scan(&run, &worker); err != nil {
+		t.Fatal(err)
+	}
+	exec("UPDATE browser_runs SET state='running',claimed_at=now() WHERE id=$1", run)
+	if err := s.withClock(ctx, "test", func(tx pgx.Tx) error {
+		if err := s.endBrowser(ctx, tx, run, bare, "done", "Two harbour hotels have a lift.", "Two harbour hotels have a lift."); err != nil {
+			return err
+		}
+		return queueCallback(ctx, tx, bare, worker, 1, "wake_parent", "The harbour hotels were compared")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.claim(ctx)
+	if err != nil || report == nil {
+		t.Fatal("no worker report", err)
+	}
+	f.complete(report, "One harbour hotel has a lift.")
+	expect("late reports", bare, false)
+
+	// An approval from before settles afterwards. Pip learns only how it ended.
+	mail := f.send(bare, "Write to the harbour hotel")
+	f.complete(mail, "Please approve the mail.")
+	forget("I ski in January")
+	if done, err := s.ContinueReviews(ctx, bare, mail.id, []ToolApproval{{ID: newID(), Topic: bare, Origin: mail.id, Title: "Send mail to the harbour hotel", Label: "Gmail", Detail: "Harbour stairs", State: "completed"}}); err != nil || !done {
+		t.Fatal("no follow-up", err)
+	}
+	ended, err := s.claim(ctx)
+	if err != nil || ended == nil || ended.resume != mail.id {
+		t.Fatal("no follow-up turn", err)
+	}
+	if text := strings.ToLower(fmt.Sprint(ended.history)); strings.Contains(text, "harbour") || strings.Contains(text, "gmail") || !strings.Contains(text, "completed") {
+		t.Fatal("the approval brought its subject back", text)
+	}
+	f.complete(ended, "One went through.")
+
+	// A question card from before cannot be answered into a later prompt.
+	talk(bare)
+	forget("I bake on Fridays")
+	var open int
+	if err := s.db.QueryRow(ctx, "SELECT count(*) FROM chat_requests WHERE topic_id=$1 AND state='pending'", bare).Scan(&open); err != nil || open != 0 {
+		t.Fatal("an old question stays open", open, err)
+	}
+	expect("old question", bare, false)
 
 	// Pip learns that a correction is missing, never its text.
 	change("", MemoryChange{Action: "add", ID: source, Body: "School starts at eight", Category: "home", Area: new("family")})

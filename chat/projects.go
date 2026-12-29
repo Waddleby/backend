@@ -72,7 +72,7 @@ func projectContext(ctx context.Context, tx pgx.Tx, current string, topics []Wor
 	}
 	var facts []projectDecision
 	if err := tx.QueryRow(ctx, `SELECT jsonb_agg(`+decisionFields+` || CASE WHEN topic_id=$2 THEN jsonb_build_object('reason',reason,'effects',effects) ELSE '{}'::jsonb END ORDER BY created_at DESC,id) FROM
- (SELECT * FROM (`+latestDecisions+` WHERE c.topic_id=ANY($1::uuid[]) AND `+afterForgetting("c.message_id", "c.topic_id")+decisionOrder+`) current
+ (SELECT * FROM (`+latestDecisions+` WHERE c.topic_id=ANY($1::uuid[]) AND agent_sees(c.message_id)`+decisionOrder+`) current
  ORDER BY created_at DESC,id LIMIT 10) latest`, ids, current).Scan(&facts); err != nil {
 		return nil, nil, err
 	}
@@ -199,6 +199,9 @@ func (j *Job) replan(ctx context.Context, tx pgx.Tx, mid string, p agenttools.Pr
 			body += "\n" + p.Next
 		}
 		if _, err = appendMessage(ctx, tx, p.Target, topicMessage, body, nil, nil); err != nil {
+			return err
+		}
+		if err = inherit(ctx, tx, topicMessage, mid); err != nil {
 			return err
 		}
 		if err = linkMessage(ctx, tx, mid, p.Target, topicMessage); err != nil {

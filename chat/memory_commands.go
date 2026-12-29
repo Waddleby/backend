@@ -181,11 +181,6 @@ func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string, forget b
 			return false, err
 		}
 	}
-	if forget && len(books) > 0 {
-		if err = dropSuggestions(ctx, tx, book, nil); err != nil {
-			return false, err
-		}
-	}
 	return len(books) > 0, revokeStaleJobs(ctx, tx)
 }
 

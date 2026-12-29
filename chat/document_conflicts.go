@@ -17,14 +17,12 @@ func conflictPairs(ctx context.Context, tx pgx.Tx, now time.Time) ([]conflictPai
 	rows, err := tx.Query(ctx, `SELECT d.topic_id::text,t.name,d.id::text,d.title,d.content_key,x.id::text,x.label||' · '||x.detail
  FROM chat_documents d JOIN topics t ON t.id=d.topic_id
  JOIN messages dm ON dm.id=d.message_id AND dm.erased_at IS NULL
- JOIN chat_entries de ON de.message_id=dm.id
  JOIN (`+latestDecisions+decisionOrder+`) x ON x.topic_id=d.topic_id
- JOIN chat_entries ce ON ce.message_id=x.message_id
  CROSS JOIN chat_automation cfg
  WHERE cfg.initiative='Proactive' AND NOT cfg.paused AND t.state='active' AND t.in_workspace
  AND d.following AND d.outdated AND d.source_kind<>'research'
  AND x.created_at>coalesce(d.updated_at,d.created_at) AND x.created_at>$1::timestamptz-interval '7 days'
- AND least(ce.seq,de.seq)>coalesce((SELECT max(context_floor) FROM chat_memory WHERE chat_id=t.id OR chat_id IN(SELECT id FROM topics WHERE is_chat)),0)
+ AND agent_sees(d.message_id) AND agent_sees(x.message_id)
  AND attention_allowed(topic_area(t.id),$2::text::timestamp,false)
  ORDER BY x.created_at DESC,d.id LIMIT 10`, now, wall(now))
 	if err != nil {

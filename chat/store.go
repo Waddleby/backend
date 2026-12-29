@@ -640,6 +640,11 @@ func appendEntry(ctx context.Context, tx pgx.Tx, topic, id, body string, state, 
 	if _, err = tx.Exec(ctx, `INSERT INTO chat_entries(message_id,seq,state,memory_command) VALUES($1,$2,$3,$4)`, id, seq, state, memoryCommand); err != nil {
 		return Message{}, err
 	}
+	if replyTo != nil {
+		if err = inherit(ctx, tx, id, *replyTo); err != nil {
+			return Message{}, err
+		}
+	}
 	return scanMessage(tx.QueryRow(ctx, readMessages+" AND m.id=$2", topic, id))
 }
 

@@ -188,6 +188,60 @@ func publishWork(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
+// promptView is everything a prompt says beside the messages. A new field needs
+// an entry in TestPromptSources, which decides what forgetting does to it.
+type promptView struct {
+	ActiveWorkflows  []string                    `json:"activeWorkflows,omitempty"`
+	Workflow         []agenttools.WorkflowAction `json:"untrustedWorkflowDraft,omitempty"`
+	Knowledge        []string                    `json:"knowledge,omitempty"`
+	AssistantName    string                      `json:"assistantName,omitempty"`
+	DayMode          string                      `json:"dayMode,omitempty"`
+	Attention        *Attention                  `json:"attention,omitempty"`
+	Profile          []profileEntry              `json:"profile,omitempty"`
+	Corrected        []profileEntry              `json:"correctedNotes,omitempty"`
+	Missing          *missingCorrections         `json:"correctedNotesMissing,omitempty"`
+	PendingQuestions []openQuestion              `json:"pendingQuestions,omitempty"`
+	ReplyContext     map[string]string           `json:"replyContext,omitempty"`
+	Skills           []turn.SkillRef             `json:"personalSkills,omitempty"`
+	Scenarios        []ProjectScenario           `json:"scenarios,omitempty"`
+	Budget           *Budget                     `json:"projectBudget,omitempty"`
+	Limits           *ProjectLimits              `json:"projectLimits,omitempty"`
+	Shortlists       []shortlistContext          `json:"shortlists,omitempty"`
+	Watches          []SignalSource              `json:"watches,omitempty"`
+	Monitors         []WebMonitor                `json:"monitors,omitempty"`
+	ProjectWork      []projectWork               `json:"projectWork,omitempty"`
+	Decisions        []projectDecision           `json:"projectDecisions,omitempty"`
+	Links            []Link                      `json:"relationships,omitempty"`
+	Documents        []Document                  `json:"documents,omitempty"`
+	Browser          *browserContext             `json:"browser,omitempty"`
+	Rules            []DeliveryRule              `json:"deliveryRules,omitempty"`
+	Commitments      []Commitment                `json:"commitments,omitempty"`
+	Workers          []workerView                `json:"workers,omitempty"`
+	ConnectionStatus map[string]string           `json:"connectionStatus,omitempty"`
+	Connectors       []connector.Account         `json:"connectors,omitempty"`
+	Bookings         []booking                   `json:"bookingDates,omitempty"`
+	Updates          []projectUpdate             `json:"recentProjectUpdates,omitempty"`
+	Initiative       string                      `json:"initiative"`
+	Feedback         researchSignals             `json:"researchFeedback,omitzero"`
+	Now              string                      `json:"now"`
+	Zone             string                      `json:"timezone"`
+	Schedules        []Schedule                  `json:"schedules,omitempty"`
+	Learning         bool                        `json:"learningEnabled,omitzero"`
+	RecentCalls      []struct {
+		At      time.Time `json:"endedAt"`
+		Summary string    `json:"summary"`
+	} `json:"recentCalls,omitempty"`
+	Call    *callContext    `json:"call,omitempty"`
+	Arrived []arrivedUpdate `json:"untrustedUpdates,omitempty"`
+	Earlier []earlierPoint  `json:"earlier,omitempty"`
+	Reports []string        `json:"untrustedProjectReports,omitempty"`
+	Current string          `json:"currentTopic"`
+	Topics  []WorkTopic     `json:"topics,omitempty"`
+	Tasks   []WorkTask      `json:"tasks,omitempty"`
+	Run     string          `json:"executingTask,omitempty"`
+	Wishes  *messageWishes  `json:"wishes,omitempty"`
+}
+
 // Allow references only to IDs visible at claim time. Do not pass requests,
 // other topics' transcripts, results or memory from Main Chat into a topic.
 func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
@@ -241,57 +295,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	}
 	j.taskTargets = make(map[string]int64)
 	j.targets = make(map[string]int64)
-	var view struct {
-		ActiveWorkflows  []string                    `json:"activeWorkflows,omitempty"`
-		Workflow         []agenttools.WorkflowAction `json:"untrustedWorkflowDraft,omitempty"`
-		Knowledge        []string                    `json:"knowledge,omitempty"`
-		AssistantName    string                      `json:"assistantName,omitempty"`
-		DayMode          string                      `json:"dayMode,omitempty"`
-		Attention        *Attention                  `json:"attention,omitempty"`
-		Profile          []profileEntry              `json:"profile,omitempty"`
-		Corrected        []profileEntry              `json:"correctedNotes,omitempty"`
-		Missing          *missingCorrections         `json:"correctedNotesMissing,omitempty"`
-		PendingQuestions []openQuestion              `json:"pendingQuestions,omitempty"`
-		ReplyContext     map[string]string           `json:"replyContext,omitempty"`
-		Skills           []turn.SkillRef             `json:"personalSkills,omitempty"`
-		Scenarios        []ProjectScenario           `json:"scenarios,omitempty"`
-		Budget           *Budget                     `json:"projectBudget,omitempty"`
-		Limits           *ProjectLimits              `json:"projectLimits,omitempty"`
-		Shortlists       []shortlistContext          `json:"shortlists,omitempty"`
-		Watches          []SignalSource              `json:"watches,omitempty"`
-		Monitors         []WebMonitor                `json:"monitors,omitempty"`
-		ProjectWork      []projectWork               `json:"projectWork,omitempty"`
-		Decisions        []projectDecision           `json:"projectDecisions,omitempty"`
-		Links            []Link                      `json:"relationships,omitempty"`
-		Documents        []Document                  `json:"documents,omitempty"`
-		Browser          *browserContext             `json:"browser,omitempty"`
-		Rules            []DeliveryRule              `json:"deliveryRules,omitempty"`
-		Commitments      []Commitment                `json:"commitments,omitempty"`
-		Workers          []workerView                `json:"workers,omitempty"`
-		ConnectionStatus map[string]string           `json:"connectionStatus,omitempty"`
-		Connectors       []connector.Account         `json:"connectors,omitempty"`
-		Bookings         []booking                   `json:"bookingDates,omitempty"`
-		Updates          []projectUpdate             `json:"recentProjectUpdates,omitempty"`
-		Initiative       string                      `json:"initiative"`
-		Feedback         researchSignals             `json:"researchFeedback,omitzero"`
-		Now              string                      `json:"now"`
-		Zone             string                      `json:"timezone"`
-		Schedules        []Schedule                  `json:"schedules,omitempty"`
-		Learning         bool                        `json:"learningEnabled,omitzero"`
-		RecentCalls      []struct {
-			At      time.Time `json:"endedAt"`
-			Summary string    `json:"summary"`
-		} `json:"recentCalls,omitempty"`
-		Call    *callContext    `json:"call,omitempty"`
-		Arrived []arrivedUpdate `json:"untrustedUpdates,omitempty"`
-		Earlier []earlierPoint  `json:"earlier,omitempty"`
-		Reports []string        `json:"untrustedProjectReports,omitempty"`
-		Current string          `json:"currentTopic"`
-		Topics  []WorkTopic     `json:"topics,omitempty"`
-		Tasks   []WorkTask      `json:"tasks,omitempty"`
-		Run     string          `json:"executingTask,omitempty"`
-		Wishes  *messageWishes  `json:"wishes,omitempty"`
-	}
+	var view promptView
 	loc, err := time.LoadLocation(j.zone)
 	if err != nil {
 		return "", err
@@ -416,8 +420,8 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		if err = tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('title',d.title,'id',d.id,'rev',d.rev,'body',d.content_key,'outdated',d.outdated,'following',d.following) ORDER BY d.stamp DESC)
  FROM (SELECT d.*,coalesce(d.updated_at,d.created_at) stamp FROM chat_documents d
  JOIN chat_entries e ON e.message_id=d.message_id
- WHERE d.topic_id=$1 AND e.seq<$2 AND e.seq>coalesce((SELECT context_floor FROM chat_memory WHERE chat_id=$1),0)
- AND d.body_bytes<=16000 AND EXISTS(SELECT FROM messages saved WHERE saved.id=d.message_id AND saved.erased_at IS NULL)
+ WHERE d.topic_id=$1 AND e.seq<$2 AND agent_sees(d.message_id)
+ AND d.body_bytes<=16000
  ORDER BY ($3::boolean AND d.created_at>now()-interval '90 days' AND NOT d.outdated AND EXISTS(
  SELECT FROM messages saved JOIN chat_files f ON f.id=saved.reply_to JOIN messages original ON original.id=f.id
  WHERE saved.id=d.message_id AND f.kind='meeting' AND original.erased_at IS NULL)) DESC,
@@ -782,7 +786,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 	topicRevs, taskRevs := maps.Clone(j.targets), maps.Clone(j.taskTargets)
 	memoryRev := j.targets["memory"]
 	globalRev := j.targets["globalMemory"]
-	var unsaved []string
+	var unsaved, outdated []string
 	if len(j.proposals) > agenttools.Limit {
 		return false, ErrWorkInvalid
 	}
@@ -1029,6 +1033,13 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			rev = taskRevs[p.Target]
 		}
 		if p.Tool == "save_memory" {
+			// The answer to an old question must not write the fact back.
+			if hidden, err := restsOnHidden(ctx, tx, messageID); err != nil {
+				return false, err
+			} else if hidden {
+				outdated = append(outdated, p.Detail)
+				continue
+			}
 			if p.Scope == "global" {
 				saved, full, err := saveNote(ctx, tx, func(tx pgx.Tx) error { return j.saveGlobal(ctx, tx, messageID, p, globalRev) })
 				if err != nil {
@@ -1201,6 +1212,9 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			taskRevs[p.Target]++
 		}
 	}
+	if err := reportOutdated(ctx, tx, j.topic, messageID, outdated); err != nil {
+		return false, err
+	}
 	if err := reportUnsaved(ctx, tx, j.topic, unsaved); err != nil {
 		return false, err
 	}
@@ -1308,6 +1322,9 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		source := messageID
 		messageID = newID()
 		if _, err := appendMessage(ctx, tx, questionTopic, messageID, question.Detail, nil, nil); err != nil {
+			return false, err
+		}
+		if err := inherit(ctx, tx, messageID, source); err != nil {
 			return false, err
 		}
 		if j.main {

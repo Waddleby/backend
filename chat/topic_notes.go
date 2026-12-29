@@ -32,7 +32,7 @@ func projectUpdates(ctx context.Context, tx pgx.Tx, current string, before int64
 	    SELECT n.topic_id,e.seq,'note' AS kind,m.body AS detail,'' AS outcome,'' AS result
 	    FROM steering_notes n JOIN chat_entries e ON e.message_id=n.note_id
 	    JOIN messages m ON m.id=n.note_id AND m.topic_id=n.topic_id
-	    WHERE n.topic_id=ANY($1::uuid[]) AND m.erased_at IS NULL AND e.seq>history_floor(n.topic_id)
+	    WHERE n.topic_id=ANY($1::uuid[]) AND m.erased_at IS NULL AND agent_sees(n.note_id)
             AND (n.topic_id<>$2 OR e.seq<$3) -- Later notes arrive via steering.
 	    UNION ALL
 	    SELECT s.topic_id,e.seq,'research',s.detail,
@@ -43,7 +43,7 @@ func projectUpdates(ctx context.Context, tx pgx.Tx, current string, before int64
 	    JOIN chat_entries e ON e.message_id=l.message_id
 	    LEFT JOIN chat_schedule_runs r ON r.schedule_id=s.id AND r.scheduled_for=s.anchor
 	    LEFT JOIN messages m ON m.id=r.message_id
-	    WHERE s.topic_id=ANY($1::uuid[]) AND s.kind='research' AND s.due_at IS NULL AND NOT s.superseded AND e.seq>history_floor(s.topic_id)
+	    WHERE s.topic_id=ANY($1::uuid[]) AND s.kind='research' AND s.due_at IS NULL AND NOT s.superseded AND agent_sees(l.message_id)
 	        AND (s.cancelled OR r.outcome <> 'running')
 	 ), ranked AS (
 	    SELECT *,row_number() OVER (PARTITION BY topic_id,kind ORDER BY seq DESC) AS pos FROM updates
@@ -91,6 +91,9 @@ func (j *Job) forwardNote(ctx context.Context, tx pgx.Tx, source, topic, detail 
 	}
 	id := newID()
 	if _, err := appendMessage(ctx, tx, topic, id, detail, nil, nil); err != nil {
+		return err
+	}
+	if err = inherit(ctx, tx, id, source); err != nil {
 		return err
 	}
 	if err = linkMessage(ctx, tx, source, topic, id); err != nil {
@@ -154,6 +157,9 @@ func (j *Job) routeTopic(ctx context.Context, tx pgx.Tx, reply, target, excerpt 
 	state := "queued"
 	id := newID()
 	if _, err = appendMessage(ctx, tx, target, id, text, &state, nil); err != nil {
+		return err
+	}
+	if err = inherit(ctx, tx, id, reply); err != nil {
 		return err
 	}
 	return linkMessage(ctx, tx, reply, target, id)

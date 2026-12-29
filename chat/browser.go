@@ -88,6 +88,10 @@ type browserSession struct {
 	Day   string `json:"day"`
 }
 
+// A session from before the boundary, or started by an answer that rests on
+// hidden input, is no longer the agent's business.
+const browserSeen = `created_at>coalesce(history_hidden_at(topic_id),'-infinity') AND (message_id IS NULL OR agent_sees(message_id))`
+
 func (j *Job) loadBrowser(ctx context.Context, tx pgx.Tx) (*browserContext, error) {
 	var c browserContext
 	j.browserRuns, j.browsed = nil, nil
@@ -95,7 +99,7 @@ func (j *Job) loadBrowser(ctx context.Context, tx pgx.Tx) (*browserContext, erro
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `SELECT id::text,title,state,to_char(updated_at,'YYYY-MM-DD') FROM browser_runs WHERE topic_id=$1
- AND state IN ('done','failed','stopped') AND created_at>coalesce(history_hidden_at($1),'-infinity') AND (asker IN ('','task') OR EXISTS(SELECT FROM browser_messages WHERE run_id=browser_runs.id)) ORDER BY updated_at DESC LIMIT 8`, j.topic)
+ AND state IN ('done','failed','stopped') AND `+browserSeen+` AND (asker IN ('','task') OR EXISTS(SELECT FROM browser_messages WHERE run_id=browser_runs.id)) ORDER BY updated_at DESC LIMIT 8`, j.topic)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +118,7 @@ func (j *Job) loadBrowser(ctx context.Context, tx pgx.Tx) (*browserContext, erro
 	rows, err = tx.Query(ctx, `SELECT id::text,title,state,step,coalesce(question->>'text',''),
  CASE WHEN state IN ('queued','running','waiting') THEN ARRAY(SELECT CASE m.author WHEN 'you' THEN 'Owner: ' ELSE 'Browser: ' END||left(m.body,300)
   FROM (SELECT n,author,body FROM browser_messages WHERE run_id=browser_runs.id ORDER BY n DESC LIMIT 4) m ORDER BY m.n) END
- FROM browser_runs WHERE topic_id=$1
+ FROM browser_runs WHERE topic_id=$1 AND `+browserSeen+`
  AND (state IN ('queued','running','waiting') OR NOT closed AND state IN ('done','failed')) ORDER BY updated_at DESC LIMIT 6`, j.topic)
 	if err != nil {
 		return nil, err
@@ -543,6 +547,13 @@ func (s *Store) endBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, sum
 	}
 	message := newID()
 	if _, err = appendMessage(ctx, tx, topic, message, summary, nil, nil); err != nil {
+		return err
+	}
+	var origin string
+	if err = tx.QueryRow(ctx, "SELECT coalesce(message_id::text,'') FROM browser_runs WHERE id=$1", id).Scan(&origin); err != nil {
+		return err
+	}
+	if err = inherit(ctx, tx, message, origin); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO browser_messages(run_id,author,body,message_id) VALUES($1,'pip',$2,$3)", id, clipBytes(strings.TrimSpace(text), 8192), message); err != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"io"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -140,6 +141,10 @@ func (s *Server) startVoice(w http.ResponseWriter, r *http.Request) {
 	// Without this the app passes requests on itself, as it did before.
 	if offer.CallID != "" && s.joinCall(ctx, v, chat.LiveCall{ID: offer.CallID, Topic: offer.TopicID, Session: session}, holder) {
 		response["managed"] = true
+	} else if offer.CallID != "" {
+		if err := s.store.NoteCall(ctx, chat.LiveCall{ID: offer.CallID, Topic: offer.TopicID}); err != nil {
+			slog.Warn("live call", "stage", "note", "reason", "storage")
+		}
 	}
 	if greeting := data.greeting(profile); greeting != "" {
 		response["greeting"] = greeting

@@ -6,10 +6,28 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// afterForgetting keeps an agent's query to what came after the boundary of a
-// conversation. Both arguments are SQL expressions.
-func afterForgetting(message, topic string) string {
-	return "EXISTS(SELECT FROM chat_entries said WHERE said.message_id=" + message + " AND said.seq>history_floor(" + topic + "))"
+// What agents may use of a conversation has one definition, the SQL function
+// agent_sees. Everything a turn leaves behind belongs to a message, so a query
+// that puts it into a prompt asks agent_sees(message_id). TestPromptSources
+// lists every part of a prompt and fails for one that nobody classified.
+
+// inherit keeps a new message out of later prompts if it rests on hidden
+// input: the answer to an old question, the report of an old worker, or a note
+// that such an answer forwarded. The owner sees it as usual. Work that stays by
+// the owner's decision hands on nothing: tasks, workflows and scheduled runs.
+func inherit(ctx context.Context, tx pgx.Tx, message, origin string) error {
+	_, err := tx.Exec(ctx, `UPDATE chat_entries SET private_input=true WHERE message_id=$1
+ AND EXISTS(SELECT FROM chat_entries WHERE message_id=nullif($2,'')::uuid) AND NOT agent_sees(nullif($2,'')::uuid)
+ AND NOT EXISTS(SELECT FROM chat_schedule_runs WHERE turn_id=nullif($2,'')::uuid)
+ AND NOT EXISTS(SELECT FROM chat_tasks WHERE turn_id=nullif($2,'')::uuid)
+ AND NOT EXISTS(SELECT FROM workflow_turns WHERE origin=nullif($2,'')::uuid)`, message, origin)
+	return err
+}
+
+// restsOnHidden reports that a reply inherited the mark.
+func restsOnHidden(ctx context.Context, tx pgx.Tx, reply string) (hidden bool, err error) {
+	err = tx.QueryRow(ctx, "SELECT private_input FROM chat_entries WHERE message_id=$1", reply).Scan(&hidden)
+	return hidden, err
 }
 
 // hideHistory moves the boundary to head and stops everything that still
@@ -37,7 +55,18 @@ func hideHistory(ctx context.Context, tx pgx.Tx, book string, head int64) error 
 	if err := revokeStaleJobs(ctx, tx); err != nil {
 		return err
 	}
+	if err := dropSuggestions(ctx, tx, book); err != nil {
+		return err
+	}
 	for _, query := range []string{
+		// A card can be answered later. Its text stays old, and an open question
+		// makes no sense without the conversation. A task keeps its question.
+		`UPDATE chat_entries SET private_input=true WHERE message_id IN(SELECT message_id FROM chat_requests WHERE state='pending' AND ` + scope + `)`,
+		`UPDATE chat_requests SET state='cancelled',resolved_at=now() WHERE state='pending' AND task_id IS NULL AND proposal->>'tool'='ask_feedback'
+  AND coalesce(proposal->>'source','') NOT IN ('` + quietSource + `','` + searchSource + `') AND ` + scope,
+		// A form that is being sent right now has to finish. Its report inherits.
+		`UPDATE browser_runs SET state='stopped',waits_for='',question=NULL,form=NULL,claimed_at=NULL,step='Stopped',rev=rev+1,updated_at=now()
+  WHERE state IN ('queued','running','waiting') AND waits_for<>'sending' AND asker='' AND ` + scope,
 		// A summary must not outlive the messages it rests on.
 		`DELETE FROM conversation_summaries WHERE ` + scope,
 		// A follow-up written during quiet hours would arrive as a new message.
@@ -70,11 +99,11 @@ func (j *Job) forgottenSince(ctx context.Context, tx pgx.Tx) (forgotten bool, er
 
 // dropSuggestions removes what still waits for the owner's review and rests on
 // hidden messages. One tap on Confirm would write the fact back.
-func dropSuggestions(ctx context.Context, tx pgx.Tx, book string, sources []string) error {
+func dropSuggestions(ctx context.Context, tx pgx.Tx, book string) error {
 	_, err := tx.Exec(ctx, `WITH hidden AS (SELECT id FROM topics WHERE id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)),
  skills AS (DELETE FROM personal_skills p USING messages m WHERE p.state='proposed' AND m.id=p.origin AND m.topic_id IN(SELECT id FROM hidden)),
- dropped AS (DELETE FROM memory_records n WHERE n.origin='suggestion' AND (n.sources && $2::uuid[]
-  OR EXISTS(SELECT FROM messages m WHERE m.id=ANY(n.sources) AND m.topic_id IN(SELECT id FROM hidden))) RETURNING n.book)
- UPDATE chat_memory SET version=version+1 WHERE chat_id<>$1 AND chat_id IN(SELECT book FROM dropped)`, book, sources)
+ dropped AS (DELETE FROM memory_records n WHERE n.origin='suggestion'
+  AND EXISTS(SELECT FROM messages m WHERE m.id=ANY(n.sources) AND m.topic_id IN(SELECT id FROM hidden)) RETURNING n.book)
+ UPDATE chat_memory SET version=version+1 WHERE chat_id<>$1 AND chat_id IN(SELECT book FROM dropped)`, book)
 	return err
 }

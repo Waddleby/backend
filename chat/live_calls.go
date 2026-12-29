@@ -123,6 +123,14 @@ func (s *Store) OpenCall(ctx context.Context, c LiveCall) error {
 	return err
 }
 
+// NoteCall remembers when a call started that the server takes no part in. Its
+// record arrives later without that time.
+func (s *Store) NoteCall(ctx context.Context, c LiveCall) error {
+	_, err := s.db.Exec(ctx, `INSERT INTO live_calls(id,topic_id,session,seen_at)
+ SELECT $1,t.id,'app',now()-interval '90 seconds' FROM topics t WHERE t.id=nullif($2,'')::uuid OR $2='' AND t.is_chat ON CONFLICT DO NOTHING`, c.ID, c.Topic)
+	return err
+}
+
 // KeepCall lets a later process find this call, to continue it or to end it.
 func (s *Store) KeepCall(ctx context.Context, id string, ends bool) error {
 	_, err := s.db.Exec(ctx, `UPDATE live_calls SET seen_at=now(),

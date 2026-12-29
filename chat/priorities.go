@@ -239,9 +239,7 @@ func priorityInputs(ctx context.Context, tx pgx.Tx, visible []Opportunity, now t
 	groups := groupsForDay(visible, now)
 	var allowed []string
 	if err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT DISTINCT b.id::text FROM shortlists b JOIN opportunity_sources x USING(message_id)
- JOIN chat_entries e ON e.message_id=b.message_id
- WHERE attention_allowed(topic_area(b.topic_id),$1::text::timestamp,false)
- AND e.seq>coalesce((SELECT max(context_floor) FROM chat_memory c JOIN topics t ON t.id=c.chat_id WHERE t.is_chat OR t.id=b.topic_id),0))`, wall(now)).Scan(&allowed); err != nil {
+ WHERE attention_allowed(topic_area(b.topic_id),$1::text::timestamp,false) AND agent_sees(b.message_id))`, wall(now)).Scan(&allowed); err != nil {
 		return nil, err
 	}
 	if len(allowed) == 0 {

@@ -85,6 +85,18 @@ func saveNote(ctx context.Context, tx pgx.Tx, save func(pgx.Tx) error) (saved, f
 }
 
 // Correct the reply's claim that a note was saved.
+func reportOutdated(ctx context.Context, tx pgx.Tx, topic, reply string, notes []string) error {
+	if len(notes) == 0 {
+		return nil
+	}
+	id := newID()
+	text := "I didn’t save this, because you asked for it before you forgot a note:\n\n- " + strings.Join(notes, "\n- ") + "\n\nSend it again if you want to keep it."
+	if _, err := appendMessage(ctx, tx, topic, id, text, nil, nil); err != nil {
+		return err
+	}
+	return inherit(ctx, tx, id, reply)
+}
+
 func reportUnsaved(ctx context.Context, tx pgx.Tx, topic string, notes []string) error {
 	if len(notes) == 0 {
 		return nil
@@ -98,8 +110,8 @@ func reportUnsaved(ctx context.Context, tx pgx.Tx, topic string, notes []string)
 // messages may repeat wording the note no longer shows, here or in a note
 // derived from it. Forgetting the note later hides those messages as well.
 type noteHistory struct {
-	corrected      *time.Time
-	reach, sources []string
+	corrected *time.Time
+	reach     []string
 }
 
 type MemoryChange struct {
@@ -275,7 +287,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	// or moving a note to another area hides everything said before.
 	var past noteHistory
 	if index >= 0 {
-		if err := tx.QueryRow(ctx, "SELECT corrected_at,reach::text[],sources::text[] FROM memory_records WHERE ref=$1", m.Notes[index].Ref).Scan(&past.corrected, &past.reach, &past.sources); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT corrected_at,reach::text[] FROM memory_records WHERE ref=$1", m.Notes[index].Ref).Scan(&past.corrected, &past.reach); err != nil {
 			return err
 		}
 	}
@@ -321,11 +333,6 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		past.reach = reached
 		if hide {
 			past.reach = nil
-		}
-		if cut {
-			if err := dropSuggestions(ctx, tx, c.ChatID, past.sources); err != nil {
-				return err
-			}
 		}
 	}
 	if c.Action != "forget" {

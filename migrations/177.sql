@@ -28,7 +28,24 @@ CREATE FUNCTION history_hidden_at(topic uuid) RETURNS timestamptz
  LANGUAGE sql STABLE SET search_path=assistant,public AS $$
  SELECT max(b.hidden_at) FROM chat_memory b JOIN topics t ON t.id=b.chat_id WHERE t.is_chat OR t.id=topic
 $$;
-GRANT EXECUTE ON FUNCTION history_floor(uuid),history_hidden_at(uuid) TO assistant_chat;
+-- The one definition of a message that agents may still use. What a turn wrote
+-- belongs to its message. A message that rests on hidden input is private.
+CREATE FUNCTION agent_sees(message uuid) RETURNS boolean
+ LANGUAGE sql STABLE SET search_path=assistant,public AS $$
+ SELECT EXISTS(SELECT FROM chat_entries e JOIN messages m ON m.id=e.message_id WHERE e.message_id=message
+  AND m.erased_at IS NULL AND NOT e.private_input AND NOT e.memory_command AND e.seq>history_floor(m.topic_id))
+$$;
+GRANT EXECUTE ON FUNCTION history_floor(uuid),history_hidden_at(uuid),agent_sees(uuid) TO assistant_chat;
+
+-- The relationships of a project checked only the boundary.
+DO $$
+DECLARE
+ old text := pg_get_viewdef('knowledge_edges'::regclass);
+ new text := replace(old,'e.seq > a.floor','e.seq > a.floor AND NOT e.private_input');
+BEGIN
+ IF new=old THEN RAISE EXCEPTION 'knowledge_edges has no boundary to extend'; END IF;
+ EXECUTE 'CREATE OR REPLACE VIEW knowledge_edges AS '||new;
+END $$;
 
 -- A call is saved after it ends. If something was forgotten meanwhile, agents
 -- never see its record. The owner still does.

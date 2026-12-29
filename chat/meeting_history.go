@@ -70,7 +70,7 @@ const priorMeetings = `SELECT h.* FROM meeting_history h
  JOIN messages m ON m.id=r.message_id AND m.topic_id=$1 AND m.erased_at IS NULL
  JOIN chat_entries entry ON entry.message_id=m.id
  WHERE h.series=$2 AND h.occurred<$3 AND h.occurred>=$3::timestamptz-interval '90 days'
- AND entry.seq>coalesce((SELECT context_floor FROM chat_memory WHERE chat_id=m.topic_id),0)
+ AND agent_sees(m.id)
  ORDER BY h.occurred DESC LIMIT 6`
 
 func (b *MessageBrief) continueSeries(ctx context.Context, tx pgx.Tx, topic string, m *meetingPlan, now time.Time) error {
