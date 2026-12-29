@@ -31,3 +31,20 @@ func TestBrowseAlone(t *testing.T) {
 		t.Error("the owner's own jobs lost their tools")
 	}
 }
+
+// Such a reference looked like a booking number to the owner.
+func TestBrowseReferences(t *testing.T) {
+	page := "- text: Saved. Your code is e77 [ref=f3e10]\n- button \"Renew\" [ref=e77]"
+	request := turn.Request{Browse: true, Long: true, Role: turn.Jay, History: []turn.Line{{Author: "owner", Body: "Task: Renew"}}, Act: func(turn.BrowserAction) (turn.BrowserView, error) {
+		return turn.BrowserView{URL: "https://library.example/", Page: page}, nil
+	}}
+	calls := []response{call("1", "read_page", `{}`), call("2", "report", `{"text":"Renewed (reference: f3e10), code e77."}`), call("3", "report", `{"text":"Renewed, code e77."}`)}
+	a, err := browse(t.Context(), request, nil, inference.Options{}, func(context.Context, obj, func(string) error) (response, error) {
+		next := calls[0]
+		calls = calls[1:]
+		return next, nil
+	}, false, "key")
+	if err != nil || len(calls) != 0 || !strings.Contains(a.Final, "Renewed, code e77.") {
+		t.Fatal(a.Final, len(calls), err)
+	}
+}

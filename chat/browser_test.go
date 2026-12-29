@@ -615,8 +615,23 @@ func TestBrowserDatabase(t *testing.T) {
 		if !strings.Contains(q.History[0].Body, formDeclined) {
 			t.Error("the job doesn’t know that the owner declined")
 		}
-		return result("ask", "Another day?"), nil
+		return result("failed", "Nothing was reserved."), nil
 	})
+	if c := card(); c.State != "done" {
+		t.Fatal("what the owner declined didn’t work", c.State)
+	}
+	propose("Another day?", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Another day."})
+	b.open = true
+	prepare()
+	decide(`{"action":"decline","form":"`+b.form.ID+`"}`, nil)
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
+		return turn.Answer{}, errors.New("no model")
+	})
+	if h := f.history(""); card().State != "done" || h[len(h)-1].Body != "You declined the form, so nothing was sent." {
+		t.Fatal("an error after a no", h[len(h)-1].Body)
+	}
+	propose("Another day?", agenttools.Proposal{Tool: "message_browser", Target: id, Detail: "Another day."})
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) { return result("ask", "Another day?"), nil })
 
 	// Nobody answers. The page closes, and only a new form can be sent.
 	expire := func(after string) {

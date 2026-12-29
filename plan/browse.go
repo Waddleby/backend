@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -124,6 +125,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 		message("Today is " + time.Now().Format("Monday, 2 January 2006") + ".\n" + r.History[0].Body),
 	}
 	seen := map[string]bool{}
+	var pages pageRefs
 	started := time.Now()
 	for round := 1; round <= browseRounds; round++ {
 		// What the owner adds counts from the next step on.
@@ -183,7 +185,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 		if len(calls) == 0 {
 			// Plain text is the report of a model that forgot the tool.
 			if out := strings.TrimSpace(res.text()); out != "" {
-				ans.Final = turn.BrowserResult{Outcome: "done", Text: clipText(out, 6000)}.Encode()
+				ans.Final = turn.BrowserResult{Outcome: "done", Text: clipText(pages.without(out), 6000)}.Encode()
 				return ans, nil
 			}
 			return ans, errors.New("empty browser turn")
@@ -192,6 +194,11 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 			var c browserCall
 			if json.Unmarshal([]byte(it.Arguments), &c) != nil {
 				input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": "Check the arguments."})
+				continue
+			}
+			// It looks like a booking number to the owner, so nobody may read it as one.
+			if ref := pages.in(append([]string{c.Text, c.Question, c.Reason}, c.Choices...)...); ref != "" && it.Name != "type" {
+				input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": "“" + ref + "” is a reference of this browser and means nothing to the owner. Leave it out. If you meant a number of the page, copy it exactly as the page shows it."})
 				continue
 			}
 			if result, done := c.end(it.Name); done && r.Alone && it.Name != "report" {
@@ -216,6 +223,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 				return ans, e
 			}
 			m.Reads++
+			pages.add(view.Page)
 			if view.Stop {
 				// The worker knows why. It ends or pauses the job and ignores this text.
 				ans.Final = turn.BrowserResult{Outcome: "failed", Text: "Stopped."}.Encode()
@@ -227,6 +235,47 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 	slog.Debug("browser job reached its limit", "tokens", m.Tokens)
 	ans.Final = turn.BrowserResult{Outcome: "failed", Text: turn.BrowserLimit}.Encode()
 	return ans, nil
+}
+
+var pageRef = regexp.MustCompile(`\[ref=([a-z0-9]+)\]`)
+
+// pageRefs are the references that the browser gave to elements in this turn,
+// and what else the pages said. A page can have a real number of the same form.
+type pageRefs struct {
+	refs map[string]bool
+	said strings.Builder
+}
+
+func (p *pageRefs) add(page string) {
+	if p.refs == nil {
+		p.refs = map[string]bool{}
+	}
+	for _, m := range pageRef.FindAllStringSubmatch(page, -1) {
+		p.refs[m[1]] = true
+	}
+	p.said.WriteString(pageRef.ReplaceAllString(page, " "))
+}
+
+var plainWord = regexp.MustCompile(`[\pL\pN]+`)
+
+// in returns a reference that stands in one of these texts, or nothing.
+func (p *pageRefs) in(texts ...string) string {
+	for _, text := range texts {
+		for _, word := range plainWord.FindAllString(text, -1) {
+			if p.refs[word] && !slices.Contains(plainWord.FindAllString(p.said.String(), -1), word) {
+				return word
+			}
+		}
+	}
+	return ""
+}
+
+// without drops the references from a text that can't be asked for again.
+func (p *pageRefs) without(text string) string {
+	for ref := p.in(text); ref != ""; ref = p.in(text) {
+		text = regexp.MustCompile(`\b`+ref+`\b`).ReplaceAllString(text, "…")
+	}
+	return text
 }
 
 func clipText(s string, n int) string {
