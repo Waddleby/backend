@@ -12,6 +12,7 @@ No decision record gave a reason. These are the reasons the code and the guides 
 | A version from Google or a result of a workflow step is only good for a while | Existing documents wait 12 hours, because Google keeps a revision for 24. Workflow steps keep ten minutes |
 | Permissions can change | A changed account or permission ends its open requests within a second. The check is repeated right before the write |
 | Private arguments sit in the database | They stay until the decision or the deadline, at most a day, and are blank after that. This is a real cost. Encrypting them with a key next to the database would not help against a stolen backup of both |
+| A restored backup shows a request that was already sent | Every request remembers the database it was written in. A restored one is ended before anybody sees it, and our own dump does not contain any |
 | Someone else could use an open session | They could ask for a new action anyway. See [trust boundaries](../threat-model.md#review-and-recovery) |
 
 The [old target design](../../ARCHITECTURE.md) wanted no timer at all for approvals from a chat, only a fresh check. A deadline stays, because a forgotten request should not surprise anyone a week later.

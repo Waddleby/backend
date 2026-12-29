@@ -67,6 +67,8 @@ type review struct {
 	// own are writes of this gateway that the subject already has.
 	own  []string
 	etag string
+	// Root is the owner message behind a chain of follow-ups.
+	Root string `json:"root,omitempty"`
 	// Asked orders the actions of one decision. Pip asks for what comes first
 	// before what depends on it.
 	Asked time.Time `json:"asked,omitzero"`
@@ -267,7 +269,7 @@ func (c *Service) prune() {
 	for _, v := range c.reviews {
 		live[v.origin] = true
 		if v.State == "pending" || v.State == "running" || v.State == "submitting" {
-			active[v.origin] = true
+			active[v.family()] = true
 		}
 	}
 	for origin := range c.incomplete {
@@ -294,7 +296,7 @@ func (c *Service) prune() {
 			v.State = "expired"
 			v.settle()
 			c.reviewChanged()
-		case v.origin != "" && active[v.origin] && c.Resume != nil:
+		case v.origin != "" && active[v.family()] && c.Resume != nil:
 			// The receipts of a group stay together while one of it is open.
 			v.result = ""
 			v.Expires = time.Now().UTC().Add(10 * time.Minute)
@@ -707,6 +709,9 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 			if deadline := c.reviews[id].Expires; deadline.Before(v.Expires) {
 				v.Expires = deadline
 			}
+		}
+		if scope.Resume != "" {
+			v.Root = c.family(scope.Resume)
 		}
 		v.OriginID = origin
 		v.EditField = editableField(t.Service, q.Tool)

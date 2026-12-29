@@ -1,7 +1,9 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
+	"encoding/json/v2"
 	"slices"
 	"strings"
 	"time"
@@ -87,6 +89,29 @@ func (c *Service) blockResume(origin string) {
 	c.incomplete[origin] = true
 }
 
+// family is the owner message that everything goes back to.
+func (v *review) family() string { return cmp.Or(v.Root, v.origin) }
+
+func (c *Service) family(origin string) string {
+	for _, v := range c.reviews {
+		if v.origin == origin {
+			return v.family()
+		}
+	}
+	return origin
+}
+
+// about is the subject of a change or, for something new, who gets it.
+func about(q turn.ToolQuery) string {
+	var to struct {
+		To string `json:"to"`
+	}
+	if s := subject(q); s != "" || json.Unmarshal([]byte(q.Arguments), &to) != nil {
+		return s
+	}
+	return strings.ToLower(to.To)
+}
+
 // Access is limited to the accounts whose grants were reviewed. The
 // continuation cannot repeat a write or change account to avoid a denial.
 func (c *Service) resumeAllowed(scope turn.Scope, q turn.ToolQuery, r rule, rev string) bool {
@@ -94,11 +119,16 @@ func (c *Service) resumeAllowed(scope turn.Scope, q turn.ToolQuery, r rule, rev 
 		return false
 	}
 	matched := false
+	root := c.family(scope.Resume)
 	for _, item := range c.reviews {
-		if item.origin != scope.Resume || item.topic != scope.Topic {
+		if item.topic != scope.Topic || item.Progress == "withdrawn" {
 			continue
 		}
-		if item.Progress == "withdrawn" {
+		if item.origin != scope.Resume {
+			// Another follow-up of the same request may have asked for this.
+			if !r.Read && item.family() == root && item.Query.Account == q.Account && item.Query.Tool == q.Tool && (item.Query == q || about(q) != "" && about(q) == about(item.Query)) {
+				return false
+			}
 			continue
 		}
 		// What still waits neither allows nor forbids the rest. It only must

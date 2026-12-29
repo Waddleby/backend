@@ -154,6 +154,16 @@ func TestNativeReviews(t *testing.T) {
 	if _, err := c.Invoke(t.Context(), resumed, q); err == nil {
 		t.Fatal("asked again for what still waits")
 	}
+	// What an earlier follow-up of the same message asked for counts as well.
+	sibling := &review{ID: chat.NewApprovalID(), State: "completed", topic: scope.Topic, origin: chat.NewApprovalID(), Root: scope.Origin, Expires: time.Now().Add(time.Minute), Query: q}
+	other := q
+	other.Tool, other.Arguments = "update_event", `{"eventId":"third","summary":"New"}`
+	sibling.Query.Tool, sibling.Query.Arguments = other.Tool, `{"eventId":"third","summary":"Newer"}`
+	c.reviews[sibling.ID] = sibling
+	if _, err := c.Invoke(t.Context(), resumed, other); err == nil {
+		t.Fatal("a second follow-up repeats the change of the first")
+	}
+	delete(c.reviews, sibling.ID)
 	// Hours later the first receipt would be gone, but not from an open group.
 	c.reviews[a].Expires = time.Now().Add(-time.Second)
 	refuse("approve", a)
