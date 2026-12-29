@@ -2,12 +2,15 @@ package plan
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"waddleby.local/waddleby/turn"
 )
 
 type mockTransport func(*http.Request) (*http.Response, error)
@@ -80,6 +83,49 @@ func TestMissingConsentAndLimit(t *testing.T) {
 	}
 }
 
+// A wrong answer here loses updates or lets one of them block all others.
+func TestProviderProblems(t *testing.T) {
+	event := func(v obj) string { return "data: " + string(raw(v)) + "\n\n" }
+	for name, tc := range map[string]struct {
+		status  int
+		header  http.Header
+		body    string
+		want    turn.Problem
+		blocked bool
+		wait    time.Duration
+	}{
+		"limit":            {429, nil, `{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}`, turn.PlanLimit, true, 0},
+		"limit with reset": {429, nil, `{"error":{"code":"subscription_sharing_usage_limit_exceeded","resets_in_seconds":7200}}`, turn.PlanLimit, true, 2 * time.Hour},
+		"limit in stream":  {200, nil, event(obj{"type": "error", "error": obj{"code": "subscription_sharing_usage_limit_exceeded", "param": nil}}), turn.PlanLimit, true, 0},
+		"revoked":          {401, nil, `{"detail":"no"}`, turn.SignedOut, true, 0},
+		"blocked":          {403, nil, `{"detail":"no"}`, turn.Refused, true, 0},
+		"unpaid":           {402, nil, `{}`, turn.PlanLimit, true, 0},
+		"no route":         {404, nil, `{}`, turn.Outage, true, 0},
+		"no model":         {400, nil, `{"error":{"code":"model_not_found","param":"model"}}`, turn.NoModel, true, 0},
+		"outage":           {503, nil, `<html>`, turn.Outage, true, 0},
+		"rate":             {429, http.Header{"Retry-After": {"60"}}, `{"error":{"code":"rate_limit_exceeded"}}`, turn.RateLimit, true, time.Minute},
+		"bad request":      {400, nil, `{"error":{"code":"context_length_exceeded"}}`, turn.BadRequest, false, 0},
+		"cut off":          {200, nil, event(obj{"type": "response.incomplete", "response": obj{"status": "incomplete"}}), turn.BadRequest, false, 0},
+	} {
+		mock(t, func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: tc.status, Header: tc.header, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+		})
+		a := connection{Token: grant{Access: "synthetic"}}
+		_, err := a.send(t.Context(), body("test", "low"), nil)
+		p, blocked := turn.Trouble(err)
+		if p.Problem != tc.want || blocked != tc.blocked || !errors.Is(err, turn.ErrProvider) {
+			t.Error(name, p, blocked, err)
+		}
+		if tc.wait == 0 != p.Until.IsZero() || tc.wait > 0 && time.Until(p.Until).Round(time.Minute) != tc.wait {
+			t.Error(name, "reset", p.Until)
+		}
+	}
+	// A stream that breaks off may have run. It is no report from the provider.
+	if _, err := stream(strings.NewReader("data: {}\n\n"), nil); !errors.Is(err, turn.ErrLost) || errors.Is(err, turn.ErrProvider) {
+		t.Error("an unknown outcome counts as refused", err)
+	}
+}
+
 func TestStreamCompactEnd(t *testing.T) {
 	first := "data: " + string(raw(obj{"type": "response.output_item.done", "output_index": 0, "item": obj{"type": "message", "content": []obj{{"type": "output_text", "text": "ready"}}}})) + "\n\n"
 	last := "data: " + string(raw(obj{"type": "response.completed", "response": obj{"id": "r", "status": "completed", "usage": obj{"total_tokens": 10}}})) + "\n\n"
@@ -93,10 +139,10 @@ func TestStreamCompactEnd(t *testing.T) {
 }
 
 func TestResearchFailureSanitization(t *testing.T) {
-	if got := researchFailure(problem{Code: "sensitive", Param: "private"}.fail(403)); got != "provider_403" {
+	if got := researchFailure(problem{Code: "sensitive", Param: "private"}.fail(403, nil)); got != "provider_403" {
 		t.Fatal(got)
 	}
-	if got := researchFailure(problem{Code: "rate_limit_exceeded"}.fail(200)); got != "rate_limit_exceeded" {
+	if got := researchFailure(problem{Code: "rate_limit_exceeded"}.fail(200, nil)); got != "rate_limit_exceeded" {
 		t.Fatal(got)
 	}
 }

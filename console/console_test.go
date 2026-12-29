@@ -214,5 +214,6 @@ func TestPlanBrowserBinding(t *testing.T) {
 	}
 }
 
+func (fixture) AskAgain(context.Context) error             { return nil }
 func (fixture) Hatched(context.Context) (bool, error)      { return true, nil }
 func (fixture) SetupStage(context.Context) (string, error) { return "memory", nil }

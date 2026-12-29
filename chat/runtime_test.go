@@ -59,8 +59,11 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 			if fixture == "refused" {
 				return turn.Answer{}, turn.ErrProvider
 			}
+			if fixture == "limited" {
+				return turn.Answer{}, &turn.ProviderError{Problem: turn.PlanLimit, Until: time.Unix(2000000000, 0)}
+			}
 			if fixture == "disconnected" {
-				return turn.Answer{}, errors.New("stream ended before completion")
+				return turn.Answer{}, turn.ErrLost
 			}
 			if strings.Contains(fmt.Sprint(r.History), "recovery-private-body") {
 				return turn.Answer{Metrics: turn.Metrics{Tokens: 12}, Final: "Recovered from broker"}, nil
@@ -115,6 +118,10 @@ func checkBus(t *testing.T, ctx context.Context, s *Store) {
 		if !errors.Is(failure, turn.ErrFailed) || errors.Is(failure, turn.ErrProvider) != reported {
 			t.Fatal("wrong failure for", fixture, failure)
 		}
+	}
+	_, limited := worker.Turn(ctx, turn.Request{History: []turn.Line{{Author: "owner", Body: "limited"}}}, nil, nil)
+	if p, blocked := turn.Trouble(limited); !blocked || p.Problem != turn.PlanLimit || p.Until.Unix() != 2000000000 {
+		t.Fatal("the worker cannot tell a used-up plan from a broken update", limited)
 	}
 	res, err := worker.Turn(ctx, turn.Request{Role: turn.Kite, Private: true, History: []turn.Line{{Author: "owner", Body: "memory-test"}},
 		Memory: &turn.MemoryScope{Refs: []string{"test-revision"}}, Recall: func(q turn.MemoryQuery) (turn.MemoryPage, error) {

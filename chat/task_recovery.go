@@ -18,6 +18,12 @@ func refused(err error) bool {
 	return errors.Is(err, turn.ErrBusy) || errors.Is(err, turn.ErrOverloaded)
 }
 
+// notRun covers every failure after which no answer can still arrive.
+func notRun(err error) bool {
+	_, blocked := turn.Trouble(err)
+	return blocked || refused(err)
+}
+
 // The owner can authorize a one-off public question directly in project
 // controls. Pausing, stopping or replacing the goal withdraws this binding.
 const delegatedResearch = `rt.managed_research=s.id AND rt.managed_goal<>'' AND NOT rt.managed_paused`

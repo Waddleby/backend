@@ -18,12 +18,12 @@ import (
 const checkCounts = `(SELECT coalesce(sum(reserved),0) FROM chat_schedule_runs WHERE turn_id IS NOT NULL AND started_at >= $1),
  count(*) FILTER (WHERE kind IN ('route','investigate','connector','critical') AND outcome<>'busy')`
 
-const dueSchedule = ` FROM chat_schedules s JOIN topics t ON t.id=s.topic_id
+var dueSchedule = ` FROM chat_schedules s JOIN topics t ON t.id=s.topic_id
  WHERE (s.assistant_check IS NULL OR (
  (SELECT initiative<>'Quiet' FROM chat_automation)
  AND NOT EXISTS(SELECT FROM chat_requests r WHERE r.topic_id=s.topic_id AND ` + blockingQuestion + `)
  AND attention_allowed(coalesce(s.assistant_check->>'area',''),timezone(s.zone,$2::timestamptz),false)))
- AND (s.kind='reminder')=$1 AND s.due_at <= $2 AND t.state='active' AND (t.is_chat OR t.in_workspace)
+ AND (s.kind='reminder')=$1 AND ($1 OR ` + modelReady(scheduleRole) + `) AND s.due_at <= $2 AND t.state='active' AND (t.is_chat OR t.in_workspace)
  AND (s.expires_at IS NULL OR (s.expires_at>$2 AND s.checks_left>0 AND (SELECT initiative='Proactive' FROM chat_automation)))
  AND ($1 OR NOT EXISTS (SELECT FROM chat_entries busy WHERE busy.conversation=s.topic_id AND busy.state IN ('running','queued')
  AND NOT busy.independent_research))
@@ -39,6 +39,11 @@ const dueSchedule = ` FROM chat_schedules s JOIN topics t ON t.id=s.topic_id
 // Foreground work wins. Reserve the occurrence, move its clock and publish
 // either the reminder or a hidden running turn in the same transaction.
 func (s *Store) dispatch(ctx context.Context, now time.Time, reminder bool) (*Job, error) {
+	if !reminder {
+		if j, err := s.nextProbe(ctx); err != nil || j != nil {
+			return j, err
+		}
+	}
 	return s.dispatchDue(ctx, now, reminder, false)
 }
 
@@ -48,7 +53,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 		return nil, nil
 	}
 	var due bool
-	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+dueSchedule+") OR (NOT $1 AND NOT (SELECT paused FROM chat_automation) AND EXISTS(SELECT FROM connector_events WHERE state='queued' AND (retry_at IS NULL OR retry_at<=now()) AND triage NOT IN ('pending','checking')))", reminder, now).Scan(&due); err != nil || !due {
+	if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+dueSchedule+") OR (NOT $1 AND NOT (SELECT paused FROM chat_automation) AND EXISTS(SELECT FROM connector_events e WHERE state='queued' AND (retry_at IS NULL OR retry_at<=now()) AND triage NOT IN ('pending','checking') AND "+modelReady(eventRole)+" AND "+sourceReady+"))", reminder, now).Scan(&due); err != nil || !due {
 		return nil, err
 	}
 	var next *Job
@@ -393,6 +398,9 @@ func (s *Store) retryHistory(ctx context.Context, j *Job) ([]line, error) {
 }
 
 func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body string, quiet bool) error {
+	if _, err := tx.Exec(ctx, "UPDATE chat_schedules s SET failures=0 FROM chat_schedule_runs r WHERE r.turn_id=$1 AND s.id=r.schedule_id AND s.failures>0", j.id); err != nil {
+		return err
+	}
 	if err := j.checkLimits(ctx, tx); errors.Is(err, errNewInput) {
 		j.reason = "superseded"
 		j.comparisons = nil
@@ -673,4 +681,44 @@ func (s *Store) finishScheduled(ctx context.Context, tx pgx.Tx, j *Job, body str
 		}
 	}
 	return recordNotice(ctx, tx, run, "schedule", outcome, j.reason, result)
+}
+
+// rearm repeats an occurrence that never ran. The failed run stays on record.
+// Several missed ones become one, because the next time moves only once. After
+// three failures that may be its own fault, the owner hears about it instead.
+func (j *Job) rearm(ctx context.Context, tx pgx.Tx, blocked bool) error {
+	var failures int
+	var topic, detail string
+	var lost bool
+	err := tx.QueryRow(ctx, `UPDATE chat_schedules s SET rev=s.rev+1,failures=CASE WHEN n.failures<3 THEN n.failures ELSE 0 END,
+ checks_left=s.checks_left+CASE WHEN n.failures<3 AND s.expires_at IS NOT NULL THEN 1 ELSE 0 END,
+ due_at=CASE WHEN n.failures<3 THEN least(s.due_at,greatest(now()+$3::int*interval '1 second',r.scheduled_for+interval '1 millisecond')) ELSE s.due_at END
+ FROM chat_schedule_runs r,chat_schedules o CROSS JOIN LATERAL (SELECT o.failures+$2::int AS failures) n
+ WHERE r.turn_id=$1 AND s.id=r.schedule_id AND o.id=s.id AND r.outcome='failed' AND NOT s.cancelled AND NOT s.superseded AND s.detail=r.detail
+ AND (s.expires_at IS NULL OR s.expires_at>now())
+ RETURNING n.failures,s.topic_id::text,s.detail,s.due_at IS NULL AND s.assistant_check IS NULL AND NOT s.project_review AND NOT s.document_update`,
+		j.id, blamed(j.suspect || j.tried || !blocked), map[bool]int{true: 30, false: 300}[blocked]).Scan(&failures, &topic, &detail, &lost)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && !lost {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return tellGivenUp(ctx, tx, topic, detail)
+}
+
+func blamed(yes bool) int {
+	if yes {
+		return 1
+	}
+	return 0
+}
+
+// tellGivenUp needs no model, because that is what failed.
+func tellGivenUp(ctx context.Context, tx pgx.Tx, topic, work string) error {
+	id := newID()
+	if _, err := appendMessage(ctx, tx, topic, id, "I gave up on “"+excerpt(work)+"”. I tried three times and got no answer from ChatGPT. Ask me again if you still need it.", nil, nil); err != nil {
+		return err
+	}
+	return queueAlert(ctx, tx, id, "update")
 }

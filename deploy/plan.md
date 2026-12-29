@@ -34,6 +34,31 @@ The plan also covers scheduled work, connected events, private workers, research
 
 The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. Only calls, the research they start and all quick web lookups ask the plan for `priority`, because it may use the allowance up faster. The plan reports its default tier either way. In a side-by-side check in December 2026, five spoken requests took 4.7 to 5.6 seconds with it and five took 6.8 to 11.4 seconds without. It refuses `fast`. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
 
+## When ChatGPT gives no answer
+
+Updates from connected apps, scheduled checks and private jobs wait instead of failing. After a pause Pip asks again with a one-line request, so no update uses up a try. An answer lets the work try again. The outage is over once work of the part that failed gets through, or after a second answer five minutes later if nothing waits. The state is in PostgreSQL and survives a restart.
+
+| Problem | Asks again | You are told |
+| --- | --- | --- |
+| Usage limit, of the plan or the one you set for Waddleby | At the reset time if ChatGPT names one, but at least every 6 hours. Otherwise after 5 minutes, growing to 1 hour | At once |
+| Sign-in revoked or expired | Right after you connect again, otherwise every hour | At once |
+| Account, workspace or region not allowed | Every hour | At once |
+| Model or setting not on the plan | Every hour. Other roles keep working | At once |
+| Unreachable, server error or rate limit | After 30 seconds, growing to 15 minutes | After 5 minutes |
+| The agent isn't running | As above | After 5 minutes |
+| One request is refused or its answer is invalid | Twice, after 5 and 30 seconds, without the other updates | In the next brief, marked **Not checked** |
+| Unknown outcome, such as a lost connection | Twice, after 5 minutes and 1 hour. Three in a row count as unreachable | In the next brief, marked **Not checked** |
+
+- If ChatGPT answers that request but still refuses the real work, the pause is an hour. After three refusals the updates go into the next brief, marked **Not checked**. If only one model is affected, the other roles keep working.
+- You get one message when it starts and one when it is over. A new one follows if the cause turns into something only you can fix, or if everything stops after only one model was missing. If the same happens again within six hours, the message needs 15 minutes and comes without a notification.
+- A waiting update keeps its text for up to 8 days, at most 2,000 of them. Pip names the number and source of any that it had to drop. Disconnecting an account, renewing its token or turning off its checks deletes its waiting text. If you share fewer devices from Home Assistant, only their updates are deleted.
+- Afterwards an update also waits until its own app answers again. After two hours it goes into the next brief, marked **Not checked**.
+- The important ones come first. Several changes of one record become one. Routine news arrives as one summary with up to 20 updates and their original times, and a count of the others by source.
+- A one-time check or private job that meets three failures of its own is given up, and Pip tells you.
+- Smoke, gas, carbon monoxide and water sensors, sirens and a triggered alarm system never wait for a model. If a check fails or takes longer than 90 seconds, Pip passes the alarm on as urgent and says that it wasn't checked, at most once an hour per device. This does not replace a real alarm.
+- An event check only reads. Its result counts only while its claim is valid, so repeating one after an unknown outcome can cost quota but never acts twice.
+- Your own messages are always tried. Chats, tasks and browser jobs that fail during an outage show the failure and are not repeated.
+
 ## Prompt cache
 
 The plan reuses input that starts exactly like an earlier request. It finds that input through the `Session-Id` header, which the agent derives from the registration and the role. `prompt_cache_key` has no effect here, and explicit cache breakpoints are rejected. These rules were measured in December 2026 and are not documented by the provider.

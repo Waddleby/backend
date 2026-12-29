@@ -228,17 +228,18 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 	}
 	account := connector.Account{ID: ID, User: s.user}
 	var watches watchBuffer
-	var withdrawn []string
+	// The owner may have shared more before, picked one by one or not. Until the
+	// first inventory names what is hidden now, the worker uses nothing.
+	result, err := exchange(setup, connector.Call{Account: account, Resume: true})
+	if err != nil {
+		return err
+	}
+	withdrawn := shared.hidden(result.Waiting)
 	past := m
 	if c.cfg.All {
 		// Most of a whole home changes all the time. Only what is watched or can
 		// start a check is worth its history.
-		result, err := exchange(setup, connector.Call{Account: account, Resume: true})
-		if err != nil {
-			return err
-		}
 		watches.watch(result.Watched)
-		withdrawn = shared.hidden(result.Waiting)
 		past = m.notable(watches.predicates)
 	}
 	// Subscribe first, then look back, so nothing falls in between.

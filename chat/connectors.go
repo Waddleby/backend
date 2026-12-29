@@ -69,12 +69,10 @@ func (s *Store) Exchange(ctx context.Context, call connector.Call) (connector.Re
 			}
 		}
 		if len(call.Withdrawn) > 0 {
-			tag, err := tx.Exec(ctx, `UPDATE connector_events SET state='silent',reason='withdrawn',body='',finished_at=now()
- WHERE connector=$1 AND account=$2 AND state='queued' AND resource_id=ANY($3)`, a.ID, a.User, call.Withdrawn)
-			if err != nil {
+			if err := withdrawEvents(ctx, tx, a.ID, "", "", call.Withdrawn...); err != nil {
 				return err
 			}
-			changed = changed || tag.RowsAffected() > 0
+			changed = true
 		}
 		if a.ID == "google" && call.Read != nil {
 			changed, err = s.reconcileBookings(ctx, tx, a)
@@ -110,6 +108,7 @@ func (s *Store) expireConnectors(ctx context.Context) error {
 	var expiredBatches int
 	err := s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		var changed bool
+		var spent []string
 		err := tx.QueryRow(ctx, `WITH old_hooks AS (DELETE FROM webhook_receipts WHERE received_at<now()-interval '7 days'),
  old_marks AS (DELETE FROM missed_updates WHERE recorded_at<now()-interval '30 days'),
  old_patterns AS (DELETE FROM wake_patterns WHERE updated_at<now()-interval '30 days'), uncertain AS (
@@ -118,10 +117,20 @@ func (s *Store) expireConnectors(ctx context.Context) error {
  ), forgotten AS (
  UPDATE connector_events SET body='' WHERE reason='triage_context' AND body<>'' AND received_at<=now()-interval '24 hours'
  ), ended AS (UPDATE chat_schedules SET due_at=NULL,cancelled=true,rev=rev+1 WHERE due_at IS NOT NULL AND expires_at<=now() RETURNING id), lost AS (
-    UPDATE connector_events SET state='failed',finished_at=now(),body='',reason=CASE WHEN state='queued' THEN 'expired' ELSE 'lease_expired' END WHERE
-      (state='running' AND started_at<now()-interval '3 minutes') OR (state='queued' AND received_at<now()-interval '24 hours') RETURNING batch_id,reason
-   ) SELECT EXISTS(SELECT FROM ended) OR count(*)>0,
-            count(DISTINCT batch_id) FILTER (WHERE reason='lease_expired') FROM lost`).Scan(&changed, &expiredBatches)
+    UPDATE connector_events SET state='failed',finished_at=now(),body='',reason='expired' WHERE
+      state='queued' AND held_at IS NULL AND received_at<now()-interval '24 hours' RETURNING id
+   ), interrupted AS (
+    -- No answer can still arrive, and recovery looked for a stored one until now.
+    UPDATE connector_events e SET state='queued',started_at=NULL,failures=least(failures+CASE WHEN `+modelReady(eventRole)+` THEN 1 ELSE 0 END,3),reason='lease_expired',
+     retry_at=now()+CASE WHEN failures=0 THEN interval '5 minutes' ELSE interval '1 hour' END
+     WHERE state='running' AND started_at<now()-interval '3 minutes' RETURNING id,batch_id,failures
+   ) SELECT EXISTS(SELECT FROM ended) OR EXISTS(SELECT FROM lost) OR count(*)>0,count(DISTINCT batch_id),
+            coalesce(array_agg(id::text) FILTER (WHERE failures>2),'{}') FROM interrupted`).Scan(&changed, &expiredBatches, &spent)
+		for _, id := range spent {
+			if err == nil {
+				err = s.passOn(ctx, tx, id)
+			}
+		}
 		return changed, err
 	})
 	if err == nil {

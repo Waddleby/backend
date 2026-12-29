@@ -55,7 +55,7 @@ func (l *lane) send(ctx context.Context, in obj, emit func(string) error) (respo
 	}
 	if l.sock.Write(ctx, websocket.MessageText, b) != nil {
 		l.close()
-		return response{}, errors.New("WS send failed")
+		return response{}, lost("WS send failed")
 	}
 	// Without a time limit nothing else would notice a dead connection.
 	if _, limited := ctx.Deadline(); !limited {
@@ -68,7 +68,7 @@ func (l *lane) send(ctx context.Context, in obj, emit func(string) error) (respo
 		_, b, err := l.sock.Read(ctx)
 		if err != nil {
 			l.close()
-			return response{firstOutput: assembled.firstOutput}, errors.New("WS disconnected")
+			return response{firstOutput: assembled.firstOutput}, lost("WS disconnected")
 		}
 		r, done, err := assembled.accept(b, emit)
 		if err != nil {

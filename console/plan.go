@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -73,6 +74,10 @@ func (c *Console) finishPlan(w http.ResponseWriter, r *http.Request) {
 	if c.Plan(r.Context(), "finish "+r.URL.RawQuery) != "connected" {
 		http.Error(w, "Sign-in was cancelled or expired. Return to Waddleby and try again.", 400)
 		return
+	}
+	// What waited for this sign-in need not wait for the next try.
+	if err := c.Store.AskAgain(r.Context()); err != nil {
+		slog.Warn("the worker asks ChatGPT again within the hour")
 	}
 	_, _ = w.Write([]byte("ChatGPT connected. Return to Waddleby to continue."))
 }

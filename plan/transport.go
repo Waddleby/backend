@@ -49,7 +49,12 @@ func (r response) measurements() response {
 	return response{Model: r.Model, Tier: r.Tier, Usage: r.Usage}
 }
 
-type problem struct{ Code, Param string }
+type problem struct {
+	Code, Param string
+	// Undocumented, so accept any type.
+	ResetsAt any `json:"resets_at"`
+	ResetsIn any `json:"resets_in_seconds"`
+}
 
 var safe = regexp.MustCompile(`^[a-zA-Z0-9_.\[\]-]{1,90}$`)
 
@@ -63,6 +68,7 @@ func info(s string) string {
 type providerFailure struct {
 	status      int
 	code, param string
+	until       time.Time
 }
 
 func (e *providerFailure) Error() string {
@@ -72,7 +78,9 @@ func (e *providerFailure) Error() string {
 // Is marks an explicit provider response apart from a broken connection.
 func (e *providerFailure) Is(target error) bool { return target == turn.ErrProvider }
 
-func (p problem) fail(status int) error { return &providerFailure{status, info(p.Code), info(p.Param)} }
+func (p problem) fail(status int, header http.Header) error {
+	return &providerFailure{status, info(p.Code), info(p.Param), p.until(header, time.Now())}
+}
 
 // Provider messages may contain request data. Only report fixed categories.
 func researchFailure(err error) string {
@@ -98,9 +106,9 @@ func researchFailure(err error) string {
 func failure(res *http.Response) error {
 	var b struct{ Error problem }
 	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<18)).Decode(&b); err != nil {
-		return problem{}.fail(res.StatusCode)
+		return problem{}.fail(res.StatusCode, res.Header)
 	}
-	return b.Error.fail(res.StatusCode)
+	return b.Error.fail(res.StatusCode, res.Header)
 }
 func (a *connection) models(ctx context.Context) ([]string, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", api+"/models", nil)
@@ -202,12 +210,16 @@ func (a *assembler) accept(b []byte, emit func(string) error) (response, bool, e
 		}
 		return a.complete(part.Response)
 	case "response.failed", "response.incomplete", "response.cancelled":
-		return part.Response.measurements(), false, part.Response.Error.fail(200)
+		if part.Type != "response.failed" && part.Response.Error.Code == "" {
+			// This answer ended early. The provider itself works.
+			part.Response.Error.Code = "incomplete"
+		}
+		return part.Response.measurements(), false, part.Response.Error.fail(200, nil)
 	case "error":
 		if part.Error.Code == "" {
-			part.Error = problem{part.Code, part.Param}
+			part.Error.Code, part.Error.Param = part.Code, part.Param
 		}
-		return part.Response.measurements(), false, part.Error.fail(200)
+		return part.Response.measurements(), false, part.Error.fail(200, nil)
 	}
 	return response{}, false, nil
 }
@@ -249,7 +261,7 @@ func stream(r io.Reader, emit func(string) error) (response, error) {
 			return ans, err
 		}
 	}
-	return response{firstOutput: assembled.firstOutput}, errors.New("stream ended before completion")
+	return response{firstOutput: assembled.firstOutput}, lost("stream ended before completion")
 }
 func (a *connection) send(ctx context.Context, p obj, emit func(string) error) (response, error) {
 	data, err := json.Marshal(p)
@@ -272,7 +284,10 @@ func (a *connection) send(ctx context.Context, p obj, emit func(string) error) (
 	}
 	res, err := sender.Do(req)
 	if err != nil {
-		return response{}, errors.New("connection to Responses failed")
+		if unsent(err) {
+			return response{}, refusal{errors.New("connection to Responses failed"), turn.Outage}
+		}
+		return response{}, lost("connection to Responses failed")
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != 200 {
