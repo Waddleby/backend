@@ -72,6 +72,8 @@ type session struct {
 	evidence                        turn.Lookup
 	metrics                         turn.Metrics
 	invoke                          func(turn.ToolQuery) (string, error)
+	early                           map[turn.ToolQuery]func() (string, error)
+	earlyAnswers                    map[string]func() (turn.Answer, error)
 	connector, research, searched   bool
 	interactive, tools              bool
 	scope                           toolScope

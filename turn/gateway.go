@@ -16,7 +16,21 @@ type ToolQuery struct {
 	// Elsewhere means that the arguments repeat something identifying that was
 	// read in another conversation. The agent process finds it, not the model.
 	Elsewhere bool `json:"elsewhere,omitempty"`
+	// Ahead runs a read beside the others of its step. The gateway refuses
+	// anything else with OutOfTurn, so a change keeps its place.
+	Ahead bool `json:"ahead,omitzero"`
 }
+
+// ReadsAhead is how many reads of one turn run at the same time, and
+// ReadsPerAccount how many of them on one account.
+const (
+	ReadsAhead      = 4
+	ReadsPerAccount = 3
+)
+
+// OutOfTurn says that nothing ran, because the call is no plain read.
+const OutOfTurn GatewayFailure = "order"
+
 type Scope struct {
 	// ReadOnly offers only reads the owner always allows. It never creates a review.
 	ReadOnly        bool              `json:"readOnly,omitempty"`

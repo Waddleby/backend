@@ -514,7 +514,7 @@ func (s *session) propose(f frame) (resultErr error) {
 	}
 	// A parallel group of searches may cross the execution limit. Refuse
 	// excess calls without throwing away the observations already gathered.
-	if len(s.calls) > 12 {
+	if len(s.calls) > maxCalls {
 		return s.toolResult(f, false, "Tool limit reached. Stop calling tools and answer from the available results. Explain any gaps.")
 	}
 	if params.Tool == "memory_search" || params.Tool == "memory_read" {
@@ -522,14 +522,14 @@ func (s *session) propose(f frame) (resultErr error) {
 	}
 	if s.invoke != nil && (params.Tool == "list_mcp_tools" || params.Tool == "inspect_mcp_tool" || params.Tool == "call_mcp_tool" || params.Tool == "mcp_result" && (s.interactive || s.resume) || params.Tool == turn.Withdraw && s.interactive && !s.resume) {
 		var q turn.ToolQuery
-		if json.Unmarshal(params.Args, &q, json.RejectUnknownMembers(true)) != nil || q.Action != "" || q.Elsewhere {
+		if json.Unmarshal(params.Args, &q, json.RejectUnknownMembers(true)) != nil || q.Action != "" || q.Elsewhere || q.Ahead {
 			return s.decline(f)
 		}
 		q.Action = params.Tool
 		if q.Action == "call_mcp_tool" {
 			q.Elsewhere = s.elsewhere(q)
 		}
-		out, err := s.invoke(q)
+		out, err := s.connected(q)
 		if err != nil {
 			if failure, ok := errors.AsType[turn.GatewayFailure](err); ok {
 				return s.toolResult(f, false, failure.Error()+" Do not switch accounts or retry a change.")

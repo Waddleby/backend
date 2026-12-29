@@ -317,4 +317,9 @@ func TestReadOnlyScope(t *testing.T) {
 	if out, err := c.Invoke(t.Context(), scope, turn.ToolQuery{Action: "list_mcp_tools"}); err != nil || !strings.Contains(out, "update") {
 		t.Fatal("the conversation lost its own access", out, err)
 	}
+	// A change that was sent ahead of its turn must not even ask.
+	change.Ahead = true
+	if _, err := c.Invoke(t.Context(), scope, change); !errors.Is(err, turn.OutOfTurn) || len(c.reviews) != 0 {
+		t.Fatal("a change ran beside the reads of its step", err, len(c.reviews))
+	}
 }

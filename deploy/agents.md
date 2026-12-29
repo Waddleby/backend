@@ -68,6 +68,10 @@ An interactive conversation or a read-only investigation can use one bounded scr
 
 The local Code Mode flag alone does not determine whether a model uses scripts. A model may select its own tool mode. The agent continues to use the installed function host and the same registered tools.
 
+## Reads at the same time
+
+When the model asks for several reads of connected apps or several quick web questions in one step, they run at the same time: up to four reads of connected apps, and up to three on one account. The gateway decides what a read is. Only a known read set to Always allow runs ahead. Everything else, such as a tool that needs approval, keeps its place in the order and runs alone. A saved plan always runs its steps one after the other.
+
 ## Configuration
 
 Use **Models → Advanced** in the generator to change individual roles. Recommended is the default. Lightweight runs every role on Sol and disables escalation. Thorough raises reasoning for topic coordination, research and briefs. Choosing a preset resets custom role overrides. The preview and review step show the settings before download.

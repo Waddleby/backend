@@ -282,6 +282,8 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 		updates = nil
 	}
 	corrected, sessions := 0, 0
+	join := func() {}
+	defer func() { join() }()
 	for round := 1; round <= 14; round++ {
 		if ctx.Err() != nil {
 			return ans, ctx.Err()
@@ -464,6 +466,11 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 				order = slices.Insert(order, len(order)-finals, it)
 			}
 		}
+		var reads []inference.Call
+		for _, it := range order {
+			reads = append(reads, inference.Call{Tool: it.Name, Args: jsontext.Value(it.Arguments)})
+		}
+		join = s.Ahead(reads)
 		for _, it := range order {
 			if ctx.Err() != nil {
 				return ans, ctx.Err()
@@ -537,6 +544,7 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			settled = settled && len(s.Answer().Proposals) > before
 			input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": toolOutput(out, images)})
 		}
+		join()
 	}
 	return ans, fmt.Errorf("model round limit reached")
 }

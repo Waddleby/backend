@@ -95,7 +95,7 @@ func operation(action string) string {
 }
 func outcome(value string) string {
 	switch value {
-	case "ok", "pending", "policy", "denied", "sign_in", "disabled", "arguments", "rate", "timeout", "canceled", "large", "full", "changed":
+	case "ok", "pending", "policy", "denied", "sign_in", "disabled", "arguments", "rate", "timeout", "canceled", "large", "full", "changed", "order":
 		return value
 	default:
 		return "unavailable"

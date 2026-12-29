@@ -547,6 +547,10 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		c.mu.Unlock()
 		return encode(r)
 	}
+	if q.Ahead && (r.Mode != "allow" || !r.Read || !t.read(r.Tool)) {
+		c.mu.Unlock()
+		return "", turn.OutOfTurn
+	}
 	var args map[string]any
 	if q.Action != "call_mcp_tool" || len(q.Arguments) > 8192 || json.Unmarshal([]byte(q.Arguments), &args) != nil || args == nil {
 		c.mu.Unlock()
@@ -1276,6 +1280,8 @@ func gatewayOutcome(ctx context.Context, err error) string {
 		return "rate"
 	}
 	switch {
+	case errors.Is(err, turn.OutOfTurn):
+		return "order"
 	case errors.Is(err, errGoogleLarge):
 		return "large"
 	case errors.Is(err, errGoogleArguments):
