@@ -414,7 +414,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 		return "", err
 	}
 	now := s.schedule.now()
-	together, err := j.entry(commit, tx)
+	together, err := j.entries(commit, tx)
 	if err != nil {
 		return "", err
 	}
@@ -437,10 +437,13 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 			}
 			d = decision{ID: item.ID, Decision: d.Decision, Summary: d.Summary, Why: d.Why}
 		}
-		if !paused && together.has(item.ID) {
-			if !together.disarmed && !together.overdue(now) {
-				// Whoever came home still has time for the code. Look again then.
-				if _, err := tx.Exec(commit, "UPDATE connector_events SET state='queued',busy_delay=0,started_at=NULL,retry_at=$2 WHERE id=$1 AND state='running'", item.ID, together.at.Add(entryDelay)); err != nil {
+		if !paused {
+			until, err := together.wait(commit, tx, item, now)
+			if err != nil {
+				return "", err
+			}
+			if !until.IsZero() {
+				if _, err := tx.Exec(commit, "UPDATE connector_events SET state='queued',busy_delay=0,started_at=NULL,retry_at=$2 WHERE id=$1 AND state='running'", item.ID, until); err != nil {
 					return "", err
 				}
 				if outcome != "failed" {
@@ -448,8 +451,8 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 				}
 				continue
 			}
-			if d = together.alert(s, item.ID, d, now); d.Decision == "urgent" {
-				ok = true
+			if e := together.of(item.ID); e != nil {
+				d, ok = e.alert(s, item.ID, d, ok, now)
 			}
 		}
 		if ok && !paused && j.alarm() && (d.Decision != "urgent" || d.Urgency != "immediate_safety" && d.Urgency != "irreversible_loss") {

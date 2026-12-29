@@ -134,7 +134,7 @@ func (item wakeItem) device(ctx context.Context, tx pgx.Tx, urgency string, now 
 	}
 	// An alarm that goes off rings on its own. One that only waits for the code
 	// is one incident with the door that opened.
-	d.hazard = d.hazard || strings.HasPrefix(item.Resource, "alarm_control_panel.") && d.state != "pending"
+	d.hazard = d.hazard || strings.HasPrefix(item.Resource, "alarm_control_panel.") && d.state == "triggered"
 	d.over = back && age > freshDanger
 	return d, nil
 }

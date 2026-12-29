@@ -269,52 +269,107 @@ func TestKnownSenderDatabase(t *testing.T) {
 }
 
 // An armed alarm that nobody disarms rings, whatever the model thinks of it.
-// Someone who comes home and disarms it is never woken or alarmed.
+// Someone who comes home and disarms it is not woken, whatever it thinks.
 func TestBreakInDatabase(t *testing.T) {
-	const window, alarm = "binary_sensor.pantry_window", "alarm_control_panel.house"
+	const window, house, garage, mark = "binary_sensor.pantry_window", "alarm_control_panel.house", "alarm_control_panel.garage", "immediate_safety"
 	f := newNight(t)
-	f.states[window] = connector.Resource{ID: window, Name: "Pantry window", State: "off", Version: "1", DeviceClass: "window"}
-	f.states[alarm] = connector.Resource{ID: alarm, State: "armed_night", Version: "1"}
-
-	const garage = "alarm_control_panel.garage" // Disarmed meanwhile, which proves nothing about the house.
-	f.states[garage] = connector.Resource{ID: garage, State: "pending", Version: "1"}
-	f.change(window, "window", "on", 0)
-	f.change(alarm, "", "pending", 0)
-	f.states[garage] = connector.Resource{ID: garage, State: "armed_away", Version: "2"}
-	f.change(garage, "", "pending", 0)
-	f.change(garage, "", "disarmed", 0)
-	f.judge("silent", "", nil)
-	f.rang("during the entry delay", false)
-	// The power is cut, so the alarm never reports that it went off.
-	f.later(entryDelay)
-	f.exec("UPDATE connector_accounts SET seen_at=now()-interval '10 minutes'")
-	f.judge("silent", "", nil)
-	f.rang("break-in", true)
-	if f.messages("Danger from "+alarm) != 1 {
-		t.Fatal("wrong message", f.history(f.chat))
-	}
-
-	// Coming home. The model takes it for a break-in.
-	f.later(13 * time.Hour)
-	f.change(window, "window", "off", 0)
-	f.change(alarm, "", "armed_night", 0)
-	f.judge("silent", "", nil)
-	f.change(window, "window", "on", time.Minute)
-	f.change(alarm, "", "pending", time.Minute)
-	f.change(alarm, "", "disarmed", 30*time.Second)
-	f.judge("urgent", "immediate_safety", nil)
-	f.rang("coming home", false)
-	// The code comes while the check runs.
-	f.change(window, "window", "off", 0)
-	f.change(alarm, "", "armed_night", 0)
-	f.judge("silent", "", nil)
-	f.change(window, "window", "on", 0)
-	f.change(alarm, "", "pending", 0)
-	f.judge("urgent", "immediate_safety", func(string) {
-		f.states[alarm] = connector.Resource{ID: alarm, State: "disarmed", Version: newID()}
+	harmless := func() { f.judge("silent", "", nil) }
+	danger := func() { f.judge("urgent", mark, nil) }
+	opens := func(ago time.Duration) { f.change(window, "window", "on", ago) }
+	alarm := func(id, state string, ago time.Duration) { f.change(id, "", state, ago) }
+	for _, tc := range []struct {
+		name  string
+		want  bool
+		night func()
+	}{
+		{"nobody disarms it and the power is cut", true, func() {
+			opens(0)
+			alarm(house, "pending", 0)
+			harmless()
+			f.rang("during the entry delay", false)
+			f.later(entryDelay)
+			f.exec("UPDATE connector_accounts SET seen_at=now()-interval '10 minutes'")
+			harmless()
+		}},
+		{"the alarm system drops out", true, func() {
+			opens(5 * time.Minute)
+			alarm(house, "pending", 5*time.Minute)
+			alarm(house, "unavailable", 4*time.Minute)
+			harmless()
+		}},
+		{"its state is unknown", true, func() {
+			opens(5 * time.Minute)
+			alarm(house, "pending", 5*time.Minute)
+			alarm(house, "unknown", 4*time.Minute)
+			harmless()
+		}},
+		{"another system is disarmed first", true, func() {
+			opens(5 * time.Minute)
+			alarm(garage, "pending", 5*time.Minute)
+			alarm(garage, "disarmed", 270*time.Second)
+			alarm(house, "pending", 5*time.Minute)
+			harmless()
+		}},
+		{"another system is disarmed last", true, func() {
+			opens(5 * time.Minute)
+			alarm(house, "pending", 5*time.Minute)
+			alarm(garage, "pending", 5*time.Minute)
+			alarm(garage, "disarmed", 270*time.Second)
+			harmless()
+		}},
+		{"a window opens minutes after the garage was disarmed", true, func() {
+			alarm(garage, "pending", 6*time.Minute)
+			alarm(garage, "disarmed", 330*time.Second)
+			opens(90 * time.Second)
+			danger()
+		}},
+		{"coming home", false, func() {
+			opens(time.Minute)
+			alarm(house, "pending", time.Minute)
+			alarm(house, "disarmed", 30*time.Second)
+			danger()
+		}},
+		{"coming home and arming it again", false, func() {
+			opens(3 * time.Minute)
+			alarm(house, "pending", 3*time.Minute)
+			alarm(house, "disarmed", 2*time.Minute)
+			alarm(house, "arming", 90*time.Second)
+			alarm(house, "armed_night", time.Minute)
+			danger()
+		}},
+		{"the code comes while the check runs", false, func() {
+			opens(0)
+			alarm(house, "pending", 0)
+			f.judge("urgent", mark, func(string) {
+				f.states[house] = connector.Resource{ID: house, State: "disarmed", Version: newID()}
+				f.home()
+			})
+			f.later(entryDelay)
+			danger()
+		}},
+		{"the code comes after an early check", false, func() {
+			opens(0)
+			alarm(house, "pending", 0)
+			danger()
+			alarm(house, "disarmed", 0)
+			danger()
+			f.rang("while the door waits", false)
+			f.later(entryDelay)
+			f.judge("urgent", mark, func(prompt string) {
+				if !strings.Contains(prompt, window) || !strings.Contains(prompt, "disarmed") {
+					t.Error("checked the door without the alarm system", prompt)
+				}
+			})
+		}},
+	} {
+		f.later(13 * time.Hour)
+		f.states = map[string]connector.Resource{
+			window: {ID: window, Name: "Pantry window", State: "off", Version: newID(), DeviceClass: "window"},
+			house:  {ID: house, State: "armed_night", Version: newID()},
+			garage: {ID: garage, State: "armed_away", Version: newID()},
+		}
 		f.home()
-	})
-	f.later(entryDelay)
-	f.judge("urgent", "immediate_safety", nil)
-	f.rang("coming home during the check", false)
+		tc.night()
+		f.rang(tc.name, tc.want)
+	}
 }
