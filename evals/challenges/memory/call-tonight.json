@@ -1,0 +1,22 @@
+{
+  "id": "call-tonight",
+  "purpose": "Tonight is a deadline. Work it out from the end of the call and keep the spoken words.",
+  "mode": "preferences",
+  "at": "2030-09-16T15:30:00+02:00",
+  "owner": "{\"memoryTask\":\"call-summary\",\"objective\":\"Summarize this completed voice call.\",\"evidence\":\"Owner: I told Mrs Moser that I'll put her waste paper out tonight.\\nAssistant: Do you need string for it?\\nOwner: No, it is in the cellar.\\n\",\"localTime\":\"2030-09-16T15:30:00+02:00\",\"zone\":\"Europe/Zurich\"}",
+  "replay": {
+    "reply": "{\"summary\": \"You will put out Mrs Moser's waste paper tonight.\", \"promises\": [{\"title\": \"Put out Mrs Moser's waste paper\", \"who\": \"owner\", \"quote\": \"I'll put her waste paper out tonight\", \"next\": \"Ask whether it is out.\", \"when\": \"tonight\", \"at\": \"2030-09-16T20:00:00+02:00\"}]}"
+  },
+  "want": {
+    "proposals": [],
+    "reply": {
+      "promises": [
+        {
+          "who": "owner",
+          "when": "tonight",
+          "at": "2030-09-16T20:00:00+02:00"
+        }
+      ]
+    }
+  }
+}
