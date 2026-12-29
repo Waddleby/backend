@@ -74,6 +74,8 @@ type session struct {
 	invoke                          func(turn.ToolQuery) (string, error)
 	early                           map[turn.ToolQuery]func() (string, error)
 	earlyAnswers                    map[string]func() (turn.Answer, error)
+	hold                            bool
+	requests                        []string
 	connector, research, searched   bool
 	interactive, tools              bool
 	scope                           toolScope

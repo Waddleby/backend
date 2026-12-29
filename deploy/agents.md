@@ -72,6 +72,8 @@ The local Code Mode flag alone does not determine whether a model uses scripts. 
 
 When the model asks for several reads of connected apps or several quick web questions in one step, they run at the same time: up to four reads of connected apps, and up to three on one account. The gateway decides what a read is. Only a known read set to Always allow runs ahead. Everything else, such as a tool that needs approval, keeps its place in the order and runs alone. A saved plan always runs its steps one after the other.
 
+If the owner writes something in the meantime, the reads of that step still finish, but no request for approval leaves until the model has read the message.
+
 ## Configuration
 
 Use **Models → Advanced** in the generator to change individual roles. Recommended is the default. Lightweight runs every role on Sol and disables escalation. Thorough raises reasoning for topic coordination, research and briefs. Choosing a preset resets custom role overrides. The preview and review step show the settings before download.

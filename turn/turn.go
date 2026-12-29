@@ -261,6 +261,10 @@ type Request struct {
 	Tools bool                                     `json:"tools"`
 }
 
+// SteerFor is how long a turn takes in new messages. Later there is too little
+// time to work one in. The turn then ends with its reply, and the next one has both.
+const SteerFor = time.Minute
+
 type Update struct {
 	Seq  int64  `json:"seq"`
 	Body string `json:"body"`

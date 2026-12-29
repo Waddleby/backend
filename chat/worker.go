@@ -104,6 +104,7 @@ type Job struct {
 	scheduleRevs                 map[string]int64
 	consulted                    []string
 	id, topic                    string
+	began                        time.Time
 	main                         bool
 	task                         string
 	targets                      map[string]int64

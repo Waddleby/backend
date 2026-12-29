@@ -105,6 +105,7 @@ func nthLast(list []chan struct{}, n int) chan struct{} {
 }
 
 // connected runs one request to a connected account, or takes its early result.
+// While something newer from the owner waits, only reads go through.
 func (s *session) connected(q turn.ToolQuery) (string, error) {
 	key := q
 	key.Elsewhere = false // Only an approval needs it.
@@ -114,5 +115,13 @@ func (s *session) connected(q turn.ToolQuery) (string, error) {
 			return out, err
 		}
 	}
-	return s.invoke(q)
+	if s.hold && q.Action == turn.Withdraw {
+		return "", turn.OutOfTurn
+	}
+	q.Ahead = s.hold && q.Action == "call_mcp_tool"
+	out, err := s.invoke(q)
+	if err == nil && q.Action == "call_mcp_tool" {
+		s.requested(out)
+	}
+	return out, err
 }
