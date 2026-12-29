@@ -459,14 +459,15 @@ func TestForgettingDatabase(t *testing.T) {
 	mail := f.send(bare, "Write to the harbour hotel")
 	f.complete(mail, "Please approve the mail.")
 	forget("I ski in January")
-	if done, err := s.ContinueReviews(ctx, bare, mail.id, []ToolApproval{{ID: newID(), Topic: bare, Origin: mail.id, Title: "Send mail to the harbour hotel", Label: "Gmail", Detail: "Harbour stairs", State: "completed"}}); err != nil || !done {
+	if done, err := s.ContinueReviews(ctx, bare, mail.id, []ToolApproval{{ID: newID(), Topic: bare, Origin: mail.id, Title: "Send mail to the harbour hotel", Label: "Gmail", Detail: "Harbour stairs", State: "completed"},
+		{ID: newID(), Topic: bare, Origin: mail.id, Title: "Book the harbour hotel", Label: "Calendar", State: "pending"}}); err != nil || !done {
 		t.Fatal("no follow-up", err)
 	}
 	ended, err := s.claim(ctx)
 	if err != nil || ended == nil || ended.resume != mail.id {
 		t.Fatal("no follow-up turn", err)
 	}
-	if text := strings.ToLower(fmt.Sprint(ended.history)); strings.Contains(text, "harbour") || strings.Contains(text, "gmail") || !strings.Contains(text, "completed") {
+	if text := strings.ToLower(fmt.Sprint(ended.history)); strings.Contains(text, "harbour") || strings.Contains(text, "gmail") || strings.Contains(text, "calendar") || !strings.Contains(text, "completed") {
 		t.Fatal("the approval brought its subject back", text)
 	}
 	f.complete(ended, "One went through.")

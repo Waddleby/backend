@@ -23,6 +23,7 @@ var promptSources = map[string]string{
 	"call": "the transcript has its own case, a call that spans the moment",
 
 	"profile": "notes, and a forgotten one is gone", "correctedNotes": "notes", "correctedNotesMissing": "counts notes",
+	"wishes": "notes, and a forgotten one is gone",
 
 	"activeWorkflows": "stays by decision", "untrustedWorkflowDraft": "stays by decision", "commitments": "stays by decision", "executingTask": "stays by decision",
 	"monitors": "stays by decision", "personalSkills": "stays, the owner confirmed it", "projectBudget": "stays by decision", "projectLimits": "stays by decision",
