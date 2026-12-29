@@ -127,12 +127,10 @@ fi
 echo "PASS $passed database scenarios"
 
 # The Apple client against this API. Not in CI, which has no Apple checkout.
-# Its projects and records modes are left out. The scenarios that made their
-# data are gone.
 if [ -n "${WADDLEBY_APP_DIR:-}" ]; then
     app="$WADDLEBY_APP_DIR/Sources"
     xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
-        "$app/ChatAPI.swift" "$app/ServerChat.swift" "$app/ChatModels.swift" "$app/WidgetClock.swift" "$app/ImageMarker.swift" \
+        "$app/ChatAPI.swift" "$app/ServerChat.swift" "$app/ChatModels.swift" "$app/WidgetClock.swift" "$app/ImageMarker.swift" "$app/RecentMessages.swift" \
         "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" -o "$tmp/native-chat"
     compose stop chat
     admin <<'SQL'
@@ -150,4 +148,6 @@ SQL
     fill TestDatabase
     fill TestRolesDatabase
     native memory
+    fill TestAppleRecordsDatabase
+    native records
 fi

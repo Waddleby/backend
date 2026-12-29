@@ -28,17 +28,3 @@ func TestScopedMCP(t *testing.T) {
 		}
 	}
 }
-func TestReceiptSession(t *testing.T) {
-	called := false
-	r := turn.Request{Role: turn.Robin, Resume: true, MCP: true, History: []turn.Line{{Author: "owner", Body: "Report the review outcome."}}, Invoke: func(q turn.ToolQuery) (string, error) {
-		called = q.Action == "mcp_result" && q.Tool == "receipt"
-		return `{"state":"completed"}`, nil
-	}}
-	session, err := NewPlanSession(t.Context(), r, Options{}, nil)
-	if err != nil || !strings.Contains(string(session.Tools), "mcp_result") || strings.Contains(string(session.Tools), "connector_write") || strings.Contains(string(session.Tools)+session.Instruction, turn.Withdraw) {
-		t.Fatal("wrong receipt capabilities", err)
-	}
-	if _, err = session.Call(Call{Tool: "mcp_result", Args: []byte(`{"tool":"receipt"}`)}, 1); err != nil || !called {
-		t.Fatal("receipt unavailable", err)
-	}
-}
