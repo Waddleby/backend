@@ -66,7 +66,7 @@ The plan reuses input that starts exactly like an earlier request. It finds that
 - Reuse ends at the end of a message. Past exchanges are separate messages, and the workspace snapshot with the current time comes last.
 - Partial reuse starts at about 2,000 shared tokens. Shorter private jobs do not benefit.
 - GPT-6.3 Astra still found its entries after nine minutes in three of three trials. After twenty minutes the first request missed in all three.
-- GPT-6.2 Sol, which calls, the browser and sorting updates use, reused input between turns seconds apart. With five minutes in between it reused none, in 5 test turns and 15 turns of a running installation.
+- GPT-6.2 Sol, which calls, topics, the browser and sorting updates use, reused input between turns seconds apart. With five minutes in between it reused none, in 5 test turns and 15 turns of a running installation.
 
 Measure a change before keeping it. The command spends quota on invented events and chats and opens a new connection for every turn, as turns minutes apart do.
 
