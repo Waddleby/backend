@@ -56,8 +56,23 @@ services:
   nats:
     networks: [db]
 YAML
-compose(){ docker compose -p "$project" -f compose.yaml -f deploy/compose/checks.yaml -f deploy/compose/replay.yaml -f "$tmp/test.yaml" "$@"; }
+# CI compiles outside Docker, where its compiler cache is.
+prebuilt=
+if [ "${WADDLEBY_PREBUILT:-0}" = 1 ]; then
+    cat > "$tmp/prebuilt.yaml" <<'YAML'
+services:
+  broker: &prebuilt
+    build:
+      additional_contexts: {binaries: ./bin/image, testbinaries: ./bin/test}
+  check: *prebuilt
+YAML
+    prebuilt="-f deploy/compose/prebuilt.yaml -f $tmp/prebuilt.yaml"
+fi
+# shellcheck disable=SC2086
+compose(){ docker compose -p "$project" -f compose.yaml -f deploy/compose/checks.yaml -f deploy/compose/replay.yaml -f "$tmp/test.yaml" $prebuilt "$@"; }
 cleanup(){
+    # GitHub discards the whole machine.
+    if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then return; fi
     compose down -v --rmi local --timeout 10
     python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$tmp"
 }

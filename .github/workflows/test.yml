@@ -21,16 +21,19 @@ env:
   PREFLIGHT: ${{ vars.WADDLEBY_MERGE_QUEUE == 'true' && github.event_name == 'pull_request' && github.base_ref == 'main' }}
 
 jobs:
-  test:
+  lint:
     if: github.event_name != 'push' || github.ref != 'refs/heads/main' || !github.ref_protected || vars.WADDLEBY_MERGE_QUEUE != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
+    env: {PART: lint}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
-      - id: scope
+      - &scope
+        id: scope
         run: bash .github/ci/scope.sh
       - name: Check release signing and commit policies
         if: steps.scope.outputs.chart == 'true'
@@ -50,81 +53,161 @@ jobs:
           done
           python deploy/package.py "$VERSION" "sha256:$(printf '%064d' 1)" "sha256:$(printf '%064d' 2)" "$RUNNER_TEMP/bundle"
           (cd "$RUNNER_TEMP/bundle" && sha256sum --check SHA256SUMS)
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         if: steps.scope.outputs.backend == 'true'
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          cache: false
+      # Only main writes a cache that other branches can read. See the cache job.
+      - &restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.scope.outputs.backend == 'true'
+        with:
+          path: &paths |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-
+          restore-keys: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+      - name: Dependencies, lint, fixes and vet
+        if: steps.scope.outputs.backend == 'true'
+        run: bash .github/ci/go.sh lint
+
+  race:
+    if: &queue >-
+      vars.WADDLEBY_MERGE_QUEUE != 'true' ||
+      ((github.event_name != 'push' || github.ref != 'refs/heads/main' || !github.ref_protected) &&
+       (github.event_name != 'pull_request' || github.base_ref != 'main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: {PART: race}
+    steps:
+      - *checkout
+      - *scope
+      - *go
+      - *restore
+      - name: Race tests
+        if: steps.scope.outputs.full == 'true'
+        run: bash .github/ci/go.sh race
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.full == 'true'
         with:
           node-version: 26.15.0
           package-manager-cache: false
-          cache: ${{ steps.scope.outputs.full == 'true' && 'npm' || '' }}
-          cache-dependency-path: pnpm-lock.yaml
-      - name: Go dependencies and lint
-        if: steps.scope.outputs.backend == 'true'
-        run: |
-          go mod tidy -diff
-          go mod verify
-          archive=golangci-lint-2.16.0-linux-amd64
-          curl --fail --silent --show-error --location --retry 3 "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/$archive.tar.gz" -o "$RUNNER_TEMP/lint.tgz"
-          echo "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758  $RUNNER_TEMP/lint.tgz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/lint.tgz" -C "$RUNNER_TEMP" "$archive/golangci-lint"
-          "$RUNNER_TEMP/$archive/golangci-lint" run ./...
-      - name: Go fixes and vet
-        if: steps.scope.outputs.full == 'true'
-        run: |
-          go fix -diff ./...
-          go vet ./...
-      - name: Race tests and client contracts
+      - name: Client contracts
         if: steps.scope.outputs.full == 'true'
         run: |
           npm install --global --ignore-scripts --no-audit --no-fund "$(node -p "require('./package.json').packageManager")"
           pnpm install --frozen-lockfile --ignore-scripts
           node contracts/client/v1/check.mjs
-          node contracts/check.mjs --race-all
-      - name: Compare stamped binaries
-        if: steps.scope.outputs.full == 'true'
-        env:
-          GOTOOLCHAIN: local
-          VERSION: ${{ github.sha }}
-          COMMIT: ${{ github.sha }}
-        run: |
-          BUILD_DATE=$(git show -s --format=%cI HEAD)
-          export BUILD_DATE
-          for i in 1 2; do sh deploy/build.sh "$RUNNER_TEMP/build-$i"; done
-          diff -r "$RUNNER_TEMP/build-1" "$RUNNER_TEMP/build-2"
+          node contracts/verify.mjs
 
-  integration:
-    if: >-
-      vars.WADDLEBY_MERGE_QUEUE != 'true' ||
-      ((github.event_name != 'push' || github.ref != 'refs/heads/main' || !github.ref_protected) &&
-       (github.event_name != 'pull_request' || github.base_ref != 'main'))
+  database:
+    if: *queue
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
+    env: {PART: images}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - id: scope
-        run: bash .github/ci/scope.sh
+      - *checkout
+      - *scope
+      - name: Fetch base images in the background
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          (docker build --quiet --target files . & docker compose pull --quiet postgres nats & wait) > "$RUNNER_TEMP/pull.log" 2>&1 &
+      - *go
+      - *restore
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.scope.outputs.full == 'true'
         with:
           path: contracts/client/kotlin/build/*-[0-9]*.jar
           key: kotlin-jars-${{ hashFiles('contracts/client/kotlin/artifacts', 'contracts/client/kotlin/SHA256SUMS') }}
-      - name: Verify dependencies and compile JVM client
+      - name: Compile the services, scenarios and JVM client
         if: steps.scope.outputs.full == 'true'
         run: |
           echo "${JAVA_HOME_21_X64:?}/bin" >> "$GITHUB_PATH"
-          PATH="$JAVA_HOME_21_X64/bin:$PATH" sh contracts/client/kotlin/compile.sh
+          PATH="$JAVA_HOME_21_X64/bin:$PATH" sh contracts/client/kotlin/compile.sh & kotlin=$!
+          bash .github/ci/go.sh images
+          wait "$kotlin"
       - name: Chat, database and JVM integration
         if: steps.scope.outputs.full == 'true'
-        run: WADDLEBY_KOTLIN_TEST=1 ./deploy/chat-test.sh
+        run: WADDLEBY_PREBUILT=1 WADDLEBY_KOTLIN_TEST=1 ./deploy/chat-test.sh
+
+  # Compiles in Docker once, like a release or a source install.
+  install:
+    if: *queue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *scope
       - name: Migration, backup and restore
         if: steps.scope.outputs.full == 'true'
         run: ./deploy/smoke.sh
       - name: Fresh installation and enrollment
-        if: steps.scope.outputs.image == 'true'
+        if: steps.scope.outputs.full == 'true'
         run: python3 deploy/install-test.py
+
+  # The two checks that the main branch rules require.
+  test:
+    needs: [lint, race]
+    if: ${{ !cancelled() && (github.event_name != 'push' || github.ref != 'refs/heads/main' || !github.ref_protected || vars.WADDLEBY_MERGE_QUEUE != 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require lint, and race tests outside a pull request preflight
+        env:
+          LINT: ${{ needs.lint.result }}
+          RACE: ${{ needs.race.result }}
+        run: |
+          echo "lint: $LINT, race: $RACE"
+          [[ $LINT == success && ( $RACE == success || ( $PREFLIGHT == true && $RACE == skipped ) ) ]]
+
+  integration:
+    needs: [database, install]
+    if: >-
+      ${{ !cancelled() && (vars.WADDLEBY_MERGE_QUEUE != 'true' ||
+      ((github.event_name != 'push' || github.ref != 'refs/heads/main' || !github.ref_protected) &&
+       (github.event_name != 'pull_request' || github.base_ref != 'main'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require the database and installation jobs
+        env:
+          DATABASE: ${{ needs.database.result }}
+          INSTALL: ${{ needs.install.result }}
+        run: |
+          echo "database: $DATABASE, install: $INSTALL"
+          [[ $DATABASE == success && $INSTALL == success ]]
+
+  # A cache saved by a pull request or the queue is visible to nothing else.
+  # So main compiles the same packages once a day and after a dependency change.
+  # A manual run on another branch does this for that branch alone.
+  cache:
+    if: github.ref_type == 'branch' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [lint, race, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: {PART: "${{ matrix.part }}"}
+    steps:
+      - *checkout
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - id: day
+        run: date -u +day=%F >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: saved
+        with:
+          path: *paths
+          key: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ steps.day.outputs.day }}
+          restore-keys: check-${{ env.PART }}-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
+      - name: Compile without running tests
+        if: steps.saved.outputs.cache-hit != 'true'
+        run: bash .github/ci/go.sh "$PART" -run='^$'

@@ -2,21 +2,32 @@
 
 Protect `main` with signed commits, linear history, resolved review threads, a squash-only merge queue and no bypasses. Require the GitHub Actions checks `conventional`, `test` and `integration`. The first checks [commit subjects](../CONTRIBUTING.md#pull-requests) and PR titles, including edits. The queue admits one PR at a time and rechecks the current title before the squash. Allow 40 minutes for checks. Do not enable a separate strict up-to-date requirement.
 
-`WADDLEBY_MERGE_QUEUE=true` enables PR preflight and suppresses duplicate jobs on protected main pushes. Verify the active queue and checks before enabling it. Unset it before relaxing protections. A manual **Offline replay** always runs both jobs. Only the release workflow publishes artifacts. No workflow deploys the assistant.
+`WADDLEBY_MERGE_QUEUE=true` enables PR preflight and suppresses duplicate jobs on protected main pushes. Verify the active queue and checks before enabling it. Unset it before relaxing protections. A manual **Offline replay** always runs all jobs. Only the release workflow publishes artifacts. No workflow deploys the assistant.
 
 ## What runs
 
-- `test` combines the uncached race suite and generation of contract fixtures. Locally, `pnpm test:contracts` retains the focused suite. CI runs standalone vet before `node contracts/check.mjs --race-all`. The linter checks formatting. Helm validation includes its own strict lint.
-- `integration` runs the Kotlin client against the test service and keeps Compose builds on one runner for layer reuse. HTTP clients run around a restart of the API. Every database scenario gets its own copy of a clean migrated database and its content files. The scenarios are listed by the test binary and run in parallel. Dockerfile, build context, CLI lock or CI changes also build the agent target.
-- The [web client](https://github.com/Waddleby/app-web) runs its own browser tests. `TestWebClient` checks that a pinned bundle is complete and needs no newer API than this server. An update to it runs the full suite and a fresh installation.
-- Required workflows have no trigger-level path exclusions. The scope script can skip expensive steps for prose and chart-only changes. It includes deletions and falls back to full checks if the event base is unavailable. A manual run always runs everything.
+| Job | What it does | Required through |
+| --- | --- | --- |
+| `lint` | Module files, golangci-lint, `go fix` and vet. For chart, release and workflow changes also the Helm policies and release packaging | `test` |
+| `race` | Every Go test with the race detector, never from the test cache, and the client contracts | `test` |
+| `database` | [chat-test.sh](../deploy/chat-test.sh): bus, API, Kotlin client and every database scenario | `integration` |
+| `install` | [smoke.sh](../deploy/smoke.sh) for migration, backup and restore, and a fresh installation. Compiled in Docker like a source install | `integration` |
+
+- The jobs run side by side. `test` and `integration` only collect the results, so the branch rules keep their names. A pull request runs `lint`. The queue runs everything on the prospective merge. A manual run always runs everything.
+- `database` compiles on the runner, where the compiler cache is, and copies the binaries into the [same images](../deploy/compose/prebuilt.yaml). `install` starts from nothing, so a file missing from `.dockerignore` or a broken Dockerfile still fails before the merge.
+- Every database scenario gets its own copy of a clean migrated database and its content files. The scenarios are listed by the test binary and run in parallel.
+- The `cache` job fills the module, compiler and linter caches on main, once a day and after a dependency change. GitHub shows a cache to other branches only if the default branch saved it. Pull requests and the queue read these caches and save none. A key covers the Go version and `go.sum`. Go and the linter check the content of every file they reuse, so an old cache costs time and cannot hide a failure. Release builds read none of them. A run without any cache takes less than three minutes.
+- Two builds in different directories must give the same binaries. **Publish backend** checks that for each tag, build rehearsal and release.
+- The [web client](https://github.com/Waddleby/app-web) runs its own browser tests. `TestWebClient` checks that a pinned bundle is complete and needs no newer API than this server. An update to it runs the full suite.
+- Required workflows have no trigger-level path exclusions. The scope script can skip expensive steps for prose and chart-only changes. It includes deletions and falls back to full checks if the event base is unavailable.
+- `./deploy/check.sh` runs the same checks locally, apart from the Helm and Kotlin parts.
 
 ## Public repository checklist
 
 - Use GitHub-hosted runners, a read-only default workflow token, and leave Actions approval of pull requests disabled. Require full commit SHA pins and allow only the pinned GitHub actions and Docker’s setup-buildx-action and login-action used here. Check organization policy first.
 - Review history, existing logs, caches, artifacts and release assets for private data before publication. Enable secret scanning, push protection and dependency alerts where available. Keep access to logs and caches in mind when adding credentials.
 - Require approval for all outside contributors' fork workflows as soon as the public setting is available. Check proposed workflow and script changes before approving. Keep untrusted code on `pull_request` without secrets or write privileges. Review changes to the workflow and its helper scripts as carefully as other privileged configuration.
-- [Default-branch caches can be read by fork pull requests](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). Cache only build dependencies and compiler outputs. Keep enrollment data, runtime directories, credentials and test backups out of caches. Kotlin dependency checksums are verified on every build.
+- [Default-branch caches can be read by fork pull requests](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). Cache only build dependencies, compiler and linter outputs. Keep enrollment data, runtime directories, credentials and test backups out of caches. Kotlin dependency checksums are verified on every build.
 
 ## Docker image tags
 

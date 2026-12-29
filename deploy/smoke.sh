@@ -11,6 +11,8 @@ compose() {
     docker compose -p "${name}${cluster}" -f compose.yaml -f deploy/compose/checks.yaml "$@"
 }
 cleanup() {
+    # GitHub discards the whole machine.
+    if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then return; fi
     for cluster in source target; do
         compose down -v --rmi local --timeout 15 || echo "Failed to remove ${name}${cluster}" >&2
     done
