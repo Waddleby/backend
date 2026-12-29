@@ -951,8 +951,8 @@
   {"name": "decision without a command", "schema": "requests.PromptDecide", "valid": false, "value": {"decisions": [{"id": "10000000-0000-4000-8000-000000000001", "action": "approve"}]}},
   {"name": "no decisions", "schema": "requests.PromptDecide", "valid": false, "value": {"commandId": "0000005e-1111-4111-8111-00000000005e", "decisions": []}},
   {"name": "group outcomes", "schema": "responses.PromptOutcomes", "valid": true, "value": {"outcomes": [{"id": "10000000-0000-4000-8000-000000000001", "state": "done", "result": "Sent at 10:31"}, {"id": "10000000-0000-4000-8000-000000000002", "state": "declined", "result": "Not sent"}]}},
-  {"name": "workspace handshake", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.10.0", "features": ["personalContext", "attentionRules", "areaMemory", "routines", "imageThumbnails", "briefPlans", "structuredBriefs"], "prompts": {"question": 1, "approval": 1, "elsewhere": 1}}},
-  {"name": "future prompt kind", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.10.0", "prompts": {"question": 1, "signature": 2}}},
-  {"name": "invalid prompt version", "schema": "responses.Capabilities", "valid": false, "value": {"contract": "1.10.0", "prompts": {"question": 0}}},
+  {"name": "workspace handshake", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.11.0", "features": ["personalContext", "attentionRules", "areaMemory", "routines", "imageThumbnails", "briefPlans", "structuredBriefs"], "prompts": {"question": 1, "approval": 1, "elsewhere": 1}}},
+  {"name": "future prompt kind", "schema": "responses.Capabilities", "valid": true, "value": {"contract": "1.11.0", "prompts": {"question": 1, "signature": 2}}},
+  {"name": "invalid prompt version", "schema": "responses.Capabilities", "valid": false, "value": {"contract": "1.11.0", "prompts": {"question": 0}}},
   {"name": "chat cannot approve", "schema": "requests.WorkChange", "valid": false, "value": {"action": "approve", "chatId": "00000001-1111-4111-8111-000000000001", "mode": "codex", "commandId": "0000005e-1111-4111-8111-00000000005e", "target": "10000000-0000-4000-8000-000000000001"}}
 ]

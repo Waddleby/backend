@@ -79,6 +79,9 @@ type Client struct {
 	// try counts as a failed login there and can get this address banned. The
 	// gateway makes a new client once the owner replaces the token.
 	refused atomic.Bool
+	// heard is when the worker last had news from Home Assistant, in Unix
+	// nanoseconds, or when Run started to look for it.
+	heard atomic.Int64
 	// paused ends a break for requests outside the socket, in Unix nanoseconds.
 	paused atomic.Int64
 
@@ -143,6 +146,17 @@ func (c *Client) Connected() bool {
 	defer c.mu.Unlock()
 	return c.live != nil
 }
+
+// offlineAfter leaves time for a restart of either side.
+const offlineAfter = time.Minute
+
+// Offline reports that nothing gets from Home Assistant to the worker, no
+// matter which of them is missing.
+func (c *Client) Offline() bool {
+	at := c.heard.Load()
+	return at > 0 && time.Since(time.Unix(0, at)) > offlineAfter
+}
+
 func (c *Client) show(m states, labels map[string]label, services catalog) {
 	c.mu.Lock()
 	c.live, c.labels, c.services = m, labels, services
@@ -160,6 +174,7 @@ func (c *Client) Run(ctx context.Context, exchange connector.Exchange) error {
 		<-ctx.Done()
 		return nil
 	}
+	c.heard.Store(time.Now().UnixNano())
 	delay := retryAfter
 	for ctx.Err() == nil {
 		start := time.Now()
@@ -314,6 +329,9 @@ func (c *Client) session(parent context.Context, exchange connector.Exchange) er
 				return err
 			}
 			mu.Lock()
+			if err == nil && result.OK {
+				c.heard.Store(time.Now().UnixNano())
+			}
 			if err != nil || !result.OK {
 				inventory.changed = true
 				// Send the same changes again. The worker ignores what it has seen.
