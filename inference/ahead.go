@@ -19,6 +19,14 @@ func (s *session) maxCalls() int {
 	return 12
 }
 
+// callLimit ends a turn that goes on asking for tools after it was refused.
+func (s *session) callLimit() int {
+	if s.patient {
+		return 80
+	}
+	return 24
+}
+
 // During an update an older worker or gateway refuses a call that runs ahead,
 // at once and without a reason. It then runs alone in its place.
 const refusedWithin = 2 * time.Second

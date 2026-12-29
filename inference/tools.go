@@ -488,7 +488,7 @@ func (s *session) propose(f frame) (resultErr error) {
 		Args   jsontext.Value `json:"arguments"`
 		Format string         `json:"supportedResultFormat"`
 	}
-	if json.Unmarshal(f.Params, &params) != nil || params.ID == "" || len(params.ID) > 256 || s.calls[params.ID] || len(s.calls) >= 24 {
+	if json.Unmarshal(f.Params, &params) != nil || params.ID == "" || len(params.ID) > 256 || s.calls[params.ID] || len(s.calls) >= s.callLimit() {
 		return s.decline(f)
 	}
 	if s.calls == nil {

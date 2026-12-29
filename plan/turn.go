@@ -365,7 +365,9 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 		if r.Patient() && time.Since(started) > turn.MoveAfter {
 			delete(p, "service_tier") // The owner goes on meanwhile.
 		}
-		if !ending && time.Since(started) > turn.LongestTurn-endingTime {
+		if ending {
+			p["tool_choice"] = "none" // What it has must not be lost.
+		} else if r.Patient() && (time.Since(started) > turn.LongestTurn-endingTime || round > last-3) {
 			ending = true
 			input = append(input, obj{"type": "message", "role": "developer", "content": endingNote})
 		}

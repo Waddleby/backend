@@ -53,7 +53,7 @@ func (p *PlanSession) MainChat() bool     { return p.s.scope.Current == "Main Ch
 
 func (p *PlanSession) Call(c Call, round int) (string, error) {
 	s := p.s
-	if !slices.Contains(s.trace.Offered, c.Tool) || len(s.calls) >= 24 {
+	if !slices.Contains(s.trace.Offered, c.Tool) || len(s.calls) >= s.callLimit() {
 		return "", errors.New("unavailable tool or limit")
 	}
 	s.metrics.ModelRounds = round
