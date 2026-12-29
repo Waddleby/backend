@@ -132,7 +132,8 @@ func (s *Store) Trace(ctx context.Context, id string) (Page, error) {
 	}
 	trace.describeSteps()
 	for i := range trace.Attempts {
-		trace.Attempts[i].Metrics.LookUp = turn.Share{}
+		m := &trace.Attempts[i].Metrics
+		m.LookUp, m.Role = turn.Share{}, turn.Role(m.Role.Work())
 	}
 	return page, nil
 }

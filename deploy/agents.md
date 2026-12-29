@@ -1,19 +1,19 @@
 # How a wake reaches Pip
 
-Waddleby runs seven logical roles on the existing worker and agent processes. No extra containers or model accounts are required. The worker owns database transactions. The agent starts a fresh model session for each attempt. Pip is the only identity the owner talks to.
+Waddleby runs seven logical roles on the existing worker and agent processes. The apps describe each one by its work. The short names below are internal and only appear in settings, logs, metrics, the database and code. No extra containers or model accounts are required. The worker owns database transactions. The agent starts a fresh model session for each attempt. Pip is the only identity the owner talks to.
 
 ## Role selection
 
-| Role | Wakes for | Preferred model | Access |
+| Work and internal name | Wakes for | Preferred model | Access |
 | --- | --- | --- | --- |
-| Pip | Direct Main Chat input and inline replies | GPT-6.3 Astra, low | Main Chat history, active workspace summaries, global memory and owner tools |
-| Pip or Robin | A request spoken in a call | GPT-6.2 Sol, medium, Priority | As above, with the last minutes of the call. A call from a topic also reads recent Main Chat messages. |
-| Robin | A topic conversation, an ordinary scheduled follow-up or a short project review | GPT-6.2 Sol, low | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
-| Wren | A routine group that survived connector filtering | GPT-6.2 Sol, medium | Event metadata, delivery preferences, global communication preferences for the wording, topic goals and opt-in worker routing labels |
-| Kite | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
-| Owl | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
-| Lark | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences, and in briefs the global communication preferences |
-| Jay | A job for the optional [shared browser](browser.md) | GPT-6.2 Sol, medium | That job and the pages of its own signed-out window. No history, notes, accounts or web search. |
+| Main Chat (`pip`) | Direct Main Chat input and inline replies | GPT-6.3 Astra, low | Main Chat history, active workspace summaries, global memory and owner tools |
+| Calls (`pip` or `robin`) | A request spoken in a call | GPT-6.2 Sol, medium, Priority | As above, with the last minutes of the call. A call from a topic also reads recent Main Chat messages. |
+| Topics and follow-ups (`robin`) | A topic conversation, an ordinary scheduled follow-up or a short project review | GPT-6.2 Sol, low | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
+| Sorting updates (`wren`) | A routine group that survived connector filtering | GPT-6.2 Sol, medium | Event metadata, delivery preferences, global communication preferences for the wording, topic goals and opt-in worker routing labels |
+| Research and checks (`kite`) | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
+| Memory (`owl`) | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
+| Briefs (`lark`) | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences, and in briefs the global communication preferences |
+| Browser (`jay`) | A job for the optional [shared browser](browser.md) | GPT-6.2 Sol, medium | That job and the pages of its own signed-out window. No history, notes, accounts or web search. |
 
 The agent sends the configured model and reasoning level as they are. A model the plan lacks fails the turn. Only calls and [quick web questions](#configuration), which have no setting, and topics without a model of your own fall back to another one. To see which models your settings use and which of them the plan has, run [`waddleby plan check`](plan.md#connect) or open **Settings → Account → ChatGPT**. There is no speculative retry at another price. If the provider refuses a request from a call within ten seconds because it is overloaded, before any work, the worker sends it once more after a second or two. It doesn’t if the provider asks for a longer wait. A lost connection is never repeated, because the provider may have worked on it. The voice then says that the request failed and offers to try again.
 
@@ -25,11 +25,11 @@ Some work differs from the ordinary turns of its role and was compared on its ow
 
 | Work | Runs with |
 | --- | --- |
-| A request spoken in a call | Always GPT-6.2 Sol, medium. Settings for Pip and Robin don’t apply. On a plan without Sol it uses GPT-6.3 Astra, high. The agent then tries Sol again after an hour. |
+| A request spoken in a call | Always GPT-6.2 Sol, medium. Settings for Main Chat (`PIP`) and topics (`ROBIN`) don’t apply. On a plan without Sol it uses GPT-6.3 Astra, high. The agent then tries Sol again after an hour. |
 | Notes from a meeting file in a chat | Always GPT-6.3 Astra, high |
-| Combining the results of several searches | The `KITE_COMPLEX` settings. Without any, Kite’s model with high effort |
-| An investigation with contradictory evidence | The `KITE_COMPLEX` settings. If neither they nor Kite’s are set, GPT-6.3 Astra, low. With only Kite’s set, its model with high effort. Wren has to flag the contradiction, and at least two more observations must be in scope. Go keeps it apart from routine events. |
-| A project review with more than 4 KB of project data | GPT-6.3 Astra, high, whatever topics use by default. A model you set for Robin applies here too, and so does an effort other than `medium`. |
+| Combining the results of several searches | The `KITE_COMPLEX` settings. Without any, the model of research and checks (`KITE`) with high effort |
+| An investigation with contradictory evidence | The `KITE_COMPLEX` settings. If neither they nor the `KITE` settings are set, GPT-6.3 Astra, low. With only `KITE` set, its model with high effort. The sorting step has to flag the contradiction, and at least two more observations must be in scope. Go keeps it apart from routine events. |
+| A project review with more than 4 KB of project data | GPT-6.3 Astra, high, whatever topics use by default. A model you set for topics (`ROBIN`) applies here too, and so does an effort other than `medium`. |
 
 ## Turn startup
 
@@ -86,11 +86,11 @@ A [quick web question](chat.md#private-text-in-a-search) always uses GPT-6.1 Ter
 | Setting | Values |
 | --- | --- |
 | MODEL | An account model ID, `default` for the provider default, or `auto` for the recommended model |
-| EFFORT | `auto`, `default` or a level the model has. Use `off` on KITE_COMPLEX to keep all ordinary Kite settings. |
+| EFFORT | `auto`, `default` or a level the model has. Use `off` on `KITE_COMPLEX` to keep all ordinary `KITE` settings. |
 
 [OpenAI’s model pages](https://developers.openai.com/api/docs/models) list `low`, `medium`, `high`, `xhigh` and `max` for GPT-6.3 Astra and GPT-6.2 Sol, and also `none` for GPT-6.1 Terra and GPT-6 Luna (checked on 29 December 2026). The agent refuses to start with any other level for a model it knows. For a model it doesn’t know it also accepts `minimal`, `ultra` and `persistent`, and the provider decides.
 
-An unset complex model is Kite’s. `KITE_COMPLEX` covers contradictory evidence and combined research together. Every turn that someone waits for asks the plan for its [priority tier](plan.md#connect): chats, topics, calls and the quick web questions they ask. Tasks, scheduled checks, research nobody waits for on the phone and all other background work never do. The reply after an approval does, because the owner has just answered. If the provider refuses the tier before any work, the agent asks once more without it. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
+An unset `KITE_COMPLEX` model is the one of `KITE`. `KITE_COMPLEX` covers contradictory evidence and combined research together. Every turn that someone waits for asks the plan for its [priority tier](plan.md#connect): chats, topics, calls and the quick web questions they ask. Tasks, scheduled checks, research nobody waits for on the phone and all other background work never do. The reply after an approval does, because the owner has just answered. If the provider refuses the tier before any work, the agent asks once more without it. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
 
 The optional screening service has its [own configuration](connectors.md#optional-decisions-service). Local rules remain the default.
 
@@ -125,7 +125,7 @@ Check that the bookings need the same crew or space. If they overlap,
 report the affected time window and ask which booking can move.
 ```
 
-Choose a lower-case folder name starting with a letter, up to 48 letters, digits or hyphens. Match its name in the header. Keep the description on one line up to 192 bytes, each file within 12 KiB and the combined index within 4 KiB. The default roles are Pip and Robin. Kite can use a guide in an eligible topic task. Matching a bundled name replaces its procedure for the same role list. Changes apply on the next eligible turn. Active turns keep their original copy. Invalid configuration stops startup. An invalid later edit produces a warning and falls back to the bundled set for that turn.
+Choose a lower-case folder name starting with a letter, up to 48 letters, digits or hyphens. Match its name in the header. Keep the description on one line up to 192 bytes, each file within 12 KiB and the combined index within 4 KiB. The default `roles` are `pip` and `robin`, for Main Chat and topics. Add `kite` for eligible topic tasks. Matching a bundled name replaces its procedure for the same role list. Changes apply on the next eligible turn. Active turns keep their original copy. Invalid configuration stops startup. An invalid later edit produces a warning and falls back to the bundled set for that turn.
 
 Treat this directory like application code. Only the operator should write it. A guide can be sent to the provider. Keep credentials, owner history and private examples out. Only Markdown procedures are loaded. Uploads cannot install them, and they cannot add an action, grant access or approve a write. Try `go run ./cmd/waddleby eval --skills-dir ./skills` before updating an installation. See [the evaluator](../evals/README.md) for live comparisons.
 
