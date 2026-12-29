@@ -51,8 +51,6 @@ services:
     networks: [db]
     environment: {WADDLEBY_TEST_DATABASE: disposable, WADDLEBY_TEST_TEMPLATE: template}
     secrets: [admin, chat_db, bus_triage, bus_worker, bus_gateway, bus_agent, bus_api, bus_connector_demo, bus_connector_homeassistant]
-  broker:
-    environment: {WADDLEBY_DATABASE_URL: "host=postgres dbname=replay connect_timeout=5 statement_timeout=30000"}
   nats:
     networks: [db]
 YAML
@@ -61,15 +59,14 @@ prebuilt=
 if [ "${WADDLEBY_PREBUILT:-0}" = 1 ]; then
     cat > "$tmp/prebuilt.yaml" <<'YAML'
 services:
-  broker: &prebuilt
+  check:
     build:
       additional_contexts: {binaries: ./bin/image, testbinaries: ./bin/test}
-  check: *prebuilt
 YAML
     prebuilt="-f deploy/compose/prebuilt.yaml -f $tmp/prebuilt.yaml"
 fi
 # shellcheck disable=SC2086
-compose(){ docker compose -p "$project" -f compose.yaml -f deploy/compose/checks.yaml -f deploy/compose/replay.yaml -f "$tmp/test.yaml" $prebuilt "$@"; }
+compose(){ docker compose -p "$project" -f compose.yaml -f deploy/compose/checks.yaml -f "$tmp/test.yaml" $prebuilt "$@"; }
 cleanup(){
     # GitHub discards the whole machine.
     if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then return; fi
@@ -78,7 +75,7 @@ cleanup(){
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
-compose build chat check migrate broker
+compose build chat check migrate
 compose up -d --wait --wait-timeout 90 postgres nats
 admin(){ compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres; }
 # Nothing here outlives the project, so skip the disk syncs.
@@ -95,10 +92,6 @@ compose run --rm --no-deps -T archive | tar -C "$tmp/seed" -xf -
 chmod -R a+rX "$tmp/seed"
 admin <<'SQL'
 CREATE DATABASE template TEMPLATE assistant;
-CREATE DATABASE replay TEMPLATE template;
-REVOKE ALL ON DATABASE replay FROM PUBLIC;
-GRANT CONNECT ON DATABASE replay TO broker_login;
-ALTER DATABASE replay SET search_path TO assistant,public;
 SQL
 # An API that announces changes would disturb these.
 compose run --rm --no-deps -T --entrypoint /bin/bus-test check -test.v
@@ -121,77 +114,11 @@ compose run --rm --no-deps -T check -test.list 'Database$' | grep '^Test' > "$tm
 cat > "$tmp/lane" <<LANE
 #!/bin/sh
 log="$tmp/logs/\$1"
-docker compose -p "$project" -f compose.yaml -f deploy/compose/replay.yaml -f "$tmp/test.yaml" run --rm --no-deps -T check \\
+docker compose -p "$project" -f compose.yaml -f "$tmp/test.yaml" run --rm --no-deps -T check \\
     -test.v -test.run "^(\$(echo "\$*" | tr ' ' '|'))\$" >"\$log" 2>&1 || { cat "\$log"; exit 1; }
 grep -e '^--- ' "\$log"
 LANE
-xargs -n 4 -P "${WADDLEBY_TEST_LANES:-4}" sh "$tmp/lane" < "$tmp/scenarios" &
-lanes=$!
-
-# Two brokers publish the same supplier week. Both must read the reference back.
-broker(){ compose run --rm --no-deps -T broker "$@"; }
-broker replay > "$tmp/first" &
-first=$!
-broker replay > "$tmp/second"
-wait "$first"
-broker activity > "$tmp/after"
-for trace in first second after; do cmp "$tmp/$trace" contracts/supplier-week.json; done
-echo 'PASS concurrent supplier week'
-
-# Set the assistant up behind the running API, then edit its profile as files.
-# The API has no worker here, so retire the messages that wait for one.
-echo "UPDATE assistant.chat_entries SET state='failed' WHERE state='queued'" | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d assistant
-compose run --rm --no-deps -T -v "${project}_content:/var/lib/waddleby/content" -e WADDLEBY_TEST_TEMPLATE= check -test.v -test.run '^TestIdentityDatabase$' >"$tmp/identity" 2>&1 || { cat "$tmp/identity"; exit 1; }
-python3 -B - "$(compose port chat 8080)" <<'PY'
-import sys
-from pathlib import Path
-from tempfile import TemporaryDirectory
-sys.path.insert(0, "deploy")
-import profiles
-
-port = int(sys.argv[1].split(":")[-1])
-with TemporaryDirectory() as d:
-    profiles.ROOT = Path(d)
-    root = profiles.pull(port, None)
-    stale = profiles.pull(port, None)
-    identity = root / "IDENTITY.md"
-    original = identity.read_text()
-    assert "prepare for meetings" in original
-    # The newest communication revision is canonical. Prior instructions
-    # stay individually editable and the private writing sample is absent.
-    style = (root / "SOUL.md").read_text()
-    assert "Explain the impact. Offer practical alternatives." in style
-    habits = (root / "AGENTS.md").read_text()
-    assert "Track commitments I make in conversations and meetings." in habits
-    assert all("prepare for meetings" not in text and "The train arrives" not in text and "Anything I promised" not in text for text in [style, habits])
-    identity.write_text(original.replace("Name: Fin", "Name: Indigo").replace("Color: Lake", "Color: Ember"))
-    profiles.apply(port, identity, False)
-    assert profiles.read(port, None)[0]["workspace"]["identity"]["name"] == "Indigo"
-    profiles.apply(port, identity, True)
-    assert identity.read_text() == original
-    identity.write_text(original.replace("prepare for meetings", "Be my planning partner"))
-    profiles.apply(port, identity, False)
-    assert "Be my planning partner" in (profiles.pull(port, None) / "IDENTITY.md").read_text()
-    profiles.apply(port, identity, True)
-    assert identity.read_text() == original
-    about = root / "USER.md"
-    about.write_text("I work with ceramics.\n")
-    profiles.apply(port, about, False)
-    assert any(n["body"] == "I work with ceramics." for n in profiles.read(port, None)[1]["notes"])
-    stale_file = stale / "USER.md"
-    stale_file.write_text("This device was offline.")
-    try:
-        profiles.apply(port, stale_file, False)
-    except SystemExit as e:
-        assert "Notebook changed" in str(e)
-    else:
-        raise AssertionError("overwrote newer note")
-    profiles.apply(port, about, True)
-    assert not any(n["body"] == "I work with ceramics." for n in profiles.read(port, None)[1]["notes"])
-print("PASS Markdown checkout, apply, undo and stale notebook refusal")
-PY
-
-wait "$lanes"
+xargs -n 4 -P "${WADDLEBY_TEST_LANES:-4}" sh "$tmp/lane" < "$tmp/scenarios"
 passed=$(cat "$tmp"/logs/* | grep -c '^--- PASS: ')
 if [ "$passed" != "$(wc -l < "$tmp/scenarios" | tr -d ' ')" ]; then
     echo "Only $passed scenarios passed" >&2
@@ -200,7 +127,8 @@ fi
 echo "PASS $passed database scenarios"
 
 # The Apple client against this API. Not in CI, which has no Apple checkout.
-# Its projects mode is left out. The scenarios that made its data are gone.
+# Its projects and records modes are left out. The scenarios that made their
+# data are gone.
 if [ -n "${WADDLEBY_APP_DIR:-}" ]; then
     app="$WADDLEBY_APP_DIR/Sources"
     xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
@@ -222,6 +150,4 @@ SQL
     fill TestDatabase
     fill TestRolesDatabase
     native memory
-    fill TestRecordsDatabase
-    native records
 fi

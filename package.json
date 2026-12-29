@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "test": "go test ./...",
-    "test:contracts": "node contracts/check.mjs"
+    "test:contracts": "node contracts/client/v1/check.mjs && node contracts/verify.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

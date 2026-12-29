@@ -136,5 +136,4 @@ func TestCallContextDatabase(t *testing.T) {
 	if rows := f.history(bern); rows[len(rows)-1].ID != second || rows[len(rows)-1].Call == nil {
 		t.Fatal("the recap is not in the topic")
 	}
-
 }

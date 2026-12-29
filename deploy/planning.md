@@ -198,11 +198,11 @@ Select the topic name in an open conversation. On Mac, the details open beside t
 
 ## Reproduce a decision
 
-In **Activity → Decision Lab → Proactive checks**, inspect the expected and observed results of 18 synthetic scenarios. They run on a fixed clock without a model, database writes, personal content or live provider calls. Use the live trial comparison separately to estimate missed changes and actual call volume. Reproduce the fixtures with `go test ./chat -run TestDecisionLabEvaluation -count=1`.
+In **Activity → Decision Lab → Proactive checks**, inspect the expected and observed results of 18 synthetic scenarios. They run on a fixed clock without a model, database writes, personal content or live provider calls. Use the live trial comparison separately to estimate missed changes and actual call volume.
 
 ## Verification
 
-Use `go test -race ./...` and `sh deploy/chat-test.sh` from the backend. Set `WADDLEBY_APP_DIR` to the Apple source directory to include native WebSocket checks on macOS. The disposable suite exercises pattern learning, an independent scorer, feedback, stale relationships, Home Assistant edge ordering, deadlines, replanning, coalesced edits, public threshold comparisons, matching source links, quiet delivery and cancellation. No personal connector records or provider writes are required.
+Use `go test -race ./...` and `sh deploy/chat-test.sh` from the backend. Set `WADDLEBY_APP_DIR` to the Apple source directory to include native WebSocket checks on macOS. No personal connector records or provider writes are required.
 
 ## Recurring meetings and suggested actions
 

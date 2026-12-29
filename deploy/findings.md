@@ -45,7 +45,7 @@ Open **Activity → How updates were checked**. Quick checks and investigations 
 
 **Current booking conflicts** compares current exact-reference pairs. It groups disagreements by which check flagged the pair and separates observations still awaiting assessment. Pairs without a reference and findings based on additional evidence fall outside this exact comparison. The comparison is a diagnostic sample, not a measure of accuracy. Inspect the original records to label disagreements and missed cases before changing the comparator or model settings.
 
-Run `sh deploy/chat-test.sh` on a disposable test setup for [scripted replays](../chat/investigation_db_test.go) of mixed batches, reverse arrival order, quiet hours, stale reads and restart recovery. They verify the worker's handling of known model outputs. They cannot measure a real model's recall or cost. For a live evaluation, include unrelated bookings, corrections, cancellations and repeated changes among the examples.
+For a live evaluation, include unrelated bookings, corrections, cancellations and repeated changes among the examples.
 
 ## Learn when an update is worth it
 
@@ -162,7 +162,7 @@ Repeat this after changing the Decisions model. A different model scores differe
 
 ## Decide whether to enable filtering
 
-`sh deploy/chat-test.sh` exercises two fixed batches of twelve routine observations. Only one batch has a useful item. These scripted results test routing and accounting. They cannot establish the accuracy or price of a real scorer.
+These scripted results come from two fixed batches of twelve routine observations. Only one batch has a useful item. They cannot establish the accuracy or price of a real scorer.
 
 | Same 24 observations | Full checks | Scoring attempts | Useful finding retained |
 | --- | ---: | ---: | --- |

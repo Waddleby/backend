@@ -4,10 +4,9 @@ For the owner-facing API, start with the [v1 design and review gates](client/v1/
 
 ## Component checks
 
-Run `pnpm test:contracts` at the workspace root after installing Go as specified in [go.mod](../go.mod) and the Node dependencies. No login is required.
+Run `pnpm test:contracts` at the workspace root after installing the Node dependencies. No login is required.
 
 - [Examples](examples.json) supply the inputs for the standalone schemas. The larger [tool catalog](tools.json) describes the planned service.
 - [Client cases](client-cases.json) are shared JSON for client and server tests. The Apple repository checks its speech APIs separately with `sh test-speech-api.sh`.
-- The [Go dependency check](boundary_test.go) inspects the actual command graphs for Linux amd64 and arm64 with cgo disabled. It keeps the protocol packages independent of database drivers and third-party libraries, and keeps NATS, MCP and inference clients out of the API, worker and chat packages. The shared `waddleby` binary includes all production roles. Compose controls which resources each process receives.
 
 The Apple and Kotlin clients move in lockstep with the current v1 schema.

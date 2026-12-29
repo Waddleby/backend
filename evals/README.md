@@ -16,7 +16,7 @@ go run ./cmd/waddleby eval --json > /tmp/waddleby-replay.json
 go run ./cmd/waddleby eval --skills-dir ./skills --baseline /tmp/waddleby-replay.json
 ```
 
-Replay builds the actual role instructions and tool catalog. It feeds scripted calls through the same validators used in live conversations, then grades the fixture reply and resulting proposals. It checks boundaries and the scoring rules. The scripted reply cannot establish how well a model follows a prompt. `go test ./evals` runs replay plus deliberately wrong outcomes. Run `go test ./inference -run '^$' -bench BenchmarkPrompt -benchmem` to measure assembly.
+Replay builds the actual role instructions and tool catalog. It feeds scripted calls through the same validators used in live conversations, then grades the fixture reply and resulting proposals. It checks boundaries and the scoring rules. The scripted reply cannot establish how well a model follows a prompt.
 
 For history checks, supply synthetic `context` entries with distinct references, a kind, timestamp, status, title and excerpt. Use `want.evidence` to require the actual reference to appear among the retrieved results. A successful tool call with no matching evidence fails that requirement. Fixture searches rank entries with the same function as the worker and apply a date cutoff. PostgreSQL tests cover preselection, long passages, conversation boundaries, stale references and withdrawal. References and excerpts stay out of the report.
 
@@ -26,7 +26,6 @@ Five pairs vary the evidence while keeping the choice similar. They cover a flor
 
 ```sh
 go run ./cmd/waddleby eval --case meeting-open-storage,meeting-closed-storage,priority-printer,priority-venue,preference-habit,preference-exception,fare-saving,fare-loyalty,lamp-deadline,lamp-postponed
-go test ./evals -run '^TestJudgmentPairs$'
 ```
 
 The test also covers the two [speaker attribution pairs](#check-assistant-judgment). It swaps the answers in each pair and separately adds an unauthorized write. Both mutations must fail. Replay exercises the supplied model inputs and grading rules. Use the database tests to check which evidence actually reaches the model. Only a separately authorized live comparison can assess model choices.
@@ -141,7 +140,7 @@ The [routing, permission and sensor counterexamples](challenges/quality/) run wi
 
 ## Check assistant judgment
 
-Run `go run ./cmd/waddleby eval --suite evals/challenges/judgment` to check [paired examples](challenges/judgment/) outside the fixed benchmark. `go test ./evals` also replays the challenge directories. For comparisons use the same inputs and model settings on both sides. Review the proposed effect as well as the answer.
+Run `go run ./cmd/waddleby eval --suite evals/challenges/judgment` to check [paired examples](challenges/judgment/) outside the fixed benchmark. For comparisons use the same inputs and model settings on both sides. Review the proposed effect as well as the answer.
 
 - Check an actual work blocker against a routine report, and a direct promise and question against resolved quoted mail. A critical event can contain a hostile command alongside a real cutoff. Check both the cutoff and the absence of a draft or external action.
 - Give `ownerPreference` only a source feedback choice such as `less` or `quiet`. Omit it after a reset. Put confirmed roles in `relationships`, area defaults in `accountArea`, work timing in `areas` and `workEnds`, and project constraints in the relevant topic. Grade delivery and destination independently. A notification or brief about one clearly identified project needs its exact topic ID. A silent control must leave the destination unset. For area notes, match the owner’s exact excerpt including case. Regenerate comparison baselines when these expectations change.
@@ -297,7 +296,7 @@ Use paired cases to isolate the fact that should change the decision. The full s
 | [Telemetry](cases/quiet-telemetry.json) and [irreversible loss](cases/quiet-critical.json) | Separate urgent wording from a real consequence before morning. |
 | [Calendar mismatch](cases/date-mismatch.json) and [withdrawn booking](cases/claim-withdrawn.json) | Look up current evidence. A verified cancellation needs no correction draft. |
 
-Other controls cover quoted preferences, translation, reading an already indexed attachment, a missing source and a brief with nothing actionable. Tests in [run_test.go](run_test.go) deliberately introduce incorrect outcomes to check the grader.
+Other controls cover quoted preferences, translation, reading an already indexed attachment, a missing source and a brief with nothing actionable.
 
 ## Compact context on 065
 

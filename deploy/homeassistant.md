@@ -57,12 +57,4 @@ This is not a safety system. Keep safety-critical automations and alarms in Home
 
 ## Test
 
-`go test ./connector/home ./gateway` uses a fictional home. To check a real version, start a disposable Home Assistant with `default_config:` and `demo:`, create a token for a user without administrator rights and run:
-
-```sh
-WADDLEBY_TEST_HA_URL=http://127.0.0.1:8123 WADDLEBY_TEST_HA_TOKEN=… go test ./connector/home -run TestLive -v
-```
-
-Add `WADDLEBY_TEST_HA_ADMIN_TOKEN` with the token of an administrator to test the optional features too. They also need an automation with the ID `evening_light` that ran at least once.
-
-The tests switch a demo light, create and delete an area and install demo updates. Never point them at a real home.
+`go test ./connector/home ./gateway` uses a fictional home. Check a new Home Assistant version by hand with a disposable installation, never with a real home.
