@@ -45,7 +45,7 @@ func TestTraceResultsStayInsideTheSelection(t *testing.T) {
   {"event":"x","event_data":{"where":"{{ x }}"}},
   {"action":"light.turn_on","target":{"entity_id":"light.desk"},"data":{"brightness_pct":40}},
   {"action":"script.night","data":{"lamp":"light.desk"}}]}}`
-	c, _ := connectFlat(t, f, true, everything)
+	c, _ := connectFlat(t, f, everything)
 	list, err := c.Read(t.Context(), agenttools.HomeTraces, `{}`, time.UTC)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestMovingADeviceShowsItsParts(t *testing.T) {
 		f := newFlat()
 		f.answers["config/entity_registry/list"] = `[` + flatOutlet + flatEntities[1:]
 		f.after["config/device_registry/update"] = map[string]string{"config/device_registry/list": strings.Replace(flatDevices, `"area_id":"study"`, `"area_id":"hall"`, 1)}
-		c, _ := connectFlat(t, f, true, everything)
+		c, _ := connectFlat(t, f, everything)
 		return f, c
 	}
 	const args = `{"target":"d1","area":"hall"}`
@@ -144,7 +144,7 @@ func TestTraceHidesWhatAStepExpected(t *testing.T) {
 			const head = `"state":"stopped","script_execution":"finished","timestamp":{"start":"2026-12-01T10:00:00+00:00"},"domain":"automation"`
 			f := newFlat()
 			f.answers["trace/get"] = `{"run_id":"r1","item_id":"a1",` + head + `,"trace":{"action/0":[{"path":"action/0","timestamp":"2026-12-01T10:00:00+00:00","result":` + x.result + `}]},"config":{"actions":[` + x.config + `]}}`
-			c, _ := connectFlat(t, f, true, everything)
+			c, _ := connectFlat(t, f, everything)
 			out, err := c.Read(t.Context(), agenttools.HomeTrace, `{"automation":"automation.evening","run":"r1"}`, time.UTC)
 			if err != nil {
 				t.Fatal(err)

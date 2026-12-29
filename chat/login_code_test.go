@@ -28,6 +28,9 @@ func TestLoginCodeDatabase(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: 2 * time.Minute}); err != nil {
+		t.Fatal(err)
+	}
 	mail := turn.ToolAccount{ID: "google_0123456789abcdef.gmail", Principal: "owner", Revision: "r1", Name: "Personal", Service: "gmail", Read: []string{"search_threads"}, Poll: true}
 	messages, history := `[]`, 100
 	s.Gateway = textGateway(func(_ context.Context, _ turn.Scope, q turn.ToolQuery) (string, error) {
@@ -96,6 +99,10 @@ func TestLoginCodeDatabase(t *testing.T) {
 	got := shown()
 	if len(got) != 1 || got[0].LoginCode.Code != "482913" || !strings.Contains(got[0].Body, "no-reply@example.org") || !strings.Contains(got[0].Body, "mail.google.com") {
 		t.Fatal("code not shown", got)
+	}
+	var how string
+	if err := db.QueryRow(ctx, "SELECT state||'/'||reason FROM connector_events WHERE message_id=$1", got[0].ID).Scan(&how); err != nil || how != "delivered/login_code" {
+		t.Fatal(how, err)
 	}
 	var leaked int
 	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM messages WHERE body LIKE '%482913%')+(SELECT count(*) FROM connector_events e WHERE e::text LIKE '%482913%')

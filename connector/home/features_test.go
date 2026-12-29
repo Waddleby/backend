@@ -65,9 +65,9 @@ func newFlat() *flat {
 	}}
 }
 
-func connectFlat(t *testing.T, f *flat, admin bool, access map[string]string) (*Client, *hometest.House) {
+func connectFlat(t *testing.T, f *flat, access map[string]string) (*Client, *hometest.House) {
 	t.Helper()
-	h := &hometest.House{T: t, Admin: admin, Answer: f.answer}
+	h := &hometest.House{T: t, Admin: true, Answer: f.answer}
 	return connect(h, Config{Visible: []string{"light.desk", "sensor.desk_power", "automation.evening"}, Access: access}), h
 }
 
@@ -114,8 +114,8 @@ func TestFeaturesNeedTheOwnersChoice(t *testing.T) {
 	for feature := range everything {
 		view[feature] = agenttools.HomeView
 	}
-	off, h := connectFlat(t, newFlat(), true, nil)
-	reads, _ := connectFlat(t, newFlat(), true, view)
+	off, h := connectFlat(t, newFlat(), nil)
+	reads, _ := connectFlat(t, newFlat(), view)
 	for _, tool := range agenttools.HomeTools {
 		if tool.Feature == "" {
 			continue
@@ -147,7 +147,7 @@ func TestLogs(t *testing.T) {
 		return string(data)
 	}
 	f.answers["system_log/list"] = `[` + entry("ERROR", "camera.bed failed password=hunter2", strings.Repeat("frame\n", 1000)+"ValueError: token: abc") + `,` + entry("WARNING", "slow", "") + `]`
-	c, _ := connectFlat(t, f, true, everything)
+	c, _ := connectFlat(t, f, everything)
 	out, err := c.Read(t.Context(), agenttools.HomeLogs, `{"level":"error"}`, time.UTC)
 	if err != nil || strings.Contains(out, "slow") || !strings.Contains(out, "ValueError: token: [redacted]") || strings.Contains(out, "camera.bed") || strings.Contains(out, "hunter2") {
 		t.Fatal(out, err)
@@ -169,7 +169,7 @@ func TestLogs(t *testing.T) {
 }
 
 func TestAreaChanges(t *testing.T) {
-	c, _ := connectFlat(t, newFlat(), true, everything)
+	c, _ := connectFlat(t, newFlat(), everything)
 	out, err := c.Read(t.Context(), agenttools.HomeAreas, `{}`, time.UTC)
 	if err != nil || !strings.Contains(out, `"device":"d1"`) || strings.Contains(out, "camera") || strings.Contains(out, "d2") || !strings.Contains(out, "Hall") {
 		t.Fatal("areas show devices that are not shared", out, err)
@@ -205,7 +205,7 @@ func TestAreaChanges(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newFlat()
 			f.after[x.kind] = x.after
-			c, _ := connectFlat(t, f, true, everything)
+			c, _ := connectFlat(t, f, everything)
 			change, err := c.Prepare(t.Context(), x.tool, x.args)
 			if err != nil {
 				t.Fatal(err)
@@ -246,7 +246,7 @@ func TestAreaChanges(t *testing.T) {
 
 	// Another device moved in after the owner looked.
 	f := newFlat()
-	c, _ = connectFlat(t, f, true, everything)
+	c, _ = connectFlat(t, f, everything)
 	change, err := c.Prepare(t.Context(), agenttools.HomeDeleteArea, `{"area":"study"}`)
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +258,7 @@ func TestAreaChanges(t *testing.T) {
 	// A command that is accepted but has no effect stays unconfirmed.
 	f = newFlat()
 	f.after["config/area_registry/create"] = nil
-	c, _ = connectFlat(t, f, true, everything)
+	c, _ = connectFlat(t, f, everything)
 	change, _ = c.Prepare(t.Context(), agenttools.HomeCreateArea, `{"name":"Attic"}`)
 	if r := c.Apply(t.Context(), agenttools.HomeCreateArea, `{"name":"Attic"}`, change.State, yes); r.Outcome != "unknown" {
 		t.Fatal(r)
@@ -273,7 +273,7 @@ func TestInstallUpdate(t *testing.T) {
 		f := newFlat()
 		f.answers["get_states"] = `[` + state("2026.12.3", "false", features) + `]`
 		f.after["call_service"] = nil
-		c, h := connectFlat(t, f, true, everything)
+		c, h := connectFlat(t, f, everything)
 		h.Reported = map[string]string{"update.core": state("2027.1.0", "false", features)}
 		return f, c
 	}

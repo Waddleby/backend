@@ -1,7 +1,7 @@
 package cmd
 
 import (
-	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,14 +21,12 @@ func cleanConfig(t *testing.T) {
 	t.Setenv("WADDLEBY_SECRETS_DIR", t.TempDir())
 }
 
-func execute(t *testing.T, root *cobra.Command, args ...string) (string, error) {
+func execute(t *testing.T, root *cobra.Command, args ...string) error {
 	t.Helper()
-	var output bytes.Buffer
-	root.SetOut(&output)
-	root.SetErr(&output)
+	root.SetOut(io.Discard)
+	root.SetErr(io.Discard)
 	root.SetArgs(args)
-	err := root.ExecuteContext(t.Context())
-	return output.String(), err
+	return root.ExecuteContext(t.Context())
 }
 
 func TestAPIStartupValidation(t *testing.T) {
@@ -49,7 +47,7 @@ func TestAPIStartupValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		args := append([]string{"api", "--secrets-dir", dir}, tc.flags...)
-		if _, err := execute(t, NewRootCmd(), args...); err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), tc.value) {
+		if err := execute(t, NewRootCmd(), args...); err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), tc.value) {
 			t.Errorf("%v: got %v, want %s", args, err, tc.want)
 		}
 	}
@@ -72,7 +70,7 @@ func TestServiceErrorDetails(t *testing.T) {
 			t.Setenv("WADDLEBY_DECISIONS_API_KEY", "private-value")
 			t.Setenv("WADDLEBY_TRIAGE_API_KEY", "private-value")
 		}
-		_, err := execute(t, NewRootCmd(), strings.Fields(tc.args)...)
+		err := execute(t, NewRootCmd(), strings.Fields(tc.args)...)
 		if detail := StartupDetail(err); err == nil || !strings.Contains(detail, tc.want) || strings.Contains(detail, "private-value") {
 			t.Errorf("expected safe hint about %s, got %q", tc.want, detail)
 		}

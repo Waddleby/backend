@@ -35,14 +35,14 @@ func checkRoles(t *testing.T, ctx context.Context, parent *Store, main string) {
 	t.Run("private_recovery", func(t *testing.T) { f.t = t; f.checkPrivateRecovery() })
 }
 
-func (f investigationFixture) private(kind string) *Job {
+func (f investigationFixture) private() *Job {
 	f.t.Helper()
 	j, err := f.store.NextPrivate(f.ctx)
 	if err != nil || j == nil || j.private == nil {
-		f.t.Fatalf("cannot claim %s: %v", kind, err)
+		f.t.Fatal("cannot claim the worker", err)
 	}
-	if j.private.kind != kind {
-		f.t.Fatalf("claimed %s, want %s", j.private.kind, kind)
+	if j.private.kind != "worker" {
+		f.t.Fatal("claimed", j.private.kind)
 	}
 	return j
 }
@@ -179,7 +179,7 @@ func (f investigationFixture) checkHandoff() {
 	if page, _ := expired(turn.MemoryQuery{Ref: ref}); len(page.Items) > 0 {
 		t.Fatal("expired read")
 	}
-	k := f.private("worker")
+	k := f.private()
 	if k.topic != a.ID {
 		t.Fatal("wrong parent")
 	}
@@ -193,7 +193,7 @@ func (f investigationFixture) checkHandoff() {
 		return turn.Answer{Final: `{"action":"start_worker","detail":"Inspect the transfer","refs":["` + ref + `"]}`}
 	})
 	f.assertJob(k.id, "waiting")
-	sub := f.private("worker")
+	sub := f.private()
 	if sub.private.parent != k.id {
 		t.Error("lost parent")
 	}
@@ -204,7 +204,7 @@ func (f investigationFixture) checkHandoff() {
 		return turn.Answer{Final: `{"action":"report_result","detail":"Station change"}`}
 	})
 	f.assertJob(k.id, "queued")
-	k = f.private("worker")
+	k = f.private()
 	f.perform(k, turn.Kite, func(r turn.Request, u <-chan turn.Update) turn.Answer {
 		if !strings.Contains(r.History[0].Body, "Station change") {
 			t.Fatal("lost silent return")
@@ -267,7 +267,7 @@ func (f investigationFixture) checkPrivateReply() {
 	f.perform(j, turn.Robin, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
 		return turn.Answer{Final: "I will compare them.", Proposals: []agenttools.Proposal{{Tool: "start_worker", Detail: "Compare the options"}}}
 	})
-	k := f.private("worker")
+	k := f.private()
 	f.perform(k, turn.Kite, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
 		return turn.Answer{Final: `{"action":"ask_owner","detail":"Window or aisle?"}`}
 	})
@@ -289,7 +289,7 @@ func (f investigationFixture) checkPrivateReply() {
 	}
 	f.do(WorkChange{Action: "answer", Target: card, Answer: "Window"}, nil)
 	f.assertJob(k.id, "queued")
-	k = f.private("worker")
+	k = f.private()
 	f.perform(k, turn.Kite, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
 		if !strings.Contains(r.History[0].Body, "Window") || !strings.Contains(r.History[0].Body, `"from":"owner"`) {
 			t.Fatal("missing decision")
@@ -332,7 +332,7 @@ func (f investigationFixture) checkPrivateRecovery() {
 	j := f.send("", "Check the alternatives privately.")
 	j.proposals = []agenttools.Proposal{{Tool: "start_worker", Detail: "Evaluate a route"}}
 	f.complete(j, "Checking.")
-	k := f.private("worker")
+	k := f.private()
 	recoverFixture(t, ctx, s, k, turn.Answer{Final: `{"action":"ask_owner","detail":"Do you need a lift?"}`})
 	late := NewStore(s.db, s.schedule, nil)
 	late.Metrics = telemetry.New("worker", io.Discard)
