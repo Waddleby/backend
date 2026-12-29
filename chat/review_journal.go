@@ -85,7 +85,7 @@ func (s *Store) LoadReviews(ctx context.Context) ([]ReviewRecord, error) {
 		return nil, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT id::text,state,payload,expires,
- r.origin IS NULL OR EXISTS(SELECT FROM gateway_receipts sibling WHERE sibling.origin=r.origin AND sibling.expires<=now())
+ r.origin IS NULL OR EXISTS(SELECT FROM gateway_receipts sibling WHERE sibling.origin=r.origin AND sibling.expires<=now() AND sibling.state<>'completed')
  FROM gateway_receipts r WHERE expires>now()`)
 	if err != nil {
 		return nil, err
