@@ -21,7 +21,7 @@ export interface WindowState {
 export interface Step {
   window: string
   n: number
-  kind: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'send'
+  kind: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'send' | 'block'
   state: 'doing' | 'done' | 'failed'
   /** Such as "Search" for a button, or the site for a page. */
   label: string

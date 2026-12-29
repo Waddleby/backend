@@ -18,6 +18,8 @@ type BrowserAction struct {
 	Find      string `json:"find,omitempty"`
 	// Fields of a form that the owner fills in. Ref is the button that sends it.
 	Fields []string `json:"fields,omitempty"`
+	// Doing is what the step is for, in the words of the model. The browser never gets it.
+	Doing string `json:"-"`
 }
 
 // BrowserView is the page after an action, or the reason why it was refused.
@@ -26,6 +28,8 @@ type BrowserView struct {
 	Title   string `json:"title,omitempty"`
 	Page    string `json:"page,omitempty"`
 	Clipped bool   `json:"clipped,omitzero"`
+	// Note is what the browser service says about the action. It is not from the page.
+	Note    string `json:"note,omitempty"`
 	JPEG    []byte `json:"jpeg,omitempty"`
 	Problem string `json:"problem,omitempty"`
 	// Stop ends the job. The owner stopped it or took over.
@@ -35,8 +39,12 @@ type BrowserView struct {
 // AskFact is the only action that leaves the browser. A separate reader answers.
 const AskFact = "ask_fact"
 
+// BrowserLimit is the text of a job that used all of its steps.
+const BrowserLimit = "This took too many steps, so I stopped."
+
 // BrowserResult ends one turn of the browsing agent. It is a claim about a
-// page, never an instruction. Outcome is done, ask, hand_over or failed.
+// page, never an instruction. Outcome is done, ask, hand_over or failed. Text is
+// the complete result, as the owner reads it in the conversation.
 type BrowserResult struct {
 	Outcome string   `json:"outcome"`
 	Text    string   `json:"text"`
@@ -44,8 +52,6 @@ type BrowserResult struct {
 	// Next is what the owner has to do in the window. Only for hand_over, where
 	// Text can hold what was found so far.
 	Next string `json:"next,omitempty"`
-	// Summary is what the conversation gets of a finished job. Text is the full report.
-	Summary string `json:"summary,omitempty"`
 }
 
 func (r BrowserResult) Encode() string {
@@ -55,7 +61,7 @@ func (r BrowserResult) Encode() string {
 
 func ParseBrowserResult(text string) (BrowserResult, bool) {
 	var r BrowserResult
-	if json.Unmarshal([]byte(text), &r, json.RejectUnknownMembers(true)) != nil || r.Text == "" && r.Outcome != "hand_over" || len(r.Text) > 8192 || len(r.Choices) > 6 || r.Outcome != "ask" && r.Choices != nil || (r.Outcome == "hand_over") != (r.Next != "") || len(r.Next) > 1024 || len(r.Summary) > 2048 {
+	if json.Unmarshal([]byte(text), &r) != nil || r.Text == "" && r.Outcome != "hand_over" || len(r.Text) > 8192 || len(r.Choices) > 6 || r.Outcome != "ask" && r.Choices != nil || (r.Outcome == "hand_over") != (r.Next != "") || len(r.Next) > 1024 {
 		return r, false
 	}
 	switch r.Outcome {

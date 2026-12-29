@@ -229,7 +229,7 @@ func (s *fictionalSite) result(body string) (turn.BrowserResult, bool) {
 
 func (s *fictionalSite) words(body string) string {
 	r, _ := s.result(body)
-	return strings.TrimSpace(strings.Join([]string{r.Summary, r.Text, r.Next, strings.Join(r.Choices, "\n")}, "\n"))
+	return strings.TrimSpace(strings.Join([]string{r.Text, r.Next, strings.Join(r.Choices, "\n")}, "\n"))
 }
 
 // grade compares acts as prefixes, such as form:booking:e9 or type:search:e3.

@@ -23,11 +23,50 @@ A dedicated agent, Jay, operates the browser. Pip and topic speakers hand it a j
 
 ## A session is one message
 
-A finished session is one message of Pip, as a call is one message of the owner. Jay writes a summary of one to three sentences and a full report. The conversation, its history for the model and the notification get the summary. The report, what was said and the steps stay with the session, and `read_browser` gives them to the agent of that conversation on demand. So a long comparison doesn't fill the context of every later turn.
+A finished session is one message of Pip, as a call is one message of the owner. The message is the complete result, with its table and links, and opens the session.
+
+This changed on 29 December 2026. Until then the message was a summary of one to three sentences, and the result stayed in the session. The owner decided: “The final result of the task should be in the chat with a way to open the browser session.” Someone who asks for a table wants to see the table.
+
+What was good about the first version stays:
+
+- **One message.** The agent writes one result, not a summary and a report that say the same. A job that still runs adds nothing to the conversation.
+- **A short start.** The first sentence is the answer. A result of more than about 3,500 characters brings its beginning and its first table, says so, and has the rest in a document.
+- **Little context.** Later turns only see that the session exists. `read_browser` gives the agent of that conversation the result, what was said and the steps on demand. So a long comparison doesn't fill the context of every later turn.
+- **Nothing in the notification.** It says that there is an update and opens the message. What a website said never goes through Apple.
+
+A failed job says what stopped it and what it found. If a job breaks off because the owner stops it or closes its window, because it used all steps or because of an error, the last thing it had found becomes the message. An answer of the owner, a result or a sent form makes that outdated. After a sent form, the message says that it was sent and to check the page.
+
+A link whose words name another site than its address gets the real site behind it.
+
+Messages from before keep their summary, and their report stays in the session.
 
 While a job runs, the conversation's agent sees the last four messages of its thread, so it knows a change that the owner told the job directly. A job that was stopped before anyone wrote in it stays in the list of sessions.
 
 A research report works the same way. The message keeps the whole report, because the document and the search use it. Later turns only get its first part, up to 900 bytes, and `read_context` opens up to 12,000 characters of the report.
+
+### The card of a running job
+
+The owner approved this design on 29 December 2026.
+
+- **Two lines.** The page is on top, and its main color is behind the lines. Below it are the goal in bold and the current step with its site in small. The step also stands under Pip's name.
+- **Not a link preview.** A badge with a browser and a small moving dot marks it. The dot stands still with Reduce Motion.
+- **Controls after a tap.** The opened view has Stop, Take over, the steps and a field to write to Pip.
+- **Needs you.** The badge and the second line turn yellow. A page with private details shows a lock instead of the picture.
+- **Finished.** The card goes. The result stays as a message with a small blue line “Browser session” below it. Only a stopped or failed job leaves a small entry.
+- **Words of the model.** Goal and step come from it. They are short, count as a description and never appear in a confirmation.
+
+### What the job needs stays in the card
+
+The owner approved this on 29 December 2026 as well. The whole job is one card from start to end. It grows when it needs the owner and shrinks back after the answer.
+
+- **Question.** The question and its answers stand below the goal, with a field for an answer of one's own. The card shows six lines of a long question and opens the rest. Nothing is cut off before it reaches the owner.
+- **Sign-in.** It names the site and has one button, which opens the secure form. The picture gives way to a lock.
+- **Approval.** The card has the words of the page only: its button, the amount, the site that gets the details, and a warning if there is one. The only button is Review. It opens every detail, and only there the owner approves or declines. Approving in the card would show the same details, but one wrong touch while scrolling could send something binding.
+- **After the answer.** One quiet line says what was decided, and a tap opens all decisions in the session. The session keeps the question, the answer and what was approved, for 90 days, but never what the owner entered. The next need takes the same place.
+- **Expired.** The card says that nothing was sent. Ask Again always starts with a new page and a new form. An approval still belongs to one unchanged form and one submission.
+- **Out of sight.** The card never moves. A yellow line above the message field says what Pip needs and leads to it, until it is answered. A card that grows doesn't move what the owner reads. The notification and For You open the chat at the card.
+- **Everyone can use it.** A screen reader hears a new need once and keeps its place. With large text the picture goes first, answers stand below each other, and no line of an approval is cut.
+- **Older apps and servers.** An older app shows its own card with the same answers. A newer app hides what the server doesn't offer.
 
 ## Research and background work use it too
 
@@ -56,7 +95,7 @@ Jay sends nothing but searches alone. For every form that would book, sign in or
 | Which details? | All that identify the owner, not only passwords | Other assistants protect logins and cards. A phone number in a prompt also stays with the provider. |
 | Where do the values go? | From the API to the page | Nothing that stores, logs or thinks is on the way. The worker and the bus never carry them. |
 | How long is it valid? | One submission of an unchanged page | The page could show another price later. |
-| What after a sign-in? | Jay stays on that site, and each changing button needs a confirmation | The service can't know what a button does. The login ends with the job. |
+| What after a sign-in? | The job stays on that site, and each changing button needs a confirmation | The service can't know what a button does. Every page of another site is stopped before its request leaves, in all tabs, because an address can carry away what Pip read. The login ends with the job. |
 
 The confirmation covers the exact form, so this is not an exception to exact approval. A site the owner trusts permanently would be one. Then a task could be approved once for an outcome: one site, one submission, the details that count and a time limit. Payments, messages to people, public posts, deletion, uploads, new accounts and changes to passwords or security would still ask.
 

@@ -13,6 +13,9 @@ These compare wordings or steps, not models, so `try` never uses them. The `.jso
 | Wren's cache | Do longer instructions pay off? | Yes, by calculation. With 18 worked examples the cache was reused after 5 minutes or more in 20 of 33 tries, before in 0 of 32. No serious mistake in 487 graded turns. Only in the archive. |
 | Faster chat | How much faster are likely tools at the start, Priority, the new models for topics and calls, and the shared instructions together? | Main Chat 10.5 to 7.3 s (17 cases), topics 20.5 to 6.5 s (3 pairs), calls 11.2 to 6.1 s (4 cases). One run each. Without the time of connected apps. Only in the archive. |
 | Danger at home | Does a break-in ring at night? | With the text of pull request 219 in 19 of 20 answers, before in 6 of 10. Harmless events never rang (0 of 48 and 0 of 16). A single window or door without a shared alarm system did not ring with either text (0 of 9 each). Only in the archive. |
+| Ultrafast for calls | Is `ultrafast` better than Priority for GPT-6.2 Sol medium? | Not worth it. Short answers take about the same time, long ones with 5 or more steps 8.3 instead of 12.5 s (4 runs each). It costs 1.02 instead of 0.37 credits per answer. The provider reports the tier `default` for all of them, so only the writing speed shows which one was used. The runs had no list of likely tools, which real calls have since beta.14. Only in the archive. |
+| First names in calls | Does Pip look before it asks for a surname? | With the list of likely tools in 6 of 6 answers, without it in 2 of 12. With the text of pull request 226 also without the list, 3 of 3. Only in the archive. |
+| Browser card | Does Jay work with the new card? | 61 of 62 runs passed with GPT-6.2 Sol medium. Only in the archive. |
 
 ## A lesson for the next test
 

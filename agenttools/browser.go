@@ -16,6 +16,16 @@ type BrowserWork struct {
 	Step    string    `json:"step"`
 	Link    string    `json:"link,omitempty"`
 	Updated time.Time `json:"updated"`
+	// Doing is what Pip says the step is for. It is a description by the model.
+	Doing string `json:"doing,omitempty"`
+	// Tint is the main color of the page, dark enough for white words.
+	Tint string `json:"tint,omitempty"`
+	// Private is set while the page can show details of the owner. Hide its picture.
+	Private bool `json:"private,omitzero"`
+	// Decided is what the owner decided last, in one line.
+	Decided string `json:"decided,omitempty"`
+	// Expired is set once nobody answered in time. The page is closed and nothing was sent.
+	Expired *time.Time `json:"expired,omitempty"`
 	// Shot is the latest step with a picture.
 	Shot int `json:"shot,omitzero"`
 	// Form waits for the owner. It has labels and never a value they enter.
@@ -28,6 +38,8 @@ type BrowserWork struct {
 	Yours bool `json:"yours,omitzero"`
 	// Seconds is how long a finished session took. Only its result has it.
 	Seconds int `json:"seconds,omitzero"`
+	// Sites are the websites that a finished session read. Only its result has them.
+	Sites []string `json:"sites,omitempty"`
 }
 type BrowserQuestion struct {
 	ID      string   `json:"id"`
@@ -45,6 +57,8 @@ type BrowserForm struct {
 	Fields  []BrowserField     `json:"fields"`
 	Details []BrowserFormEntry `json:"details"`
 	Summary []string           `json:"summary,omitempty"`
+	// Opens asks for an address of another site instead of a button on the page.
+	Opens bool `json:"opens,omitzero"`
 }
 type BrowserField struct {
 	ID           string   `json:"id"`

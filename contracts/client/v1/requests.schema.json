@@ -1574,6 +1574,19 @@
         "question": {"$ref": "#/$defs/Identifier", "description": "The question it answers. Another one in its place gives 409."}
       }
     },
+    "BrowserDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action"],
+      "description": "Declines the form that waits, or asks again after a request expired.",
+      "properties": {
+        "action": {"enum": ["decline", "again"]},
+        "form": {"$ref": "#/$defs/Identifier", "description": "The form that the owner saw. Only for decline."}
+      },
+      "if": {"properties": {"action": {"const": "decline"}}},
+      "then": {"required": ["form"]},
+      "else": {"properties": {"form": false}}
+    },
     "BrowserFormAnswer": {
       "type": "object",
       "additionalProperties": false,

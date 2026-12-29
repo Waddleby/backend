@@ -10,3 +10,6 @@ All apply to every model. Expected facts and end states stay the same.
 8. Order of the final (04:42, before any stage 3 run): the shared total has about 180 credits left for all roles and about 41 for Jay, less than the 90 a complete final needs. The cheap candidates run first, then Astra low, then the current setting. A candidate that passes every unseen task cannot be beaten by the current setting on pass rate, so the current setting's own final matters only if a candidate fails something. What is missing at the end is named in the report.
 9. Correction to 6: the site server kept the old page in memory, so "(fiktiv)" was still shown in hotel-full and family-easter. All finalists saw the same page, and all passed. Some reports mention the word, which cost a few of them a point with the blind graders. New runs need a restarted lab.
 10. The blind graders found that Sol low named a page element ("f3e23") as a reference in library-renew. The automatic rule does not look for this. It is counted by hand as a small invented detail.
+
+## After the comparison: no summary any more
+Since backend #214 Jay writes one complete result instead of a summary and a report. A check that read the summary now reads the first sentence if there is none. Stored answers are graded as before.

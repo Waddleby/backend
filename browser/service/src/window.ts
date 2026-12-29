@@ -1,9 +1,9 @@
 import type { CDPSession, Dialog, ElementHandle, Page } from 'patchright-core'
-import { getDomain } from 'tldts'
 import { address, page as webPage } from './address.ts'
-import { traces, type FieldKind, type Prepared } from './form.ts'
+import { traces, type FieldKind, type Prepared, type Visit } from './form.ts'
 import { keyEvent } from './keys.ts'
 import { secretFields } from './secret.ts'
+import { domain, Stay } from './stay.ts'
 import type { Box, FromApp, FromService, Person, Step, WindowState } from './protocol.ts'
 
 /** Someone looking at a window. */
@@ -23,15 +23,15 @@ export class Session {
   readonly open = new Set<Window>()
   /** The owner signed in, sent something or typed here. From then on a button could act in their name. */
   acts = false
-  /** Where the owner is signed in. Pip opens nothing else then, so no address can carry away what it reads. */
-  readonly sites = new Set<string>()
+  /** The owner had a tab of this job or filled in a form. From then on its pages can show their details. */
+  private = false
+  /** Keeps Pip on the site where the owner is signed in. */
+  readonly stay = new Stay()
+  /** What was stopped since Pip last heard about it. */
+  stopped: string | undefined
   #entered: { kind: FieldKind; value: string }[] = []
   #pattern: RegExp | undefined
   constructor(run: string) { this.run = run }
-  signIn(origin?: string) {
-    this.acts = true
-    for (const url of [origin, ...[...this.open].map((w) => w.page.url())]) if (url && /^https?:/.test(url)) this.sites.add(domain(url))
-  }
   /** Remembers what the owner entered, only to hide it from Pip. */
   enter(values: { kind: FieldKind; value: string }[]) {
     this.#entered.push(...values)
@@ -39,7 +39,6 @@ export class Session {
   }
   get entered() { return this.#pattern }
 }
-export const domain = (url: string) => getDomain(url) ?? new URL(url).hostname
 
 const fastest = 1000 / 25
 
@@ -54,7 +53,18 @@ export class Window {
   /** Grows when control changes, which cancels whatever Pip was doing. */
   turn = 0
   /** A form that waits for the owner. Any other action voids it. */
-  form: Prepared | undefined
+  form: Prepared | Visit | undefined
+  /** Chrome's names for this tab and for the cookies it uses. */
+  target = ''
+  cookies = ''
+  /** The tab with the link that opened this one. */
+  opener: Window | undefined
+  /** The sites that led here since Pip last opened an address. */
+  readonly trail = new Set<string>()
+  /** The owner clicked or typed here, or Pip gave them this tab for a step of their own. */
+  touched = false
+  /** The address of a file that the page wanted to save. */
+  download: string | undefined
   #title = ''
   #loading = false
   #closed = false
@@ -104,7 +114,12 @@ export class Window {
     const ended = (r: unknown) => { if (this.#pending.delete(r)) this.#active = Date.now() }
     page.on('requestfinished', ended)
     page.on('requestfailed', ended)
-    page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) this.#load(true) })
+    page.on('request', (r) => {
+      if (!r.isNavigationRequest() || r.frame() !== page.mainFrame()) return
+      this.#load(true)
+      this.#passed(r.url())
+    })
+    page.on('download', (d) => { this.download = d.url() })
     page.on('domcontentloaded', () => this.#load(false))
     page.on('requestfailed', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) this.#load(false) })
     page.on('framenavigated', (f) => {
@@ -118,9 +133,53 @@ export class Window {
     // Listening keeps Chrome from opening a file dialog that nobody can see.
     page.on('filechooser', () => this.tell({ type: 'problem', message: 'Uploading files doesn’t work yet.' }))
     this.#cdp = await page.context().newCDPSession(page)
+    const { targetInfo } = await this.#cdp.send('Target.getTargetInfo')
+    this.target = targetInfo.targetId
+    this.cookies = targetInfo.browserContextId ?? ''
+    for (const site of this.opener?.trail ?? []) this.trail.add(site)
+    this.#passed(this.opener?.page.url() ?? '')
+    this.#passed(page.url())
     await this.#cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     this.#cdp.on('Page.screencastFrame', (f) => this.#arrived(f))
     this.#title = await page.title().catch(() => '')
+  }
+  /** Only until a sign-in. Afterwards a page could add a site by trying to go there. */
+  #passed(url: string) { if (!this.session.stay.home && /^https?:/.test(url)) this.trail.add(domain(url)) }
+  /** Where Chrome would go back to. */
+  async previous() {
+    const { currentIndex, entries } = await this.#cdp!.send('Page.getNavigationHistory')
+    const url = entries[currentIndex - 1]?.url
+    return url === 'about:blank' ? undefined : url
+  }
+  /** The site of this tab. A page without an address of its own belongs to the page that wrote it. */
+  async site() {
+    const url = this.page.url()
+    if (/^https?:/.test(url)) return domain(url)
+    const origin = await this.page.evaluate(() => self.origin).catch(() => '')
+    return /^https?:/.test(origin) ? domain(origin) : ''
+  }
+  /**
+   * The owner is done with this tab. What they did can be a sign-in, also without
+   * a password, so the job stays on the site where they leave it.
+   */
+  #left(closed: boolean) {
+    const { session } = this, url = this.page.url(), here = /^https?:/.test(url) ? domain(url) : ''
+    if (!this.run || this.driver !== 'you') return
+    if (!this.touched && (closed || !session.stay.home || !here || here === session.stay.home)) return
+    // The page behind a closed tab is not where the owner was. The site that knows them stays.
+    if (closed && session.stay.home) {
+      this.touched = false
+      return
+    }
+    // A pop-up for a sign-in closes by itself. The page behind it is where that counts.
+    const next = closed ? [this.opener, ...session.open].find((w) => w && w !== this && session.open.has(w)) : undefined
+    if (next?.driver === 'you') next.touched = true
+    else {
+      const to = next?.page.url() ?? url
+      if (!/^https?:/.test(to)) return
+      session.stay.fix(domain(to), 'used')
+    }
+    this.touched = false
   }
   #load(loading: boolean) {
     this.#loading = loading
@@ -134,6 +193,7 @@ export class Window {
   tell(message: FromService) { for (const v of this.viewers) v.tell(message) }
   followed(next: Window) { this.tell({ type: 'opened', window: next.id }) }
   gone() {
+    this.#left(true)
     this.#closed = true
     this.session.open.delete(this)
     this.form = undefined
@@ -204,6 +264,7 @@ export class Window {
   take() {
     if (this.driver === 'you') return
     this.driver = 'you'
+    this.session.private = true
     this.form = undefined
     this.turn++
     this.#changed()
@@ -211,6 +272,7 @@ export class Window {
   /** Hands a window back to Pip. Windows of the owner hold their logins and are never handed over. */
   give() {
     if (this.driver === 'pip' || this.owner !== 'pip') return
+    this.#left(false)
     this.driver = 'pip'
     this.turn++
     this.#changed()
@@ -257,14 +319,9 @@ export class Window {
     await Promise.race([this.#sent, new Promise((done) => setTimeout(done, 1000).unref())])
   }
 
-  #noticing = false
-  #noticeSecret() {
-    this.session.acts ||= !!this.run
-    if (this.owner !== 'pip' || this.#noticing) return
-    this.#noticing = true
-    void Promise.all(this.page.frames().map((f) => f.evaluate((selector) => document.activeElement?.matches(selector) ?? false, secretFields).catch(() => false)))
-      .then((found) => { if (found.includes(true)) this.session.signIn() })
-      .finally(() => { this.#noticing = false })
+  #noticeTyping() {
+    if (!this.run) return
+    this.session.acts = this.touched = true
   }
 
   /** Does what the owner asked. Messages for a window that Pip controls are dropped. */
@@ -283,6 +340,7 @@ export class Window {
       case 'reload': return void await page.reload({ waitUntil: 'commit' }).catch(() => {})
       case 'close': return void await page.close()
       case 'pointer': {
+        if (m.event === 'down') this.touched = true
         if (m.event === 'down' && await this.#dropdown(m.x, m.y)) return
         const held = m.event !== 'move'
         return this.#input('Input.dispatchMouseEvent', {
@@ -294,11 +352,11 @@ export class Window {
       case 'key': {
         const event = keyEvent(m)
         if (event) this.#input('Input.dispatchKeyEvent', event)
-        if (event && m.event === 'down') this.#noticeSecret()
+        if (event && m.event === 'down') this.#noticeTyping()
         return
       }
       case 'text':
-        this.#noticeSecret()
+        this.#noticeTyping()
         return this.#input('Input.insertText', { text: m.text })
       case 'copy': {
         const text = await page.evaluate(() => {
@@ -319,7 +377,7 @@ export class Window {
     await this.page.goto(to, { waitUntil: 'commit', timeout: 30_000 }).catch((error: Error) => {
       this.#load(false)
       // A page that redirects or downloads stops the first request on purpose.
-      if (/ERR_ABORTED|interrupted by another/.test(error.message)) return
+      if (/ERR_ABORTED|interrupted by another|Download is starting/.test(error.message)) return
       throw Error(/ERR_TUNNEL_CONNECTION_FAILED|ERR_NAME_NOT_RESOLVED/.test(error.message) ? 'This address isn’t on the public web, or it can’t be reached.' : 'The page didn’t open.')
     })
   }

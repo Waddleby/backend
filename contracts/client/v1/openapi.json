@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Waddleby client API",
-    "version": "1.12.0",
+    "version": "1.13.0",
     "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
   },
   "security": [{"owner": [], "contract": []}],
@@ -1061,6 +1061,21 @@
         "description": "It goes to the job and not into the conversation. A finished job continues with it.",
         "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/BrowserMessage"}}}},
+        "responses": {
+          "200": {"description": "Passed on", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserMessageReceipt"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/chat/browser/runs/{id}/decide": {
+      "post": {
+        "operationId": "browserDecide",
+        "summary": "Decline the form of a browser job, or ask again after its request expired.",
+        "description": "Needs the feature browserDecisions. Asking again starts with a new page and a new form. An old form can never be sent.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "requests.schema.json#/$defs/BrowserDecision"}}}},
         "responses": {
           "200": {"description": "Passed on", "content": {"application/json": {"schema": {"$ref": "responses.schema.json#/$defs/BrowserMessageReceipt"}}}},
           "401": {"$ref": "#/components/responses/Error"},

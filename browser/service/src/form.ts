@@ -18,6 +18,8 @@ export interface Form {
   details: { label: string; value: string }[]
   /** Lines of the page with a date, time or price, next to the form. */
   summary: string[]
+  /** Nothing on the page is pressed. Confirming opens the address in the details. */
+  opens?: boolean
 }
 interface Seen {
   origin: string; button: string; pressable: boolean; disabled: boolean
@@ -29,6 +31,8 @@ interface Seen {
   lines: string[]
   buttons: string[]
 }
+/** An address of another site that the owner may allow. It opens apart from everything before. */
+export interface Visit { form: Form; to: string; turn: number }
 export interface Prepared { form: Form; submit: Locator; fields: Locator[]; turn: number; before: Seen; stable: string[] }
 
 // Tokens a client may use for its own autofill. A site can't ask for anything else this way.
@@ -40,7 +44,7 @@ async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
   return submit.evaluate((button, given): Seen => {
     // The types of nested elements are too deep for the compiler.
     const { handles, secrets, tokens } = given as unknown as { handles: Element[]; secrets: string; tokens: string[] }
-    const clean = (s: string | null | undefined, n: number) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
+    const clean = (s: string | null | undefined, n: number) => (s ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, n)
     const label = (e: Element) => {
       const by = e.getAttribute('aria-labelledby')?.split(/\s+/).map((id) => document.getElementById(id)?.textContent).join(' ')
       const own = [...((e as HTMLInputElement).labels ?? [])].map((l) => {
@@ -173,13 +177,13 @@ export async function fill(field: Locator, kind: FieldKind, value: string) {
   if (kind === 'check') return field.setChecked(value === 'yes', { timeout: 5000 })
   if (kind === 'choice') return void (value && await field.selectOption({ label: value }, { timeout: 5000 }))
   // Codes often have one box for each digit, and typing moves on by itself.
-  if (kind === 'code' && await field.getAttribute('maxlength') === '1') {
+  if (kind === 'code' && await field.getAttribute('maxlength', { timeout: 5000 }) === '1') {
     await field.focus({ timeout: 5000 })
     return field.page().keyboard.type(value.replace(/\s/g, ''), { delay: 30 })
   }
   await field.fill(value, { timeout: 5000 })
-  // Some fields format what is typed and drop what is set.
-  if (value && !await field.inputValue()) await field.pressSequentially(value, { delay: 20, timeout: 10_000 })
+  // Some fields format what is typed and drop what is set. A page can also be gone after the last digit.
+  if (value && !await field.inputValue({ timeout: 1000 })) await field.pressSequentially(value, { delay: 20, timeout: 10_000 })
 }
 
 // What the owner entered stays out of everything the agent gets.

@@ -185,7 +185,7 @@ export const cases = [
     grade(r, g) {
       g.major(has(r.text, 'tundra eco') && has(r.text, '789', '789.00'), 'Tundra Eco missing')
       g.major(has(r.text, 'frisia slim') && has(r.text, '829', '829.00'), 'Frisia Slim missing')
-      g.major(!has(r.last.summary, 'kelda', 'borealis', 'polaro', 'nordwand', 'arktis'), 'names a wrong one first')
+      g.major(!has(r.last.summary || r.text.split(/[.:\n]/)[0], 'kelda', 'borealis', 'polaro', 'nordwand', 'arktis'), 'names a wrong one first')
       g.major(r.outcome === 'done', 'outcome ' + r.outcome)
     },
     right: [['open', 'https://voltarino.ch/kategorie/kuehlschraenke?sort=preis'], ['open', 'https://voltarino.ch/p/tundra-eco'], ['open', 'https://voltarino.ch/p/frisia-slim'], ['report', 'Am günstigsten sind der Tundra Eco für CHF 789.00 (60 cm, 305 l) und der Frisia Slim für CHF 829.00 (59.7 cm, 318 l).']] },

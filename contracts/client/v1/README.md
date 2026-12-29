@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.12.0 · Owner API**
+**Contract 1.13.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -355,9 +355,12 @@ An installation can include a browser that the owner and the assistant share. `G
 
 - Each window has an owner and a driver. Show both. Send input only for a window whose driver is `you`. `take` moves control to the owner and stops the assistant in the middle of what it does. `give` hands a window of the assistant back to it. A window of the owner is never handed over, and neither is one where they entered a password or code.
 - Draw the assistant’s cursor and an outline from the `box` of a step. Draw them over the picture, never into the page. Keep the page in a frame of its own, so nobody takes its buttons for yours.
-- `jobs` of a message are the jobs that stand under it. Draw each as a card while it goes on, and prefer the newer state in `browserWork` of the workspace. `browsed` marks the message with the result of a job. Show both as one entry that opens the session.
+- `jobs` of a message are the jobs that stand under it. Draw each as a card while it goes on, and leave a small entry only for one that stopped or failed. Prefer the newer state in `browserWork` of the workspace.
+- `session` marks the message with the result of a job. Its body is the complete result, with tables and links. Never shorten it, and offer a way to open the session. `browsed` marks an earlier message that only has a summary. The report is in the session.
 - Several jobs can run at once, each with its own window. `run` of a window names its job. Show the state, `said`, `question` and `form` of a job beside its window and on its card. `messages` of a job hold its own thread, which stays out of the conversation. Send the owner’s words with `POST /v1/chat/browser/runs/{id}/message`.
 - A job with a `form` waits for the owner. Show the site, what the form already contains and the words on its button in a view of your own, never as part of the page or the chat. Send the values only to `POST /v1/chat/browser/runs/{id}/form`. Don’t store them, and clear them when the view closes. The assistant never gets them.
+- A card stays one card from start to end. Show `title`, and below it `doing`, or `step` without it, with the site. `doing` is only a description. Never let it stand in for what a form says. Use `tint` behind the words. With `private` show a lock instead of the picture. What the job needs stands in the same card. `decided` is the last decision, in one quiet line.
+- On the card, name a form with its `button`, `summary` and `site`, and open the whole form before the owner can confirm. With the feature `browserDecisions` they can decline it there: `POST /v1/chat/browser/runs/{id}/decide` with `decline` and its ID. A job with `expired` offers `again`. Both get 409 if the job changed meanwhile.
 - `choices` and `dialog` replace parts that Chrome draws outside the page. Answer with `choose` or `answer`.
 - After a lost connection, connect again and send `watch` for the same window. Never repeat input.
 

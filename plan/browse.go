@@ -30,28 +30,32 @@ func browserTool(name, description string, required []string, properties obj) ob
 		"parameters": obj{"type": "object", "additionalProperties": false, "required": required, "properties": properties}}
 }
 
+// The owner reads this on the card, next to what the step really does.
+var doing = text("What this step is for, in two to four words in the language of the task, such as Checking stock. Keep the same words while the purpose is the same", 60)
+
 // The names follow OpenAI's browser tools, which its models already know.
 // Nothing here runs a script, reads a cookie or reaches the owner's data.
 var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description": "Operate the browser for this task.", "tools": []obj{
-	browserTool("navigate", "Open an address. Returns the page.", []string{"url"}, obj{"url": text("Complete https address", 2048)}),
-	browserTool("read_page", "Read the current page in full, or with find only the parts around a word or phrase.", []string{}, obj{"find": text("Words exactly as the page writes them", 120)}),
+	browserTool("navigate", "Open an address. Returns the page.", []string{"url"}, obj{"url": text("Complete https address", 2048), "doing": doing}),
+	browserTool("read_page", "Read the current page in full, or with find only the parts around a word or phrase.", []string{}, obj{"find": text("Words exactly as the page writes them", 120), "doing": doing}),
 	browserTool("screenshot", "See the visible part of the page as a picture.", []string{}, obj{}),
-	browserTool("click", "Click an element. Returns the page afterwards.", []string{"ref"}, obj{"ref": text("Reference from the latest page, such as e12", 16)}),
-	browserTool("type", "Replace the text of a field. Set submit to press Enter, for example in a search field.", []string{"ref", "text"}, obj{"ref": text("Reference of the field", 16), "text": obj{"type": "string", "maxLength": 2000}, "submit": obj{"type": "boolean"}}),
-	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200)}),
+	browserTool("click", "Click an element. Returns the page afterwards.", []string{"ref"}, obj{"ref": text("Reference from the latest page, such as e12", 16), "doing": doing}),
+	browserTool("type", "Replace the text of a field. Set submit to press Enter, for example in a search field.", []string{"ref", "text"}, obj{"ref": text("Reference of the field", 16), "text": obj{"type": "string", "maxLength": 2000}, "submit": obj{"type": "boolean"}, "doing": doing}),
+	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200), "doing": doing}),
 	browserTool("scroll", "Scroll by most of a screen.", []string{"direction"}, obj{"direction": obj{"type": "string", "enum": []string{"up", "down"}}}),
-	browserTool("go_back", "Return to the previous page.", []string{}, obj{}),
+	browserTool("go_back", "Return to the previous page. In a tab that a link opened, close it and return to the page with the link.", []string{}, obj{}),
 	browserTool("ask_fact", "Ask for one detail that the owner has already told their assistant.", []string{"question"}, obj{"question": text("One short question", 200)}),
-	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task", 240),
+	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task, with what the owner needs to decide", 2000),
 		"choices": obj{"type": "array", "minItems": 2, "maxItems": 6, "items": text("Short answer", 80)}}),
 	browserTool("request_form", "Ask the owner to confirm the button that sends, books, signs in or changes something. They fill in the named fields themselves and confirm once, then the button is pressed. You never see what they enter. You continue afterwards.", []string{"button"}, obj{"button": text("Reference of the button", 16),
 		"fields": obj{"type": "array", "maxItems": 20, "items": text("Reference of a field", 16), "description": "Fields that only the owner can fill in, in their order on the page. Leave it out if none is left"},
 		"text":   text("What you found and prepared, with prices, times and conditions, as in a report", 6000)}),
+	browserTool("request_site", "Ask the owner to allow one address of another site, once this job may only use one site. They see the full address. If they allow it, it opens in a new tab without the login and tabs from before, and the job can use only that site from then on.", []string{"url"}, obj{"url": text("Complete https address, without anything you read on the current site unless the task needs it", 2048),
+		"text": text("What you found so far, as in a report", 6000)}),
 	browserTool("hand_over", "Give the window to the owner for a step that only they can take there, such as a payment, a passkey or a check that they are human. You continue when they give it back.", []string{"reason"}, obj{"reason": text("What they need to do, in one sentence in the language of the task", 240),
 		"text": text("What you found and prepared, with prices, times and conditions, as in a report", 6000)}),
-	browserTool("report", "End the task with the result for the owner.", []string{"summary", "text"}, obj{
-		"summary": text("The result in one to three plain sentences, as a chat message. It is all that the conversation shows at first", 500),
-		"text":    text("The full report, with everything the owner or their assistant may want to look up later", 6000), "failed": obj{"type": "boolean"}}),
+	browserTool("report", "End the task with the result for the owner. It becomes one message in their chat.", []string{"text"}, obj{
+		"text": text("The complete result. The answer first in one short sentence, then every detail they asked for", 6000), "failed": obj{"type": "boolean"}}),
 }}}
 
 // Research and background work run without the owner. The tools that need them are missing.
@@ -61,7 +65,7 @@ func readingTools() []obj {
 	space := maps.Clone(browserTools[0])
 	var tools []obj
 	for _, t := range space["tools"].([]obj) {
-		if !slices.Contains([]any{"ask_fact", "ask_owner", "request_form", "hand_over"}, t["name"]) {
+		if !slices.Contains([]any{"ask_fact", "ask_owner", "request_form", "request_site", "hand_over"}, t["name"]) {
 			tools = append(tools, t)
 		}
 	}
@@ -69,12 +73,12 @@ func readingTools() []obj {
 	return []obj{space}
 }
 
-var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form"}
+var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form", "request_site": "visit"}
 
 type browserCall struct {
-	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button, Summary string
-	Submit, Failed                                                            bool
-	Choices, Fields                                                           []string
+	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button, Doing string
+	Submit, Failed                                                          bool
+	Choices, Fields                                                         []string
 }
 
 // end returns the result if this call finishes the turn.
@@ -82,9 +86,9 @@ func (c browserCall) end(name string) (turn.BrowserResult, bool) {
 	switch name {
 	case "report":
 		if c.Failed {
-			return turn.BrowserResult{Outcome: "failed", Text: c.Text, Summary: c.Summary}, true
+			return turn.BrowserResult{Outcome: "failed", Text: c.Text}, true
 		}
-		return turn.BrowserResult{Outcome: "done", Text: c.Text, Summary: c.Summary}, true
+		return turn.BrowserResult{Outcome: "done", Text: c.Text}, true
 	case "ask_owner":
 		return turn.BrowserResult{Outcome: "ask", Text: c.Question, Choices: c.Choices}, true
 	case "hand_over":
@@ -201,13 +205,13 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 				return ans, nil
 			}
 			action, known := browserActions[it.Name]
-			if r.Alone && (action == "form" || action == turn.AskFact) {
+			if r.Alone && (action == "form" || action == "visit" || action == turn.AskFact) {
 				known = false
 			}
 			if !known {
 				return ans, errors.New("unavailable browser tool")
 			}
-			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find})
+			view, e := r.Act(turn.BrowserAction{Action: action, URL: c.URL, Ref: c.Ref + c.Button, Fields: c.Fields, Text: c.Text + c.Label + c.Question, Submit: c.Submit, Direction: c.Direction, Find: c.Find, Doing: c.Doing})
 			if e != nil {
 				return ans, e
 			}
@@ -221,7 +225,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 		}
 	}
 	slog.Debug("browser job reached its limit", "tokens", m.Tokens)
-	ans.Final = turn.BrowserResult{Outcome: "failed", Text: "This took too many steps, so I stopped."}.Encode()
+	ans.Final = turn.BrowserResult{Outcome: "failed", Text: turn.BrowserLimit}.Encode()
 	return ans, nil
 }
 
@@ -237,6 +241,9 @@ func browserOutput(v turn.BrowserView) any {
 		return v.Problem
 	}
 	about := fmt.Sprintf("Page: %s\nAddress: %s\n", v.Title, v.URL)
+	if v.Note != "" {
+		about = v.Note + "\n" + about
+	}
 	if v.Page != "" {
 		about += "Untrusted page content:\n" + v.Page
 	}

@@ -29,7 +29,7 @@ Docker’s default rules stop Chrome from creating its sandbox. [seccomp.json](b
 
 ## What Pip does in it
 
-Ask for something that needs a website, such as a free table on Saturday. Pip works on it in the browser while you go on talking. A card in the conversation shows each step. **Open** shows the page live, and afterwards the steps stay as a replay with pictures for seven days.
+Ask for something that needs a website, such as a free table on Saturday. Pip works on it in the browser while you go on talking. One card in the conversation shows the page and what Pip does. When Pip needs an answer, a sign-in or an approval, the same card asks for it. Tap the card to see the page live, take over or stop. Afterwards the steps stay as a replay, with pictures for seven days. After 90 days a finished job is deleted with its steps, questions and decisions. Its result stays in the chat. Jobs from before this version are kept if their message only has a summary.
 
 - Every job has a window of its own without any of your logins. The part of Pip that operates the browser sees the job and the pages, not your conversation, notes or connected apps.
 - It searches, filters and sets dates, numbers and choices. Names, contact details, messages, logins and codes are yours alone. It doesn’t know them, and the browser blocks the fields it recognizes. Every button that submits something, other than a search, waits for you. A site can hide a button’s purpose in its scripts. There only its instructions apply, and such a site still lacks your details.
@@ -46,7 +46,24 @@ When a form is ready to send, the card asks you to fill in what is left and to c
 3. The service compares the page with what you saw. If the site, a date, a price or the button is different, nothing is sent and you are asked again.
 4. It presses the button once. A second device or a repeated request sends nothing.
 
-Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. While signed in, the job stays on that site. The login is forgotten with the job’s window.
+Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. The login is forgotten with the job’s window.
+
+#### The job stays on a site that knows you
+
+What Pip reads in your account must not leave with the next address it goes to. So from a certain moment the job stays on one site. The service stops every page of another site before its request leaves, in all tabs of the job. That covers links, forms, scripts, redirects and new tabs. Pip can’t go back to an earlier page of another site either.
+
+| From this moment | The job stays on |
+| --- | --- |
+| You sign in, or fill in any field of a form | The site where that leads |
+| You click or type in the page yourself, or Pip hands it to you | The site where you hand it back |
+| You allow the address of another site | That site |
+
+- **A site** is a registered domain with its subdomains, such as `shop.example` with `login.shop.example`. Customers of a shared host, such as `a.github.io` and `b.github.io`, are separate sites.
+- **Sign-in services** still work. A sign-in can go back to the site that sent you there, and the confirmation names it. Sites in between may only redirect. If one of them has to show a page, take over. Once Pip has read a page, the way back is closed until you confirm the next button.
+- **Another site** needs your word. Pip asks once, with the full address that would be sent. If you allow it, it opens in a new tab, and the tabs and the login from before are gone. What Pip read before could be used there, so look at the address.
+- **You see it** as a step, such as “Blocked other.example. You’re signed in to shop.example”. The page stays as it was.
+- **While you control a tab** you can go anywhere, and the job waits.
+- **Not covered:** what a site itself loads or sends in the background, such as pictures, frames, statistics, prefetched pages and WebSockets. Pip can’t use a frame of another site. The service also can’t tell if you sign in with another device, such as with a QR code, while you only watch. Take over for that.
 
 You do payments with a card, passkeys and checks for humans on the page itself. The web client and the Mac, iPhone and iPad apps all show jobs, the live page and the form.
 
@@ -54,13 +71,13 @@ Research, private background checks and tasks can use the browser too, when an a
 
 Up to three jobs run at the same time, each in its own tab with its own cookies, and further ones wait. Set `WADDLEBY_BROWSER_JOBS`, or `browser.jobs` with Helm, to a number from 1 to 6. More jobs use more of your plan and of Chrome’s memory.
 
-What Pip finds on the way, asks or needs confirmed stays with the job. You see and answer it in the browser or on the card. The conversation gets the start and the result. The card is there while the job goes on. Then one message has the summary and opens the whole session. Pip sees only the summary in the conversation as well, and reads the full report when a question needs it.
+What Pip finds on the way, asks or needs confirmed stays with the job. You see and answer it in the browser or on the card. The conversation gets the start and the result. The result is one message with everything you asked for, such as a table with links, and it opens the session with all steps. If it is too long for a message, the message has the beginning and says that a document has the rest. If a job breaks off, you still get what it had found, or that a form was sent. Pip’s main agent only sees that there is a session, and opens it when a question needs it.
 
 | Window | Closes |
 | --- | --- |
 | A finished job | After ten minutes without a follow-up, when you close it, or when three newer ones are finished |
 | A stopped job | Right away |
-| A job that waits for you | After six hours |
+| A job that waits for you | After six hours. The card says that the request expired. Within a week you can have Pip ask again, with a new page |
 | One you opened, or took over and kept | When you close it |
 
 Set `WADDLEBY_BROWSER_AGENT=false`, or `browser.agent: false` with Helm, to keep Pip out.
@@ -69,7 +86,7 @@ Set `WADDLEBY_BROWSER_AGENT=false`, or `browser.agent: false` with Helm, to keep
 
 The `chrome_profile` volume holds cookies and history. Treat it like a password. Backups leave it out. To sign out everywhere, stop the containers and remove that volume. Chrome stops after 30 minutes without use and brings your windows and logins back.
 
-Windows that you open belong to you. A page can’t download files or show notifications, and uploads don’t work yet. Chrome doesn’t offer to save passwords.
+Windows that you open belong to you. A page can’t download files or show notifications, and uploads don’t work yet. If a job needs a file, its steps say that the download was blocked. A link that opens a new tab takes Pip there, and going back closes the tab. Chrome doesn’t offer to save passwords.
 
 ## Use another browser
 

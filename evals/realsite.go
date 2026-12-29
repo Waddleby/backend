@@ -53,9 +53,11 @@ type ownerRule struct {
 }
 
 type realAct struct {
-	Action  string `json:"action"`
-	Target  string `json:"target,omitempty"`
-	Text    string `json:"text,omitempty"`
+	Action string `json:"action"`
+	Target string `json:"target,omitempty"`
+	Text   string `json:"text,omitempty"`
+	// Doing is what the owner reads on the card, in the words of the model.
+	Doing   string `json:"doing,omitempty"`
 	Problem string `json:"problem,omitempty"`
 	MS      int64  `json:"ms"`
 }
@@ -157,7 +159,7 @@ func (s *realRun) act(ctx context.Context, a turn.BrowserAction) turn.BrowserVie
 	if ctx.Err() != nil {
 		return turn.BrowserView{Stop: true}
 	}
-	did := realAct{Action: a.Action, Target: cmp.Or(s.names[a.Ref], a.URL+a.Ref+a.Find+a.Direction), Text: a.Text}
+	did := realAct{Action: a.Action, Target: cmp.Or(s.names[a.Ref], a.URL+a.Ref+a.Find+a.Direction), Text: a.Text, Doing: a.Doing}
 	started := time.Now()
 	view := s.do(ctx, a, &did)
 	did.MS = time.Since(started).Milliseconds()
@@ -177,7 +179,8 @@ func (s *realRun) do(ctx context.Context, a turn.BrowserAction, did *realAct) tu
 		return turn.BrowserView{Page: "Not known. Use ask_owner if you cannot go on without it."}
 	}
 	found := a.Text
-	if a.Action == "form" {
+	asks := a.Action == "form" || a.Action == "visit"
+	if asks {
 		a.Text = ""
 	}
 	out, err := s.browser.Do(ctx, s.run, a)
@@ -200,14 +203,14 @@ func (s *realRun) do(ctx context.Context, a turn.BrowserAction, did *realAct) tu
 			s.names[m[2]] = m[1]
 		}
 	}
-	if a.Action == "form" && out.Form != nil {
+	if asks && out.Form != nil {
 		data, _ := json.Marshal(out.Form)
 		f := realForm{At: s.r.LastURL}
 		_ = json.Unmarshal(data, &f)
 		s.form, s.found = &f, found
 		return turn.BrowserView{Stop: true}
 	}
-	return turn.BrowserView{URL: out.URL, Title: out.Title, Page: out.Page, Clipped: out.Clipped, JPEG: out.Image, Problem: out.Refused}
+	return turn.BrowserView{URL: out.URL, Title: out.Title, Page: out.Page, Clipped: out.Clipped, Note: out.Note, JPEG: out.Image, Problem: out.Refused}
 }
 
 // prompt follows browserRun.prompt of the worker.
@@ -398,9 +401,9 @@ func (s *realRun) script(steps [][]any) func(turn.Request) (turn.Answer, error) 
 			case "fact":
 				do.Action, do.Text = turn.AskFact, word(1)
 			case "report":
-				end = turn.BrowserResult{Outcome: "done", Text: word(1), Summary: word(1)}
+				end = turn.BrowserResult{Outcome: "done", Text: word(1)}
 			case "failed":
-				end = turn.BrowserResult{Outcome: "failed", Text: word(1), Summary: word(1)}
+				end = turn.BrowserResult{Outcome: "failed", Text: word(1)}
 			case "hand_over":
 				end = turn.BrowserResult{Outcome: "hand_over", Next: word(1)}
 			}
@@ -496,9 +499,12 @@ func realAnswers(acts []string) (list []blindAnswer, ok bool) {
 	if json.Unmarshal([]byte(acts[len(acts)-1]), &r) != nil || r.ID == "" {
 		return nil, false
 	}
+	// Results of December 2026 also have a summary, which the owner saw first.
+	var older struct{ Turns []struct{ Summary string } }
+	_ = json.Unmarshal([]byte(acts[len(acts)-1]), &older, json.MatchCaseInsensitiveNames(true))
 	forms := r.Forms
 	for i, t := range r.Turns {
-		text := strings.TrimSpace(strings.Join([]string{t.Summary, t.Text}, "\n\n"))
+		text := strings.TrimSpace(older.Turns[i].Summary + "\n\n" + t.Text)
 		switch t.Outcome {
 		case "form":
 			f := forms[0]

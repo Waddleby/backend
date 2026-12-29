@@ -22,7 +22,13 @@ type outageFixture struct {
 
 func newOutageFixture(t *testing.T) outageFixture {
 	f := outageFixture{disposable(t), time.Now()}
-	f.store.schedule, _ = NewSchedulePolicy("UTC", "00:00-00:00", true, true)
+	// It is midday for the owner, whenever this runs. In the morning a summary
+	// joins the morning brief and has its title. Etc/GMT+3 is behind UTC.
+	var err error
+	f.store.schedule, err = NewSchedulePolicy(fmt.Sprintf("Etc/GMT%+d", f.now.UTC().Hour()-12), "00:00-00:00", true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f.exec("UPDATE chat_automation SET paused=false,last_brief=current_date+1")
 	f.store.EnablePush()
 	registration, _ := json.Marshal(map[string]any{"chatId": f.chat, "deviceId": newID(), "token": strings.Repeat("ab", 32), "zone": "UTC"})
@@ -261,7 +267,7 @@ func TestInterruptedCheckDatabase(t *testing.T) {
 		if err != nil || j == nil {
 			t.Fatal("claim", err)
 		}
-		f.exec("INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,'route',$3,'{}')", attemptID(), j.id, j.lease)
+		f.exec("INSERT INTO inference_attempts(id,job_id,kind,lease_at,inputs) VALUES($1,$2,'route',$3,jsonb_build_object('at',$3::timestamptz))", attemptID(), j.id, j.lease)
 		fresh := NewStore(f.store.db, f.store.schedule, nil)
 		if stored {
 			recoverResults, err := fresh.Recovery(f.ctx, func(context.Context, string, bool) (turn.Answer, bool, error) {

@@ -441,7 +441,7 @@ func TestForgettingDatabase(t *testing.T) {
 	}
 	exec("UPDATE browser_runs SET state='running',claimed_at=now() WHERE id=$1", run)
 	if err := s.withClock(ctx, "test", func(tx pgx.Tx) error {
-		if err := s.endBrowser(ctx, tx, run, bare, "done", "Two harbour hotels have a lift.", "Two harbour hotels have a lift."); err != nil {
+		if err := s.endBrowser(ctx, tx, run, bare, "done", "Two harbour hotels have a lift."); err != nil {
 			return err
 		}
 		return queueCallback(ctx, tx, bare, worker, 1, "wake_parent", "The harbour hotels were compared")

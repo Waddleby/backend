@@ -52,11 +52,17 @@ type Reply struct {
 	Title   string `json:"title"`
 	Page    string `json:"page"`
 	Clipped bool   `json:"clipped"`
+	// Note says what else happened, such as a new tab. The service writes it.
+	Note    string `json:"note"`
 	Image   []byte `json:"image"`
 	Step    *Step  `json:"step"`
 	Picture []byte `json:"picture"`
-	// Form waits for the owner now.
+	// Private means that the pages of this job can show details of the owner.
+	Private bool `json:"private"`
+	// Form waits for the owner now. A status has only its ID, as asks, because
+	// one field with two shapes makes the whole reply unreadable.
 	Form *agenttools.BrowserForm `json:"form"`
+	Asks string                  `json:"asks"`
 	// Only for a status request.
 	Open   bool   `json:"open"`
 	Driver string `json:"driver"`
@@ -88,6 +94,7 @@ type Sent struct {
 	State   string `json:"state"`
 	Message string `json:"message"`
 	URL     string `json:"url"`
+	Private bool   `json:"private"`
 	Step    *Step  `json:"step"`
 	Picture []byte `json:"picture"`
 }
