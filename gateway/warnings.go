@@ -3,6 +3,9 @@ package gateway
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
+	"io"
+	"mime"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -35,9 +38,9 @@ const (
 // manyGuests is more than a usual meeting.
 const manyGuests = 10
 
-// warn runs before the owner sees the request. A lookup that fails says
-// nothing, because "could not check" on every card would soon be ignored.
-// Caller must not hold c.mu.
+// warn runs before the owner sees the request. It says when a mailbox did not
+// answer, but not when there is none to ask, because a line on every card would
+// soon be ignored. Caller must not hold c.mu.
 func (c *Service) warn(ctx context.Context, t target, r rule, q turn.ToolQuery, seen *sighting, elsewhere bool) []integration.PromptWarning {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
@@ -56,7 +59,11 @@ func (c *Service) warn(ctx context.Context, t target, r rule, q turn.ToolQuery, 
 	}
 	var odd, unknown string
 	if len(to) > 0 {
-		odd, unknown = addressed(c.strangers(ctx, t, to, seen))
+		found, compared := c.strangers(ctx, t, to, seen)
+		odd, unknown = addressed(found)
+		if !compared {
+			unknown = strings.TrimSpace(unknown + " Not every address could be compared with the ones you know.")
+		}
 	}
 	add(warnLookalike, odd)
 	if found := sensitive(text); len(found) > 0 {
@@ -74,14 +81,22 @@ func (c *Service) warn(ctx context.Context, t target, r rule, q turn.ToolQuery, 
 
 // stranger is an address the owner never wrote to. Like is the known address it
 // could be taken for. Domain is set if nobody there got mail from the owner.
-type stranger struct{ address, like, domain string }
+// Nothing is known about an unchecked one.
+type stranger struct {
+	address, like, domain string
+	unchecked             bool
+}
 
 // addressed puts all look-alikes into one line and all other strangers into
-// another.
+// another, which also names those that could not be checked.
 func addressed(found []stranger) (odd, unknown string) {
-	var alike, others []string
+	var alike, others, unchecked []string
 	for _, s := range found {
-		s = stranger{short(s.address), short(s.like), short(s.domain)}
+		s.address, s.like, s.domain = short(s.address), short(s.like), short(s.domain)
+		if s.unchecked {
+			unchecked = append(unchecked, s.address)
+			continue
+		}
 		if s.like != "" {
 			odd = s.address + " is almost the same as " + s.like + ", but not the same address. You have never written to it."
 			alike = append(alike, s.address+" (not "+s.like+")")
@@ -99,6 +114,9 @@ func addressed(found []stranger) (odd, unknown string) {
 	}
 	if len(others) > 1 {
 		unknown = "You have never written to " + named(others) + "."
+	}
+	if len(unchecked) > 0 {
+		unknown = strings.TrimSpace(unknown + " Could not check whether you know " + named(unchecked) + ".")
 	}
 	return odd, unknown
 }
@@ -225,146 +243,280 @@ var publicMail = strings.Fields(`gmail.com googlemail.com outlook.com hotmail.co
 
 // strangers finds the addresses the owner never wrote to. The mailbox of
 // the same account knows. Someone who takes part in the conversation is no
-// stranger, but can still pretend to be someone else.
-func (c *Service) strangers(ctx context.Context, t target, to []string, seen *sighting) []stranger {
-	box, bp, own := c.sentMail(t)
-	if box.ID == "" {
-		return nil
+// stranger, but can still pretend to be someone else. Not compared means that
+// one of them can be a look-alike without saying so.
+func (c *Service) strangers(ctx context.Context, t target, to []string, seen *sighting) (found []stranger, compared bool) {
+	if t.Service != "gmail" {
+		c.learnAddresses(ctx, t)
 	}
-	token, err := c.accountToken(ctx, box)
+	box, bp, own, unsure := c.sentMail(t)
+	if box.ID == "" && !unsure {
+		return nil, true
+	}
+	has := func(list []string, address string) bool {
+		return slices.ContainsFunc(list, func(k string) bool { return strings.EqualFold(k, address) })
+	}
+	to = slices.DeleteFunc(slices.Clone(to), func(address string) bool { return address == "" || has(own, address) })
+	token, err := "", errDenied
+	if box.ID != "" {
+		token, err = c.accountToken(ctx, box)
+	}
 	if err != nil {
-		return nil
+		for _, address := range to {
+			found = append(found, stranger{address: address, unchecked: true})
+		}
+		return found, true
 	}
 	g := googleReader{token: token, current: func() bool { return ctx.Err() == nil && c.current(box, bp.Rev) }}
+	var plain, names, fresh []string
+	for _, address := range to {
+		if plainAddress.MatchString(address) {
+			plain = append(plain, address)
+		}
+	}
+	wrote, failed := g.wroteToEach(ctx, plain)
+	for _, address := range to {
+		if slices.Contains(wrote, address) || slices.Contains(failed, address) {
+			continue
+		}
+		fresh = append(fresh, address)
+		if name, _ := splitAddress(address); plainAddress.MatchString(name+"@x") && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	known, compared := own, true
+	if len(fresh) > 0 {
+		var more []string
+		more, compared = g.correspondents(ctx, names)
+		known = slices.Concat(own, more)
+	}
 	var here []string
 	if seen != nil {
 		here = seen.people
+		compared = compared && (len(fresh) == 0 || !seen.unread)
 	}
-	recent := sync.OnceValue(func() []string { return g.recipients(ctx, url.Values{"labelIds": {"SENT"}, "maxResults": {"25"}}) })
-	found := make([]stranger, len(to))
-	group, sub := errgroup.WithContext(ctx)
-	group.SetLimit(4)
-	for i, address := range to {
-		same := func(k string) bool { return strings.EqualFold(k, address) }
-		if slices.ContainsFunc(own, same) {
+	for _, address := range to {
+		if slices.Contains(failed, address) {
+			found = append(found, stranger{address: address, unchecked: true})
 			continue
 		}
-		group.Go(func() error {
-			name, domain := splitAddress(address)
-			plain := plainAddress.MatchString(address)
-			if plain {
-				if wrote, err := g.wroteTo(sub, address); err != nil || wrote {
-					return nil //nolint:nilerr // A failed lookup is no finding.
-				}
+		if !slices.Contains(fresh, address) {
+			continue
+		}
+		_, domain := splitAddress(address)
+		others := slices.Clone(known)
+		for _, k := range here {
+			// Colleagues in one conversation often have similar names.
+			if _, other := splitAddress(k); other != domain {
+				others = append(others, k)
 			}
-			known := slices.Concat(own, recent())
-			if plainAddress.MatchString(name + "@x") {
-				// The real one can be older than the last few mails.
-				known = append(known, g.recipients(sub, url.Values{"q": {"in:sent to:" + name}, "maxResults": {"10"}})...)
-			}
-			for _, k := range here {
-				// Colleagues in one conversation often have similar names.
-				if _, other := splitAddress(k); other != domain {
-					known = append(known, k)
-				}
-			}
-			if like := lookalike(address, known); like != "" {
-				found[i] = stranger{address: address, like: like}
-				return nil
-			}
-			if slices.ContainsFunc(here, same) {
-				return nil
-			}
-			found[i].address = address
-			if plain && !slices.Contains(publicMail, domain) {
-				if wrote, err := g.wroteTo(sub, domain); err == nil && !wrote {
-					found[i].domain = domain
-				}
-			}
-			return nil
-		})
+		}
+		if like := lookalike(address, others); like != "" || !has(here, address) {
+			found = append(found, stranger{address: address, like: like})
+		}
 	}
-	_ = group.Wait()
-	return slices.DeleteFunc(found, func(s stranger) bool { return s.address == "" })
+	unlike := func(s stranger) bool { return s.like == "" && !s.unchecked }
+	first := slices.IndexFunc(found, unlike)
+	if first < 0 {
+		return found, compared
+	}
+	// Only the line about a single one has room for the domain.
+	if one := found[first].address; slices.Contains(plain, one) && !slices.ContainsFunc(found[first+1:], unlike) {
+		if _, domain := splitAddress(one); !slices.Contains(publicMail, domain) {
+			if wrote, err := g.wroteTo(ctx, domain); err == nil && !wrote {
+				found[first].domain = domain
+			}
+		}
+	}
+	return found, compared
+}
+
+// learnAddresses finds out now which mailbox belongs to an account. After a
+// restart, or without scheduled checks, nothing else has.
+func (c *Service) learnAddresses(ctx context.Context, t target) {
+	var group sync.WaitGroup
+	c.mu.Lock()
+	targets, _ := c.targets()
+	for _, x := range targets {
+		if x.ID != t.ID && x.Service != "gmail" || c.addresses[x.Entry.GrantID].value != "" {
+			continue
+		}
+		p, err := c.policy(x)
+		if look, _ := readableBy(x, p, "search_threads"); err != nil || x.ID != t.ID && !look {
+			continue
+		}
+		// The hour between two attempts is for scheduled checks, not for this.
+		delete(c.addresses, x.Entry.GrantID)
+		group.Go(func() { c.learnAddress(ctx, x, p) })
+	}
+	c.mu.Unlock()
+	group.Wait()
 }
 
 // sentMail is the mailbox that belongs to an account, if Pip may search it,
-// and every address of the owner.
-func (c *Service) sentMail(t target) (target, policy, []string) {
+// and every address of the owner. Unsure means that none was found because a
+// lookup failed, so there may be one.
+func (c *Service) sentMail(t target) (box target, bp policy, own []string, unsure bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	targets, err := c.targets()
 	if err != nil {
-		return target{}, policy{}, nil
+		return target{}, policy{}, nil, true
 	}
-	var own []string
 	for _, a := range c.addresses {
 		if a.value != "" {
 			own = append(own, a.value)
 		}
 	}
 	mine := c.addresses[t.Entry.GrantID].value
-	var box target
-	var bp policy
 	for _, x := range targets {
-		if x.Service != "gmail" || t.Service == "gmail" && x.ID != t.ID || t.Service != "gmail" && (mine == "" || !strings.EqualFold(c.addresses[x.Entry.GrantID].value, mine)) {
+		if x.Service != "gmail" || t.Service == "gmail" && x.ID != t.ID {
 			continue
 		}
 		xp, err := c.policy(x)
-		if look, _ := readableBy(x, xp, "search_threads"); err == nil && look {
+		if look, _ := readableBy(x, xp, "search_threads"); err == nil && !look {
+			continue
+		}
+		its := c.addresses[x.Entry.GrantID].value
+		switch {
+		case err != nil || t.Service != "gmail" && (mine == "" || its == ""):
+			unsure = true
+		case t.Service == "gmail" || strings.EqualFold(its, mine):
 			box, bp = x, xp
 		}
 	}
-	return box, bp, own
+	return box, bp, own, unsure
 }
 
-func (g googleReader) wroteTo(ctx context.Context, whom string) (bool, error) {
+// sentTo is the Gmail search for mail to any of these. Each must be plain.
+func sentTo(whom ...string) string {
+	var q strings.Builder
+	for _, w := range whom {
+		q.WriteString(" to:" + w + " cc:" + w + " bcc:" + w)
+	}
+	return "in:sent {" + strings.TrimSpace(q.String()) + "}"
+}
+
+func (g googleReader) wroteTo(ctx context.Context, whom ...string) (bool, error) {
 	var page struct {
 		Messages []gmailRef `json:"messages"`
 	}
-	err := g.get(ctx, "messages", url.Values{"q": {"in:sent {to:" + whom + " cc:" + whom + " bcc:" + whom + "}"}, "maxResults": {"1"}, "fields": {"messages(id)"}}, &page)
+	err := g.get(ctx, "messages", url.Values{"q": {sentTo(whom...)}, "maxResults": {"1"}, "fields": {"messages(id)"}}, &page)
 	return len(page.Messages) > 0, err
 }
 
-// recipients are the people of some sent mails. Only an address the owner never
-// wrote to is compared with them, so this is rarely read.
-func (g googleReader) recipients(ctx context.Context, params url.Values) []string {
-	var page struct {
-		Messages []gmailRef `json:"messages"`
-	}
-	params.Set("fields", "messages(id)")
-	if g.get(ctx, "messages", params, &page) != nil {
-		return nil
-	}
-	rows := make([][]string, len(page.Messages))
-	group, sub := errgroup.WithContext(ctx)
-	group.SetLimit(8)
-	for i, m := range page.Messages {
+// wroteToEach asks about five at once, because often the owner wrote to none
+// of them. Only otherwise it asks about each.
+func (g googleReader) wroteToEach(ctx context.Context, whom []string) (wrote, failed []string) {
+	var mu sync.Mutex
+	var group errgroup.Group
+	group.SetLimit(4)
+	for five := range slices.Chunk(whom, 5) {
 		group.Go(func() error {
-			var one apiMail
-			if gmailMessageID.MatchString(m.ID) && g.get(sub, "messages/"+m.ID, url.Values{"format": {"metadata"}, "metadataHeaders": {"To", "Cc"}, "fields": {"payload(headers)"}}, &one) == nil {
-				rows[i] = one.people()
+			some, err := g.wroteTo(ctx, five...)
+			for _, w := range five {
+				one, e := some, err
+				if some && len(five) > 1 {
+					one, e = g.wroteTo(ctx, w)
+				}
+				mu.Lock()
+				if e != nil {
+					failed = append(failed, w)
+				} else if one {
+					wrote = append(wrote, w)
+				}
+				mu.Unlock()
 			}
 			return nil
 		})
 	}
 	_ = group.Wait()
-	return slices.Concat(rows...)
+	return wrote, failed
 }
 
-// people are all addresses in the headers of a mail.
-func (m apiMail) people() []string {
-	var out []string
+// correspondents are people the owner wrote to lately, and before that to someone
+// with one of these names. Not all means that a lookup failed.
+func (g googleReader) correspondents(ctx context.Context, names []string) (out []string, all bool) {
+	hits, failed := g.wroteToEach(ctx, names)
+	// Gmail limits the requests of one second, so many names get fewer mails each.
+	each := max(3, 10/max(1, len(hits)))
+	rows, errs := make([][]string, len(hits)+1), make([]error, len(hits)+1)
+	var group errgroup.Group
+	group.SetLimit(4)
+	group.Go(func() error {
+		rows[0], errs[0] = g.recipients(ctx, url.Values{"labelIds": {"SENT"}}, 25)
+		return nil
+	})
+	for i, name := range hits {
+		group.Go(func() error {
+			rows[i+1], errs[i+1] = g.recipients(ctx, url.Values{"q": {sentTo(name)}}, each)
+			return nil
+		})
+	}
+	_ = group.Wait()
+	return slices.Concat(rows...), len(failed) == 0 && errors.Join(errs...) == nil
+}
+
+// recipients are the people of at most this many sent mails. Only an address the owner never
+// wrote to is compared with them, so this is rarely read.
+func (g googleReader) recipients(ctx context.Context, params url.Values, most int) ([]string, error) {
+	var page struct {
+		Messages []gmailRef `json:"messages"`
+	}
+	params.Set("fields", "messages(id)")
+	params.Set("maxResults", strconv.Itoa(most))
+	if err := g.get(ctx, "messages", params, &page); err != nil {
+		return nil, err
+	}
+	page.Messages = page.Messages[:min(len(page.Messages), most)]
+	rows, errs := make([][]string, len(page.Messages)), make([]error, len(page.Messages))
+	var group errgroup.Group
+	group.SetLimit(8)
+	for i, m := range page.Messages {
+		if !gmailMessageID.MatchString(m.ID) {
+			continue
+		}
+		group.Go(func() error {
+			var one apiMail
+			err := g.get(ctx, "messages/"+m.ID, url.Values{"format": {"metadata"}, "metadataHeaders": {"To", "Cc"}, "fields": {"payload(headers)"}}, &one)
+			var all bool
+			if rows[i], all = one.people(); err == nil && !all {
+				err = errUnreadable
+			}
+			errs[i] = err
+			return nil
+		})
+	}
+	_ = group.Wait()
+	return slices.Concat(rows...), errors.Join(errs...)
+}
+
+var errUnreadable = errors.New("unreadable address header")
+
+// addressList needs only the addresses, so a name in a character set that Go
+// does not know is no reason to give up on them.
+var addressList = mail.AddressParser{WordDecoder: &mime.WordDecoder{CharsetReader: func(_ string, in io.Reader) (io.Reader, error) { return in, nil }}}
+
+// people are the addresses in the headers of a mail. A quoted name can hold
+// whole sentences, and a warning names these addresses, so it is left out. Not
+// all means that a header could not be read.
+func (m apiMail) people() (out []string, all bool) {
+	all = true
 	for _, h := range m.Payload.Headers {
 		switch strings.ToLower(h.Name) {
 		case "from", "to", "cc", "reply-to":
-			list, _ := mail.ParseAddressList(h.Value)
+			list, err := addressList.ParseList(h.Value)
+			if err != nil && strings.TrimSpace(h.Value) != "" {
+				all = false
+			}
 			for _, a := range list {
-				out = append(out, a.Address)
+				if mailAddress(a.Address) {
+					out = append(out, a.Address)
+				}
 			}
 		}
 	}
-	return out
+	return out, all
 }
 
 // lookalike finds a known address that a reader would take for this one.

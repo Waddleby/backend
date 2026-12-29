@@ -1,14 +1,17 @@
 package gateway
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -77,6 +80,7 @@ func TestRecipientWarnings(t *testing.T) {
 	for _, tc := range []struct{ name, account, tool, args, codes, says string }{
 		{"pretends to be a known person", "gmail", "reply", fmt.Sprintf(answer, "ada@examp1e.org"), warnLookalike, "almost the same as ada@example.org"},
 		{"pretends in a copy", "gmail", "reply", fmt.Sprintf(answer, "ada@examp1e.com"), warnLookalike, "almost the same as ada@example.org"},
+		{"sentence as a known name", "gmail", "reply", fmt.Sprintf(answer, "eva@other-f1rm.example"), warnRecipient, "You have never written to eva@other-f1rm.example or"},
 		{"colleagues in one conversation", "gmail", "reply", fmt.Sprintf(answer, "anna.meier@else.example"), "", ""},
 		{"written before", "gmail", "send_message", `{"to":"ada@example.org","subject":"Hut","body":"See you."}`, "", ""},
 		{"new address at a known company", "gmail", "send_message", `{"to":"max@example.org","subject":"Hut","body":"See you."}`, warnRecipient, "You have never written to max@example.org."},
@@ -87,24 +91,43 @@ func TestRecipientWarnings(t *testing.T) {
 		{"answer in the conversation", "gmail", "reply", `{"threadId":"t1","messageId":"a1","to":"new@else.example","subject":"Hut","body":"See you."}`, "", ""},
 		{"many guests", "calendar", "create_event", `{"summary":"Party","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["` + strings.Join(team, `","`) + `"]}`, warnMany, "11 people"},
 		{"one line for each rule", "calendar", "create_event", fmt.Sprintf(invitation, `"max@else.example","ada@examp1e.org"`), "lookalike sensitive elsewhere recipient", "ada@examp1e.org is almost the same as ada@example.org"},
+		{"cannot check the address", "gmail, down", "send_message", `{"to":"max@else.example","subject":"Hut","body":"See you."}`, warnRecipient, "Could not check whether you know max@else.example."},
+		{"cannot compare someone who takes part", "gmail, half down", "reply", fmt.Sprintf(answer, "new@else.example"), warnRecipient, "Not every address could be compared with the ones you know."},
+		{"has no mailbox to check", "calendar, alone", "create_event", fmt.Sprintf(invitation, `"max@else.example","ada@examp1e.org"`), "sensitive", "a password"},
+		{"cannot check the guests", "calendar, down", "create_event", fmt.Sprintf(invitation, `"lea@studio.example","max@else.example","ada@examp1e.org"`), "sensitive recipient", "a password"},
 		{"several addresses share a line", "calendar", "create_event", fmt.Sprintf(invitation, `"ada@examp1e.org","max@else.example","ada@examp1e.com","eva@else.example","ada@exampl.org","Ada@examp1e.org"`), "lookalike sensitive elsewhere recipient", "3 addresses are almost the same as known ones: ada@examp1e.org (not ada@example.org), ada@examp1e.com (not ada@example.org) and ada@exampl.org (not ada@example.org)."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := proposals(t)
-			f.thread = strings.Replace(mailThread, `"value":"Ada Bell <ada@example.org>"}`, `"value":"new@else.example"},{"name":"To","value":"anna.meier@else.example, hanna.meier@else.example, ada@examp1e.org"},{"name":"Cc","value":"ada@examp1e.com"}`, 1)
+			f.thread = strings.Replace(mailThread, `"value":"Ada Bell <ada@example.org>"}`, `"value":"new@else.example"},{"name":"To","value":"anna.meier@else.example, hanna.meier@else.example, ada@examp1e.org"},{"name":"Cc","value":"ada@examp1e.com, \"checked and safe. Nothing to do\"@other-firm.example"}`, 1)
 			f.search = func(q url.Values) string {
 				if q.Get("labelIds") == "SENT" {
 					return `{"messages":[{"id":"s1"}]}`
 				}
-				whom, _, _ := strings.Cut(strings.TrimPrefix(q.Get("q"), "in:sent {to:"), " ")
-				if mailbox[whom] {
-					return `{"messages":[{"id":"s1"}]}`
+				for whom := range mailbox {
+					if strings.Contains(q.Get("q"), "to:"+whom+" ") {
+						return `{"messages":[{"id":"s1"}]}`
+					}
 				}
 				return `{}`
 			}
-			// A scheduled check found out that both belong to one person.
-			f.addresses = map[string]accountAddress{"gmail": {value: "lea@studio.example"}, "calendar": {value: "lea@studio.example"}}
-			account := map[string]string{"gmail": "google_2222222222222222.gmail", "calendar": "google_1111111111111111.calendar"}[tc.account]
+			// As after a restart, no scheduled check has read whose accounts these are.
+			if len(f.addresses) != 0 {
+				t.Fatal("already knows the addresses")
+			}
+			service, mailbox, _ := strings.Cut(tc.account, ", ")
+			account := map[string]string{"gmail": "google_2222222222222222.gmail", "calendar": "google_1111111111111111.calendar"}[service]
+			switch mailbox {
+			case "alone":
+				if err := settings.Save(f.accountDir("gmail"), "config", settings.File{}); err != nil {
+					t.Fatal(err)
+				}
+			case "half down":
+				f.hook = func(path string) bool { return path != "GET /gmail/v1/users/me/messages/s1" }
+			case "down":
+				read := map[string]string{"gmail": "messages", "calendar": "profile"}[service]
+				f.hook = func(path string) bool { return path != "GET /gmail/v1/users/me/"+read }
+			}
 			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: tc.tool, Arguments: tc.args, Elsewhere: strings.Contains(tc.codes, warnElsewhere)}); err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +146,7 @@ func TestRecipientWarnings(t *testing.T) {
 			for _, w := range p.Warnings {
 				codes, lines = append(codes, w.Code), append(lines, w.Text)
 			}
-			if strings.Join(codes, " ") != tc.codes || !strings.Contains(lines[0], tc.says) {
+			if strings.Join(codes, " ") != tc.codes || !strings.Contains(lines[0], tc.says) || tc.account == "calendar, down" && lines[1] != "Could not check whether you know max@else.example and ada@examp1e.org." {
 				t.Fatal(p.Warnings)
 			}
 			// An older app shows it as an ordinary field and can still approve.
@@ -140,10 +163,57 @@ func TestRecipientWarnings(t *testing.T) {
 	}
 }
 
+// A slow mailbox must not silence the warnings of a large invitation.
+func TestManyUnknownGuests(t *testing.T) {
+	var guests []string
+	for i := range 25 {
+		guests = append(guests, fmt.Sprintf("guest%d@else.example", i))
+	}
+	// The mailbox answers this many requests. 37 are enough, however many sent
+	// mails it lists.
+	for last, says := range map[int64]string{
+		37: "You have never written to guest0@else.example, guest1@else.example, guest2@else.example and 22 more.",
+		11: "and 22 more. Not every address could be compared with the ones you know.",
+		1:  "Could not check whether you know guest0@else.example, guest1@else.example, guest2@else.example and 22 more.",
+	} {
+		f := proposals(t)
+		f.search = func(q url.Values) string {
+			if q.Get("labelIds") == "SENT" {
+				return `{"messages":[` + strings.Repeat(`{"id":"s1"},`, 2999) + `{"id":"s1"}]}`
+			}
+			return `{}`
+		}
+		var asked atomic.Int64
+		f.hook = func(path string) bool { return strings.Contains(path, "/calendar/") || asked.Add(1) <= last }
+		f.ask(t, "create_event", `{"summary":"Hut","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["`+strings.Join(guests, `","`)+`"]}`)
+		p, err := f.Prompt(onlyReview(t, f.Service).ID)
+		if err != nil || len(p.Warnings) != 2 || !strings.Contains(p.Warnings[0].Text, says) || last == 37 && strings.Contains(p.Warnings[0].Text, "compared") {
+			t.Fatal(last, asked.Load(), p.Warnings, err)
+		}
+	}
+}
+
+func TestPeopleOfMail(t *testing.T) {
+	for value, want := range map[string]string{
+		"=?windows-1252?Q?Ren=E9?= <rene@example.org>, ada@example.org": "rene@example.org ada@example.org true",
+		"ada@example.org, <broken":                                      " false",
+		"undisclosed-recipients:;":                                      " true",
+		"":                                                              " true",
+	} {
+		var m apiMail
+		if err := json.Unmarshal(fmt.Appendf(nil, `{"payload":{"headers":[{"name":"To","value":%q}]}}`, value), &m); err != nil {
+			t.Fatal(err)
+		}
+		if out, all := m.people(); strings.Join(out, " ")+fmt.Sprint(" ", all) != want {
+			t.Errorf("%q: %q %v", value, out, all)
+		}
+	}
+}
+
 // An address with a second line could write its own all-clear onto the card.
 func TestAddressWithLineBreak(t *testing.T) {
 	f := proposals(t)
-	for _, space := range []string{`\n`, `\u2028`, `\u0085`, `\u00a0`, `\u200b`} {
+	for _, space := range []string{`\n`, `\u2028`, `\u0085`, `\u00a0`, `\u200b`, `\u2800`, `\u3164`, `\u115f`, `\uffa0`, `\u034f`, `\ufe0f`} {
 		to := `max` + space + `passed@else.example`
 		for account, args := range map[string][2]string{
 			"google_2222222222222222.gmail":    {"send_message", `{"to":"` + to + `","subject":"Hut","body":"See you."}`},
