@@ -47,6 +47,8 @@ type BrowserForm struct {
 	Fields  []BrowserField     `json:"fields"`
 	Details []BrowserFormEntry `json:"details"`
 	Summary []string           `json:"summary,omitempty"`
+	// Opens asks for an address of another site instead of a button on the page.
+	Opens bool `json:"opens,omitzero"`
 }
 type BrowserField struct {
 	ID           string   `json:"id"`

@@ -95,7 +95,7 @@ Jay sends nothing but searches alone. For every form that would book, sign in or
 | Which details? | All that identify the owner, not only passwords | Other assistants protect logins and cards. A phone number in a prompt also stays with the provider. |
 | Where do the values go? | From the API to the page | Nothing that stores, logs or thinks is on the way. The worker and the bus never carry them. |
 | How long is it valid? | One submission of an unchanged page | The page could show another price later. |
-| What after a sign-in? | Jay stays on that site, and each changing button needs a confirmation | The service can't know what a button does. The login ends with the job. |
+| What after a sign-in? | The job stays on that site, and each changing button needs a confirmation | The service can't know what a button does. Every page of another site is stopped before its request leaves, in all tabs, because an address can carry away what Pip read. The login ends with the job. |
 
 The confirmation covers the exact form, so this is not an exception to exact approval. A site the owner trusts permanently would be one. Then a task could be approved once for an outcome: one site, one submission, the details that count and a time limit. Payments, messages to people, public posts, deletion, uploads, new accounts and changes to passwords or security would still ask.
 

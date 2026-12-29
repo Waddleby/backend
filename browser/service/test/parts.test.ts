@@ -6,6 +6,7 @@ import { parse } from '../src/protocol.ts'
 import { around } from '../src/pip.ts'
 import { conceal, traces } from '../src/form.ts'
 import { mask } from '../src/secret.ts'
+import { domain, Stay } from '../src/stay.ts'
 
 const search = 'https://search.example/?q='
 test('what the owner types becomes an address or a search', () => {
@@ -50,4 +51,32 @@ test('what the owner entered is hidden in every form a page repeats it', () => {
   for (const text of ['Honorary', 'Birthday', 'Room 24680', '19:00 for 2'])
     assert.equal(conceal(text, pattern), text)
   assert.equal(conceal('Nora', traces([])), 'Nora')
+})
+
+test('a site is what one owner registers', () => {
+  assert.equal(domain('https://login.shop.co.uk:8443/x'), 'shop.co.uk')
+  assert.notEqual(domain('https://a.github.io'), domain('https://b.github.io'), 'customers of one host')
+  assert.equal(domain('http://192.0.2.7/'), '192.0.2.7')
+})
+test('a job may go back to where a sign-in came from, until Pip knows something', () => {
+  const stay = new Stay(), page = (url: string, tab = 't') => stay.allows({ url, tab }) && stay.allows({ url, tab, status: 200 }), hop = (url: string, tab = 't') => stay.allows({ url, tab, redirected: true }) && stay.allows({ url, tab, status: 302 })
+  assert.ok(page('https://anywhere.test/'), 'before the owner did something')
+  stay.fix('id.test', 'filled', ['shop.test', 'id.test'])
+  assert.ok(page('https://www.shop.test/in') && !page('https://evil.test/') && !hop('https://evil.test/'))
+  stay.settle()
+  assert.ok(!page('https://www.shop.test/in') && !stay.at('shop.test', false), 'Pip has read it')
+  stay.press('t')
+  assert.ok(hop('https://relay.test/') && !hop('https://relay.test/', 'other tab'), 'a confirmed sign-in passes other sites')
+  assert.ok(!page('https://relay.test/'), 'without showing a page of them')
+  stay.released()
+  assert.ok(!stay.at('shop.test', true), 'the sign-in is still open in another tab')
+  assert.ok(stay.at('shop.test', false))
+  stay.settle()
+  assert.equal(stay.home, 'shop.test')
+  assert.ok(!page('https://id.test/') && hop('https://id.test/'), 'the site can check the sign-in again')
+  assert.ok(!stay.at('id.test', false) && !stay.at('', false))
+  stay.fix('other.test', 'used')
+  stay.press('t')
+  assert.ok(!page('https://shop.test/') && !stay.at('shop.test', false), 'a new site has no way back')
+  assert.equal(stay.forOwner, 'You used other.test yourself')
 })

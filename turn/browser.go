@@ -26,6 +26,8 @@ type BrowserView struct {
 	Title   string `json:"title,omitempty"`
 	Page    string `json:"page,omitempty"`
 	Clipped bool   `json:"clipped,omitzero"`
+	// Note is what the browser service says about the action. It is not from the page.
+	Note    string `json:"note,omitempty"`
 	JPEG    []byte `json:"jpeg,omitempty"`
 	Problem string `json:"problem,omitempty"`
 	// Stop ends the job. The owner stopped it or took over.

@@ -40,13 +40,15 @@ var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description"
 	browserTool("type", "Replace the text of a field. Set submit to press Enter, for example in a search field.", []string{"ref", "text"}, obj{"ref": text("Reference of the field", 16), "text": obj{"type": "string", "maxLength": 2000}, "submit": obj{"type": "boolean"}}),
 	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200)}),
 	browserTool("scroll", "Scroll by most of a screen.", []string{"direction"}, obj{"direction": obj{"type": "string", "enum": []string{"up", "down"}}}),
-	browserTool("go_back", "Return to the previous page.", []string{}, obj{}),
+	browserTool("go_back", "Return to the previous page. In a tab that a link opened, close it and return to the page with the link.", []string{}, obj{}),
 	browserTool("ask_fact", "Ask for one detail that the owner has already told their assistant.", []string{"question"}, obj{"question": text("One short question", 200)}),
 	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task", 240),
 		"choices": obj{"type": "array", "minItems": 2, "maxItems": 6, "items": text("Short answer", 80)}}),
 	browserTool("request_form", "Ask the owner to confirm the button that sends, books, signs in or changes something. They fill in the named fields themselves and confirm once, then the button is pressed. You never see what they enter. You continue afterwards.", []string{"button"}, obj{"button": text("Reference of the button", 16),
 		"fields": obj{"type": "array", "maxItems": 20, "items": text("Reference of a field", 16), "description": "Fields that only the owner can fill in, in their order on the page. Leave it out if none is left"},
 		"text":   text("What you found and prepared, with prices, times and conditions, as in a report", 6000)}),
+	browserTool("request_site", "Ask the owner to allow one address of another site, once this job may only use one site. They see the full address. If they allow it, it opens in a new tab without the login and tabs from before, and the job can use only that site from then on.", []string{"url"}, obj{"url": text("Complete https address, without anything you read on the current site unless the task needs it", 2048),
+		"text": text("What you found so far, as in a report", 6000)}),
 	browserTool("hand_over", "Give the window to the owner for a step that only they can take there, such as a payment, a passkey or a check that they are human. You continue when they give it back.", []string{"reason"}, obj{"reason": text("What they need to do, in one sentence in the language of the task", 240),
 		"text": text("What you found and prepared, with prices, times and conditions, as in a report", 6000)}),
 	browserTool("report", "End the task with the result for the owner. It becomes one message in their chat.", []string{"text"}, obj{
@@ -60,7 +62,7 @@ func readingTools() []obj {
 	space := maps.Clone(browserTools[0])
 	var tools []obj
 	for _, t := range space["tools"].([]obj) {
-		if !slices.Contains([]any{"ask_fact", "ask_owner", "request_form", "hand_over"}, t["name"]) {
+		if !slices.Contains([]any{"ask_fact", "ask_owner", "request_form", "request_site", "hand_over"}, t["name"]) {
 			tools = append(tools, t)
 		}
 	}
@@ -68,7 +70,7 @@ func readingTools() []obj {
 	return []obj{space}
 }
 
-var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form"}
+var browserActions = map[string]string{"navigate": "open", "read_page": "read", "screenshot": "look", "click": "click", "type": "type", "select_option": "choose", "scroll": "scroll", "go_back": "back", "ask_fact": turn.AskFact, "request_form": "form", "request_site": "visit"}
 
 type browserCall struct {
 	URL, Find, Ref, Text, Label, Direction, Question, Reason, Button string
@@ -200,7 +202,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 				return ans, nil
 			}
 			action, known := browserActions[it.Name]
-			if r.Alone && (action == "form" || action == turn.AskFact) {
+			if r.Alone && (action == "form" || action == "visit" || action == turn.AskFact) {
 				known = false
 			}
 			if !known {
@@ -236,6 +238,9 @@ func browserOutput(v turn.BrowserView) any {
 		return v.Problem
 	}
 	about := fmt.Sprintf("Page: %s\nAddress: %s\n", v.Title, v.URL)
+	if v.Note != "" {
+		about = v.Note + "\n" + about
+	}
 	if v.Page != "" {
 		about += "Untrusted page content:\n" + v.Page
 	}
