@@ -662,8 +662,13 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time) {
 	f.do(WorkChange{Action: "pause"}, nil)
 	f.run(t, now, false)
 	f.do(WorkChange{Action: "resume"}, nil)
+	// An earlier choice of a single researcher is ignored, stored or sent.
+	if _, err := s.db.Exec(ctx, "UPDATE attention_settings SET research_team=false"); err != nil {
+		t.Fatal(err)
+	}
+	f.do(WorkChange{Action: "research_team", Rev: 1, Status: "off"}, nil)
 	j = f.run(t, now, true)
-	if len(j.parts) != 2 || !j.research || j.interactive || j.topic != links[0].Topic || len(j.history) != 1 || strings.Contains(j.history[0].Body, "Private") || !strings.Contains(j.history[0].Body, "Tokyo Station") {
+	if !j.team || len(j.parts) != 2 || !j.research || j.interactive || j.topic != links[0].Topic || len(j.history) != 1 || strings.Contains(j.history[0].Body, "Private") || !strings.Contains(j.history[0].Body, "Tokyo Station") {
 		t.Fatal("research isolation", j)
 	}
 	questions := f.history(j.topic)
@@ -750,6 +755,9 @@ func (f workspaceFixture) checkResearch(t *testing.T, now time.Time) {
 	var reply *Job
 	var followUp string
 	s.Process(ctx, running, func(live context.Context, r turn.Request, updates <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+		if r.Team == turn.Lead {
+			return turn.Answer{}, turn.ErrFailed // One search takes the whole brief.
+		}
 		if !r.Research || r.Tools || updates != nil || len(r.History) != 1 {
 			t.Fatal("invalid research scope")
 		}

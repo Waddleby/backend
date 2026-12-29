@@ -5,10 +5,9 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"slices"
-	"strconv"
 
 	"github.com/jackc/pgx/v5"
-	"waddleby.local/waddleby/content"
+
 	"waddleby.local/waddleby/turn"
 )
 
@@ -49,50 +48,6 @@ func (c WorkChange) retryResearch(ctx context.Context, tx pgx.Tx) error {
 		return ErrWorkChanged
 	}
 	return err
-}
-
-func (s *Store) checkpoint(ctx context.Context, j *Job, index int, report string) error {
-	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
-		var key string
-		if report != "" && len(report) <= 6000 {
-			var err error
-			key, err = content.Document.Put(ctx, tx, []byte(report))
-			if err != nil {
-				return false, err
-			}
-		}
-		tag, err := tx.Exec(ctx, `UPDATE chat_schedule_runs SET finished_parts=finished_parts+1,
- checkpoints=CASE WHEN $3::text='' THEN checkpoints ELSE checkpoints||jsonb_build_object($2::text,$3::text) END
- WHERE turn_id=$1 AND outcome='running' AND EXISTS(SELECT FROM chat_entries WHERE message_id=$1 AND state='running' AND claimed_at=$4)`, j.id, strconv.Itoa(index), key, j.lease)
-		if err == nil && tag.RowsAffected() != 1 {
-			return false, ErrWorkChanged
-		}
-		return err == nil, err
-	})
-}
-
-// Reuse successful public subreports only for a fresh retry with unchanged
-// constraints and brief. Never replay actions, merge instructions or grants.
-func (j *Job) resumeParts(ctx context.Context, tx pgx.Tx, schedule string) error {
-	if len(j.parts) == 0 || !j.independentResearch {
-		return nil
-	}
-	var keys map[string]string
-	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT r.checkpoints FROM chat_schedule_runs r JOIN chat_schedules s ON s.id=r.schedule_id
- WHERE r.schedule_id=$1 AND r.turn_id<>$2 AND r.outcome='failed' AND r.limits_rev=$3 AND s.detail=r.detail
- AND s.cadence='once' AND r.started_at>now()-interval '1 hour' ORDER BY r.scheduled_for DESC LIMIT 1),'{}'::jsonb)`, schedule, j.id, j.limitsRev).Scan(&keys)
-	if err != nil {
-		return err
-	}
-	j.resumed = map[int]string{}
-	for i := range j.parts {
-		if key := keys[strconv.Itoa(i)]; key != "" {
-			if b, e := content.Document.Read(key); e == nil {
-				j.resumed[i] = string(b)
-			}
-		}
-	}
-	return nil
 }
 
 func (s *Store) noteRetry(ctx context.Context, j *Job) error {

@@ -61,12 +61,10 @@ type Job struct {
 	routes                       map[string]eventTarget
 	commitmentRevs               map[string]int64
 	documentRevs                 map[string]int64
-	resumed                      map[int]string
 	team                         bool
 	saved                        teamState
 	notes                        string // Research that no report covers. The document keeps it.
 	parts                        []string
-	parallel                     int
 	connectors                   []connector.Account
 	event                        bool
 	stage                        turn.ConnectorStage

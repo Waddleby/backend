@@ -10,6 +10,10 @@ Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual 
 - Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `plan`, `triage`, `model`, `metrics`, `metrics-triage` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
 - Run `docker compose config --quiet` and check `docker compose config --services` before restarting. Never remove the volumes as part of this change.
 
+## Research is always done by a team
+
+The choice of a single researcher is gone. If you had chosen it, larger questions now go to a [team](chat.md#a-research-team) that also checks its sources. The same goes for topics where you had dismissed two reports. Pip had sent one researcher there since. **Expect higher usage for them:** on the live web a team used about ten times as much of the plan as one researcher. Nothing has to be changed. Apps from before this release still show the choice, and it has no effect. Going back to an earlier version restores your old choice.
+
 ## Upgrading self-hosted screening
 
 Existing screening settings keep working. A [screening model on your own server](connectors.md#another-provider-or-your-own-server) can now have an API key and up to 20 seconds per batch. The one exception is a server with a public address and plain `http://`. Triage no longer sends events there, and they go to the agent until you use HTTPS or a private address.

@@ -139,7 +139,7 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		r.Call = j.voiceRequest || j.call != "" || j.called
 		// A task goes on without the owner, and a website asks for a fact by itself.
 		r.Waited = r.Call || (j.interactive || j.resume != "") && j.task == "" && !j.meeting() && !j.fact
-		if j.meeting() || j.voiceRequest && r.Interactive || (len(j.parts) > 1 || j.team) && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
+		if j.meeting() || j.voiceRequest && r.Interactive || j.team && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
 			r.Difficult = true
 		}
 		r.Review = j.reviewID != ""
