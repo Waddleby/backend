@@ -68,7 +68,7 @@ func (o Option) confirmed() bool {
 		return o.Currency == "" && o.Quote == ""
 	}
 	amount, ok := Measured(o.Price)
-	return ok && currencyCode.MatchString(o.Currency) && Text(o.Quote, 80) && PriceEvidence(o.Quote, o.Currency, o.Source, amount)
+	return ok && currencyCode.MatchString(o.Currency) && Text(o.Quote, 80) && PriceEvidence(o.Quote, o.Currency, o.Source, amount, 0)
 }
 
 // MarkPrices keeps an option whose price fails the check. The amount leaves

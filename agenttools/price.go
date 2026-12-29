@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/currency"
 )
 
 const priceSpace = " \u00a0\u2007\u2009\u202f" // The last four never break.
@@ -19,7 +21,7 @@ var (
 	noCents = regexp.MustCompile(`[.,](?:--?|[–—−])$`)
 	// Digits joined by a mark are one token, so that no part of a date, a
 	// range or a longer price passes for an amount.
-	priceToken = regexp.MustCompile(`([0-9]{1,3}(?:[` + priceSpace + `][0-9]{3})+(?:[.,][0-9]+)?)(?:[^0-9]|$)|([0-9]+(?:[.,'’‘/–-][0-9]+)*)`)
+	priceToken = regexp.MustCompile(`([0-9]{1,3}(?:[` + priceSpace + `][0-9]{3})+(?:[.,][0-9]+)?)(?:[^0-9]|$)|([0-9]+(?:[.,'’‘/–−-][0-9]+)*)`)
 	centsDash  = regexp.MustCompile(`^[.,](?:--?|[–—−])`)
 	splitFront = regexp.MustCompile(`(?:^|[^0-9.,'’/-])[0-9]{1,3}(?: [0-9]{3})* $`)
 	priceStart = regexp.MustCompile(`^[0-9]{3}(?:[.,][0-9]+|[.,][-–—−]+)? ?(?:[A-Z]{3}\b|[€$£¥])`)
@@ -27,24 +29,36 @@ var (
 	splitBack  = regexp.MustCompile(`^ [0-9]{3}(?:[^0-9]|$)`)
 )
 
-func currencyNames(code string) []string {
+// A bare sign belongs to the country of the page. Without one, $ is the US
+// dollar and ¥ the yen.
+var pageSigns = map[string]string{"ca": "CAD", "au": "AUD", "nz": "NZD", "sg": "SGD", "hk": "HKD", "tw": "TWD", "mx": "MXN", "cl": "CLP", "ar": "ARS", "cn": "CNY"}
+
+func currencyNames(code, source string) []string {
+	names := []string{code}
 	switch code {
 	case "USD":
-		return []string{code, "US$", "$"}
+		names = append(names, "US$")
 	case "EUR":
-		return []string{code, "€"}
+		names = append(names, "€")
 	case "GBP":
-		return []string{code, "£"}
+		names = append(names, "£")
 	case "JPY":
-		return []string{code, "¥", "円"}
+		names = append(names, "円")
 	case "CAD":
-		return []string{code, "CA$", "C$"}
+		names = append(names, "CA$", "C$")
 	case "AUD":
-		return []string{code, "A$"}
+		names = append(names, "A$")
 	case "CHF":
-		return []string{code, "FR.", "SFR."}
+		names = append(names, "FR.", "SFR.")
 	}
-	return []string{code}
+	local := pageSigns[pageCountry(source)]
+	if local == code && code != "CNY" || code == "USD" && (local == "" || local == "CNY") {
+		names = append(names, "$")
+	}
+	if local == code && code == "CNY" || code == "JPY" && local != "CNY" {
+		names = append(names, "¥")
+	}
+	return names
 }
 
 func pageCountry(source string) string {
@@ -57,67 +71,82 @@ func pageCountry(source string) string {
 }
 
 // One mark before three final digits is a thousand in Berlin and a fraction in
-// Boston. Only the currency or the country of the page can tell. Empty means
-// that they do not, or that they disagree.
-func thousandsMark(code, source string) string {
-	var currency, page string
-	switch code {
-	case "JPY", "KRW": // No smaller unit, so no fraction.
-		return ".,"
-	case "USD", "GBP", "CAD", "AUD", "NZD", "SGD", "HKD":
-		currency = ","
+// Boston. What is measured, the owner's limit and the country of the page can
+// tell. A comma stays a thousand if nothing speaks against it, because reading
+// 1,299 as 1.299 is the mistake that would do harm. Not known means refused.
+func thousandsMark(mark, code, source string, fraction, limit int64) (thousands, known bool) {
+	unit, err := currency.ParseISO(code)
+	if err != nil {
+		return false, mark == "." || code == "%"
 	}
+	scale, _ := currency.Standard.Rounding(unit)
+	english := slices.Contains([]string{"USD", "GBP", "CAD", "AUD", "NZD", "SGD", "HKD"}, code)
+	page := ""
 	switch pageCountry(source) {
 	case "de", "at", "it", "es", "nl", "be", "dk", "pt", "gr":
 		page = "."
 	case "uk", "ie", "us", "au", "nz":
 		page = ","
 	}
-	if page == "" || page == currency {
-		return currency
+	switch {
+	case scale == 3:
+		return false, mark == "."
+	case mark == "," && page != "." && (english || scale == 0):
+		return true, true
+	// Five times the limit at most. As a thousand it would be 200 times.
+	case limit > 0 && fraction <= 5*limit && limit <= 5*fraction:
+		return false, true
+	case scale == 0:
+		return true, true
+	case english:
+		return false, false
+	case page != "":
+		return true, mark == page
 	}
-	if currency == "" {
-		return page
-	}
-	return ""
+	return true, mark == ","
 }
 
 // writtenAmount reads a number without its currency. It refuses a number
 // with two possible values.
-func writtenAmount(raw, code, source string) (int64, bool) {
+func writtenAmount(raw, code, source string, limit int64) (int64, bool) {
 	raw = priceMarks.Replace(raw)
-	whole := noCents.ReplaceAllString(raw, "")
-	fraction := ""
-	if at := strings.LastIndexAny(whole, ".,"); at >= 0 && whole == raw {
-		head, mark, tail := raw[:at], raw[at:at+1], raw[at+1:]
-		switch {
-		case len(tail) != 3, head == "0", code == "%" && mark == ".":
-			// 1.299.00 has no reading.
-			if strings.Contains(head, mark) {
-				return 0, false
-			}
-			whole, fraction = head, "."+tail
-		case strings.Contains(head, mark): // 1.299.000
-		case !strings.Contains(thousandsMark(code, source), mark):
+	value := func(whole, fraction string) (int64, bool) {
+		if !groupedDigits.MatchString(whole) {
 			return 0, false
 		}
+		return Measured(strings.NewReplacer(".", "", ",", "", "'", "", " ", "").Replace(whole) + fraction)
 	}
-	if !groupedDigits.MatchString(whole) {
-		return 0, false
+	whole := noCents.ReplaceAllString(raw, "")
+	at := strings.LastIndexAny(whole, ".,")
+	if at < 0 || whole != raw {
+		return value(whole, "")
 	}
-	return Measured(strings.NewReplacer(".", "", ",", "", "'", "", " ", "").Replace(whole) + fraction)
+	head, mark, tail := raw[:at], raw[at:at+1], raw[at+1:]
+	if strings.Contains(head, mark) { // 1.299.000, but never 1.299.00
+		return value(raw, "")
+	}
+	fraction, ok := value(head, "."+tail)
+	if len(tail) != 3 || head == "0" || strings.ContainsAny(head, ".,' ") {
+		return fraction, ok
+	}
+	thousands, known := thousandsMark(mark, code, source, fraction, limit)
+	if known && thousands {
+		return value(raw, "")
+	}
+	return fraction, ok && known
 }
 
 // PriceEvidence requires a single paired amount and unit and nothing else, so
 // a rate, a percentage or a model name is no price. The normalized unit in the
-// observation must separately agree with the owner's rule. Never convert.
-func PriceEvidence(evidence, unit, source string, amount int64) bool {
+// observation must separately agree with the owner's rule. Never convert. The
+// limit is what the owner compares with, or zero.
+func PriceEvidence(evidence, unit, source string, amount, limit int64) bool {
 	text, code := strings.ToUpper(strings.TrimSpace(evidence)), strings.ToUpper(unit)
 	is := func(raw string) bool {
-		v, ok := writtenAmount(strings.TrimSpace(raw), code, source)
+		v, ok := writtenAmount(strings.TrimSpace(raw), code, source, limit)
 		return ok && v == amount
 	}
-	for _, name := range currencyNames(code) {
+	for _, name := range currencyNames(code, source) {
 		raw, ok := strings.CutPrefix(text, name)
 		if !ok {
 			raw, ok = strings.CutSuffix(text, name)
@@ -132,9 +161,28 @@ func PriceEvidence(evidence, unit, source string, amount int64) bool {
 
 type statedPrice struct {
 	amount int64
-	// The digits may be two numbers, as in "2 300.00 EUR", the amount may be
-	// a rate, or "Fr." may be a Friday. Only the owner's own words settle it.
+	// The words around it allow another reading: two numbers, a range, a
+	// rate, a refund, a million, a model name, another country's dollar or
+	// "Fr." for Friday. Only the owner's own words settle it.
 	loose bool
+}
+
+var (
+	minusBefore = regexp.MustCompile(`(?:−\s*|(?:^|[^0-9\s])[-–]|\s[-–])$`)
+	rangeBefore = regexp.MustCompile(`[0-9](?:[.,][-–—−]+)?\s*(?:[A-Z]{3}|[€$£¥])?\s*(?:[-–—−]|\s(?:BIS|TO|À|A))\s*$`)
+	looseAfter  = regexp.MustCompile(`^\s*(?:/|(?:[-–—−]|(?:BIS|TO|À|A)\s)\s*(?:[A-Z]{3}|[€$£¥])?\s*[0-9]|(?:MIO|MRD|TSD|PRO|PER|PAR|AL|JE|MTL|MONTHLY|A (?:DAY|NIGHT|WEEK|MONTH|YEAR))\b|MILLI|MILION|BILLION|TAUSEND|THOUSAND|MONATLICH|MENSUEL|MENSIL)`)
+	numberNext  = regexp.MustCompile(`^\s*[0-9]`)
+	codeAfter   = regexp.MustCompile(`^\s*([A-Z]{3})(?:\s*[^A-Z0-9\s]|\s+[^0-9\s]|\s*$)`)
+	codeBefore  = regexp.MustCompile(`(?:^|[^A-Z0-9\s]\s*|[^0-9\s]\s+)([A-Z]{3})\s*$`)
+)
+
+// otherCurrency reports a second currency code beside a bare sign, as in $20 AUD.
+func otherCurrency(code string, m []string) bool {
+	if m == nil || m[1] == code {
+		return false
+	}
+	_, err := currency.ParseISO(m[1])
+	return err == nil
 }
 
 // pricesIn finds the amounts in running text that stand next to the currency.
@@ -145,28 +193,36 @@ func pricesIn(text, code, source string) []statedPrice {
 	for _, at := range priceToken.FindAllStringSubmatchIndex(text, -1) {
 		start, end := max(at[2], at[4]), max(at[3], at[5])
 		end += len(centsDash.FindString(text[end:]))
-		v, ok := writtenAmount(text[start:end], code, source)
+		v, ok := writtenAmount(text[start:end], code, source, 0)
 		left, right := strings.TrimSpace(text[:start]), strings.TrimSpace(text[end:])
 		if !ok || strings.HasSuffix(left, "-") || strings.HasPrefix(right, "%") {
 			continue
 		}
 		before, _ := utf8.DecodeLastRuneInString(text[:start])
 		after, _ := utf8.DecodeRuneInString(text[end:])
-		for _, name := range currencyNames(code) {
+		for _, name := range currencyNames(code, source) {
+			// What stands on both sides of the amount and its currency.
+			front, back := text[:start], text[end:]
 			rest, ok := strings.CutSuffix(left, name)
 			edge, _ := utf8.DecodeLastRuneInString(rest)
 			ok = ok && !letter(edge) && !letter(after) // Not the 4 in EUR 4K.
-			next := right
-			if !ok {
-				next, ok = strings.CutPrefix(right, name)
-				edge, _ = utf8.DecodeRuneInString(next)
-				ok = ok && !letter(edge) && !letter(before) // Not the 5 in XM5 EUR.
-			}
+			model := false
 			if ok {
-				loose := strings.Contains(text[start:end], " ") || strings.HasPrefix(strings.TrimSpace(next), "/") || strings.HasSuffix(name, ".")
-				out = append(out, statedPrice{v, loose})
-				break
+				front = rest
+			} else {
+				rest, ok = strings.CutPrefix(right, name)
+				edge, _ = utf8.DecodeRuneInString(rest)
+				ok = ok && !letter(edge) && !letter(before) // Not the 5 in XM5 EUR.
+				back, model = rest, numberNext.MatchString(rest)
 			}
+			sign := !letter([]rune(name)[0])
+			if !ok || sign && (otherCurrency(code, codeAfter.FindStringSubmatch(back)) || otherCurrency(code, codeBefore.FindStringSubmatch(front))) {
+				continue
+			}
+			loose := model || strings.Contains(text[start:end], " ") || name == "$" || name == "¥" || strings.HasSuffix(name, ".") ||
+				minusBefore.MatchString(front) || rangeBefore.MatchString(front) || looseAfter.MatchString(back)
+			out = append(out, statedPrice{v, loose})
+			break
 		}
 	}
 	return out
