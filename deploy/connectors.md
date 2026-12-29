@@ -153,7 +153,7 @@ Chat decisions work without push. APNs requires an Apple developer account, a si
 docker compose up -d --build --wait chat
 ```
 
-Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. A request that [waits for hours](#how-long-an-approval-waits) is announced when the quiet hours end. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Delivery is best effort. The alert has generic text and opaque conversation and prompt or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval appears in Chat and For You. Opening a notification cannot grant consent.
+Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. A request that [waits for hours](#how-long-an-approval-waits) is announced when the quiet hours end. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Requests of one message cause one alert. An email, a message or a calendar change that waits for two hours or longer gets one silent reminder an hour before it ends, or shortly before quiet hours if it would fall into them. It takes the place of the first alert. Delivery is best effort. The alert has generic text and opaque conversation and prompt or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval appears in Chat and For You. Opening a notification cannot grant consent.
 
 Apple documents [client registration](https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns), [provider signing](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns) and [HTTP/2 delivery](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns).
 
@@ -183,6 +183,8 @@ Implement a local [PresentApproval](../connector/approval.go) function and regis
 If the gateway could not read what a request is about when Pip asked, for example because reading is blocked, the request also gets 10 minutes. Changing the permissions, the sign-in or the account ends its open requests at once.
 
 An expired card says that nothing was done and offers **Ask again** for another day. So does one that changed. Asking again makes a new request with the same content, but with the permission, the version, the card and the deadline of now. Steps of a workflow and requests of a changed account do not offer it. If Pip already asked for exactly the same again and that was done, or may have been, the old card says so and offers nothing. **Remove** forgets an expired request and its text at once. Pip sends no message about an expired request.
+
+At most 12 requests of one message and 30 in total can wait at the same time. Pip is told to stop there and to say which ones are missing.
 
 ### The check before it runs
 

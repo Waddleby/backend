@@ -23,15 +23,17 @@ func PromptKinds() map[string]int {
 // Prompt is anything that waits for the owner, or what became of it. It is
 // derived on each read. The engine behind it keeps its own rules and storage.
 type Prompt struct {
-	ID           string        `json:"id"`
-	Version      int           `json:"version"`
-	Kind         string        `json:"kind"`
-	State        string        `json:"state"`
-	Topic        string        `json:"topicId"`
-	Message      string        `json:"messageId,omitempty"`
-	Group        string        `json:"groupId,omitempty"`
-	Task         string        `json:"taskId,omitempty"`
-	Expires      time.Time     `json:"expiresAt,omitzero"`
+	ID      string    `json:"id"`
+	Version int       `json:"version"`
+	Kind    string    `json:"kind"`
+	State   string    `json:"state"`
+	Topic   string    `json:"topicId"`
+	Message string    `json:"messageId,omitempty"`
+	Group   string    `json:"groupId,omitempty"`
+	Task    string    `json:"taskId,omitempty"`
+	Expires time.Time `json:"expiresAt,omitzero"`
+	// Remind is when the server reminds a device once, if nobody decided.
+	Remind       time.Time     `json:"remindAt,omitzero"`
 	Symbol       string        `json:"symbol,omitempty"`
 	Title        string        `json:"title"`
 	Line         string        `json:"line,omitempty"`

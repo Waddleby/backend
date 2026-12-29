@@ -79,6 +79,8 @@ type review struct {
 	Seen *sighting `json:"seen,omitempty"`
 	// Same is a digest of what Pip asked for, before the owner changed a word.
 	Same string `json:"same,omitempty"`
+	// Remind is when the owner may be told once more that this still waits.
+	Remind time.Time `json:"remind,omitzero"`
 	// Replaces is the ended request this one asks for again.
 	Replaces string `json:"replaces,omitempty"`
 	// Changes says what was different when the owner approved.
@@ -651,8 +653,8 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	}
 	if r.Mode == "ask" || scope.StepRevision != "" {
 		defer c.mu.Unlock()
-		if scope.Topic == "" || len(c.reviews) >= 64 {
-			if len(c.reviews) >= 64 {
+		if scope.Topic == "" || len(c.reviews) >= maxKept {
+			if scope.Topic != "" {
 				outcome = "full"
 			}
 			return "", errDenied
@@ -690,6 +692,10 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		origin := scope.Origin
 		if !integration.ValidID(origin) {
 			origin = ""
+		}
+		if why := c.crowded(origin); why != "" {
+			outcome = "full"
+			return refused(why+" Make no more requests now. Tell the owner once which ones are missing.", "")
 		}
 		v := &review{Asked: time.Now().UTC(), Replaces: replaces, Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: deadline(time.Now(), lifetime(t, r, scope.StepRevision != "", seen), seen), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
 		if t.Service == "calendar" && !r.Read {
@@ -734,6 +740,7 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if scope.Resume != "" {
 			v.Root = c.family(scope.Resume)
 		}
+		v.Remind = reminder(time.Now(), v)
 		v.OriginID = origin
 		v.EditField = editableField(t.Service, q.Tool)
 		// Reserve capacity and deduplicate the request while the worker journals it.

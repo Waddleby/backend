@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -86,6 +87,33 @@ func TestEndsWithTheMeeting(t *testing.T) {
 	f.ask(t, "respond_to_event", `{"eventId":"review_20310304T150000Z","responseStatus":"declined"}`)
 	if v := onlyReview(t, f.Service); !v.Expires.Equal(start) {
 		t.Fatal("an answer can wait past the start", v.Expires, start)
+	}
+}
+
+// A text that Pip reads could ask for a hundred requests. The owner would stop
+// reading them.
+func TestFlood(t *testing.T) {
+	f := proposals(t)
+	decline := func(event int) map[string]string {
+		return f.ask(t, "respond_to_event", `{"eventId":"e`+strconv.Itoa(event)+`","responseStatus":"declined"}`)
+	}
+	for i := range maxGroup {
+		if out := decline(i); out["state"] != "pending" {
+			t.Fatal(i, out)
+		}
+	}
+	if out := decline(maxGroup); out["state"] != "refused" || len(f.Prompts()) != maxGroup {
+		t.Fatal("no limit for one message", out)
+	}
+	if out := decline(0); out["state"] != "pending" {
+		t.Fatal("forgot what already waits", out)
+	}
+	for i := range maxOpen {
+		f.scope.Origin = integration.NewID()
+		decline(100 + i)
+	}
+	if n := len(f.Prompts()); n != maxOpen {
+		t.Fatal("no limit for everything", n)
 	}
 }
 
