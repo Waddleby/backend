@@ -588,7 +588,7 @@
     "MemoryChange": {
       "properties": {
         "area": {"type":"string","maxLength":48},
-        "action": {"type": "string", "enum": ["add", "edit", "forget"]},
+        "action": {"type": "string", "enum": ["add", "edit", "forget", "decline", "forget_source"]},
         "body": {"type": "string"},
         "category": {
           "type": "string",
@@ -618,14 +618,14 @@
       "required": ["chatId", "version", "action", "id"],
       "type": "object",
       "additionalProperties": false,
-      "if": {"properties": {"action": {"const": "forget"}}},
+      "if": {"properties": {"action": {"enum": ["forget", "decline", "forget_source"]}}},
       "then": {"properties": {"body": {"const": ""}}},
       "else": {
         "required": ["body"],
         "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000]*$"}}
       },
       "allOf": [{"if":{"required":["category"],"properties":{"category":{"const":"identity"}}},"then":{"not":{"required":["topicId"]},"properties":{"area":{"const":""}}}}],
-      "description": "The note ID and book version identify the edit. Body limit is 1,024 UTF-8 bytes. Omit topicId for global memory."
+      "description": "The note ID and book version identify the edit. decline and forget_source need the declineSuggestion feature. decline removes an unconfirmed suggestion and hides nothing. forget_source also hides the conversation it came from. Body limit is 1,024 UTF-8 bytes. Omit topicId for global memory."
     },
     "Empty": {"type": "object", "additionalProperties": false, "properties": {}},
     "HistoryQuery": {

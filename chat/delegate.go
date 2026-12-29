@@ -29,7 +29,7 @@ type workerView struct {
 func (j *Job) workerList(ctx context.Context, tx pgx.Tx, out *[]workerView) error {
 	rows, err := tx.Query(ctx, `SELECT id::text,left(objective,160),state,revision,
  CASE WHEN state IN('queued','ready') AND ready_at>now() THEN ready_at END,expires_at FROM agent_jobs
-        WHERE topic_id=$1 AND kind='worker' AND parent_id IS NULL AND expires_at>now()
+        WHERE topic_id=$1 AND kind='worker' AND parent_id IS NULL AND expires_at>now() AND (origin_id IS NULL OR agent_sees(origin_id))
         AND state NOT IN ('failed','cancelled') ORDER BY (state='done'),updated_at DESC,id LIMIT 8`, j.topic)
 	if err != nil {
 		return err
@@ -426,6 +426,13 @@ func queueCallback(ctx context.Context, tx pgx.Tx, topic, job string, revision i
 		return err
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO chat_entries(message_id,seq,state) VALUES($1,$2,'queued')", id, seq); err != nil {
+		return err
+	}
+	var origin string
+	if err = tx.QueryRow(ctx, "SELECT coalesce(origin_id::text,'') FROM agent_jobs WHERE id=$1", job).Scan(&origin); err != nil {
+		return err
+	}
+	if err = inherit(ctx, tx, id, origin); err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO agent_callbacks(message_id,job_id,revision,body,action) VALUES($1,$2,$3,$4,$5)`, id, job, revision, body, action)

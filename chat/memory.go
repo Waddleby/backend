@@ -42,6 +42,8 @@ type Note struct {
 	ID          string     `json:"id"`
 	Body        string     `json:"body"`
 	After       int64      `json:"after"` // Never include this note in an earlier queued turn.
+	// When the owner last reworded the note. For the server only.
+	Corrected *time.Time `json:"-"`
 }
 
 type MemorySnapshot struct {
@@ -83,6 +85,18 @@ func saveNote(ctx context.Context, tx pgx.Tx, save func(pgx.Tx) error) (saved, f
 }
 
 // Correct the reply's claim that a note was saved.
+func reportOutdated(ctx context.Context, tx pgx.Tx, topic, reply string, notes []string) error {
+	if len(notes) == 0 {
+		return nil
+	}
+	id := newID()
+	text := "I didn’t save this, because you asked for it before you forgot a note:\n\n- " + strings.Join(notes, "\n- ") + "\n\nSend it again if you want to keep it."
+	if _, err := appendMessage(ctx, tx, topic, id, text, nil, nil); err != nil {
+		return err
+	}
+	return inherit(ctx, tx, id, reply)
+}
+
 func reportUnsaved(ctx context.Context, tx pgx.Tx, topic string, notes []string) error {
 	if len(notes) == 0 {
 		return nil
@@ -90,6 +104,14 @@ func reportUnsaved(ctx context.Context, tx pgx.Tx, topic string, notes []string)
 	text := "Memory is full, so I didn’t save this:\n\n- " + strings.Join(notes, "\n- ") + "\n\nRemove a note in Memory, then ask me again."
 	_, err := appendMessage(ctx, tx, topic, newID(), text, nil, nil)
 	return err
+}
+
+// noteHistory outlives a rewording. reach names the notebooks whose older
+// messages may repeat wording the note no longer shows, here or in a note
+// derived from it. Forgetting the note later hides those messages as well.
+type noteHistory struct {
+	corrected *time.Time
+	reach     []string
 }
 
 type MemoryChange struct {
@@ -148,6 +170,7 @@ func readMemory(ctx context.Context, db interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, chat string) (*MemorySnapshot, error) {
 	var m MemorySnapshot
+	var corrected map[string]*time.Time
 	err := db.QueryRow(ctx, `SELECT chat_id::text,version,context_floor,(SELECT is_chat FROM topics WHERE id=chat_id),
     coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'savedBy',saved_by,'body',content_key,'lesson',lesson,'recalledAt',recalled_at,'concise',coalesce(concise_key,''),'after',after_seq,'ref',ref,'revision',revision,
         'area',area,'category',category,'origin',origin,'sourceTopic',coalesce(source_topic::text,''),'observed',observed_at,
@@ -158,12 +181,14 @@ func readMemory(ctx context.Context, db interface {
           AND e.state='completed' AND NOT e.private_input AND NOT e.memory_command
           AND e.seq>greatest(m.context_floor,coalesce((SELECT context_floor FROM chat_memory g JOIN topics t ON t.id=g.chat_id WHERE t.is_chat),0))
           ORDER BY e.seq DESC LIMIT 3) END) ORDER BY observed_at,id)
-        FROM memory_records WHERE book=m.chat_id AND (expires_at IS NULL OR expires_at>now())),'[]'::jsonb)
-    FROM chat_memory m WHERE chat_id=$1`, chat).Scan(&m.Book, &m.Version, &m.floor, &m.global, &m.Notes)
+        FROM memory_records WHERE book=m.chat_id AND (expires_at IS NULL OR expires_at>now())),'[]'::jsonb),
+    coalesce((SELECT jsonb_object_agg(id,corrected_at) FROM memory_records WHERE book=m.chat_id AND corrected_at IS NOT NULL),'{}'::jsonb)
+    FROM chat_memory m WHERE chat_id=$1`, chat).Scan(&m.Book, &m.Version, &m.floor, &m.global, &m.Notes, &corrected)
 	if err != nil {
 		return nil, err
 	}
 	for i := range m.Notes {
+		m.Notes[i].Corrected = corrected[m.Notes[i].ID]
 		if m.Notes[i].Concise != "" {
 			if err := content.Memory.Load(&m.Notes[i].Concise); err != nil {
 				return nil, err
@@ -178,11 +203,11 @@ func readMemory(ctx context.Context, db interface {
 }
 
 func (c MemoryChange) valid() bool {
-	if c.Area != nil && (*c.Area != "" && !agenttools.AreaName(*c.Area) || c.Action == "forget") || c.TopicID != "" && !ValidID(c.TopicID) || c.Category != "" && !slices.Contains(noteCategories, c.Category) || !ValidID(c.ChatID) || !ValidID(c.ID) || c.Version < 1 {
+	if c.Area != nil && (*c.Area != "" && !agenttools.AreaName(*c.Area) || c.Action != "add" && c.Action != "edit") || c.TopicID != "" && !ValidID(c.TopicID) || c.Category != "" && !slices.Contains(noteCategories, c.Category) || !ValidID(c.ChatID) || !ValidID(c.ID) || c.Version < 1 {
 		return false
 	}
 	switch c.Action {
-	case "forget":
+	case "forget", "forget_source", "decline":
 		return c.Body == ""
 	case "add", "edit":
 		return strings.TrimSpace(c.Body) != "" && len(c.Body) <= maxNoteBytes && utf8.ValidString(c.Body) && !strings.ContainsRune(c.Body, 0)
@@ -202,7 +227,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	if index >= 0 {
 		area = m.Notes[index].Area
 	}
-	if c.Action != "forget" {
+	if c.Action == "add" || c.Action == "edit" {
 		if c.Category == "identity" && !m.global {
 			return ErrMemoryInvalid
 		}
@@ -235,7 +260,7 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		}
 	}
 	if c.Version != m.Version {
-		if c.Version == m.Version-1 && ((c.Action == "forget" && index < 0) ||
+		if c.Version == m.Version-1 && ((c.Action == "forget" || c.Action == "decline") && index < 0 ||
 			(index >= 0 && m.Notes[index].Area == area && m.Notes[index].Body == c.Body)) {
 			return nil
 		}
@@ -243,6 +268,9 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	}
 	if (c.Action == "add") != (index < 0) {
 		return ErrMemoryStale
+	}
+	if c.Action == "decline" {
+		return m.decline(ctx, tx, m.Notes[index])
 	}
 	for _, n := range m.Notes {
 		if n.ID != c.ID && n.Area == area && strings.EqualFold(n.Body, c.Body) {
@@ -253,10 +281,20 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	if err := tx.QueryRow(ctx, "SELECT head FROM sync_clock WHERE singleton").Scan(&head); err != nil {
 		return err
 	}
-	// Confirming or refiling a note says it was right. Only new wording, a
-	// different area or erasure means earlier exchanges can no longer be used.
-	// Accepting Pip's shorter wording of the same note is no correction.
-	cut := c.Action == "forget" || c.Action == "edit" && (m.Notes[index].Body != c.Body && m.Notes[index].Concise != c.Body || m.Notes[index].Area != area)
+	// New wording keeps the conversation and marks the note as corrected, so
+	// that Pip follows it over older messages. Accepting Pip's shorter wording
+	// is no correction. Forgetting a note, clearing a field of a profile form
+	// or moving a note to another area hides everything said before.
+	var past noteHistory
+	if index >= 0 {
+		if err := tx.QueryRow(ctx, "SELECT corrected_at,reach::text[] FROM memory_records WHERE ref=$1", m.Notes[index].Ref).Scan(&past.corrected, &past.reach); err != nil {
+			return err
+		}
+	}
+	reworded := c.Action == "edit" && m.Notes[index].Body != c.Body && m.Notes[index].Concise != c.Body
+	hide := c.Action == "forget" || c.Action == "edit" && (m.Notes[index].Area != area || clearsProfileField(m.Notes[index].Body, c.Body))
+	// Resetting the reply style removes nothing that the owner wrote.
+	cut := hide && (c.Action != "forget" || !onlyReplyChoices(m.Notes[index].Body) || slices.Contains(past.reach, c.ChatID))
 	next := MemorySnapshot{Version: m.Version + 1, Notes: slices.Clone(m.Notes), floor: m.floor}
 	note := Note{Area: area, ID: c.ID, Body: c.Body, After: head}
 	switch c.Action {
@@ -285,8 +323,16 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		return ErrMemoryFull
 	}
 	if c.Action != "add" {
-		if err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head, cut); err != nil {
+		reached, err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head, hide)
+		if err != nil {
 			return err
+		}
+		if slices.Contains(past.reach, c.ChatID) || reworded && !onlyReplyChoices(m.Notes[index].Body) {
+			reached = append(reached, c.ChatID)
+		}
+		past.reach = reached
+		if hide {
+			past.reach = nil
 		}
 	}
 	if c.Action != "forget" {
@@ -325,8 +371,9 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO memory_records(book,id,revision,content_key,after_seq,category,origin,sources,source_topic,expires_at,disputed,area,saved_by,lesson,recalled_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::uuid[],nullif($9,'')::uuid,$10,$7='suggestion',$11,nullif($12,'')::uuid,$13,$14)`, c.ChatID, c.ID, next.Version, key, head, c.Category, c.origin, c.sources, c.sourceTopic, c.expires, area, savedBy, c.lesson, c.recalledAt); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO memory_records(book,id,revision,content_key,after_seq,category,origin,sources,source_topic,expires_at,disputed,area,saved_by,lesson,recalled_at,corrected_at,reach)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::uuid[],nullif($9,'')::uuid,$10,$7='suggestion',$11,nullif($12,'')::uuid,$13,$14,
+         CASE WHEN $15 THEN clock_timestamp() ELSE $16::timestamptz END,coalesce($17::uuid[],'{}'))`, c.ChatID, c.ID, next.Version, key, head, c.Category, c.origin, c.sources, c.sourceTopic, c.expires, area, savedBy, c.lesson, c.recalledAt, reworded, past.corrected, past.reach); err != nil {
 			return err
 		}
 	}
@@ -344,6 +391,58 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	}
 	*m = *saved
 	return nil
+}
+
+// unconfirmed reports a guess that the owner has never accepted.
+func (n Note) unconfirmed() bool { return n.Origin == "suggestion" || n.Origin == "inferred" }
+
+// intent separates declining a guess from forgetting a fact. Apps without the
+// decline action send forget for both. Hiding what a suggestion came from
+// needs its own action. A typed /forget never passes here and always hides.
+func (c MemoryChange) intent(notes []Note) string {
+	switch {
+	case c.Action == "forget_source":
+		return "forget"
+	case c.Action == "forget" && slices.ContainsFunc(notes, func(n Note) bool { return n.ID == c.ID && n.unconfirmed() }):
+		return "decline"
+	}
+	return c.Action
+}
+
+// decline removes a guess and what was derived from it. The conversation, its
+// summary and other suggestions stay.
+func (m *MemorySnapshot) decline(ctx context.Context, tx pgx.Tx, n Note) error {
+	if !n.unconfirmed() {
+		return ErrMemoryStale
+	}
+	var head int64
+	// Detach the sources first. Otherwise they would count as withdrawn, and
+	// the summary and a call would lose those messages.
+	if err := tx.QueryRow(ctx, `WITH kept AS (INSERT INTO memory_declined(source) SELECT unnest(sources) FROM memory_records WHERE ref=$1 ON CONFLICT DO NOTHING)
+ SELECT head FROM sync_clock`, n.Ref).Scan(&head); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "UPDATE memory_records SET sources='{}' WHERE ref=$1", n.Ref); err != nil {
+		return err
+	}
+	if _, err := withdraw(ctx, tx, []string{n.Ref}, m.Book, head, false); err != nil {
+		return err
+	}
+	if err := markMemoryChange(ctx, tx, m.Book, head, false); err != nil {
+		return err
+	}
+	saved, err := readMemory(ctx, tx, m.Book)
+	if err == nil {
+		*m = *saved
+	}
+	return err
+}
+
+// declinedBefore reports that the owner already declined a suggestion from
+// each of these sources. A new message can support it again.
+func declinedBefore(ctx context.Context, tx pgx.Tx, sources []string) (declined bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM unnest($1::uuid[]) s(id) WHERE NOT EXISTS(SELECT FROM memory_declined d WHERE d.source=s.id))`, sources).Scan(&declined)
+	return declined, err
 }
 
 // The owner stated that an opened note is no longer true. Stop using it and
@@ -418,6 +517,7 @@ func (s *Store) ChangeMemory(ctx context.Context, data []byte) (Page, error) {
 		if err != nil {
 			return err
 		}
+		c.Action = c.intent((*dest).Notes)
 		if err = (*dest).apply(ctx, tx, c); err != nil {
 			return err
 		}

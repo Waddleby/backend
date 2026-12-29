@@ -67,8 +67,10 @@ type MemoryItem struct {
 	Revision int64  `json:"revision"`
 	Observed string `json:"observed"`
 	Expires  string `json:"expires,omitempty"`
-	Evidence int    `json:"evidence,omitzero"`
-	Body     string `json:"body,omitempty"`
+	// When the owner last reworded the note.
+	Corrected string `json:"corrected,omitempty"`
+	Evidence  int    `json:"evidence,omitzero"`
+	Body      string `json:"body,omitempty"`
 }
 
 type MemoryPage struct {

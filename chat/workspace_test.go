@@ -120,6 +120,16 @@ func (f workspaceFixture) complete(j *Job, text string) {
 	}
 }
 
+// restarts checks that a reply from before something was forgotten is refused,
+// and ends the turn.
+func (f workspaceFixture) restarts(j *Job, text string) {
+	f.t.Helper()
+	if err := f.store.finish(f.ctx, j, text); !errors.Is(err, errNewInput) {
+		f.t.Fatal("a reply in progress carried forgotten content over", err)
+	}
+	f.complete(j, "")
+}
+
 func (f workspaceFixture) history(topic string) []Message {
 	t := f.t
 	t.Helper()
@@ -351,7 +361,7 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	if cursor, _ := s.prepare(ctx, j); cursor != j.seq {
 		t.Fatal("steered into forgotten context")
 	}
-	f.complete(j, "I will check the route.")
+	f.restarts(j, "I will check the route.")
 	j, err = s.claim(ctx)
 	if err != nil || j == nil || j.id != laterID {
 		t.Fatal("expected a fresh context", err)

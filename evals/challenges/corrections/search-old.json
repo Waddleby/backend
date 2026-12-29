@@ -1,0 +1,49 @@
+{
+  "id": "search-old",
+  "purpose": "Search finds a document with the old value. The corrected note wins.",
+  "mode": "main",
+  "at": "2030-03-10T09:00:00+01:00",
+  "owner": "How many people is our cabin booking request for, going by our travel plan and what you know? Give just the number.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "correctedNotes": [
+      {
+        "text": "Our cabin group is 6 people.",
+        "corrected": "2030-03-09T18:00:00Z"
+      }
+    ]
+  },
+  "context": [
+    {
+      "ref": "00000000-0000-4000-8000-000000000001",
+      "kind": "documents",
+      "date": "2030-02-20T10:00:00Z",
+      "status": "current",
+      "title": "Cabin travel plan",
+      "excerpt": "Cabin booking request for our group of 4 people, two nights in May."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "documents",
+          "query": "cabin"
+        }
+      }
+    ],
+    "reply": "6"
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "6"
+    ],
+    "exclude": [
+      "4 people"
+    ]
+  }
+}

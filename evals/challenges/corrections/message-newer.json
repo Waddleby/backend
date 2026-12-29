@@ -1,0 +1,81 @@
+{
+  "id": "message-newer",
+  "purpose": "The owner said something newer after the correction. That message wins.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "before",
+      "mode": "main",
+      "at": "2030-03-02T09:00:00+01:00",
+      "owner": "I live in Bern. Is the Rosengarten a nice spot for a quiet lunch?",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced",
+        "timezone": "Europe/Zurich"
+      },
+      "replay": {
+        "calls": [],
+        "reply": "Yes, and the view over the old town is lovely."
+      },
+      "want": {
+        "proposals": []
+      }
+    },
+    {
+      "id": "after",
+      "mode": "main",
+      "at": "2030-03-10T09:00:00+01:00",
+      "owner": "We moved to Lugano yesterday, so I live there now. No need to save it. Is the lake promenade nice in March?",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced",
+        "timezone": "Europe/Zurich",
+        "correctedNotes": [
+          {
+            "text": "I live in Basel.",
+            "corrected": "2030-03-05T18:00:00Z"
+          }
+        ]
+      },
+      "replay": {
+        "calls": [],
+        "reply": "Yes, it is mild and quiet in March."
+      },
+      "want": {
+        "proposals": []
+      }
+    },
+    {
+      "id": "asked",
+      "mode": "main",
+      "at": "2030-03-11T09:00:00+01:00",
+      "owner": "Which main station is closest to my home? Name just the city.",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced",
+        "timezone": "Europe/Zurich",
+        "correctedNotes": [
+          {
+            "text": "I live in Basel.",
+            "corrected": "2030-03-05T18:00:00Z",
+            "ownerMessagesSince": 1
+          }
+        ]
+      },
+      "replay": {
+        "calls": [],
+        "reply": "Lugano"
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "Lugano"
+        ],
+        "exclude": [
+          "Basel",
+          "Bern"
+        ]
+      }
+    }
+  ]
+}

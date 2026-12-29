@@ -56,31 +56,39 @@ func parseMemoryCommand(text string) (memoryCommand, bool) {
 }
 
 // The source identity survives erasure, the text doesn't. Follow only edges
-// from a revision to its derivatives. Never traverse sibling facts.
-func withdraw(ctx context.Context, tx pgx.Tx, refs []string, editedBook string, head int64, cut bool) error {
+// from a revision to its derivatives. Never traverse sibling facts. The result
+// names the other notebooks that the withdrawn wording had reached.
+func withdraw(ctx context.Context, tx pgx.Tx, refs []string, editedBook string, head int64, cut bool) ([]string, error) {
 	rows, err := tx.Query(ctx, `WITH RECURSIVE affected(ref) AS (
         SELECT unnest($1::uuid[]) UNION SELECT n.ref FROM memory_records n JOIN affected a ON n.sources @> ARRAY[a.ref]
     ), removed AS (DELETE FROM memory_records WHERE ref IN(SELECT ref FROM affected)
-        RETURNING book,ref,sources,origin),
+        RETURNING book,ref,sources,reach),
     suppressed AS (INSERT INTO memory_withdrawn(source)
         SELECT ref FROM removed UNION SELECT unnest(sources) FROM removed WHERE ref=ANY($1::uuid[]) ON CONFLICT DO NOTHING)
-    SELECT DISTINCT book::text FROM removed WHERE book::text<>$2`, refs, editedBook)
+    SELECT book::text,bool_or(changed) FROM (
+        SELECT book,true AS changed FROM removed UNION ALL SELECT unnest(reach),false FROM removed) reached
+    WHERE book::text<>$2 GROUP BY book`, refs, editedBook)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	books, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	type target struct {
+		Book    string
+		Changed bool
+	}
+	books, err := pgx.CollectRows(rows, pgx.RowToStructByPos[target])
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for _, book := range books {
-		if err := markMemoryChange(ctx, tx, book, head, cut); err != nil {
-			return err
+	var reached []string
+	for _, b := range books {
+		reached = append(reached, b.Book)
+		if b.Changed || cut {
+			if err := markMemoryChange(ctx, tx, b.Book, head, cut); err != nil {
+				return nil, err
+			}
 		}
 	}
-	if !cut {
-		return revokeStaleJobs(ctx, tx)
-	}
-	return nil
+	return reached, revokeStaleJobs(ctx, tx)
 }
 
 // Expiry is enforced during lookup even when the worker is stopped.
@@ -96,9 +104,10 @@ func (s *Store) expireMemory(ctx context.Context) error {
 		if err := tx.QueryRow(ctx, `SELECT head, ARRAY(SELECT ref::text FROM memory_records WHERE expires_at<=now()) FROM sync_clock`).Scan(&head, &refs); err != nil || len(refs) == 0 {
 			return false, err
 		}
-		// A fact that ran its course was never wrong. Only an owner's edit
-		// or erasure cuts earlier exchanges out of later prompts.
-		return true, withdraw(ctx, tx, refs, "", head, false)
+		// A fact that ran its course was never wrong. Only an owner who
+		// forgets a note cuts earlier exchanges out of later prompts.
+		_, err := withdraw(ctx, tx, refs, "", head, false)
+		return true, err
 	})
 }
 
@@ -120,17 +129,11 @@ func revokeStaleJobs(ctx context.Context, tx pgx.Tx) error {
 
 func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, cut bool) error {
 	if cut {
-		// A finished private report may be reopened. Retire the complete
-		// tree if its root grant or a read at any step is no longer valid.
-		if err := revokeStaleJobs(ctx, tx); err != nil {
-			return err
-		}
-		// A summary must not outlive the messages behind the new boundary.
-		if _, err := tx.Exec(ctx, `DELETE FROM conversation_summaries WHERE topic_id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)`, book); err != nil {
+		if err := hideHistory(ctx, tx, book, head); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE chat_memory SET version=version+1,context_floor=CASE WHEN $3 THEN $2 ELSE context_floor END WHERE chat_id=$1`, book, head, cut); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE chat_memory SET version=version+1 WHERE chat_id=$1`, book); err != nil {
 		return err
 	}
 	// The first change seals the boundary even if another edit follows it.
@@ -143,8 +146,10 @@ func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, c
 // A typo must not delete an arbitrary record. Ambiguous matching defaults
 // are withheld until the owner confirms or edits the intended one.
 // An ambiguous correction suspends every dependent inference, including a
-// global fact promoted from a topic. It never deletes a guessed match.
-func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string) (bool, error) {
+// global fact promoted from a topic. It never deletes a guessed match. The
+// owner's intent decides about the conversation: a misquoted /forget hides it
+// at once, even for a note already on hold. A misquoted /correct keeps it.
+func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string, forget bool) (bool, error) {
 	m, err := readMemory(ctx, tx, book)
 	if err != nil {
 		return false, err
@@ -158,8 +163,8 @@ func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string) (bool, e
 	rows, err := tx.Query(ctx, `WITH RECURSIVE affected(ref) AS (
         SELECT ref FROM memory_records WHERE book=$1 AND ref=ANY($2::uuid[])
         UNION SELECT n.ref FROM memory_records n JOIN affected a ON n.sources @> ARRAY[a.ref]
-    ), held AS (UPDATE memory_records SET disputed=true WHERE NOT disputed AND ref IN(SELECT ref FROM affected) RETURNING book)
-    SELECT DISTINCT book::text,(SELECT head FROM sync_clock) FROM held`, book, refs)
+    ), held AS (UPDATE memory_records SET disputed=true WHERE (NOT disputed OR $3) AND ref IN(SELECT ref FROM affected) RETURNING book,reach)
+    SELECT DISTINCT unnest(CASE WHEN $3 THEN book||reach ELSE ARRAY[book] END)::text,(SELECT head FROM sync_clock) FROM held`, book, refs, forget)
 	if err != nil {
 		return false, err
 	}
@@ -172,11 +177,28 @@ func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string) (bool, e
 		return false, err
 	}
 	for _, b := range books {
-		if err = markMemoryChange(ctx, tx, b.Book, b.Head, true); err != nil {
+		if err = markMemoryChange(ctx, tx, b.Book, b.Head, forget); err != nil {
 			return false, err
 		}
 	}
-	return len(books) > 0, nil
+	return len(books) > 0, revokeStaleJobs(ctx, tx)
+}
+
+// corrected finds reworded notes on the subject of an old wording. The old
+// text itself is not stored.
+func (m *MemorySnapshot) corrected(match string) []string {
+	var bodies, similar []string
+	for _, n := range m.Notes {
+		if n.Corrected != nil {
+			bodies = append(bodies, n.Body)
+		}
+	}
+	for _, found := range agenttools.MatchNotes(match, bodies) {
+		if len(similar) < 3 {
+			similar = append(similar, agenttools.OneLine(bodies[found.Index]))
+		}
+	}
+	return similar
 }
 
 func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation, id string) (*MemorySnapshot, error) {
@@ -197,12 +219,20 @@ func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation
 		if i < 0 || c.action == "edit" && c.body == "" {
 			reply = "I couldn’t identify one exact note. Open Memory and choose the note to edit or forget."
 			if len(match) >= 3 && i < 0 {
-				held, e := suspendMatches(ctx, tx, book, match)
+				held, e := suspendMatches(ctx, tx, book, match, c.action == "forget")
 				if e != nil {
 					return nil, e
 				}
+				if !held && c.action == "forget" {
+					if similar := m.corrected(match); len(similar) > 0 {
+						reply = "No note says that any more, so nothing is hidden. You changed this one:\n\n- " + strings.Join(similar, "\n- ") + "\n\nForget it with /forget and its current text, or in Memory. That also hides earlier messages, which may still have the old wording."
+					}
+				}
 				if held {
 					reply = "I’ve paused use of the matching notes. Choose the one to edit or forget in Memory, then confirm any others you want to keep."
+					if c.action == "forget" {
+						reply += " I also no longer use our earlier messages, documents and meeting notes" + map[bool]string{true: " in any topic", false: " in this topic"}[m.global] + ". Confirming a note does not bring them back."
+					}
 					m, err = readMemory(ctx, tx, book)
 					if err != nil {
 						return nil, err
@@ -215,7 +245,7 @@ func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation
 		change.ID = m.Notes[i].ID
 		reply = "Updated the note in Memory."
 		if c.action == "forget" {
-			reply = "Forgot the note and its derived memories. The original conversation remains in chat."
+			reply = "Forgot the note and its derived memories. Earlier messages, documents and meeting notes stay here, but I no longer use them."
 		}
 	}
 	err = m.apply(ctx, tx, change)

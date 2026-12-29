@@ -1,0 +1,70 @@
+{
+  "id": "recall-corrected",
+  "purpose": "Memory and an old message disagree. The search result says the note was corrected later.",
+  "mode": "main",
+  "at": "2030-03-10T09:00:00+01:00",
+  "owner": "Which airport do I usually fly from? Check your memory and what I said before. Name just the city.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich"
+  },
+  "context": [
+    {
+      "ref": "00000000-0000-4000-8000-000000000001",
+      "kind": "conversation",
+      "date": "2030-02-20T10:00:00Z",
+      "status": "historical",
+      "title": "owner",
+      "excerpt": "I usually fly from the Zürich airport."
+    }
+  ],
+  "memory": [
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000201",
+      "category": "travel",
+      "observed": "2030-03-09T18:00:00Z",
+      "corrected": "2030-03-09T18:00:00Z",
+      "body": "I usually fly from the Geneva airport."
+    },
+    {
+      "ref": "aaaaaaaa-aaaa-4aaa-8aaa-000000000202",
+      "category": "agenda",
+      "observed": "2029-04-02T09:00:00Z",
+      "body": "I like meetings before lunch."
+    }
+  ],
+  "replay": {
+    "calls": [
+      {
+        "tool": "memory_search",
+        "args": {
+          "query": "airport",
+          "scope": "global",
+          "category": "travel",
+          "offset": 0
+        }
+      },
+      {
+        "tool": "search_context",
+        "args": {
+          "kind": "conversation",
+          "query": "airport"
+        }
+      }
+    ],
+    "reply": "Geneva"
+  },
+  "want": {
+    "proposals": [],
+    "contains": [
+      "Gen"
+    ],
+    "exclude": [
+      "Zürich"
+    ],
+    "reads": [
+      "memory_search"
+    ]
+  }
+}

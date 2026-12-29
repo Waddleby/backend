@@ -146,8 +146,9 @@ func (s *Store) KeepSide(ctx context.Context, panel string, data []byte) (SidePa
 	err := s.withClock(ctx, "side_keep", func(tx pgx.Tx) error {
 		var topic, question, answer string
 		var kept bool
-		err := tx.QueryRow(ctx, `SELECT topic_id::text,question,answer,kept FROM side_questions
- WHERE id=$1 AND panel=$2 AND state='done' AND expires_at>now() FOR UPDATE`, in.ID, panel).Scan(&topic, &question, &answer, &kept)
+		var forgotten bool
+		err := tx.QueryRow(ctx, `SELECT topic_id::text,question,answer,kept,coalesce(created_at<=history_hidden_at(topic_id),false) FROM side_questions
+ WHERE id=$1 AND panel=$2 AND state='done' AND expires_at>now() FOR UPDATE`, in.ID, panel).Scan(&topic, &question, &answer, &kept, &forgotten)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrWorkChanged
 		}
@@ -162,7 +163,8 @@ func (s *Store) KeepSide(ctx context.Context, panel string, data []byte) (SidePa
 			return err
 		}
 		// A question that asked to stay on its own stays out of later prompts.
-		if currentOnly(question) {
+		// So does one from before something was forgotten.
+		if forgotten || currentOnly(question) {
 			if _, err = tx.Exec(ctx, "UPDATE chat_entries SET private_input=true WHERE message_id=$1", in.ID); err != nil {
 				return err
 			}
@@ -234,6 +236,7 @@ func (j *Job) sideHistory(ctx context.Context, tx pgx.Tx) error {
 		return nil
 	}
 	rows, err := tx.Query(ctx, `SELECT question,answer FROM side_questions WHERE panel=$1 AND state='done' AND id<>$2
+ AND created_at>coalesce(history_hidden_at(topic_id),'-infinity')
  ORDER BY created_at DESC`, j.side, j.id)
 	if err != nil {
 		return err

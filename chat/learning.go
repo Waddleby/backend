@@ -93,7 +93,7 @@ func (j *Job) episodes(ctx context.Context, tx pgx.Tx, remaining, slots int) ([]
 			continue
 		}
 		remaining -= len(e.body)
-		out = append(out, profileEntry{"Past experience shared " + e.day, e.body})
+		out = append(out, profileEntry{File: "Past experience shared " + e.day, Text: e.body})
 		j.profileRefs = append(j.profileRefs, e.ref)
 		j.profileVersions = append(j.profileVersions, "Past experience · "+e.day)
 	}
