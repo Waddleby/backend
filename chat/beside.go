@@ -3,11 +3,14 @@ package chat
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"waddleby.local/waddleby/agenttools"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -135,7 +138,8 @@ func (s *Store) finishAnswer(ctx context.Context, j *Job, body string) error {
 			return err
 		}
 		if ctx.Err() != nil { // The worker stops. Nobody can wait for the owner now.
-			j.proposals, body = nil, body+unsaved
+			body += s.unsaved(context.WithoutCancel(ctx), j)
+			j.proposals = nil
 			continue
 		}
 		select {
@@ -146,22 +150,76 @@ func (s *Store) finishAnswer(ctx context.Context, j *Job, body string) error {
 	}
 }
 
-// unsaved follows an answer whose changes no longer fit. Doing minutes of work
-// again would cost more than asking.
-const unsaved = "\n\nI didn’t save the changes to your notes and tasks that belong to this, because something newer came up in the meantime. Tell me if you still want them."
-
 // finishBeside saves the answer without its changes if only those are stale.
+// Doing minutes of work again would cost more than asking.
 func (s *Store) finishBeside(ctx context.Context, j *Job, body string, err error) error {
 	if !j.beside || body == "" || len(j.proposals) == 0 || !errors.Is(err, errNewInput) && !errors.Is(err, ErrWorkChanged) {
 		return err
 	}
 	kept := j.proposals
+	body += s.unsaved(ctx, j)
 	j.proposals = nil
-	if again := s.finish(ctx, j, body+unsaved); again != nil {
+	if again := s.finish(ctx, j, body); again != nil {
 		j.proposals = kept
 		return again
 	}
 	return nil
+}
+
+// unsavedNames are what an owner would miss. Whatever only shows something in
+// the answer or helps Pip learn is left out.
+var unsavedNames = map[string]string{
+	"save_memory": "Note", "save_document": "Document", "save_shortlist": "Shortlist", "capture_record": "Record", "record_costs": "Costs",
+	"record_booking": "Booking", "set_constraints": "Limits", "compare_plan": "Plan alternative", "replan_topic": "Decision", "forward_topic": "Note for a topic",
+	"create_task": "Task", "update_task": "Change to a task", "plan_task": "Plan for a task", "prioritize_today": "Priority for today", "run_task": "Start of a task",
+	"create_topic": "Topic", "update_topic": "Change to a topic", "set_topic_context": "Area of a topic", "link_context": "Link",
+	"schedule_reminder": "Reminder", "schedule_followup": "Follow-up", "schedule_recurring_task": "Repeating task", "update_schedule": "Change to a schedule", "cancel_schedule": "End of a schedule",
+	"track_commitment": "Promise to track", "revise_commitment": "Change to a promise", "resolve_commitment": "End of a promise",
+	"monitor_topic": "Monitor", "manage_monitor": "Change to a monitor", "create_watch": "Home watch", "manage_brief": "Brief", "set_attention": "Notification setting", "set_delivery": "Notification rule",
+	"ask_feedback": "Question", "research_topic": "Research", "start_worker": "Private check", "review_together": "Private reviews", "use_browser": "Browser job",
+	"message_browser": "Message to a browser job", "route_topic": "Request for a topic", "propose_workflow": "Plan with several steps", "propose_skill": "Skill",
+	"cancel_worker": "End of a private check", "message_worker": "Message to a private check", "stop_browser": "End of a browser job", "pass_on": "Message to running work", "record_answer": "Answer to a question",
+}
+
+// unsaved names each change that an answer goes without, in the exact words that
+// were prepared. The next turn reads them in the answer, so a yes has something
+// to go by.
+func (s *Store) unsaved(ctx context.Context, j *Job) string {
+	var list strings.Builder
+	for _, p := range j.proposals {
+		name := unsavedNames[p.Tool]
+		if name == "" {
+			continue
+		}
+		target := ""
+		if ValidID(p.Target) {
+			// Without the name, "Change to a task: done" would say little.
+			_ = s.db.QueryRow(ctx, `SELECT coalesce((SELECT title FROM chat_tasks WHERE id=$1),(SELECT name FROM topics WHERE id=$1),
+ (SELECT detail FROM chat_schedules WHERE id=$1),(SELECT title FROM chat_commitments WHERE id=$1),'')`, p.Target).Scan(&target)
+		}
+		var words []string
+		for _, w := range []string{target, p.Title, p.Detail, p.Status, p.State, p.Next, p.Cadence, s.schedule.told(p.At)} {
+			if w = strings.Join(strings.Fields(w), " "); w != "" && !slices.Contains(words, w) {
+				words = append(words, clipRunes(w, 300))
+			}
+		}
+		if len(p.Tasks) > 0 {
+			words = append(words, "with "+strings.Join(p.Tasks, ", "))
+		}
+		fmt.Fprintf(&list, "\n- %s: %s", name, strings.Join(words, " · "))
+	}
+	if list.Len() == 0 {
+		return ""
+	}
+	return "\n\n**Not saved,** because something newer came up in the meantime:" + list.String() + "\n\nTell me if you still want them."
+}
+
+// told writes a prepared time the way the owner reads it.
+func (p SchedulePolicy) told(at string) string {
+	if due, ok := agenttools.ScheduleTime(at, p.now()); ok {
+		return due.In(p.zone).Format("Monday, 2 January 2006, 15:04")
+	}
+	return at
 }
 
 // runningWork is what still runs beside a conversation, for the next turn there.

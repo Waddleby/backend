@@ -182,6 +182,19 @@ func TestReplyBesideDatabase(t *testing.T) {
 		t.Fatal("changes were saved over a newer long question", err)
 	}
 
+	// The answer names what it goes without, so a yes has exact words to go by.
+	held.proposals = []agenttools.Proposal{
+		{Tool: "schedule_reminder", Detail: "Call the hotel", At: "2031-05-09T09:00:00Z"},
+		{Tool: "update_topic", Target: main, Status: "Hotel chosen"}, {Tool: "show_card", Target: "card-1"},
+	}
+	var name string
+	if err := db.QueryRow(ctx, "SELECT name FROM topics WHERE id=$1", main).Scan(&name); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.unsaved(ctx, &held); !strings.Contains(got, "\n- Reminder: Call the hotel · Friday, 9 May 2031, 09:00\n- Change to a topic: "+name+" · Hotel chosen\n\n") || strings.Contains(got, "card-1") {
+		t.Fatal(got)
+	}
+
 	// Stop ends the run and saves nothing.
 	var rev int64
 	if err := db.QueryRow(ctx, "SELECT rev FROM messages WHERE id=$1", runs[0].job.id).Scan(&rev); err != nil {
