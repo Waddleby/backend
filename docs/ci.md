@@ -10,8 +10,8 @@ Protect `main` with signed commits, linear history, resolved review threads, a s
 | --- | --- | --- |
 | `lint` | Module files, golangci-lint, `go fix` and vet. For chart, release and workflow changes also the Helm policies and release packaging | `test` |
 | `race` | Every Go test with the race detector, never from the test cache, and the client contracts | `test` |
-| `database` | [chat-test.sh](../deploy/chat-test.sh) with the Kotlin client, then [smoke.sh](../deploy/smoke.sh) for migration, backup and restore | `integration` |
-| `install` | A fresh installation compiled in Docker, like a release or a source install | `integration` |
+| `database` | [chat-test.sh](../deploy/chat-test.sh): bus, API, Kotlin client and every database scenario | `integration` |
+| `install` | [smoke.sh](../deploy/smoke.sh) for migration, backup and restore, and a fresh installation. Compiled in Docker like a source install | `integration` |
 
 - The jobs run side by side. `test` and `integration` only collect the results, so the branch rules keep their names. A pull request runs `lint`. The queue runs everything on the prospective merge. A manual run always runs everything.
 - `database` compiles on the runner, where the compiler cache is, and copies the binaries into the [same images](../deploy/compose/prebuilt.yaml). `install` starts from nothing, so a file missing from `.dockerignore` or a broken Dockerfile still fails before the merge.

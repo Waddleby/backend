@@ -7,11 +7,8 @@ python3 deploy/prepare.py
 tmp="$(mktemp -d)"
 name="assistantcheck$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
 cluster=source
-prebuilt=
-if [ "${WADDLEBY_PREBUILT:-0}" = 1 ]; then prebuilt='-f deploy/compose/prebuilt.yaml'; fi
 compose() {
-    # shellcheck disable=SC2086
-    docker compose -p "${name}${cluster}" -f compose.yaml -f deploy/compose/checks.yaml $prebuilt "$@"
+    docker compose -p "${name}${cluster}" -f compose.yaml -f deploy/compose/checks.yaml "$@"
 }
 cleanup() {
     # GitHub discards the whole machine.
