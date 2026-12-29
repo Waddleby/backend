@@ -129,7 +129,7 @@ var definitions = []definition{
 	{"link_topic", "Attach a native link to an existing topic using its listed UUID. Prefer this over duplicating an existing topic.", []string{"target"}, nil},
 	{"run_task", "Start one listed open task by UUID when the owner wants its work done now. Only from a conversation, never during a task run. Give goal as the visible result that means it is done, unless the task already has one.", []string{"target"}, []string{"goal"}},
 	{"settle_task", "End this task run, once, with your final reply. status is one plain sentence for the task list about where it stands, without repeating the title. State done only if the reply or a saved document contains the result. When the task says what done means, copy into reference the exact words of your reply that show it. State wait to look again at a time that makes sense for this task. State continue for more work now. State blocked if only the owner or someone else can move it on, and say what is missing in status. For wait and continue put what you know and what remains in detail. Skip this call when you ask the owner a question.", []string{"state", "status"}, []string{"reference", "detail", "at"}},
-	{"pass_on", "Give the owner's latest message, word for word, to one of runningWork in this conversation. Use it when the message corrects, adds to or limits that work. Nothing else reaches it. If it could belong to several, ask which one. Then reply in one short sentence.", []string{"target"}, nil},
+	{"pass_on", "Hand the owner's latest message, word for word, to one of runningWork in this conversation. Use it whenever the message corrects, extends, limits or stops that work, or says what it must not save or send. Nothing else reaches that work, not your reply and no other tool. Target its listed id.", []string{"target"}, nil},
 	{"record_answer", "Resolve a pendingQuestions ID only when the latest owner message clearly answers it in full. Uses the entire original text. Never infer from an aside, ambiguity, a question or a permission. If delegated acknowledge briefly, the original task resumes.", []string{"target"}, nil},
 	{"manage_brief", "Schedule or change a recurring named digest here. Read the briefs skill. Use title, sections, window. Scheduled triggers need local at and days. Change or meeting triggers omit both. Changes require id and rev from search_context kind briefs.", []string{"brief"}, nil},
 	{"present", "Attach one native view to your reply. Comparison and timeline rows need detail. Chart and budget rows need value, budget unit is a currency code. Use only verified coordinates for a map. Keep the key conclusion in text.", []string{"panel"}, nil},
@@ -281,7 +281,7 @@ const taskTitleLimit = 240
 // load the remaining schemas on demand. This never changes the allowlist.
 func deferSchema(name string) bool {
 	switch name {
-	case "settle_task", "save_memory", "use_browser", "route_topic", "review_together", "ask_feedback", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
+	case "settle_task", "pass_on", "save_memory", "use_browser", "route_topic", "review_together", "ask_feedback", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
 		return false
 	}
 	return true

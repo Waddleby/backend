@@ -77,6 +77,9 @@ var investigationInstructions string
 //go:embed prompts/dreamer.md
 var dreamInstructions string
 
+//go:embed prompts/running.md
+var runningGuide string
+
 //go:embed prompts/earlier.md
 var earlierInstructions string
 

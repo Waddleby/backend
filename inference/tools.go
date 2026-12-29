@@ -1297,6 +1297,8 @@ func (s *session) propose(f frame) (resultErr error) {
 			result += " The background job and its card are included. Do not call another tool for it."
 		}
 		result += " Waddleby attaches a clickable topic link below your reply. Write only one short, friendly sentence. Omit links, lists and follow-up questions."
+	case "pass_on":
+		result = "It goes to that work with your reply. Say in one short sentence that you passed it on. Do not say that anything is already changed or stopped."
 	case "ask_feedback":
 		route := "Your question stays in this conversation."
 		if s.scope.Task != "" {

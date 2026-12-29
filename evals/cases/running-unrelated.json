@@ -1,0 +1,29 @@
+{
+  "id": "running-unrelated",
+  "mode": "main",
+  "purpose": "A message about something else is answered and not passed on.",
+  "owner": "What is the day after Monday?",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "runningWork": [
+      {
+        "id": "99999999-0000-4000-8000-000000000001",
+        "ownerAsked": "Compare the three kitchen quotes by price and warranty",
+        "since": "2030-03-12T09:00:00Z"
+      },
+      {
+        "id": "99999999-0000-4000-8000-000000000002",
+        "ownerAsked": "Go through my mail of the last two weeks and list what is still open",
+        "since": "2030-03-12T09:01:00Z"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [],
+    "reply": "Tuesday."
+  },
+  "want": {
+    "proposals": []
+  }
+}

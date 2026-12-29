@@ -284,6 +284,9 @@ func (s *session) threadParams(text string) (object, error) {
 			guide.WriteString(instructions)
 			guide.WriteString(toolInstructions)
 			guide.WriteString(s.scope.planningInstructions())
+			if s.scope.allows("pass_on") {
+				guide.WriteString(runningGuide)
+			}
 			if s.contextLookup != nil {
 				guide.WriteString(historyGuide + readGuideInstructions)
 			}

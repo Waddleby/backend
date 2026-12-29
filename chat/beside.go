@@ -291,7 +291,8 @@ func fields(dec *jsontext.Decoder, key string, add func(key, value string)) {
 		}
 		_, _ = dec.ReadToken()
 	case '"', '0', 't':
-		if value := token.String(); value != "0" {
+		// An amount is text, so only a number that nobody set is left out.
+		if value := token.String(); token.Kind() != '0' || value != "0" {
 			add(key, value)
 		}
 	}
