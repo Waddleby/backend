@@ -58,7 +58,7 @@ class Owner {
   close() { this.#ws.close() }
 }
 const run = (n: number) => `${n}1111111-1111-4111-8111-111111111111`
-interface Answer { open: boolean; driver: string; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string }
+interface Answer { open: boolean; driver: string; asks?: string; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string }
 async function pip(body: object): Promise<Answer> {
   const r = await fetch('http://browser:9400/v1/agent', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })
   return { status: r.status, ...(await r.json() as Omit<Answer, 'status'>) }
@@ -230,7 +230,7 @@ test('the owner fills in and confirms a reservation, and Pip never sees the deta
   assert.deepEqual(asked.form.fields.map((f: any) => [f.label, f.kind, f.required]), [['First and last name', 'text', true], ['Email', 'email', true], ['Where we can reach you', 'text', true], ['Occasion', 'choice', false], ['Wishes', 'area', false], ['I accept the house rules', 'check', true]])
   assert.deepEqual(asked.form.details, [{ label: 'Date', value: '2031-05-09' }, { label: 'Guests', value: '2' }, { label: 'Time', value: '19:00' }])
   assert.deepEqual(asked.form.summary, ['Table for 2 on 2031-05-09 at 19:00. Free of charge.'], 'without the countdown')
-  assert.equal((await pip({ action: 'status' })).form, asked.form.id)
+  assert.equal((await pip({ action: 'status' })).asks, asked.form.id)
   const before = await received()
   const values = { f1: 'Nora Keller', f2: 'nora.keller@lago.test', f3: '+41 79 555 01 23', f4: 'Birthday', f5: 'A quiet corner', f6: 'yes' }
   assert.equal((await form({ form: run(9), values })).state, 'gone')
