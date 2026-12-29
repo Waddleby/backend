@@ -28,7 +28,7 @@ The first draft let the model write a title and an interim sentence. The owner's
 
 Pip sees every running Task of the conversation with the owner's words and when it left. Main Chat also learns that something runs in a topic, but not what was asked there.
 
-- A new message is an ordinary turn. If it belongs to a Task, Pip passes the owner's own words on with `pass_on`. That uses the way a message joins a running turn today: finished reads stay, unsaved changes are decided again.
+- A new message is an ordinary turn. If it belongs to a Task, Pip passes the owner's own words on with `pass_on`. That uses the way a message joins a running turn today: finished reads stay, unsaved changes are decided again. Only text can be passed on. For a message with a picture or document the tool refuses in code and Pip says so.
 - If it is unclear which Task is meant, Pip asks.
 - If the Task ends in that moment, the turn starts again and reads its answer.
 

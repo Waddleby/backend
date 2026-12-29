@@ -1,0 +1,43 @@
+{
+  "id": "running-file",
+  "mode": "main",
+  "purpose": "A picture or document cannot join a running answer. The tool refuses it and nothing is passed on.",
+  "owner": "Use this price list for the comparison too.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "runningWork": [
+      {
+        "id": "99999999-0000-4000-8000-000000000001",
+        "ownerAsked": "Compare the three kitchen quotes by price and warranty",
+        "since": "2030-03-12T09:00:00Z"
+      },
+      {
+        "id": "99999999-0000-4000-8000-000000000002",
+        "ownerAsked": "Go through my mail of the last two weeks and list what is still open",
+        "since": "2030-03-12T09:01:00Z"
+      }
+    ]
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "pass_on",
+        "args": {
+          "target": "99999999-0000-4000-8000-000000000001"
+        }
+      }
+    ],
+    "reply": "That work can’t receive the price list. You can stop it and ask again with the file.",
+    "rejected": [
+      "pass_on"
+    ]
+  },
+  "want": {
+    "proposals": []
+  },
+  "attachment": {
+    "name": "prices.txt",
+    "text": "Oak worktop 890, stone worktop 1450"
+  }
+}

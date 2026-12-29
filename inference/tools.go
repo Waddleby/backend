@@ -250,6 +250,9 @@ func (scope toolScope) planningInstructions() string {
 	return base + "Focus on one useful immediate decision. No unsolicited follow-ups."
 }
 
+// A running answer takes only text, so a picture or document cannot join it.
+const filePassOn = "Not passed on. Running work cannot receive a message with a picture or document, and it does not know about this one. Tell the owner exactly that. They can stop that work and ask again together with the file, or send the change as text without it. Never promise to pass it on later."
+
 func (scope toolScope) specs() []agenttools.Spec {
 	return slices.DeleteFunc(agenttools.Specs(scope.Initiative), func(spec agenttools.Spec) bool {
 		return !scope.allows(spec.Name)
@@ -593,6 +596,9 @@ func (s *session) propose(f frame) (resultErr error) {
 			return s.toolResult(f, true, "All records in this topic snapshot are below. Reuse them without another search.\n"+string(data))
 		}
 		return s.toolResult(f, true, string(data))
+	}
+	if s.file != nil && params.Tool == "pass_on" {
+		return s.toolResult(f, false, filePassOn)
 	}
 	if s.file != nil && (!agenttools.FileTool(params.Tool) || params.Tool == "capture_record" && s.file.Indexed) {
 		return s.toolResult(f, false, "This attachment turn is limited to local evidence and documents. Ask the owner to make a separate request.")

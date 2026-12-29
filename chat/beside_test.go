@@ -2,8 +2,10 @@ package chat
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -106,6 +108,37 @@ func TestReplyBesideDatabase(t *testing.T) {
 	wait("the first answer", hotels.done)
 	if state, reply, here := state(hotels.job.id); state != "completed" || reply != "The Seeburg." || !here {
 		t.Fatal(state, reply, here)
+	}
+
+	// A picture or document cannot join that work. Its turn knows what runs, so
+	// that Pip can say so. The recap of a meeting is not a conversation.
+	for _, kind := range []string{"text", "meeting"} {
+		raw, id := []byte("Oak 890, stone 1450"), newID()
+		part, err := json.Marshal(FilePart{ID: id, ChatID: main, Topic: main, Data: raw})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.FilePart(ctx, part, true); err != nil {
+			t.Fatal(err)
+		}
+		file := &FileSpec{Name: "Prices.txt", Kind: kind, Size: len(raw), Digest: fmt.Sprintf("%x", sha256.Sum256(raw))}
+		if _, err := s.Send(ctx, Command{CommandID: id, Body: "Use this for the comparison too", File: file}, ""); err != nil {
+			t.Fatal(kind, err)
+		}
+		j, err := s.claim(ctx)
+		if err != nil || j == nil || j.file == nil || j.meeting() != (kind == "meeting") {
+			t.Fatal("expected a turn with a file", kind, j, err)
+		}
+		if text := j.history[0].Body; strings.Contains(text, trains.job.id) != (kind == "text") {
+			t.Fatal("wrong running work beside a file", kind, text)
+		}
+		answer := "Read."
+		if j.meeting() {
+			answer = `{"summary":"Prices.","decisions":[],"commitments":[],"questions":[],"draft":""}`
+		}
+		if err := s.finish(ctx, j, answer); err != nil {
+			t.Fatal(kind, err)
+		}
 	}
 
 	// An answer that has not seen a correction is not sent. The work starts
