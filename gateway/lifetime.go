@@ -16,7 +16,9 @@ import (
 // the gateway notices when its subject changes, or if it has none.
 const (
 	aMoment = 10 * time.Minute
-	// A chat moves on, and the gateway does not see how.
+	// Hard to take back, so the intention should still be fresh.
+	anHour = time.Hour
+	// A chat or a code review moves on, and the gateway does not see how.
 	aChat = 4 * time.Hour
 	// Google keeps the revision of a document valid for 24 hours. Pip read it
 	// before it asked.
@@ -24,10 +26,13 @@ const (
 	aDay      = 24 * time.Hour
 )
 
-// additions are the tools of remote servers that only add something. Any other
-// change there may meet something the gateway cannot read again.
-var additions = strings.Fields(`add_issue_comment add_reply_to_pull_request_comment create_pull_request
- CreateIssue PostComment notion-create-pages notion-create-comment`)
+// Tools of remote servers that only add something. An answer belongs to a
+// conversation that goes on, and a pull request publishes what its branch has
+// by then. Any other change there may meet something the gateway cannot read.
+var (
+	answers   = strings.Fields("add_issue_comment add_reply_to_pull_request_comment create_pull_request PostComment notion-create-comment")
+	additions = strings.Fields("CreateIssue notion-create-pages")
+)
 
 func lifetime(t target, r rule, workflow bool, seen *sighting) time.Duration {
 	switch {
@@ -51,17 +56,38 @@ func lifetime(t target, r rule, workflow bool, seen *sighting) time.Duration {
 	case "discord":
 		return aChat
 	case "slack":
-		if seen != nil {
+		switch {
+		case seen == nil:
+			return aMoment
+		case seen.read:
 			return aDay
 		}
 		return aChat
-	case "gmail", "calendar", "drive", home.ID:
+	case home.ID:
+		tool, _ := agenttools.FindHomeTool(r.Name)
+		switch {
+		case seen == nil:
+			return aMoment
+		case tool.Feature == agenttools.FeatureUpdates, tool.Feature == agenttools.FeatureRepairs:
+			return aChat
+		}
+		return aDay
+	case "gmail", "calendar", "drive":
+		if r.Name == "create_filter" || seen != nil && slices.Contains([]string{"share_file", "trash_file", "delete_event"}, r.Name) {
+			return anHour
+		}
+		if r.Name == "reply" && (seen == nil || !seen.read) {
+			return aMoment
+		}
 		// A conversation can grow. A single message stays what it is.
 		if seen != nil || creates || t.Service == "gmail" && strings.Contains(r.Name, "message") && editableField(t.Service, r.Name) == "" {
 			return aDay
 		}
 	case "github", "linear", "notion":
-		if slices.Contains(additions, r.Name) {
+		switch {
+		case slices.Contains(answers, r.Name):
+			return aChat
+		case slices.Contains(additions, r.Name):
 			return aDay
 		}
 	}

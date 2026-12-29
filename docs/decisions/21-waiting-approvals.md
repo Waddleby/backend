@@ -23,5 +23,6 @@ The [old target design](../../ARCHITECTURE.md) wanted no timer at all for approv
 ## What we left out
 
 - **A setting for the time.** Nobody has asked for one, and a longer limit for a lock would be a mistake that is easy to make.
+- **A repeated sign-in or Face ID** for sharing, deleting and updates. It would help against a stolen unlocked phone, the largest remaining risk. It is an idea for later.
 - **Reading remote MCP servers again.** Their answers have no fixed form. A comparison would report changes that are none.
 - **Approving from a notification.** The exact request has to be on the screen.

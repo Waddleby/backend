@@ -48,6 +48,9 @@ type sighting struct {
 	head  string
 	event eventContext
 	file  string
+	// read means that the gateway saw what the request is about, not only the
+	// account it uses. Without that nobody would notice a change.
+	read bool
 	// guests are the other people of an event.
 	guests int
 }
@@ -191,6 +194,7 @@ func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string,
 	s.fact("From", address)
 	switch look, _ := readableBy(t, p, "search_threads"); {
 	case tool == "reply" && look:
+		s.read = true
 		var thread struct {
 			Messages []struct {
 				apiMail
@@ -379,7 +383,10 @@ func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.Tool
 	}
 	thread, direct := a["thread_ts"], strings.HasPrefix(a["channel_id"], "D")
 	needs := map[bool]string{true: "slack_read_thread", false: "slack_read_channel"}[thread != ""]
-	if look, _ := readableBy(t, p, needs); !look || thread == "" && !direct {
+	if thread == "" && !direct {
+		return &sighting{}, nil
+	}
+	if look, _ := readableBy(t, p, needs); !look {
 		return nil, nil
 	}
 	if !c.current(t, p.Rev) {
@@ -403,7 +410,7 @@ func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.Tool
 	}
 	rows := page.Messages
 	if len(rows) == 0 {
-		return &sighting{Version: "empty", note: "The conversation was deleted in Slack."}, nil
+		return &sighting{read: true, Version: "empty", note: "The conversation was deleted in Slack."}, nil
 	}
 	last := cmp.Or(rows[0].LatestReply, rows[0].Timestamp)
 	if len(own) > 0 {
@@ -416,7 +423,7 @@ func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.Tool
 	}
 	seconds, _, _ := strings.Cut(last, ".")
 	at, _ := strconv.ParseInt(seconds, 10, 64)
-	return &sighting{Version: last, note: "There is a newer message in this conversation, from " + strings.TrimPrefix(c.moment(time.Unix(at, 0)), "at ") + "."}, nil
+	return &sighting{read: true, Version: last, note: "There is a newer message in this conversation, from " + strings.TrimPrefix(c.moment(time.Unix(at, 0)), "at ") + "."}, nil
 }
 
 func (c *Service) moment(at time.Time) string {

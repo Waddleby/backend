@@ -168,18 +168,19 @@ Implement a local [PresentApproval](../connector/approval.go) function and regis
 | --- | --- |
 | Email, draft, label on one message, reply in a Slack thread or direct message | 24 hours |
 | Answer to an invitation | 24 hours, at most until the meeting starts |
-| New, changed or deleted event, new time for a meeting | 24 hours, at most until the event is over or the new time has come |
-| Changes in Drive, Sheets and Tasks, new files and documents | 24 hours |
-| Changes in an existing Doc or presentation | 12 hours. Google keeps a revision valid for 24, and Pip read it earlier |
-| Comment, new issue or pull request, new page on GitHub, Linear or Notion | 24 hours |
+| New or changed event, new time for a meeting | 24 hours, at most until the event is over or the new time has come |
+| Other changes in Drive, Sheets and Tasks, new files and documents, new issue or page on GitHub, Linear or Notion | 24 hours |
 | Read that needs approval | 24 hours. Nothing is read before |
-| Areas, repairs and updates of Home Assistant | 24 hours |
-| Message to a Slack channel or on Discord | 4 hours. The gateway does not see how the chat moves on |
+| Areas of Home Assistant | 24 hours |
+| Changes in an existing Doc or presentation | 12 hours. Google keeps a revision valid for 24, and Pip read it earlier |
+| Comment or pull request on GitHub, Linear or Notion, message to a Slack channel or on Discord | 4 hours. The gateway does not see how the conversation moves on |
+| Updates and repairs of Home Assistant | 4 hours |
+| Sharing or trashing a file, a mail filter, deleting an event | 1 hour |
 | Home Assistant device, such as a light or a lock | 10 minutes |
 | Any other change on a remote MCP server | 10 minutes. The gateway cannot read it again |
 | Step of a workflow | 10 minutes. The next step needs results that are only kept that long |
 
-A request that would wait longer but could not be read when Pip asked, for example because reading is blocked, also gets 10 minutes. Changing the permissions, the sign-in or the account ends its open requests at once.
+If the gateway could not read what a request is about when Pip asked, for example because reading is blocked, the request also gets 10 minutes. Changing the permissions, the sign-in or the account ends its open requests at once.
 
 ### The check before it runs
 

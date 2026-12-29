@@ -26,18 +26,56 @@ func TestLifetime(t *testing.T) {
 		{"gmail", "send_message", false, &sighting{}, aDay},
 		{"gmail", "send_message", true, &sighting{}, aMoment},
 		{"gmail", "reply", false, nil, aMoment},
+		{"gmail", "reply", false, &sighting{}, aMoment},
+		{"gmail", "reply", false, &sighting{read: true}, aDay},
+		{"gmail", "create_filter", false, nil, anHour},
+		{"calendar", "delete_event", false, &sighting{}, anHour},
+		{"drive", "share_file", false, &sighting{}, anHour},
+		{"drive", "trash_file", false, nil, aMoment},
+		{home.ID, agenttools.HomeInstallUpdate, false, &sighting{}, aChat},
 		{"gmail", "trash_thread", false, nil, aMoment},
 		{"calendar", "respond_to_event", false, nil, aMoment},
-		{"slack", "slack_send_message", false, nil, aChat},
+		{"slack", "slack_send_message", false, nil, aMoment},
+		{"slack", "slack_send_message", false, &sighting{}, aChat},
+		{"slack", "slack_send_message", false, &sighting{read: true}, aDay},
 		{"discord", "send_message", false, &sighting{}, aChat},
 		{"docs", "replace_document_text", false, nil, aRevision},
-		{"github", "add_issue_comment", false, nil, aDay},
+		{"github", "add_issue_comment", false, nil, aChat},
+		{"github", "create_pull_request", false, nil, aChat},
+		{"linear", "CreateIssue", false, nil, aDay},
 		{"github", "merge_pull_request", false, nil, aMoment},
 		{"mcp", "create_anything", false, nil, aMoment},
 	} {
 		if got := lifetime(target{Service: tc.service}, rule{Name: tc.tool}, tc.workflow, tc.seen); got != tc.want {
 			t.Error(tc.service, tc.tool, got)
 		}
+	}
+}
+
+// The address of the sender is not the conversation. If Pip may not search the
+// mailbox, nobody would notice a newer mail.
+func TestUnreadConversation(t *testing.T) {
+	f := proposals(t)
+	f.thread = mailThread
+	const account = "google_2222222222222222.gmail"
+	target, p, err := f.lookup(account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Rev, p.Binding = "no search", target.binding()
+	for i := range p.Tools {
+		if p.Tools[i].Name == "search_threads" {
+			p.Tools[i].Mode = "blocked"
+		}
+	}
+	if err := settings.Save(f.policyDir(), "permissions-"+account, p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: "reply", Arguments: `{"threadId":"t1","messageId":"a1","to":"ada@example.org","subject":"Re: Hut","body":"Sounds good."}`}); err != nil {
+		t.Fatal(err)
+	}
+	if left := time.Until(onlyReview(t, f.Service).Expires); left > aMoment {
+		t.Fatal("waits although nobody can notice a newer mail", left)
 	}
 }
 
