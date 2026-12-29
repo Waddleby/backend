@@ -38,7 +38,7 @@ const (
 // recommended is what each kind of work runs with until the owner chooses.
 var recommended = map[string]Preference{
 	string(turn.Pip):   {astra, "low"},
-	string(turn.Robin): {astra, "medium"},
+	string(turn.Robin): {sol, "low"},
 	string(turn.Wren):  {sol, "medium"},
 	string(turn.Kite):  {astra, "medium"},
 	string(turn.Owl):   {astra, "low"},
@@ -141,7 +141,8 @@ func (profiles Profiles) Models() []ModelUse {
 			uses = append(uses, ModelUse{Model: model, Optional: true})
 		}
 		uses[i].For = append(uses[i].For, d.name)
-		uses[i].Optional = uses[i].Optional && (d.turn.Quick || d.turn.Spoken())
+		_, falls := profiles.WithoutSol(d.turn)
+		uses[i].Optional = uses[i].Optional && (d.turn.Quick || falls)
 	}
 	return uses
 }
@@ -231,8 +232,21 @@ func (profiles Profiles) WithLookUpModel(model string) Profiles {
 	return profiles.with(lookUpWork, Preference{Model: model})
 }
 
-// WithEarlierCallModel is the fallback for a plan without Sol. Calls have no
-// setting of their own that could avoid it.
-func (profiles Profiles) WithEarlierCallModel() Profiles {
-	return profiles.with(spokenWork, Preference{Model: astra, Effort: "high"})
+// WithoutSol is the fallback for a plan without Sol. Calls have no setting that
+// could avoid it, and a topic must not fail while the owner chose no model.
+func (profiles Profiles) WithoutSol(r turn.Request) (Profiles, bool) {
+	switch work := workOf(r); work {
+	case spokenWork:
+		return profiles.with(work, Preference{Model: astra, Effort: "high"}), true
+	case string(turn.Robin):
+		own := profiles[work]
+		if chosen(own.Model) {
+			return profiles, false
+		}
+		if own.Model = astra; !chosen(own.Effort) {
+			own.Effort = "medium"
+		}
+		return profiles.with(work, own), true
+	}
+	return profiles, false
 }

@@ -50,6 +50,11 @@ func TestModelForEachKindOfWork(t *testing.T) {
 	call := turn.Request{Role: turn.Pip, Interactive: true, Difficult: true, Call: true}
 	topicCall := call
 	topicCall.Role = turn.Robin
+	topic := turn.Request{Role: turn.Robin, Interactive: true}
+	without := func(own Profiles, r turn.Request) Profiles {
+		own, _ = own.WithoutSol(r)
+		return own
+	}
 	meeting := turn.Request{Role: turn.Pip, Interactive: true, Difficult: true, File: &turn.Attachment{Meeting: true}}
 	attached := meeting
 	attached.Call = true
@@ -65,9 +70,12 @@ func TestModelForEachKindOfWork(t *testing.T) {
 		{"call", nil, call, sol, "medium"},
 		{"call from a topic", nil, topicCall, sol, "medium"},
 		{"call ignores Pip", Profiles{"pip": {"other", "max"}}, call, sol, "medium"},
-		{"call without Sol", Profiles(nil).WithEarlierCallModel(), call, astra, "high"},
+		{"call without Sol", without(nil, call), call, astra, "high"},
 		{"meeting notes", nil, meeting, astra, "high"},
 		{"meeting notes in a call", nil, attached, astra, "high"},
+		{"topic", nil, topic, sol, "low"},
+		{"topic without Sol", without(nil, topic), topic, astra, "medium"},
+		{"topic without Sol, own model", without(Profiles{"robin": {Model: "other"}}, topic), topic, "other", "low"},
 		{"long review", nil, review, astra, "high"},
 		{"long review, own model", Profiles{"robin": {"other", "medium"}}, review, "other", "high"},
 		{"sorting, own model", Profiles{"wren": {Model: astra}}, turn.Request{Role: turn.Wren}, astra, "medium"},
@@ -104,7 +112,7 @@ func TestModelsNameEveryKindOfWork(t *testing.T) {
 			t.Errorf("%s: %+v", work, need[work])
 		}
 	}
-	if only := (Profiles{"wren": {Model: astra}, "jay": {Model: astra}}).Models(); !slices.ContainsFunc(only, func(u ModelUse) bool { return u.Model == sol && u.Optional }) {
+	if only := (Profiles{"robin": {Model: astra}, "wren": {Model: astra}, "jay": {Model: astra}}).Models(); !slices.ContainsFunc(only, func(u ModelUse) bool { return u.Model == sol && u.Optional }) {
 		t.Error("calls can do without Sol", only)
 	}
 }
