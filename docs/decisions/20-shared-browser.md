@@ -72,7 +72,7 @@ The owner approved this on 29 December 2026 as well. The whole job is one card f
 
 A comparison took one page after the other, and each return to a page loaded it again. Now a job can open up to five addresses at the same time.
 
-- **Five for a job, eight for all.** Chrome's memory is the limit. The first tab of a job always opens, so no job waits for another one's comparison. A finished job keeps one tab for a follow-up.
+- **Five for a job, eight for all.** Chrome's memory is the limit. The first tab of a job doesn't count against these eight, so no job waits for another one's comparison. A finished job keeps one tab for a follow-up.
 - **An element names its tab.** A reference such as t2e12 only works in tab 2, so a click can't land on another shop. A page can't write such a reference itself, and Pip has to switch to a tab before it uses something there. In 14 runs with a real model it always did that anyway. A closed name is never used again.
 - **One tab at a time acts.** Pages load side by side, but clicks and forms go one after the other. A form that waits for the owner ends as soon as Pip does anything in any tab.
 - **The same protection.** After a sign-in, all tabs of the job stay on that site. Tabs of other sites stay open, but Pip can't read or use them anymore, and no new one opens. What such a tab tries by itself says nothing about the tab where Pip works.
@@ -115,3 +115,12 @@ The confirmation covers the exact form, so this is not an exception to exact app
 - A page can hide what a button does. The owner sees its words and the form, not its code.
 - Entries are hidden by their text. A site that shows them reversed or as a picture gives them to the model.
 - Sites see the address of the server and can ask for a human check. The owner does it, never Jay.
+
+## Left for later
+
+Checked on 29 December 2026 and not needed for the next release.
+
+- **Twelve windows in all.** The eight tabs of jobs and four windows of the owner reach the limit, and then a new job fails. Jobs that wait for the owner keep their tabs for up to six hours.
+- **"Close one first."** Pip gets this note also when only other jobs hold the tabs, although it can't close those.
+- **An iPad right after pairing.** If the owner opens the browser before the app was restarted and turns the iPad sideways, the address bar hangs in the middle and the lower half stays empty. The empty part is as high as the keyboard that was used for the code, so iOS probably keeps room for it. Closing the keyboard before connecting didn't help. After a restart it is right.
+- **Not tried by hand with several tabs:** VoiceOver, large text and the Windows menu on a Mac.
