@@ -235,7 +235,27 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	if err != nil {
 		return nil, err
 	}
-	j.history = append(j.history, line{Author: "owner", Body: string(raw)})
+	// A private worker can belong to Main Chat, which is no listed topic.
+	var waiting, workers []string
+	topics := []string{j.topic}
+	for _, item := range j.events {
+		for _, w := range item.Waiting {
+			if !slices.Contains(waiting, w.ID) {
+				waiting = append(waiting, w.ID)
+			}
+		}
+	}
+	for _, t := range input.Topics {
+		topics = append(topics, t.ID)
+	}
+	for _, w := range input.Workers {
+		workers = append(workers, w.ID)
+	}
+	j.names.add("item", ids...)
+	j.names.add("topic", topics...)
+	j.names.add("worker", workers...)
+	j.names.add("outcome", waiting...)
+	j.history = append(j.history, line{Author: "owner", Body: j.names.shorten(raw)})
 	return &j, nil
 }
 
@@ -296,7 +316,7 @@ func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
 	_, blocked := turn.Trouble(err)
 	unknown := err != nil && !errors.Is(err, turn.ErrFailed) || lostOutcome(err)
 	if err == nil && len(answer.Proposals) == 0 {
-		decisions = classify(j.events, answer.Final)
+		decisions = j.classify(answer.Final)
 	}
 	cleanMetrics(&answer.Metrics)
 	commit, stop := saveContext(ctx, 5*time.Second)
