@@ -85,12 +85,13 @@ func (j *Job) spoken(ctx context.Context, tx pgx.Tx) (*callContext, error) {
 type LiveCall struct {
 	ID, Topic, Session string
 	Started            time.Time
-	// Browser calls belong to a session that a restart ends.
-	Browser bool
+	// Ends means that no later process may continue this call: a restart ends
+	// the browser session it belongs to, or its device lost access.
+	Ends bool
 }
 
-// fromBrowser marks the session of such a call. Provider IDs have no colon.
-const fromBrowser = "browser:"
+// endsMark precedes the session of such a call. Provider IDs have no colon.
+const endsMark = "ends:"
 
 // OpenCall records that the server takes part in this call.
 func (s *Store) OpenCall(ctx context.Context, c LiveCall) error {
@@ -98,8 +99,8 @@ func (s *Store) OpenCall(ctx context.Context, c LiveCall) error {
 		return ErrWorkInvalid
 	}
 	session := c.Session
-	if c.Browser {
-		session = fromBrowser + session
+	if c.Ends {
+		session = endsMark + session
 	}
 	tag, err := s.db.Exec(ctx, `INSERT INTO live_calls(id,topic_id,session)
  SELECT $1,t.id,$3 FROM topics t WHERE (t.id=nullif($2,'')::uuid OR $2='' AND t.is_chat)
@@ -111,8 +112,10 @@ func (s *Store) OpenCall(ctx context.Context, c LiveCall) error {
 	return err
 }
 
-func (s *Store) KeepCall(ctx context.Context, id string) error {
-	_, err := s.db.Exec(ctx, "UPDATE live_calls SET seen_at=now() WHERE id=$1", id)
+// KeepCall lets a later process find this call, to continue it or to end it.
+func (s *Store) KeepCall(ctx context.Context, id string, ends bool) error {
+	_, err := s.db.Exec(ctx, `UPDATE live_calls SET seen_at=now(),
+ session=CASE WHEN $2 AND NOT starts_with(session,$3) THEN $3||session ELSE session END WHERE id=$1`, id, ends, endsMark)
 	return err
 }
 
@@ -127,7 +130,7 @@ func (s *Store) CloseCall(ctx context.Context, id string) error {
 func (s *Store) OpenCalls(ctx context.Context) ([]LiveCall, error) {
 	rows, err := s.db.Query(ctx, `SELECT c.id::text,CASE WHEN t.is_chat THEN '' ELSE t.id::text END,
  CASE WHEN starts_with(c.session,$1) THEN substr(c.session,length($1)+1) ELSE c.session END,c.started_at,starts_with(c.session,$1)
- FROM live_calls c JOIN topics t ON t.id=c.topic_id WHERE c.`+liveCall, fromBrowser)
+ FROM live_calls c JOIN topics t ON t.id=c.topic_id WHERE c.`+liveCall, endsMark)
 	if err != nil {
 		return nil, err
 	}

@@ -19,8 +19,14 @@ func (p Page) DuringCall(c CallRef) Page {
 	here := c.Conversation()
 	out := Page{ChatID: p.ChatID, Mode: p.Mode, Capabilities: p.Capabilities, Messages: make([]Message, 0, len(p.Messages)), Memory: &MemorySnapshot{Notes: []Note{}}}
 	for _, m := range p.Messages {
-		m.Prompts, m.LoginCode = promptsDuringCall(m.Prompts, here), nil
-		out.Messages = append(out.Messages, m)
+		out.Messages = append(out.Messages, Message{
+			ID: m.ID, Seq: m.Seq, Rev: m.Rev, TopicID: m.TopicID, Author: m.Author, Body: m.Body, CreatedAt: m.CreatedAt, ReplyTo: m.ReplyTo, State: m.State,
+			CanRetry: m.CanRetry, Retrying: m.Retrying, SteeredInto: m.SteeredInto, Call: m.Call, CallID: m.CallID, Quote: m.Quote,
+			FromMainChat: m.FromMainChat, ForwardedFrom: m.ForwardedFrom, Destinations: m.Destinations, TopicLinks: m.TopicLinks,
+			Widget: m.Widget, Brief: m.Brief, BriefLinks: m.BriefLinks, File: m.File, MoreImages: m.MoreImages, Documents: m.Documents, Records: m.Records,
+			ScheduleLinks: m.ScheduleLinks, Jobs: m.Jobs, Browsed: m.Browsed, Sources: m.Sources, MemoriesSaved: m.MemoriesSaved, MemoriesSuggested: m.MemoriesSuggested,
+			Prompts: promptsDuringCall(m.Prompts, here),
+		})
 	}
 	if p.Prompts != nil {
 		out.Prompts = &Prompts{Items: promptsDuringCall(p.Prompts.Items, here), Partial: p.Prompts.Partial}

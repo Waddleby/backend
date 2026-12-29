@@ -27,7 +27,7 @@ type callStore interface {
 	CallNews(context.Context, string) ([]chat.CallNews, error)
 	Tell(context.Context, string) (bool, error)
 	Untell(context.Context, string) error
-	KeepCall(context.Context, string) error
+	KeepCall(context.Context, string, bool) error
 	CloseCall(context.Context, string) error
 }
 
@@ -76,9 +76,9 @@ func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall, h 
 	if c.Session == "" {
 		return false
 	}
-	c.Browser = h.heard != nil
+	c.Ends = h.heard != nil
 	m := &managedCall{LiveCall: c, holder: h, store: s.store, voice: v, url: s.liveURL()}
-	if c.Browser {
+	if c.Ends {
 		m.until = time.Now().Add(longestCall)
 	}
 	dial, cancel := context.WithTimeout(ctx, joinTimeout)
@@ -96,10 +96,10 @@ func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall, h 
 }
 
 // resume takes over a call of the process before. It belongs to nobody known
-// anymore, so any withdrawn access ends it. A browser session did not survive.
+// anymore, so any withdrawn access ends it.
 func (s *Server) resume(v *liveVoice, c chat.LiveCall) *managedCall {
 	m := &managedCall{LiveCall: c, gone: s.Web.Withdrawn(), until: c.Started.Add(longestCall), store: s.store, voice: v, url: s.liveURL()}
-	if c.Browser {
+	if c.Ends {
 		m.until = c.Started
 	}
 	return m
@@ -197,6 +197,7 @@ func (m *managedCall) run(ctx context.Context, conn *websocket.Conn) {
 		if errors.Is(err, errCallOver) || time.Since(lost) > hangUpFor || time.Since(lost) > rejoinFor && !m.finished() {
 			break
 		}
+		_ = m.store.KeepCall(ctx, m.ID, m.finished())
 		select {
 		case <-ctx.Done():
 			return
@@ -241,7 +242,7 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 	defer func() { cancel(); <-done }()
 	alive := time.NewTicker(30 * time.Second)
 	defer alive.Stop()
-	if err := m.store.KeepCall(ctx, m.ID); err != nil {
+	if err := m.store.KeepCall(ctx, m.ID, m.finished()); err != nil {
 		slog.Warn("live call", "stage", "keep", "reason", "storage")
 	}
 	var settled <-chan time.Time
@@ -270,7 +271,7 @@ func (m *managedCall) listen(ctx context.Context, conn *websocket.Conn) error {
 		case <-m.gone:
 		case <-limit:
 		case <-alive.C:
-			_ = m.store.KeepCall(ctx, m.ID)
+			_ = m.store.KeepCall(ctx, m.ID, m.finished())
 		case <-settled:
 			settled = nil
 			if err := m.request(ctx, conn); err != nil {
@@ -311,6 +312,7 @@ func (m *managedCall) finished() bool {
 func (m *managedCall) hangUp(ctx context.Context, conn *websocket.Conn, events <-chan liveEvent, failed <-chan error) error {
 	ctx, cancel := context.WithTimeout(ctx, closeTimeout)
 	defer cancel()
+	_ = m.store.KeepCall(ctx, m.ID, true)
 	if err := wsjson.Write(ctx, conn, map[string]string{"type": "session.close", "event_id": "hang_up"}); err != nil {
 		return err
 	}

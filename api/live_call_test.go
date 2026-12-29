@@ -26,6 +26,8 @@ type fakeCalls struct {
 	news    []chat.CallNews
 	told    map[string]int
 	closed  chan struct{}
+	kept    time.Time
+	ends    bool
 }
 
 func (f *fakeCalls) Watch() <-chan struct{} { f.mu.Lock(); defer f.mu.Unlock(); return f.changed }
@@ -62,7 +64,12 @@ func (f *fakeCalls) Untell(_ context.Context, turn string) error {
 	delete(f.told, turn)
 	return nil
 }
-func (f *fakeCalls) KeepCall(context.Context, string) error  { return nil }
+func (f *fakeCalls) KeepCall(_ context.Context, _ string, ends bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.kept, f.ends = time.Now(), ends
+	return nil
+}
 func (f *fakeCalls) CloseCall(context.Context, string) error { close(f.closed); return nil }
 
 type sideEvent struct {
@@ -306,7 +313,7 @@ func TestCallHoldsSession(t *testing.T) {
 			m.holder, m.until = old.holder, old.until
 		}
 	}
-	f, _ = startManaged(t, b, resumed(chat.LiveCall{Started: time.Now(), Browser: true}))
+	f, _ = startManaged(t, b, resumed(chat.LiveCall{Started: time.Now(), Ends: true}))
 	hungUp(f, b.next())
 	f, _ = startManaged(t, b, resumed(chat.LiveCall{Started: time.Now().Add(-longestCall)}))
 	hungUp(f, b.next())
@@ -342,6 +349,10 @@ func TestHangUpWaitsForProvider(t *testing.T) {
 			m.run(t.Context(), nil)
 			if waited := time.Since(start); waited > 5*time.Minute != signedOut {
 				t.Fatal("signed out", signedOut, "gave up after", waited)
+			}
+			// A restart meanwhile finds the call, and ends it only if it must.
+			if time.Since(f.kept) > 30*time.Second || f.ends != signedOut {
+				t.Fatal("signed out", signedOut, "a restart would forget or continue the call", f.kept, f.ends)
 			}
 			<-f.closed
 		})

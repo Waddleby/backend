@@ -955,7 +955,7 @@
         "symbol": {"type": "string", "description": "The same names as in a widget."},
         "title": {"type": "string", "minLength": 1},
         "line": {"type": "string", "description": "What it is about, such as the recipient."},
-        "account": {"type": "string", "description": "The app and account it uses."},
+        "account": {"type": "string", "description": "The app and account it uses. Missing together with line while only a call keeps a browser session open."},
         "result": {"type": "string", "description": "What happened, in words."},
         "links": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/WidgetLink"}, "description": "Where the owner can look, such as the calendar after an unknown outcome."},
         "continuation": {"enum": ["queued", "running", "failed"], "description": "How the work that waited for this answer goes on."},
@@ -974,7 +974,7 @@
         },
         {
           "if": {"properties": {"version": {"const": 1}, "kind": {"const": "approval"}, "state": {"const": "pending"}}},
-          "then": {"required": ["account", "expiresAt"]},
+          "then": {"required": ["expiresAt"], "anyOf": [{"required": ["account"]}, {"properties": {"line": false, "details": false}}]},
           "else": {"properties": {"details": false}}
         },
         {
