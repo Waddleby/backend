@@ -29,10 +29,16 @@ func (h *handles) shorten(raw []byte) string {
 	return strings.NewReplacer(h.short...).Replace(string(raw))
 }
 
-func (h *handles) resolve(d *decision) {
+// settleNames puts the stored IDs back. An update for a project that was never
+// listed still reaches the owner. A private handoff needs its exact destination.
+func (j *Job) settleNames(d decision) decision {
 	for _, field := range []*string{&d.ID, &d.Topic, &d.Worker, &d.Fulfilled} {
-		if id, ok := h.long[*field]; ok {
+		if id, ok := j.names.long[*field]; ok {
 			*field = id
 		}
 	}
+	if d.Decision != "forward" && d.Topic != j.topic && j.targets[d.Topic] == 0 {
+		d.Topic = ""
+	}
+	return d
 }

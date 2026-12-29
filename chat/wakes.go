@@ -91,7 +91,7 @@ func (j *Job) classify(raw string) map[string]decision {
 		if len(j.events) != 1 || json.Unmarshal([]byte(raw), &old, strict) != nil || old.ID != "" {
 			return nil
 		}
-		j.names.resolve(&old)
+		old = j.settleNames(old)
 		old.ID = j.events[0].ID
 		return map[string]decision{old.ID: old.tidy()}
 	}
@@ -121,12 +121,7 @@ func (j *Job) classify(raw string) map[string]decision {
 		seen[key.ID] = true
 		var d decision
 		if json.Unmarshal(v, &d, strict) == nil {
-			j.names.resolve(&d)
-			// An update for a project that was never listed still reaches the
-			// owner. A private handoff needs its exact destination.
-			if d.Decision != "forward" && d.Topic != j.topic && j.targets[d.Topic] == 0 {
-				d.Topic = ""
-			}
+			d = j.settleNames(d)
 			out[d.ID] = d.tidy()
 		}
 	}
