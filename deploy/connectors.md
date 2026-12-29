@@ -199,7 +199,7 @@ A card can start with **Check first**. Fixed rules in the gateway and the agent 
 | Many people | More than ten guests hear about it | Large regular meetings |
 | Pip asked for something before this, and it was not done or could not be confirmed | An earlier request of the same message expired, changed, was declined or has an unknown outcome, and this one sends something. The gateway knows the order, not whether one depends on the other | Two requests that have nothing to do with each other |
 
-These rates are estimates. Compare them with your own cards for a few weeks. If more than one card in ten has a warning, a rule is too eager. The first two need permission to search the mailbox without reading it. For invitations and shared files the mailbox of the same Google account is used. If a lookup fails, the card says nothing about it.
+These rates are estimates. Compare them with your own cards for a few weeks. If more than one card in ten has a warning, a rule is too eager. The first two need permission to search the mailbox without reading it. For invitations and shared files the mailbox of the same Google account is used. If that mailbox is not connected or a lookup fails, the card says **Could not check whether you know** the address. If the time runs out after eight seconds, it says which addresses it could not check, or that not every one could be compared with the ones you know. For an email, a failed lookup adds nothing.
 
 ### The check before it runs
 
