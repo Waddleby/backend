@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"net/url"
@@ -9,29 +10,20 @@ import (
 	"waddleby.local/waddleby/connector"
 )
 
-func (g googleReader) calendarTool(ctx context.Context, name string, a googleArgs, zone string) (string, error) {
-	params := a.pagination("maxResults")
-	if name == "list_calendars" {
-		params.Set("fields", "nextPageToken,items(id,summary,timeZone,primary,accessRole)")
-		return g.json(ctx, "GET", calendarBase+"users/me/calendarList", params, nil)
-	}
-	id := a.str("calendarId")
-	if id == "" {
-		id = "primary"
-	}
+func calendarEvents(a googleArgs) (string, error) {
+	id := calendarID(a.str("calendarId"))
 	if !resourceID.MatchString(id) && !mailAddress(id) {
 		return "", errDenied
 	}
-	events := calendarBase + "calendars/" + url.PathEscape(id) + "/events"
-	if a.str("eventId") != "" {
-		events += "/" + a.str("eventId")
-	}
-	if a.str("timeZone") != "" {
-		zone = a.str("timeZone")
-	}
-	loc, err := time.LoadLocation(zone)
+	return calendarBase + "calendars/" + url.PathEscape(id) + "/events", nil
+}
+
+// calendarTimes reads startTime and endTime. A time without an offset is in
+// the zone of the call, or else in the owner's.
+func calendarTimes(a googleArgs, zone string) (map[string]time.Time, *time.Location, error) {
+	loc, err := time.LoadLocation(cmp.Or(a.str("timeZone"), zone))
 	if err != nil {
-		return "", errGoogleArguments
+		return nil, nil, errGoogleArguments
 	}
 	times := map[string]time.Time{}
 	for _, key := range []string{"start", "end"} {
@@ -44,15 +36,35 @@ func (g googleReader) calendarTool(ctx context.Context, name string, a googleArg
 				v, err = time.ParseInLocation("2006-01-02T15:04", raw, loc)
 			}
 			if err != nil {
-				return "", errGoogleArguments
+				return nil, nil, errGoogleArguments
 			}
 			times[key] = v
 		}
 	}
-	start, end := times["start"], times["end"]
-	if !end.IsZero() && !end.After(start) {
-		return "", errGoogleArguments
+	if !times["end"].IsZero() && !times["end"].After(times["start"]) {
+		return nil, nil, errGoogleArguments
 	}
+	return times, loc, nil
+}
+
+func (g googleReader) calendarTool(ctx context.Context, name string, a googleArgs, zone string) (string, error) {
+	params := a.pagination("maxResults")
+	if name == "list_calendars" {
+		params.Set("fields", "nextPageToken,items(id,summary,timeZone,primary,accessRole)")
+		return g.json(ctx, "GET", calendarBase+"users/me/calendarList", params, nil)
+	}
+	events, err := calendarEvents(a)
+	if err != nil {
+		return "", err
+	}
+	if a.str("eventId") != "" {
+		events += "/" + a.str("eventId")
+	}
+	times, loc, err := calendarTimes(a, zone)
+	if err != nil {
+		return "", err
+	}
+	start, end := times["start"], times["end"]
 	var attendees []map[string]string
 	if emails, ok := a["attendeeEmails"].([]any); ok {
 		for _, x := range emails {
@@ -130,7 +142,11 @@ func (g googleReader) calendarTool(ctx context.Context, name string, a googleArg
 		}
 		for _, person := range event.Attendees {
 			if person.Self && person.Email != "" {
-				return g.json(ctx, "PATCH", events, write, map[string]any{"attendeesOmitted": true, "attendees": []map[string]string{{"email": person.Email, "responseStatus": a.str("responseStatus")}}})
+				answer := map[string]string{"email": person.Email, "responseStatus": a.str("responseStatus")}
+				if note := a.str("comment"); note != "" {
+					answer["comment"] = note
+				}
+				return g.json(ctx, "PATCH", events, write, map[string]any{"attendeesOmitted": true, "attendees": []map[string]string{answer}})
 			}
 		}
 	case "suggest_time":
@@ -191,8 +207,12 @@ func calendarApproval(tool string, read bool, card *connector.ApprovalCard, valu
 		}
 		card.Reject = "Don’t send"
 		card.Add("Response", map[string]string{"declined": "Declined", "accepted": "Accepted", "tentative": "Maybe"}[status])
-		card.Add("Comment", "None")
+		note := values.Take("comment")
+		card.Add("Comment", cmp.Or(note, "None"))
 		card.Effect = "The organizer will receive your RSVP. Google may also notify other guests."
+		if note != "" {
+			card.Effect += " Every guest can read the comment."
+		}
 		card.Destructive = status == "declined"
 	case "delete_event":
 		card.Title = "Delete event"

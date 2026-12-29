@@ -519,7 +519,7 @@ func (s *session) propose(f frame) (resultErr error) {
 	if params.Tool == "memory_search" || params.Tool == "memory_read" {
 		return s.recallMemory(f, params.Tool, params.Args)
 	}
-	if s.invoke != nil && (params.Tool == "list_mcp_tools" || params.Tool == "inspect_mcp_tool" || params.Tool == "call_mcp_tool" || params.Tool == "mcp_result" && (s.interactive || s.resume)) {
+	if s.invoke != nil && (params.Tool == "list_mcp_tools" || params.Tool == "inspect_mcp_tool" || params.Tool == "call_mcp_tool" || params.Tool == "mcp_result" && (s.interactive || s.resume) || params.Tool == turn.Withdraw && s.interactive && !s.resume) {
 		var q turn.ToolQuery
 		if json.Unmarshal(params.Args, &q, json.RejectUnknownMembers(true)) != nil || q.Action != "" {
 			return s.decline(f)

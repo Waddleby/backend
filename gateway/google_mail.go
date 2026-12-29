@@ -132,6 +132,20 @@ func mailAddress(raw string) bool {
 	addr, err := mail.ParseAddress(raw)
 	return err == nil && addr.Address == raw && !strings.ContainsAny(raw, "\r\n")
 }
+
+// mailSubject encodes text that a mail program would otherwise decode into
+// something the owner did not see.
+func mailSubject(s string) string {
+	coded := mime.QEncoding.Encode("utf-8", s)
+	if coded != s || !strings.Contains(s, "=?") {
+		return coded
+	}
+	var words []string
+	for part := range slices.Chunk([]byte(s), 45) {
+		words = append(words, "=?utf-8?b?"+base64.StdEncoding.EncodeToString(part)+"?=")
+	}
+	return strings.Join(words, " ")
+}
 func ordinaryLabel(id string) bool {
 	return strings.HasPrefix(id, "Label_") || id == "UNREAD" || id == "STARRED" || id == "INBOX"
 }
@@ -185,7 +199,7 @@ func (g googleReader) mailTool(ctx context.Context, name string, a googleArgs) (
 		if !mailAddress(a.str("to")) || strings.ContainsAny(a.str("subject"), "\r\n") {
 			return "", errDenied
 		}
-		headers := "To: " + a.str("to") + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", a.str("subject")) + "\r\n"
+		headers := "To: " + a.str("to") + "\r\nSubject: " + mailSubject(a.str("subject")) + "\r\n"
 		message := map[string]string{}
 		if name == "reply" {
 			var m apiMail

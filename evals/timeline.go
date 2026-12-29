@@ -336,6 +336,13 @@ func (cfg Config) execute(ctx context.Context, c scenario, r turn.Request, item 
 		}
 		r.MCP, r.Invoke = true, c.Comments.invoke(&actions)
 	}
+	if c.Invites != nil {
+		at, err := time.Parse(time.RFC3339, c.At)
+		if err != nil || !r.Interactive || r.Invoke != nil {
+			return turn.Answer{}, errInvites
+		}
+		r.MCP, r.Invoke = true, c.Invites.invoke(at, &actions)
+	}
 	start := time.Now()
 	var a turn.Answer
 	var err error

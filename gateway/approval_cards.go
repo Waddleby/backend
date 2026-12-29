@@ -104,15 +104,21 @@ func (e eventContext) when(zone string) string {
 	if err != nil {
 		loc = time.UTC
 	}
-	when := from.In(loc).Format("Mon, 2 Jan 2006 · 15:04")
-	if to, err := time.Parse(time.RFC3339, e.End.DateTime); err == nil {
+	to, _ := time.Parse(time.RFC3339, e.End.DateTime)
+	return span(from, to, loc)
+}
+func span(from, to time.Time, loc *time.Location) string {
+	from = from.In(loc)
+	when := from.Format("Mon, 2 Jan 2006 · 15:04")
+	if !to.IsZero() {
+		to = to.In(loc)
 		format := "15:04"
-		if to.In(loc).YearDay() != from.In(loc).YearDay() || to.In(loc).Year() != from.In(loc).Year() {
+		if to.YearDay() != from.YearDay() || to.Year() != from.Year() {
 			format = "2 Jan 2006 · 15:04"
 		}
-		when += " – " + to.In(loc).Format(format)
+		when += " – " + to.Format(format)
 	}
-	return when + " " + from.In(loc).Format("MST")
+	return when + " " + from.Format("MST")
 }
 func readable(s string) string {
 	var b strings.Builder

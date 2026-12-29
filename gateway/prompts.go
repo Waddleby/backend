@@ -94,7 +94,7 @@ func (c *Service) prompt(v *review) integration.Prompt {
 	case "pending":
 		p.Expires = v.Expires.Truncate(time.Second)
 	case "unknown":
-		if home := promptHomes[v.Service]; home != "" {
+		if home := promptHomes[cmp.Or(v.Via, v.Service)]; home != "" {
 			p.Links = []widget.Link{{Kind: "web", Label: "Open " + v.Provider, URL: home, Own: true}}
 		}
 	}
@@ -153,10 +153,16 @@ func (v *review) outcome(zone *time.Location) string {
 		}
 		return at(word("Sent", "Done"))
 	case "declined":
+		if v.Progress == "withdrawn" {
+			return at("Withdrawn") + word(". Nothing was sent.", ". Nothing was changed.")
+		}
 		return word("Not sent", "Not done")
 	case "expired":
 		return at("Expired") + word(". Nothing was sent.", ". Nothing was changed.")
 	case "changed":
+		if v.Progress == "refused" {
+			return v.Provider + " refused it. Nothing was sent. Check the account in Settings."
+		}
 		return "It changed in the meantime. Ask again to review the new version."
 	case "unknown":
 		return word("It may have been sent.", "It may be done already.") + " Check " + v.Provider + " before you ask again."
@@ -225,7 +231,7 @@ func (c *Service) reviewChanged() {
 
 // receipt is what a follow-up turn learns about a settled approval.
 func (v *review) receipt() integration.ToolApproval {
-	return integration.ToolApproval{ID: v.ID, Topic: v.topic, Origin: v.origin, Label: v.Label, Title: v.Card.Title, Detail: v.line(), State: v.State}
+	return integration.ToolApproval{ID: v.ID, Topic: v.topic, Origin: v.origin, Label: v.Label, Title: v.Card.Title, Detail: v.line(), State: v.told()}
 }
 
 // remembered is all the journal keeps of a card once it is decided.

@@ -45,7 +45,7 @@ func New(role string, output io.Writer) *Metrics {
 	if role == "gateway" {
 		m.providers = counter("provider_attempts", "Provider operations, including reviewed actions and discovery.", "service", "outcome")
 		m.reviews = counter("review_outcomes", "One outcome per settled review or recovered ambiguous action.", "state")
-		for _, state := range []string{"denied", "completed", "expired", "changed", "unconfirmed", "recovered"} {
+		for _, state := range []string{"denied", "completed", "expired", "changed", "withdrawn", "unconfirmed", "recovered"} {
 			m.reviews.WithLabelValues(state)
 		}
 	}
@@ -155,7 +155,7 @@ func (m *Metrics) Review(state string) {
 		return
 	}
 	switch state {
-	case "denied", "completed", "expired", "changed", "unconfirmed", "recovered":
+	case "denied", "completed", "expired", "changed", "withdrawn", "unconfirmed", "recovered":
 		m.reviews.WithLabelValues(state).Inc()
 		if state == "unconfirmed" || state == "recovered" {
 			m.log.Warn("gateway review outcome uncertain", "component", "gateway", "state", state)

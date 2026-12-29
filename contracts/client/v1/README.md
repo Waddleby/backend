@@ -179,7 +179,7 @@ A prompt is anything that waits for the owner. Chat, For You, Today’s Plan, Ta
 | `pending` | Waits for the owner. No other state offers an action |
 | `running` | Approved and on its way |
 | `done` | Confirmed. The only state that gets a check mark |
-| `declined`, `expired` | Nothing ran |
+| `declined`, `expired` | Nothing ran. `declined` also covers a request that Pip withdrew. `result` says so |
 | `changed` | What it was about changed first. Nothing ran. The owner asks again for a new one |
 | `unknown` | It may have run. Say so, and never offer to try again |
 
