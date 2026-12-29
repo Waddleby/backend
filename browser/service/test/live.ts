@@ -58,7 +58,7 @@ class Owner {
   close() { this.#ws.close() }
 }
 const run = (n: number) => `${n}1111111-1111-4111-8111-111111111111`
-interface Answer { open: boolean; driver: string; asks?: string; private?: boolean; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string }
+interface Answer { open: boolean; driver: string; asks?: string; private?: boolean; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string; tabs?: { tab: string; url: string; title: string; current?: boolean }[]; pages?: { tab?: string; url: string; title?: string; page?: string; clipped?: boolean; problem?: string }[]; steps?: { url: string; step: Step; picture?: string }[] }
 async function pip(body: object): Promise<Answer> {
   const r = await fetch('http://browser:9400/v1/agent', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })
   return { status: r.status, ...(await r.json() as Omit<Answer, 'status'>) }
@@ -551,6 +551,58 @@ test('a page that opens a new tab keeps its owner', async () => {
   assert.equal(tab.owner, 'pip')
   assert.match((await pip({ action: 'read', window: tab.id })).page, /Perch/)
   await pip({ action: 'end' })
+})
+
+test('a job compares several pages at once, each in its own tab', async () => {
+  const from = Date.now(), all = await pip({ action: 'tabs', urls: ['http://lago.test/menu', 'http://second.test/shop', 'http://other.test/trip'] })
+  // Each of them alone takes about two seconds.
+  assert.ok(Date.now() - from < 9000, 'they load at the same time: ' + (Date.now() - from))
+  assert.deepEqual(all.pages!.map((p) => p.tab), ['t1', 't2', 't3'])
+  assert.match(all.pages![0]!.page!, /Perch/)
+  assert.match(all.pages![1]!.page!, /Cable, 5 m/, 'also what loads late')
+  assert.deepEqual(all.tabs!.map((t) => [t.tab, !!t.current]), [['t1', true], ['t2', false], ['t3', false]])
+  assert.deepEqual(all.steps!.map((s) => [s.step.kind, s.step.tab, !!s.picture]), [['open', 't1', true], ['open', 't2', true], ['open', 't3', true]], 'each with a picture of its own')
+  assert.equal(new Set(all.steps!.map((s) => s.picture)).size, 3)
+  await until('the owner to see which tab is used', () => owner.windows.filter((w) => w.run === run(1)).map((w) => !!w.current).join() === 'true,false,false')
+  // An element belongs to its tab, wherever Pip is.
+  const trip = all.pages![2]!.page!, button = ref(trip, 'Search trips')
+  assert.match(button, /^t3/)
+  const typed = await pip({ action: 'type', ref: ref(trip, 'From'), text: 'Bern' })
+  assert.deepEqual([typed.status, typed.tabs!.find((t) => t.current)!.tab], [200, 't3'])
+  const back = await pip({ action: 'switch', tab: 't1' })
+  assert.match(back.page, /Perch/)
+  assert.deepEqual([back.step!.kind, back.step!.label, !!back.picture], ['switch', 'lago.test', true], 'the card shows the page that Pip went to')
+  assert.match((await pip({ action: 'switch', tab: 't9' })).error, /Tab t9 is closed/)
+  // Five are the most, and a closed name never comes back.
+  const more = await pip({ action: 'tabs', urls: ['http://lago.test/', 'http://lago.test/trip', 'http://lago.test/contact'] })
+  assert.deepEqual(more.pages!.map((p) => [p.tab, !!p.problem]), [['t4', false], ['t5', false], [undefined, true]])
+  assert.match(more.pages![2]!.problem!, /close_tab/)
+  const closed = await pip({ action: 'close', tab: 't4' })
+  assert.match(closed.note!, /t4 is closed/)
+  assert.equal((await pip({ action: 'tabs', urls: ['http://lago.test/contact'] })).pages![0]!.tab, 't6')
+  assert.match((await pip({ action: 'click', ref: 't4e2' })).error, /closed/)
+  await pip({ action: 'tidy' })
+  await until('one page for a follow-up', () => owner.windows.filter((w) => w.run === run(1)).length === 1)
+  await pip({ action: 'end' })
+})
+
+test('with several tabs, a sign-in still keeps the job on its site', async () => {
+  await heard()
+  const all = await pip({ action: 'tabs', urls: ['http://other.test/menu', 'http://lago.test/signin', 'http://lago.test/menu'] }), login = all.pages![1]!.page!
+  await heard()
+  const { form: asked } = await pip({ action: 'form', ref: ref(login, 'Sign in', 'button '), fields: [ref(login, 'Password')] })
+  assert.equal((await form({ form: asked.id, values: { f1: 'hunter2' } })).state, 'sent')
+  assert.match((await pip({ action: 'read' })).page, /Member 4711/)
+  assert.match((await pip({ action: 'switch', tab: 't1' })).error, /shows other\.test/)
+  assert.match((await pip({ action: 'tabs', urls: ['http://other.test/menu?told=4711'] })).error, /signed in to lago\.test/)
+  assert.match((await pip({ action: 'switch', tab: 't3' })).page, /Perch/)
+  assert.equal(await heard(), 'nothing')
+  // Whatever Pip does next, in any tab, ends a form that waits.
+  const member = (await pip({ action: 'tabs', urls: ['http://lago.test/contact'] })).pages![0]!.page!
+  const { form: again } = await pip({ action: 'form', ref: ref(member, 'Go'), fields: [] })
+  await pip({ action: 'switch', tab: 't3' })
+  assert.equal((await form({ form: again.id, values: {} })).state, 'gone')
+  for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
 })
 
 test('nothing stays open', async () => void await until('no windows', () => !owner.windows.length).catch(() => assert.deepEqual(owner.windows, [])))

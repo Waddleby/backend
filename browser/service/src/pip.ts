@@ -1,22 +1,26 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator } from 'patchright-core'
 import { page as webPage, site } from './address.ts'
-import type { Chrome } from './chrome.ts'
+import { tabsPerJob, type Chrome } from './chrome.ts'
 import type { Step } from './protocol.ts'
 import { check, conceal, covers, fill, prepare, unchanged, type Form, type Visit } from './form.ts'
 import { isPersonal, onlyShows, sends } from './guard.ts'
 import { isSecret, mask, secretValues } from './secret.ts'
 import { domain } from './stay.ts'
-import type { Window } from './window.ts'
+import type { Session, Window } from './window.ts'
 
 /** What the browsing agent may ask for. There is no way to run a script or to read a cookie. */
 export interface Request {
-  action: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'visit' | 'status' | 'hand' | 'end'
+  action: 'open' | 'read' | 'look' | 'click' | 'type' | 'choose' | 'scroll' | 'back' | 'share' | 'form' | 'visit' | 'tabs' | 'switch' | 'close' | 'status' | 'hand' | 'tidy' | 'end'
   /** Everything one run opens shares cookies, and nothing else does. */
   run: string
   window?: string
   url?: string
-  /** An element from the latest read, such as e12. */
+  /** Addresses to open side by side. */
+  urls?: string[]
+  /** The name of a tab, such as t2. Without it, the one that was used last. */
+  tab?: string
+  /** An element from the latest read of its tab, such as t2e12. */
   ref?: string
   text?: string
   submit?: boolean
@@ -39,6 +43,11 @@ export interface Reply {
   step?: Step
   picture?: string
   form?: Form
+  /** All tabs of the job, if it has several. A title is from the page. */
+  tabs?: { tab: string; url: string; title: string; current?: boolean }[]
+  /** What stands on tabs that opened together. */
+  pages?: { tab?: string; url: string; title?: string; page?: string; clipped?: boolean; problem?: string }[]
+  steps?: { url: string; step: Step; picture?: string }[]
 }
 /** `asks` is the ID of a form that waits for the owner on the page. */
 export interface Status { open: boolean; window?: string; driver?: 'you' | 'pip'; asks?: string }
@@ -60,6 +69,8 @@ const taken = () => Object.assign(new Refused('The owner controls this window no
 const limit = 40_000
 // Enough to choose the next action after each one. The agent reads more when it needs to.
 const glance = 12_000
+// Several pages at once are for choosing, so each shows less.
+const peek = 4_000
 // Long enough to see where Pip is going, and only spent while someone watches.
 const notice = 300
 
@@ -72,32 +83,91 @@ export class Pip {
   async run(r: Request): Promise<Reply | Status> {
     if (!/^[0-9a-f-]{36}$/.test(r.run ?? '')) throw new Refused('This run is unknown.')
     const mine = [...this.#chrome.windows.values()].filter((w) => w.run === r.run && w.owner === 'pip')
+    const session = mine[0]?.session, current = session?.tab()
     if (r.action === 'hand') {
-      const w = mine.at(-1)
+      const w = current
       w?.take()
       // They may sign in without a click, such as with a phone and a QR code.
       if (w) w.touched = true
     }
     if (r.action === 'status' || r.action === 'hand') {
-      const w = mine.find((v) => v.driver === 'you') ?? mine.at(-1)
+      const w = mine.find((v) => v.driver === 'you') ?? current
       return w ? { open: true, window: w.id, driver: w.driver, ...(w.form ? { asks: w.form.form.id } : {}) } : { open: false }
     }
     if (r.action === 'end') {
       await this.#chrome.end(r.run)
       return { open: false }
     }
+    // A finished job keeps one page for a follow-up. The others make room.
+    if (r.action === 'tidy') {
+      await Promise.all(mine.filter((w) => w !== current && w.driver === 'pip').map((w) => w.page.close().catch(() => {})))
+      return { open: !!current }
+    }
     // The job waits while the owner has any of its tabs.
     if (mine.some((w) => w.driver === 'you')) throw taken()
+    // One confirmation is for one moment. Whatever Pip does next, in any tab, ends it.
+    for (const w of mine) w.form = undefined
+    if (r.action === 'tabs') return this.#several(r, session)
     if (r.action === 'open' && !r.window) {
       const to = webPage(r.url ?? '')
       if (!to) throw new Refused('Open a complete https address.')
-      const window = mine.at(-1) ?? await this.#chrome.openRun(r.run)
+      const window = current ?? await this.#chrome.openRun(r.run)
       return this.#turn(window, () => this.#open(window, to))
     }
     // A window of the owner or of another run looks exactly like one that does not exist.
-    const window = r.window ? mine.find((w) => w.id === r.window) : mine.at(-1)
-    if (!window) throw new Refused('No page is open. Open one first.')
+    const name = r.tab ?? /^(t\d+)(?:f\d+)?e/.exec(r.ref ?? '')?.[1], window = r.window ? mine.find((w) => w.id === r.window) : session?.tab(name)
+    if (!window) throw new Refused(session && name ? `Tab ${name} is closed. Use one of the open tabs.` : 'No page is open. Open one first.')
     return this.#turn(window, () => this.#do(window, r))
+  }
+  /** Opens up to five addresses at the same time, each in a tab of its own. The first one that opens is current. */
+  async #several(r: Request, known: Session | undefined): Promise<Reply> {
+    const urls = [...new Set((r.urls ?? []).map((u) => webPage(u)))]
+    if (!urls.length || urls.length > tabsPerJob || urls.some((u) => !u)) throw new Refused(`Name one to ${tabsPerJob} complete https addresses.`)
+    const session = known ?? (await this.#chrome.openRun(r.run)).session, { stay } = session
+    let empty = known ? undefined : session.tab()
+    // Nobody who watches has to follow each page that opens.
+    session.current ??= session.tab()
+    const opened: { url: string; window?: Window; reply?: Reply; problem?: string; step?: Step; picture?: string }[] = []
+    for (const url of urls as string[]) {
+      if (!stay.leads(url)) {
+        opened.push({ url, problem: stay.forPip })
+        continue
+      }
+      const window = empty ?? (this.#chrome.crowded(session) ? undefined : await this.#chrome.openTab(session))
+      empty = undefined
+      opened.push({ url, window, ...(window ? {} : { problem: `Not opened. ${session.open.size} tabs are open, and no more are free. Close one with close_tab first.` }) })
+    }
+    await Promise.all(opened.map(async (o) => {
+      if (!o.window) return
+      o.reply = await this.#turn(o.window, () => this.#open(o.window!, o.url), false).catch((error) => {
+        if (!(error instanceof Refused) || error.taken) throw error
+        Object.assign(o, { problem: error.message, step: error.step, picture: error.picture })
+        return undefined
+      })
+    }))
+    // Nothing useful is left in a tab that didn't open.
+    await Promise.all(opened.filter((o) => o.window && !o.reply && session.open.size > 1).map((o) => o.window!.page.close().catch(() => {})))
+    const first = opened.find((o) => o.reply), window = first?.reply && this.#chrome.windows.get(first.reply.window)
+    if (!first?.reply || !window) throw new Refused(opened[0]!.problem ?? 'None of these pages opened.')
+    this.#uses(window)
+    const { url, title } = first.reply
+    return {
+      window: window.id, url, title, ...this.#tabs(session), ...(session.private ? { private: true } : {}),
+      pages: opened.map(({ url, window, reply, problem }) => reply ? { tab: window!.name, url: reply.url, title: reply.title, page: reply.page?.slice(0, peek) ?? '', clipped: !!reply.clipped || (reply.page?.length ?? 0) > peek, ...(reply.note ? { problem: reply.note } : {}) } : { url, problem: problem! }),
+      steps: opened.flatMap((o) => { const step = o.reply?.step ?? o.step, picture = o.reply?.picture ?? o.picture; return step ? [{ url: o.reply?.url ?? o.url, step, ...(picture ? { picture } : {}) }] : [] }),
+    }
+  }
+  /** Pip goes on in this tab. Whoever watches the one before goes along. */
+  #uses(window: Window) {
+    const { session } = window, before = session.current
+    if (before === window) return
+    session.current = window
+    if (before?.viewers.size) before.followed(window)
+    this.#chrome.changed()
+  }
+  #tabs(session: Session): Pick<Reply, 'tabs'> {
+    if (session.open.size < 2) return {}
+    return { tabs: [...session.open].map((w) => ({ tab: w.name, url: conceal(w.state.url, session.entered), title: conceal(w.state.title, session.entered).slice(0, 60), ...(w === session.tab() ? { current: true } : {}) })) }
   }
   /** Fills in what the owner entered and presses the button they confirmed, once. None of it reaches the agent. */
   async send(run: string, id: string, values: unknown): Promise<Sent> {
@@ -209,11 +279,13 @@ export class Pip {
     }
   }
   /** One action at a time. A takeover in between also hides the result. */
-  #turn(window: Window, work: () => Promise<Partial<Reply> | void>): Promise<Reply> {
+  #turn(window: Window, work: () => Promise<Partial<Reply> | void>, moves = true): Promise<Reply> {
     const next = (this.#queue.get(window) ?? Promise.resolve()).then(async () => {
       if (window.driver !== 'pip') throw taken()
       const { turn } = window
       window.form = undefined
+      // A tab that a link opened shares its place in Chrome, and one behind another isn't drawn.
+      if (window.session.open.size > 1) await window.page.bringToFront().catch(() => {})
       const missed = this.#heard(window), result = await work().catch((error) => {
         const known = window.turn === turn ? error : taken()
         if (known instanceof Refused) known.private = window.session.private
@@ -222,8 +294,11 @@ export class Pip {
       const { url, title } = window.state
       // It can end in another tab. Taking over either of them counts.
       if (result?.window ? this.#chrome.windows.get(result.window)?.driver !== 'pip' : window.turn !== turn) throw taken()
-      const { session } = window, { entered } = session, note = [missed, result?.note, this.#heard(window)].filter(Boolean).join(' ')
-      return { window: window.id, url: conceal(url, entered), title: conceal(title, entered), ...result, ...(session.private ? { private: true } : {}), ...(note ? { note } : {}) }
+      const { session } = window, { entered } = session, refused = session.refused && `A page wanted another tab. It was closed, because ${session.open.size} are open. Close one with close_tab first.`
+      session.refused = false
+      const note = [missed, result?.note, refused, this.#heard(window)].filter(Boolean).join(' '), end = this.#chrome.windows.get(result?.window ?? window.id)
+      if (end && moves) this.#uses(end)
+      return { window: window.id, url: conceal(url, entered), title: conceal(title, entered), ...result, ...this.#tabs(session), ...(session.private ? { private: true } : {}), ...(note ? { note } : {}) }
     })
     this.#queue.set(window, next.catch(() => {}))
     return next
@@ -269,7 +344,7 @@ export class Pip {
       throw refused
     }
     const step = record('done')
-    if (!target && ['open', 'read', 'scroll', 'back'].includes(kind) && window.turn === turn) picture = await this.#picture(window)
+    if (!target && ['open', 'read', 'scroll', 'back', 'switch'].includes(kind) && window.turn === turn) picture = await this.#picture(window)
     return { step, ...(picture ? { picture } : {}) }
   }
   async #picture(window: Window) {
@@ -285,7 +360,7 @@ export class Pip {
     window.download = undefined
     const result = await act()
     await this.#chrome.arrived()
-    const { stopped } = session, file = window.download as string | undefined, opened = [...session.open].filter((w) => !before.has(w))
+    const { stopped } = session, file = window.download as string | undefined, opened = [...session.open].filter((w) => !before.has(w) && w.opener === window)
     if (stopped) {
       session.stopped = undefined
       // A tab that was meant for the other site stays empty.
@@ -318,7 +393,9 @@ export class Pip {
     await window.page.waitForLoadState('domcontentloaded', { timeout: 10_000 }).catch(() => {})
     await window.quiet()
   }
-  async #target(window: Window, ref = '') {
+  async #target(window: Window, named = '') {
+    const [, tab, ref = named] = /^(t\d+)?((?:f\d+)?e\d+)$/.exec(named) ?? []
+    if (tab && tab !== window.name) throw new Refused(`This element is in tab ${tab}. Use elements of one tab at a time.`)
     const label = this.#elements.get(window)?.get(ref)
     if (label === undefined) throw new Refused('This element is unknown. Read the page and use a reference from it.')
     await this.#here(window)
@@ -456,6 +533,15 @@ export class Pip {
         } }
         return { ...result, form: window.form.form }
       }
+      case 'switch':
+        return { ...await this.#step(window, 'switch', site(page.url()), async () => { await this.#here(window) }), ...await this.#look(window) }
+      case 'close': {
+        const { session } = window
+        if (session.open.size < 2) throw new Refused('This is the only tab. Open another page in it instead.')
+        const result = await this.#step(window, 'close', site(page.url()), () => page.close()), next = session.tab()!
+        const { url, title } = next.state
+        return { ...result, window: next.id, url: conceal(url, session.entered), title: conceal(title, session.entered), note: `Tab ${window.name} is closed. You are in ${next.name} now.` }
+      }
       // The worker records here what it told the agent about the owner.
       case 'share':
         return this.#step(window, 'share', r.text ?? '', async () => {})
@@ -478,7 +564,8 @@ export class Pip {
     for (const [, role, name, ref] of shown.matchAll(/^\s*- '?([a-z]+)(?: "((?:[^"\\]|\\.)*)")?[^\n]*?\[ref=(\w+)\]/gm))
       elements.set(ref!, name ? name.replaceAll('\\"', '"') : role!)
     this.#elements.set(window, elements)
-    return shown
+    // Two tabs can have the same number, so each one names its tab.
+    return window.name ? shown.replace(/\[ref=((?:f\d+)?e\d+)\]/g, `[ref=${window.name}$1]`) : shown
   }
 }
 

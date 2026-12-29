@@ -29,9 +29,18 @@ export class Session {
   readonly stay = new Stay()
   /** What was stopped since Pip last heard about it. */
   stopped: string | undefined
+  /** The tab that Pip works in. */
+  current: Window | undefined
+  /** A page wanted another tab, and there were too many. */
+  refused = false
+  #tabs = 0
   #entered: { kind: FieldKind; value: string }[] = []
   #pattern: RegExp | undefined
   constructor(run: string) { this.run = run }
+  /** A name is never used again in a job, so an old one can't mean another page. */
+  name() { return this.run ? 't' + ++this.#tabs : '' }
+  /** The tab with this name, or the one Pip works in. */
+  tab(name = '') { return name ? [...this.open].find((w) => w.name === name) : this.current ?? [...this.open].at(-1) }
   /** Remembers what the owner entered, only to hide it from Pip. */
   enter(values: { kind: FieldKind; value: string }[]) {
     this.#entered.push(...values)
@@ -44,6 +53,8 @@ const fastest = 1000 / 25
 
 export class Window {
   readonly id: string
+  /** Such as t2 in a job. */
+  readonly name: string
   readonly page: Page
   owner: Person
   driver: Person
@@ -81,6 +92,7 @@ export class Window {
   constructor(id: string, page: Page, owner: Person, session: Session, changed: () => void) {
     this.id = id
     this.session = session
+    this.name = session.name()
     session.open.add(this)
     this.page = page
     this.owner = this.driver = owner
@@ -89,7 +101,7 @@ export class Window {
   get run() { return this.session.run }
   get state(): WindowState {
     const url = this.page.url()
-    return { id: this.id, title: this.#title.slice(0, 200), url: webPage(url) ?? '', owner: this.owner, driver: this.driver, loading: this.#loading, ...(this.run ? { run: this.run } : {}) }
+    return { id: this.id, title: this.#title.slice(0, 200), url: webPage(url) ?? '', owner: this.owner, driver: this.driver, loading: this.#loading, ...(this.run ? { run: this.run, ...(this.session.tab() === this ? { current: true } : {}) } : {}) }
   }
 
   // What the page still waits for. Pictures, ads and open streams don't count.
@@ -196,6 +208,7 @@ export class Window {
     this.#left(true)
     this.#closed = true
     this.session.open.delete(this)
+    if (this.session.current === this) this.session.current = this.opener && this.session.open.has(this.opener) ? this.opener : undefined
     this.form = undefined
     this.turn++
     this.viewers.clear()
@@ -278,7 +291,7 @@ export class Window {
     this.#changed()
   }
   record(step: Omit<Step, 'window' | 'at'>) {
-    const full: Step = { ...step, window: this.id, at: new Date().toISOString() }
+    const full: Step = { ...step, window: this.id, ...(this.name ? { tab: this.name } : {}), at: new Date().toISOString() }
     const last = this.steps.findIndex((s) => s.n === step.n)
     if (last < 0) this.steps.push(full)
     else this.steps[last] = full

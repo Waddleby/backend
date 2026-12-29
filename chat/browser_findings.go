@@ -19,9 +19,15 @@ const browserSaved = 40
 // model. The address is from the browser service.
 type browserFinding struct{ Body, Link string }
 
-// saveFindings keeps what the model found on the current page.
-func (s *Store) saveFindings(ctx context.Context, r *browserRun, bodies []string) turn.BrowserView {
-	link, added := agenttools.BrowserLink(r.link), []browserFinding{}
+// saveFindings keeps what the model found on a page of the job.
+func (s *Store) saveFindings(ctx context.Context, r *browserRun, tab string, bodies []string) turn.BrowserView {
+	page := r.link
+	if other := r.tabs[tab]; other != "" {
+		page = other
+	} else if tab != "" && r.several {
+		return turn.BrowserView{Problem: "There is no tab with this name. Nothing was saved."}
+	}
+	link, added := agenttools.BrowserLink(page), []browserFinding{}
 	for _, body := range bodies {
 		f := browserFinding{clipBytes(strings.TrimSpace(agenttools.OneLine(body)), 2048), link}
 		if f.Body == "" || len(r.findings)+len(added) >= browserSaved || slices.Contains(r.findings, f) || slices.Contains(added, f) {
