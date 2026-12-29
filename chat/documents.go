@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -105,10 +104,7 @@ func documentLinks(body string) []string {
 	seen := map[string]bool{}
 	var links []string
 	for _, value := range httpsLink.FindAllString(body, -1) {
-		value = strings.TrimRight(value, ",.;!?")
-		for strings.HasSuffix(value, ")") && strings.Count(value, ")") > strings.Count(value, "(") {
-			value = strings.TrimSuffix(value, ")")
-		}
+		value = agenttools.Address(value)
 		u, err := url.Parse(value)
 		if err != nil || len(value) > 2048 || u.Hostname() == "" || u.User != nil || seen[value] {
 			continue

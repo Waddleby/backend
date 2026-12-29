@@ -124,7 +124,7 @@ const (
 // quickText splits a reply into the answer and its first sources. Small models
 // put an address at the end of a sentence or only in a citation.
 func quickText(text string) (answer, sources string) {
-	text = strings.NewReplacer("?utm_source=openai", "", "&utm_source=openai", "", "**", "").Replace(text)
+	text = agenttools.Untracked(strings.ReplaceAll(text, "**", ""))
 	var found []string
 	for _, link := range address.FindAllString(text, -1) {
 		if link = strings.TrimRight(link, ".,;:!?"); hasSource(link) && !slices.Contains(found, link) {
