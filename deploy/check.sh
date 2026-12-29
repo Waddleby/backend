@@ -23,7 +23,7 @@ code() {
         step fix go fix -diff ./... &&
         step vet go vet ./... &&
         step race go test -count=1 -race -vet=off ./... &&
-        step contracts contracts
+        step contracts contracts && step browser bash .github/ci/browser.sh
 }
 containers() {
     step database ./deploy/chat-test.sh && step restore ./deploy/smoke.sh && step install python3 deploy/install-test.py

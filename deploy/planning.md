@@ -204,7 +204,7 @@ In **Activity → Decision Lab → Proactive checks**, inspect the expected and 
 
 ## Verification
 
-Use `go test -race ./...` and `sh deploy/chat-test.sh` from the backend. Set `WADDLEBY_APP_DIR` to the Apple source directory to include native WebSocket checks on macOS. No personal connector records or provider writes are required.
+Use `go test -race ./...` and `sh deploy/chat-test.sh` from the backend. Set `WADDLEBY_APP_DIR` to the Apple source directory to include native WebSocket checks on macOS, and add `apple` to run only those. No personal connector records or provider writes are required.
 
 ## Recurring meetings and suggested actions
 

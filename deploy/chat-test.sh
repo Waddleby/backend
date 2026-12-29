@@ -2,6 +2,10 @@
 # No provider or host account. All writes land in a new Compose project.
 set -eu
 cd "$(dirname "$0")/.."
+case "${1:-}:${WADDLEBY_APP_DIR:-}" in
+    :*|apple:?*) ;;
+    *) echo 'usage: [WADDLEBY_APP_DIR=…] ./deploy/chat-test.sh [apple]' >&2; exit 2 ;;
+esac
 python3 deploy/prepare.py
 export WADDLEBY_PORT=0
 if [ -n "${WADDLEBY_APP_DIR:-}" ] && [ ! -f "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" ]; then
@@ -93,8 +97,45 @@ chmod -R a+rX "$tmp/seed"
 admin <<'SQL'
 CREATE DATABASE template TEMPLATE assistant;
 SQL
+# The Apple client against this API. Not in CI, which has no Apple checkout.
+# app-apple runs only this part before a release: WADDLEBY_APP_DIR=… ./deploy/chat-test.sh apple
+apple(){
+    app="$WADDLEBY_APP_DIR/Sources"
+    xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
+        "$app/ChatAPI.swift" "$app/ServerChat.swift" "$app/ChatModels.swift" "$app/WidgetClock.swift" "$app/ImageMarker.swift" "$app/RecentMessages.swift" \
+        "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" -o "$tmp/native-chat"
+    compose stop chat
+    admin <<'SQL'
+DROP DATABASE assistant WITH (FORCE);
+CREATE DATABASE assistant TEMPLATE template;
+REVOKE ALL ON DATABASE assistant FROM PUBLIC;
+GRANT CONNECT ON DATABASE assistant TO chat_login;
+ALTER DATABASE assistant SET search_path TO assistant,public;
+SQL
+    compose up -d --no-deps --wait --wait-timeout 90 chat
+    native(){ "$tmp/native-chat" "$(compose port chat 8080)" "$@"; }
+    fill(){ compose run --rm --no-deps -T -v "${project}_content:/var/lib/waddleby/content" -e WADDLEBY_TEST_TEMPLATE= check -test.v -test.run "^$1\$"; }
+    echo "Starting the Apple client"
+    native
+    echo "UPDATE assistant.chat_entries SET state='failed' WHERE state='queued'" | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d assistant
+    # The memory mode expects the single note that this one leaves.
+    fill TestDatabase
+    native memory
+    fill TestAppleRecordsDatabase
+    native records
+}
+if [ "${1:-}" = apple ]; then
+    apple
+    exit 0
+fi
+
 # An API that announces changes would disturb these.
-compose run --rm --no-deps -T --entrypoint /bin/bus-test check -test.v
+compose run --rm --no-deps -T --entrypoint /bin/bus-test check -test.v | tee "$tmp/bus"
+# Without a bus these tests skip. Here that would hide them. sh has no pipefail.
+if ! grep -qx PASS "$tmp/bus" || grep -q -e '--- SKIP' "$tmp/bus"; then
+    echo 'A bus test failed or was skipped' >&2
+    exit 1
+fi
 
 compose up -d --wait --wait-timeout 90 chat
 python3 deploy/chat-test.py "$(compose port chat 8080)" "$tmp/history"
@@ -126,28 +167,4 @@ if [ "$passed" != "$(wc -l < "$tmp/scenarios" | tr -d ' ')" ]; then
 fi
 echo "PASS $passed database scenarios"
 
-# The Apple client against this API. Not in CI, which has no Apple checkout.
-if [ -n "${WADDLEBY_APP_DIR:-}" ]; then
-    app="$WADDLEBY_APP_DIR/Sources"
-    xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
-        "$app/ChatAPI.swift" "$app/ServerChat.swift" "$app/ChatModels.swift" "$app/WidgetClock.swift" "$app/ImageMarker.swift" "$app/RecentMessages.swift" \
-        "$WADDLEBY_APP_DIR/Tests/ChatComposeCheck.swift" -o "$tmp/native-chat"
-    compose stop chat
-    admin <<'SQL'
-DROP DATABASE assistant WITH (FORCE);
-CREATE DATABASE assistant TEMPLATE template;
-REVOKE ALL ON DATABASE assistant FROM PUBLIC;
-GRANT CONNECT ON DATABASE assistant TO chat_login;
-ALTER DATABASE assistant SET search_path TO assistant,public;
-SQL
-    compose up -d --no-deps --wait --wait-timeout 90 chat
-    native(){ "$tmp/native-chat" "$(compose port chat 8080)" "$@"; }
-    fill(){ compose run --rm --no-deps -T -v "${project}_content:/var/lib/waddleby/content" -e WADDLEBY_TEST_TEMPLATE= check -test.v -test.run "^$1\$"; }
-    native
-    echo "UPDATE assistant.chat_entries SET state='failed' WHERE state='queued'" | compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U postgres -d assistant
-    # The memory mode expects the single note that this one leaves.
-    fill TestDatabase
-    native memory
-    fill TestAppleRecordsDatabase
-    native records
-fi
+if [ -n "${WADDLEBY_APP_DIR:-}" ]; then apple; fi
