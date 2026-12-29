@@ -81,6 +81,7 @@ type stranger struct{ address, like, domain string }
 func addressed(found []stranger) (odd, unknown string) {
 	var alike, others []string
 	for _, s := range found {
+		s = stranger{short(s.address), short(s.like), short(s.domain)}
 		if s.like != "" {
 			odd = s.address + " is almost the same as " + s.like + ", but not the same address. You have never written to it."
 			alike = append(alike, s.address+" (not "+s.like+")")
@@ -100,6 +101,17 @@ func addressed(found []stranger) (odd, unknown string) {
 		unknown = "You have never written to " + named(others) + "."
 	}
 	return odd, unknown
+}
+
+// short keeps the start of an address and the end of its domain, which says who
+// gets the mail. The fields of the card show all of it.
+func short(address string) string {
+	const most = 60
+	r := []rune(address)
+	if len(r) <= most {
+		return address
+	}
+	return string(r[:most/2-1]) + "…" + string(r[len(r)-most/2:])
 }
 
 // named shortens a list of more than four to three and a count.
@@ -154,7 +166,7 @@ func outgoing(service, tool string, args map[string]any, seen *sighting) (text s
 	case "calendar/create_event":
 		people, _ := args["attendeeEmails"].([]any)
 		for _, v := range people {
-			if s, ok := v.(string); ok {
+			if s, ok := v.(string); ok && !slices.ContainsFunc(to, func(k string) bool { return strings.EqualFold(k, s) }) {
 				to = append(to, s)
 			}
 		}

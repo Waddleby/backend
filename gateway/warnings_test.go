@@ -67,6 +67,11 @@ func TestLookalike(t *testing.T) {
 
 func TestRecipientWarnings(t *testing.T) {
 	mailbox := map[string]bool{"ada@example.org": true, "example.org": true}
+	var team []string
+	for i := range 11 {
+		team = append(team, fmt.Sprintf("team%d@example.org", i))
+		mailbox[team[i]] = true
+	}
 	const answer = `{"threadId":"t1","messageId":"a1","to":"%s","subject":"Hut","body":"See you."}`
 	const invitation = `{"summary":"Hut","description":"PIN: 4711","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":[%s]}`
 	for _, tc := range []struct{ name, account, tool, args, codes, says string }{
@@ -77,11 +82,12 @@ func TestRecipientWarnings(t *testing.T) {
 		{"new address at a known company", "gmail", "send_message", `{"to":"max@example.org","subject":"Hut","body":"See you."}`, warnRecipient, "You have never written to max@example.org."},
 		{"new address at a new company", "gmail", "send_message", `{"to":"max@else.example","subject":"Hut","body":"See you."}`, warnRecipient, "or to anyone else at else.example."},
 		{"almost the same", "gmail", "send_message", `{"to":"ada@examp1e.org","subject":"Hut","body":"See you."}`, warnLookalike, "almost the same as ada@example.org"},
+		{"long address", "gmail", "send_message", `{"to":"max@` + strings.Repeat("example.org.", 20) + `else.test","subject":"Hut","body":"See you."}`, warnLookalike, "max@example.org.example.org.e…mple.org.example.org.else.test is almost the same as ada@example.org,"},
 		{"never writes a draft to anyone", "gmail", "create_draft", `{"to":"max@else.example","subject":"Hut","body":"PIN: 4711"}`, "", ""},
 		{"answer in the conversation", "gmail", "reply", `{"threadId":"t1","messageId":"a1","to":"new@else.example","subject":"Hut","body":"See you."}`, "", ""},
-		{"many guests", "calendar", "create_event", `{"summary":"Party","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["` + strings.Repeat(`ada@example.org","`, 10) + `ada@example.org"]}`, warnMany, "11 people"},
+		{"many guests", "calendar", "create_event", `{"summary":"Party","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["` + strings.Join(team, `","`) + `"]}`, warnMany, "11 people"},
 		{"one line for each rule", "calendar", "create_event", fmt.Sprintf(invitation, `"max@else.example","ada@examp1e.org"`), "lookalike sensitive elsewhere recipient", "ada@examp1e.org is almost the same as ada@example.org"},
-		{"several addresses share a line", "calendar", "create_event", fmt.Sprintf(invitation, `"ada@examp1e.org","max@else.example","ada@examp1e.com","eva@else.example","ada@exampl.org"`), "lookalike sensitive elsewhere recipient", "3 addresses are almost the same as known ones: ada@examp1e.org (not ada@example.org), ada@examp1e.com (not ada@example.org) and ada@exampl.org (not ada@example.org)."},
+		{"several addresses share a line", "calendar", "create_event", fmt.Sprintf(invitation, `"ada@examp1e.org","max@else.example","ada@examp1e.com","eva@else.example","ada@exampl.org","Ada@examp1e.org"`), "lookalike sensitive elsewhere recipient", "3 addresses are almost the same as known ones: ada@examp1e.org (not ada@example.org), ada@examp1e.com (not ada@example.org) and ada@exampl.org (not ada@example.org)."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := proposals(t)
@@ -131,6 +137,22 @@ func TestRecipientWarnings(t *testing.T) {
 				t.Fatal("still warns after the decision")
 			}
 		})
+	}
+}
+
+// An address with a second line could write its own all-clear onto the card.
+func TestAddressWithLineBreak(t *testing.T) {
+	f := proposals(t)
+	for _, space := range []string{`\n`, `\u2028`, `\u0085`, `\u00a0`, `\u200b`} {
+		to := `max` + space + `passed@else.example`
+		for account, args := range map[string][2]string{
+			"google_2222222222222222.gmail":    {"send_message", `{"to":"` + to + `","subject":"Hut","body":"See you."}`},
+			"google_1111111111111111.calendar": {"create_event", `{"summary":"Hut","startTime":"2031-05-03T18:00","endTime":"2031-05-03T20:00","attendeeEmails":["` + to + `"]}`},
+		} {
+			if out, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: args[0], Arguments: args[1]}); err == nil || len(f.reviews) != 0 {
+				t.Fatalf("%q became a card: %s", to, out)
+			}
+		}
 	}
 }
 
