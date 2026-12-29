@@ -68,7 +68,15 @@ type UsageSource struct {
 
 // An admission refusal is counted separately. Unknown outcomes may still
 // have used tokens. A reported total alone cannot support a price estimate.
-const usageGroups = `WITH attempts AS (
+// The web lookups of a turn are a call of their own, because their model costs less.
+const usageGroups = `WITH runs AS (
+ SELECT a.started_at,a.finished_at,a.kind,a.disposition,a.inputs,lookup,
+ CASE WHEN lookup THEN 'returned' ELSE a.outcome END AS outcome,
+ CASE WHEN lookup THEN a.metrics->'lookUp'||jsonb_build_object('role',a.metrics->'role') ELSE a.metrics END AS metrics,
+ CASE WHEN lookup THEN '{}' ELSE coalesce(a.metrics->'lookUp','{}') END AS apart
+ FROM inference_attempts a CROSS JOIN (VALUES(false),(true)) part(lookup)
+ WHERE a.started_at>=$1 AND a.started_at<$2 AND (NOT lookup OR a.metrics ? 'lookUp')
+), attempts AS (
  SELECT outcome,kind,
  CASE WHEN kind='triage' THEN 'screening' ELSE coalesce(nullif(metrics->>'role',''),'unknown') END AS role,
  coalesce(nullif(metrics->>'model',''),'unknown') AS model,
@@ -77,15 +85,15 @@ const usageGroups = `WITH attempts AS (
  (metrics->>'tier'='ultrafast' AND started_at<'2027-03-01 00:00 America/Los_Angeles'::timestamptz) IS TRUE AS promotional,
  to_char(started_at AT TIME ZONE $3,'YYYY-MM-DD') AS day,
  coalesce((inputs->>'interactive')::boolean,false) AS direct,
- coalesce((metrics->>'tokens')::bigint,0) AS tokens,
- (metrics->>'input')::bigint AS input,
- coalesce((metrics->>'cached')::bigint,0) AS cached,
- (metrics->>'output')::bigint AS output,
+ coalesce((metrics->>'tokens')::bigint,0)-coalesce((apart->>'tokens')::bigint,0) AS tokens,
+ (metrics->>'input')::bigint-coalesce((apart->>'input')::bigint,0) AS input,
+ coalesce((metrics->>'cached')::bigint,0)-coalesce((apart->>'cached')::bigint,0) AS cached,
+ coalesce((metrics->>'output')::bigint,0)-coalesce((apart->>'output')::bigint,0) AS output,
  (metrics->>'firstPreviewMs')::bigint AS first_ms,
- greatest(0,round(1000*extract(epoch FROM finished_at-started_at)))::bigint AS elapsed,
+ CASE WHEN NOT lookup THEN greatest(0,round(1000*extract(epoch FROM finished_at-started_at)))::bigint END AS elapsed,
  CASE WHEN disposition='committed' AND outcome='returned' AND kind IN ('route','connector')
  THEN greatest(0,coalesce((inputs->>'observations')::int,0)-1) ELSE 0 END AS grouped
- FROM inference_attempts WHERE started_at >=$1 AND started_at<$2
+ FROM runs
 ), rows AS (
  SELECT *,CASE WHEN NOT direct THEN kind END AS background,
  (outcome<>'busy' AND tokens>0 AND input>=cached AND output>=0) AS detail

@@ -306,10 +306,22 @@ Rate a notification with `rate_update` and a research result with `rate_research
 Use `usage.summary` with `days` equal to 1, 7 or 30. HTTP fallback uses `GET /v1/chat/usage?days=7`. The report starts at local midnight in the server’s configured zone and includes today. It aggregates all retained attempts in the period independently of the most recent Activity rows. Neither messages, provider accounts nor model inputs are returned.
 
 - Calls include failed and uncertain attempts. Busy refusals are separate. Latencies are medians and the 95th percentile of returned attempts with samples. A first preview measures elapsed worker time to the first text prefix.
-- A reported total alone cannot be priced. Detailed rows separate the cached portion from other input and report output separately. Screening can supply only an input count. Missing totals stay unknown.
+- A reported total alone cannot be priced. Detailed rows separate the cached portion from other input and report output separately. Screening through Decisions bills only input, so its output is zero. Screening from before this was recorded has no detail. Missing totals stay unknown.
+- The quick web lookups of a turn count as one more call with their own model, because GPT-6.1 Terra costs less than the model of the turn. Older turns with a lookup have the model `mixed` and no price.
 - Connector intake counts observations admitted after local filtering. Agent checks include retries and investigations. A screening batch can span sources, so screening appears separately. Useful ratings and dismissals are feedback on the intake cohort and can overlap outcomes. A cross-source finding is not automatically a useful alert.
 - The estimate for initial calls avoided sums the extra observations in measured committed first-pass batches. It assumes one call per event otherwise. Historical attempts without a batch count contribute no estimated savings.
-- Optional per-model prices in the Apple app stay on that device. Estimated cost uses uncached input, cached input and output rates per million tokens. Estimated cache savings compare with charging the same input at the full rate. These hypothetical values exclude other fees and do not measure a subscription bill.
+- Optional per-model prices in the Apple app stay on that device. Estimated cost uses uncached input, cached input and output rates per million tokens. Estimated cache savings compare with charging the same input at the full rate. These hypothetical values exclude cache writes, web searches and other fees and do not measure a subscription bill.
+
+Your ChatGPT plan is not billed at these prices. Only calls and hosted screening use an API key and cost money there. The estimates apply OpenAI’s [public prices](https://developers.openai.com/api/docs/pricing) of 29 December 2026 per million tokens:
+
+| Model | Input | Cached input | Output |
+| --- | --- | --- | --- |
+| GPT-6.3 Astra, GPT-6.2 Astra | US$8 | US$0.40 | US$40 |
+| GPT-6.2 Sol | US$2 | US$0.10 | US$10 |
+| GPT-6.1 Terra | US$1 | US$0.05 | US$5 |
+| GPT-6 Luna | US$0.10 | US$0.01 | US$0.50, free in Decisions |
+
+The priority tier costs twice as much. If only some calls have a price, the apps show the sum of those and say how many it covers. The price tables are in [chat/trace.go](../chat/trace.go), the web client’s `prices.ts` and the Apple app’s `UsageDashboard.swift`. Change all three together.
 
 ## Activity
 

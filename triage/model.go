@@ -122,6 +122,7 @@ func Model(endpoint, model, key string, temperature float64) (Decide, error) {
 				if err == nil {
 					omitted.Store(int32(skip))
 				}
+				out.Model = model
 				return out, err
 			case (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) && skip < len(optional):
 				delete(body, optional[skip])
@@ -174,8 +175,11 @@ func votes(raw []byte, items int) (Result, error) {
 			} `json:"message"`
 		} `json:"choices"`
 		Usage struct {
-			Input  int `json:"prompt_tokens"`
-			Output int `json:"completion_tokens"`
+			Input   int `json:"prompt_tokens"`
+			Output  int `json:"completion_tokens"`
+			Details struct {
+				Cached int `json:"cached_tokens"`
+			} `json:"prompt_tokens_details"`
 		} `json:"usage"`
 	}
 	if json.Unmarshal(raw, &reply) != nil || len(reply.Choices) != 1 {
@@ -214,11 +218,11 @@ func votes(raw []byte, items int) (Result, error) {
 		return Result{}, errVotes
 	}
 	// Zero means unknown. The worker then keeps its own estimate.
-	tokens := 0
-	if reply.Usage.Input > 0 && reply.Usage.Output >= 0 {
-		tokens = reply.Usage.Input + reply.Usage.Output
+	result := Result{Answers: answers}
+	if u := reply.Usage; u.Input > 0 && u.Output >= 0 {
+		result.Tokens, result.Cached, result.Output = u.Input+u.Output, u.Details.Cached, u.Output
 	}
-	return Result{Answers: answers, Tokens: tokens}, nil
+	return result, nil
 }
 
 // Shared carrier addresses include private overlays such as Tailscale.

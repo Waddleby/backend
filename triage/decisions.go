@@ -55,10 +55,14 @@ type Answer struct {
 // Sure reports whether the answer may suppress an event.
 func (a Answer) Sure(limit float64) bool { return a.Confidence == nil || *a.Confidence >= limit }
 
-// Result has zero tokens if the provider did not report its usage.
+// Result has zero tokens if the provider did not report its usage. The rest
+// says what those tokens were, so the usage report can price them.
 type Result struct {
 	Answers map[string]Answer `json:"answers"`
 	Tokens  int               `json:"tokens"`
+	Model   string            `json:"model,omitempty"`
+	Cached  int               `json:"cached,omitzero"`
+	Output  int               `json:"output,omitzero"`
 }
 type Decide func(context.Context, Batch) (Result, error)
 
@@ -111,7 +115,9 @@ func OpenAI(key, model string) Decide {
 		if err != nil {
 			return Result{}, decisionError(err, "invalid decision response")
 		}
-		return decode(data)
+		out, err := decode(data)
+		out.Model = model
+		return out, err
 	}
 }
 
@@ -133,13 +139,16 @@ func decode(raw []byte) (Result, error) {
 			} `json:"probabilities"`
 		} `json:"answers"`
 		Usage struct {
-			Tokens int `json:"input_tokens"`
+			Tokens  int `json:"input_tokens"`
+			Details struct {
+				Cached int `json:"cached_tokens"`
+			} `json:"input_tokens_details"`
 		} `json:"usage"`
 	}
 	if json.Unmarshal(raw, &response) != nil || response.Usage.Tokens <= 0 {
 		return Result{}, errors.New("missing decision usage")
 	}
-	out := Result{Answers: map[string]Answer{}, Tokens: response.Usage.Tokens}
+	out := Result{Answers: map[string]Answer{}, Tokens: response.Usage.Tokens, Cached: response.Usage.Details.Cached}
 	for _, a := range response.Answers {
 		_, duplicate := out.Answers[a.Name]
 		out.Answers[a.Name] = Answer{}

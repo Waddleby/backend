@@ -21,6 +21,7 @@ func checkUsage(t *testing.T, ctx context.Context, s *Store, server *httptest.Se
  '{"interactive":false,"observations":4,"owner":"unpublishable"}',meta::jsonb
  FROM (VALUES(1,200,'returned','{"model":"test-meter","role":"wren","tokens":100,"input":80,"output":20,"cached":30,"firstPreviewMs":15,"tier":"ultrafast","effort":"low"}'),
  (1,500,'returned','{"model":"test-meter","role":"wren","tokens":50}'),
+ (1,300,'returned','{"model":"test-main","role":"pip","tokens":110,"input":90,"output":20,"cached":40,"lookUp":{"model":"test-look-up","tokens":30,"input":25,"output":5,"cached":10}}'),
  (1,100,'failed','{"model":"test-meter","role":"wren"}'),
  (1,2,'busy','{"model":"test-meter","role":"wren"}'),
  (15,200,'returned','{"model":"test-meter","role":"wren","tokens":25}')) data(age,ms,result,meta)`)
@@ -59,6 +60,14 @@ func checkUsage(t *testing.T, ctx context.Context, s *Store, server *httptest.Se
 			return a.Model == "test-meter" && a.Tier == "ultrafast" && a.Effort == "low" && a.Totals.Name == "wren" && a.Totals.Uncached == 50 && a.Totals.Output == 20
 		}) {
 			t.Fatal("missing per-role model split")
+		}
+		for model, want := range map[string]UsageRow{"test-main": {Calls: 1, Tokens: 80, Uncached: 35, Cached: 30, Output: 15}, "test-look-up": {Calls: 1, Tokens: 30, Uncached: 15, Cached: 10, Output: 5}} {
+			if days > 1 && !slices.ContainsFunc(u.Agents, func(a AgentUsage) bool {
+				r := a.Totals
+				return a.Model == model && r.Name == "pip" && want == UsageRow{Calls: r.Calls, Tokens: r.Tokens, Uncached: r.Uncached, Cached: r.Cached, Output: r.Output}
+			}) {
+				t.Fatal("lookups not split from their turn", model, u.Agents)
+			}
 		}
 		if len(u.Daily) != days || u.Daily[0].Name != u.Start || u.Daily[days-1].Name != u.End {
 			t.Fatal("calendar window")
