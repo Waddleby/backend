@@ -129,6 +129,11 @@ spec:
             {{- end }}
             {{- end }}
             {{- if $agent }}
+            {{- range $profile, $settings := $v.models }}
+            {{- range $setting, $value := $settings }}
+            - {name: WADDLEBY_MODELS_{{ $profile | replace "-" "_" | upper }}_{{ upper $setting }}, value: {{ $value | quote }}}
+            {{- end }}
+            {{- end }}
             {{- if $v.browser.enabled }}
             - {name: WADDLEBY_BROWSER_JOBS, value: {{ $v.browser.jobs | quote }}}
             {{- end }}

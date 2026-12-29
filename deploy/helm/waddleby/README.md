@@ -100,6 +100,18 @@ Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints
 
 Newlines in API key environment variables are significant. Use the exact values. Hosted triage and voice may incur provider charges. Bump `secretRevision` on rotation. Changing a Secret does not reset existing PostgreSQL login passwords. Coordinate those changes with the database administrator and regenerate matching NATS configuration when changing broker credentials.
 
+### Models
+
+`models` sets the model and reasoning effort of single roles on the agent. Leave it empty for the recommended ones.
+
+```yaml
+models:
+  wren: {model: gpt-6.3-astra}
+  kite-complex: {effort: "off"}
+```
+
+The roles are `pip`, `robin`, `wren`, `kite`, `kite-complex`, `owl`, `lark` and `jay`, with the values of [the role settings](../../agents.md#configuration). Quote `"off"`, because YAML reads it as false.
+
 ### Moving an existing release to a separate gateway
 
 During maintenance, stop the previous API and worker and verify your backup. Run the preparation command above on a protected copy of the original credentials. Update the existing Secret with the new `bus_gateway` and matching `nats.conf`, retaining every other key. Increase `secretRevision` and update the HTTPS settings above. Keep the settings PVC. The API mounts its access directory and the gateway mounts the connector directories. With ReadWriteOnce storage both pods must fit on the same node. Check that NATS restarted and the worker and gateway are ready before resuming use.

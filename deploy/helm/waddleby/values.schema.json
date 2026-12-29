@@ -15,7 +15,10 @@
         "accessMode":{"enum":["ReadWriteMany","ReadWriteOnce"]}
       }
     },
-    "image":{"type":"string","minLength":1,"pattern":"^[^\\s]+$"}
+    "image":{"type":"string","minLength":1,"pattern":"^[^\\s]+$"},
+    "model":{"type":"string","pattern":"^$|^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"},
+    "effort":{"enum":["","auto","default","none","minimal","low","medium","high","xhigh","max","ultra","persistent"]},
+    "role":{"type":"object","additionalProperties":false,"properties":{"model":{"$ref":"#/definitions/model"},"effort":{"$ref":"#/definitions/effort"}}}
   },
   "properties": {
     "images":{
@@ -38,6 +41,17 @@
     "maintenance":{"type":"boolean"},
     "planBackground":{"description":"Deprecated. Background work always runs on the ChatGPT plan.","type":"boolean"},
     "timezone":{"type":"string","minLength":1},
+    "models":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "pip":{"$ref":"#/definitions/role"},"robin":{"$ref":"#/definitions/role"},"wren":{"$ref":"#/definitions/role"},"kite":{"$ref":"#/definitions/role"},
+        "owl":{"$ref":"#/definitions/role"},"lark":{"$ref":"#/definitions/role"},"jay":{"$ref":"#/definitions/role"},
+        "kite-complex":{
+          "type":"object","additionalProperties":false,
+          "properties":{"model":{"$ref":"#/definitions/model"},"effort":{"description":"Quote \"off\", which YAML otherwise reads as false.","anyOf":[{"const":"off"},{"$ref":"#/definitions/effort"}]}}
+        }
+      }
+    },
     "triage":{"enum":["local","shadow","filter"]},
     "triageProvider":{
       "type":"object","additionalProperties":false,
