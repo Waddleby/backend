@@ -181,6 +181,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 				if !valid(false) {
 					return
 				}
+				if at == "away" && leave != nil {
+					s.seen(ctx) // Until now they were here.
+				}
 				// A page that waits for a sign-in shows no answers.
 				move(at == "front" && call.ID == "")
 				continue

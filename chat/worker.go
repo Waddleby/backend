@@ -203,6 +203,9 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 			if err := j.recordActivity(ctx, tx, false); err != nil {
 				return err
 			}
+			if err := j.tellAnswer(ctx, tx, j.id); err != nil {
+				return err
+			}
 			// Research continues from its saved reports.
 			return continueResearch(ctx, tx, j.id)
 		}
@@ -377,6 +380,9 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 			if err := j.rearm(ctx, tx, !j.busy); err != nil {
 				return err
 			}
+		}
+		if err := j.tellAnswer(ctx, tx, j.id); err != nil {
+			return err
 		}
 		return j.recordActivity(ctx, tx, false)
 	}

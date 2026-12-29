@@ -114,6 +114,8 @@ func (c *Client) Send(ctx context.Context, a Alert) Outcome {
 			title, text = "Login code arrived", "Open chat to see it."
 		case "reply":
 			title, text = "Your answer is here", "Open chat to read it."
+		case "unanswered":
+			title, text = "No answer this time", "Open chat to try again."
 		case "update":
 			title, text = "New update", "Open chat for details."
 		default:
