@@ -12,7 +12,7 @@ In Main Chat, send `/remember I prefer direct trains.` In a trip topic, send `/r
 | Forget an exact note | `/forget I prefer the cheapest fare.` |
 | Give a self-contained request | `/private Translate this sentence into German.` |
 
-The first four commands run locally when recognized. A direct save with no category goes into General. Corrections keep the existing category unless you choose another one in the editor. Use the pencil in **Memory** when exact wording is uncertain. A partial match can put several notes and their derivatives on hold. Confirm what should remain active. Owner changes do not wait for a model. A current-message-only turn still goes to the model and stays in chat. It omits prior exchanges, workspace data, memory and action tools. It stays out of later automatic history and reflection.
+The first four commands run locally when recognized. A direct save with no category goes into General. Corrections keep the existing category unless you choose another one in the editor. Use the pencil in **Memory** when exact wording is uncertain. A partial match can put several notes and their derivatives on hold. With `/forget` it also hides the earlier conversation from Pip. Confirm what should remain active. Owner changes do not wait for a model. A current-message-only turn still goes to the model and stays in chat. It omits prior exchanges, workspace data, memory and action tools. It stays out of later automatic history and reflection.
 
 After a successful save the reply shows the number of notes added and the number proposed for review. Select the count to see the linked notes and review suggestions. Only current notes with the original wording can appear. The counts stay with that reply when notes change later. Reads, rejected writes and duplicates add no counts. If the notebook is full, the reply still arrives and a second message lists what was not saved.
 
@@ -52,7 +52,31 @@ When the owner asks Pip to remember something, the fact can end, replace an olde
 - **A fact is replaced.** For “I work from Bern now”, Pip saves the new fact and pauses the outdated note, along with anything derived from it. Pip must open the outdated note in the same reply and can only replace notes in the current conversation’s notebook. The new fact stays in the section of the note it replaces, so it is active immediately. A paused note shows **Needs review** in Memory. The owner can confirm it to bring it back. Otherwise the server removes it after 30 days.
 - **A fact is added.** “I also work from Basel on Fridays” fits with what is already saved, so Pip pauses nothing.
 
-When a fact ends or is replaced, Pip still sees earlier messages in the conversation. After the owner edits or forgets a note, those messages stay in the chat but Pip no longer receives them. A note with an end date takes priority over a lasting one until then. Between two conflicting notes the later one applies.
+A note with an end date takes priority over a lasting one until then. Between two conflicting notes the later one applies.
+
+## Change a note or forget it
+
+Changing a note keeps the conversation. Forgetting it hides the conversation from Pip. The messages stay in the chat either way.
+
+| What the owner does | Earlier messages, search, summaries and documents |
+| --- | --- |
+| Reword or correct a note, in the editor or with an exact `/correct` | Pip keeps them. The new wording is valid. |
+| Change the role, style or habits, or return the reply style to its defaults | Pip keeps them. |
+| Confirm a note, change its category or accept Pip’s shorter wording | Pip keeps them. |
+| A note is paused because Pip replaced it or a `/correct` matched only part of it | Pip keeps them and stops using the paused note. |
+| A note is paused because a `/forget` matched only part of it | Hidden at once. Confirming the note later does not bring them back. |
+| Forget a note, or remove a role, a profile detail or written instructions | Hidden. |
+| Move a note to another area, with or without new wording | Hidden. |
+
+**Why.** Until migration 175, rewording a note hid the conversation too, so that its old content could not return through old messages. One corrected address or a shorter reply style then cost Pip the decisions and documents of every topic. On 29 December 2026 the owner chose to keep the conversation, knowing that the old wording can still appear in it. Somebody who wants the content gone forgets the note. That rule did not loosen.
+
+**The corrected note wins.** The server stores when a note was last reworded, never what it said before. Every prompt that contains the conversation also gets the current wording of reworded notes as `correctedNotes`, with that time and the number of messages the owner has sent there since. Without this Pip could not tell which messages are older, because the exchanges in a prompt carry no dates. The newest corrections come first, up to 2,048 bytes. Memory search returns the time as well. Owl does not suggest something on the same subject from messages that came before the correction. A reply in progress starts over when one of its notes changes.
+
+**Forgetting reaches back.** Rewording a note removes everything derived from it. The new revision remembers which notebooks the earlier wording had reached. Forgetting it later hides the messages there too. Forgetting a global note applies to every topic, including its working documents, meeting notes and relationships. To hide the previous wording as well, forget the note and save it again.
+
+**Conversations hidden earlier stay hidden.** The old boundary was one number for each notebook. It does not say whether an edit or an erasure set it, and a later edit overwrote the position of an earlier erasure. Restoring could reveal something that was forgotten, so migration 175 leaves every boundary in place.
+
+**Rollback.** A binary from before migration 175 refuses the newer schema. Going back means restoring the database and content backup from before the upgrade together. That also restores notes forgotten since then, so forget them again. Boundaries are never lowered, but messages kept by a rewording after the upgrade have none.
 
 If the worker cannot accept a note, for example because its date has passed, Pip gets one chance to correct it. The worker saves nothing from the rejected attempt.
 
@@ -60,7 +84,7 @@ If the worker cannot accept a note, for example because its date has passed, Pip
 
 Ordinary prompts contain bounded recent conversation and workspace context. The worker includes a bounded profile in the workspace, selected from owner-confirmed notes. The current topic takes precedence over global style. The maximum is eight complete entries and 3,072 UTF-8 bytes of note text. The assistant role and voice come first, followed by other eligible notes. Global role, voice and conventions may follow the owner across topics. Background and core notes load automatically only in their own conversation. Lookup remains available separately within the usual scope. Area, sequence, expiration and dispute checks apply.
 
-The assistant name comes from the synced identity. Voice signaling uses the name only. A private worker callback can use the owner's voice preferences. Private messages, research, attachment analysis and delegated worker prompts receive no automatic notebook entries. The message trace records profile labels and revisions. Before committing, the worker checks references again and rejects a stale profile. A recovered response must also match the input fingerprint.
+The assistant name comes from the synced identity. Voice signaling uses the name only. A private worker callback can use the owner's voice preferences. Private messages, research and delegated worker prompts receive no automatic notebook entries. Attachment analysis gets no profile. [Reworded notes](#change-a-note-or-forget-it) accompany the conversation wherever a prompt contains it. The message trace records profile labels and revisions. Before committing, the worker checks references again. If one is stale, the turn starts over. A recovered response must also match the input fingerprint.
 
 Outside setup, profile suggestions from save_memory need confirmation. Owl may propose additional preferences through the existing review process. An operator can [edit a private Markdown checkout](../deploy/profiles.md).
 
@@ -77,7 +101,7 @@ Main Chat has global access. Topic conversations can look up their own notebook 
 
 A prompt holds at most the last 15 exchanges. With **Learn my routine** on, Owl also keeps up to twelve short points about what a conversation settled before its last eight exchanges. It works after ten quiet minutes, once at least twelve new messages have left that window, and one conversation at a time. A long history starts with its latest 200 messages.
 
-Each point cites the messages it rests on. The points stay in their conversation and never reach `/private` questions, Dreamer or other topics. Notices, briefs and other messages Pip sent by itself are left out. If a covered message is withdrawn, the summary is ignored and rebuilt. Editing or forgetting a note deletes it along with the older history. Pip treats the points as leads and searches for the original before quoting it.
+Each point cites the messages it rests on. The points stay in their conversation and never reach `/private` questions, Dreamer or other topics. Notices, briefs and other messages Pip sent by itself are left out. If a covered message is withdrawn, the summary is ignored and rebuilt. That includes the message a reworded note came from. Forgetting a note deletes the summary along with the older history. Pip treats the points as leads and searches for the original before quoting it.
 
 `search_context` first returns entries with the exact text or every word. If there are none, it returns the entries that share the most telling words, so a question in other words still finds its subject.
 
@@ -99,7 +123,7 @@ The earlier design drew on [OpenGrokBot](https://github.com/nickylin/OpenGrokBot
 
 Each installation has a single owner. Devices with the owner token share the notebooks. Owner-facing API history can include complete notes for the requested books so you can edit them. Model access follows the narrower rules above. Each notebook currently permits 32 active notes, up to 1,024 UTF-8 bytes each and 8 KiB for the encoded list. PostgreSQL stores notebook membership, revisions, source links, grants and read receipts. Backups contain private data.
 
-Edits and erasure replace the reference, invalidate dependent memories and retire affected worker grants. A history cutoff excludes earlier exchanges from future conversation prompts. Confirming a note or changing only its category keeps them. A change to global memory can affect all topics. Original chat messages, already delivered summaries, documents, provider data, previously submitted requests and backups have independent retention. Removing a note does not erase those copies. A held source ID prevents a late reflection from restoring it.
+Edits and erasure replace the reference, invalidate dependent memories and retire affected worker grants. Erasure and a change of area also set a history cutoff that excludes earlier exchanges from future prompts. In global memory it covers all topics. See [the rule for each action](#change-a-note-or-forget-it). Original chat messages, already delivered summaries, documents, provider data, previously submitted requests and backups have independent retention. Removing a note does not erase those copies. A held source ID prevents a late reflection from restoring it.
 
 Connector investigation mode `sources` searches a bounded set of local snapshots. The separate `history` opt-in includes matching excerpts from up to 50 eligible Main Chat owner messages after the history boundary. Private turns, memory commands, calls, topics, historical messages saved without a reply and assistant messages are excluded. A short-lived connector observation is separate from owner memory.
 

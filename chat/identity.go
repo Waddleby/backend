@@ -190,7 +190,7 @@ func (j *Job) setupHistory(ctx context.Context, tx pgx.Tx) ([]line, error) {
 		if category == "communication" {
 			text = writingGuidance(text)
 		}
-		entries = append(entries, profileEntry{category, text})
+		entries = append(entries, profileEntry{File: category, Text: text})
 		j.profileRefs = append(j.profileRefs, ref)
 		j.setupNotes = append(j.setupNotes, note)
 	}

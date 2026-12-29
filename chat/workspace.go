@@ -249,6 +249,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		DayMode          string                      `json:"dayMode,omitempty"`
 		Attention        *Attention                  `json:"attention,omitempty"`
 		Profile          []profileEntry              `json:"profile,omitempty"`
+		Corrected        []profileEntry              `json:"correctedNotes,omitempty"`
 		PendingQuestions []openQuestion              `json:"pendingQuestions,omitempty"`
 		ReplyContext     map[string]string           `json:"replyContext,omitempty"`
 		Skills           []turn.SkillRef             `json:"personalSkills,omitempty"`
@@ -330,6 +331,10 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		if view.Wishes, err = j.wishesForNotice(ctx, tx); err != nil {
 			return "", err
 		}
+	}
+	view.Corrected, err = j.corrections(ctx, tx)
+	if err != nil {
+		return "", err
 	}
 	view.PendingQuestions, err = j.openQuestions(ctx, tx)
 	if err != nil {
@@ -706,6 +711,10 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		}
 		if len(view.Decisions) > 0 {
 			view.Decisions = nil
+			continue
+		}
+		if n := len(view.Corrected); n > 0 && len(view.Topics) <= 1 {
+			view.Corrected = view.Corrected[:n-1]
 			continue
 		}
 		n := len(view.Topics)

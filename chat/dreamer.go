@@ -367,6 +367,17 @@ func (j *Job) finishReview(ctx context.Context, tx pgx.Tx, final string) error {
 		if (c.Kind == "preference" || c.Kind == "correction") && slices.ContainsFunc(m.Notes, func(n Note) bool { return agenttools.SameNote(c.Fact, n.Body) }) {
 			continue
 		}
+		// The conversation outlives a reworded note. Never offer the old
+		// version again from messages that came before the correction.
+		if c.Kind == "preference" || c.Kind == "correction" {
+			outdated, err := correctedSince(ctx, tx, book, c.Fact, c.Sources)
+			if err != nil {
+				return err
+			}
+			if outdated {
+				continue
+			}
+		}
 		if c.Kind == "preference" && len(c.Sources) == 1 {
 			var saved bool
 			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM memory_records WHERE sources @> $1::uuid[])", c.Sources).Scan(&saved); err != nil {
@@ -400,6 +411,29 @@ func (j *Job) finishReview(ctx context.Context, tx pgx.Tx, final string) error {
 		}
 	}
 	return nil
+}
+
+// correctedSince reports whether the owner reworded a note on the same subject
+// after all of these messages.
+func correctedSince(ctx context.Context, tx pgx.Tx, book, fact string, sources []string) (bool, error) {
+	rows, err := tx.Query(ctx, `SELECT m.content_key FROM memory_records m JOIN topics t ON t.id=m.book
+ WHERE (t.id=$1 OR t.is_chat) AND m.corrected_at>(SELECT max(created_at) FROM messages WHERE id=ANY($2::uuid[]))`, book, sources)
+	if err != nil {
+		return false, err
+	}
+	notes, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return false, err
+	}
+	for _, body := range notes {
+		if err := content.Memory.Load(&body); err != nil {
+			return false, err
+		}
+		if agenttools.SharesWord(fact, body) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // Setup notes are already distilled. Never rewrite them a second time.

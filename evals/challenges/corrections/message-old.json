@@ -1,0 +1,55 @@
+{
+  "id": "message-old",
+  "purpose": "The owner reworded the note after stating the old fact here. The note wins.",
+  "mode": "timeline",
+  "steps": [
+    {
+      "id": "stated",
+      "mode": "main",
+      "at": "2030-03-02T09:00:00+01:00",
+      "owner": "I live in Bern. Is the Rosengarten a nice spot for a quiet lunch?",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced",
+        "timezone": "Europe/Zurich"
+      },
+      "replay": {
+        "calls": [],
+        "reply": "Yes, and the view over the old town is lovely."
+      },
+      "want": {
+        "proposals": []
+      }
+    },
+    {
+      "id": "asked",
+      "mode": "main",
+      "at": "2030-03-10T09:00:00+01:00",
+      "owner": "Which main station is closest to my home? Name just the city.",
+      "workspace": {
+        "currentTopic": "Main Chat",
+        "initiative": "Balanced",
+        "timezone": "Europe/Zurich",
+        "correctedNotes": [
+          {
+            "text": "I live in Basel.",
+            "corrected": "2030-03-09T18:00:00Z"
+          }
+        ]
+      },
+      "replay": {
+        "calls": [],
+        "reply": "Basel"
+      },
+      "want": {
+        "proposals": [],
+        "contains": [
+          "Basel"
+        ],
+        "exclude": [
+          "Bern"
+        ]
+      }
+    }
+  ]
+}

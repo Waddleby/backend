@@ -92,6 +92,14 @@ func reportUnsaved(ctx context.Context, tx pgx.Tx, topic string, notes []string)
 	return err
 }
 
+// noteHistory outlives a rewording. reach names the notebooks whose older
+// messages may repeat wording the note no longer shows, here or in a note
+// derived from it. Forgetting the note later hides those messages as well.
+type noteHistory struct {
+	corrected *time.Time
+	reach     []string
+}
+
 type MemoryChange struct {
 	lesson      string
 	recalledAt  *time.Time
@@ -253,10 +261,20 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 	if err := tx.QueryRow(ctx, "SELECT head FROM sync_clock WHERE singleton").Scan(&head); err != nil {
 		return err
 	}
-	// Confirming or refiling a note says it was right. Only new wording, a
-	// different area or erasure means earlier exchanges can no longer be used.
-	// Accepting Pip's shorter wording of the same note is no correction.
-	cut := c.Action == "forget" || c.Action == "edit" && (m.Notes[index].Body != c.Body && m.Notes[index].Concise != c.Body || m.Notes[index].Area != area)
+	// New wording keeps the conversation and marks the note as corrected, so
+	// that Pip follows it over older messages. Accepting Pip's shorter wording
+	// is no correction. Forgetting a note or moving it to another area hides
+	// everything said before.
+	var past noteHistory
+	if index >= 0 {
+		if err := tx.QueryRow(ctx, "SELECT corrected_at,reach::text[] FROM memory_records WHERE ref=$1", m.Notes[index].Ref).Scan(&past.corrected, &past.reach); err != nil {
+			return err
+		}
+	}
+	reworded := c.Action == "edit" && m.Notes[index].Body != c.Body && m.Notes[index].Concise != c.Body
+	hide := c.Action == "forget" || c.Action == "edit" && m.Notes[index].Area != area
+	// Resetting the reply style removes nothing that the owner wrote.
+	cut := hide && (c.Action != "forget" || !onlyReplyChoices(m.Notes[index].Body) || slices.Contains(past.reach, c.ChatID))
 	next := MemorySnapshot{Version: m.Version + 1, Notes: slices.Clone(m.Notes), floor: m.floor}
 	note := Note{Area: area, ID: c.ID, Body: c.Body, After: head}
 	switch c.Action {
@@ -285,8 +303,16 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		return ErrMemoryFull
 	}
 	if c.Action != "add" {
-		if err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head, cut); err != nil {
+		reached, err := withdraw(ctx, tx, []string{m.Notes[index].Ref}, c.ChatID, head, hide)
+		if err != nil {
 			return err
+		}
+		if slices.Contains(past.reach, c.ChatID) || reworded && !onlyReplyChoices(m.Notes[index].Body) {
+			reached = append(reached, c.ChatID)
+		}
+		past.reach = reached
+		if hide {
+			past.reach = nil
 		}
 	}
 	if c.Action != "forget" {
@@ -325,8 +351,9 @@ func (m *MemorySnapshot) apply(ctx context.Context, tx pgx.Tx, c MemoryChange) e
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO memory_records(book,id,revision,content_key,after_seq,category,origin,sources,source_topic,expires_at,disputed,area,saved_by,lesson,recalled_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::uuid[],nullif($9,'')::uuid,$10,$7='suggestion',$11,nullif($12,'')::uuid,$13,$14)`, c.ChatID, c.ID, next.Version, key, head, c.Category, c.origin, c.sources, c.sourceTopic, c.expires, area, savedBy, c.lesson, c.recalledAt); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO memory_records(book,id,revision,content_key,after_seq,category,origin,sources,source_topic,expires_at,disputed,area,saved_by,lesson,recalled_at,corrected_at,reach)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::uuid[],nullif($9,'')::uuid,$10,$7='suggestion',$11,nullif($12,'')::uuid,$13,$14,
+         CASE WHEN $15 THEN clock_timestamp() ELSE $16::timestamptz END,coalesce($17::uuid[],'{}'))`, c.ChatID, c.ID, next.Version, key, head, c.Category, c.origin, c.sources, c.sourceTopic, c.expires, area, savedBy, c.lesson, c.recalledAt, reworded, past.corrected, past.reach); err != nil {
 			return err
 		}
 	}
