@@ -108,6 +108,23 @@ func TestFlood(t *testing.T) {
 	if out := decline(0); out["state"] != "pending" {
 		t.Fatal("forgot what already waits", out)
 	}
+	// A follow-up belongs to the same message of the owner.
+	follow := f.scope
+	follow.Resume, follow.Origin, follow.Depth = f.scope.Origin, integration.NewID(), 1
+	done := &review{ID: integration.NewID(), State: "completed", topic: follow.Topic, origin: follow.Resume, Expires: time.Now().Add(time.Minute), Query: turn.ToolQuery{Account: "google_1111111111111111.calendar", Tool: "list_events"}}
+	if _, p, err := f.lookup(done.Query.Account); err != nil {
+		t.Fatal(err)
+	} else {
+		done.rev = p.Rev
+	}
+	f.reviews[done.ID] = done
+	first := f.scope
+	f.scope = follow
+	if out := f.ask(t, "update_event", `{"eventId":"other","summary":"New"}`); out["state"] != "refused" {
+		t.Fatal("a follow-up gets around the limit", out)
+	}
+	f.scope = first
+	delete(f.reviews, done.ID)
 	for i := range maxOpen {
 		f.scope.Origin = integration.NewID()
 		decline(100 + i)

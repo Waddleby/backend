@@ -693,7 +693,7 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if !integration.ValidID(origin) {
 			origin = ""
 		}
-		if why := c.crowded(origin); why != "" {
+		if why := c.crowded(cmp.Or(scope.Resume, origin)); why != "" {
 			outcome = "full"
 			return refused(why+" Make no more requests now. Tell the owner once which ones are missing.", "")
 		}

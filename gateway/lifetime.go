@@ -36,13 +36,14 @@ const (
 	maxKept = 400
 )
 
-// crowded says why no other request fits. Caller holds c.mu.
+// crowded says why no other request fits. Follow-ups count with the owner
+// message they go back to. Caller holds c.mu.
 func (c *Service) crowded(origin string) string {
-	open, group := 0, 0
+	open, group, root := 0, 0, c.family(origin)
 	for _, v := range c.reviews {
 		if v.State == "pending" {
 			open++
-			if origin != "" && v.origin == origin {
+			if origin != "" && v.family() == root {
 				group++
 			}
 		}

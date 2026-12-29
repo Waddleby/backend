@@ -184,7 +184,7 @@ If the gateway could not read what a request is about when Pip asked, for exampl
 
 An expired card says that nothing was done and offers **Ask again** for another day. So does one that changed. Asking again makes a new request with the same content, but with the permission, the version, the card and the deadline of now. Steps of a workflow and requests of a changed account do not offer it. If Pip already asked for exactly the same again and that was done, or may have been, the old card says so and offers nothing. **Remove** forgets an expired request and its text at once. Pip sends no message about an expired request.
 
-At most 12 requests of one message and 30 in total can wait at the same time. Pip is told to stop there and to say which ones are missing.
+At most 12 requests of one message, with everything that follows from it, and 30 in total can wait at the same time. Pip is told to stop there and to say which ones are missing.
 
 ### The check before it runs
 
