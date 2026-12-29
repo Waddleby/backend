@@ -33,7 +33,7 @@ func addGatewayTools(params object, interactive, resume, side bool) {
 		// A follow-up reports decisions. Only the owner's words can take one back.
 		if interactive && !resume {
 			add(turn.Withdraw, "Take back one of your own requests in this chat that still waits for approval. Pass the review ID as tool. It never approves or runs anything.", "tool")
-			guide += withdrawGuide
+			guide += withdrawGuide + ownListGuide
 		}
 	default:
 		guide += " Use only the scheduled task's authorized reads. Never request a change."
@@ -44,6 +44,8 @@ func addGatewayTools(params object, interactive, resume, side bool) {
 }
 
 const withdrawGuide = " If they correct you or exclude an item, withdraw that request yourself with withdraw_mcp_request and say so. Never ask them to skip or decline it. To change a request, withdraw it first, then make the new one. If it was already decided, say what happened."
+
+const ownListGuide = " What the owner wants on their list or to be reminded of goes on Waddleby's own list with create_task or schedule_reminder. Use a connected task service only if they name it or clearly keep that list there."
 
 const proposalGuide = " If the owner wants another time for a meeting they were invited to, offer propose_new_time on their calendar account. Do not decline that meeting, and decline only the others they named."
 
