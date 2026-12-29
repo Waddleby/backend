@@ -219,8 +219,12 @@ func TestNativeReviews(t *testing.T) {
 	if _, err := c.Invoke(t.Context(), resumed, read); err != nil {
 		t.Fatal("read after a confirmed success", err)
 	}
-	if _, err := c.Invoke(t.Context(), resumed, q); err == nil {
-		t.Fatal("replayed completed write")
+	reworded := q
+	reworded.Arguments = strings.Replace(q.Arguments, "first", "another", 1)
+	for _, again := range []turn.ToolQuery{q, reworded} {
+		if _, err := c.Invoke(t.Context(), resumed, again); err == nil {
+			t.Fatal("replayed completed write")
+		}
 	}
 	read.Account = "other.calendar"
 	if _, err := c.Invoke(t.Context(), resumed, read); err == nil {
