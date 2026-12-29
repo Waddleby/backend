@@ -138,3 +138,5 @@ The optional [contract checks](contracts/README.md) use Node 26 and pnpm 12.29.0
 ## License
 
 Original backend code is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party materials and attribution.
+
+The license does not cover our artwork: Pip, the app icons, the logo, and our own pictures and screenshots, here everything in [docs/images](docs/images). All rights to it are reserved. You may use it unchanged to build, run, contribute to and pass on Waddleby itself, including its container images. You may not use it for another product, or to make a changed version look like the official Waddleby.
