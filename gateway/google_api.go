@@ -85,13 +85,16 @@ func parseGoogle(service, tool, raw string) (googleArgs, error) {
 				}
 				for _, x := range xs {
 					value, ok := x.(string)
-					if !ok || strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n\x00") {
+					if !ok || strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n\x00") || name == "attendeeEmails" && !mailAddress(value) {
 						return nil, errDenied
 					}
 				}
 			default:
 				str, ok := v.(string)
 				if !ok || strings.ContainsRune(str, 0) || f != name && strings.TrimSpace(str) == "" {
+					return nil, errDenied
+				}
+				if (name == "to" || name == "emailAddress") && str != "" && !mailAddress(str) {
 					return nil, errDenied
 				}
 				if strings.HasSuffix(name, "Id") && name != "calendarId" && !resourceID.MatchString(str) {

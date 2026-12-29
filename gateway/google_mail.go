@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"golang.org/x/sync/errgroup"
 	"waddleby.local/waddleby/connector"
@@ -128,9 +129,12 @@ func (m apiMail) result(keepCodes bool) map[string]string {
 	out["text"] = text
 	return out
 }
+
+// mailAddress accepts nothing that a card could show as more than an address,
+// such as a second line.
 func mailAddress(raw string) bool {
 	addr, err := mail.ParseAddress(raw)
-	return err == nil && addr.Address == raw && !strings.ContainsAny(raw, "\r\n")
+	return err == nil && addr.Address == raw && !strings.ContainsFunc(raw, func(r rune) bool { return unicode.In(r, unicode.C, unicode.Z) })
 }
 
 // mailSubject encodes text that a mail program would otherwise decode into
