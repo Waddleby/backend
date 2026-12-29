@@ -207,7 +207,7 @@ func (c promptCommand) answer(ctx context.Context, tx pgx.Tx) ([]PromptOutcome, 
 	}
 	d := c.Decisions[0]
 	if len(tools) == 0 {
-		if d.Action != "approve" && d.Action != "decline" && d.Action != "again" {
+		if d.Action == "answer" {
 			return nil, ErrPromptInvalid
 		}
 		return nil, nil
@@ -246,7 +246,8 @@ func (s *Store) decideApprovals(ctx context.Context, c promptCommand, saved []Pr
 	}
 	// Asking again runs nothing, and the gateway answers a second time with the
 	// same new request.
-	if repeated && c.Decisions[0].Action != "again" {
+	action := c.Decisions[0].Action
+	if repeated && action != "again" && action != "dismiss" {
 		out, open, err := s.approvalStates(ctx, c, saved)
 		if err != nil || !open {
 			return out, err
@@ -257,6 +258,9 @@ func (s *Store) decideApprovals(ctx context.Context, c promptCommand, saved []Pr
 	if err == nil {
 		s.keepOutcomes(ctx, c.ID, out)
 		return out, nil
+	}
+	if repeated && action == "dismiss" && errors.Is(err, ErrPromptChanged) {
+		return []PromptOutcome{{ID: c.Decisions[0].ID, State: "expired", Result: "Removed"}}, nil
 	}
 	if repeated && errors.Is(err, ErrPromptChanged) {
 		// The first attempt arrived after all, between the two calls.

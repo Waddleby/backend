@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json/v2"
+	"slices"
 
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/turn"
@@ -12,13 +13,76 @@ import (
 // belongs to its workflow, and an account that changed keeps no arguments.
 func (v *review) renewable() bool {
 	return !v.Workflow && v.Query.Arguments != "" &&
-		(v.State == "expired" && v.Progress == "" || v.State == "changed" && v.Progress != "refused")
+		(v.State == "expired" && v.Progress == "" || v.State == "changed" && !slices.Contains([]string{"refused", "repeated", "uncertain"}, v.Progress))
+}
+
+// repeated ends the offer to ask again for what an identical, later request
+// did or may have done. The mark stays on the ended request for as long as the
+// owner sees it. Caller holds c.mu and saves what it returns.
+func (c *Service) repeated() []*review {
+	var out []*review
+	for _, old := range c.reviews {
+		if !old.renewable() || old.reserving || old.Same == "" {
+			continue
+		}
+		for _, v := range c.reviews {
+			// One that is on its way counts as well. It may still succeed.
+			after := v.ID != old.ID && v.Same == old.Same && v.Asked.After(old.Asked)
+			if !after || !slices.Contains([]string{"running", "submitting", "completed", "unconfirmed"}, v.State) {
+				continue
+			}
+			if v.State == "completed" {
+				old.Progress = "repeated"
+			} else {
+				old.Progress = "uncertain"
+			}
+			out = append(out, old)
+			break
+		}
+	}
+	return out
+}
+
+// saveRepeated writes these marks down, so that a restart does not lose them.
+// The request that ran is in the journal for long enough to find them again.
+func (c *Service) saveRepeated(ctx context.Context) {
+	c.mu.Lock()
+	var rows []review
+	for _, v := range c.repeated() {
+		rows = append(rows, *v)
+	}
+	if len(rows) > 0 {
+		c.reviewChanged()
+	}
+	c.mu.Unlock()
+	for _, v := range rows {
+		c.settleEnded(ctx, v)
+	}
+}
+
+// dismiss forgets an ended request before its day is over.
+func (c *Service) dismiss(ctx context.Context, id string) (integration.PromptOutcome, error) {
+	c.mu.Lock()
+	v := c.reviews[id]
+	if v == nil || v.reserving || v.State != "expired" && v.State != "changed" {
+		c.mu.Unlock()
+		return integration.PromptOutcome{}, integration.ErrPromptChanged
+	}
+	// A group without all of its answers still starts nothing else.
+	c.blockResume(v.origin)
+	ended := *v
+	delete(c.reviews, id)
+	c.reviewChanged()
+	c.mu.Unlock()
+	c.retire(ctx, ended)
+	return integration.PromptOutcome{ID: id, State: promptStates[ended.State], Result: "Removed"}, nil
 }
 
 // askAgain makes a new request with the arguments of an ended one. It takes
 // the way of any other request, so the permission, the card, the deadline and
 // what it is compared with are those of now. It approves nothing.
 func (c *Service) askAgain(ctx context.Context, id string) (integration.PromptOutcome, error) {
+	c.saveRepeated(ctx)
 	c.mu.Lock()
 	c.prune()
 	old := c.reviews[id]
@@ -69,11 +133,18 @@ func (c *Service) askAgain(ctx context.Context, id string) (integration.PromptOu
 // out of c.reviews and does not hold c.mu. If it fails, the request comes back
 // after a restart until its day is over.
 func (c *Service) retire(ctx context.Context, v review) {
+	from := v.State
+	v.State, v.Expires = "replaced", v.Settled
+	c.rewrite(ctx, from, v)
+}
+
+// settleEnded blanks the arguments of an ended request that stays visible.
+func (c *Service) settleEnded(ctx context.Context, v review) { c.rewrite(ctx, v.State, v) }
+
+func (c *Service) rewrite(ctx context.Context, from string, v review) {
 	if c.journal == nil {
 		return
 	}
-	from := v.State
-	v.State, v.Expires = "replaced", v.Settled
 	// The worker may not have noticed the deadline yet.
 	err := c.journal.ClearReviews(ctx)
 	if err == nil {

@@ -54,6 +54,7 @@ func (c *Service) RestoreReviews(ctx context.Context, journal reviewJournal) err
 		}
 		c.reviews[v.ID] = v
 	}
+	c.saveRepeated(ctx)
 	return nil
 }
 

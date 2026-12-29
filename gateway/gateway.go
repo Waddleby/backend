@@ -74,6 +74,8 @@ type review struct {
 	Asked time.Time `json:"asked,omitzero"`
 	// Seen is what the gateway read about the subject when Pip asked.
 	Seen *sighting `json:"seen,omitempty"`
+	// Same is a digest of what Pip asked for, before the owner changed a word.
+	Same string `json:"same,omitempty"`
 	// Replaces is the ended request this one asks for again.
 	Replaces string `json:"replaces,omitempty"`
 	// Changes says what was different when the owner approved.
@@ -720,6 +722,7 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 				v.Expires = deadline
 			}
 		}
+		v.Same = digest(q.Account + "\n" + q.Tool + "\n" + q.Arguments)
 		if scope.Resume != "" {
 			v.Root = c.family(scope.Resume)
 		}

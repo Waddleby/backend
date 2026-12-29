@@ -141,6 +141,12 @@ func (v *review) outcome(zone *time.Location) string {
 		}
 		return text + " " + moment(v.Settled.In(zone))
 	}
+	switch v.Progress {
+	case "repeated":
+		return at("Ended") + ". You approved the same request later, and it was done."
+	case "uncertain":
+		return at("Ended") + ". You approved the same request later, and it may have been done. Check " + v.Provider + "."
+	}
 	switch promptStates[v.State] {
 	case "running":
 		return word("Sending…", "Working on it…")
@@ -220,8 +226,12 @@ const messageField = "Message"
 func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDecision) ([]integration.PromptOutcome, error) {
 	ctx, stop := context.WithTimeout(ctx, 45*time.Second)
 	defer stop()
-	if len(decisions) == 1 && decisions[0].Action == "again" {
-		out, err := c.askAgain(ctx, decisions[0].ID)
+	if len(decisions) == 1 && (decisions[0].Action == "again" || decisions[0].Action == "dismiss") {
+		act := c.askAgain
+		if decisions[0].Action == "dismiss" {
+			act = c.dismiss
+		}
+		out, err := act(ctx, decisions[0].ID)
 		return []integration.PromptOutcome{out}, err
 	}
 	batch, err := c.reserve(ctx, decisions)
@@ -234,6 +244,7 @@ func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDeci
 		return nil, err
 	}
 	c.run(ctx, batch)
+	c.saveRepeated(context.WithoutCancel(ctx))
 	out := make([]integration.PromptOutcome, 0, len(batch))
 	for _, v := range batch {
 		c.mu.Lock()
