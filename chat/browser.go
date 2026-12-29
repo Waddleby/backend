@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -633,7 +634,7 @@ func (s *Store) breakBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, w
 		return err
 	}
 	if no {
-		why = "You declined the form, so nothing was sent."
+		why = "You declined the last form, so it wasn’t sent."
 	}
 	return s.endBrowser(ctx, tx, id, topic, state, found+"\n\n"+why)
 }
@@ -878,7 +879,7 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 			}
 			runErr = turn.ErrBusy
 		}
-		again := ctx.Err() != nil || errors.Is(runErr, turn.ErrBusy)
+		again := ctx.Err() != nil || errors.Is(runErr, turn.ErrBusy) || errors.Is(runErr, turn.ErrAgentGone) && s.restartBrowser(r.id)
 		if !again && runErr == nil && !handed {
 			// Something the owner added at the last moment still counts.
 			if err := tx.QueryRow(save, "SELECT EXISTS(SELECT FROM browser_notes WHERE run_id=$1 AND NOT seen)", r.id).Scan(&again); err != nil {
@@ -916,6 +917,14 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 	}
 	s.recordSettlement(outcome, err)
 	return !errors.Is(runErr, turn.ErrBusy)
+}
+
+// restartBrowser allows a job another turn after its agent disappeared, such as
+// during an update. The next turn starts by looking at the page. A job that
+// brings the agent down doesn't get many of them.
+func (s *Store) restartBrowser(id string) bool {
+	n, _ := s.restarted.LoadOrStore(id, new(atomic.Int32))
+	return n.(*atomic.Int32).Add(1) <= 2
 }
 
 // followBrowser keeps the lease, notices a stop and passes on what the owner adds.
@@ -976,6 +985,8 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 		}
 		r.doing = doing
 	}
+	// These words are for the owner. The browser service doesn't need them.
+	a.Doing = ""
 	found := a.Text
 	asks := a.Action == "form" || a.Action == "visit"
 	if asks {

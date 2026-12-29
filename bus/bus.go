@@ -132,6 +132,9 @@ func (b *Bus) Prepare(ctx context.Context) error {
 	return err
 }
 
+// notBrowsing is the answer to an action that the worker can't read or do.
+var notBrowsing = turn.BrowserView{Problem: "The browser is not available.", Stop: true}
+
 // One monitor per attempt. Sequence numbers let the agent reject duplicate
 // steering after a reconnect while the SQL inbox retains all original input.
 func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Update, preview func(string)) (turn.Answer, error) {
@@ -245,7 +248,7 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 				}
 				if len(f.Data) > 0 && f.Data[0] == 'B' {
 					var q turn.BrowserAction
-					view := turn.BrowserView{Problem: "The browser is not available.", Stop: true}
+					view := notBrowsing
 					if r.Browse && r.Act != nil && len(f.Data) <= 32<<10 && json.Unmarshal(f.Data[1:], &q, json.RejectUnknownMembers(true)) == nil {
 						if out, e := r.Act(q); e == nil {
 							view = out
@@ -351,7 +354,7 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 				lookupFailed = err != nil
 			}
 			if r.Long && time.Since(heard) > aliveWithin {
-				return a, errLostAgent
+				return a, turn.ErrAgentGone
 			}
 			continue
 		}
@@ -375,8 +378,6 @@ var (
 	aliveEvery  = 20 * time.Second
 	aliveWithin = 2 * time.Minute
 )
-
-var errLostAgent = errors.New("agent stopped responding")
 
 func validAttempt(id string) bool {
 	if len(id) != 32 {
@@ -419,6 +420,8 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 		return failure, true, errors.Join(turn.ErrFailed, reported(msg.Header))
 	case "lost":
 		return failure, true, errors.Join(turn.ErrFailed, turn.ErrLost)
+	case "gone":
+		return failure, true, errors.Join(turn.ErrFailed, turn.ErrAgentGone)
 	}
 	if decodeErr != nil || len(a.Final) > 32<<10 || strings.TrimSpace(a.Final) == "" || strings.ContainsRune(a.Final, 0) || len(a.Proposals) > agenttools.Limit || (!tools && len(a.Proposals) > 0) {
 		return failure, true, turn.ErrFailed
@@ -574,19 +577,28 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	}
 	if r.Browse {
 		r.Act = func(q turn.BrowserAction) (turn.BrowserView, error) {
-			var view turn.BrowserView
-			raw, err := json.Marshal(q)
-			if err != nil {
-				return view, err
+			ask := func() (view turn.BrowserView, err error) {
+				raw, err := json.Marshal(q)
+				if err != nil {
+					return view, err
+				}
+				// A fact can need another model turn, and a page can be slow.
+				act, stop := context.WithTimeout(ctx, 100*time.Second)
+				defer stop()
+				msg, err := b.nc.RequestWithContext(act, delta+r.ID, append([]byte{'B'}, raw...))
+				if err != nil {
+					return view, err
+				}
+				// During an update the worker can be newer and say more.
+				return view, json.Unmarshal(msg.Data, &view)
 			}
-			// A fact can need another model turn, and a page can be slow.
-			act, stop := context.WithTimeout(ctx, 100*time.Second)
-			defer stop()
-			msg, err := b.nc.RequestWithContext(act, delta+r.ID, append([]byte{'B'}, raw...))
-			if err != nil {
-				return view, err
+			view, err := ask()
+			if err == nil && view.Stop && view.Problem == notBrowsing.Problem && q.Doing != "" {
+				// An older worker refuses what it doesn't know before it does anything.
+				// The job can go on without these words.
+				q.Doing = ""
+				view, err = ask()
 			}
-			err = json.Unmarshal(msg.Data, &view, json.RejectUnknownMembers(true))
 			return view, err
 		}
 	}
@@ -687,6 +699,10 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	}
 	failure := ""
 	switch {
+	case r.Browse && err != nil && parent.Err() != nil:
+		// The agent shuts down, such as for an update. A browser job can go on
+		// with another one, because it looks at its page first.
+		failure = "gone"
 	case errors.Is(err, turn.ErrOverloaded):
 		failure = "overload"
 	case errors.Is(err, context.DeadlineExceeded):

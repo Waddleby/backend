@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"waddleby.local/waddleby/inference"
@@ -126,6 +127,9 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 	}
 	seen := map[string]bool{}
 	var pages pageRefs
+	pages.add("", r.History[0].Body)
+	// Asked once for a text without references of the browser. After that they are taken out.
+	told := false
 	started := time.Now()
 	for round := 1; round <= browseRounds; round++ {
 		// What the owner adds counts from the next step on.
@@ -140,6 +144,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 					return ans, errors.New("invalid correction")
 				}
 				ans.Accepted = append(ans.Accepted, u.Seq)
+				pages.add("", u.Body)
 				input = append(input, message("The owner's assistant adds this to your task:\n"+u.Body))
 			default:
 				waiting = false
@@ -197,9 +202,16 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 				continue
 			}
 			// It looks like a booking number to the owner, so nobody may read it as one.
-			if ref := pages.in(append([]string{c.Text, c.Question, c.Reason}, c.Choices...)...); ref != "" && it.Name != "type" {
-				input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": "“" + ref + "” is a reference of this browser and means nothing to the owner. Leave it out. If you meant a number of the page, copy it exactly as the page shows it."})
-				continue
+			if it.Name != "type" && pages.in(append([]string{c.Text, c.Question, c.Reason}, c.Choices...)...) {
+				if !told {
+					told = true
+					input = append(input, obj{"type": "function_call_output", "call_id": it.CallID, "output": "A word such as e12 or f3e10 in your text is a reference of this browser and means nothing to the owner. Write the text again without it. If you meant a number of the page, copy it exactly as the page shows it."})
+					continue
+				}
+				c.Text, c.Question, c.Reason = pages.without(c.Text), pages.without(c.Question), pages.without(c.Reason)
+				for i, v := range c.Choices {
+					c.Choices[i] = pages.without(v)
+				}
 			}
 			if result, done := c.end(it.Name); done && r.Alone && it.Name != "report" {
 				return ans, errors.New("unavailable browser tool")
@@ -223,7 +235,7 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 				return ans, e
 			}
 			m.Reads++
-			pages.add(view.Page)
+			pages.add(view.Page, view.URL, view.Title)
 			if view.Stop {
 				// The worker knows why. It ends or pauses the job and ignores this text.
 				ans.Final = turn.BrowserResult{Outcome: "failed", Text: "Stopped."}.Encode()
@@ -237,45 +249,44 @@ func browse(ctx context.Context, r turn.Request, updates <-chan turn.Update, ext
 	return ans, nil
 }
 
-var pageRef = regexp.MustCompile(`\[ref=([a-z0-9]+)\]`)
+var (
+	pageRef = regexp.MustCompile(`\[ref=((?:f[0-9]+)?e[0-9]+)\]`)
+	// A word, or a whole address. What stands in an address is left alone.
+	wordOrLink = regexp.MustCompile(`https?://[^\s<>|]+|[\pL\pN]+`)
+)
 
 // pageRefs are the references that the browser gave to elements in this turn,
-// and what else the pages said. A page can have a real number of the same form.
-type pageRefs struct {
-	refs map[string]bool
-	said strings.Builder
-}
+// and all other words that the model was given. A page can have a real number
+// of the same form.
+type pageRefs struct{ refs, known map[string]bool }
 
-func (p *pageRefs) add(page string) {
+func (p *pageRefs) add(page string, about ...string) {
 	if p.refs == nil {
-		p.refs = map[string]bool{}
+		p.refs, p.known = map[string]bool{}, map[string]bool{}
 	}
 	for _, m := range pageRef.FindAllStringSubmatch(page, -1) {
 		p.refs[m[1]] = true
 	}
-	p.said.WriteString(pageRef.ReplaceAllString(page, " "))
-}
-
-var plainWord = regexp.MustCompile(`[\pL\pN]+`)
-
-// in returns a reference that stands in one of these texts, or nothing.
-func (p *pageRefs) in(texts ...string) string {
-	for _, text := range texts {
-		for _, word := range plainWord.FindAllString(text, -1) {
-			if p.refs[word] && !slices.Contains(plainWord.FindAllString(p.said.String(), -1), word) {
-				return word
-			}
+	for _, text := range append(about, pageRef.ReplaceAllString(page, " ")) {
+		for word := range strings.FieldsFuncSeq(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
+			p.known[word] = true
 		}
 	}
-	return ""
 }
 
-// without drops the references from a text that can't be asked for again.
+// in reports whether one of these texts has such a reference.
+func (p *pageRefs) in(texts ...string) bool {
+	return slices.ContainsFunc(texts, func(text string) bool { return p.without(text) != text })
+}
+
+// without replaces the references in a text for the owner.
 func (p *pageRefs) without(text string) string {
-	for ref := p.in(text); ref != ""; ref = p.in(text) {
-		text = regexp.MustCompile(`\b`+ref+`\b`).ReplaceAllString(text, "…")
-	}
-	return text
+	return wordOrLink.ReplaceAllStringFunc(text, func(word string) string {
+		if p.refs[word] && !p.known[word] {
+			return "…"
+		}
+		return word
+	})
 }
 
 func clipText(s string, n int) string {
