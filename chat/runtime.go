@@ -128,6 +128,12 @@ func (j *Job) completeInputs(ctx context.Context, tx pgx.Tx) error {
 		if j.call != "" && i == len(j.accepted) && !u.Note {
 			break
 		}
+		// After a while a turn takes in nothing more. Its reply still counts if
+		// it changes nothing, and the next turn has both. After a restart nobody
+		// knows how long it took.
+		if !j.began.IsZero() && !j.scheduled && time.Since(j.began) > turn.SteerFor && i == len(j.accepted) && !u.Note && len(j.proposals) == 0 && j.task == "" && j.callback == "" {
+			break
+		}
 		if i >= len(j.accepted) || j.accepted[i] != u.Seq {
 			return errNewInput
 		}
@@ -300,6 +306,7 @@ func (s *Store) snapshots(ctx context.Context, j *Job, r *turn.Request) turnCapa
 // Process joins the monitor before committing. Only a known refusal or a
 // confirmed result superseded by new input can safely be run again.
 func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPreview func(string, string)) {
+	j.began = time.Now()
 	if j.probe != "" {
 		s.processProbe(ctx, j, run)
 		return

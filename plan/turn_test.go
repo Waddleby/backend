@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -61,6 +62,86 @@ func TestSteerBeforeAction(t *testing.T) {
 	}
 	if e != nil || calls != 2 || len(a.Accepted) != 1 || a.Accepted[0] != 4 || a.Final != "Stopped" || shown != "Stopped" || len(a.Proposals) != 0 || a.Metrics.Tokens != 100 {
 		t.Fatal(a, e)
+	}
+}
+
+// A message that arrives while the turn works joins it: nothing is read twice,
+// and nothing that was decided without the message is done.
+func TestSteerWhileWorking(t *testing.T) {
+	call := func(id, name string, args obj) json.RawMessage {
+		return raw(obj{"type": "function_call", "name": name, "call_id": id, "arguments": string(raw(args))})
+	}
+	mail := func(id, tool string) json.RawMessage {
+		return call(id, "call_mcp_tool", obj{"account": "mail", "tool": tool, "arguments": "{}"})
+	}
+	topic := call("topic", "create_topic", obj{"title": "Move", "background": "none"})
+	update := turn.Update{Seq: 4, Body: "The second one, please."}
+	for _, tc := range []struct {
+		name     string
+		during   int // the step being written when the message arrives, 0 for the first read
+		call     bool
+		steps    [][]json.RawMessage
+		reads    []string
+		final    string
+		requests int
+		seenBy   int // the request that holds the message
+		contains string
+		note     bool
+	}{
+		{name: "while reading", steps: [][]json.RawMessage{{mail("a", "read")}}, reads: []string{"read"}, final: "Reply 2", requests: 2, seenBy: 2},
+		{name: "while reading before a change", steps: [][]json.RawMessage{{mail("a", "read"), mail("b", "send")}}, reads: []string{"read"}, final: "Reply 2", requests: 2, seenBy: 2},
+		{name: "a report", note: true, steps: [][]json.RawMessage{{mail("a", "read")}}, reads: []string{"read"}, final: "Reply 2", requests: 2, seenBy: 2, contains: "The owner did not write it"},
+		{name: "while writing the reply", during: 2, steps: [][]json.RawMessage{{mail("a", "read")}}, reads: []string{"read"}, final: "Reply 3", requests: 3, seenBy: 3},
+		{name: "while deciding on a change", during: 2, steps: [][]json.RawMessage{{mail("a", "read")}, {topic, mail("b", "send"), mail("c", "other")}}, reads: []string{"read", "other"}, final: "Reply 3", requests: 3, seenBy: 3, contains: "create_topic"},
+		{name: "after an earlier change", during: 2, steps: [][]json.RawMessage{{topic}}, final: "Reply 3", requests: 3, seenBy: 3, contains: "create_topic"},
+		{name: "in a call", during: 2, call: true, steps: [][]json.RawMessage{{mail("a", "read")}}, reads: []string{"read"}, final: "Reply 2", requests: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			update := update
+			update.Note = tc.note
+			updates := make(chan turn.Update, 1)
+			var state sync.Mutex
+			var reads []string
+			r := example()
+			r.MCP, r.Context, r.Call = true, true, tc.call
+			r.Lookup = func(turn.SnapshotQuery) (turn.SnapshotPage, error) { return turn.SnapshotPage{}, nil }
+			r.Invoke = func(q turn.ToolQuery) (string, error) {
+				state.Lock()
+				defer state.Unlock()
+				if q.Tool == "send" && q.Ahead {
+					return "", turn.OutOfTurn
+				}
+				reads = append(reads, q.Tool)
+				if tc.during == 0 {
+					updates <- update
+				}
+				return "Two letters.", nil
+			}
+			round := 0
+			a, err := run(t.Context(), r, updates, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+				round++
+				input := string(raw(p["input"]))
+				if got := strings.Contains(input, update.Body); got != (round == tc.seenBy) {
+					t.Errorf("request %d holds the message: %v", round, got)
+				}
+				if round == tc.seenBy && !strings.Contains(input, tc.contains) {
+					t.Errorf("request %d does not name the dropped change", round)
+				}
+				if round == tc.during {
+					updates <- update
+				}
+				res := answer(fmt.Sprintf("Reply %d", round))
+				if round <= len(tc.steps) {
+					res.Output = tc.steps[round-1]
+				}
+				return res, nil
+			}, true, "x")
+			slices.Sort(reads)
+			slices.Sort(tc.reads)
+			if err != nil || a.Final != tc.final || round != tc.requests || !slices.Equal(reads, tc.reads) || len(a.Proposals) != 0 || (len(a.Accepted) == 1) != (tc.seenBy > 0) {
+				t.Fatal(a.Final, round, reads, len(a.Proposals), a.Accepted, err)
+			}
+		})
 	}
 }
 

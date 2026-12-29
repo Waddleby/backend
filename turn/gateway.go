@@ -106,6 +106,8 @@ func (g GatewayFailure) Error() string {
 	switch g {
 	case "arguments":
 		return "Check the tool schema and supply supported arguments."
+	case OutOfTurn:
+		return "Nothing was done, because the owner wrote something newer first."
 	case "policy":
 		return "The account, permission or tool revision changed."
 	case "sign_in":
