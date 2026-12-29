@@ -196,6 +196,9 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 	slog.Debug("turn started", "attempt", r.ID, "lane", lane)
 	tick := time.NewTicker(min(2*time.Second, aliveEvery))
 	defer tick.Stop()
+	var reads errgroup.Group
+	reads.SetLimit(turn.ReadsAhead)
+	defer func() { _ = reads.Wait() }()
 	var firstPreview *int64
 	var lookupFailed bool
 	// Tell the agent that someone still waits, and notice when it is gone.
@@ -232,18 +235,24 @@ func (b *Bus) Turn(ctx context.Context, r turn.Request, updates <-chan turn.Upda
 				}
 				if len(f.Data) > 0 && f.Data[0] == 'G' {
 					var q turn.ToolQuery
-					var reply string
-					if r.MCP && r.Invoke != nil && len(f.Data) <= 32<<10 && json.Unmarshal(f.Data[1:], &q, json.RejectUnknownMembers(true)) == nil {
-						if out, e := r.Invoke(q); e == nil {
-							reply = out
-						} else if category, ok := errors.AsType[turn.GatewayFailure](e); ok {
-							msg := nats.NewMsg(f.Reply)
-							msg.Header.Set("Waddleby-Failure", string(category))
-							_ = f.RespondMsg(msg)
-							continue
-						}
+					if !r.MCP || r.Invoke == nil || len(f.Data) > 32<<10 || json.Unmarshal(f.Data[1:], &q, json.RejectUnknownMembers(true)) != nil {
+						_ = f.Respond(nil)
+						continue
 					}
-					_ = f.Respond([]byte(reply))
+					answer := func() error {
+						out, e := r.Invoke(q)
+						msg := nats.NewMsg(f.Reply)
+						if category, ok := errors.AsType[turn.GatewayFailure](e); ok {
+							msg.Header.Set("Waddleby-Failure", string(category))
+						} else if e == nil {
+							msg.Data = []byte(out)
+						}
+						_ = f.RespondMsg(msg)
+						return nil
+					}
+					if !q.Ahead || !reads.TryGo(answer) {
+						_ = answer()
+					}
 					continue
 				}
 				if len(f.Data) > 0 && f.Data[0] == 'B' {

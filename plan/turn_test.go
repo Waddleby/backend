@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -61,6 +62,57 @@ func TestSteerBeforeAction(t *testing.T) {
 	if e != nil || calls != 2 || len(a.Accepted) != 1 || a.Accepted[0] != 4 || a.Final != "Stopped" || shown != "Stopped" || len(a.Proposals) != 0 || a.Metrics.Tokens != 100 {
 		t.Fatal(a, e)
 	}
+}
+
+// Reads of one step run together. A change waits for its turn in the order.
+func TestReadsTogether(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var state sync.Mutex
+		var done []string
+		running, most := 0, 0
+		r := example()
+		r.MCP, r.Context = true, true
+		r.Lookup = func(turn.SnapshotQuery) (turn.SnapshotPage, error) { return turn.SnapshotPage{}, nil }
+		r.Invoke = func(q turn.ToolQuery) (string, error) {
+			if q.Tool == "send" && q.Ahead {
+				return "", turn.OutOfTurn
+			}
+			state.Lock()
+			running++
+			most = max(most, running)
+			state.Unlock()
+			time.Sleep(time.Second)
+			state.Lock()
+			defer state.Unlock()
+			running--
+			done = append(done, q.Tool)
+			return "Result of " + q.Tool, nil
+		}
+		var step []json.RawMessage
+		for _, c := range [][2]string{{"a", "one"}, {"a", "send"}, {"a", "two"}, {"a", "three"}, {"a", "four"}, {"b", "five"}} {
+			step = append(step, raw(obj{"type": "function_call", "name": "call_mcp_tool", "call_id": c[1], "arguments": string(raw(obj{"account": c[0], "tool": c[1], "arguments": "{}"}))}))
+		}
+		round, started := 0, time.Now()
+		a, err := run(t.Context(), r, nil, nil, inference.Options{Trace: &inference.Trace{}}, func(_ context.Context, p obj, _ func(string) error) (response, error) {
+			round++
+			res := answer("Done")
+			if round == 1 {
+				res.Output = step
+				return res, nil
+			}
+			for i, it := range p["input"].([]any) {
+				if o := it.(obj); !strings.Contains(string(raw(o["output"])), "Result of "+o["call_id"].(string)) {
+					t.Errorf("result %d belongs to another call: %v", i, o)
+				}
+			}
+			return res, nil
+		}, true, "x")
+		// Three of account a and one of b, then the fourth of a. The change
+		// may start once the reads before it are done.
+		if err != nil || a.Final != "Done" || len(done) != 6 || most > turn.ReadsAhead+1 || time.Since(started) > 2*time.Second {
+			t.Fatal(a.Final, done, most, time.Since(started), err)
+		}
+	})
 }
 
 func TestNoReplayAfterUncertainFailure(t *testing.T) {

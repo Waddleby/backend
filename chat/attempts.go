@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"waddleby.local/waddleby/telemetry"
@@ -184,12 +185,16 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		if r.MCP {
 			r.Resume = j.resume != ""
+			var state sync.Mutex // Reads run beside each other. The job does not.
 			r.Invoke = func(q turn.ToolQuery) (string, error) {
 				if q.Action != "list_mcp_tools" && q.Action != "inspect_mcp_tool" && q.Action != "call_mcp_tool" && q.Action != "mcp_result" && q.Action != turn.Withdraw {
 					return "", ErrWorkInvalid
 				}
 				scope := turn.Scope{ReadOnly: j.side != "", Scheduled: j.scheduled, Topic: j.topic, Origin: j.id, Resume: j.resume, Depth: j.returnDepth}
 				if j.workflow != nil {
+					if q.Ahead {
+						return "", turn.OutOfTurn // Each step of a plan has its place.
+					}
 					read, err := j.workflow.invoke(ctx, s.Gateway, scope, q)
 					return read.Text, err
 				}
@@ -205,6 +210,8 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 					}
 				}
 				read, err := s.Gateway(ctx, scope, q)
+				state.Lock()
+				defer state.Unlock()
 				result := read.Text
 				if j.check != nil && err == nil && q.Action == "call_mcp_tool" {
 					j.check.observe(q.Tool, result)
