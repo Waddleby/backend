@@ -46,7 +46,17 @@ When a form is ready to send, the card asks you to fill in what is left and to c
 3. The service compares the page with what you saw. If the site, a date, a price or the button is different, nothing is sent and you are asked again.
 4. It presses the button once. A second device or a repeated request sends nothing.
 
-Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. While signed in, the job stays on that site. The login is forgotten with the job’s window.
+Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. The login is forgotten with the job’s window.
+
+#### After a sign-in the job stays on that site
+
+What Pip reads in your account must not leave with the next address it goes to. So the service stops every page of another site before its request leaves, in all tabs of the job. That covers links, forms, scripts, redirects and new tabs. Pip can’t go back to an earlier page of another site either.
+
+- **A site** is a registered domain with its subdomains, such as `shop.example` with `login.shop.example`. Customers of a shared host, such as `a.github.io` and `b.github.io`, are separate sites.
+- **Sign-in services** still work. When you sign in with one, it can go back to the site that sent you there. Sites in between may only redirect. If one of them has to show a page, take over.
+- **You see it** as a step, such as “Blocked other.example. You’re signed in to shop.example”. The page stays as it was. Pip then goes on without it or asks you to take over.
+- **While you control the window** you can go anywhere. If you typed something, the job stays on the site where you hand it back. That also counts without a password, because the service can’t tell every sign-in.
+- **Not covered:** what a site itself loads or sends in the background, such as pictures, frames and statistics. Pip can’t use a frame of another site.
 
 You do payments with a card, passkeys and checks for humans on the page itself. The web client and the Mac, iPhone and iPad apps all show jobs, the live page and the form.
 
@@ -69,7 +79,7 @@ Set `WADDLEBY_BROWSER_AGENT=false`, or `browser.agent: false` with Helm, to keep
 
 The `chrome_profile` volume holds cookies and history. Treat it like a password. Backups leave it out. To sign out everywhere, stop the containers and remove that volume. Chrome stops after 30 minutes without use and brings your windows and logins back.
 
-Windows that you open belong to you. A page can’t download files or show notifications, and uploads don’t work yet. Chrome doesn’t offer to save passwords.
+Windows that you open belong to you. A page can’t download files or show notifications, and uploads don’t work yet. If a job needs a file, its steps say that the download was blocked. A link that opens a new tab takes Pip there, and going back closes the tab. Chrome doesn’t offer to save passwords.
 
 ## Use another browser
 

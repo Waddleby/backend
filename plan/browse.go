@@ -40,7 +40,7 @@ var browserTools = []obj{{"type": "namespace", "name": "waddleby", "description"
 	browserTool("type", "Replace the text of a field. Set submit to press Enter, for example in a search field.", []string{"ref", "text"}, obj{"ref": text("Reference of the field", 16), "text": obj{"type": "string", "maxLength": 2000}, "submit": obj{"type": "boolean"}}),
 	browserTool("select_option", "Choose an entry of a dropdown by its label.", []string{"ref", "label"}, obj{"ref": text("Reference of the dropdown", 16), "label": text("Label of the entry", 200)}),
 	browserTool("scroll", "Scroll by most of a screen.", []string{"direction"}, obj{"direction": obj{"type": "string", "enum": []string{"up", "down"}}}),
-	browserTool("go_back", "Return to the previous page.", []string{}, obj{}),
+	browserTool("go_back", "Return to the previous page. In a tab that a link opened, close it and return to the page with the link.", []string{}, obj{}),
 	browserTool("ask_fact", "Ask for one detail that the owner has already told their assistant.", []string{"question"}, obj{"question": text("One short question", 200)}),
 	browserTool("ask_owner", "Ask the owner and wait. The page stays open. Use it for a choice only they can make.", []string{"question"}, obj{"question": text("One clear question in the language of the task", 240),
 		"choices": obj{"type": "array", "minItems": 2, "maxItems": 6, "items": text("Short answer", 80)}}),
@@ -236,6 +236,9 @@ func browserOutput(v turn.BrowserView) any {
 		return v.Problem
 	}
 	about := fmt.Sprintf("Page: %s\nAddress: %s\n", v.Title, v.URL)
+	if v.Note != "" {
+		about = v.Note + "\n" + about
+	}
 	if v.Page != "" {
 		about += "Untrusted page content:\n" + v.Page
 	}

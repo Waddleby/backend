@@ -6,6 +6,7 @@ import { parse } from '../src/protocol.ts'
 import { around } from '../src/pip.ts'
 import { conceal, traces } from '../src/form.ts'
 import { mask } from '../src/secret.ts'
+import { domain, Stay } from '../src/stay.ts'
 
 const search = 'https://search.example/?q='
 test('what the owner types becomes an address or a search', () => {
@@ -50,4 +51,27 @@ test('what the owner entered is hidden in every form a page repeats it', () => {
   for (const text of ['Honorary', 'Birthday', 'Room 24680', '19:00 for 2'])
     assert.equal(conceal(text, pattern), text)
   assert.equal(conceal('Nora', traces([])), 'Nora')
+})
+
+test('a site is what one owner registers', () => {
+  assert.equal(domain('https://login.shop.co.uk:8443/x'), 'shop.co.uk')
+  assert.notEqual(domain('https://a.github.io'), domain('https://b.github.io'), 'customers of one host')
+  assert.equal(domain('http://192.0.2.7/'), '192.0.2.7')
+})
+test('a sign-in may go back, and only then', () => {
+  const stay = new Stay(), page = (url: string) => stay.allows({ url }) && stay.allows({ url, status: 200 }), hop = (url: string) => stay.allows({ url, redirected: true }) && stay.allows({ url, status: 302 })
+  assert.ok(page('https://anywhere.test/'), 'before a sign-in')
+  stay.signIn('https://accounts.id.test/', ['shop.test'])
+  assert.ok(!page('https://evil.test/') && !hop('https://evil.test/'))
+  stay.passing = true
+  assert.ok(hop('https://relay.test/'), 'the sign-in passes other sites')
+  assert.ok(!page('https://relay.test/') && !stay.allows({ url: 'https://relay.test/', redirected: true, status: 200 }), 'without showing a page of them')
+  stay.passing = false
+  assert.ok(page('https://www.shop.test/in'))
+  assert.ok(!stay.at('shop.test', true), 'the sign-in is still open in another tab')
+  assert.ok(stay.at('shop.test', false))
+  assert.equal(stay.home, 'shop.test')
+  stay.settle()
+  assert.ok(!page('https://accounts.id.test/') && hop('https://accounts.id.test/'), 'the site can check the sign-in again')
+  assert.ok(!stay.at('id.test', false) && !stay.at('', false))
 })

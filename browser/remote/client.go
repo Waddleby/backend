@@ -52,6 +52,8 @@ type Reply struct {
 	Title   string `json:"title"`
 	Page    string `json:"page"`
 	Clipped bool   `json:"clipped"`
+	// Note says what else happened, such as a new tab. The service writes it.
+	Note    string `json:"note"`
 	Image   []byte `json:"image"`
 	Step    *Step  `json:"step"`
 	Picture []byte `json:"picture"`

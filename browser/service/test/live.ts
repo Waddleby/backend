@@ -58,7 +58,7 @@ class Owner {
   close() { this.#ws.close() }
 }
 const run = (n: number) => `${n}1111111-1111-4111-8111-111111111111`
-interface Answer { open: boolean; driver: string; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string }
+interface Answer { open: boolean; driver: string; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string }
 async function pip(body: object): Promise<Answer> {
   const r = await fetch('http://browser:9400/v1/agent', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })
   return { status: r.status, ...(await r.json() as Omit<Answer, 'status'>) }
@@ -313,7 +313,7 @@ test('after a sign-in every button needs the owner, and Pip stays on that site',
   page = (await pip({ action: 'read' })).page
   assert.match(page, /Welcome, \[hidden\]/)
   assert.match((await pip({ action: 'click', ref: ref(page, 'Cancel this reservation') })).error, /confirm/)
-  assert.match((await pip({ action: 'open', url: 'http://lago.test/?q=secret' })).error, /stay on demo\.test/)
+  assert.match((await pip({ action: 'open', url: 'http://lago.test/?q=secret' })).error, /signed in to demo\.test/)
   assert.equal((await pip({ action: 'click', ref: ref(page, 'Home') })).status, 200, 'a link is fine')
   page = (await pip({ action: 'open', url: 'http://demo.test/account' })).page
   const cancel = (await pip({ action: 'form', ref: ref(page, 'Cancel this reservation'), fields: [] })).form
@@ -323,6 +323,73 @@ test('after a sign-in every button needs the owner, and Pip stays on that site',
   await pip({ action: 'end' })
   // The next job knows nothing of it.
   assert.match((await pip({ action: 'open', url: 'http://demo.test/account' })).page, /Any email/)
+  await pip({ action: 'end' })
+})
+
+/** Opens a site and lets the owner sign in there. Returns the first page afterwards. */
+async function signIn(url: string, link = '') {
+  let { page } = await pip({ action: 'open', url })
+  if (link) page = (await pip({ action: 'click', ref: ref(page, link) })).page
+  const { form: login, error } = await pip({ action: 'form', ref: ref(page, 'Sign in', 'button '), fields: [ref(page, 'Password')] })
+  assert.ok(login, error)
+  const { state } = await form({ form: login.id, values: { f1: 'hunter2' } })
+  return { state, ...await pip({ action: 'read' }) }
+}
+const heard = async () => (await pip({ action: 'open', url: 'http://lago.test/heard', run: run(8) })).page.match(/Heard: ([^"]*)/)![1]!.trim()
+
+test('after a sign-in nothing leads to another site, and nothing arrives there', async () => {
+  await pip({ action: 'open', url: 'http://other.test/menu' })
+  await heard()
+  let now: { page: string; title: string } = await signIn('http://lago.test/signin')
+  for (const name of ['Offers', 'Partners', 'Redirect', 'Redirect tab', 'Script', 'Blank', 'Post']) {
+    const left = await pip({ action: 'click', ref: ref(now.page, name) })
+    assert.equal(left.status, 409, name)
+    assert.match(left.error, /other\.test.*signed in to lago\.test/, name)
+    assert.deepEqual([left.step?.kind, left.step?.label], ['block', 'Blocked other.test. You’re signed in to lago.test'], name)
+    now = await pip({ action: 'read' })
+    assert.equal(now.title, 'Member', name + ' leaves the page as it was')
+  }
+  assert.match((await pip({ action: 'form', ref: ref(now.page, 'Pay elsewhere'), fields: [] })).error, /leads to other\.test/)
+  assert.match((await pip({ action: 'click', ref: ref(now.page, 'Inside') })).error, /belongs to another site/)
+  assert.equal((await pip({ action: 'click', ref: ref(now.page, 'Menu') })).title, 'Menu', 'a link on the site is fine')
+  // The page from before the sign-in would come back without a request.
+  let back = await pip({ action: 'back' })
+  for (let i = 0; i < 4 && back.status === 200; i++) back = await pip({ action: 'back' })
+  assert.match(back.error, /belongs to other\.test/)
+  assert.equal(await heard(), 'nothing')
+  for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
+})
+
+test('a sign-in service sends the job back to where it came from', async () => {
+  await heard()
+  const back = await signIn('http://partner.test/sso', 'Sign in with ID')
+  assert.deepEqual([back.state, back.title, back.url], ['sent', 'Member', 'http://partner.test/member'])
+  assert.match((await pip({ action: 'open', url: 'http://id.test/signin' })).error, /signed in to partner\.test/)
+  await pip({ action: 'end' })
+  // This one goes on somewhere else than it came from.
+  const lost = await signIn('http://lost.test/signin')
+  assert.equal(lost.state, 'unsure')
+  assert.equal(lost.title, 'Sign in')
+  assert.match(lost.note!, /tried to go to other\.test.*hand_over/)
+  for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
+})
+
+test('Pip hears about a new tab and a blocked download', async () => {
+  let { page } = await pip({ action: 'open', url: 'http://lago.test/' })
+  const tab = await pip({ action: 'click', ref: ref(page, 'Menu') })
+  assert.deepEqual([tab.title, tab.status], ['Menu', 200])
+  assert.match(tab.note!, /new tab/)
+  const first = await pip({ action: 'back' })
+  assert.deepEqual([first.title, first.status], ['Lago', 200], first.error)
+  assert.match(first.note!, /closed/)
+  assert.match((await pip({ action: 'back' })).error, /no page before/)
+  for (const name of ['Statement', 'Statement in a tab']) {
+    page = (await pip({ action: 'open', url: 'http://lago.test/files' })).page
+    const file = await pip({ action: 'click', ref: ref(page, name) })
+    assert.match(file.error, /can’t be downloaded/, name)
+    assert.deepEqual([file.step?.kind, file.step?.label], ['block', 'Blocked a download from lago.test'])
+  }
+  assert.match((await pip({ action: 'open', url: 'http://lago.test/data.bin' })).error, /can’t be downloaded/)
   await pip({ action: 'end' })
 })
 
@@ -339,7 +406,7 @@ test('after the owner signed in by hand, Pip goes on under the same rules', asyn
   const { page } = await pip({ action: 'read' })
   assert.doesNotMatch(page, /hunter2/)
   assert.match((await pip({ action: 'click', ref: ref(page, 'Reserve now') })).error, /confirm/)
-  assert.match((await pip({ action: 'open', url: 'http://demo.test/' })).error, /stay on/)
+  assert.match((await pip({ action: 'open', url: 'http://demo.test/' })).error, /signed in to lago\.test/)
   await pip({ action: 'end' })
 })
 
@@ -357,7 +424,7 @@ test('signing in through a popup counts for the whole job, and the job starts ag
   await sleep(400)
   owner.send({ type: 'watch', window }, { type: 'take' }, { type: 'give' })
   await until('Pip to have it', () => owner.window(window)?.driver === 'pip')
-  assert.match((await pip({ action: 'open', window, url: 'http://demo.test/' })).error, /stay on/, 'the first window has the same login')
+  assert.match((await pip({ action: 'open', window, url: 'http://demo.test/' })).error, /signed in to lago\.test/, 'the first window has the same login')
   for (const id of [popup.id, window]) owner.send({ type: 'watch', window: id }, { type: 'take' }, { type: 'close' })
   await until('both to close', () => !owner.window(popup.id) && !owner.window(window))
   assert.match((await pip({ action: 'open', url: 'http://lago.test/who' })).page, /Hello stranger/)

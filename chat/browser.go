@@ -937,7 +937,7 @@ func (s *Store) browserAct(ctx context.Context, b Browser, r *browserRun, a turn
 		r.form, r.found = out.Form, found
 		return turn.BrowserView{Stop: true}
 	}
-	return turn.BrowserView{URL: out.URL, Title: out.Title, Page: out.Page, Clipped: out.Clipped, JPEG: out.Image, Problem: out.Refused}
+	return turn.BrowserView{URL: out.URL, Title: out.Title, Page: out.Page, Clipped: out.Clipped, Note: out.Note, JPEG: out.Image, Problem: out.Refused}
 }
 
 func siteOf(link string) string {
