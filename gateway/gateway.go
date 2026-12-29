@@ -509,8 +509,8 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		}
 		return result, err
 	}
-	if q.Action == turn.GmailPoll || q.Action == turn.CalendarPoll {
-		if !scope.Scheduled || scope.Topic != "" || (q.Action == turn.GmailPoll && t.Service != "gmail") || (q.Action == turn.CalendarPoll && t.Service != "calendar") || !p.Poll || r.Mode != "allow" || len(q.Arguments) > 8192 {
+	if q.Action == turn.GmailPoll || q.Action == turn.GmailSenderCheck || q.Action == turn.CalendarPoll {
+		if !scope.Scheduled || scope.Topic != "" || (q.Action != turn.CalendarPoll && t.Service != "gmail") || (q.Action == turn.CalendarPoll && t.Service != "calendar") || !p.Poll || r.Mode != "allow" || len(q.Arguments) > 8192 {
 			c.mu.Unlock()
 			return "", errDenied
 		}
@@ -901,6 +901,9 @@ func (c *Service) executeVersion(ctx context.Context, t target, p policy, r rule
 		}
 		if q.Action == turn.WelcomeInbox {
 			return reader.welcomeInbox(ctx, time.Now())
+		}
+		if q.Action == turn.GmailSenderCheck {
+			return reader.checkSender(ctx, q.Arguments)
 		}
 		if q.Action != turn.GmailPoll {
 			return reader.google(ctx, t.Service, q.Tool, q.Arguments, c.Zone)

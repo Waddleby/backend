@@ -188,7 +188,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		return nil, err
 	}
 	if j.stage == turn.Investigate {
-		j.investigation, err = newInvestigation(ctx, tx, &j)
+		j.investigation, err = newInvestigation(ctx, tx, &j, input.QuietHours)
 		if err != nil {
 			return nil, err
 		}
@@ -211,6 +211,12 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	}
 	if input.Updates, err = policy.updatesToday(ctx, tx, now); err != nil {
 		return nil, err
+	}
+	if input.Updates != nil && j.events[0].measured() {
+		// Earlier notices repeat what a mail said.
+		for i := range input.Updates.Recent {
+			input.Updates.Recent[i].Text = ""
+		}
 	}
 	if input.Wishes, err = j.wishesForNotice(ctx, tx); err != nil {
 		return nil, err
@@ -270,7 +276,9 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 
 // keepArea leaves events of another area queued for their own check. Mail from
 // one part of the owner's life must not sit next to work from another. Events
-// of the first account always stay together.
+// of the first account always stay together. A home device is never checked next
+// to text that someone else can write, such as a mail or a sensor that shows a
+// message. It could ask for a false alarm.
 func (j *Job) keepArea(ctx context.Context, tx pgx.Tx) error {
 	type place struct {
 		area string
@@ -291,6 +299,9 @@ func (j *Job) keepArea(ctx context.Context, tx pgx.Tx) error {
 	}
 	kept := j.events[:0]
 	for _, item := range j.events {
+		if item.measured() != first.measured() {
+			continue
+		}
 		if item.connector != first.connector || item.account != first.account {
 			got, err := find(item)
 			if err != nil {
@@ -326,6 +337,7 @@ func (s *Store) processEvent(ctx context.Context, j *Job, run turn.Runner) {
 	unknown := err != nil && !errors.Is(err, turn.ErrFailed) || lostOutcome(err)
 	if err == nil && len(answer.Proposals) == 0 {
 		decisions = j.classify(answer.Final)
+		s.askSender(ctx, j, decisions)
 	}
 	cleanMetrics(&answer.Metrics)
 	commit, stop := saveContext(ctx, 5*time.Second)
@@ -372,6 +384,7 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 	if err != nil {
 		return "", err
 	}
+	alone := len(j.events) == 1
 	j.events = slices.DeleteFunc(j.events, func(item wakeItem) bool { return !slices.Contains(open, item.ID) })
 	disposition := "committed"
 	if len(decisions) == 0 {
@@ -469,6 +482,18 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 			if tag.RowsAffected() == 1 {
 				if outcome == "ok" {
 					outcome = "deferred"
+				}
+				continue
+			}
+		}
+		if !paused && (!alone || item.known == nil) && s.needsSender(item, d) {
+			again, err := checkSenderAgain(commit, tx, item, alone)
+			if err != nil {
+				return "", err
+			}
+			if again {
+				if outcome != "failed" {
+					outcome = "retry"
 				}
 				continue
 			}

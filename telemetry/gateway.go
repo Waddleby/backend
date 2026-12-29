@@ -83,7 +83,7 @@ func operation(action string) string {
 		return "call"
 	case "mcp_result":
 		return "result"
-	case turn.GmailPoll, turn.CalendarPoll:
+	case turn.GmailPoll, turn.GmailSenderCheck, turn.CalendarPoll:
 		return "poll"
 	case turn.WelcomeInbox:
 		return "welcome"

@@ -6,7 +6,7 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 
 | Worker setting | Default | Effect |
 | --- | --- | --- |
-| `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. |
+| `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. It never sees doors, locks, alarms and hazard sensors, which always go to Wren. |
 | `WADDLEBY_TRIAGE_CONFIDENCE` | `0.99` | How sure the scorer must be before `filter` drops an event. See [the limit](#choose-the-confidence-limit). |
 | `WADDLEBY_TRIAGE_WINDOW` | `3m` | Collect routine changes across connectors before screening, from `1s` to `1h`. Changes that waited together and belong to the same area share one check, also from different accounts. A longer wait means fewer model runs and later routine updates. Priority and critical events bypass routine screening. In the Helm chart set `usage.triageWindow`, up to `59m`. |
 | `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
@@ -82,6 +82,38 @@ Everything unclear is queued. So is a report that arrives late. A note also wait
 This changes only updates that would otherwise wait. Quiet hours, work hours, delivery rules, preferences and pauses apply first. Urgent and important updates do not wait for the exchange, as before.
 
 The Decision Lab response counts the actions under `busy`. `interruptWrong` counts interruptions you rated as less useful.
+
+## What may ring at night
+
+An assessment can mark an alert with `immediate_safety` or `irreversible_loss`. The worker decides what the mark is worth, not the model.
+
+| Source | `immediate_safety` | `irreversible_loss` |
+| --- | --- | --- |
+| A shared home device with a fixed state, such as a lock, door, cover, alarm system or hazard sensor | Rings, even if the model chose a normal notice | Rings if urgent |
+| A sensor that reports a hazard as a number: smoke, gas, carbon monoxide or a water level, or at least 60 °C (140 °F) | Rings, for up to six hours after the reading | Rings if urgent, for any temperature |
+| Mail from a [known sender](#who-is-a-known-sender) | Waits | Rings if urgent |
+| SBB and weather | Waits | Rings if urgent |
+| Everything else: other mail, messages, code, calendar, and home sensors that show text or other numbers | Waits | Waits |
+
+What waits comes with the next brief. By day an urgent one still arrives at once and counts as important: it skips work hours and an ongoing exchange, but not the quiet hours of a phone.
+
+- **Recovered devices.** A door that was shut again still rings. If it has been back in its normal state and the event is over 15 minutes old, it is a normal notice. A new battery level is no recovery. A door that was opened and shut before its check reports both.
+- **Repeats.** Several devices in one check ring once. The same danger on the same device rings again after 15 minutes, then after 30, then every hour, counted over 12 hours. Hazard sensors, sirens and alarm systems ring for each new danger, at most every 15 minutes. Another state or another kind of danger starts fresh. Every alert appears in Main Chat.
+- **Muting and pausing Pip** hold these alerts too. [Login codes](connectors.md) follow their own setting.
+- **No outside text beside a device.** A home device is checked without mail, messages and sensors that show text. Its check sees when Pip interrupted the owner today, but not with what. At night Kite compares it only with other devices. By day Kite may also search mail and calendar.
+
+A changed door or lock reaches a check after a few minutes, a plain number after up to six hours. Use a sensor with a [hazard class](homeassistant.md#live-changes-and-gaps) for anything dangerous, and keep independent alarms.
+
+### Who is a known sender?
+
+Only a mail that would ring at night is looked up, and only after it was checked without any other mail beside it. The gateway reads the headers of this one mail and searches Gmail for its one address. It answers yes or no and stores nothing. This uses the read access Pip already has. Both must hold:
+
+1. **Gmail confirmed the address.** DMARC and a DKIM signature of the same organization pass in Gmail’s own `Authentication-Results`. The display name never counts. A reply, a forward, a mailing list or an answer address elsewhere does not count either, because the words can be a stranger’s.
+2. **The owner knows exactly this address.** They wrote to it before, not counting automatic answers, or confirmed mail from it arrived at least seven days earlier, by Gmail’s clock. One night would only stop a sender in a hurry, and a week leaves time to notice and mute a stranger. Spam and trash do not count.
+
+Another address of the same company is not known. Strangers can also have an address at mail providers, shops and help desks, and no list names all of them. If Gmail gives no answer, the mail is tried once more and then waits.
+
+Slack, Discord, GitHub, Linear, Notion and calendar invitations have no such proof, so they never ring at night. A platform that puts a stranger’s words into its own subject line remains a gap.
 
 ## What survives a crash
 

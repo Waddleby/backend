@@ -179,6 +179,10 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 				return err
 			}
 		}
+		tries := 5
+		if a.Kind == "urgent" {
+			tries = 60 // One a minute, for an hour.
+		}
 		a.Kind = category
 		var attempt string
 		if err = s.db.QueryRow(ctx, "INSERT INTO push_attempts(notice_id) VALUES($1) RETURNING id::text", a.ID()).Scan(&attempt); err != nil {
@@ -202,7 +206,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 			_, err = s.db.Exec(ctx, "DELETE FROM push_devices WHERE id=$1 AND token=$2", device, a.Token)
 			return err
 		case push.Retry:
-			if attempts < 5 {
+			if attempts < tries {
 				return nil
 			}
 			slog.Warn("notification retries exhausted")

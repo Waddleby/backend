@@ -531,7 +531,7 @@ func (s *Store) tellAlarm(ctx context.Context, tx pgx.Tx, id string) error {
 	var repeated, over, muted bool
 	if err := tx.QueryRow(ctx, `SELECT e.connector,a.display_label,e.body,coalesce(e.observed_at,e.received_at),(SELECT id::text FROM topics WHERE is_chat),v.reason='superseded',p.choice='mute',
  EXISTS(SELECT FROM connector_events o WHERE o.id<>e.id AND o.connector=e.connector AND o.account=e.account AND o.resource_id<>'' AND o.resource_id=e.resource_id
-  AND o.critical AND o.state='delivered' AND o.finished_at>now()-interval '1 hour')
+  AND o.critical AND o.state='delivered' AND o.reason NOT IN ('alarm_late','repeated') AND o.finished_at>now()-interval '1 hour')
  FROM connector_events e JOIN connector_accounts a ON a.id=e.connector JOIN wake_status v ON v.id=e.id JOIN wake_preferences p ON p.id=e.id WHERE e.id=$1`, id).Scan(&source, &label, &body, &at, &main, &over, &muted, &repeated); err != nil {
 		return err
 	}
@@ -541,14 +541,14 @@ func (s *Store) tellAlarm(ctx context.Context, tx pgx.Tx, id string) error {
 		_, err := tx.Exec(ctx, "UPDATE connector_events SET state='silent',reason='replaced',body='',finished_at=now(),topic_id=$2 WHERE id=$1", id, main)
 		return err
 	}
-	now, alert, text := time.Now(), "urgent", excerpt(body)
+	now, alert, reason, text := time.Now(), "urgent", "alarm", excerpt(body)
 	if m := alarmText.FindStringSubmatch(body); m != nil {
 		text = m[1]
 	}
 	text = alarmKind(body) + " at " + s.moment(at, now) + ": " + fromSource(source, label, text) + "\n\nI couldn’t check this and pass it on as it arrived. Please look for yourself."
 	if over && now.Sub(at) > 15*time.Minute {
 		// Home Assistant can report last night's alarm late. Do not wake anyone.
-		alert = "update"
+		alert, reason = "update", "alarm_late"
 		text += " The sensor has reported a new state since."
 	}
 	message := newID()
@@ -556,11 +556,11 @@ func (s *Store) tellAlarm(ctx context.Context, tx pgx.Tx, id string) error {
 		return err
 	}
 	// The sensor can be quiet again before the owner looks. The alarm still happened.
-	if _, err := tx.Exec(ctx, `UPDATE connector_events SET state='delivered',reason='alarm',body='',finished_at=now(),notice_at=now(),historical=true,topic_id=$2,message_id=$3,
- explanation='An alarm, sent without a check because none was possible.' WHERE id=$1`, id, main, message); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE connector_events SET state='delivered',reason=$4,body='',finished_at=now(),notice_at=now(),historical=true,topic_id=$2,message_id=$3,
+ explanation='An alarm, sent without a check because none was possible.' WHERE id=$1`, id, main, message, reason); err != nil {
 		return err
 	}
-	if err := recordNotice(ctx, tx, id, "event", "delivered", "alarm", &message); err != nil {
+	if err := recordNotice(ctx, tx, id, "event", "delivered", reason, &message); err != nil {
 		return err
 	}
 	return queueAlert(ctx, tx, message, alert)

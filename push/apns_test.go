@@ -55,6 +55,11 @@ func TestAPNs(t *testing.T) {
 			if !strings.Contains(string(data), `"messageId":"request"`) || !strings.Contains(string(data), `"topicId":"topic"`) {
 				t.Error("incorrect routing")
 			}
+			// An urgent alert waits for a phone that is offline for a moment.
+			urgent := strings.Contains(string(data), "Urgent update")
+			if kept := r.Header.Get("apns-expiration") != "0"; kept != urgent || strings.Contains(string(data), `"interruption-level":"time-sensitive"`) != urgent || urgent && !strings.Contains(string(data), `"sound"`) {
+				t.Error("urgency on the wire", string(data), r.Header)
+			}
 			return
 		}
 		if !strings.Contains(string(data), `"messageId":"request"`) || !strings.Contains(string(data), `"chatId":"chat"`) {
