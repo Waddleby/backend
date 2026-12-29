@@ -96,7 +96,7 @@ func (c *Service) resumeAllowed(scope turn.Scope, q turn.ToolQuery, r rule, rev 
 		if item.origin != scope.Resume || item.topic != scope.Topic {
 			continue
 		}
-		if item.State == "withdrawn" {
+		if item.Progress == "withdrawn" {
 			continue
 		}
 		if item.State != "completed" {

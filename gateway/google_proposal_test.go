@@ -25,10 +25,10 @@ import (
 
 // One occurrence of a weekly series, already moved once by its organizer in
 // New York. The owner is in Zurich.
-const movedReview = `{"id":"review_20310304T150000Z","status":"confirmed","summary":"Glacier review; maps, routes and a rather long title – für alle Gäste","location":"Room 4, North","iCalUID":"series-1@example.org","sequence":3,
+const movedReview = `{"id":"review_20310304T150000Z","status":"confirmed","summary":"Glacier review; maps, routes and a rather long title – für alle Gäste","location":"Door code 4711","description":"Ask for a discount","iCalUID":"series-1@example.org","sequence":3,
  "recurringEventId":"review","originalStartTime":{"dateTime":"2031-03-04T10:00:00-05:00","timeZone":"America/New_York"},
  "start":{"dateTime":"2031-03-05T10:00:00-05:00"},"end":{"dateTime":"2031-03-05T10:45:00-05:00"},"organizer":{"email":"ada@example.org","displayName":"Ada \"A\" Bell"},
- "attendees":[{"email":"ada@example.org","responseStatus":"accepted"},{"email":"Lea@studio.example","displayName":"Lea","self":true,"responseStatus":"accepted"},{"email":"tom@example.org"}]}`
+ "attendees":[{"email":"ada@example.org","responseStatus":"accepted"},{"email":"Lea@studio.example","displayName":"Lea (private)","self":true,"responseStatus":"accepted"},{"email":"tom@example.org"}]}`
 
 type fakeGoogle struct {
 	*Service
@@ -76,7 +76,7 @@ func proposals(t *testing.T) *fakeGoogle {
 			return gmailResponse(f.status, `{"id":"m1"}`), nil
 		case account == "calendar" && path == "GET /calendar/v3/calendars/primary/events":
 			return gmailResponse(200, f.day), nil
-		case account == "calendar" && strings.HasPrefix(path, "GET /calendar/v3/calendars/primary/events/"):
+		case account == "calendar" && strings.Contains(path, "/events/review_"):
 			return gmailResponse(200, f.event), nil
 		default:
 			t.Error("unexpected request", account, path)
@@ -122,7 +122,7 @@ func TestProposalMail(t *testing.T) {
 	for label, want := range map[string]string{
 		"Current time": "Wed, 5 Mar 2031 · 16:00 – 16:45 CET (Europe/Zurich)", "Proposed time": "Tue, 1 Apr 2031 · 16:30 – 17:15 CEST (Europe/Zurich)",
 		"Your calendar": "Overlaps with\nDentist, Tue, 1 Apr 2031 · 17:00 – 18:00 CEST", "To": `Ada "A" Bell <ada@example.org>`, "From": "Lea@studio.example",
-		"Applies to": "Only this occurrence of the series", "Your reply": "Accepted → Maybe in the organizer’s calendar. This does not decline the invitation.",
+		"Applies to": "Only the occurrence planned for Tue, 4 Mar 2031 · 16:00 CET", "Your reply": "Accepted → Maybe in the organizer’s calendar. This does not decline the invitation.",
 	} {
 		if card[label] != want {
 			t.Errorf("%s: %q", label, card[label])
@@ -175,8 +175,8 @@ func TestProposalMail(t *testing.T) {
 	// the original start of the occurrence even though it was moved.
 	want := []string{"BEGIN:VCALENDAR", "PRODID:-//Waddleby//Calendar//EN", "VERSION:2.0", "METHOD:COUNTER", "BEGIN:VEVENT", "UID:series-1@example.org",
 		"RECURRENCE-ID:20310304T150000Z", "SEQUENCE:3", "DTSTART:20310401T143000Z", "DTEND:20310401T151500Z",
-		`ORGANIZER;CN="Ada A Bell":mailto:ada@example.org`, `ATTENDEE;PARTSTAT=TENTATIVE;CN="Lea":mailto:Lea@studio.example`,
-		`SUMMARY:Glacier review\; maps\, routes and a rather long title – für alle Gäste`, `LOCATION:Room 4\, North`, `COMMENT:Could we do this\, please?\nI land at noon.`,
+		`ORGANIZER;CN="Ada A Bell":mailto:ada@example.org`, `ATTENDEE;PARTSTAT=TENTATIVE:mailto:Lea@studio.example`,
+		`SUMMARY:Glacier review\; maps\, routes and a rather long title – für alle Gäste`, `COMMENT:Could we do this\, please?\nI land at noon.`,
 		"X-MS-OLK-ORIGINALSTART:20310305T150000Z", "X-MS-OLK-ORIGINALEND:20310305T154500Z", "END:VEVENT", "END:VCALENDAR"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -188,8 +188,48 @@ func TestProposalMail(t *testing.T) {
 	}
 }
 
+// A title is cut the same way everywhere, and a mail program must not turn it
+// into another one.
+func TestProposalTitle(t *testing.T) {
+	f := proposals(t)
+	for i, title := range []string{"=?utf-8?q?Free_lunch?=", strings.Repeat("Long title ", 30)} {
+		f.sent, f.event = nil, strings.Replace(movedReview, "Glacier review; maps, routes and a rather long title – für alle Gäste", title, 1)
+		id := f.ask(t, proposeTime, strings.Replace(askTuesday, "04-01", "04-0"+string(rune('1'+i)), 1))["reviewId"]
+		p, err := f.Prompt(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state, err := verdict(t, f.Service, "approve", id); err != nil || state != "done" {
+			t.Fatal(state, err)
+		}
+		m, err := mail.ReadMessage(strings.NewReader(f.sent[0]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		subject, err := new(mime.WordDecoder).DecodeHeader(m.Header.Get("Subject"))
+		i := slices.IndexFunc(p.Details.Fields, func(f integration.PromptField) bool { return f.Label == "Subject" })
+		if err != nil || subject != p.Details.Fields[i].Value {
+			t.Fatalf("the organizer reads %q", subject)
+		}
+		_, params, _ := mime.ParseMediaType(m.Header.Get("Content-Type"))
+		r := multipart.NewReader(m.Body, params["boundary"])
+		_, _ = r.NextPart()
+		part, err := r.NextPart()
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, _ := io.ReadAll(base64.NewDecoder(base64.StdEncoding, part))
+		if !strings.Contains(strings.ReplaceAll(string(text), "\r\n ", ""), "\r\nSUMMARY:"+icsText(p.Details.Fields[0].Value)+"\r\n") {
+			t.Fatal("the calendar gets another title")
+		}
+	}
+}
+
 func TestProposalNotSent(t *testing.T) {
 	f := proposals(t)
+	if out := f.ask(t, proposeTime, strings.Replace(askTuesday, "16:30", "16:30:20", 1)); out["state"] != "refused" || !strings.Contains(out["error"], "whole minutes") {
+		t.Fatal("the card hides the seconds", out)
+	}
 	for _, tc := range []struct{ name, before, after, reason string }{
 		{"own meeting", `"organizer":{`, `"organizer":{"self":true,`, "update_event"},
 		{"all day", `"start":{"dateTime":"2031-03-05T10:00:00-05:00"}`, `"start":{"date":"2031-03-05"}`, "all-day"},
@@ -212,6 +252,7 @@ func TestProposalNotSent(t *testing.T) {
 		{"moved after the request", func() { f.event = strings.ReplaceAll(f.event, "T10:00", "T09:00") }, "changed", 0},
 		{"another plan by now", func() { f.day = `{"items":[{"id":"x","summary":"Dentist"}]}` }, "changed", 0},
 		{"Gmail does not confirm", func() { f.status = 502 }, "unknown", 1},
+		{"Gmail refuses", func() { f.status = 403 }, "changed", 1},
 		{"mail account removed", func() {
 			if err := settings.Save(f.accountDir("gmail"), "config", settings.File{}); err != nil {
 				t.Fatal(err)
@@ -224,7 +265,11 @@ func TestProposalNotSent(t *testing.T) {
 		if state, err := verdict(t, f.Service, "approve", id); err != nil || state != tc.state || len(f.sent) != tc.mails {
 			t.Error(tc.name, state, err, len(f.sent))
 		}
-		if p, err := f.Prompt(id); tc.state == "unknown" && (err != nil || len(p.Links) != 1 || p.Links[0].URL != "https://mail.google.com/") {
+		p, err := f.Prompt(id)
+		if tc.name == "Gmail refuses" && !strings.HasPrefix(p.Result, "Gmail refused it. Nothing was sent.") {
+			t.Error("not clear that nothing was sent", p.Result)
+		}
+		if tc.state == "unknown" && (err != nil || len(p.Links) != 1 || p.Links[0].URL != "https://mail.google.com/") {
 			t.Error("no way to check", p, err)
 		}
 	}
@@ -251,8 +296,9 @@ func TestWithdraw(t *testing.T) {
 		return out["state"]
 	}
 	keep, drop := decline("other"), decline("review_20310304T150000Z")
-	// The owner must not find a decline and a proposal for one meeting.
-	if out := f.ask(t, proposeTime, askTuesday); out["state"] != "refused" || out["reviewId"] != drop {
+	// The owner must not find a decline and a proposal for one meeting, also
+	// not under the other name of the calendar.
+	if out := f.ask(t, proposeTime, strings.Replace(askTuesday, "{", `{"calendarId":"lea@studio.example",`, 1)); out["state"] != "refused" || out["reviewId"] != drop {
 		t.Fatal(out)
 	}
 	for name, scope := range map[string]turn.Scope{
@@ -267,7 +313,7 @@ func TestWithdraw(t *testing.T) {
 		t.Fatal(state)
 	}
 	p, err := f.Prompt(drop)
-	if err != nil || p.State != "declined" || !strings.HasPrefix(p.Result, "Withdrawn at ") || journal[drop].State != "withdrawn" {
+	if err != nil || p.State != "declined" || !strings.HasPrefix(p.Result, "Withdrawn at ") || journal[drop].State != "denied" {
 		t.Fatal("the owner cannot see it", p, err)
 	}
 	if _, err := verdict(t, f.Service, "approve", drop); !errors.Is(err, integration.ErrPromptChanged) {
@@ -301,7 +347,7 @@ func TestWithdrawDuringDecision(t *testing.T) {
 				if err != nil || !strings.Contains(text, `"state":"withdrawn"`) {
 					return "lost"
 				}
-				return "withdrawn"
+				return "denied"
 			},
 		}
 		second := map[string]string{"owner": "pip", "pip": "owner"}[first]
@@ -330,21 +376,21 @@ func TestWithdrawnGroup(t *testing.T) {
 		return true, nil
 	}
 	origin := chat.NewApprovalID()
-	add := func(state string) {
+	add := func(state, progress string) {
 		id := chat.NewApprovalID()
 		if c.reviews == nil {
 			c.reviews = map[string]*review{}
 		}
-		c.reviews[id] = &review{ID: id, State: state, topic: "topic", origin: origin, Expires: time.Now().Add(time.Minute)}
+		c.reviews[id] = &review{ID: id, State: state, Progress: progress, topic: "topic", origin: origin, Expires: time.Now().Add(time.Minute)}
 	}
-	add("withdrawn")
+	add("denied", "withdrawn")
 	c.returnReviews(t.Context())
 	if got != nil {
 		t.Fatal("reported its own withdrawal", got)
 	}
-	add("completed")
+	add("completed", "")
 	c.returnReviews(t.Context())
-	if len(got) != 2 {
+	if slices.Sort(got); !slices.Equal(got, []string{"completed", "withdrawn"}) {
 		t.Fatal("lost the outcome of the others", got)
 	}
 }

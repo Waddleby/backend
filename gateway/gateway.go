@@ -73,7 +73,8 @@ type review struct {
 	Expires   time.Time      `json:"expires"`
 	Settled   time.Time      `json:"settled,omitzero"`
 	State     string         `json:"state"`
-	// Progress says how far an installation got if it is not simply done.
+	// Progress says how far an installation got if it is not simply done, that
+	// Pip withdrew a denied request, or that the service refused a changed one.
 	Progress string `json:"progress,omitempty"`
 	// Subject replaces the first field of a card wherever a model or the
 	// journal of settled approvals gets it.
@@ -410,7 +411,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 				if !v.creating && v.topic == scope.Topic {
 					_, p, err := lookup(v.Query.Account)
 					if err == nil && v.rev == p.Rev {
-						list = append(list, summary{v.ID, v.Query.Account, v.Query.Tool, v.State, v.Card.Title, v.line()})
+						list = append(list, summary{v.ID, v.Query.Account, v.Query.Tool, v.told(), v.Card.Title, v.line()})
 					}
 				}
 			}
@@ -424,7 +425,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if err != nil || v.rev != p.Rev {
 			return "", errDenied
 		}
-		return encode(map[string]string{"state": v.State, "result": c.recognize(scope, owner, p, v.Query, v.result)})
+		return encode(map[string]string{"state": v.told(), "result": c.recognize(scope, owner, p, v.Query, v.result)})
 	}
 	if q.Action == turn.Withdraw {
 		defer c.mu.Unlock()

@@ -6,9 +6,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"mime/multipart"
 	"net/textproto"
 	"net/url"
@@ -36,6 +36,9 @@ type noProposal string
 
 func (e noProposal) Error() string { return string(e) }
 
+// errNotSent is an explicit refusal by Gmail, never a missing answer.
+var errNotSent = errors.New("message refused by Gmail")
+
 const otherWays = " Tell the owner why and offer respond_to_event as tentative with the time in comment, which every guest can read, or an email to the organizer. Do not decline for this."
 
 func refused(reason, review string) (string, error) {
@@ -57,7 +60,6 @@ type invite struct {
 	Status       string   `json:"status"`
 	Type         string   `json:"eventType"`
 	Transparency string   `json:"transparency"`
-	Location     string   `json:"location"`
 	UID          string   `json:"iCalUID"`
 	Sequence     int      `json:"sequence"`
 	Series       string   `json:"recurringEventId"`
@@ -115,7 +117,7 @@ func (c *Service) prepareProposal(ctx context.Context, t target, p policy, q tur
 		return d, err
 	}
 	g := googleReader{token: token, current: func() bool { return ctx.Err() == nil && c.current(t, p.Rev) }}
-	fields := "id,status,eventType,summary,location,start,end,iCalUID,sequence,recurringEventId,recurrence,originalStartTime,organizer(email,displayName,self),attendees(email,displayName,self,responseStatus)"
+	fields := "id,status,eventType,summary,start,end,iCalUID,sequence,recurringEventId,recurrence,originalStartTime,organizer(email,displayName,self),attendees(email,displayName,self,responseStatus)"
 	if err := g.read(ctx, events+"/"+a.str("eventId"), url.Values{"fields": {fields}}, &d.event); err != nil {
 		return d, err
 	}
@@ -175,6 +177,8 @@ func (d *proposal) check(now time.Time) error {
 	switch {
 	case !d.to.After(now):
 		return noProposal("This meeting is already over.")
+	case !d.start.Truncate(time.Minute).Equal(d.start) || !d.end.Truncate(time.Minute).Equal(d.end):
+		return noProposal("Give startTime and endTime in whole minutes.")
 	case !d.start.After(now):
 		return noProposal("The proposed time is in the past.")
 	case d.start.Equal(d.from) && d.end.Equal(d.to):
@@ -262,12 +266,12 @@ func (c *Service) describe(d *proposal, me guest, calendar string) {
 		Effect: "Only the organizer gets this email, with the proposal for their calendar attached. The meeting stays where it is until they accept."}
 	card.Add("Meeting", d.title)
 	if e.Series != "" {
-		card.Add("Applies to", "Only this occurrence of the series")
+		card.Add("Applies to", "Only the occurrence planned for "+d.occurrence.In(zone).Format("Mon, 2 Jan 2006 · 15:04 MST"))
 	}
 	card.Add("Current time", when(d.from, d.to))
 	card.Add("Proposed time", when(d.start, d.end))
 	card.Add("Your calendar", calendar)
-	card.Add("To", strings.TrimSpace(strings.Join(strings.Fields(e.Organizer.Name), " ")+" <"+e.Organizer.Email+">"))
+	card.Add("To", strings.TrimSpace(d.organizer()+" <"+e.Organizer.Email+">"))
 	card.Add("From", me.Email)
 	before := map[string]string{"accepted": "Accepted", "declined": "Declined", "tentative": "Maybe"}[me.Response]
 	card.Add("Your reply", cmp.Or(before, "No reply yet")+" → Maybe in the organizer’s calendar. This does not decline the invitation.")
@@ -277,10 +281,14 @@ func (c *Service) describe(d *proposal, me guest, calendar string) {
 	shown, _ := encode(card)
 	// The first part names the proposal, so a second one is recognized even
 	// after the organizer's calendar changed the owner's reply.
-	d.version = digest(fmt.Sprint(e.UID, d.occurrence.UTC(), d.start.UTC(), d.end.UTC())) + "/" + digest(fmt.Sprint(shown, e.Sequence, e.Location, e.Organizer.Email))
+	d.version = digest(fmt.Sprint(e.UID, d.occurrence.UTC(), d.start.UTC(), d.end.UTC())) + "/" + digest(fmt.Sprint(shown, e.Sequence))
 }
 
 func (d proposal) subject() string { return "Proposed new time: " + d.title }
+
+func (d proposal) organizer() string {
+	return strings.Join(strings.Fields(d.event.Organizer.Name), " ")
+}
 
 func (c *Service) sendProposal(ctx context.Context, t target, p policy, q turn.ToolQuery, approved string) (string, error) {
 	d, err := c.prepareProposal(ctx, t, p, q)
@@ -306,7 +314,12 @@ func (c *Service) sendProposal(ctx context.Context, t target, p policy, q turn.T
 		ID string `json:"id"`
 	}
 	data, err := g.request(ctx, "POST", mailBase+"messages/send", url.Values{"fields": {"id"}}, map[string]string{"raw": base64.RawURLEncoding.EncodeToString(raw)})
-	if err != nil || json.Unmarshal(data, &sent) != nil || sent.ID == "" {
+	switch {
+	case errors.Is(err, errDenied):
+		return "", errEventChanged
+	case errors.Is(err, mcpclient.ErrAccessDenied), errors.Is(err, mcpclient.ErrServiceDisabled), errors.Is(err, mcpclient.ErrSignIn):
+		return "", errNotSent
+	case err != nil || json.Unmarshal(data, &sent) != nil || sent.ID == "":
 		// The sign-in state of Gmail must not end up on the calendar account.
 		return "", mcpclient.ErrUnavailable
 	}
@@ -335,14 +348,16 @@ func (d proposal) mail(now time.Time) ([]byte, error) {
 	if err := parts.Close(); err != nil {
 		return nil, err
 	}
-	head := "From: " + d.event.self().Email + "\r\nTo: " + d.event.Organizer.Email + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", d.subject()) +
+	head := "From: " + d.event.self().Email + "\r\nTo: " + d.event.Organizer.Email + "\r\nSubject: " + mailSubject(d.subject()) +
 		"\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"" + parts.Boundary() + "\"\r\n\r\n"
 	return append([]byte(head), body.Bytes()...), nil
 }
 
 // calendar is the COUNTER itself. Exchange wants exactly one ATTENDEE, who
 // answers TENTATIVE, and reads the current time from the two X-MS-OLK fields.
-// SEQUENCE repeats the organizer's number and is never raised by a guest.
+// SEQUENCE repeats the organizer's number and is never raised by a guest. The
+// owner's copy of an event can hold private notes, so apart from identifiers
+// nothing goes in that the card does not show.
 func (d proposal) calendar(now time.Time) string {
 	e := d.event
 	stamp := func(at time.Time) string { return at.UTC().Format("20060102T150405Z") }
@@ -351,12 +366,9 @@ func (d proposal) calendar(now time.Time) string {
 		lines = append(lines, "RECURRENCE-ID:"+stamp(d.occurrence))
 	}
 	lines = append(lines, "SEQUENCE:"+strconv.Itoa(e.Sequence), "DTSTAMP:"+stamp(now), "DTSTART:"+stamp(d.start), "DTEND:"+stamp(d.end),
-		"ORGANIZER"+icsName(e.Organizer.Name)+":mailto:"+e.Organizer.Email,
-		"ATTENDEE;PARTSTAT=TENTATIVE"+icsName(e.self().Name)+":mailto:"+e.self().Email,
-		"SUMMARY:"+icsText(e.Title))
-	if e.Location != "" {
-		lines = append(lines, "LOCATION:"+icsText(e.Location))
-	}
+		"ORGANIZER"+icsName(d.organizer())+":mailto:"+e.Organizer.Email,
+		"ATTENDEE;PARTSTAT=TENTATIVE:mailto:"+e.self().Email,
+		"SUMMARY:"+icsText(d.title))
 	if d.note != "" {
 		lines = append(lines, "COMMENT:"+icsText(d.note))
 	}

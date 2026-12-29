@@ -166,7 +166,8 @@ func (c *Service) withdraw(ctx context.Context, scope turn.Scope, id string) (st
 		return "", errDenied
 	}
 	next := *v
-	next.State = "withdrawn"
+	// An older gateway reads this as declined.
+	next.State, next.Progress = "denied", "withdrawn"
 	next.settle()
 	err := settings.ErrConflict
 	if v.State == "pending" && !v.reserving {
@@ -175,27 +176,35 @@ func (c *Service) withdraw(ctx context.Context, scope turn.Scope, id string) (st
 	if errors.Is(err, settings.ErrConflict) {
 		state := "decided"
 		if now := c.reviews[id]; now != nil && now.State != "pending" {
-			state = now.State
+			state = now.told()
 		}
 		return encode(map[string]string{"state": state, "error": "Not withdrawn. The owner decided first, or it expired. Report this state."})
 	}
 	if err != nil {
 		return "", err
 	}
-	c.Metrics.Review(next.State)
-	return encode(map[string]string{"state": next.State, "reviewId": id})
+	c.Metrics.Review(next.told())
+	return encode(map[string]string{"state": next.told(), "reviewId": id})
 }
 
-// invitation names what an answer to an invitation is about.
+// told is the state as Pip hears it.
+func (v *review) told() string {
+	if v.Progress == "withdrawn" || v.Progress == "refused" {
+		return v.Progress
+	}
+	return v.State
+}
+
+// invitation names what an answer to an invitation is about. One calendar has
+// several names, so only the account and the event count.
 func invitation(q turn.ToolQuery) string {
 	var args struct {
-		Calendar string `json:"calendarId"`
-		Event    string `json:"eventId"`
+		Event string `json:"eventId"`
 	}
 	if q.Tool != "respond_to_event" && q.Tool != proposeTime || json.Unmarshal([]byte(q.Arguments), &args) != nil {
 		return ""
 	}
-	return q.Account + "/" + calendarID(args.Calendar) + "/" + args.Event
+	return q.Account + "/" + args.Event
 }
 
 // settle keeps the outcome readable for a few minutes.
@@ -237,6 +246,8 @@ func (c *Service) dispatchReview(ctx context.Context, v *review) string {
 		finished.State = "expired"
 	case errors.Is(err, errEventChanged):
 		finished.State = "changed"
+	case errors.Is(err, errNotSent):
+		finished.State, finished.Progress = "changed", "refused"
 	case err != nil:
 		finished.State = "unconfirmed"
 	default:

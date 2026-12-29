@@ -304,7 +304,7 @@ func (s *session) threadParams(text string) (object, error) {
 		params["developerInstructions"] = meetingRecapInstructions
 	}
 	if s.invoke != nil {
-		addGatewayTools(params, s.interactive || s.resume, s.scope.side)
+		addGatewayTools(params, s.interactive, s.resume, s.scope.side)
 	}
 	if s.fact {
 		params["developerInstructions"] = params["developerInstructions"].(string) + "\n" + factInstructions

@@ -86,7 +86,7 @@ func TestReceiptSession(t *testing.T) {
 		return `{"state":"completed"}`, nil
 	}}
 	session, err := NewPlanSession(t.Context(), r, Options{}, nil)
-	if err != nil || !strings.Contains(string(session.Tools), "mcp_result") || strings.Contains(string(session.Tools), "connector_write") {
+	if err != nil || !strings.Contains(string(session.Tools), "mcp_result") || strings.Contains(string(session.Tools), "connector_write") || strings.Contains(string(session.Tools)+session.Instruction, turn.Withdraw) {
 		t.Fatal("wrong receipt capabilities", err)
 	}
 	if _, err = session.Call(Call{Tool: "mcp_result", Args: []byte(`{"tool":"receipt"}`)}, 1); err != nil || !called {
