@@ -223,7 +223,7 @@ func TestSeveralRequestsInOneStep(t *testing.T) {
 // The request for a lookup holds the question and nothing of the conversation.
 func TestLookUpRequestIsIsolated(t *testing.T) {
 	r := example()
-	r.Call = true
+	r.Waited = true
 	r.Memory = &turn.MemoryScope{Books: []string{"global"}}
 	r.History = []turn.Line{{Author: "workspace", Body: `{"profile":"Private note"}`}, {Author: "owner", Body: "Private question"}}
 	send := func(_ context.Context, p obj, _ func(string) error) (response, error) {

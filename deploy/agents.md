@@ -35,6 +35,33 @@ Some work differs from the ordinary turns of its role and was compared on its ow
 
 Turns share no conversation state with the provider. Each one sends its complete input. Its own tool calls continue over the same connection. The agent keeps up to eight idle connections for 50 seconds and reuses one only for the same role. A turn after a longer pause opens a new connection. GPT-6.3 Astra then still finds its [prompt cache](plan.md#prompt-cache) for some minutes.
 
+## Likely tools
+
+A workspace with every connector has about 180 tools. A chat, topic or call gets the likely ones with their definitions, so that most requests need no step to find a tool. All others are found with `list_mcp_tools` and `inspect_mcp_tool` as before.
+
+- **Core:** the first 25 tools of a fixed order in [chat/offers.go](../chat/offers.go) that the owner has connected and permitted, up to 18 KB. The order starts with mail, calendar, home and contacts and then has the usual first question to every other service. Chats, topics and calls share it. From 15 tools on, orders of their own covered no more of 687 recorded test requests.
+- **Recent:** up to six more, up to 8 KB, that this conversation used in the last 14 days. Erased messages and everything before the conversation was cleared don’t count. A tool of a custom server counts only for that server. A topic with a confirmed work or open source area starts with a few of that area.
+- **Long definitions:** some providers define tools of several kilobytes, such as Linear and Notion. The gateway shortens the explanations and, if that is not enough, keeps only names, types and choices. The list marks these tools as shortened, and the model can inspect them. A tool that is still over 2.5 KB takes no place in the list.
+- **Permissions:** the gateway builds the list from the current permissions and checks each call again. A blocked tool is never listed. A side question sees only reads set to Always allow.
+- **Prompt cache:** the list stands between the instructions and the conversation. It changes with a connection, the name or area of an account, a permission, a provider’s definition or a tool used for the first time. The next request then misses the cache from there on, about 3,000 tokens and the conversation.
+- **Failure:** without a list the turn finds its tools as before.
+
+Measured on 29 December 2026 with 15 invented requests, nine of them for rarer services, in a workspace with every connector (Astra low, standard tier, one run each):
+
+| Tools in the prompt | 0 | 8 | 15 | 25 | all |
+| --- | --- | --- | --- | --- | --- |
+| Turns with connected tools that needed no search, of 14 | 0 | 5 | 8 | 13 | 14 |
+| Model requests per turn | 4.9 | 3.8 | 3.4 | 2.7 | 2.7 |
+| Seconds | 12.4 | 9.5 | 8.7 | 7.4 | 7.3 |
+| Input of the first request, tokens | 7,056 | 7,955 | 8,795 | 9,765 | 23,750 |
+| Credits per turn | 1.08 | 0.91 | 0.95 | 0.70 | 1.16 |
+
+Calculated from these tokens for Priority and the live share of 77% uncached first requests, a turn costs about 4.1 credits with no tool in the prompt, 3.9 with 8, 15 or 25 and 8.7 with all. So 25 cost no more than fewer.
+
+These requests used short invented definitions for Linear and Notion. With the providers’ real definitions, 25 tools of a workspace with every connector take 17 KB, about 1,000 tokens more than in the table. Counted offline, 1,024 of 1,084 earlier recorded test requests for connected tools (94%) then find every tool they called in the list.
+
+`waddleby_connected_tools_total` shows whether the order fits real use. Many `searched` calls of one service mean that it needs another tool there.
+
 ## Related reads
 
 An interactive conversation or a read-only investigation can use one bounded script for a chain of local lookups or multiple result pages. Single lookups stay direct. Every call still passes through the same scoped Go handler and counts toward the existing tool limit. Pip should return the useful evidence, stop at ambiguity or a repeated reference, and propose changes separately. A script cannot approve an action.
@@ -63,7 +90,7 @@ A [quick web question](chat.md#private-text-in-a-search) always uses GPT-6.1 Ter
 
 [OpenAI’s model pages](https://developers.openai.com/api/docs/models) list `low`, `medium`, `high`, `xhigh` and `max` for GPT-6.3 Astra and GPT-6.2 Sol, and also `none` for GPT-6.1 Terra and GPT-6 Luna (checked on 29 December 2026). The agent refuses to start with any other level for a model it knows. For a model it doesn’t know it also accepts `minimal`, `ultra` and `persistent`, and the provider decides.
 
-An unset complex model is Kite’s. `KITE_COMPLEX` covers contradictory evidence and combined research together. Calls and quick web questions ask the plan for its [priority tier](plan.md#connect), other turns never do. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
+An unset complex model is Kite’s. `KITE_COMPLEX` covers contradictory evidence and combined research together. Every turn that someone waits for asks the plan for its [priority tier](plan.md#connect): chats, topics, calls and the quick web questions they ask. Tasks, scheduled checks, research nobody waits for on the phone and all other background work never do. The reply after an approval does, because the owner has just answered. If the provider refuses the tier before any work, the agent asks once more without it. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
 
 The optional screening service has its [own configuration](connectors.md#optional-decisions-service). Local rules remain the default.
 

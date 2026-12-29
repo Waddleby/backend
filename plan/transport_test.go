@@ -101,7 +101,7 @@ func TestCallOnPlanWithoutItsModel(t *testing.T) {
 	p := New(dir)
 	defer p.Close()
 	r := example()
-	r.Call, r.Difficult = true, true
+	r.Call, r.Waited, r.Difficult = true, true, true
 	got, err := p.Run(t.Context(), r, nil, nil, inference.Options{})
 	if err != nil || got.Final != "It starts at six." || !slices.Equal(asked, []string{"gpt-6.2-sol medium priority", "gpt-6.3-astra high priority"}) {
 		t.Fatal(asked, got.Final, err)

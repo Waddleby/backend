@@ -137,6 +137,8 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		r.ID = attemptID()
 		r.Role = j.role()
 		r.Call = j.voiceRequest || j.call != "" || j.called
+		// A task goes on without the owner, and a website asks for a fact by itself.
+		r.Waited = r.Call || (j.interactive || j.resume != "") && j.task == "" && !j.meeting() && !j.fact
 		if j.meeting() || j.voiceRequest && r.Interactive || (len(j.parts) > 1 || j.team) && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
 			r.Difficult = true
 		}
@@ -214,6 +216,9 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 					result += j.holdViews(read.Views)
 				}
 				return result, err
+			}
+			if j.interactive && !j.scheduled && j.resume == "" && j.workflow == nil {
+				r.Offers = s.offers(ctx, j, turn.Scope{ReadOnly: j.side != "", Topic: j.topic, Origin: j.id})
 			}
 		}
 		span := s.Metrics.Begin("turn")

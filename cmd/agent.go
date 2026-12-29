@@ -112,6 +112,9 @@ func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Me
 		answer, err := provider.Run(ctx, r, updates, discard, ext)
 		span.End(telemetry.Reason(err))
 		metrics.Inference(answer.Metrics)
+		if err == nil {
+			metrics.Turn(r, answer)
+		}
 		return answer, err
 	}
 }
