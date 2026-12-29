@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +65,9 @@ type review struct {
 	EditField string `json:"editField,omitempty"`
 	returned  bool
 	etag      string
+	// Asked orders the actions of one decision. Pip asks for what comes first
+	// before what depends on it.
+	Asked time.Time `json:"asked,omitzero"`
 	// Seen is what the gateway read about the subject when Pip asked.
 	Seen *sighting `json:"seen,omitempty"`
 	// Changes says what was different when the owner approved.
@@ -658,7 +662,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if !integration.ValidID(origin) {
 			origin = ""
 		}
-		v := &review{Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
+		v := &review{Asked: time.Now().UTC(), Workflow: scope.StepRevision != "", sources: scope.WorkflowSources, ID: integration.NewID(), Label: t.Name, Service: t.Service, Provider: provider, Card: c.present(t, p, r, q, scope.Topic), Query: q, Expires: time.Now().UTC().Truncate(time.Second).Add(10 * time.Minute), State: "pending", topic: scope.Topic, origin: origin, rev: p.Rev}
 		if t.Service == "calendar" && !r.Read {
 			calendar, _ := args["calendarId"].(string)
 			event, _ := args["eventId"].(string)
@@ -670,8 +674,12 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 		if v.Seen = seen; seen != nil {
 			v.etag = cmp.Or(seen.etag, v.etag)
 			if seen.file != "" {
-				label := map[bool]string{true: "Current name", false: "File"}[q.Tool == "update_file"]
+				// These two have a field for the new name.
+				label := cmp.Or(map[string]string{"update_file": "Current name", "copy_file": "Copy of"}[q.Tool], "File")
 				v.Card.Fields = slices.Insert(v.Card.Fields, 0, connector.ApprovalField{Label: label, Value: seen.file})
+			}
+			if seen.guests > 0 && !r.Read && q.Tool != "respond_to_event" {
+				v.Card.Add("Guests", strconv.Itoa(seen.guests)+map[bool]string{true: " person gets a message", false: " people get a message"}[seen.guests == 1])
 			}
 		}
 		if device.State != "" {

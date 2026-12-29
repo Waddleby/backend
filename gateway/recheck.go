@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"net/mail"
 	"net/url"
 	"slices"
@@ -28,6 +29,8 @@ type sighting struct {
 	Facts []connector.ApprovalField `json:"facts,omitempty"`
 	// Card means that the fields of the card are the facts.
 	Card bool `json:"card,omitzero"`
+	// Hidden are digests of what is too long or too private to repeat, by name.
+	Hidden map[string]string `json:"hidden,omitempty"`
 	// Version covers what no fact shows. The later sighting explains it in note.
 	Version string `json:"version,omitempty"`
 	note    string
@@ -36,10 +39,19 @@ type sighting struct {
 	etag  string
 	event eventContext
 	file  string
+	// guests are the other people of an event.
+	guests int
 }
 
 func (s *sighting) fact(label, value string) {
-	s.Facts = append(s.Facts, connector.ApprovalField{Label: label, Value: clip(strings.Join(strings.Fields(value), " "), 200)})
+	s.Facts = append(s.Facts, connector.ApprovalField{Label: label, Value: strings.Join(strings.Fields(value), " ")})
+}
+
+func (s *sighting) hide(name, value string) {
+	if s.Hidden == nil {
+		s.Hidden = map[string]string{}
+	}
+	s.Hidden[name] = digest(value)
 }
 
 // changes says in words what is different now, or nothing.
@@ -58,8 +70,18 @@ func (s sighting) changes(shown []connector.ApprovalField, now sighting) string 
 		if i >= 0 {
 			value = now.Facts[i].Value
 		}
-		if value != f.Value {
-			out = append(out, f.Label+": "+cmp.Or(clip(f.Value, 200), "none")+" → "+cmp.Or(clip(value, 200), "none"))
+		if value == f.Value {
+			continue
+		}
+		if clip(value, 200) == clip(f.Value, 200) {
+			out = append(out, f.Label+": the end of it changed")
+			continue
+		}
+		out = append(out, f.Label+": "+cmp.Or(clip(f.Value, 200), "none")+" → "+cmp.Or(clip(value, 200), "none"))
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Hidden)) {
+		if s.Hidden[name] != now.Hidden[name] {
+			out = append(out, "The "+name+" changed.")
 		}
 	}
 	if len(out) == 0 && s.Version != now.Version {
@@ -228,16 +250,27 @@ func (c *Service) lookEvent(ctx context.Context, t target, p policy, q turn.Tool
 	if tell {
 		s.event = e.eventContext
 	}
+	var guests []string
+	for _, a := range e.Attendees {
+		if !a.Self {
+			guests = append(guests, strings.ToLower(a.Email))
+		}
+	}
+	slices.Sort(guests)
+	s.guests = len(guests)
 	s.fact("Meeting", e.Title)
 	s.fact("When", e.when(c.Zone))
-	switch q.Tool {
-	case "respond_to_event":
-		// Answers of other guests change the event all the time and say nothing
-		// about this one.
+	// Answers of other guests change the event all the time and say nothing
+	// about this request. Who they are does, if all of them hear about it.
+	if q.Tool != "respond_to_event" || a.str("comment") != "" {
+		s.fact("Guests", strconv.Itoa(s.guests))
+		s.hide("guest list", strings.Join(guests, "\n"))
+	}
+	if q.Tool == "respond_to_event" {
 		s.fact("Your reply", map[string]string{"accepted": "Accepted", "declined": "Declined", "tentative": "Maybe"}[e.self().Response])
-	case "update_event":
+	} else {
 		s.fact("Location", e.Location)
-		s.Version, s.note = digest(e.Description), "The description of the meeting was edited."
+		s.hide("description", e.Description)
 	}
 	return s, nil
 }
@@ -354,4 +387,64 @@ func (c *Service) recheck(ctx context.Context, t target, p policy, v *review) (e
 		return "", "", errDenied
 	}
 	return cmp.Or(now.etag, v.etag), v.Seen.changes(v.Card.Fields, *now), nil
+}
+
+// subject names what a request is about, so that two requests about the same
+// thing can be told. New mail and new files have none.
+func subject(q turn.ToolQuery) string {
+	var a struct {
+		Thread  string `json:"threadId"`
+		Draft   string `json:"draftId"`
+		Event   string `json:"eventId"`
+		File    string `json:"fileId"`
+		Channel string `json:"channel_id"`
+		Reply   string `json:"thread_ts"`
+	}
+	if json.Unmarshal([]byte(q.Arguments), &a) != nil {
+		return ""
+	}
+	switch {
+	case a.Event != "":
+		return "event/" + a.Event
+	case a.File != "":
+		return "file/" + a.File
+	case a.Draft != "":
+		return "draft/" + a.Draft
+	case a.Thread != "":
+		return "mail/" + a.Thread
+	case a.Channel != "":
+		return "chat/" + a.Channel + "/" + a.Reply
+	}
+	return ""
+}
+
+// touched returns the requests of the same decision that are about the same
+// thing as v and that nobody else has changed so far. Once v ran they need a
+// new sighting, because its own write must not look like a change by others.
+func (c *Service) touched(ctx context.Context, v *review, rest []*review) []*review {
+	var out []*review
+	for _, o := range rest {
+		// What a card shows line by line has to be reviewed again.
+		if o.State != "running" || o.Seen == nil || o.Seen.Card || subject(o.Query) == "" || subject(o.Query) != subject(v.Query) {
+			continue
+		}
+		if now := c.sight(ctx, o); now != nil && o.Seen.changes(o.Card.Fields, *now) == "" {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+func (c *Service) sight(ctx context.Context, v *review) *sighting {
+	c.mu.Lock()
+	t, p, _, ok := c.reviewAccess(v)
+	c.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	now, err := c.look(ctx, t, p, v.Query)
+	if err != nil {
+		return nil
+	}
+	return now
 }

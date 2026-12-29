@@ -167,7 +167,7 @@ Before an approved change runs, the gateway reads its subject again and compares
 | Change | Read again |
 | --- | --- |
 | Email, draft | The sending address. For a reply, whether anyone wrote in the conversation since. For a saved draft, whether it was edited |
-| Calendar event | Title, time, your own reply, and for an edit also the place and description. Answers of other guests do not count |
+| Calendar event | Title and time. For your answer also the reply so far. For an edit or a deletion also the place, the description and who the guests are, and for an answer with a comment the guests. How other guests answered does not count. The card says how many people get a message |
 | New time for a meeting | Every line of the card |
 | Slack reply or direct message | Whether there is a newer message. A message to a whole channel answers nobody, so nothing is compared |
 | Discord message | The channel |
@@ -175,5 +175,7 @@ Before an approved change runs, the gateway reads its subject again and compares
 | Docs, Slides, Sheets, Tasks | Google or the gateway compares the version or the old cells during the write |
 | Home Assistant | The state of the device, or every line of the card |
 | Remote MCP server | Only the tool definition. Its answers have no fixed form, so the gateway cannot compare them |
+
+Actions approved together run in the order in which Pip asked for them. The first one that is not done stops the rest, because a mail could say that a meeting was moved. If two of them are about the same thing, such as a file to replace and then share, the gateway checks both before the first runs and looks again after its own write.
 
 What the gateway reads for this goes to the card and never to the model, unless Pip may read it without asking. Blocked reads stay blocked. When the title is unavailable the card identifies the event by ID.

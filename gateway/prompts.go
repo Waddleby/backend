@@ -164,7 +164,12 @@ func (v *review) outcome(zone *time.Location) string {
 			return v.Provider + " refused it. Nothing was sent. Check the account in Settings."
 		}
 		nothing := word("Nothing was sent.", "Nothing was changed.")
-		if v.Progress == "unchecked" {
+		switch v.Progress {
+		case "stopped":
+			return nothing + " An action before it was not done, so this one was not started."
+		case "interrupted":
+			return nothing + " The connection ended or the time ran out before it started."
+		case "unchecked":
 			return nothing + " Couldn’t check in " + v.Provider + " whether this is still current. Ask again later."
 		}
 		if v.Changes != "" {
@@ -217,17 +222,44 @@ func (c *Service) Decide(ctx context.Context, decisions []integration.PromptDeci
 	case err != nil:
 		return nil, err
 	}
+	c.run(ctx, batch)
 	out := make([]integration.PromptOutcome, 0, len(batch))
 	for _, v := range batch {
-		if v.State == "running" {
-			c.dispatchReview(ctx, v)
-		}
 		c.mu.Lock()
 		c.Metrics.Review(v.State)
 		out = append(out, integration.PromptOutcome{ID: v.ID, State: promptStates[v.State], Result: v.outcome(c.zone())})
 		c.mu.Unlock()
 	}
 	return out, nil
+}
+
+// run carries out the approved requests in the order in which Pip asked for
+// them. One of them can say that another happened, so the first that does not
+// get done stops the rest.
+func (c *Service) run(ctx context.Context, batch []*review) {
+	order := slices.DeleteFunc(slices.Clone(batch), func(v *review) bool { return v.State != "running" })
+	slices.SortStableFunc(order, func(a, b *review) int { return a.Asked.Compare(b.Asked) })
+	skip := ""
+	for i, v := range order {
+		if skip != "" && ctx.Err() != nil {
+			skip = "interrupted"
+		}
+		var same []*review
+		if skip == "" {
+			same = c.touched(ctx, v, order[i+1:])
+		}
+		if c.dispatchReview(ctx, v, skip) != "completed" {
+			skip = cmp.Or(skip, "stopped")
+			continue
+		}
+		for _, o := range same {
+			if now := c.sight(ctx, o); now != nil && !now.gone {
+				c.mu.Lock()
+				o.Seen = now
+				c.mu.Unlock()
+			}
+		}
+	}
 }
 
 func (c *Service) reviewChanged() {

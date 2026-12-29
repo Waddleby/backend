@@ -221,7 +221,9 @@ func (c *Service) reviewAccess(v *review) (target, policy, rule, bool) {
 	return t, p, r, err == nil && v.rev == p.Rev && ok && (r.Mode == "ask" || v.Workflow) && time.Now().Before(v.Expires)
 }
 
-func (c *Service) dispatchReview(ctx context.Context, v *review) string {
+// dispatchReview runs one approved request, or settles it without running it
+// if skip says why.
+func (c *Service) dispatchReview(ctx context.Context, v *review, skip string) string {
 	allowed := func() (target, policy, rule, bool) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -233,14 +235,14 @@ func (c *Service) dispatchReview(ctx context.Context, v *review) string {
 	t, p, r, ready := allowed()
 	var etag, changes, result string
 	var err, unchecked error
-	if ready {
+	if skip == "" && ready {
 		if etag, changes, unchecked = c.recheck(deadline, t, p, v); changes == "" && unchecked == nil {
 			// Looking took a moment. Only what is allowed now counts.
 			t, p, r, ready = allowed()
 		}
 	}
 	switch {
-	case !ready || changes != "" || unchecked != nil:
+	case skip != "" || !ready || changes != "" || unchecked != nil:
 	case t.Service == "discord":
 		timer := c.Metrics.Provider(t.Service, false)
 		result, err = c.executeDiscord(deadline, t, p, v.Query, v)
@@ -251,6 +253,10 @@ func (c *Service) dispatchReview(ctx context.Context, v *review) string {
 	c.mu.Lock()
 	finished := *v
 	switch {
+	case skip != "":
+		finished.State, finished.Progress = "changed", skip
+	case (!ready || unchecked != nil) && ctx.Err() != nil:
+		finished.State, finished.Progress = "changed", "interrupted"
 	case !ready:
 		finished.State = "expired"
 	case unchecked != nil:
