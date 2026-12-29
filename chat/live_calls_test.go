@@ -24,10 +24,8 @@ import (
 // every result reaches the caller for as long as the call lasts.
 func TestCallContextDatabase(t *testing.T) {
 	ctx, db := disposableChat(t)
-	policy, err := NewSchedulePolicy("UTC", "00:00-23:59", true, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	policy := overnightPolicy()
+	policy.connectorChecks = false
 	s := NewStore(db, policy, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
 	var main string
@@ -159,6 +157,7 @@ func TestCallContextDatabase(t *testing.T) {
 	}
 	f.complete(first, "Yes, CHF 140 is a good price.")
 	news("a good price")
+	var err error
 	if j, err = s.NextJob(ctx, true); err != nil || j == nil || j.id != next.CommandID || !seen(j, "a good price") {
 		t.Fatal("the second question was lost", err)
 	}
