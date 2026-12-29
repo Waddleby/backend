@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"slices"
 	"strings"
 	"time"
 
 	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -114,6 +116,9 @@ func (c *Service) dismiss(ctx context.Context, id string) (integration.PromptOut
 	ended := *v
 	c.mu.Unlock()
 	err := c.retire(ctx, ended)
+	if errors.Is(err, settings.ErrConflict) {
+		err = c.forgotten(ctx, id)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	v.reserving = false
@@ -125,6 +130,16 @@ func (c *Service) dismiss(ctx context.Context, id string) (integration.PromptOut
 	delete(c.reviews, id)
 	c.reviewChanged()
 	return integration.PromptOutcome{ID: id, State: promptStates[ended.State], Result: "Removed"}, nil
+}
+
+// forgotten confirms that the journal has no text of a request anymore. That is
+// so if an earlier removal arrived and only its reply was lost.
+func (c *Service) forgotten(ctx context.Context, id string) error {
+	rows, err := c.journal.LoadReviews(ctx)
+	if err == nil && slices.ContainsFunc(rows, func(r integration.ReviewRecord) bool { return r.ID == id && r.State != "replaced" }) {
+		err = settings.ErrConflict
+	}
+	return err
 }
 
 // askAgain makes a new request with the arguments of an ended one. It takes

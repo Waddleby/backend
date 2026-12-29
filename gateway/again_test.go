@@ -141,11 +141,19 @@ func TestAskAgainAfterTheSame(t *testing.T) {
 				t.Fatal("asked again for what was sent", out)
 			}
 			// A removal that did not reach the database is no removal.
-			f.journal = brokenJournal{journal}
+			f.journal = brokenJournal{testJournal: journal}
 			if out, err := f.Decide(t.Context(), []integration.PromptDecision{{ID: old, Action: "dismiss"}}); err == nil || len(f.Prompts()) != 1 {
 				t.Fatal("says it is gone while the text is still there", out)
 			}
 			f.journal = worker
+			if tc.edit != "" {
+				// This time it arrived, and only the reply was lost.
+				f.journal = brokenJournal{testJournal: journal, arrives: true}
+				if _, err := f.Decide(t.Context(), []integration.PromptDecision{{ID: old, Action: "dismiss"}}); err == nil {
+					t.Fatal("a lost reply looks like an answer")
+				}
+				f.journal = worker
+			}
 			if _, err := f.Decide(t.Context(), []integration.PromptDecision{{ID: old, Action: "dismiss"}}); err != nil || len(f.Prompts()) != 0 || journal[old].State != "replaced" {
 				t.Fatal("cannot be removed", err)
 			}
@@ -158,9 +166,17 @@ func TestAskAgainAfterTheSame(t *testing.T) {
 	}
 }
 
-type brokenJournal struct{ testJournal }
+type brokenJournal struct {
+	testJournal
+	arrives bool
+}
 
-func (brokenJournal) RecordReviews(context.Context, string, []integration.ReviewRecord) error {
+func (j brokenJournal) RecordReviews(ctx context.Context, from string, rows []integration.ReviewRecord) error {
+	if j.arrives {
+		if err := j.testJournal.RecordReviews(ctx, from, rows); err != nil {
+			return err
+		}
+	}
 	return errors.New("worker is away")
 }
 
