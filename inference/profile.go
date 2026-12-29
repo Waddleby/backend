@@ -108,25 +108,27 @@ var duties = []struct {
 	name, profile string
 	turn          turn.Request
 }{
-	{"Pip", "pip", turn.Request{Role: turn.Pip}},
-	{"Robin", "robin", turn.Request{Role: turn.Robin}},
-	{"long project reviews", "robin", turn.Request{Role: turn.Robin, Difficult: true}},
-	{"Wren", "wren", turn.Request{Role: turn.Wren}},
-	{"Kite", "kite", turn.Request{Role: turn.Kite}},
-	{"contradictory evidence", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true, Stage: turn.Investigate}},
-	{"combined research", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true}},
-	{"Owl", "owl", turn.Request{Role: turn.Owl}},
-	{"Lark", "lark", turn.Request{Role: turn.Lark}},
-	{"Jay", "jay", turn.Request{Role: turn.Jay}},
-	{"calls", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true, Call: true}},
-	{"meeting notes", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true}},
-	{"quick web questions", "", turn.Request{Quick: true}},
+	{turn.Pip.Work(), "pip", turn.Request{Role: turn.Pip}},
+	{turn.Robin.Work(), "robin", turn.Request{Role: turn.Robin}},
+	{"Long project reviews", "robin", turn.Request{Role: turn.Robin, Difficult: true}},
+	{turn.Wren.Work(), "wren", turn.Request{Role: turn.Wren}},
+	{turn.Kite.Work(), "kite", turn.Request{Role: turn.Kite}},
+	{"Contradictory evidence", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true, Stage: turn.Investigate}},
+	{"Combined research", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true}},
+	{turn.Owl.Work(), "owl", turn.Request{Role: turn.Owl}},
+	{turn.Lark.Work(), "lark", turn.Request{Role: turn.Lark}},
+	{turn.Jay.Work(), "jay", turn.Request{Role: turn.Jay}},
+	{"Calls", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true, Call: true}},
+	{"Meeting notes", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true}},
+	{"Quick web questions", "", turn.Request{Quick: true}},
 }
 
 // ModelUse is one model that this configuration asks the plan for.
 type ModelUse struct {
 	Model string   `json:"model"`
 	For   []string `json:"for"`
+	// Settings names the model setting behind each entry of For, if it has one.
+	Settings []string `json:"-"`
 	// Without an optional model its turns use another one. The others fail.
 	Optional bool `json:"optional,omitzero"`
 }
@@ -141,6 +143,7 @@ func (profiles Profiles) Models() []ModelUse {
 			uses = append(uses, ModelUse{Model: model, Optional: true})
 		}
 		uses[i].For = append(uses[i].For, d.name)
+		uses[i].Settings = append(uses[i].Settings, d.profile)
 		_, falls := profiles.WithoutSol(d.turn)
 		uses[i].Optional = uses[i].Optional && (d.turn.Quick || falls)
 	}

@@ -2,6 +2,7 @@ package inference
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"waddleby.local/waddleby/turn"
@@ -100,14 +101,19 @@ func TestModelForEachKindOfWork(t *testing.T) {
 }
 
 // An owner must see every model that some work needs before that work fails.
+// Pip is the only name they meet, so work never appears under its setting. The
+// Apple app also refuses a usage report with the same name twice.
 func TestModelsNameEveryKindOfWork(t *testing.T) {
 	need := map[string]ModelUse{}
 	for _, use := range (Profiles{"robin": {Model: sol}, "pip": {Model: sol}}).Models() {
-		for _, work := range use.For {
+		for i, work := range use.For {
+			if need[work].Model != "" || work == "" || strings.EqualFold(work, use.Settings[i]) {
+				t.Errorf("setting %q is shown as %q", use.Settings[i], work)
+			}
 			need[work] = use
 		}
 	}
-	for work, model := range map[string]string{"calls": sol, "meeting notes": astra, "contradictory evidence": astra, "long project reviews": sol} {
+	for work, model := range map[string]string{"Calls": sol, "Meeting notes": astra, "Contradictory evidence": astra, "Long project reviews": sol} {
 		if need[work].Model != model {
 			t.Errorf("%s: %+v", work, need[work])
 		}

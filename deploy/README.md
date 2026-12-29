@@ -63,7 +63,7 @@ Some settings only had one sensible value or repeated another one. An old value 
 | `WADDLEBY_MODELS_LOOK_UP_*` | Quick web questions always use GPT-6.1 Terra with low effort. |
 | `WADDLEBY_GOOGLE_OAUTH_FILE`, `WADDLEBY_GOOGLE_PUBSUB_FILE` | Always `private/google_oauth.json` and `private/google_pubsub.json`. |
 
-Wren, which sorts updates from connected apps, now uses GPT-6.2 Sol wherever no model is set. Compose already did this. Helm installations used GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL=gpt-6.3-astra` on the agent to keep it, or if your plan has no Sol.
+Sorting updates from connected apps (`WREN`) now uses GPT-6.2 Sol wherever no model is set. Compose already did this. Helm installations used GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL=gpt-6.3-astra` on the agent to keep it, or if your plan has no Sol.
 
 The agent no longer starts with a reasoning level that OpenAI doesn’t offer for a known model, such as `none` for GPT-6.2 Sol or `persistent` for GPT-6.3 Astra. The message names the setting and the levels you can use. See [the settings](agents.md#configuration).
 
@@ -76,17 +76,17 @@ Five kinds of work have a new recommended model or reasoning level, chosen by co
 | Work | Before | Now | To keep the old one |
 | --- | --- | --- | --- |
 | Requests in a call | GPT-6.3 Astra, high | GPT-6.2 Sol, medium | Not possible. As before, calls have no setting. |
-| Wren, sorting updates | GPT-6.2 Sol, low | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_WREN_EFFORT=low` |
-| Kite, contradictory evidence | GPT-6.3 Astra, high | GPT-6.3 Astra, low | `WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=high` |
-| Robin, topics and follow-ups | GPT-6.3 Astra, medium | GPT-6.2 Sol, low | `WADDLEBY_MODELS_ROBIN_MODEL=gpt-6.3-astra` and `WADDLEBY_MODELS_ROBIN_EFFORT=medium` |
-| Jay, the browser | GPT-6.3 Astra, medium | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_JAY_MODEL=gpt-6.3-astra` |
+| Sorting updates (`WREN`) | GPT-6.2 Sol, low | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_WREN_EFFORT=low` |
+| Contradictory evidence (`KITE_COMPLEX`) | GPT-6.3 Astra, high | GPT-6.3 Astra, low | `WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=high` |
+| Topics and follow-ups (`ROBIN`) | GPT-6.3 Astra, medium | GPT-6.2 Sol, low | `WADDLEBY_MODELS_ROBIN_MODEL=gpt-6.3-astra` and `WADDLEBY_MODELS_ROBIN_EFFORT=medium` |
+| Browser (`JAY`) | GPT-6.3 Astra, medium | GPT-6.2 Sol, medium | `WADDLEBY_MODELS_JAY_MODEL=gpt-6.3-astra` |
 
 - **You set a model or effort for `KITE` or `KITE_COMPLEX`:** contradictory evidence stays exactly as it was, including `off`. `KITE_COMPLEX` still covers it together with combined research, which has not changed.
-- **You set only a model for Wren:** its reasoning rises from low to medium with that model too. Set the effort to keep it.
-- **You set only an effort for Robin or Jay:** it now applies to Sol. Set the model as well to stay on Astra.
-- **You set only a model for Robin:** its reasoning falls from medium to low with that model too. Set the effort to keep it.
-- **Long project reviews** stay on GPT-6.3 Astra with high effort unless you set a model for Robin.
-- **Your plan has no Sol:** calls use GPT-6.3 Astra with high effort and topics use it with medium effort, as before. Set the models of Wren and Jay, or their work fails. `waddleby plan check` names what is missing.
+- **You set only a model for sorting updates (`WREN`):** its reasoning rises from low to medium with that model too. Set the effort to keep it.
+- **You set only an effort for topics (`ROBIN`) or the browser (`JAY`):** it now applies to Sol. Set the model as well to stay on Astra.
+- **You set only a model for topics (`ROBIN`):** its reasoning falls from medium to low with that model too. Set the effort to keep it.
+- **Long project reviews** stay on GPT-6.3 Astra with high effort unless you set a model for topics.
+- **Your plan has no Sol:** calls use GPT-6.3 Astra with high effort and topics use it with medium effort, as before. Set the models of `WREN` and `JAY`, or sorting updates and the browser fail. `waddleby plan check` names what is missing.
 - With Helm, use `models.wren.effort`, `models.kite-complex.effort`, `models.robin.model` and `models.jay.model`.
 
 ## Upgrading to 105

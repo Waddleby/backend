@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"waddleby.local/waddleby/turn"
 )
 
 // Usage is aggregated on demand. The live workspace never contains this
@@ -182,10 +184,12 @@ func (s *Store) Usage(ctx context.Context, days int) (Page, error) {
 			daily[r.Name] = r
 		case "agent":
 			if r.Calls > 0 {
+				r.Name = turn.Role(r.Name).Work()
 				agent.Totals = r
 				usage.Agents = append(usage.Agents, agent)
 			}
 		case "role":
+			r.Name = turn.Role(r.Name).Work()
 			usage.Roles = append(usage.Roles, r)
 		case "model":
 			usage.Models = append(usage.Models, r)

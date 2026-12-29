@@ -29,32 +29,32 @@ Docker’s default rules stop Chrome from creating its sandbox. [seccomp.json](b
 
 ## What Pip does in it
 
-Ask for something that needs a website, such as a free table on Saturday. Pip passes the job to Jay, an agent that only operates the browser. A card in the conversation shows each step. **Open** shows the page live, and afterwards the steps stay as a replay with pictures for seven days.
+Ask for something that needs a website, such as a free table on Saturday. Pip works on it in the browser while you go on talking. A card in the conversation shows each step. **Open** shows the page live, and afterwards the steps stay as a replay with pictures for seven days.
 
-- Every job has a window of its own without any of your logins. Jay sees the job and the pages, not your conversation, notes or connected apps.
-- Jay searches, filters and sets dates, numbers and choices. Names, contact details, messages, logins and codes are yours alone. Jay doesn’t know them, and the browser blocks the fields it recognizes. Every button that submits something, other than a search, waits for you. A site can hide a button’s purpose in its scripts. There Jay’s instructions apply, and such a site still lacks your details.
+- Every job has a window of its own without any of your logins. The part of Pip that operates the browser sees the job and the pages, not your conversation, notes or connected apps.
+- It searches, filters and sets dates, numbers and choices. Names, contact details, messages, logins and codes are yours alone. It doesn’t know them, and the browser blocks the fields it recognizes. Every button that submits something, other than a search, waits for you. A site can hide a button’s purpose in its scripts. There only its instructions apply, and such a site still lacks your details.
 - If a site needs a detail such as the number of people, a separate reader looks it up in the conversation and returns only that detail. Email addresses, links, phone numbers and account numbers never leave this way. Whatever looks like a full name, a street address, a postcode or a year of birth becomes a question to you. Each shared detail is a step of its own.
 - Take over at any time. The job waits and goes on when you give the window back.
-- Say what to change while it works, or ask a follow-up within ten minutes, and Jay continues on the same page. **Stop** ends the job and closes its page.
+- Say what to change while it works, or ask a follow-up within ten minutes, and Pip continues on the same page. **Stop** ends the job and closes its page.
 
 ### Confirm and fill in
 
 When a form is ready to send, the card asks you to fill in what is left and to confirm. This also works for sign-ins.
 
-1. The browser service reads the site, the labels, what is already set and the words on the button from the page. Jay only points at the button. You see every field that is still empty, also the ones Jay would leave out.
-2. What you enter goes from your device through the API to the page. It is not stored or logged, and Jay never gets it.
+1. The browser service reads the site, the labels, what is already set and the words on the button from the page. Pip only points at the button. You see every field that is still empty, also the ones Pip would leave out.
+2. What you enter goes from your device through the API to the page. It is not stored or logged, and Pip never gets it.
 3. The service compares the page with what you saw. If the site, a date, a price or the button is different, nothing is sent and you are asked again.
 4. It presses the button once. A second device or a repeated request sends nothing.
 
-Afterwards the service hides your entries in the text and pictures it gives to Jay, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. While signed in, Jay stays on that site. The login is forgotten with the job’s window.
+Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. While signed in, the job stays on that site. The login is forgotten with the job’s window.
 
 You do payments with a card, passkeys and checks for humans on the page itself. The web client and the Mac, iPhone and iPad apps all show jobs, the live page and the form.
 
-Research, private background checks and tasks can use the browser too, when an answer needs a date, a filter or a calculator. For research and background checks Jay only reads. Your own jobs go first.
+Research, private background checks and tasks can use the browser too, when an answer needs a date, a filter or a calculator. For research and background checks it only reads. Your own jobs go first.
 
 Up to three jobs run at the same time, each in its own tab with its own cookies, and further ones wait. Set `WADDLEBY_BROWSER_JOBS`, or `browser.jobs` with Helm, to a number from 1 to 6. More jobs use more of your plan and of Chrome’s memory.
 
-What Jay finds on the way, asks or needs confirmed stays with the job. You see and answer it in the browser or on the card. The conversation gets the start and the result. The card is there while the job goes on. Then one message has the summary and opens the whole session. Pip’s main agent sees only the summary as well, and reads the full report when a question needs it.
+What Pip finds on the way, asks or needs confirmed stays with the job. You see and answer it in the browser or on the card. The conversation gets the start and the result. The card is there while the job goes on. Then one message has the summary and opens the whole session. Pip sees only the summary in the conversation as well, and reads the full report when a question needs it.
 
 | Window | Closes |
 | --- | --- |

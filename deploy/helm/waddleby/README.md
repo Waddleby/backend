@@ -102,7 +102,7 @@ Newlines in API key environment variables are significant. Use the exact values.
 
 ### Models
 
-`models` sets the model and reasoning effort of single roles on the agent. Leave it empty for the recommended ones.
+`models` sets the model and reasoning effort for single kinds of work on the agent. Leave it empty for the recommended ones.
 
 ```yaml
 models:
@@ -110,7 +110,7 @@ models:
   kite-complex: {effort: "off"}
 ```
 
-The roles are `pip`, `robin`, `wren`, `kite`, `kite-complex`, `owl`, `lark` and `jay`, with the values of [the role settings](../../agents.md#configuration). Quote `"off"`, because YAML reads it as false.
+The names are `pip` (Main Chat), `robin` (topics and follow-ups), `wren` (sorting updates), `kite` (research and checks), `kite-complex` (contradictory evidence and combined research), `owl` (memory), `lark` (briefs) and `jay` (browser), with the values of [the role settings](../../agents.md#configuration). Quote `"off"`, because YAML reads it as false.
 
 ### Moving an existing release to a separate gateway
 

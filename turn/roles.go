@@ -15,6 +15,29 @@ const (
 	Jay Role = "jay"
 )
 
+// Work says in plain words what a role does. Pip is the only name the owner
+// meets, so this is what they see. Logs, metrics, stored records and settings
+// keep the identifier. The apps translate it too, for servers that still send it.
+func (r Role) Work() string {
+	switch r {
+	case Pip:
+		return "Main Chat"
+	case Robin:
+		return "Topics and follow-ups"
+	case Wren:
+		return "Sorting updates"
+	case Kite:
+		return "Research and checks"
+	case Owl:
+		return "Memory"
+	case Lark:
+		return "Briefs"
+	case Jay:
+		return "Browser"
+	}
+	return string(r)
+}
+
 // ValidEffort covers every level that a setting or an old record can name.
 // The agent refuses at startup what a known model does not offer.
 func ValidEffort(v string) bool {

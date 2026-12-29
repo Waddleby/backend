@@ -321,6 +321,11 @@ func (s *Store) Activity(ctx context.Context) (Page, error) {
 		return Page{}, err
 	}
 	a.Items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ActivityItem])
+	for _, item := range a.Items {
+		if item.Details != nil {
+			item.Details.Role = turn.Role(item.Details.Role.Work())
+		}
+	}
 	return p, err
 }
 
