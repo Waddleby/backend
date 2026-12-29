@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.13.0 · Owner API**
+**Contract 1.14.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -150,12 +150,13 @@ The input schemas define the canonical subset new clients should emit. Server ch
 | Sending | Write a text frame with `id`, `method` and `params`. Allocate a fresh ID per attempt. Keep the pending method with its ID for result validation. |
 | Response | Exactly one of `result` or `error` is present. Correlate by ID, never arrival order. Ignore late replies to cancelled local waiters. A lost waiter does not cancel committed work. |
 | `changed` | Mark the local view dirty. Coalesce refreshes and repeat if an invalidation arrived while the read was in flight. The frame carries no durable data. |
+| `front`, `away` | Sent by the client as raw text once `ready` arrived, only with the workspace feature `presence`. Send `front` when the app is on screen and in use or the page is visible, also after each reconnect, and `away` when it no longer is. An older server closes the connection. See [Answers after leaving](#answers-after-leaving). |
 | `heartbeat` | Liveness only. The server sends a heartbeat on a 15-second ticker. Do not advance a cursor. |
 | `chat.preview` | Progress only for `replyTo`. Text is always empty. An absent phase clears progress. `activity` names the kind of source the turn looks at, such as `mail` or `calendar`, and never any content. Render replies only after commit. |
 | `chat.preview.clear` | Clear all progress indicators. Also clear them on disconnect or identity change. Never use a preview as a receipt. |
 | Loss or suspension | Keep drafts and unresolved identities. Reconnect with bounded backoff and jitter. Subscribe before reading again, then catch up from durable state. Check the current identity before replaying mutations. |
 
-The three control words are raw text, without JSON quotes. Parse other frames as JSON. Binary client frames and malformed envelopes can close the connection. An unknown method on an otherwise valid request returns a correlated error. The protocol is specific to Waddleby and has no JSON-RPC version property.
+The control words are raw text, without JSON quotes. Parse other frames as JSON. Binary client frames and malformed envelopes can close the connection. An unknown method on an otherwise valid request returns a correlated error. The protocol is specific to Waddleby and has no JSON-RPC version property.
 
 ### Cursors and merging
 
@@ -485,6 +486,12 @@ The workspace field `knowledge` contains up to 120 recent evidence edges with en
 ### Device availability
 
 The optional `push.register` availability is `active`, `busy` or `idle`. Omit it to opt out. Refresh while in the foreground. Active or busy hints expire after 150 seconds and never authorize access to device data.
+
+### Answers after leaving
+
+When the owner asks something, leaves every app and the answer arrives, the registered devices get a notification. The client only says whether it is in front, with the control words `front` and `away`. A closed connection counts as `away`, and a phone that no longer answers the server's ping after at most 45 seconds.
+
+The notification waits 15 seconds and is dropped if an app is in front again or if the same turn already asked for an approval. Quiet hours and the rules of each area apply. Without the `presence` feature on both sides nothing changes. Presence never authorizes access and is stored as one time, without a device.
 
 ### People, focus and workflows
 

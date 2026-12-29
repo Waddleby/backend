@@ -122,6 +122,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
        SELECT FROM investigation_resources r WHERE r.source ~ `+googleAccounts+` AND r.account=n.account AND r.resource=n.resource AND r.version=n.version AND r.fresh AND r.enabled))) THEN 'stale'
  WHEN EXISTS(SELECT FROM departures d WHERE d.message_id=p.message_id AND (d.leave_at<now()-interval '5 minutes' OR (SELECT paused OR initiative='Quiet' FROM chat_automation))) THEN 'stale'
  WHEN EXISTS(SELECT FROM login_codes WHERE message_id=p.message_id AND expires_at<=now()) THEN 'stale'
+ WHEN `+answerSettled+` THEN 'stale'
  WHEN EXISTS(SELECT FROM browser_runs WHERE message_id=p.message_id) AND NOT EXISTS(SELECT FROM browser_runs WHERE message_id=p.message_id AND state='waiting' AND waits_for<>'again') THEN 'stale'
  WHEN EXISTS(SELECT FROM wake_status WHERE message_id=p.message_id AND reason<>'') THEN 'stale'
  WHEN EXISTS(SELECT FROM messages m JOIN topics t ON m.topic_id=t.id WHERE m.id=p.message_id AND (m.erased_at IS NOT NULL OR t.state<>'active')) THEN 'stale'
@@ -198,7 +199,7 @@ func (s *Store) deliverOne(ctx context.Context, send sendAlert) error {
 		switch result {
 		case push.Sent:
 			// Only collapse routine updates after a confirmed handoff to the active device.
-			if preferred && (category == "update" || category == "brief" || category == "research" || category == "evening") {
+			if preferred && (category == "update" || category == "reply" || category == "brief" || category == "research" || category == "evening") {
 				_, err = s.db.Exec(ctx, `DELETE FROM chat_push p USING push_devices d WHERE p.device_id=d.id AND p.message_id=$1 AND (p.device_id=$2 OR d.adaptive)`, a.MessageID, device)
 				return err
 			}

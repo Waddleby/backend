@@ -126,6 +126,19 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close(websocket.StatusPolicyViolation, "Unlock Waddleby")
 		return false
 	}
+	var leave func()
+	move := func(front bool) {
+		if front == (leave != nil) {
+			return
+		}
+		if front {
+			leave = s.inFront(ctx, conn)
+			return
+		}
+		leave()
+		leave = nil
+	}
+	defer func() { move(false) }()
 	frame := []byte("ready")
 	var err error
 	for {
@@ -163,6 +176,14 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			case <-revoked:
 				continue
 			default:
+			}
+			if at := string(request); at == "front" || at == "away" {
+				if !valid(false) {
+					return
+				}
+				// A page that waits for a sign-in shows no answers.
+				move(at == "front" && call.ID == "")
+				continue
 			}
 			req, ok := decodeSocketRequest(request)
 			if !ok {
@@ -207,6 +228,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		case <-tick.C:
 			if partial != nil {
 				flush = time.After(0)
+			}
+			if call.ID != "" {
+				move(false)
 			}
 			frame = []byte("heartbeat")
 		}
