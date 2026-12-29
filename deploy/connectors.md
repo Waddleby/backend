@@ -188,7 +188,7 @@ At most 12 requests of one message, with everything that follows from it, and 30
 
 ### Warnings on a card
 
-A card can start with **Check first**. Fixed rules in the gateway and the agent process find what is unusual. No model is involved. A warning blocks nothing, and at most three are shown. They cover what other people get: mail, chat messages, comments, invitations and shared files. A draft has none.
+A card can start with **Check first**. Fixed rules in the gateway and the agent process find what is unusual. No model is involved. A warning blocks nothing. At most three are shown, and below them the hint about an earlier request, if there is one. They cover what other people get: mail, chat messages, comments, invitations and shared files. A draft has none.
 
 | Warning | When | Expected false alarms |
 | --- | --- | --- |

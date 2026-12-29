@@ -179,6 +179,13 @@ func TestEarlierRequestMissed(t *testing.T) {
 			if len(p.Warnings) != 1 || p.Warnings[0].Text != tc.says || p.Details.Fields[0].Value != tc.says {
 				t.Fatal(p.Warnings, p.Details.Fields[0])
 			}
+			// What the rules found stays, all of it and above the hint.
+			for _, code := range []string{warnLookalike, warnSensitive, warnElsewhere} {
+				f.reviews[mail].Warnings = append(f.reviews[mail].Warnings, integration.PromptWarning{Code: code, Text: code})
+			}
+			if p, err := f.Prompt(mail); err != nil || len(p.Warnings) != 4 || p.Warnings[2].Code != warnElsewhere || p.Warnings[3].Code != warnEarlier || len(f.reviews[mail].Warnings) != 3 {
+				t.Fatal("the hint pushed out a warning", p.Warnings, err)
+			}
 			if state, err := verdict(t, f.Service, "approve", mail); err != nil || state != "done" {
 				t.Fatal("the hint blocked it", state, err)
 			}

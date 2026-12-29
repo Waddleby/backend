@@ -97,8 +97,9 @@ func (c *Service) unusual(v *review) []integration.PromptWarning {
 	if last.State == "unconfirmed" || last.Progress == "uncertain" {
 		end = "It could not be confirmed."
 	}
-	out := append([]integration.PromptWarning{{Code: warnEarlier, Text: "Pip asked for “" + last.Card.Title + "” before this. " + end}}, v.Warnings...)
-	return out[:min(len(out), 3)]
+	// It comes last and beside the limit, so that it never takes the place of
+	// what the rules found.
+	return slices.Concat(v.Warnings, []integration.PromptWarning{{Code: warnEarlier, Text: "Pip asked for “" + last.Card.Title + "” before this. " + end}})
 }
 
 // outgoing is what others get to read, who gets it for the first time, and how
