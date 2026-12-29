@@ -134,8 +134,13 @@ func (p *Provider) turn(ctx context.Context, r turn.Request, updates <-chan turn
 		ext.LookUp = p.lookUp(r, ext.Profiles)
 	}
 	lane := r.Role
-	if r.Quick {
+	switch {
+	case r.Quick:
 		lane = "look_up"
+	case r.Research:
+		// The provider refuses web search on a connection that was opened
+		// without it, such as the one of a team's lead.
+		lane += "_web"
 	}
 	l, err := p.lease(ctx, lane)
 	if err != nil {

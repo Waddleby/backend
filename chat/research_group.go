@@ -166,7 +166,7 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 	if len(reports) > 1 && len(prompt) <= 16<<10 {
 		summary, err := researchCall(ctx, run, turn.Request{History: []line{{Author: "owner", Body: prompt}}})
 		addUsage(&result.Metrics, summary.Metrics)
-		if text := sourcedReport(summary.Final, result.Final); err == nil && text != "" {
+		if text, _ := sourcedReport(summary.Final, result.Final); err == nil && text != "" {
 			result.Final = text
 		}
 	}
@@ -182,10 +182,10 @@ var linkTarget = regexp.MustCompile(`\]\((https://[^\s<>"\x60\[\]]+)`)
 
 // sourcedReport returns a report whose source lines are plain addresses. It is
 // empty unless a researcher gave every one of them, either on a line of its own
-// or as the target of a link.
-func sourcedReport(report, notes string) string {
+// or as the target of a link. Unknown lists the others.
+func sourcedReport(report, notes string) (text string, unknown []string) {
 	if len(report) > 16000 {
-		return ""
+		return "", nil
 	}
 	known := map[string]bool{}
 	for l := range strings.Lines(notes) {
@@ -194,22 +194,28 @@ func sourcedReport(report, notes string) string {
 	for _, m := range linkTarget.FindAllStringSubmatch(notes, -1) {
 		known[agenttools.Untracked(agenttools.Address(m[1]))] = true
 	}
-	found := false
+	found, plain := false, true
 	lines := strings.Split(report, "\n")
 	for i, l := range lines {
 		if !strings.Contains(l, "://") {
 			continue
 		}
 		l = agenttools.Untracked(listed(l))
-		if !strings.HasPrefix(l, "https://") || !known[l] {
-			return ""
+		if known[l] && strings.HasPrefix(l, "https://") {
+			lines[i], found = l, true
+			continue
 		}
-		lines[i], found = l, true
+		plain = false
+		for _, link := range httpsLink.FindAllString(l, -1) {
+			if link = agenttools.Address(link); !known[link] {
+				unknown = append(unknown, link)
+			}
+		}
 	}
-	if !found {
-		return ""
+	if !found || !plain {
+		return "", unknown
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), nil
 }
 
 // listed is a line without the mark of a list.
