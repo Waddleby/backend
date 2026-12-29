@@ -16,11 +16,11 @@ Wren receives a short, read-only classifier prompt. The worker groups changes fr
 
 ## Check a decision
 
-Open **Activity → Decision Lab**, choose 24 hours, 7 days or 30 days, and expand an item. Compare updates kept, remaining intake groups, possible misses and unverified outcomes. To flag a missed update, use **Pip missed this** on an eligible subject. Similar future changes bypass filtering for 30 days on this account. Undo removes that mark. A flag cannot replay a previous event, notify the owner immediately or change a device.
+Open **Activity → Decision Lab**, on the web under **Settings → Activity**, choose 24 hours, 7 days or 30 days, and expand an item. Compare updates kept, remaining intake groups, possible misses and unverified outcomes. To flag a missed update, use **Pip missed this** on an eligible subject. Similar future changes bypass filtering for 30 days on this account. Undo removes that mark. A flag cannot replay a previous event, notify the owner immediately or change a device.
 
 The comparison uses recorded outcomes and the decisions available for those same observations. It cannot see changes discarded inside the provider or connector. A skipped case without a model verdict is unverified. Groups approximate work and do not predict billable calls. Input, instruction and tool sizes are bytes submitted by the client. Reported tokens and latency are from actual attempts. The screen does not estimate hypothetical savings or mark missing token totals as zero.
 
-The native client uses `lab.review` over the authenticated WebSocket, with `GET /v1/chat/lab?days=7` as fallback. Pages have up to 30 items. Use the returned `next` ID as `before`. Review is a read-only snapshot. The two explicit feedback actions use the ordinary idempotent work command path.
+The native client uses `lab.review` over the authenticated WebSocket, with `GET /v1/chat/lab?days=7` as fallback. Pages have up to 30 items. Use the returned `next` ID as `before`. The first page also returns `since`, `misses` with the newest 100 possible misses of the scorer, and `modes` with the first and last request in Compare only (`shadow`) and in filtering (`filter`). Two modes in one period cannot be told apart in the counts. Review is a read-only snapshot. The two explicit feedback actions use the ordinary idempotent work command path.
 
 ## Link people, places and projects
 
