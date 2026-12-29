@@ -413,6 +413,11 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 	if err := j.settle(commit, tx, disposition); err != nil {
 		return "", err
 	}
+	now := s.schedule.now()
+	together, err := j.entries(commit, tx)
+	if err != nil {
+		return "", err
+	}
 	// Report one outcome per committed batch. A terminal failure takes
 	// precedence over a retry, even if other items succeeded.
 	outcome := "ok"
@@ -431,6 +436,24 @@ func (s *Store) finishEvents(commit context.Context, tx pgx.Tx, j *Job, answer t
 				ok = false
 			}
 			d = decision{ID: item.ID, Decision: d.Decision, Summary: d.Summary, Why: d.Why}
+		}
+		if !paused {
+			until, err := together.wait(commit, tx, item, now)
+			if err != nil {
+				return "", err
+			}
+			if !until.IsZero() {
+				if _, err := tx.Exec(commit, "UPDATE connector_events SET state='queued',busy_delay=0,started_at=NULL,retry_at=$2 WHERE id=$1 AND state='running'", item.ID, until); err != nil {
+					return "", err
+				}
+				if outcome != "failed" {
+					outcome = "retry"
+				}
+				continue
+			}
+			if e := together.of(item.ID); e != nil {
+				d, ok = e.alert(s, item.ID, d, ok, now)
+			}
 		}
 		if ok && !paused && j.alarm() && (d.Decision != "urgent" || d.Urgency != "immediate_safety" && d.Urgency != "irreversible_loss") {
 			// Its state is the danger. The model only writes the text.

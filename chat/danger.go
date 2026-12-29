@@ -68,6 +68,15 @@ type homeDevice struct {
 	state string
 }
 
+// deviceRecord is a device in the current inventory, empty if it is not listed.
+type deviceRecord struct{ name, state, class string }
+
+func (item wakeItem) record(ctx context.Context, tx pgx.Tx) (r deviceRecord, err error) {
+	err = tx.QueryRow(ctx, `SELECT coalesce(max(nullif(r->>'name','')),$3),coalesce(max(r->>'state'),''),coalesce(max(r->>'deviceClass'),'') FROM connector_accounts a CROSS JOIN LATERAL jsonb_array_elements(a.resources) r
+ WHERE a.id=$1 AND a.account=$2 AND r->>'id'=$3`, item.connector, item.account, item.Resource).Scan(&r.name, &r.state, &r.class)
+	return r, err
+}
+
 // device judges an event of a home device by its class, its reading and what
 // happened since. The zero value may not ring.
 func (item wakeItem) device(ctx context.Context, tx pgx.Tx, urgency string, now time.Time) (homeDevice, error) {
@@ -75,11 +84,11 @@ func (item wakeItem) device(ctx context.Context, tx pgx.Tx, urgency string, now 
 	if !item.measured() || plainState.MatchString(item.Resource) {
 		return d, nil
 	}
-	var current, class string
-	if err := tx.QueryRow(ctx, `SELECT coalesce(max(r->>'state'),''),coalesce(max(r->>'deviceClass'),'') FROM connector_accounts a CROSS JOIN LATERAL jsonb_array_elements(a.resources) r
- WHERE a.id=$1 AND a.account=$2 AND r->>'id'=$3`, item.connector, item.account, item.Resource).Scan(&current, &class); err != nil {
+	record, err := item.record(ctx, tx)
+	if err != nil {
 		return d, err
 	}
+	current, class := record.state, record.class
 	age := time.Duration(0)
 	if item.Observed != nil {
 		age = now.Sub(*item.Observed)
@@ -104,7 +113,7 @@ func (item wakeItem) device(ctx context.Context, tx pgx.Tx, urgency string, now 
 	case "smoke", "gas", "carbon_monoxide", "moisture", "heat", "safety":
 		d.hazard = true
 	}
-	if strings.HasPrefix(item.Resource, "alarm_control_panel.") || strings.HasPrefix(item.Resource, "siren.") {
+	if strings.HasPrefix(item.Resource, "siren.") {
 		d.hazard = true
 	}
 	change := stateChange.FindStringSubmatch(item.Text)
@@ -123,6 +132,9 @@ func (item wakeItem) device(ctx context.Context, tx pgx.Tx, urgency string, now 
 	if current = plain(current); current != "" && current != after && current != "unavailable" && current != "unknown" {
 		back = current == before || atRest(current)
 	}
+	// An alarm that goes off rings on its own. One that only waits for the code
+	// is one incident with the door that opened.
+	d.hazard = d.hazard || strings.HasPrefix(item.Resource, "alarm_control_panel.") && d.state == "triggered"
 	d.over = back && age > freshDanger
 	return d, nil
 }
