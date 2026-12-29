@@ -69,6 +69,7 @@ type providerFailure struct {
 	status      int
 	code, param string
 	until       time.Time
+	final       bool // The provider asked not to send this again.
 }
 
 func (e *providerFailure) Error() string {
@@ -78,10 +79,14 @@ func (e *providerFailure) Error() string {
 // Is marks an explicit provider response apart from a broken connection.
 func (e *providerFailure) Is(target error) bool { return target == turn.ErrProvider }
 
-// passing is a refusal that OpenAI says to try again after a moment. A socket
-// reports it as an event, so the code counts and not only the HTTP status.
+// passing is a refusal that OpenAI says to try again after a moment, and not
+// later than someone on the phone would wait. A socket reports it as an event,
+// so the code counts and not only the HTTP status.
 // https://developers.openai.com/api/docs/guides/error-codes
 func (e *providerFailure) passing() bool {
+	if e.final || time.Until(e.until) > turn.CallPause {
+		return false
+	}
 	switch e.code {
 	case "server_is_overloaded", "slow_down", "rate_limit_exceeded", "server_error",
 		"subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable",
@@ -93,7 +98,7 @@ func (e *providerFailure) passing() bool {
 }
 
 func (p problem) fail(status int, header http.Header) error {
-	return &providerFailure{status, info(p.Code), info(p.Param), p.until(header, time.Now())}
+	return &providerFailure{status, info(p.Code), info(p.Param), p.until(header, time.Now()), header.Get("X-Should-Retry") == "false"}
 }
 
 // Provider messages may contain request data. Only report fixed categories.

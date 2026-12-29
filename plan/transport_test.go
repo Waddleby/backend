@@ -107,6 +107,10 @@ func TestCallOnPlanWithoutItsModel(t *testing.T) {
 		t.Fatal(asked, got.Final, err)
 	}
 	asked = nil
+	if _, err := p.Run(t.Context(), r, nil, nil, inference.Options{}); err != nil || !slices.Equal(asked, []string{"gpt-6.3-astra high priority"}) {
+		t.Fatal("the next request was refused again", asked, err)
+	}
+	asked = nil
 	if _, err := p.Run(t.Context(), turn.Request{Role: turn.Wren, Connector: true, Stage: turn.Route, History: r.History}, nil, nil, inference.Options{}); err == nil || len(asked) != 1 {
 		t.Fatal("another role changed its model", asked, err)
 	}

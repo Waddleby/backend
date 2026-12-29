@@ -204,6 +204,10 @@ func generate(ctx context.Context, send transport, p obj, updates <-chan turn.Up
 	return res, pending, err
 }
 
+// A caller who has waited this long hears about a failure instead of waiting
+// for a second try.
+const callPatience = 10 * time.Second
+
 func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options, send transport, socket bool, key string) (ans turn.Answer, err error) {
 	started := time.Now()
 	if ext.Trace == nil {
@@ -356,8 +360,9 @@ func run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit f
 			// unknown, so it stays terminal like quota exhaustion.
 			if failure, ok := errors.AsType[*providerFailure](e); ok && round == 1 {
 				untouched := m.Tokens == 0 && res.firstOutput.IsZero()
-				if r.Research && failure.status == 429 && failure.code == "rate_limit_exceeded" || r.Spoken() && untouched && failure.passing() {
-					return ans, turn.ErrOverloaded
+				soon := time.Since(started) < callPatience && failure.passing()
+				if r.Research && failure.status == 429 && failure.code == "rate_limit_exceeded" || r.Spoken() && untouched && soon {
+					return ans, errors.Join(turn.ErrOverloaded, failure)
 				}
 			}
 			return ans, e

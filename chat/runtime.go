@@ -439,7 +439,7 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	if requeue {
 		if retry {
 			select {
-			case <-time.After(time.Second):
+			case <-time.After(overloadPause(runErr)):
 			case <-ctx.Done():
 			}
 		}
@@ -482,6 +482,15 @@ func (s *Store) recordSettlement(outcome string, err error) {
 	default:
 		s.Metrics.Count("settlement", outcome)
 	}
+}
+
+// overloadPause is a second, or the short wait that the provider asked for.
+func overloadPause(err error) time.Duration {
+	pause := time.Second
+	if p, ok := errors.AsType[*turn.ProviderError](err); ok {
+		pause = min(max(pause, time.Until(p.Until)), turn.CallPause)
+	}
+	return pause
 }
 
 func (j *Job) retryOverload(err error) bool {

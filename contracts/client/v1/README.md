@@ -393,7 +393,7 @@ With the `managedCalls` feature, create the ID of the call record first and send
 
 The client then ignores `session.delegation.created` and sends no replies to the voice. It still sends what only it knows: the greeting, open questions, cards on screen, and when the camera starts or stops. It still uploads the call record under the same ID. Without `managed` the server could not connect, so the client handles delegations as described next.
 
-Submit an explicit spoken delegation as `chat.send` or its HTTP equivalent with `voiceRequest: true` and a stable command ID. Keep the original conversation and the same flag on retry. This selects high reasoning in fast mode. It grants no new access. A completed reply can be read back on the originating active call. Never replay a stale result over a later turn.
+Submit an explicit spoken delegation as `chat.send` or its HTTP equivalent with `voiceRequest: true` and a stable command ID. Keep the original conversation and the same flag on retry. The server answers it with the model and priority of a call. It grants no new access. A completed reply can be read back on the originating active call. Never replay a stale result over a later turn.
 
 With the `callRequests` feature, also send `callId`, the ID of the later call record. A retry must repeat it. The owner message returns it. Show these messages and their answers with the call, not in the conversation. During the call that is the running call, afterwards the message whose `id` is the `callId`. Keep these in the conversation:
 

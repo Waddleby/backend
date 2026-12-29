@@ -23,6 +23,8 @@ type Provider struct {
 	mu      sync.Mutex
 	idle    []*lane
 	closed  bool
+	// lacking is when the plan last refused the model of calls.
+	lacking time.Time
 }
 
 func New(dir string) *Provider { return &Provider{dir: dir} }
@@ -95,13 +97,28 @@ func (p *Provider) release(l *lane, ok bool) {
 // Run plays one turn. A call has no model setting, so on a plan without its
 // model it uses the earlier one. Other turns fail and name their setting.
 func (p *Provider) Run(ctx context.Context, r turn.Request, updates <-chan turn.Update, emit func(string) error, ext inference.Options) (turn.Answer, error) {
-	a, err := p.turn(ctx, r, updates, emit, ext)
-	if r.Spoken() && lacksModel(a, err) {
-		ext.Profiles = ext.Profiles.WithEarlierCallModel()
-		a, err = p.turn(ctx, r, updates, emit, ext)
+	if !r.Spoken() {
+		return p.turn(ctx, r, updates, emit, ext)
 	}
-	return a, err
+	p.mu.Lock()
+	lacks := time.Since(p.lacking) < lackingFor
+	p.mu.Unlock()
+	if !lacks {
+		a, err := p.turn(ctx, r, updates, emit, ext)
+		if !lacksModel(a, err) {
+			return a, err
+		}
+		p.mu.Lock()
+		p.lacking = time.Now()
+		p.mu.Unlock()
+	}
+	ext.Profiles = ext.Profiles.WithEarlierCallModel()
+	return p.turn(ctx, r, updates, emit, ext)
 }
+
+// lackingFor spares each request of a call the refusal. Another plan or a new
+// sign-in gets the usual model after this time at the latest.
+const lackingFor = time.Hour
 
 // lacksModel is a refusal before any work, because this plan does not offer the model.
 func lacksModel(a turn.Answer, err error) bool {
