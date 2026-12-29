@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -142,7 +143,7 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 		for _, host := range a.Sites {
 			turn.AddSite(&result.Sites, host)
 		}
-		text, c := splitComparison(a.Final)
+		text, c := splitComparison(untracked.Replace(a.Final))
 		if failed[i] || len(text) > 6000 {
 			missing++
 			continue
@@ -164,8 +165,8 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 	if len(reports) > 1 && len(prompt) <= 16<<10 {
 		summary, err := researchCall(ctx, run, turn.Request{History: []line{{Author: "owner", Body: prompt}}})
 		addUsage(&result.Metrics, summary.Metrics)
-		if err == nil && supportedSummary(summary.Final, result.Final) {
-			result.Final = summary.Final
+		if text := untracked.Replace(summary.Final); err == nil && supportedSummary(text, result.Final) {
+			result.Final = text
 		}
 	}
 	if missing > 0 {
@@ -174,15 +175,32 @@ func (j *Job) researchGroup(ctx context.Context, r turn.Request, run turn.Runner
 	return result, ctx.Err()
 }
 
+// The provider adds a tracking parameter to the addresses it cites. It adds
+// nothing for the reader, and the same page would count as two sources.
+var untracked = strings.NewReplacer("?utm_source=openai&", "?", "?utm_source=openai", "", "&utm_source=openai", "")
+
+// linkTarget finds the address of a Markdown link. The provider cites inside
+// the text this way, also for pages that a researcher does not list again.
+var linkTarget = regexp.MustCompile(`\]\((https://[^\s)]+)\)`)
+
+// supportedSummary accepts a report only if a researcher gave each address on
+// its source lines, either on a line of its own or as the target of a link.
 func supportedSummary(summary, reports string) bool {
 	if len(summary) > 16000 {
 		return false
+	}
+	known := map[string]bool{}
+	for l := range strings.Lines(reports) {
+		known[strings.TrimSpace(l)] = true
+	}
+	for _, m := range linkTarget.FindAllStringSubmatch(reports, -1) {
+		known[m[1]] = true
 	}
 	found := false
 	for l := range strings.Lines(summary) {
 		l = strings.TrimSpace(l)
 		if strings.Contains(l, "://") {
-			if !strings.HasPrefix(l, "https://") || !strings.Contains("\n"+reports+"\n", "\n"+l+"\n") {
+			if !strings.HasPrefix(l, "https://") || !known[l] {
 				return false
 			}
 			found = true

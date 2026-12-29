@@ -130,7 +130,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 			return "", err
 		}
 		a, err := call(turn.Request{Team: part, History: []line{{Author: "owner", Body: string(data)}}})
-		return strings.TrimSpace(a.Final), err
+		return strings.TrimSpace(untracked.Replace(a.Final)), err
 	}
 
 	st := j.saved
@@ -186,7 +186,7 @@ func (j *Job) researchTeam(ctx context.Context, r turn.Request, run turn.Runner,
 				if ctx.Err() != nil {
 					return
 				}
-				text := strings.TrimSpace(a.Final)
+				text := strings.TrimSpace(untracked.Replace(a.Final))
 				lock.Lock()
 				defer lock.Unlock()
 				q := &st.Questions[i]
