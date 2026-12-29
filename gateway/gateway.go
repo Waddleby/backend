@@ -64,7 +64,9 @@ type review struct {
 	OriginID  string `json:"originId,omitempty"`
 	EditField string `json:"editField,omitempty"`
 	returned  bool
-	etag      string
+	// own are writes of this gateway that the subject already has.
+	own  []string
+	etag string
 	// Asked orders the actions of one decision. Pip asks for what comes first
 	// before what depends on it.
 	Asked time.Time `json:"asked,omitzero"`
@@ -601,7 +603,7 @@ func (c *Service) Invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	case !r.Read && (r.Mode == "ask" || scope.StepRevision != ""):
 		c.mu.Unlock()
 		// A failed look only means that a later change cannot be noticed.
-		found, e := c.look(ctx, t, p, q)
+		found, e := c.look(ctx, t, p, q, nil)
 		c.mu.Lock()
 		if !unchanged() {
 			c.mu.Unlock()

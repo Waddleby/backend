@@ -167,6 +167,8 @@ func (v *review) outcome(zone *time.Location) string {
 		switch v.Progress {
 		case "stopped":
 			return nothing + " An action before it was not done, so this one was not started."
+		case "unsure":
+			return nothing + " An action before it could not be confirmed, so this one was not started."
 		case "interrupted":
 			return nothing + " The connection ended or the time ran out before it started."
 		case "unchecked":
@@ -244,20 +246,24 @@ func (c *Service) run(ctx context.Context, batch []*review) {
 		if skip != "" && ctx.Err() != nil {
 			skip = "interrupted"
 		}
-		var same []*review
-		if skip == "" {
-			same = c.touched(ctx, v, order[i+1:])
-		}
-		if c.dispatchReview(ctx, v, skip) != "completed" {
-			skip = cmp.Or(skip, "stopped")
-			continue
-		}
-		for _, o := range same {
-			if now := c.sight(ctx, o); now != nil && !now.gone {
-				c.mu.Lock()
-				o.Seen = now
-				c.mu.Unlock()
+		clean := map[*review]bool{}
+		for _, o := range order[i+1:] {
+			if skip == "" && o.follows(v) {
+				clean[o] = v.Service == "calendar" || v.Service == "gmail" || v.Service == "slack" || c.untouched(ctx, o)
 			}
+		}
+		switch state := c.dispatchReview(ctx, v, skip); {
+		case state == "completed":
+			for o, ok := range clean {
+				if ok {
+					c.wrote(ctx, v, o, ok)
+				}
+			}
+		case skip != "":
+		case state == "unconfirmed":
+			skip = "unsure"
+		default:
+			skip = "stopped"
 		}
 	}
 }

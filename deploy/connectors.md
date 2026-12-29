@@ -176,6 +176,6 @@ Before an approved change runs, the gateway reads its subject again and compares
 | Home Assistant | The state of the device, or every line of the card |
 | Remote MCP server | Only the tool definition. Its answers have no fixed form, so the gateway cannot compare them |
 
-Actions approved together run in the order in which Pip asked for them. The first one that is not done stops the rest, because a mail could say that a meeting was moved. If two of them are about the same thing, such as a file to replace and then share, the gateway checks both before the first runs and looks again after its own write.
+Actions approved together run in the order in which Pip asked for them. The first one that is not done stops the rest, because a mail could say that a meeting was moved. If two of them are about the same thing, such as a file to replace and then share, the gateway recognizes exactly what it wrote itself. A change by someone else in between still stops the second one.
 
 What the gateway reads for this goes to the card and never to the model, unless Pip may read it without asking. Blocked reads stay blocked. When the title is unavailable the card identifies the event by ID.

@@ -2,10 +2,12 @@ package gateway
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
+	"golang.org/x/oauth2"
 	"waddleby.local/waddleby/integration"
 	"waddleby.local/waddleby/settings"
 	"waddleby.local/waddleby/turn"
@@ -103,12 +105,30 @@ func TestChangedSubject(t *testing.T) {
 	}
 }
 
+// onWrite runs what happens at the provider with the next write.
+func (f *fakeGoogle) onWrite(change func()) {
+	f.hook = func(path string) bool {
+		if !strings.HasPrefix(path, "GET ") {
+			f.hook = nil
+			change()
+		}
+		return true
+	}
+}
+
+func (f *fakeGoogle) arrives(id, label string) {
+	f.thread = strings.TrimSuffix(f.thread, "]}") + `,{"id":"` + id + `","labelIds":["` + label + `"],"internalDate":"1790000900000","payload":{"headers":[{"name":"From","value":"Ada Bell <ada@example.org>"}]}}]}`
+}
+
 // Two approvals of one decision can depend on each other. They run in the
 // order in which Pip asked, whatever order the client sends.
 func TestDependentActions(t *testing.T) {
 	const move = `{"eventId":"review_20310304T150000Z","startTime":"2031-03-05T18:00:00+01:00","endTime":"2031-03-05T18:45:00+01:00"}`
 	reply := func(body string) string {
 		return `{"threadId":"t1","messageId":"a1","to":"ada@example.org","subject":"Re: Hut","body":"` + body + `"}`
+	}
+	moved := func(f *fakeGoogle) {
+		f.event = strings.NewReplacer("2031-03-05T10:00:00-05:00", "2031-03-05T18:00:00+01:00", "2031-03-05T10:45:00-05:00", "2031-03-05T18:45:00+01:00").Replace(f.event)
 	}
 	for _, tc := range []struct {
 		name          string
@@ -119,15 +139,15 @@ func TestDependentActions(t *testing.T) {
 	}{
 		{"moved and said so", [2]string{"update_event", move}, [2]string{"reply", reply("I moved it to 18:00.")}, func(*fakeGoogle) {}, [2]string{"done", "done"}, 2},
 		{"not moved, so not said", [2]string{"update_event", move}, [2]string{"reply", reply("I moved it to 18:00.")}, func(f *fakeGoogle) { f.event = strings.ReplaceAll(f.event, "T10:", "T11:") }, [2]string{"changed", "changed"}, 0},
-		{"two replies in one conversation", [2]string{"reply", reply("Yes.")}, [2]string{"reply", reply("And bring a rope.")}, func(f *fakeGoogle) {
-			f.hook = func(path string) bool {
-				if strings.HasPrefix(path, "POST ") {
-					f.thread = strings.Replace(f.thread, `"messages":[`, `"messages":[{"id":"own","labelIds":["SENT"]},`, 1)
-					f.thread = strings.Replace(f.thread, `{"id":"a1"`, `{"id":"b`+strings.Repeat("1", len(f.sent)+1)+`"`, 1)
-				}
-				return true
-			}
-		}, [2]string{"done", "done"}, 2},
+		{"moved, and the place changed too", [2]string{"update_event", move}, [2]string{"update_event", `{"eventId":"review_20310304T150000Z","location":"Hut"}`}, func(f *fakeGoogle) { f.onWrite(func() { moved(f) }) }, [2]string{"done", "done"}, 2},
+		{"a guest joined during the move", [2]string{"update_event", move}, [2]string{"update_event", `{"eventId":"review_20310304T150000Z","location":"Hut"}`}, func(f *fakeGoogle) {
+			f.onWrite(func() { moved(f); f.event = strings.Replace(f.event, "tom@", "tim@", 1) })
+		}, [2]string{"done", "changed"}, 1},
+		{"two replies in one conversation", [2]string{"reply", reply("Yes.")}, [2]string{"reply", reply("And bring a rope.")}, func(f *fakeGoogle) { f.onWrite(func() { f.arrives("m1", "SENT") }) }, [2]string{"done", "done"}, 2},
+		{"someone wrote during the first reply", [2]string{"reply", reply("Yes.")}, [2]string{"reply", reply("And bring a rope.")}, func(f *fakeGoogle) {
+			f.onWrite(func() { f.arrives("a2", "INBOX"); f.arrives("m1", "SENT") })
+		}, [2]string{"done", "changed"}, 1},
+		{"nobody knows about the first", [2]string{"reply", reply("Yes.")}, [2]string{"reply", reply("And bring a rope.")}, func(f *fakeGoogle) { f.status = 502 }, [2]string{"unknown", "changed"}, 1},
 		{"someone else wrote before", [2]string{"reply", reply("Yes.")}, [2]string{"reply", reply("And bring a rope.")}, func(f *fakeGoogle) { f.thread = strings.Replace(f.thread, `{"id":"a1"`, `{"id":"a2"`, 1) }, [2]string{"changed", "changed"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,7 +176,8 @@ func TestDependentActions(t *testing.T) {
 			if err != nil || out[1].State != tc.states[0] || out[0].State != tc.states[1] || len(f.sent)+f.answered != tc.ran {
 				t.Fatal(out, err, "ran", len(f.sent)+f.answered)
 			}
-			if tc.ran == 0 && !strings.Contains(out[0].Result, "An action before it was not done") {
+			why := map[string]string{"changed": "An action before it was not done", "unknown": "An action before it could not be confirmed", "done": ""}[tc.states[0]]
+			if tc.states[1] == "changed" && !strings.Contains(out[0].Result, why) {
 				t.Fatal("the owner cannot see why the second one stopped", out[0].Result)
 			}
 		})
@@ -173,5 +194,64 @@ func TestDependentActions(t *testing.T) {
 	f.run(ctx, batch)
 	if p, err := f.Prompt(id); err != nil || p.State != "changed" || !strings.Contains(p.Result, "connection ended") || f.answered != 0 {
 		t.Fatal(p, err)
+	}
+}
+
+// Replacing a file and sharing it belong together. An edit by someone else in
+// between does not.
+func TestOwnFileChange(t *testing.T) {
+	for name, other := range map[string]bool{"only the own change": false, "someone edited it in between": true} {
+		t.Run(name, func(t *testing.T) {
+			f := proposals(t)
+			const id = "google_3333333333333333"
+			e := settings.Entry{ID: id, Name: "Studio", GrantID: "drive", Write: true, Token: `{"client_id":"test","refresh_token":"fixture","scopes":["https://www.googleapis.com/auth/drive.readonly","https://www.googleapis.com/auth/drive.file"]}`}
+			if err := settings.Save(f.accountDir("drive"), "config", settings.File{Entries: []settings.Entry{e}}); err != nil {
+				t.Fatal(err)
+			}
+			f.oauth.items[id] = &oauth2.Token{AccessToken: "drive", RefreshToken: "fixture"}
+			target, p, err := f.lookup(id + ".drive")
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.Rev, p.Binding = "saved", target.binding()
+			for i := range p.Tools {
+				if p.Tools[i].Name == "share_file" {
+					p.Tools[i].Mode = "ask"
+				}
+			}
+			if err := settings.Save(f.policyDir(), "permissions-"+target.ID, p); err != nil {
+				t.Fatal(err)
+			}
+			edited, shared := "2031-03-01T10:00:00.000Z", 0
+			http.DefaultTransport = googleTransport(func(r *http.Request) (*http.Response, error) {
+				switch r.Method {
+				case "PATCH":
+					edited = "2031-03-02T10:00:00.000Z"
+					reply := `{"id":"plan","name":"Plan.txt","modifiedTime":"` + edited + `"}`
+					if other {
+						edited = "2031-03-02T10:00:01.000Z"
+					}
+					return gmailResponse(200, reply), nil
+				case "POST":
+					shared++
+					return gmailResponse(200, `{"id":"permission"}`), nil
+				}
+				return gmailResponse(200, `{"name":"Plan.txt","mimeType":"text/plain","modifiedTime":"`+edited+`"}`), nil
+			})
+			ask := func(tool, args string) {
+				if out, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: target.ID, Tool: tool, Arguments: args}); err != nil || !strings.Contains(out, "pending") {
+					t.Fatal(out, err)
+				}
+			}
+			ask("upload_file_revision", `{"fileId":"plan","textContent":"Clean"}`)
+			ask("share_file", `{"fileId":"plan","emailAddress":"tom@example.org","role":"reader"}`)
+			var all []integration.PromptDecision
+			for _, p := range f.Prompts() {
+				all = append(all, integration.PromptDecision{ID: p.ID, Action: "approve"})
+			}
+			if out, err := f.Decide(t.Context(), all); err != nil || shared != map[bool]int{false: 1}[other] {
+				t.Fatal(out, err, shared)
+			}
+		})
 	}
 }

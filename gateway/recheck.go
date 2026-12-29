@@ -36,7 +36,12 @@ type sighting struct {
 	note    string
 	gone    bool
 	// etag closes the gap between the second look and the write.
-	etag  string
+	etag string
+	// from and to are the time of an event as Google has it.
+	From time.Time `json:"from,omitzero"`
+	To   time.Time `json:"to,omitzero"`
+	// mine means that this account made the last edit of a file.
+	mine  bool
 	event eventContext
 	file  string
 	// guests are the other people of an event.
@@ -98,8 +103,10 @@ func readableBy(t target, p policy, tool string) (look, tell bool) {
 }
 
 // look reads the subject of a change. Nothing means that this kind of request
-// has no subject the gateway can read. Caller must not hold c.mu.
-func (c *Service) look(ctx context.Context, t target, p policy, q turn.ToolQuery) (*sighting, error) {
+// has no subject the gateway can read. own are the versions this gateway wrote
+// in the same decision. They are left out, so that everything else shows.
+// Caller must not hold c.mu.
+func (c *Service) look(ctx context.Context, t target, p policy, q turn.ToolQuery, own []string) (*sighting, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	switch t.Service {
@@ -114,13 +121,13 @@ func (c *Service) look(ctx context.Context, t target, p policy, q turn.ToolQuery
 		}
 		switch t.Service {
 		case "gmail":
-			return c.lookMail(ctx, t, p, q.Tool, a, reader)
+			return c.lookMail(ctx, t, p, q.Tool, a, own, reader)
 		case "calendar":
 			return c.lookEvent(ctx, t, p, q, a, reader)
 		}
-		return lookFile(ctx, t, p, q.Tool, a, reader)
+		return lookFile(ctx, t, p, q.Tool, a, own, reader)
 	case "slack":
-		return c.lookSlack(ctx, t, p, q)
+		return c.lookSlack(ctx, t, p, q, own)
 	case "discord":
 		var a struct {
 			Channel string `json:"channelId"`
@@ -156,7 +163,7 @@ func (c *Service) look(ctx context.Context, t target, p policy, q turn.ToolQuery
 	return nil, nil
 }
 
-func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string, a googleArgs, reader func() (googleReader, error)) (*sighting, error) {
+func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string, a googleArgs, own []string, reader func() (googleReader, error)) (*sighting, error) {
 	if editableField(t.Service, tool) == "" {
 		return nil, nil
 	}
@@ -180,7 +187,7 @@ func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string,
 		}
 		err = g.get(ctx, "threads/"+a.str("threadId"), url.Values{"format": {"metadata"}, "metadataHeaders": {"From"}, "fields": {"messages(id,labelIds,internalDate,payload(headers))"}}, &thread)
 		for _, m := range thread.Messages {
-			if slices.Contains(m.Labels, "DRAFT") {
+			if slices.Contains(m.Labels, "DRAFT") || slices.Contains(own, m.ID) {
 				continue
 			}
 			who := "Someone"
@@ -247,6 +254,7 @@ func (c *Service) lookEvent(ctx context.Context, t target, p policy, q turn.Tool
 		return nil, err
 	}
 	s := &sighting{etag: e.ETag}
+	s.From, s.To = e.span(c.zone())
 	if tell {
 		s.event = e.eventContext
 	}
@@ -275,12 +283,12 @@ func (c *Service) lookEvent(ctx context.Context, t target, p policy, q turn.Tool
 	return s, nil
 }
 
-func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs, reader func() (googleReader, error)) (*sighting, error) {
-	path, fields, needs := "", "name,trashed,modifiedTime", "get_file_metadata"
+func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs, own []string, reader func() (googleReader, error)) (*sighting, error) {
+	path, fields, needs := "", "name,trashed,modifiedTime,lastModifyingUser(me)", "get_file_metadata"
 	switch tool {
 	case "update_file", "upload_file_revision", "trash_file", "share_file", "copy_file":
 	case "add_comment_reply", "resolve_comment_thread":
-		path, fields, needs = "/comments/"+a.str("commentId"), "modifiedTime", "list_file_comments"
+		path, fields, needs = "/comments/"+a.str("commentId"), "content,replies(id,content)", "list_file_comments"
 	default:
 		return nil, nil
 	}
@@ -296,6 +304,14 @@ func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs
 		Name    string `json:"name"`
 		Trashed bool   `json:"trashed"`
 		Edited  string `json:"modifiedTime"`
+		By      struct {
+			Me bool `json:"me"`
+		} `json:"lastModifyingUser"`
+		Text    string `json:"content"`
+		Replies []struct {
+			ID   string `json:"id"`
+			Text string `json:"content"`
+		} `json:"replies"`
 	}
 	params := url.Values{"fields": {fields}}
 	if path == "" {
@@ -308,9 +324,16 @@ func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs
 	if err != nil {
 		return nil, err
 	}
-	s := &sighting{}
+	s := &sighting{mine: file.By.Me}
 	if path != "" {
-		s.Version, s.note = file.Edited, "Someone replied to this comment or edited it."
+		var text strings.Builder
+		text.WriteString(file.Text)
+		for _, r := range file.Replies {
+			if !slices.Contains(own, r.ID) {
+				text.WriteString("\n" + r.ID + "\n" + r.Text)
+			}
+		}
+		s.Version, s.note = digest(text.String()), "Someone replied to this comment or edited it."
 		return s, nil
 	}
 	s.fact("File", file.Name)
@@ -326,7 +349,7 @@ func lookFile(ctx context.Context, t target, p policy, tool string, a googleArgs
 
 // lookSlack notices newer messages where the request answers something. A
 // message to a whole channel answers nobody, and channels always move on.
-func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.ToolQuery) (*sighting, error) {
+func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.ToolQuery, own []string) (*sighting, error) {
 	if q.Tool != "slack_send_message" {
 		return nil, nil
 	}
@@ -344,6 +367,10 @@ func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.Tool
 	}
 	client := slack.New(t.Token, slack.OptionHTTPClient(noRedirect))
 	params := slack.GetConversationHistoryParameters{ChannelID: a["channel_id"], Limit: 1}
+	if len(own) > 0 {
+		// The first entry is where the conversation ended when Pip asked.
+		params.Oldest, params.Limit = own[0], 8
+	}
 	var page *slack.GetConversationHistoryResponse
 	if thread != "" {
 		// The first row is the start of the thread and names its latest reply.
@@ -359,6 +386,14 @@ func (c *Service) lookSlack(ctx context.Context, t target, p policy, q turn.Tool
 		return &sighting{Version: "empty", note: "The conversation was deleted in Slack."}, nil
 	}
 	last := cmp.Or(rows[0].LatestReply, rows[0].Timestamp)
+	if len(own) > 0 {
+		last = own[0]
+		for _, m := range rows {
+			if m.Timestamp > last && !slices.Contains(own, m.Timestamp) {
+				last = m.Timestamp
+			}
+		}
+	}
 	seconds, _, _ := strings.Cut(last, ".")
 	at, _ := strconv.ParseInt(seconds, 10, 64)
 	return &sighting{Version: last, note: "There is a newer message in this conversation, from " + strings.TrimPrefix(c.moment(time.Unix(at, 0)), "at ") + "."}, nil
@@ -379,7 +414,7 @@ func (c *Service) recheck(ctx context.Context, t target, p policy, v *review) (e
 	if v.Seen == nil {
 		return v.etag, "", nil
 	}
-	now, err := c.look(ctx, t, p, v.Query)
+	now, err := c.look(ctx, t, p, v.Query, v.own)
 	if err != nil {
 		return "", "", err
 	}
@@ -387,6 +422,18 @@ func (c *Service) recheck(ctx context.Context, t target, p policy, v *review) (e
 		return "", "", errDenied
 	}
 	return cmp.Or(now.etag, v.etag), v.Seen.changes(v.Card.Fields, *now), nil
+}
+
+// span is when an event starts and ends. An all-day event starts at midnight.
+func (e eventContext) span(zone *time.Location) (from, to time.Time) {
+	read := func(at, day string) time.Time {
+		if v, err := time.Parse(time.RFC3339, at); err == nil {
+			return v
+		}
+		v, _ := time.ParseInLocation(time.DateOnly, day, zone)
+		return v
+	}
+	return read(e.Start.DateTime, e.Start.Date), read(e.End.DateTime, e.End.Date)
 }
 
 // subject names what a request is about, so that two requests about the same
@@ -397,6 +444,7 @@ func subject(q turn.ToolQuery) string {
 		Draft   string `json:"draftId"`
 		Event   string `json:"eventId"`
 		File    string `json:"fileId"`
+		Comment string `json:"commentId"`
 		Channel string `json:"channel_id"`
 		Reply   string `json:"thread_ts"`
 	}
@@ -406,6 +454,8 @@ func subject(q turn.ToolQuery) string {
 	switch {
 	case a.Event != "":
 		return "event/" + a.Event
+	case a.Comment != "":
+		return "comment/" + a.Comment
 	case a.File != "":
 		return "file/" + a.File
 	case a.Draft != "":
@@ -418,21 +468,110 @@ func subject(q turn.ToolQuery) string {
 	return ""
 }
 
-// touched returns the requests of the same decision that are about the same
-// thing as v and that nobody else has changed so far. Once v ran they need a
-// new sighting, because its own write must not look like a change by others.
-func (c *Service) touched(ctx context.Context, v *review, rest []*review) []*review {
-	var out []*review
-	for _, o := range rest {
-		// What a card shows line by line has to be reviewed again.
-		if o.State != "running" || o.Seen == nil || o.Seen.Card || subject(o.Query) == "" || subject(o.Query) != subject(v.Query) {
-			continue
+// follows reports whether o is about the same thing as v and still has to run.
+// What a card shows line by line has to be reviewed again.
+func (o *review) follows(v *review) bool {
+	return o.State == "running" && o.Seen != nil && !o.Seen.Card && subject(o.Query) != "" && subject(o.Query) == subject(v.Query)
+}
+
+// untouched reports whether nobody changed the subject of o so far.
+func (c *Service) untouched(ctx context.Context, o *review) bool {
+	now := c.sight(ctx, o)
+	return now != nil && o.Seen.changes(o.Card.Fields, *now) == ""
+}
+
+// wrote tells o what v just changed, so that it does not take this for a
+// change by someone else. It names exactly the own write. If that is not
+// possible, o keeps its sighting and does not run.
+func (c *Service) wrote(ctx context.Context, v, o *review, clean bool) {
+	var out struct {
+		ID      string   `json:"id"`
+		Name    string   `json:"name"`
+		Edited  string   `json:"modifiedTime"`
+		Sent    string   `json:"message_ts"`
+		Message gmailRef `json:"message"`
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if json.Unmarshal([]byte(v.result), &out) != nil {
+		return
+	}
+	seen := *o.Seen
+	switch v.Service {
+	case "gmail":
+		if v.Query.Tool == "update_draft" {
+			seen.Version = out.Message.ID
+			break
 		}
-		if now := c.sight(ctx, o); now != nil && o.Seen.changes(o.Card.Fields, *now) == "" {
-			out = append(out, o)
+		o.own = append(o.own, out.ID)
+	case "slack":
+		if len(o.own) == 0 {
+			o.own = []string{seen.Version}
+		}
+		o.own = append(o.own, out.Sent)
+	case "drive":
+		if "file/"+out.ID != subject(v.Query) {
+			// A comment, or a copy that left the file alone.
+			o.own = append(o.own, out.ID)
+			break
+		}
+		if seen.Version != "" && out.Edited != "" {
+			seen.Version = out.Edited
+		}
+		seen.Facts = nil
+		seen.fact("File", out.Name)
+	case "calendar", "docs", "sheets", "slides":
+		c.mu.Unlock()
+		now := c.sight(ctx, o)
+		c.mu.Lock()
+		if now == nil || now.gone {
+			return
+		}
+		if v.Service == "calendar" {
+			expected := seen.edited(v.Query, *now, c.Zone)
+			clean = expected.changes(nil, *now) == ""
+		} else {
+			// These writes only succeed on the text that Pip read.
+			clean = clean && now.mine
+		}
+		if !clean {
+			return
+		}
+		seen = *now
+	}
+	o.Seen = &seen
+}
+
+// edited is what an event looks like after an own edit and nothing else.
+func (s sighting) edited(q turn.ToolQuery, now sighting, zone string) sighting {
+	var a googleArgs
+	if q.Tool != "update_event" || json.Unmarshal([]byte(q.Arguments), &a) != nil {
+		return s
+	}
+	times, _, err := calendarTimes(a, zone)
+	if err != nil {
+		return s
+	}
+	s.Facts, s.Hidden = slices.Clone(s.Facts), maps.Clone(s.Hidden)
+	var next sighting
+	for i, f := range s.Facts {
+		key := map[string]string{"Meeting": "summary", "Location": "location"}[f.Label]
+		if value, ok := a[key].(string); ok && key != "" {
+			next.Facts = nil
+			next.fact(f.Label, value)
+			s.Facts[i] = next.Facts[0]
+		}
+		if at := slices.IndexFunc(now.Facts, func(x connector.ApprovalField) bool { return x.Label == "When" }); f.Label == "When" && at >= 0 {
+			from, to := cmp.Or(times["start"], s.From), cmp.Or(times["end"], s.To)
+			if now.From.Equal(from) && now.To.Equal(to) {
+				s.Facts[i] = now.Facts[at]
+			}
 		}
 	}
-	return out
+	if value, ok := a["description"].(string); ok && s.Hidden != nil {
+		s.hide("description", value)
+	}
+	return s
 }
 
 func (c *Service) sight(ctx context.Context, v *review) *sighting {
@@ -442,7 +581,7 @@ func (c *Service) sight(ctx context.Context, v *review) *sighting {
 	if !ok {
 		return nil
 	}
-	now, err := c.look(ctx, t, p, v.Query)
+	now, err := c.look(ctx, t, p, v.Query, v.own)
 	if err != nil {
 		return nil
 	}

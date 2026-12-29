@@ -181,6 +181,16 @@ func TestSlackLink(t *testing.T) {
 	if err != nil || json.Unmarshal([]byte(result), &ticket) != nil || ticket.ID == "" || writes.Load() != 0 {
 		t.Fatal("approval missing")
 	}
+	// Between two own replies only a message of someone else counts.
+	team, granted, err := c.lookup(q.Account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for own, want := range map[string]string{"1234567890.123456": "1234567890.000001", "1234567890.999999": "1234567890.123456"} {
+		if now, err := c.look(ctx, team, granted, q, []string{"1234567890.000001", own}); err != nil || now.Version != want {
+			t.Fatal("wrong newest message", own, now, err)
+		}
+	}
 	if _, err := verdict(t, c, "approve", ticket.ID); err != nil || writes.Load() != 1 {
 		t.Fatal("approved write failed", err)
 	}
