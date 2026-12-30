@@ -6,6 +6,7 @@ import { parse } from '../src/protocol.ts'
 import { around } from '../src/pip.ts'
 import { counts } from '../src/guard.ts'
 import { conceal, traces } from '../src/form.ts'
+import { contentFirst } from '../src/order.ts'
 import { mask } from '../src/secret.ts'
 import { domain, Stay } from '../src/stay.ts'
 
@@ -43,6 +44,47 @@ test('a search in a page keeps the lines around each match', () => {
   assert.equal(around(text, 'LINE 30').split('\n').length, 13)
   assert.match(around(text + '\nline 3x', 'line 3'), /line 0\n[^]*…\n/)
   assert.equal(around(text, 'zebra'), 'Nothing on this page matches.')
+})
+
+const shop = `- generic [ref=e1]:
+  - banner [ref=e2]:
+    - link "Sale" [ref=e3]
+  - dialog "Cookies" [ref=e4]:
+    - button "Decline" [ref=e5]
+  - complementary [ref=e6]:
+    - link "All lamps" [ref=e7]
+  - main [ref=e8]:
+    - navigation "Pages" [ref=e9]:
+      - link "Next" [ref=e10]
+    - heading "Lamps" [level=1] [ref=e11]
+    - listitem "Pier" [ref=e12]:
+      - text: Pier lamp
+      - generic [ref=e13]: CHF 240.00
+      - text: Free delivery
+    - generic [ref=e14]: Costs CHF 50 to cancel
+  - complementary "Your order" [ref=e15]:
+    - generic [ref=e16]: Total CHF 240.00
+  - contentinfo [ref=e17]:
+    - link "Imprint" [ref=e18]`
+test('the content of a page comes before its menus, and nothing is lost', () => {
+  const text = contentFirst(shop), order = ['Decline', 'Next', 'Lamps', 'CHF 240.00', 'to cancel', 'Total', 'Sale', 'All lamps', 'Imprint'].map((w) => text.indexOf(w))
+  assert.deepEqual(order, order.toSorted((a, b) => a - b))
+  const lines = (t: string) => t.split('\n').map((l) => l.trim()).sort()
+  assert.deepEqual(lines(text), lines(shop))
+  assert.match(text, /\n- banner \[ref=e2\]:\n  - link "Sale"/)
+  // A header with the title or a message is part of the content.
+  for (const line of ['- heading "Lago" [level=1] [ref=e2]', '- alert [ref=e2]: Sold out', '- paragraph: Closed until 5 January'])
+    assert.equal(contentFirst(`- banner [ref=e1]:\n  ${line}\n- paragraph: Menu`), `- banner [ref=e1]:\n  ${line}\n- paragraph: Menu`)
+  // A dialog comes first, with everything in it. The footer of a form keeps its button.
+  const dialog = '- dialog "Your order" [ref=e1]:\n  - text: Lamp\n  - contentinfo:\n    - text: Total CHF 240\n    - button "Confirm" [ref=e2]'
+  assert.equal(contentFirst(`- generic:\n  - main:\n    - text: Lamps\n${dialog.replace(/^/gm, '    ')}`), `${dialog}\n- generic:\n  - main:\n    - text: Lamps`)
+  const form = '- form "Order":\n  - contentinfo:\n    - text: Total CHF 240\n    - button "Confirm" [ref=e2]\n- paragraph: Help'
+  assert.equal(contentFirst(form), form)
+  assert.equal(contentFirst('- iframe [ref=e1]:\n  - navigation [ref=f1e1]\n- text: a'), '- iframe [ref=e1]:\n  - navigation [ref=f1e1]\n- text: a')
+  // Every other job waits for this, however long the page is.
+  const started = performance.now(), deep = Array.from({ length: 1500 }, (_, i) => ' '.repeat(i) + '- navigation:').join('\n') + '\n' + ' '.repeat(1500) + '- paragraph: a'
+  for (const long of [deep.slice(-999_000), Array.from({ length: 30_000 }, (_, i) => `- navigation:\n  - paragraph: ${i}`).join('\n'), deep + deep]) contentFirst(long)
+  assert.ok(performance.now() - started < 1000)
 })
 
 test('what the owner entered is hidden in every form a page repeats it', () => {

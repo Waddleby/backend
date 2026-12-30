@@ -570,6 +570,13 @@ test('Pip gets no picture of a PDF once the owner entered something', async () =
   for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
 })
 
+test('Pip reads a dialog and the content before the menus, and can use them all', async () => {
+  const { page } = await pip({ action: 'open', url: 'http://lago.test/rooms' }), order = ['Decline', 'CHF 120.00', '"Menu"'].map((w) => page.indexOf(w))
+  assert.ok(order[0]! >= 0 && order[0]! < order[1]! && order[1]! < order[2]!, page)
+  assert.equal((await pip({ action: 'click', ref: ref(page, 'Menu') })).title, 'Menu')
+  await pip({ action: 'end' })
+})
+
 test('Pip hears about a new tab and a blocked download', async () => {
   let { page } = await pip({ action: 'open', url: 'http://lago.test/' })
   const tab = await pip({ action: 'click', ref: ref(page, 'Menu') })

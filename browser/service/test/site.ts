@@ -59,6 +59,8 @@ const pages: Record<string, string> = {
     <form onsubmit="event.preventDefault();s.textContent='Sent'"><input aria-label="Seats" name=seats><input aria-label="How did you find us?"><button>Continue</button></form>
     <label for=p style="display:block">Phone</label><input id=p type=tel>`),
   '/leaflet': html('Leaflet', '<h1>Leaflet</h1><iframe src="/hours.pdf" title="Hours" width=600 height=400></iframe>'),
+  // The menu comes before the content, and an open dialog after it.
+  '/rooms': html('Rooms', `<header><nav><a href="/menu">Menu</a></nav></header><main><h1>Rooms</h1><p>Two beds, CHF 120.00</p></main><dialog aria-label="Cookies"><button>Decline</button></dialog><script>document.querySelector('dialog').show()</script>`),
   '/loose': html('Loose', `<h1>Loose</h1><textarea aria-label="Message"></textarea><button onclick="document.title='SENT'">OK</button>`),
 }
 // Two pages. Chrome finds the parts without a table of contents.
