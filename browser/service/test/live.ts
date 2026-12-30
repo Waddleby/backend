@@ -217,6 +217,8 @@ test('Pip searches, but only the owner sends contact details', async () => {
   assert.deepEqual([cancel.button, cancel.fields], ['Cancel appointment', []])
   assert.equal((await form({ form: cancel.id, values: {} })).state, 'sent')
   assert.match((await pip({ action: 'read' })).page, /Cancelled/)
+  // The owner has just sent something in that job, so every button would ask.
+  await pip({ action: 'end' })
   // A form without an address says nothing about what its script does.
   page = (await go('/scripts')).page
   await pip({ action: 'type', ref: ref(page, 'To'), text: 'Oslo' })
