@@ -39,6 +39,25 @@ const pages: Record<string, string> = {
   // Goes on by itself after the last digit, before anyone presses the button.
   '/self': html('Self', `<h1>Code</h1><input aria-label="Sign-in code" name=otp autocomplete=one-time-code oninput="if(value.length>3)location='/member'"><button onclick="location='/member'">Continue</button>`),
   '/files': html('Files', `<h1>Files</h1><a href="/data.bin">Statement</a> <a href="/data.bin" target=_blank>Statement in a tab</a>`),
+  // Knows a person by the address alone, and does everything in scripts.
+  '/manage': html('Appointment', `<h1>Friday, 14:30</h1><button onclick="this.textContent='Saturday, 9:00'">Other times</button> <button onclick="fetch('/gone?key=4711',{method:'POST'}).then(()=>document.querySelector('h1').textContent='Cancelled')">Cancel appointment</button>
+    <form onsubmit="event.preventDefault();fetch('/gone?form=1',{method:'POST'}).then(()=>document.title='SENT')"><button>Termin absagen</button></form>`),
+  // Saves every change at once, as in the settings of an account. Only the last form waits for its button.
+  '/settings': html('Settings', `<h1>Settings</h1><p id=s>Nothing saved</p><script>const save=(t)=>fetch('/gone?set='+t,{method:'POST'}).then(()=>s.textContent='Saved '+t)</script>
+    <button role=switch aria-checked=false aria-label="Newsletter" onclick="this.ariaChecked=String(this.ariaChecked!=='true');save('newsletter '+this.ariaChecked)">o</button>
+    <form><label><input type=checkbox checked onchange="save('sharing '+checked)"> Share my data</label></form>
+    <fieldset><legend>Show my name?</legend><label><input type=radio name=n checked> No</label><label><input type=radio name=n onchange="save('name shown')"> Yes</label></fieldset>
+    <label for=l style="display:block">Language</label><select id=l onchange="save('language '+value)"><option>English<option>Deutsch</select> <input aria-label="Alert below" value=10 onchange="save('alert '+value)"> <input aria-label="Search settings">
+    <input type=range aria-label="Volume" value=0 onchange="save('volume '+value)"> <input aria-label="Nom à afficher" onchange="save('name')"> <input aria-label="Besuche pro Tag" onchange="save('visits')"> <input aria-label="Rechercher">
+    <form><input type=search aria-label="Jobs"><input aria-label="Research interests" onchange="save('interests')"></form>
+    <div role=tab aria-label="Card" style="width:200px"><button style="width:200px" onclick="save('card paused')">Pause</button></div> <button aria-expanded=false>More</button>
+    <form action="/done"><label><input type=checkbox name=seat> Window seat</label><select aria-label="Guests" name=guests><option>1<option>2</select><input aria-label="Row" name=row><button>Go</button></form>`),
+  // All forms are sent by a script only.
+  '/scripts': html('Scripts', `<h1>Scripts</h1><p id=s>Nothing sent</p><form onsubmit="event.preventDefault();s.textContent='Found '+to.value"><input aria-label="To" name=to><button>Search flights</button></form>
+    <form onsubmit="event.preventDefault();s.textContent='Icon '+query.value"><input aria-label="Products" name=query><button><svg width=16 height=16></svg></button></form>
+    <form onsubmit="event.preventDefault();s.textContent='Enter '+word.value"><input placeholder="Search the shop" name=word></form>
+    <form onsubmit="event.preventDefault();s.textContent='Sent'"><input aria-label="Seats" name=seats><button>Continue</button></form>
+    <label for=p style="display:block">Phone</label><input id=p type=tel>`),
   '/loose': html('Loose', `<h1>Loose</h1><textarea aria-label="Message"></textarea><button onclick="document.title='SENT'">OK</button>`),
 }
 // What reached the other site. Its frame may load, a page of it may not.

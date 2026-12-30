@@ -64,6 +64,8 @@ async function pip(body: object): Promise<Answer> {
   return { status: r.status, ...(await r.json() as Omit<Answer, 'status'>) }
 }
 const ref = (page: string, name: string, role = '') => page.split('\n').find((l) => l.includes(`${role}"${name}"`))?.match(/\[ref=(\w+)\]/)?.[1] ?? assert.fail('No ' + name + ' in\n' + page)
+/** The words next to a field, which have a reference of their own. */
+const beside = (page: string, name: string) => page.match(RegExp(`generic \\[ref=(\\w+)\\][^\\n]*: ${name}\\n`))?.[1] ?? assert.fail('No label ' + name + ' in\n' + page)
 
 let owner: Owner
 before(async () => {
@@ -208,6 +210,29 @@ test('Pip searches, but only the owner sends contact details', async () => {
   page = (await go('/loose')).page
   assert.match((await pip({ action: 'type', ref: ref(page, 'Message'), text: 'Hello' })).error, /Only the owner fills/)
   assert.equal((await pip({ action: 'read' })).title, 'Loose')
+  // Nothing but its words says what a button with a script does.
+  page = (await go('/manage')).page
+  for (const name of ['Cancel appointment', 'Termin absagen']) assert.match((await pip({ action: 'click', ref: ref(page, name) })).error, /confirm/)
+  assert.match((await pip({ action: 'click', ref: ref(page, 'Other times') })).page, /Saturday, 9:00/, 'and the rest stays free')
+  page = (await go('/manage')).page
+  const { form: cancel } = await pip({ action: 'form', ref: ref(page, 'Cancel appointment'), fields: [] })
+  assert.deepEqual([cancel.button, cancel.fields], ['Cancel appointment', []])
+  assert.equal((await form({ form: cancel.id, values: {} })).state, 'sent')
+  assert.match((await pip({ action: 'read' })).page, /Cancelled/)
+  // The owner has just sent something in that job, so every button would ask.
+  await pip({ action: 'end' })
+  // A form without an address says nothing about what its script does.
+  page = (await go('/scripts')).page
+  await pip({ action: 'type', ref: ref(page, 'To'), text: 'Oslo' })
+  assert.match((await pip({ action: 'click', ref: ref(page, 'Search flights') })).page, /Found Oslo/)
+  assert.match((await pip({ action: 'type', ref: ref(page, 'To'), text: 'Rome', submit: true })).page, /Found Rome/)
+  // An icon as the button, or none. Their field says that they search.
+  assert.match((await pip({ action: 'type', ref: ref(page, 'Products'), text: 'Lamp', submit: true })).page, /Icon Lamp/)
+  assert.match((await pip({ action: 'type', ref: ref(page, 'Search the shop'), text: 'Rug', submit: true })).page, /Enter Rug/)
+  // Chrome's driver would follow the label to the field.
+  assert.match((await pip({ action: 'type', ref: beside(page, 'Phone'), text: '079 555 01 23' })).error, /isn’t the field itself/)
+  for (const body of [{ action: 'click', ref: ref(page, 'Continue') }, { action: 'type', ref: ref(page, 'Seats'), text: '2', submit: true }])
+    assert.match((await pip(body)).error, /confirm/)
   await pip({ action: 'end' })
 })
 
@@ -336,6 +361,37 @@ async function signIn(url: string, link = '') {
   return { state, ...await pip({ action: 'read' }) }
 }
 const heard = async () => (await pip({ action: 'open', url: 'http://lago.test/heard', run: run(8) })).page.match(/Heard: ([^"]*)/)![1]!.trim()
+
+test('after a sign-in a setting that can save by itself needs the owner', async () => {
+  let { page } = await pip({ action: 'open', url: 'http://lago.test/settings' })
+  assert.match((await pip({ action: 'click', ref: ref(page, 'Newsletter') })).page, /Saved newsletter true/, 'nobody is signed in')
+  await pip({ action: 'end' })
+  await signIn('http://lago.test/signin')
+  page = (await pip({ action: 'open', url: 'http://lago.test/settings' })).page
+  const ask = [['click', 'Newsletter'], ['click', 'Share my data', 'checkbox '], ['click', 'Yes', 'radio '], ['choose', 'Language', 'combobox '], ['type', 'Alert below'], ['click', 'Card'], ['click', 'Volume'], ['type', 'Research interests'], ['type', 'Nom à afficher'], ['type', 'Besuche pro Tag']]
+  for (const [action, name, role] of ask) assert.match((await pip({ action, ref: ref(page, name!, role), text: 'Deutsch' })).error, /confirm/, name)
+  assert.match((await pip({ action: 'choose', ref: beside(page, 'Language'), text: 'Deutsch' })).error, /isn’t the field itself/)
+  assert.match((await pip({ action: 'read' })).page, /Nothing saved/)
+  // A list that only opens, a search, and fields that wait for a button stay free.
+  for (const [action, name, text] of [['click', 'More'], ['type', 'Search settings', 'mail'], ['type', 'Rechercher', 'mail'], ['type', 'Jobs', 'mail'], ['click', 'Window seat'], ['choose', 'Guests', '2'], ['type', 'Row', '4']])
+    assert.equal((await pip({ action, ref: ref(page, name!), text })).status, 200, name)
+  const confirm = async (name: string, button: string, value: string, saved: RegExp, given = '') => {
+    const { form: asked, error } = await pip({ action: 'form', ref: ref(page, name), fields: [] })
+    assert.ok(asked, error)
+    assert.deepEqual([asked.button, asked.details], [button, [{ label: button.replace(/^.*?: /, ''), value }]])
+    assert.equal(asked.fields.length, given ? 1 : 0)
+    assert.equal((await form({ form: asked.id, values: given ? { f1: given } : {} })).state, 'sent')
+    page = (await pip({ action: 'read' })).page
+    assert.match(page, saved)
+  }
+  await confirm('Newsletter', 'Turn on: Settings · Newsletter', 'Off → On', /Saved newsletter true/)
+  await confirm('Newsletter', 'Turn off: Settings · Newsletter', 'On → Off', /Saved newsletter false/)
+  await confirm('Share my data', 'Turn off: Settings · Share my data', 'On → Off', /Saved sharing false/)
+  await confirm('Yes', 'Choose: Show my name? · Yes', 'No → Yes', /Saved name shown/)
+  await confirm('Language', 'Change: Settings · Language', 'Now: English', /Saved language Deutsch/, 'Deutsch')
+  await confirm('Alert below', 'Change: Settings · Alert below', 'Now: 10', /Saved alert \[hidden\]/, '20')
+  await pip({ action: 'end' })
+})
 
 test('after a sign-in nothing leads to another site, and nothing arrives there', async () => {
   await pip({ action: 'open', url: 'http://other.test/menu' })
