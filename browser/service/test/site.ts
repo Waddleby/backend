@@ -48,6 +48,8 @@ const pages: Record<string, string> = {
     <form><label><input type=checkbox checked onchange="save('sharing '+checked)"> Share my data</label></form>
     <fieldset><legend>Show my name?</legend><label><input type=radio name=n checked> No</label><label><input type=radio name=n onchange="save('name shown')"> Yes</label></fieldset>
     <label for=l style="display:block">Language</label><select id=l onchange="save('language '+value)"><option>English<option>Deutsch</select> <input aria-label="Alert below" value=10 onchange="save('alert '+value)"> <input aria-label="Search settings">
+    <input type=range aria-label="Volume" value=0 onchange="save('volume '+value)"> <input aria-label="Nom à afficher" onchange="save('name')"> <input aria-label="Besuche pro Tag" onchange="save('visits')"> <input aria-label="Rechercher">
+    <form><input type=search aria-label="Jobs"><input aria-label="Research interests" onchange="save('interests')"></form>
     <div role=tab aria-label="Card" style="width:200px"><button style="width:200px" onclick="save('card paused')">Pause</button></div> <button aria-expanded=false>More</button>
     <form action="/done"><label><input type=checkbox name=seat> Window seat</label><select aria-label="Guests" name=guests><option>1<option>2</select><input aria-label="Row" name=row><button>Go</button></form>`),
   // All forms are sent by a script only.

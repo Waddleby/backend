@@ -368,12 +368,12 @@ test('after a sign-in a setting that can save by itself needs the owner', async 
   await pip({ action: 'end' })
   await signIn('http://lago.test/signin')
   page = (await pip({ action: 'open', url: 'http://lago.test/settings' })).page
-  const ask = [['click', 'Newsletter'], ['click', 'Share my data', 'checkbox '], ['click', 'Yes', 'radio '], ['choose', 'Language', 'combobox '], ['type', 'Alert below'], ['click', 'Card']]
+  const ask = [['click', 'Newsletter'], ['click', 'Share my data', 'checkbox '], ['click', 'Yes', 'radio '], ['choose', 'Language', 'combobox '], ['type', 'Alert below'], ['click', 'Card'], ['click', 'Volume'], ['type', 'Research interests'], ['type', 'Nom à afficher'], ['type', 'Besuche pro Tag']]
   for (const [action, name, role] of ask) assert.match((await pip({ action, ref: ref(page, name!, role), text: 'Deutsch' })).error, /confirm/, name)
   assert.match((await pip({ action: 'choose', ref: beside(page, 'Language'), text: 'Deutsch' })).error, /isn’t the field itself/)
   assert.match((await pip({ action: 'read' })).page, /Nothing saved/)
   // A list that only opens, a search, and fields that wait for a button stay free.
-  for (const [action, name, text] of [['click', 'More'], ['type', 'Search settings', 'mail'], ['click', 'Window seat'], ['choose', 'Guests', '2'], ['type', 'Row', '4']])
+  for (const [action, name, text] of [['click', 'More'], ['type', 'Search settings', 'mail'], ['type', 'Rechercher', 'mail'], ['type', 'Jobs', 'mail'], ['click', 'Window seat'], ['choose', 'Guests', '2'], ['type', 'Row', '4']])
     assert.equal((await pip({ action, ref: ref(page, name!), text })).status, 200, name)
   const confirm = async (name: string, button: string, value: string, saved: RegExp, given = '') => {
     const { form: asked, error } = await pip({ action: 'form', ref: ref(page, name), fields: [] })

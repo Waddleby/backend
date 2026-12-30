@@ -19,20 +19,25 @@ export const isPersonal = (field: Locator) => field.evaluate((e, selector) => e.
 const word = (words: string) => `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`
 const searching = [
   'search|find|filter|(?:show|see|view) (?:results|offers|prices|times|dates)|check (?:prices|dates|times)|availability',
-  '\\p{L}*suche|suchen|finden|filtern|anzeigen|verfügbarkeit|preise',
+  '\\p{L}*(?<!be|ge|ver|unter)suche|suchen|finden|filtern|anzeigen|verfügbarkeit|preise',
   'rechercher?|chercher|trouver|filtrer|afficher|disponibilités?',
   'cerca|ricerca|trova|filtra|mostra|disponibilità',
 ].map(word).join('|')
-/** True for a search: by its role, as a form that only asks for a page, or by the words of its button, its fields or the form. */
-const isSearch = (control: Control) => control.evaluate((e, searching) => {
-  const form = (e as HTMLInputElement).form ?? e.closest('form'), fields = form ? [...form.querySelectorAll<HTMLInputElement>('input:not([type=hidden])')] : [e as HTMLInputElement]
-  if (e.closest('[role=search],search') || form?.getAttribute('method')?.toLowerCase() === 'get' || fields.some((f) => f.matches('[type=search],[role=searchbox],[name=q]'))) return true
+/**
+ * True for a search: by its role, as a form that only asks for a page, or by the
+ * words of its button, its fields or the form. For a text that is typed, only the
+ * field itself counts, and its words have to begin with the search.
+ */
+const isSearch = (control: Control, typed = false) => control.evaluate((e, { searching, typed }) => {
+  const form = typed ? null : (e as HTMLInputElement).form ?? e.closest('form'), fields = form ? [...form.querySelectorAll<HTMLInputElement>('input:not([type=hidden])')] : [e as HTMLInputElement]
+  if (e.closest('[role=search],search') || form?.getAttribute('method')?.toLowerCase() === 'get' || fields.some((f) => f.matches('[type=search],[role=searchbox],[name=q],[name=query]'))) return true
   const at = e.closest('button,input') as HTMLButtonElement | null, submits = (b: Element | null) => ['submit', 'image'].includes((b as HTMLButtonElement | null)?.type ?? '')
-  const button = submits(at) ? at : [...form?.querySelectorAll<HTMLButtonElement>('button,input') ?? []].find(submits)
-  if (button && RegExp(searching, 'iu').test([button.innerText, button.value, button.title, button.getAttribute('aria-label')].join(' '))) return true
+  const button = typed ? null : submits(at) ? at : [...form?.querySelectorAll<HTMLButtonElement>('button,input') ?? []].find(submits)
+  const words = RegExp((typed ? '^\\s*' : '') + `(?:${searching})`, 'iu')
+  if (button && words.test([button.innerText, button.value, button.title, button.getAttribute('aria-label')].join(' '))) return true
   // Many have an icon as their button, or none.
-  return [form, ...fields].some((f) => f && (['name', 'id', 'aria-label', 'placeholder'].some((n) => /search|query|suche/i.test(f.getAttribute(n) ?? '')) || [...(f as HTMLInputElement).labels ?? []].some((l) => /search|query|suche/i.test(l.textContent ?? ''))))
-}, searching)
+  return [form, ...fields].some((f) => f && [f.getAttribute('aria-label'), f.getAttribute('placeholder'), ...[...(f as HTMLInputElement).labels ?? []].map((l) => l.textContent)].some((t) => words.test(t ?? '')))
+}, { searching, typed })
 /** True if using this control could send something that counts. Pressing Enter in a field counts as using its form. */
 export const sends = async (control: Control) => control.evaluate((e, { selector, search }) => {
   const form = (e as HTMLInputElement).form ?? e.closest('form')
@@ -55,18 +60,18 @@ export const isField = (control: Control, kind: 'text' | 'list') => control.eval
 /**
  * True if this can save by itself, as on the settings page of an account: every
  * switch, and anything else that changes without a form that has its own button.
- * A click only opens a dropdown or puts the cursor into a field.
+ * A click only opens a dropdown or puts the cursor into a field, but it moves a slider.
  */
 export const isSetting = async (control: Control, typed = false) => await control.evaluate((e, { settings, typed }) => {
   const label = e.closest('a[href],button') ? null : e.closest('label')
-  const at = typed ? e : e.closest(settings) ?? label?.control ?? label?.querySelector(settings)
+  const clicked = settings + ',input[type=range]', at = typed ? e : e.closest(clicked) ?? label?.control ?? label?.querySelector(settings)
   // Only a script knows what such a label belongs to.
   if (!at) return !!label
-  if (!typed && (!at.matches(settings) || at.matches('select') && at !== e.closest('select'))) return false
+  if (!typed && (!at.matches(clicked) || at.matches('select') && at !== e.closest('select'))) return false
   const form = (at as HTMLInputElement).form ?? at.closest('form')
   const waits = !!form && [...form.elements, ...form.querySelectorAll('input[type=image]')].some((b) => ['submit', 'image'].includes((b as HTMLButtonElement).type) && b.checkVisibility())
   return at.matches('[role=switch],input[switch]') || !waits && !at.closest('[role=search],search')
-}, { settings, typed }) && !(typed && await isField(control, 'text') && await isSearch(control))
+}, { settings, typed }) && !(typed && await isField(control, 'text') && await isSearch(control, true))
 /** The control that a click on the middle of an element reaches. A row or a card can have a button there. */
 export const reached = async (element: Locator): Promise<Control> => (await element.evaluateHandle((e) => {
   const box = [...e.getClientRects()].find((r) => r.width * r.height > 1)
