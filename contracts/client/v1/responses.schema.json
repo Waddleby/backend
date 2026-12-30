@@ -874,7 +874,7 @@
       "required": ["id", "label"],
       "properties": {
         "id": {"type": "string", "pattern": "^[1-6]$"},
-        "label": {"type": "string", "minLength": 1, "maxLength": 80}
+        "label": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Wrap or shorten a longer one. Its length never makes the question unanswerable."}
       }
     },
     "PromptQuestion": {

@@ -363,6 +363,10 @@ func (r Request) prompt() Prompt {
 	return p
 }
 
+// choiceLabel is the limit in the contract. The model gets 80 characters. The
+// weekly question puts a number and the name of the account before a summary.
+const choiceLabel = 200
+
 func (r Request) question() *integration.Question {
 	q := &integration.Question{Mode: "text", Input: r.Proposal.Input}
 	if len(r.Proposal.Choices) == 0 {
@@ -373,7 +377,7 @@ func (r Request) question() *integration.Question {
 		q.Mode = "multiple"
 	}
 	for i, label := range r.Proposal.Choices {
-		q.Options = append(q.Options, integration.QuestionOption{ID: strconv.Itoa(i + 1), Label: label})
+		q.Options = append(q.Options, integration.QuestionOption{ID: strconv.Itoa(i + 1), Label: clipRunes(label, choiceLabel)})
 	}
 	if len(r.Selections) > 0 {
 		q.Selected = r.Selections
