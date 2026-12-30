@@ -18,7 +18,7 @@ updates:
       github-actions-minor:
         update-types: [minor, patch]
   - package-ecosystem: npm
-    directory: /
+    directories: [/, /browser/service]
     schedule: {interval: weekly, day: tuesday}
     commit-message: {prefix: "chore(deps)"}
     open-pull-requests-limit: 3
@@ -26,7 +26,7 @@ updates:
       npm-minor:
         update-types: [minor, patch]
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /browser/chrome, /browser/service]
     schedule: {interval: weekly, day: tuesday}
     commit-message: {prefix: "chore(deps)"}
     open-pull-requests-limit: 3

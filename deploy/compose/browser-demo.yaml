@@ -1,7 +1,7 @@
 # Opt-in overlay after browser.yaml. Adds the fictional restaurant http://demo.test
 # that only the shared browser can open, to try reservations and sign-ins safely.
 services:
-  chrome:
+  browser:
     environment:
       CHROME_PROXY: http://demo:3128
     depends_on: {demo: {condition: service_healthy}}
@@ -10,7 +10,7 @@ services:
     command: [node, /demo/server.ts]
     volumes: ["./browser/demo:/demo:ro"]
     depends_on: {browser-proxy: {condition: service_healthy}}
-    networks: [chrome]
+    networks: [chromium]
     user: "10001:10001"
     read_only: true
     cap_drop: [ALL]

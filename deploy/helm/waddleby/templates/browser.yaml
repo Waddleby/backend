@@ -1,14 +1,17 @@
 {{- $v := .Values }}
 {{- $name := include "wb.name" . }}
 {{- if $v.browser.enabled }}
+{{- if regexMatch "^[0-9]{1,3}Mi$" (toString $v.resources.browser.limits.memory) }}
+{{- fail "resources.browser is Chromium now and needs at least 1Gi of memory. What it was before is resources.browser-control." }}
+{{- end }}
 {{- $claim := default (printf "%s-browser" $name) $v.browser.storage.existingClaim }}
-{{- /* Who may connect to whom. Chrome reaches the proxy and nothing else. */}}
-{{- $from := dict "browser" (list "api" "worker") "chrome" (list "browser") "browser-proxy" (list "chrome") }}
-{{- $port := dict "browser" 9400 "chrome" 9333 "browser-proxy" 3128 }}
-{{- $to := dict "browser" "chrome" "chrome" "browser-proxy" }}
-{{- $keys := dict "browser" (list "browser_token" "chrome_token") "chrome" (list "chrome_token") "browser-proxy" list }}
-{{- $image := dict "browser" $v.images.browser "chrome" $v.images.chrome "browser-proxy" $v.images.chat }}
-{{- range $role := list "browser" "chrome" "browser-proxy" }}
+{{- /* Who may connect to whom. The browser reaches the proxy and nothing else. */}}
+{{- $from := dict "browser-control" (list "api" "worker") "browser" (list "browser-control") "browser-proxy" (list "browser") }}
+{{- $port := dict "browser-control" 9400 "browser" 9333 "browser-proxy" 3128 }}
+{{- $to := dict "browser-control" "browser" "browser" "browser-proxy" }}
+{{- $keys := dict "browser-control" (list "browser_token" "chrome_token") "browser" (list "chrome_token") "browser-proxy" list }}
+{{- $image := dict "browser-control" (index $v.images "browser-control") "browser" $v.images.browser "browser-proxy" $v.images.chat }}
+{{- range $role := list "browser-control" "browser" "browser-proxy" }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -99,7 +102,7 @@ spec:
         waddleby.app/credential-revision: {{ $v.secretRevision | quote }}
     spec:
       {{- include "wb.pod" (dict "root" $ "uid" 10001) | nindent 6 }}
-      {{- if eq $role "chrome" }}
+      {{- if eq $role "browser" }}
       {{- if $v.browser.userNamespace }}
       hostUsers: false
       {{- end }}
@@ -111,7 +114,7 @@ spec:
         - name: {{ $role }}
           image: {{ get $image $role | quote }}
           imagePullPolicy: {{ $v.images.pullPolicy }}
-          {{- if eq $role "chrome" }}
+          {{- if eq $role "browser" }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -139,12 +142,12 @@ spec:
             timeoutSeconds: 4
             periodSeconds: 10
           env:
-            {{- if eq $role "browser" }}
-            - {name: WADDLEBY_BROWSER_CDP_URL, value: "ws://{{ $name }}-chrome:9333/"}
+            {{- if eq $role "browser-control" }}
+            - {name: WADDLEBY_BROWSER_CDP_URL, value: "ws://{{ $name }}-browser:9333/"}
             - {name: WADDLEBY_BROWSER_SEARCH, value: {{ $v.browser.search | quote }}}
             - {name: WADDLEBY_BROWSER_AGENT, value: {{ $v.browser.agent | quote }}}
             - {name: WADDLEBY_BROWSER_IDLE_MINUTES, value: {{ $v.browser.idleMinutes | quote }}}
-            {{- else if eq $role "chrome" }}
+            {{- else if eq $role "browser" }}
             - {name: CHROME_PROXY, value: "http://{{ $name }}-browser-proxy:3128"}
             {{- else }}
             - {name: WADDLEBY_BROWSER_BLOCKED_NETWORKS, value: {{ join "," $v.network.excludeCIDRs | quote }}}
@@ -154,13 +157,13 @@ spec:
             {{- if get $keys $role }}
             - {name: secrets, mountPath: /run/secrets, readOnly: true}
             {{- end }}
-            {{- if eq $role "chrome" }}
+            {{- if eq $role "browser" }}
             - {name: profile, mountPath: /profile}
             - {name: shm, mountPath: /dev/shm}
             {{- end }}
       volumes:
         - name: tmp
-          emptyDir: {medium: Memory, sizeLimit: {{ ternary "256Mi" "64Mi" (eq $role "chrome") }}}
+          emptyDir: {medium: Memory, sizeLimit: {{ ternary "256Mi" "64Mi" (eq $role "browser") }}}
         {{- with get $keys $role }}
         - name: secrets
           secret:
@@ -171,7 +174,7 @@ spec:
               - {key: {{ . }}, path: {{ . }}}
               {{- end }}
         {{- end }}
-        {{- if eq $role "chrome" }}
+        {{- if eq $role "browser" }}
         - name: profile
           persistentVolumeClaim:
             claimName: {{ $claim | quote }}
@@ -200,7 +203,7 @@ spec:
         - podSelector:
             matchLabels:
               {{- include "wb.labels" $ | nindent 14 }}
-              app.kubernetes.io/component: browser
+              app.kubernetes.io/component: browser-control
       ports: [{protocol: TCP, port: 9400}]
 {{- end }}
 {{- if not $v.browser.storage.existingClaim }}

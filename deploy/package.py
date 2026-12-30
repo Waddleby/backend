@@ -19,10 +19,10 @@ files = [
     "deploy/slack-manifest.py", "gateway/slack-manifest.json", "deploy/releases.md", "deploy/plan.md",
     "deploy/readiness.md", "deploy/content.md", "deploy/web.md", "deploy/README.md",
     "deploy/helm/waddleby/README.md", "deploy/helm/waddleby/values.yaml",
-    "compose.yaml", "deploy/compose/apps.json",
+    "compose.yaml", "deploy/compose/apps.json", "deploy/browser.md", "deploy/browser/seccomp.json",
 ]
 files += [f"deploy/compose/{name}.yaml" for name in (
-    "caddy", "metrics", "metrics-triage", "model", "plan", "triage",
+    "browser", "caddy", "metrics", "metrics-triage", "model", "plan", "triage",
 )]
 
 
@@ -33,7 +33,7 @@ def compose(root, images):
         dest.parent.mkdir(parents=True, exist_ok=True)
         if source.is_symlink() or not source.is_file():
             raise ValueError(f"Expected a regular file at {name}")
-        if name not in {"compose.yaml", "deploy/compose/triage.yaml", "deploy/compose/model.yaml"}:
+        if name not in {"compose.yaml", "deploy/compose/triage.yaml", "deploy/compose/model.yaml", "deploy/compose/browser.yaml"}:
             shutil.copy(source, dest)
             continue
         config = yaml.safe_load(source.read_text())
@@ -48,7 +48,8 @@ def compose(root, images):
     # Check the final Compose model, including Caddy's !reset and both triage choices.
     for overlay in ("triage", "model"):
         command = ["docker", "compose", "--env-file", "/dev/null", "-f", "compose.yaml",
-                   "-f", f"deploy/compose/{overlay}.yaml", "-f", "deploy/compose/caddy.yaml",
+                   "-f", f"deploy/compose/{overlay}.yaml", "-f", "deploy/compose/browser.yaml",
+                   "-f", "deploy/compose/caddy.yaml",
                    "config", "--format", "json"]
         output = subprocess.check_output(command, cwd=root, env={
             "PATH": os.environ["PATH"], "HOME": os.environ["HOME"],
@@ -56,8 +57,8 @@ def compose(root, images):
             "WADDLEBY_TRIAGE_ENDPOINT": "http://model.test", "WADDLEBY_TRIAGE_MODEL": "test",
         })
         services = json.loads(output)["services"]
-        for role in ("chat", "worker", "gateway", "migrate", "agent", "triage"):
-            expected = images["agent" if role == "agent" else "chat"]
+        for role in ("chat", "worker", "gateway", "migrate", "agent", "triage", "browser", "browser-control", "browser-proxy"):
+            expected = images.get(role, images["chat"])
             if "build" in services[role] or services[role].get("image") != expected:
                 raise ValueError(f"Unexpected build or image for {role}")
         if services["web"].get("image") != images["web"]:
@@ -83,7 +84,7 @@ def chart(root, images, version, out):
     subprocess.run(["helm", "package", root, "--version", version[1:], "--app-version", version,
                     "--destination", out], check=True)
     archive = out / f"waddleby-{version[1:]}.tgz"
-    rendered = subprocess.check_output(["helm", "template", "pip", archive], text=True)
+    rendered = subprocess.check_output(["helm", "template", "pip", archive, "--set", "browser.enabled=true"], text=True)
     if not all(ref in rendered for ref in images.values()) or ":local" in rendered:
         raise ValueError("Packaged chart did not render the release images")
     return archive
@@ -95,17 +96,21 @@ def main():
     parser.add_argument("chat_digest")
     parser.add_argument("agent_digest")
     parser.add_argument("web_digest")
+    parser.add_argument("browser_digest")
+    parser.add_argument("control_digest")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     number = r"(?:0|[1-9][0-9]*)"
     if not re.fullmatch(rf"v{number}\.{number}\.{number}(-(alpha|beta|rc)\.{number})?", args.version):
         parser.error("Expected vX.Y.Z or vX.Y.Z-(alpha|beta|rc).N")
-    for digest in (args.chat_digest, args.agent_digest, args.web_digest):
+    for digest in (args.chat_digest, args.agent_digest, args.web_digest, args.browser_digest, args.control_digest):
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             parser.error("Expected an immutable sha256 image digest")
     images = {"chat": "ghcr.io/waddleby/backend@" + args.chat_digest,
               "agent": "ghcr.io/waddleby/agent@" + args.agent_digest,
-              "web": "ghcr.io/waddleby/web@" + args.web_digest}
+              "web": "ghcr.io/waddleby/web@" + args.web_digest,
+              "browser": "ghcr.io/waddleby/browser@" + args.browser_digest,
+              "browser-control": "ghcr.io/waddleby/browser-control@" + args.control_digest}
 
     out = args.output
     out.mkdir()

@@ -217,11 +217,39 @@ func (p *process) Stop() {
 // back to running without its sandbox.
 var ErrSandbox = errors.New("Chrome could not start its sandbox. Install the seccomp profile from deploy/browser/seccomp.json and allow user namespaces on this host")
 
-func (c Chrome) Start(ctx context.Context) (Running, error) {
+var started = time.Now()
+
+// alone waits for the browser of another container, which an update can leave
+// running with the same profile. A relay stops its Chrome a minute after the last
+// connection. Then the lock goes away, or its container was killed.
+func (c Chrome) alone(ctx context.Context, until time.Time) error {
+	host, _ := os.Hostname()
+	for {
+		// Chrome's lock is a link to "host-process".
+		owner, err := os.Readlink(filepath.Join(c.Profile, "SingletonLock"))
+		if err != nil || strings.HasPrefix(owner, host+"-") || time.Now().After(until) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+func (c Chrome) unlock() {
 	for _, name := range []string{"SingletonLock", "SingletonCookie", "SingletonSocket"} {
-		// Left behind when the container was killed. This is the only Chrome here.
 		_ = os.Remove(filepath.Join(c.Profile, name))
 	}
+}
+
+func (c Chrome) Start(ctx context.Context) (Running, error) {
+	if err := c.alone(ctx, started.Add(75*time.Second)); err != nil {
+		return nil, err
+	}
+	// Left behind when the container was killed. This is the only Chrome here.
+	c.unlock()
 	screen := exec.Command("Xvfb", display, "-screen", "0", "2560x1600x24", "-nolisten", "tcp", "-noreset")
 	if err := screen.Start(); err != nil {
 		return nil, err
@@ -249,6 +277,8 @@ func (c Chrome) Start(ctx context.Context) (Running, error) {
 			sandbox = sandbox || strings.Contains(lines.Text(), "No usable sandbox") || strings.Contains(lines.Text(), "Failed to move to new namespace")
 		}
 		_ = p.chrome.Wait()
+		// Chrome keeps its lock when it is told to stop. The next container would wait for it.
+		c.unlock()
 		_ = screen.Process.Kill()
 		_ = screen.Wait()
 	}()

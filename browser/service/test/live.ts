@@ -18,7 +18,7 @@ class Owner {
   windows: WindowState[] = []
   got: FromService[] = []
   frames: { at: number; width: number; height: number; size: number }[] = []
-  #ws = new WebSocket('ws://browser:9400/v1/live', { headers })
+  #ws = new WebSocket('ws://browser-control:9400/v1/live', { headers })
   slow = 0
   ready = new Promise((done, fail) => { this.#ws.once('open', done); this.#ws.once('error', fail) })
   constructor() {
@@ -60,7 +60,7 @@ class Owner {
 const run = (n: number) => `${n}1111111-1111-4111-8111-111111111111`
 interface Answer { open: boolean; driver: string; asks?: string; private?: boolean; form?: any; step?: Step; picture?: string; status: number; window: string; page: string; image: string; url: string; title: string; error: string; note?: string; tabs?: { tab: string; url: string; title: string; current?: boolean }[]; pages?: { tab?: string; url: string; title?: string; page?: string; clipped?: boolean; problem?: string }[]; steps?: { url: string; step: Step; picture?: string }[] }
 async function pip(body: object): Promise<Answer> {
-  const r = await fetch('http://browser:9400/v1/agent', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })
+  const r = await fetch('http://browser-control:9400/v1/agent', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })
   return { status: r.status, ...(await r.json() as Omit<Answer, 'status'>) }
 }
 const ref = (page: string, name: string, role = '') => page.split('\n').find((l) => l.includes(`${role}"${name}"`))?.match(/\[ref=(\w+)\]/)?.[1] ?? assert.fail('No ' + name + ' in\n' + page)
@@ -74,7 +74,7 @@ after(() => owner.close())
 
 test('the service needs its token and refuses web pages', async () => {
   for (const h of [{}, { Authorization: 'Bearer nope' }, { ...headers, Origin: 'http://lago.test' }])
-    await assert.rejects(new Promise((done, fail) => new WebSocket('ws://browser:9400/v1/live', { headers: h }).once('open', done).once('error', fail)))
+    await assert.rejects(new Promise((done, fail) => new WebSocket('ws://browser-control:9400/v1/live', { headers: h }).once('open', done).once('error', fail)))
 })
 
 test('the owner browses, types and answers dialogs', async () => {
@@ -211,7 +211,7 @@ test('Pip searches, but only the owner sends contact details', async () => {
   await pip({ action: 'end' })
 })
 
-const form = async (body: { form: string; values: object; run?: string }) => (await fetch('http://browser:9400/v1/form', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })).json() as Promise<{ state: string; message?: string; step?: Step; picture?: string }>
+const form = async (body: { form: string; values: object; run?: string }) => (await fetch('http://browser-control:9400/v1/form', { method: 'POST', headers, body: JSON.stringify({ run: run(1), ...body }) })).json() as Promise<{ state: string; message?: string; step?: Step; picture?: string }>
 const received = async () => Number((await pip({ action: 'open', url: 'http://demo.test/received', run: run(7) })).page.match(/(\d+) submissions/)?.[1])
 
 test('the owner fills in and confirms a reservation, and Pip never sees the details', async () => {

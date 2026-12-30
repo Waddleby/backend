@@ -2,12 +2,15 @@ package browser
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -126,5 +129,44 @@ func TestRelayNeedsTheToken(t *testing.T) {
 	relay.Close()
 	if starts != 1 || stops.Load() != 1 {
 		t.Fatal(starts, stops.Load())
+	}
+}
+
+// Two browsers must never write to one profile.
+func TestProfileInUse(t *testing.T) {
+	c := Chrome{Profile: t.TempDir()}
+	lock := filepath.Join(c.Profile, "SingletonLock")
+	wait := func(until time.Duration) time.Duration {
+		at := time.Now()
+		if err := c.alone(t.Context(), at.Add(until)); err != nil {
+			t.Fatal(err)
+		}
+		return time.Since(at)
+	}
+	host, _ := os.Hostname()
+	for _, owner := range []string{"", host + "-7"} {
+		if owner != "" {
+			if err := os.Symlink(owner, lock); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if took := wait(time.Minute); took > 5*time.Second {
+			t.Fatal("waited for nobody", owner, took)
+		}
+	}
+	if err := errors.Join(os.Remove(lock), os.Symlink("another-7", lock)); err != nil {
+		t.Fatal(err)
+	}
+	if took := wait(time.Second); took < time.Second {
+		t.Fatal("did not wait for the browser of another container", took)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	if c.alone(ctx, time.Now().Add(time.Minute)) == nil {
+		t.Fatal("kept waiting after nobody wanted it anymore")
+	}
+	time.AfterFunc(700*time.Millisecond, func() { _ = os.Remove(lock) })
+	if took := wait(time.Minute); took > 10*time.Second {
+		t.Fatal("did not notice that the other one stopped", took)
 	}
 }

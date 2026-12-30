@@ -50,7 +50,7 @@ func browserFlag(c *cobra.Command) {
 
 func browserKey(conn connection, address string) (string, error) {
 	if u, err := url.Parse(address); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
-		return "", startupError{hint: "browser-url needs an address such as http://browser:9400"}
+		return "", startupError{hint: "browser-url needs an address such as http://browser-control:9400"}
 	}
 	return conn.secret("browser_token")
 }

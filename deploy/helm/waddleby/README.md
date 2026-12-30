@@ -120,13 +120,13 @@ During maintenance, stop the previous API and worker and verify your backup. Run
 
 ## Browser
 
-`browser.enabled` adds a [Chrome that you open in Waddleby](../../browser.md). Three things are needed first.
+`browser.enabled` adds a [Chromium that you open in Waddleby](../../browser.md). The chart of a release names its two images by digest. Three things are needed first.
 
 1. Add `browser_token` and `chrome_token` to the Secret, each from `openssl rand -hex 32`.
-2. Put [seccomp.json](../../browser/seccomp.json) on every node that can run the Chrome pod, as `profiles/waddleby-chrome.json` below the kubelet’s seccomp directory, usually `/var/lib/kubelet/seccomp`. Without the file the pod reports `CreateContainerError`. On Talos 1.14 use `machine.seccompProfiles`.
+2. Put [seccomp.json](../../browser/seccomp.json) on every node that can run the browser pod, as `profiles/waddleby-chrome.json` below the kubelet’s seccomp directory, usually `/var/lib/kubelet/seccomp`. Without the file the pod reports `CreateContainerError`. On Talos 1.14 use `machine.seccompProfiles`.
 3. Allow user namespaces on those nodes. Talos sets `user.max_user_namespaces` to `0` by default.
 
-The pods fit the `restricted` Pod Security Standard. `browser.userNamespace` also gives Chrome its own user IDs, which needs Kubernetes 1.33 and a volume that isn’t NFS. `browser.runtimeClassName` selects a stronger runtime such as gVisor, which is untested. The network policies let Chrome reach its proxy and DNS, and need a network plugin that enforces them.
+The pods fit the `restricted` Pod Security Standard. `browser.userNamespace` also gives the browser its own user IDs, which needs Kubernetes 1.33 and a volume that isn’t NFS. `browser.runtimeClassName` selects a stronger runtime such as gVisor, which is untested. The network policies let the browser reach its proxy and DNS, and need a network plugin that enforces them.
 
 ## Usage settings
 

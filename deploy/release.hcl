@@ -9,6 +9,11 @@ function "tag" {
 }
 
 group "default" {
+  targets = ["chat", "agent", "browser", "browser-control"]
+}
+
+# What every commit on main publishes. The browser changes less and takes longer.
+group "main" {
   targets = ["chat", "agent"]
 }
 
@@ -39,4 +44,28 @@ target "agent" {
     "org.opencontainers.image.title" = "Waddleby agent"
   }
   tags = [tag("agent")]
+}
+
+target "browser" {
+  inherits = ["chat"]
+  dockerfile = "browser/chrome/Dockerfile"
+  target = "browser"
+  labels = {
+    "org.opencontainers.image.title" = "Waddleby browser"
+    "org.opencontainers.image.description" = "Chromium from Debian for the optional shared browser"
+    # Ours is Apache-2.0. NOTICE says where the licenses of Chromium and Debian are.
+    "org.opencontainers.image.licenses" = ""
+  }
+  tags = [tag("browser")]
+}
+
+target "browser-control" {
+  inherits = ["chat"]
+  dockerfile = "browser/service/Dockerfile"
+  target = "browser-control"
+  labels = {
+    "org.opencontainers.image.title" = "Waddleby browser control"
+    "org.opencontainers.image.description" = "Operates the optional shared browser and decides who controls it"
+  }
+  tags = [tag("browser-control")]
 }

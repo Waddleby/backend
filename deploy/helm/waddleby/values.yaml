@@ -6,9 +6,9 @@ images:
   # only the pages, without a restart of anything else.
   web: waddleby-web:local
   caddy: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-  # Only used with browser.enabled.
+  # Only used with browser.enabled. browser is Chromium.
   browser: waddleby-browser:local
-  chrome: waddleby-chrome:local
+  browser-control: waddleby-browser-control:local
   pullPolicy: Never
   pullSecrets: []
   postgres: docker.io/library/postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
@@ -62,7 +62,7 @@ push:
   sandbox: false
 
 # A browser that you and Pip can use. Read "Browser" in README.md first, because
-# every node that can run Chrome needs a security profile.
+# every node that can run the browser needs a security profile.
 browser:
   enabled: false
   # Set to false to keep Pip out and browse alone.
@@ -71,7 +71,7 @@ browser:
   jobs: 3
   # The profile's path below the kubelet's seccomp directory.
   seccompProfile: profiles/waddleby-chrome.json
-  # Gives the Chrome pod its own user IDs. Needs Kubernetes 1.33 and no NFS volume.
+  # Gives the browser pod its own user IDs. Needs Kubernetes 1.33 and no NFS volume.
   userNamespace: false
   # Such as gvisor. Empty uses the cluster's default runtime.
   runtimeClassName: ""
@@ -155,10 +155,10 @@ resources:
   migrate:
     requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}
-  browser:
+  browser-control:
     requests: {cpu: 50m, memory: 128Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}
-  chrome:
+  browser:
     requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 128Mi}
     limits: {cpu: "2", memory: 3Gi, ephemeral-storage: 1Gi}
   browser-proxy:

@@ -109,6 +109,16 @@ Jay sends nothing but searches alone. For every form that would book, sign in or
 
 The confirmation covers the exact form, so this is not an exception to exact approval. A site the owner trusts permanently would be one. Then a task could be approved once for an outcome: one site, one submission, the details that count and a time limit. Payments, messages to people, public posts, deletion, uploads, new accounts and changes to passwords or security would still ask.
 
+## Published images
+
+Decided on 30 December 2026, with names that the owner chose. A release publishes `browser` with Chromium and `browser-control`, which operates it. `browser-proxy` stays a second start of the server image.
+
+- **Chromium from Debian, not Google Chrome.** Google's terms don't allow passing Chrome on. Debian keeps a version for longer and brings security fixes into it. Some sites may treat Chromium a little worse.
+- **Two containers, not one.** Only Chromium gets the looser rules that its sandbox needs, and what decides about forms and sign-ins runs where a broken Chromium can't change it. One container with two users would have to start as root. The split doesn't protect the logins in the browser itself.
+- **No image for the proxy.** It has no secret, and an own image would only add one more thing to sign.
+- **Not Iron Proxy.** It is made for lists of allowed domains, opens TLS by default and writes down each host. Ours is 167 lines for exactly one rule: everything public, nothing private.
+- **Part of the normal release,** so the versions always fit. The images aren't built for each commit, because they take longer and change less.
+
 ## Known limits
 
 - The browser service recognizes a submission by its form. A site that sends with scripts only is left to Jay’s instructions until the owner's details, a sign-in or their typing are involved. Then every button waits.

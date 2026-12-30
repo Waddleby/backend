@@ -16,6 +16,27 @@ Voice samples
 marin.wav, cedar.wav and coral.wav in api/samples are generated voices. They
 were made once with GPT-Live 1.2, with stock settings and a fixed greeting.
 
+Images of the optional browser
+The image browser contains Chromium from Debian, a virtual screen, fonts and a
+small relay of ours. The image browser-control contains Node.js, the packages in
+browser/service/package.json and our code. Both are based on Debian and contain
+its packages unchanged. Chromium is a trademark of Google LLC.
+
+  Debian packages              /usr/share/doc/*/copyright
+  Node.js                      /usr/local/LICENSE
+  Node.js packages             next to each package in /app/node_modules
+  Exact versions (browser)     /usr/share/doc/waddleby/debian-packages.txt
+  Both images                  the SPDX inventory of each release
+
+patchright-core in browser-control is Playwright, Copyright (c) Microsoft
+Corporation, patched by https://github.com/Kaliiiiiiiiii-Vinyzu/patchright. It is
+under the Apache License 2.0, which is in the image as LICENSE.
+
+The source of every Debian package is at https://snapshot.debian.org. If you
+cannot find the source of something in an image that we published, open an issue
+in this repository, and we provide it. This holds for three years from the day
+that the release with this image was published.
+
 Artwork
 The Apache License covers the code. It does not cover our artwork: Pip, the app
 icons, the logo, and our own pictures and screenshots. All rights to it are

@@ -3,12 +3,13 @@
 # Use resolved modules so replacements carry their own attribution.
 set -eu
 dest=${1:?output directory}
+program=${2:-./cmd/waddleby}
 mkdir -p "$dest"
 cp LICENSE NOTICE "$dest/"
 goroot=$(go env GOROOT)
 if [ ! -f "$goroot/LICENSE" ]; then goroot=$(dirname "$goroot"); fi
 cp "$goroot/LICENSE" "$dest/GO-LICENSE"
-go list -mod=readonly -deps -f '{{with .Module}}{{if not .Main}}{{with .Replace}}{{.Path}}@{{.Version}} {{.Dir}}{{else}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}{{end}}' ./cmd/waddleby > "$dest/modules.tmp"
+go list -mod=readonly -deps -f '{{with .Module}}{{if not .Main}}{{with .Replace}}{{.Path}}@{{.Version}} {{.Dir}}{{else}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}{{end}}' "$program" > "$dest/modules.tmp"
 LC_ALL=C sort -u "$dest/modules.tmp" > "$dest/graph.tmp"
 while read -r module dir; do
     [ -n "$module" ] || continue
