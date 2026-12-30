@@ -380,7 +380,7 @@ test('after a sign-in a setting that can save by itself needs the owner', async 
     assert.ok(asked, error)
     assert.deepEqual([asked.button, asked.details], [button, [{ label: button.replace(/^.*?: /, ''), value }]])
     assert.equal(asked.fields.length, given ? 1 : 0)
-    assert.doesNotMatch(asked.summary.join(), /2026/, 'the footer has nothing to decide about')
+    assert.ok(asked.summary.includes('Total CHF 240.00') && !asked.summary.join().includes('2026'), 'a total also counts in a footer, a copyright never')
     assert.equal((await form({ form: asked.id, values: given ? { f1: given } : {} })).state, 'sent')
     page = (await pip({ action: 'read' })).page
     assert.match(page, saved)

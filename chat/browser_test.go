@@ -631,7 +631,7 @@ func TestBrowserDatabase(t *testing.T) {
 	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
 		return turn.Answer{}, errors.New("no model")
 	})
-	if h := f.history(""); card().State != "done" || h[len(h)-1].Body != "You declined the last form, so it wasn’t sent." {
+	if h := f.history(""); card().State != "done" || h[len(h)-1].Body != "The browser stopped working on this. Ask me to try again.\n\nYou declined the last form, so it wasn’t sent." {
 		t.Fatal("an error after a no", h[len(h)-1].Body)
 	}
 	// A later form counts again, and an agent that disappears doesn't end a job.
@@ -874,7 +874,7 @@ func TestBrowserDatabase(t *testing.T) {
 		if n := len(replay.Steps); n < 3 || replay.Steps[n-2].Tab != "t1" || replay.Steps[n-3].Tab != "t2" || !strings.HasSuffix(b.actions(), "tabs read tidy") {
 			t.Fatal("tabs", replay.Steps, b.actions())
 		}
-	}, "Found so far:\n\n- Pier, 19:00 ([pier.example](https://pier.example/))\n\nYou declined the last form, so it wasn’t sent.")
+	}, "Found so far:\n\n- Pier, 19:00 ([pier.example](https://pier.example/))\n\n"+turn.BrowserLimit+"\n\nYou declined the last form, so it wasn’t sent.")
 	job("Sending with findings", func() {
 		decide(`{"action":"decline","form":"`+b.form.ID+`"}`, nil)
 		save("20:00 is free")

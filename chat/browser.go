@@ -488,7 +488,7 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 
 const (
 	windowBack   = "The owner used the window and gave it back. Read the page to see what is different now, then go on or report."
-	formSent     = "The owner filled in and confirmed the form, and the button was pressed once. Read the page. If it confirms the result, report it with the confirmation number that the page shows, if there is one. If it shows a mistake, call request_form again and say which field the page rejects. If it asks for a code or another confirmation, call request_form for that. [hidden] stands for what the owner entered. Only you can't see it. Report that it was sent, never what it is, and don't ask for it."
+	formSent     = "The owner filled in and confirmed the form, and the button was pressed once. Read the page. If it confirms the result, report it with the confirmation number that the page shows, if there is one. If it shows a mistake, call request_form again and say which field the page rejects. If it asks for a code or another confirmation, call request_form for that. [hidden] stands for what the owner entered. Only you can't see it. Say that they entered it, never what it is, and don't ask for it."
 	siteOpened   = "The owner allowed the address and it is open now, in a new tab without the earlier login or tabs. Read the page. You can use only this site from now on."
 	formSignedIn = "The owner signed in with the form. Read the page and go on with the task. If the site asks for a code, call request_form for it. You see their account now, so report only what the task needs. [hidden] stands for what the owner entered. Never ask for it."
 	formChanged  = "The page changed before the owner's form was sent, so nothing was sent. Read the page, check that everything still fits the task, and call request_form again. Say what is different."
@@ -673,7 +673,7 @@ func (s *Store) breakBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, w
 		return err
 	}
 	if no {
-		why = "You declined the last form, so it wasn’t sent."
+		why += "\n\nYou declined the last form, so it wasn’t sent."
 	}
 	return s.endBrowser(ctx, tx, id, topic, state, found+"\n\n"+why)
 }
