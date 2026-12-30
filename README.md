@@ -26,7 +26,7 @@ Ask Pip to plan a day trip, watch for the ferry operator’s reply and remind yo
   <a href="docs/images/ferry-iphone.png"><img src="docs/images/ferry-iphone.png" width="24%" alt="For You on iPhone, asking whether to send an email that holds six ferry seats"></a>
 </p>
 
-*Fictional trip in the private Apple previews. The web app runs next to the server.*
+*Fictional trip in the [apps for Mac, iPhone and iPad](https://github.com/Waddleby/app-apple). The web app runs next to the server.*
 
 ## Run your own server
 
