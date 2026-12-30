@@ -5,6 +5,7 @@ import { tabsPerJob, type Chrome } from './chrome.ts'
 import type { Step } from './protocol.ts'
 import { check, conceal, covers, fill, prepare, unchanged, type Form, type Visit } from './form.ts'
 import { counts, isField, isPersonal, isSetting, onlyShows, reached, sends, words } from './guard.ts'
+import { contentFirst } from './order.ts'
 import { isSecret, mask, secretValues } from './secret.ts'
 import { domain } from './stay.ts'
 import type { Session, Window } from './window.ts'
@@ -603,7 +604,7 @@ export class Pip {
     window.session.stay.settle()
     if (!before || !after) throw new Refused('Part of this page can’t be read safely. Try again when it has loaded.')
     // What the owner entered can stand in any field or sentence.
-    const shown = conceal(mask(text, [...before, ...after]), window.session.entered)
+    const shown = contentFirst(conceal(mask(text, [...before, ...after]), window.session.entered))
     const elements = new Map<string, string>()
     for (const [, role, name, ref] of shown.matchAll(/^\s*- '?([a-z]+)(?: "((?:[^"\\]|\\.)*)")?[^\n]*?\[ref=(\w+)\]/gm))
       elements.set(ref!, name ? name.replaceAll('\\"', '"') : role!)
