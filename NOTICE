@@ -12,6 +12,10 @@ The chat and agent images include the Go toolchain license, the resolved
 production module list, and module license and notice files under
 /usr/share/doc/waddleby.
 
+Voice samples
+marin.wav, cedar.wav and coral.wav in api/samples are generated voices. They
+were made once with GPT-Live 1.2, with stock settings and a fixed greeting.
+
 Artwork
 The Apache License covers the code. It does not cover our artwork: Pip, the app
 icons, the logo, and our own pictures and screenshots. All rights to it are
