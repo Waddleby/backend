@@ -29,7 +29,8 @@ services:
       context: .
       dockerfile: browser/service/Dockerfile
       target: browser-control
-    depends_on: {browser: {condition: service_healthy}}
+    # Without a health condition, or a browser that can't start keeps the whole server from starting.
+    depends_on: [browser]
     init: true
     user: "10001:10001"
     networks: [browser-control, chromium]

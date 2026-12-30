@@ -40,6 +40,23 @@ jobs:
       - name: Browser service with a real browser
         run: sh browser/service/test/live.sh
 
+  # Containers as they are installed, with a page behind the proxy.
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [switch, blocked, kube]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *exact
+      - run: bash .github/ci/helm.sh
+      - name: Open a page in an installed browser
+        env:
+          PART: ${{ matrix.part }}
+        run: bash deploy/browser-test.sh "$PART"
+
   race:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -87,7 +104,7 @@ jobs:
           exit "$failed"
 
   result:
-    needs: [chrome, race, evals]
+    needs: [chrome, installed, race, evals]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -96,10 +113,11 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
           CHROME: ${{ needs.chrome.result }}
+          INSTALLED: ${{ needs.installed.result }}
           RACE: ${{ needs.race.result }}
           EVALS: ${{ needs.evals.result }}
         run: |
           verdict='**Do not release**'
-          if [[ $CHROME == success && $RACE == success && $EVALS == success ]]; then verdict='Ready to release'; fi
-          printf '%s: `%s`\n\n- Real browser: %s\n- Race detector: %s\n- Offline evals: %s\n' "$verdict" "$COMMIT" "$CHROME" "$RACE" "$EVALS" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ $CHROME == success && $INSTALLED == success && $RACE == success && $EVALS == success ]]; then verdict='Ready to release'; fi
+          printf '%s: `%s`\n\n- Real browser: %s\n- Installed browser: %s\n- Race detector: %s\n- Offline evals: %s\n' "$verdict" "$COMMIT" "$CHROME" "$INSTALLED" "$RACE" "$EVALS" | tee -a "$GITHUB_STEP_SUMMARY"
           [[ $verdict == Ready* ]]

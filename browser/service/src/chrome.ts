@@ -109,7 +109,8 @@ export class Chrome {
   }
   async #connect() {
     const { url, token } = this.#options
-    const connection = await chromium.connectOverCDP(url, { headers: token ? { Authorization: 'Bearer ' + token } : {}, noDefaults: true, timeout: 45_000 })
+    // The relay answers once Chrome runs. It gives up first, so its reason arrives here.
+    const connection = await chromium.connectOverCDP(url, { headers: token ? { Authorization: 'Bearer ' + token } : {}, noDefaults: true, timeout: 120_000 })
     this.#connection = connection
     connection.on('disconnected', () => { if (this.#connection === connection) this.#lost() })
     const context = connection.contexts()[0]

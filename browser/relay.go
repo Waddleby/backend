@@ -6,13 +6,16 @@ import (
 	"crypto/subtle"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -27,6 +30,8 @@ type Relay struct {
 	// Idle is how long Chrome keeps running without a connection.
 	Idle  time.Duration
 	Start func(context.Context) (Running, error)
+	// Ready says why Chrome could never start here. Once it could, nobody asks again.
+	Ready func(context.Context) error
 
 	mu    sync.Mutex
 	run   Running
@@ -46,7 +51,17 @@ const messageLimit = 64 << 20
 
 func (l *Relay) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	var ready atomic.Bool
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if !ready.Load() {
+			if err := l.Ready(r.Context()); err != nil {
+				http.Error(w, err.Error(), http.StatusServiceUnavailable)
+				return
+			}
+			ready.Store(true)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /{$}", l.connect)
 	return mux
 }
@@ -215,20 +230,73 @@ func (p *process) Stop() {
 
 // ErrSandbox explains the most likely setup mistake. The browser never falls
 // back to running without its sandbox.
-var ErrSandbox = errors.New("Chrome could not start its sandbox. Install the seccomp profile from deploy/browser/seccomp.json and allow user namespaces on this host")
+var ErrSandbox = errors.New("Chrome could not start its sandbox. The container needs the seccomp profile from deploy/browser/seccomp.json, and this host has to allow user namespaces. On Ubuntu it also needs an AppArmor profile, which Docker and containerd normally give it. See “Chrome’s sandbox” in deploy/browser.md")
 
-var started = time.Now()
+// Sandboxed tries what Chrome's sandbox needs, so a host that blocks it is noticed
+// before somebody opens the browser. Only a clear refusal counts.
+func Sandboxed(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "unshare", "--user", "--map-root-user", "true").CombinedOutput()
+	if _, refused := errors.AsType[*exec.ExitError](err); refused && ctx.Err() == nil {
+		return fmt.Errorf("%w (%s)", ErrSandbox, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+var fileLock = syscall.FcntlFlock
+
+// The storage of another machine, as NFS, SMB, FUSE, Ceph and 9P. Two nodes don't
+// always see each other's locks there.
+var remote = []uint32{0x6969, 0xff534d42, 0xfe534d42, 0x65735546, 0xc36400, 0x01021997}
+
+// inUse reports whether a running browser has this profile, also one in another
+// container. Chrome locks its databases while it runs, and the kernel ends such a
+// lock with the process. SingletonLock can't say it. It stays after a stop.
+func (c Chrome) inUse() (bool, error) {
+	for _, at := range []string{"*", "*/*"} {
+		files, _ := filepath.Glob(filepath.Join(c.Profile, "Default", at, "LOCK"))
+		for _, name := range files {
+			f, err := os.Open(name)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return false, err
+			}
+			lock := syscall.Flock_t{Type: syscall.F_WRLCK}
+			err = fileLock(f.Fd(), syscall.F_GETLK, &lock)
+			_ = f.Close()
+			if err != nil || lock.Type != syscall.F_UNLCK {
+				return err == nil, err
+			}
+		}
+	}
+	var storage syscall.Statfs_t
+	if err := syscall.Statfs(c.Profile, &storage); err == nil && slices.Contains(remote, uint32(storage.Type)) {
+		return false, errors.New("this storage can't say who else uses it")
+	}
+	return false, nil
+}
 
 // alone waits for the browser of another container, which an update can leave
-// running with the same profile. A relay stops its Chrome a minute after the last
-// connection. Then the lock goes away, or its container was killed.
-func (c Chrome) alone(ctx context.Context, until time.Time) error {
-	host, _ := os.Hostname()
-	for {
-		// Chrome's lock is a link to "host-process".
-		owner, err := os.Readlink(filepath.Join(c.Profile, "SingletonLock"))
-		if err != nil || strings.HasPrefix(owner, host+"-") || time.Now().After(until) {
+// running with the same profile. It stops a minute after its last connection.
+// Two browsers must never write to one profile.
+func (c Chrome) alone(ctx context.Context, most time.Duration) error {
+	for end := time.Now().Add(most); ; {
+		used, err := c.inUse()
+		if err != nil {
+			// Without a lock file nobody else was here. With one, a browser that
+			// still ran has stopped by the end.
+			host, _ := os.Hostname()
+			owner, gone := os.Readlink(filepath.Join(c.Profile, "SingletonLock"))
+			used = gone == nil && !strings.HasPrefix(owner, host+"-") && time.Now().Before(end)
+		}
+		if !used {
 			return nil
+		}
+		if time.Now().After(end) {
+			return errors.New("another browser still uses this profile. Stop its container, for Compose with --remove-orphans")
 		}
 		select {
 		case <-ctx.Done():
@@ -245,10 +313,10 @@ func (c Chrome) unlock() {
 }
 
 func (c Chrome) Start(ctx context.Context) (Running, error) {
-	if err := c.alone(ctx, started.Add(75*time.Second)); err != nil {
+	if err := c.alone(ctx, 80*time.Second); err != nil {
 		return nil, err
 	}
-	// Left behind when the container was killed. This is the only Chrome here.
+	// Left behind by a browser that is gone.
 	c.unlock()
 	screen := exec.Command("Xvfb", display, "-screen", "0", "2560x1600x24", "-nolisten", "tcp", "-noreset")
 	if err := screen.Start(); err != nil {
@@ -277,7 +345,7 @@ func (c Chrome) Start(ctx context.Context) (Running, error) {
 			sandbox = sandbox || strings.Contains(lines.Text(), "No usable sandbox") || strings.Contains(lines.Text(), "Failed to move to new namespace")
 		}
 		_ = p.chrome.Wait()
-		// Chrome keeps its lock when it is told to stop. The next container would wait for it.
+		// Chrome leaves them behind, and some storage has nothing better to go by.
 		c.unlock()
 		_ = screen.Process.Kill()
 		_ = screen.Wait()
