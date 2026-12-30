@@ -51,7 +51,7 @@ const pages: Record<string, string> = {
     <input type=range aria-label="Volume" value=0 onchange="save('volume '+value)"> <input aria-label="Nom à afficher" onchange="save('name')"> <input aria-label="Preise bis" onchange="save('price')"> <input aria-label="Rechercher">
     <form><input type=search aria-label="Jobs"><input aria-label="Research interests" onchange="save('interests')"></form>
     <div role=tab aria-label="Card" style="width:200px"><button style="width:200px" onclick="save('card paused')">Pause</button></div> <button aria-expanded=false>More</button>
-    <form action="/done"><label><input type=checkbox name=seat> Window seat</label><select aria-label="Guests" name=guests><option>1<option>2</select><input aria-label="Row" name=row><button>Go</button></form>`),
+    <form action="/done"><label><input type=checkbox name=seat> Window seat</label><select aria-label="Guests" name=guests><option>1<option>2</select><input aria-label="Row" name=row><button>Go</button></form><footer>© 2026 Lago</footer>`),
   // All forms are sent by a script only.
   '/scripts': html('Scripts', `<h1>Scripts</h1><p id=s>Nothing sent</p><form onsubmit="event.preventDefault();s.textContent='Found '+to.value"><input aria-label="To" name=to><button>Search flights</button></form>
     <form onsubmit="event.preventDefault();s.textContent='Icon '+query.value"><input aria-label="Products" name=query><button><svg width=16 height=16></svg></button></form>

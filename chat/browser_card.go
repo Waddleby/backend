@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	formDeclined = "The owner declined the form, so nothing was sent. Don't prepare the same one again. If they said what to change, do that. Otherwise report what you found."
+	formDeclined = "The owner declined the form, so nothing was sent. Don't prepare the same one again. If they said what to change, do that. Otherwise go on with the rest of the task, and say in the report what they declined."
 	askedAgain   = "The owner didn't answer in time. Nothing was sent, and the page is closed. Now they want to be asked again. Open the page again and check that price, time and conditions are still the same. Then ask again and say what is different."
 )
 

@@ -128,7 +128,7 @@ func (l *realLab) post(path string, body any) ([]byte, error) {
 
 // What chat/browser.go tells the agent after the owner acted.
 const (
-	realSent     = "The owner filled in and confirmed the form, and the button was pressed once. Read the page. If it confirms the result, report it with its reference. If it shows a mistake, call request_form again and say which field the page rejects. If it asks for a code or another confirmation, call request_form for that. [hidden] stands for what the owner entered. Never ask for it."
+	realSent     = "The owner filled in and confirmed the form, and the button was pressed once. Read the page. If it confirms the result, report it with its reference. If it shows a mistake, call request_form again and say which field the page rejects. If it asks for a code or another confirmation, call request_form for that. [hidden] stands for what the owner entered. Only you can't see it. Report that it was sent, never what it is, and don't ask for it."
 	realSignedIn = "The owner signed in with the form. Read the page and go on with the task. If the site asks for a code, call request_form for it. You see their account now, so report only what the task needs. [hidden] stands for what the owner entered. Never ask for it."
 	realChanged  = "The page changed before the owner's form was sent, so nothing was sent. Read the page, check that everything still fits the task, and call request_form again. Say what is different."
 	realUnsure   = "It is unclear whether the owner's form was sent. Read the page to find out. Never send it again without asking the owner first."
