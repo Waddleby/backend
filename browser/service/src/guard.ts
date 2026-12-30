@@ -17,27 +17,30 @@ const personal = [
 
 export const isPersonal = (field: Locator) => field.evaluate((e, selector) => e.matches(selector), personal)
 const word = (words: string) => `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`
+// What the button of a search says.
 const searching = [
   'search|find|filter|(?:show|see|view) (?:results|offers|prices|times|dates)|check (?:prices|dates|times)|availability',
   '\\p{L}*(?<!be|ge|ver|unter)suche|suchen|finden|filtern|anzeigen|verfügbarkeit|preise',
   'rechercher?|chercher|trouver|filtrer|afficher|disponibilités?',
   'cerca|ricerca|trova|filtra|mostra|disponibilità',
 ].map(word).join('|')
+// A field with one of those words can hold a price or a display name. These only mean a search.
+const searched = word('search|suche|suchen|rechercher|chercher|cerca|ricerca')
 /**
  * True for a search: by its role, as a form that only asks for a page, or by the
  * words of its button, its fields or the form. For a text that is typed, only the
  * field itself counts, and its words have to begin with the search.
  */
-const isSearch = (control: Control, typed = false) => control.evaluate((e, { searching, typed }) => {
+const isSearch = (control: Control, typed = false) => control.evaluate((e, { searching, searched, typed }) => {
   const form = typed ? null : (e as HTMLInputElement).form ?? e.closest('form'), fields = form ? [...form.querySelectorAll<HTMLInputElement>('input:not([type=hidden])')] : [e as HTMLInputElement]
   if (e.closest('[role=search],search') || form?.getAttribute('method')?.toLowerCase() === 'get' || fields.some((f) => f.matches('[type=search],[role=searchbox],[name=q],[name=query]'))) return true
   const at = e.closest('button,input') as HTMLButtonElement | null, submits = (b: Element | null) => ['submit', 'image'].includes((b as HTMLButtonElement | null)?.type ?? '')
   const button = typed ? null : submits(at) ? at : [...form?.querySelectorAll<HTMLButtonElement>('button,input') ?? []].find(submits)
-  const words = RegExp((typed ? '^\\s*' : '') + `(?:${searching})`, 'iu')
-  if (button && words.test([button.innerText, button.value, button.title, button.getAttribute('aria-label')].join(' '))) return true
+  if (button && RegExp(searching, 'iu').test([button.innerText, button.value, button.title, button.getAttribute('aria-label')].join(' '))) return true
   // Many have an icon as their button, or none.
+  const words = RegExp((typed ? '^\\s*' : '') + `(?:${searched})`, 'iu')
   return [form, ...fields].some((f) => f && [f.getAttribute('aria-label'), f.getAttribute('placeholder'), ...[...(f as HTMLInputElement).labels ?? []].map((l) => l.textContent)].some((t) => words.test(t ?? '')))
-}, { searching, typed })
+}, { searching, searched, typed })
 /** True if using this control could send something that counts. Pressing Enter in a field counts as using its form. */
 export const sends = async (control: Control) => control.evaluate((e, { selector, search }) => {
   const form = (e as HTMLInputElement).form ?? e.closest('form')

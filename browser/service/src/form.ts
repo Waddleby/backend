@@ -128,7 +128,8 @@ async function look(submit: Locator, fields: Locator[], setting: boolean): Promi
     details.splice(20)
     // A button to cancel or delete often stands alone. What it is about stands next to it.
     const choices = (e: Element) => [...e.querySelectorAll('button,option,label,a')].map((b) => clean(b.textContent, 300))
-    const facts = (e: Element) => [...new Set((e as HTMLElement).innerText.split('\n').map((l) => clean(l, 300)).filter((l) => /\d/.test(l)))].slice(0, 200)
+    // A copyright has a year, but nothing to decide about.
+    const facts = (e: Element) => [...new Set((e as HTMLElement).innerText.split('\n').map((l) => clean(l, 300)).filter((l) => /\d/.test(l) && !/^(?:©|\(c\)|copyright)/i.test(l)))].slice(0, 200)
     let near: Element = around
     while (near !== document.body && near.parentElement && !facts(near).some((l) => !choices(near).includes(l))) near = near.parentElement
     return {

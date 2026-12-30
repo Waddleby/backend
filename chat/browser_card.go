@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	formDeclined = "The owner declined the form, so nothing was sent. Don't prepare the same one again. If they said what to change, do that. Otherwise report what you found."
+	formDeclined = "The owner declined the form, so nothing was sent. Don't prepare the same one again. If they said what to change, do that. Otherwise go on with the parts of the task that don't depend on it, and say in the report what they declined."
 	askedAgain   = "The owner didn't answer in time. Nothing was sent, and the page is closed. Now they want to be asked again. Open the page again and check that price, time and conditions are still the same. Then ask again and say what is different."
 )
 
@@ -75,7 +75,9 @@ func decideForm(ctx context.Context, tx pgx.Tx, id string, f *agenttools.Browser
 // declinedLast reports whether the owner's no to a form is the last thing that
 // happened to a job. Whatever comes later leaves a newer note.
 func declinedLast(ctx context.Context, tx pgx.Tx, id string) (declined bool, err error) {
-	err = tx.QueryRow(ctx, "SELECT coalesce((SELECT body=$2 FROM browser_notes WHERE run_id=$1 ORDER BY n DESC LIMIT 1),false)", id, formDeclined).Scan(&declined)
+	// The note and the decision are from one transaction, so they have the same time.
+	err = tx.QueryRow(ctx, `SELECT coalesce((SELECT max(at) FROM browser_notes WHERE run_id=$1)=
+ (SELECT max(at) FROM browser_messages WHERE run_id=$1 AND decision->>'kind'='decline'),false)`, id).Scan(&declined)
 	return declined, err
 }
 

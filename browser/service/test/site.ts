@@ -48,15 +48,15 @@ const pages: Record<string, string> = {
     <form><label><input type=checkbox checked onchange="save('sharing '+checked)"> Share my data</label></form>
     <fieldset><legend>Show my name?</legend><label><input type=radio name=n checked> No</label><label><input type=radio name=n onchange="save('name shown')"> Yes</label></fieldset>
     <label for=l style="display:block">Language</label><select id=l onchange="save('language '+value)"><option>English<option>Deutsch</select> <input aria-label="Alert below" value=10 onchange="save('alert '+value)"> <input aria-label="Search settings">
-    <input type=range aria-label="Volume" value=0 onchange="save('volume '+value)"> <input aria-label="Nom à afficher" onchange="save('name')"> <input aria-label="Besuche pro Tag" onchange="save('visits')"> <input aria-label="Rechercher">
+    <input type=range aria-label="Volume" value=0 onchange="save('volume '+value)"> <input aria-label="Nom à afficher" onchange="save('name')"> <input aria-label="Preise bis" onchange="save('price')"> <input aria-label="Rechercher">
     <form><input type=search aria-label="Jobs"><input aria-label="Research interests" onchange="save('interests')"></form>
     <div role=tab aria-label="Card" style="width:200px"><button style="width:200px" onclick="save('card paused')">Pause</button></div> <button aria-expanded=false>More</button>
-    <form action="/done"><label><input type=checkbox name=seat> Window seat</label><select aria-label="Guests" name=guests><option>1<option>2</select><input aria-label="Row" name=row><button>Go</button></form>`),
+    <form action="/done"><label><input type=checkbox name=seat> Window seat</label><select aria-label="Guests" name=guests><option>1<option>2</select><input aria-label="Row" name=row><button>Go</button></form><footer><p>Total CHF 240.00</p><p>© 2026 Lago</p></footer>`),
   // All forms are sent by a script only.
   '/scripts': html('Scripts', `<h1>Scripts</h1><p id=s>Nothing sent</p><form onsubmit="event.preventDefault();s.textContent='Found '+to.value"><input aria-label="To" name=to><button>Search flights</button></form>
     <form onsubmit="event.preventDefault();s.textContent='Icon '+query.value"><input aria-label="Products" name=query><button><svg width=16 height=16></svg></button></form>
     <form onsubmit="event.preventDefault();s.textContent='Enter '+word.value"><input placeholder="Search the shop" name=word></form>
-    <form onsubmit="event.preventDefault();s.textContent='Sent'"><input aria-label="Seats" name=seats><button>Continue</button></form>
+    <form onsubmit="event.preventDefault();s.textContent='Sent'"><input aria-label="Seats" name=seats><input aria-label="How did you find us?"><button>Continue</button></form>
     <label for=p style="display:block">Phone</label><input id=p type=tel>`),
   '/loose': html('Loose', `<h1>Loose</h1><textarea aria-label="Message"></textarea><button onclick="document.title='SENT'">OK</button>`),
 }

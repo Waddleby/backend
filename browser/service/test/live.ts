@@ -368,7 +368,7 @@ test('after a sign-in a setting that can save by itself needs the owner', async 
   await pip({ action: 'end' })
   await signIn('http://lago.test/signin')
   page = (await pip({ action: 'open', url: 'http://lago.test/settings' })).page
-  const ask = [['click', 'Newsletter'], ['click', 'Share my data', 'checkbox '], ['click', 'Yes', 'radio '], ['choose', 'Language', 'combobox '], ['type', 'Alert below'], ['click', 'Card'], ['click', 'Volume'], ['type', 'Research interests'], ['type', 'Nom à afficher'], ['type', 'Besuche pro Tag']]
+  const ask = [['click', 'Newsletter'], ['click', 'Share my data', 'checkbox '], ['click', 'Yes', 'radio '], ['choose', 'Language', 'combobox '], ['type', 'Alert below'], ['click', 'Card'], ['click', 'Volume'], ['type', 'Research interests'], ['type', 'Nom à afficher'], ['type', 'Preise bis']]
   for (const [action, name, role] of ask) assert.match((await pip({ action, ref: ref(page, name!, role), text: 'Deutsch' })).error, /confirm/, name)
   assert.match((await pip({ action: 'choose', ref: beside(page, 'Language'), text: 'Deutsch' })).error, /isn’t the field itself/)
   assert.match((await pip({ action: 'read' })).page, /Nothing saved/)
@@ -380,6 +380,7 @@ test('after a sign-in a setting that can save by itself needs the owner', async 
     assert.ok(asked, error)
     assert.deepEqual([asked.button, asked.details], [button, [{ label: button.replace(/^.*?: /, ''), value }]])
     assert.equal(asked.fields.length, given ? 1 : 0)
+    assert.ok(asked.summary.includes('Total CHF 240.00') && !asked.summary.join().includes('2026'), 'a total also counts in a footer, a copyright never')
     assert.equal((await form({ form: asked.id, values: given ? { f1: given } : {} })).state, 'sent')
     page = (await pip({ action: 'read' })).page
     assert.match(page, saved)
