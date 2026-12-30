@@ -40,8 +40,17 @@ const pages: Record<string, string> = {
   '/self': html('Self', `<h1>Code</h1><input aria-label="Sign-in code" name=otp autocomplete=one-time-code oninput="if(value.length>3)location='/member'"><button onclick="location='/member'">Continue</button>`),
   '/files': html('Files', `<h1>Files</h1><a href="/data.bin">Statement</a> <a href="/data.bin" target=_blank>Statement in a tab</a>`),
   // Knows a person by the address alone, and does everything in scripts.
-  '/manage': html('Appointment', `<h1>Friday, 14:30</h1><button onclick="document.title='MOVED'">Other times</button> <button onclick="fetch('/gone?key=4711',{method:'POST'}).then(()=>document.title='CANCELLED')">Cancel appointment</button>
+  '/manage': html('Appointment', `<h1>Friday, 14:30</h1><button onclick="this.textContent='Saturday, 9:00'">Other times</button> <button onclick="fetch('/gone?key=4711',{method:'POST'}).then(()=>document.querySelector('h1').textContent='Cancelled')">Cancel appointment</button>
     <form onsubmit="event.preventDefault();fetch('/gone?form=1',{method:'POST'}).then(()=>document.title='SENT')"><button>Termin absagen</button></form>`),
+  // Every change on the left saves at once, as in the settings of an account.
+  '/settings': html('Settings', `<h1>Settings</h1><p id=s>Nothing saved</p><script>const save=(t)=>fetch('/gone?set='+t,{method:'POST'}).then(()=>s.textContent='Saved '+t)</script>
+    <button role=switch aria-checked=false aria-label="Newsletter" onclick="this.ariaChecked=String(this.ariaChecked!=='true');save('newsletter '+this.ariaChecked)">o</button>
+    <label><input type=checkbox checked onchange="save('sharing '+checked)"> Share my data</label>
+    <select aria-label="Language" onchange="save('language '+value)"><option>English<option>Deutsch</select> <button aria-expanded=false>More</button>
+    <form action="/done"><label><input type=checkbox name=seat> Window seat</label><select aria-label="Guests" name=guests><option>1<option>2</select><button>Go</button></form>`),
+  // Both forms are sent by a script only.
+  '/scripts': html('Scripts', `<h1>Scripts</h1><p id=s>Nothing sent</p><form onsubmit="event.preventDefault();s.textContent='Found '+to.value"><input aria-label="To" name=to><button>Search flights</button></form>
+    <form onsubmit="event.preventDefault();s.textContent='Sent'"><input aria-label="Seats" name=seats><button>Continue</button></form>`),
   '/loose': html('Loose', `<h1>Loose</h1><textarea aria-label="Message"></textarea><button onclick="document.title='SENT'">OK</button>`),
 }
 // What reached the other site. Its frame may load, a page of it may not.

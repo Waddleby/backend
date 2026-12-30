@@ -13,16 +13,42 @@ const personal = [
 ].join(',')
 
 export const isPersonal = (field: Locator) => field.evaluate((e, selector) => e.matches(selector), personal)
+const word = (words: string) => `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`
+const searching = [
+  'search|find|filter|(?:show|see|view) (?:results|offers|prices|times|dates)|check (?:prices|dates|times)|availability',
+  '\\p{L}*suche|suchen|finden|filtern|anzeigen|verfügbarkeit|preise',
+  'rechercher?|chercher|trouver|filtrer|afficher|disponibilités?',
+  'cerca|ricerca|trova|filtra|mostra|disponibilità',
+].map(word).join('|')
 /** True if using this control could send something that counts. Pressing Enter in a field counts as using its form. */
-export const sends = (control: Locator) => control.evaluate((e, selector) => {
+export const sends = (control: Locator) => control.evaluate((e, { selector, searching }) => {
   const form = (e as HTMLInputElement).form ?? e.closest('form')
   // Searches ask for a page. Orders, bookings and sign-ins post something.
-  const at = e.closest('button,input') as HTMLButtonElement | null
-  if (form?.method === 'post' && !form.matches('[role=search]') && (!at || at.type !== 'button')) return true
+  const at = e.closest('button,input') as HTMLButtonElement | null, search = !!form?.closest('[role=search],search')
+  if (form?.method === 'post' && !search && (!at || at.type !== 'button')) return true
+  // A form without an address is sent by a script, which can post it anywhere.
+  if (form && at && !search && !['button', 'reset'].includes(at.type) && form.getAttribute('method')?.toLowerCase() !== 'get' && /^\s*(?:#|javascript:|$)/i.test(form.getAttribute('action') ?? '')) {
+    const submits = (b: Element) => ['submit', 'image'].includes((b as HTMLButtonElement).type)
+    const button = submits(at) ? at : [...form.querySelectorAll<HTMLButtonElement>('button,input')].find(submits)
+    const words = button ? [button.innerText, button.value, button.title, button.getAttribute('aria-label')].join(' ') : ''
+    if (!button?.hasAttribute('formaction') && !form.querySelector('[type=search],[role=searchbox],[name=q]') && !RegExp(searching, 'iu').test(words)) return true
+  }
   // A button outside any form can send every field on the page.
   const fields = [...(form ? form.elements : []), ...(form ?? document).querySelectorAll(selector)]
   return fields.some((f) => f.matches(selector) && !!((f as HTMLInputElement).value ?? f.textContent ?? '').trim() && !(f as HTMLInputElement).readOnly)
-}, personal)
+}, { selector: personal, searching })
+/** What a person switches or picks. */
+export const settings = '[role=switch],[role=checkbox],[role=radio],[role=option],[role=menuitemcheckbox],[role=menuitemradio],input[type=checkbox],input[type=radio],select'
+/**
+ * True for a control that can save by itself the moment it changes, as on the
+ * settings page of an account: every switch, and the others outside a form.
+ */
+export const isSetting = (control: Locator) => control.evaluate((e, settings) => {
+  const label = e.closest('a[href],button') ? null : e.closest('label')
+  // A click on the words of a dropdown only selects it.
+  const at = e.closest(settings) ?? [label?.control, label?.querySelector(settings)].find((c) => c?.matches(settings) && !c.matches('select'))
+  return !!at && (at.matches('[role=switch],input[switch]') || !(at as HTMLInputElement).form && !at.closest('form,[role=search],search'))
+}, settings)
 /** Choosing a date, opening a list or following a link only changes what is shown. */
 export const onlyShows = (control: Locator) => control.evaluate((e) => {
   const at = e.closest('button,input,select,summary,label,a[href],[role]') ?? e
@@ -32,7 +58,6 @@ export const onlyShows = (control: Locator) => control.evaluate((e) => {
   return !!link && link.getAttribute('role') !== 'button' && /^https?:$/.test(link.protocol) && link.href.split('#')[0] !== location.href.split('#')[0]
 })
 
-const word = (words: string) => `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`
 // Buttons that act on something that exists already, send something, or say that
 // they bind. "Reserve now" and "Add to cart" are missing on purpose: they often
 // only start something, and the end of it asks for the owner's details.

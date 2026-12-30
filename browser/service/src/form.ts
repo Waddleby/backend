@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Frame, Locator, Page } from 'patchright-core'
+import { settings } from './guard.ts'
 import { hidden, secretFields } from './secret.ts'
 
 export type FieldKind = 'text' | 'email' | 'tel' | 'number' | 'date' | 'password' | 'code' | 'area' | 'choice' | 'check'
@@ -33,17 +34,18 @@ interface Seen {
 }
 /** An address of another site that the owner may allow. It opens apart from everything before. */
 export interface Visit { form: Form; to: string; turn: number }
-export interface Prepared { form: Form; submit: Locator; fields: Locator[]; turn: number; before: Seen; stable: string[] }
+/** `setting` is a switch, a checkbox or a dropdown that saves by itself. No button sends it. */
+export interface Prepared { form: Form; submit: Locator; fields: Locator[]; turn: number; before: Seen; stable: string[]; setting: boolean }
 
 // Tokens a client may use for its own autofill. A site can't ask for anything else this way.
 const tokens = ['name', 'given-name', 'family-name', 'email', 'tel', 'organization', 'street-address', 'address-line1', 'address-line2', 'postal-code', 'address-level2', 'username', 'bday']
 
 /** Reads the form around a button, together with the fields the agent named. */
-async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
+async function look(submit: Locator, fields: Locator[], setting: boolean): Promise<Seen> {
   const handles = await Promise.all(fields.map((f) => f.elementHandle({ timeout: 3000 })))
   return submit.evaluate((button, given): Seen => {
     // The types of nested elements are too deep for the compiler.
-    const { handles, secrets, tokens } = given as unknown as { handles: Element[]; secrets: string; tokens: string[] }
+    const { handles, secrets, tokens, settings } = given as unknown as { handles: Element[]; secrets: string; tokens: string[]; settings: string }
     const clean = (s: string | null | undefined, n: number) => (s ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, n)
     const label = (e: Element) => {
       const by = e.getAttribute('aria-labelledby')?.split(/\s+/).map((id) => document.getElementById(id)?.textContent).join(' ')
@@ -69,6 +71,13 @@ async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
       const kind = ({ text: 'text', '': 'text', email: 'email', tel: 'tel', number: 'number', date: 'date', checkbox: 'check' } as const)[e.type]
       return kind ? { ...base, kind } : null
     }
+    // The owner reads what will happen to a setting, not only its name.
+    const change = () => {
+      const near = button.closest('label'), at = button.closest(settings) ?? near?.control ?? near?.querySelector(settings) ?? button, name = label(at) || text(at)
+      const on = (at as HTMLInputElement).checked ?? at.getAttribute('aria-checked') === 'true'
+      const verb = at.matches('select') ? 'Change' : at.matches('[role=radio],[role=option],[role=menuitemradio],[type=radio]') ? 'Choose' : on ? 'Turn off' : 'Turn on'
+      return name && `${verb}: ${name}`
+    }
     const mine = new Set(handles)
     const form = (button as HTMLButtonElement).form ?? button.closest('form')
     const path = (e: Element) => {
@@ -77,7 +86,7 @@ async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
       return [':root', ...parts].join('>')
     }
     // The owner decides about every field, not only about those the agent found worth a mention.
-    const left = [...(form?.elements ?? [])].filter((e) => {
+    const left = [...(!settings && form?.elements || [])].filter((e) => {
       const input = e as HTMLInputElement
       if (mine.has(e) || !(e as HTMLElement).checkVisibility?.() || input.disabled || input.readOnly || e.getRootNode() !== document || e.matches('[type=search],[type=radio],[role=combobox],[role=searchbox]')) return false
       return input.type === 'checkbox' ? !input.checked : !input.value
@@ -87,7 +96,8 @@ async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
     const order = [...handles.map((e, i) => [e, i] as const), ...extra.map((e) => [e, path(e)] as const)]
       .sort(([a], [b]) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1).map(([, at]) => at)
     const around = form ?? button.closest('[role=dialog],dialog,main') ?? document.body
-    const details = [...(form ? form.elements : around.querySelectorAll('input,select,textarea'))].flatMap((e) => {
+    // The other settings of a page have nothing to do with this one.
+    const details = [...(settings ? [] : form ? form.elements : around.querySelectorAll('input,select,textarea'))].flatMap((e) => {
       const input = e as HTMLInputElement
       if (mine.has(e) || extra.includes(e) || !input.checkVisibility?.() || input.matches('button,fieldset,output,object,[type=hidden],[type=submit],[type=button],[type=image],[type=reset]')) return []
       if (input.matches('[type=checkbox],[type=radio]')) return input.checked ? [{ label: label(e), value: 'Yes' }] : []
@@ -96,7 +106,7 @@ async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
       return [{ label: label(e), value: e.matches(secrets) ? '••••' : clean(value, 200) }]
     })
     // Many pages use buttons for a time or a size.
-    for (const e of around.querySelectorAll('[aria-pressed=true],[role=radio][aria-checked=true],[role=option][aria-selected=true]')) {
+    if (!settings) for (const e of around.querySelectorAll('[aria-pressed=true],[role=radio][aria-checked=true],[role=option][aria-selected=true]')) {
       const group = e.closest('[role=group],[role=radiogroup],[role=listbox],fieldset'), legend = group?.querySelector('legend')
       if (e.checkVisibility() && text(e)) details.push({ label: (group && label(group)) || clean(legend?.textContent, 120) || 'Selected', value: text(e) })
     }
@@ -109,27 +119,33 @@ async function look(submit: Locator, fields: Locator[]): Promise<Seen> {
     return {
       order, card,
       buttons: choices(near),
-      origin: self.origin, button: text(button), pressable: button.matches('button,input[type=submit],input[type=button],input[type=image],[role=button],a[href]'), disabled: (button as HTMLButtonElement).disabled, fields: handles.map(describe), details,
+      origin: self.origin, button: settings ? change() : text(button), pressable: !!settings || button.matches('button,input[type=submit],input[type=button],input[type=image],[role=button],a[href]'), disabled: (button as HTMLButtonElement).disabled, fields: handles.map(describe), details,
       // Prices, dates and times. The rest of a page may change without any meaning.
       lines: facts(near),
     }
-  }, { handles, secrets: secretFields, tokens } as unknown as string)
+  }, { handles, secrets: secretFields, tokens, settings: setting ? settings : '' } as unknown as string)
 }
 
 /** False for a row of buttons or a list of choices, which say nothing about this one. */
 const says = (line: string, buttons: string[]) => !buttons.includes(line) && /\d/.test(buttons.reduce((rest, b) => b.length > 2 ? rest.replaceAll(b, ' ') : rest, line))
 
 /** Undefined, with a reason, if the owner can't use this form through a prompt. */
-export async function prepare(submit: Locator, named: Locator[], turn: number): Promise<Prepared | string> {
-  const start = await look(submit, named), frame = await (await submit.elementHandle({ timeout: 3000 }))?.ownerFrame()
+export async function prepare(submit: Locator, named: Locator[], turn: number, setting = false): Promise<Prepared | string> {
+  // It is asked about alone. The owner picks the entry of a dropdown themselves.
+  if (setting) {
+    const list = await submit.evaluate((e) => e.matches('select') ? (e as HTMLSelectElement).multiple ? 'many' : 'one' : '')
+    if (list === 'many') return 'This list takes several entries. Hand over instead.'
+    named = list ? [submit] : []
+  }
+  const start = await look(submit, named, setting), frame = await (await submit.elementHandle({ timeout: 3000 }))?.ownerFrame()
   if (start.card) return 'This form asks for a card. Hand over instead.'
   let fields = start.order.slice(0, 30).map((at) => typeof at === 'number' ? named[at]! : frame!.locator(at))
-  let first = await look(submit, fields)
+  let first = await look(submit, fields, setting)
   // One box for each digit is one code for a person.
   const single = first.fields.map((f) => !!f?.single), boxes = single.filter(Boolean).length
   if (boxes > 1) {
     fields = fields.filter((_, i) => !single[i] || i === single.indexOf(true))
-    first = await look(submit, fields)
+    first = await look(submit, fields, setting)
   }
   if (!/^https?:\/\//.test(first.origin)) return 'This form belongs to no website. Hand over instead.'
   if (!first.pressable) return 'The first reference must be the button that sends the form.'
@@ -138,24 +154,24 @@ export async function prepare(submit: Locator, named: Locator[], turn: number): 
   if (first.disabled && !fields.length) return 'This button is disabled. Fill in the rest of the form first.'
   // A countdown or a ticker changes by itself. It must not void what the owner confirmed.
   await new Promise((done) => setTimeout(done, 1200))
-  const before = await look(submit, fields), stable = before.lines.filter((l) => first.lines.includes(l))
+  const before = await look(submit, fields, setting), stable = before.lines.filter((l) => first.lines.includes(l))
   const url = new URL(before.origin), kinds = before.fields.map((f) => f!.kind)
   return {
-    submit, fields, turn, before, stable,
+    submit, fields, turn, before, stable, setting,
     form: {
       id: randomUUID(), site: url.host.replace(/^www\./, ''), secure: url.protocol === 'https:', button: before.button,
       signIn: kinds.includes('password') || kinds.includes('code'), details: before.details,
       summary: stable.filter((l) => l.length <= 200 && says(l, before.buttons)).slice(0, 6),
       fields: before.fields.map((f, i) => {
         const { single, ...field } = f!
-        return { id: 'f' + (i + 1), ...field, ...(single ? { label: boxes > 1 ? `Code, ${boxes} digits` : 'Code', required: true } : {}) }
+        return { id: 'f' + (i + 1), ...field, ...(single ? { label: boxes > 1 ? `Code, ${boxes} digits` : 'Code', required: true } : {}), ...(setting ? { required: true } : {}) }
       }),
     },
   }
 }
 /** The page as it is now still says what the owner confirmed. */
-export async function unchanged({ submit, fields, before, stable }: Prepared) {
-  const now = await look(submit, fields).catch(() => undefined)
+export async function unchanged({ submit, fields, before, stable, setting }: Prepared) {
+  const now = await look(submit, fields, setting).catch(() => undefined)
   if (!now) return false
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   return now.origin === before.origin && now.button === before.button && same(now.details, before.details) && same(now.fields, before.fields) && same(now.order, before.order) && stable.every((l) => now.lines.includes(l))

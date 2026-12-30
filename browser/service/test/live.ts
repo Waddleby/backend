@@ -211,12 +211,19 @@ test('Pip searches, but only the owner sends contact details', async () => {
   // Nothing but its words says what a button with a script does.
   page = (await go('/manage')).page
   for (const name of ['Cancel appointment', 'Termin absagen']) assert.match((await pip({ action: 'click', ref: ref(page, name) })).error, /confirm/)
-  assert.equal((await pip({ action: 'click', ref: ref(page, 'Other times') })).title, 'MOVED', 'and the rest stays free')
+  assert.match((await pip({ action: 'click', ref: ref(page, 'Other times') })).page, /Saturday, 9:00/, 'and the rest stays free')
   page = (await go('/manage')).page
   const { form: cancel } = await pip({ action: 'form', ref: ref(page, 'Cancel appointment'), fields: [] })
   assert.deepEqual([cancel.button, cancel.fields], ['Cancel appointment', []])
   assert.equal((await form({ form: cancel.id, values: {} })).state, 'sent')
-  assert.equal((await pip({ action: 'read' })).title, 'CANCELLED')
+  assert.match((await pip({ action: 'read' })).page, /Cancelled/)
+  // A form without an address says nothing about what its script does.
+  page = (await go('/scripts')).page
+  await pip({ action: 'type', ref: ref(page, 'To'), text: 'Oslo' })
+  assert.match((await pip({ action: 'click', ref: ref(page, 'Search flights') })).page, /Found Oslo/)
+  assert.match((await pip({ action: 'type', ref: ref(page, 'To'), text: 'Rome', submit: true })).page, /Found Rome/)
+  for (const body of [{ action: 'click', ref: ref(page, 'Continue') }, { action: 'type', ref: ref(page, 'Seats'), text: '2', submit: true }])
+    assert.match((await pip(body)).error, /confirm/)
   await pip({ action: 'end' })
 })
 
@@ -345,6 +352,33 @@ async function signIn(url: string, link = '') {
   return { state, ...await pip({ action: 'read' }) }
 }
 const heard = async () => (await pip({ action: 'open', url: 'http://lago.test/heard', run: run(8) })).page.match(/Heard: ([^"]*)/)![1]!.trim()
+
+test('after a sign-in a setting that can save by itself needs the owner', async () => {
+  let { page } = await pip({ action: 'open', url: 'http://lago.test/settings' })
+  assert.match((await pip({ action: 'click', ref: ref(page, 'Newsletter') })).page, /Saved newsletter true/, 'nobody is signed in')
+  await pip({ action: 'end' })
+  await signIn('http://lago.test/signin')
+  page = (await pip({ action: 'open', url: 'http://lago.test/settings' })).page
+  for (const body of [{ action: 'click', ref: ref(page, 'Newsletter') }, { action: 'click', ref: ref(page, 'Share my data', 'checkbox ') }, { action: 'choose', ref: ref(page, 'Language'), text: 'Deutsch' }])
+    assert.match((await pip(body)).error, /save by itself.*confirm/)
+  assert.match((await pip({ action: 'read' })).page, /Nothing saved/)
+  // A list that only opens, and fields that wait for a button, stay free.
+  for (const body of [{ action: 'click', ref: ref(page, 'More') }, { action: 'click', ref: ref(page, 'Window seat', 'checkbox ') }, { action: 'choose', ref: ref(page, 'Guests'), text: '2' }])
+    assert.equal((await pip(body)).status, 200)
+  const confirm = async (name: string, button: string, saved: RegExp, values = {}) => {
+    const { form: asked, error } = await pip({ action: 'form', ref: ref(page, name), fields: [] })
+    assert.ok(asked, error)
+    assert.deepEqual([asked.button, asked.details, asked.fields.map((f: any) => [f.label, f.kind, f.required, f.options])], [button, [], Object.keys(values).length ? [['Language', 'choice', true, ['English', 'Deutsch']]] : []])
+    assert.equal((await form({ form: asked.id, values })).state, 'sent')
+    page = (await pip({ action: 'read' })).page
+    assert.match(page, saved)
+  }
+  await confirm('Newsletter', 'Turn on: Newsletter', /Saved newsletter true/)
+  await confirm('Newsletter', 'Turn off: Newsletter', /Saved newsletter false/)
+  await confirm('Share my data', 'Turn off: Share my data', /Saved sharing false/)
+  await confirm('Language', 'Change: Language', /Saved language Deutsch/, { f1: 'Deutsch' })
+  await pip({ action: 'end' })
+})
 
 test('after a sign-in nothing leads to another site, and nothing arrives there', async () => {
   await pip({ action: 'open', url: 'http://other.test/menu' })
