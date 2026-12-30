@@ -389,7 +389,7 @@ test('after a sign-in a setting that can save by itself needs the owner', async 
   await confirm('Share my data', 'Turn off: Settings · Share my data', 'On → Off', /Saved sharing false/)
   await confirm('Yes', 'Choose: Show my name? · Yes', 'No → Yes', /Saved name shown/)
   await confirm('Language', 'Change: Settings · Language', 'Now: English', /Saved language Deutsch/, 'Deutsch')
-  await confirm('Alert below', 'Change: Settings · Alert below', 'Now: 10', /Saved alert 20/, '20')
+  await confirm('Alert below', 'Change: Settings · Alert below', 'Now: 10', /Saved alert \[hidden\]/, '20')
   await pip({ action: 'end' })
 })
 
