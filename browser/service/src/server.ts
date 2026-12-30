@@ -139,8 +139,10 @@ server.on('upgrade', (request, socket, head) => {
       apps.delete(app)
       app.end()
     })
+    // The old browser can need a minute to let go of the profile after an update.
+    const slow = setTimeout(() => app.tell({ type: 'problem', message: 'The browser is starting. After an update this can take a minute.' }), 3000)
     // Starts Chrome, so the first window opens without another wait.
-    chrome.context().then(() => chrome.changed(), (error: Error) => {
+    chrome.context().finally(() => clearTimeout(slow)).then(() => chrome.changed(), (error: Error) => {
       log('ERROR', 'chrome is not available', { reason: error.message.split('\n')[0] })
       app.tell({ type: 'problem', message: explain(error) })
       ws.close(1011, 'Chrome is not available')

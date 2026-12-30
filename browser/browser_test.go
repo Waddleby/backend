@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -10,9 +11,11 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -96,12 +99,25 @@ func TestRelayNeedsTheToken(t *testing.T) {
 	defer echo.Close()
 	var starts int
 	var stops atomic.Int32
-	relay := &Relay{Token: strings.Repeat("k", 64), Idle: time.Hour, Start: func(context.Context) (Running, error) {
+	blocked := errors.New("blocked")
+	relay := &Relay{Token: strings.Repeat("k", 64), Idle: time.Hour, Ready: func(context.Context) error { return blocked }, Start: func(context.Context) (Running, error) {
 		starts++
 		return fakeChrome{"ws" + strings.TrimPrefix(echo.URL, "http"), make(chan struct{}), &stops}, nil
 	}}
 	server := httptest.NewServer(relay.Handler())
 	defer server.Close()
+	for _, want := range []int{http.StatusServiceUnavailable, http.StatusNoContent, http.StatusNoContent} {
+		res, err := http.Get(server.URL + "/healthz")
+		if err != nil || res.Body.Close() != nil || res.StatusCode != want {
+			t.Fatal("health", res, err)
+		}
+		// Somebody fixed the host. Afterwards nobody asks again.
+		if blocked != nil {
+			blocked = nil
+		} else {
+			blocked = errors.New("asked again")
+		}
+	}
 	dial := func(header http.Header) (*websocket.Conn, error) {
 		c, res, err := websocket.Dial(t.Context(), server.URL, &websocket.DialOptions{HTTPHeader: header})
 		if err != nil && res != nil && res.StatusCode != http.StatusUnauthorized {
@@ -132,41 +148,56 @@ func TestRelayNeedsTheToken(t *testing.T) {
 	}
 }
 
-// Two browsers must never write to one profile.
+// Two browsers must never write to one profile, and nobody waits for one that is gone.
 func TestProfileInUse(t *testing.T) {
+	if name := os.Getenv("HOLD_LOCK"); name != "" {
+		// The browser of another container. A process doesn't see its own locks.
+		f, err := os.OpenFile(name, os.O_RDWR, 0)
+		if err == nil {
+			err = syscall.FcntlFlock(f.Fd(), syscall.F_SETLK, &syscall.Flock_t{Type: syscall.F_WRLCK})
+		}
+		fmt.Println("locked", err)
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return
+	}
 	c := Chrome{Profile: t.TempDir()}
-	lock := filepath.Join(c.Profile, "SingletonLock")
-	wait := func(until time.Duration) time.Duration {
-		at := time.Now()
-		if err := c.alone(t.Context(), at.Add(until)); err != nil {
-			t.Fatal(err)
-		}
-		return time.Since(at)
-	}
-	host, _ := os.Hostname()
-	for _, owner := range []string{"", host + "-7"} {
-		if owner != "" {
-			if err := os.Symlink(owner, lock); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if took := wait(time.Minute); took > 5*time.Second {
-			t.Fatal("waited for nobody", owner, took)
-		}
-	}
-	if err := errors.Join(os.Remove(lock), os.Symlink("another-7", lock)); err != nil {
+	lock := filepath.Join(c.Profile, "Default", "Local Storage", "leveldb", "LOCK")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(lock), 0o700), os.WriteFile(lock, nil, 0o600), os.Symlink("gone-7", filepath.Join(c.Profile, "SingletonLock"))); err != nil {
 		t.Fatal(err)
 	}
-	if took := wait(time.Second); took < time.Second {
-		t.Fatal("did not wait for the browser of another container", took)
+	if used, err := c.inUse(); used || err != nil {
+		t.Fatal("waits for a browser that is gone")
 	}
-	ctx, stop := context.WithCancel(t.Context())
-	stop()
-	if c.alone(ctx, time.Now().Add(time.Minute)) == nil {
-		t.Fatal("kept waiting after nobody wanted it anymore")
+	other := exec.Command(os.Args[0], "-test.run=^TestProfileInUse$")
+	other.Env = append(os.Environ(), "HOLD_LOCK="+lock)
+	in, err := other.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
 	}
-	time.AfterFunc(700*time.Millisecond, func() { _ = os.Remove(lock) })
-	if took := wait(time.Minute); took > 10*time.Second {
-		t.Fatal("did not notice that the other one stopped", took)
+	out, err := other.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Start(); err != nil {
+		t.Fatal(err)
+	}
+	line := make([]byte, 12)
+	if _, err := io.ReadFull(out, line); err != nil || string(line) != "locked <nil>" {
+		t.Fatal(string(line), err)
+	}
+	if err := c.alone(t.Context(), 0); err == nil {
+		t.Fatal("started a second browser")
+	}
+	time.AfterFunc(200*time.Millisecond, func() { _ = in.Close() })
+	if err := c.alone(t.Context(), time.Minute); err != nil {
+		t.Fatal("did not notice that the other one stopped", err)
+	}
+	_ = other.Wait()
+	// Storage without such locks. Then the lock file counts, but not forever.
+	defer func() { fileLock = syscall.FcntlFlock }()
+	fileLock = func(uintptr, int, *syscall.Flock_t) error { return syscall.ENOLCK }
+	at := time.Now()
+	if err := c.alone(t.Context(), 600*time.Millisecond); err != nil || time.Since(at) < 500*time.Millisecond {
+		t.Fatal("storage without locks", err, time.Since(at))
 	}
 }

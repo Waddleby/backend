@@ -124,9 +124,11 @@ During maintenance, stop the previous API and worker and verify your backup. Run
 
 1. Add `browser_token` and `chrome_token` to the Secret, each from `openssl rand -hex 32`.
 2. Put [seccomp.json](../../browser/seccomp.json) on every node that can run the browser pod, as `profiles/waddleby-chrome.json` below the kubelet’s seccomp directory, usually `/var/lib/kubelet/seccomp`. Without the file the pod reports `CreateContainerError`. On Talos 1.14 use `machine.seccompProfiles`.
-3. Allow user namespaces on those nodes. Talos sets `user.max_user_namespaces` to `0` by default.
+3. Allow user namespaces on those nodes. Talos sets `user.max_user_namespaces` to `0` by default. On Ubuntu the pods also need an AppArmor profile, which containerd gives them. See [Chrome’s sandbox](../../browser.md#chromes-sandbox).
 
-The pods fit the `restricted` Pod Security Standard. `browser.userNamespace` also gives the browser its own user IDs, which needs Kubernetes 1.33 and a volume that isn’t NFS. `browser.runtimeClassName` selects a stronger runtime such as gVisor, which is untested. The network policies let the browser reach its proxy and DNS, and need a network plugin that enforces them.
+If a node blocks the sandbox, the browser pod doesn’t become ready and its log says why.
+
+The pods fit the `restricted` Pod Security Standard. The profile needs a block volume or a local one. On NFS two nodes can’t reliably tell whether the other still uses it, so after a crash the browser waits up to 80 seconds. `browser.userNamespace` also gives the browser its own user IDs, which needs Kubernetes 1.33 and a volume that isn’t NFS. `browser.runtimeClassName` selects a stronger runtime such as gVisor, which is untested. The network policies let the browser reach its proxy and DNS, and need a network plugin that enforces them.
 
 ## Usage settings
 

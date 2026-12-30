@@ -41,7 +41,11 @@ func run() error {
 		Profile: "/profile/chrome",
 		Proxy:   cmp.Or(os.Getenv("CHROME_PROXY"), "http://browser-proxy:3128"),
 	}
-	relay := &browser.Relay{Token: strings.TrimSpace(string(token)), Idle: time.Minute, Start: chrome.Start}
+	relay := &browser.Relay{Token: strings.TrimSpace(string(token)), Idle: time.Minute, Start: chrome.Start, Ready: browser.Sandboxed}
+	if err := relay.Ready(ctx); err != nil {
+		// It isn't healthy until this works. The rest of Waddleby goes on.
+		slog.Error("chrome can't start here", "reason", err)
+	}
 	server := &http.Server{Addr: ":9333", Handler: relay.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- server.ListenAndServe() }()

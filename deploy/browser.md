@@ -29,7 +29,13 @@ If your server has a public address of its own that the browser must not open, l
 
 ## Chrome’s sandbox
 
-Docker’s default rules stop Chrome from creating its sandbox. [seccomp.json](browser/seccomp.json) is Docker’s profile with one addition: a process may create user, process and network namespaces. Chrome never starts without its sandbox. If the log says that it could not start it, check that the profile is loaded and that the host allows user namespaces. [seccomp.py](browser/seccomp.py) rebuilds the profile.
+Docker’s default rules stop Chrome from creating its sandbox. [seccomp.json](browser/seccomp.json) is Docker’s profile with one addition: a process may create user, process and network namespaces. Chrome never starts without its sandbox. The container tries it at its start. If the host blocks it, `browser` stays unhealthy and its log says why. Everything else in Waddleby works. Then check three things:
+
+1. The profile is loaded.
+2. The host allows user namespaces: `sysctl user.max_user_namespaces` is not `0`.
+3. **On Ubuntu 23.10 and later,** the container has an AppArmor profile. Docker and containerd give it one, but kind and similar clusters inside a container don’t. For such a test cluster, turn the protection off on the host with `sysctl kernel.apparmor_restrict_unprivileged_userns=0`. It applies to all programs of that host, so don’t do it on a server that you use for other things.
+
+[seccomp.py](browser/seccomp.py) rebuilds the profile.
 
 ## What Pip does in it
 
@@ -117,7 +123,7 @@ The browser restarts for it. Your own logins stay, but a running job loses its p
 
 The containers and images have new names. `browser` was `browser-control` before, and `chrome` is now `browser`.
 
-- **Compose:** run `docker compose up -d --build --wait --remove-orphans` once. Without `--remove-orphans` the old `chrome` container keeps running with the same profile. The first start afterwards can take over a minute, because the new browser waits until the old one has let go of the profile. If Waddleby reports an error meanwhile, open the browser again.
+- **Compose:** run `docker compose up -d --build --wait --remove-orphans` once. Without `--remove-orphans` the old `chrome` container keeps running with the same profile. The new browser then waits up to 80 seconds until the old one has let go of it, and Waddleby says that it is starting.
 - **A browser of your own:** if you set `WADDLEBY_BROWSER_CDP_URL` or a network on `browser`, move both to `browser-control`.
 - **Helm:** `images.chrome` and `resources.chrome` are now `images.browser` and `resources.browser`, and what those two held before is now `images.browser-control` and `resources.browser-control`. The chart refuses the old `chrome` keys. **If you had set only `images.browser` or `resources.browser`, move them to `browser-control` too.** The chart refuses less than 1 GiB of memory for `resources.browser`, but it can’t recognise the old image. Chromium then doesn’t start.
 - **Logins:** source builds now use Chromium. In our test the logins of Google Chrome 159 were still there in Chromium 156. If yours are missing or the profile doesn’t open, build with `WADDLEBY_BROWSER_PACKAGE=chrome` as before, or remove the `chrome_profile` volume and sign in again.
