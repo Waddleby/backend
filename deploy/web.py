@@ -1,4 +1,4 @@
-"""Choose the web app of a Compose installation: python3 deploy/web.py [0.20.0]
+"""Choose the web app of a Compose installation: python3 deploy/web.py [0.20.1]
 
 Finds the newest release or the given one, checks that the release workflow of
 the web app signed it, and writes its digest to .env. Starts nothing."""
@@ -27,7 +27,7 @@ def choose(version=""):
         "gh", "release", "view", "--repo", REPO, "--json", "tagName", "--jq", ".tagName",
         hint="The GitHub CLI finds and checks the web app. Sign in with gh auth login and retry.")
     if not re.fullmatch(r"v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?", tag):
-        raise SystemExit("Give a version such as 0.20.0.")
+        raise SystemExit("Give a version such as 0.20.1.")
     digest = ask("docker", "buildx", "imagetools", "inspect", f"ghcr.io/waddleby/web:{tag[1:]}",
                  "--format", "{{.Manifest.Digest}}", hint=f"Cannot find a container of the web app {tag}. Up to v0.19 it is built into the server.")
     image = f"ghcr.io/waddleby/web@{digest}"

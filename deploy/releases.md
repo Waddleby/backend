@@ -54,7 +54,7 @@ Alternatively, fetch that chart with `helm pull oci://ghcr.io/waddleby/charts/wa
 
 The web app has its own [releases](https://github.com/Waddleby/app-web/releases). Changing it restarts nothing else, touches no data and keeps everyone signed in. An open tab offers the new version.
 
-For Compose, `deploy/web.py` finds the newest release, checks its signature and writes the digest to `.env`. Add a version such as `0.20.0` to choose another one.
+For Compose, `deploy/web.py` finds the newest release, checks its signature and writes the digest to `.env`. Add a version such as `0.20.1` to choose another one.
 
 ```sh
 python3 deploy/web.py
@@ -64,7 +64,7 @@ docker compose up -d web
 For Kubernetes copy the image with its digest from the release notes and check it before you set `images.web` and run `helm upgrade`:
 
 ```sh
-version=v0.20.0 image=ghcr.io/waddleby/web@sha256:…
+version=v0.20.1 image=ghcr.io/waddleby/web@sha256:…
 gh attestation verify "oci://$image" --repo Waddleby/app-web \
   --signer-workflow Waddleby/app-web/.github/workflows/release.yml --source-ref "refs/tags/$version"
 ```
