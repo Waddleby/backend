@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.16.0 · Owner API**
+**Contract 1.17.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -218,7 +218,7 @@ A push with `promptId` only says where to look. Check the chat ID, refresh and o
 
 Closing a prompt decides nothing. A spoken or typed message can answer a question, never approve.
 
-**Questions.** Choices have 2 to 6 labels of up to 80 characters with the IDs `"1"` to `"6"`. Start without a selection and always offer a written answer. Send `selections` in display order, `text`, or both. The complete answer with its labels must fit 4,096 UTF-8 bytes. A written answer that matches a label stays the owner’s own words. Once it is done, `question.selected` and `question.note` have what was sent, or `result` has a written answer. Keep an unsent selection and note on the device until the question is settled. A new kind of input needs a version, a readable fallback and valid, invalid and unknown examples.
+**Questions.** Choices have 2 to 6 labels of up to 200 characters with the IDs `"1"` to `"6"`. Start without a selection and always offer a written answer. Send `selections` in display order, `text`, or both. The complete answer with its labels must fit 4,096 UTF-8 bytes. A written answer that matches a label stays the owner’s own words. Once it is done, `question.selected` and `question.note` have what was sent, or `result` has a written answer. Keep an unsent selection and note on the device until the question is settled. A new kind of input needs a version, a readable fallback and valid, invalid and unknown examples.
 
 ### Replies and corrections
 
