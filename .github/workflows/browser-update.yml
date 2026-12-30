@@ -5,7 +5,7 @@ name: Update the browser
 on:
   schedule:
     - cron: '23 4 * * 1'
-  # A release brings its own browser. Offer the same source under the moving tag.
+  # A release brings its own browser. Offer the same source under its tag.
   workflow_run:
     workflows: [Publish backend]
     types: [completed]
