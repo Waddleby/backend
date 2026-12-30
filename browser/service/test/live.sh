@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests the browser service against a real Chromium, without internet access.
-# BROWSER=chrome uses Google Chrome instead.
+# BROWSER=chrome uses Google Chrome instead. BROWSER_IMAGE and CONTROL_IMAGE test
+# finished images without a build.
 # Disposable containers with their own names. Set KEEP=1 to look at the logs.
 # Needs the packages: pnpm install --frozen-lockfile --ignore-scripts
 set -eu
@@ -14,8 +15,11 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
-docker build -q -f browser/chrome/Dockerfile --build-arg BROWSER="${BROWSER:-chromium}" -t waddleby-browser:local . >/dev/null &
-docker build -q -f browser/service/Dockerfile -t waddleby-browser-control:local . >/dev/null &
+finished() { docker pull -q "$1" >/dev/null && docker tag "$1" "$2"; }
+if [ -n "${BROWSER_IMAGE:-}" ]; then finished "$BROWSER_IMAGE" waddleby-browser:local
+else docker build -q -f browser/chrome/Dockerfile --build-arg BROWSER="${BROWSER:-chromium}" -t waddleby-browser:local . >/dev/null & fi
+if [ -n "${CONTROL_IMAGE:-}" ]; then finished "$CONTROL_IMAGE" waddleby-browser-control:local
+else docker build -q -f browser/service/Dockerfile -t waddleby-browser-control:local . >/dev/null & fi
 wait
 for key in browser_token chrome_token; do openssl rand -hex 32 >"$tmp/$key"; done
 chmod 755 "$tmp"; chmod 444 "$tmp"/*

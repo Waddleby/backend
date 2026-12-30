@@ -31,7 +31,7 @@ Protect `main` with signed commits, linear history, resolved review threads, a s
 
 ## Docker image tags
 
-The **Publish backend** workflow builds the Linux AMD64 and ARM64 indexes for `ghcr.io/waddleby/backend` and `ghcr.io/waddleby/agent`. Both use the same tag policy. A release also builds `ghcr.io/waddleby/browser` and `ghcr.io/waddleby/browser-control`, which have only the last two tags. Their Debian packages for ARM64 are installed in an emulator.
+The **Publish backend** workflow builds the Linux AMD64 and ARM64 indexes for `ghcr.io/waddleby/backend` and `ghcr.io/waddleby/agent`. Both use the same tag policy. A release also builds `ghcr.io/waddleby/browser` and `ghcr.io/waddleby/browser-control`, which have only the last two tags. Their Debian packages for ARM64 are installed in an emulator. **Update the browser** runs every Monday and after each release, and moves the tag of the newest release, such as `ghcr.io/waddleby/browser:0.1.0-beta.18-chromium`, to a new build if Debian has a newer Chromium. It tests and signs the image first, and stops if the tested digest is not the one to sign. Each build also keeps a tag of its own, such as `0.1.0-beta.18-chromium-156.0.8078.170-1-deb13u1`. GitHub turns off a schedule after 60 days without a commit.
 
 | Tag | Updated when |
 | --- | --- |
