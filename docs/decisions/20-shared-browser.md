@@ -118,6 +118,7 @@ Decided on 30 December 2026, with names that the owner chose. A release publishe
 - **No image for the proxy.** It has no secret, and an own image would only add one more thing to sign.
 - **Not Iron Proxy.** It is made for lists of allowed domains, opens TLS by default and writes down each host. Ours is 167 lines for exactly one rule: everything public, nothing private.
 - **Part of the normal release,** so the versions always fit. The images aren't built for each commit, because they take longer and change less.
+- **A new Chromium each week without a release.** The owner agreed on 30 December 2026. Only the browser image is built again, tested, signed and offered under one moving tag. The same happens after each release. Nothing installs it by itself, unless the installation asks for that. A container that updated itself would need write access to its own programs.
 
 ## Known limits
 

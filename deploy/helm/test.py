@@ -188,6 +188,10 @@ def check_browser():
     full = {"requests": {"memory": "512Mi"}, "limits": {"memory": "4Gi"}}
     render({"resources": {"chrome": full}}, invalid=True)
     render({"browser": {"enabled": True}, "resources": {"browser": {"limits": {"memory": "512Mi"}}}}, invalid=True)
+    # A newer Chromium has to be from the release of the chart.
+    newer = "ghcr.io/waddleby/browser:{}-chromium@sha256:" + "a" * 64
+    render({"browser": {"enabled": True}, "images": {"browser": newer.format("0.1.0")}})
+    render({"browser": {"enabled": True}, "images": {"browser": newer.format("0.0.9")}}, invalid=True)
 
 
 def check_scorer():

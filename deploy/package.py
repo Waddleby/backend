@@ -19,14 +19,16 @@ files = [
     "deploy/slack-manifest.py", "gateway/slack-manifest.json", "deploy/releases.md", "deploy/plan.md",
     "deploy/readiness.md", "deploy/content.md", "deploy/web.md", "deploy/README.md",
     "deploy/helm/waddleby/README.md", "deploy/helm/waddleby/values.yaml",
-    "compose.yaml", "deploy/compose/apps.json", "deploy/browser.md", "deploy/browser/seccomp.json",
+    "compose.yaml", "deploy/compose/apps.json", "deploy/browser.md", "deploy/browser.py", "deploy/browser/seccomp.json",
 ]
 files += [f"deploy/compose/{name}.yaml" for name in (
     "browser", "caddy", "metrics", "metrics-triage", "model", "plan", "triage",
 )]
 
 
-def compose(root, images):
+def compose(root, images, version):
+    # Named after the release, so the next one doesn't start an older browser from .env.
+    browser_image = "WADDLEBY_BROWSER_" + re.sub(r"[.-]", "_", version[1:]).upper()
     for name in files:
         source = Path(name)
         dest = root / name
@@ -43,6 +45,9 @@ def compose(root, images):
         if web := config["services"].get("web"):
             # .env can name another release of the web app without a new backend.
             web["image"] = "${WADDLEBY_WEB_IMAGE:-" + images["web"] + "}"
+        if browser := config["services"].get("browser"):
+            # The same for a newer Chromium, see deploy/browser.py.
+            browser["image"] = "${" + browser_image + ":-" + images["browser"] + "}"
         dest.write_text(yaml.safe_dump(config, sort_keys=False, width=4096))
 
     # Check the final Compose model, including Caddy's !reset and both triage choices.
@@ -116,7 +121,7 @@ def main():
     out.mkdir()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp) / f"waddleby-{args.version}"
-        compose(root, images)
+        compose(root, images, args.version)
         bundle = out / f"{root.name}.tar.gz"
         with tarfile.open(bundle, "w:gz") as tar:
             tar.add(root, arcname=root.name)

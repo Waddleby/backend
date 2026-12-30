@@ -185,6 +185,49 @@ for broken in UNSIGNED=1 WEB_TAGS=v0.21.0 WEB_TAGS=v0.19.0; do
 done
 if UNSIGNED=1 release; then exit 1; fi
 
+# The browser is built again for a new Chromium or a new release, and only then.
+mkdir browser-update
+cat >browser-update/gh <<'EOF'
+#!/usr/bin/env bash
+echo "$RELEASE"
+EOF
+cat >browser-update/git <<'EOF'
+#!/usr/bin/env bash
+case "$2" in
+    refs/tags/v1.0.0:*) echo 'group "default" {' ;;
+    *:deploy/release.hcl) echo 'target "browser" {' ;;
+    refs/tags/v1.5.0:browser/service/test/live.sh) echo 'docker build' ;;
+    *:browser/service/test/live.sh) echo 'BROWSER_IMAGE' ;;
+    *:browser/chrome/Dockerfile) printf 'FROM golang AS relay\nFROM docker.io/library/debian:trixie-slim@sha256:0 AS browser\n' ;;
+esac
+EOF
+cat >browser-update/docker <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+    'run --rm docker.io/library/debian:trixie-slim@sha256:0 '*) printf 'chromium:\n  Installed: (none)\n  Candidate: %s\n' "$DEBIAN" ;;
+    *'browser:2.1.0-chromium '*) exit 1 ;;
+    *SBOM*arm64*) [[ -n ${ARM:-${PUBLISHED:-}} ]] && printf '{"packages":[{"name":"chromium","versionInfo":"%s"}]}' "${ARM:-$PUBLISHED}" ;;
+    *SBOM*) [[ -n ${PUBLISHED:-} ]] && printf '{"packages":[{"name":"chromium-common","versionInfo":"1"},{"name":"chromium","versionInfo":"%s"}]}' "$PUBLISHED" ;;
+    *) exit 1 ;;
+esac
+EOF
+chmod +x browser-update/*
+browser_update() {
+    : > updates
+    env PATH="$temp/browser-update:$PATH" GITHUB_REF=refs/heads/main GITHUB_OUTPUT="$temp/updates" "$@" bash "$ci/browser-update.sh" >/dev/null 2>&1
+    grep -E '^update=' updates
+}
+new=156.0.8078.170-1~deb13u1 old=156.0.8078.159-1~deb13u1
+[[ $(browser_update RELEASE=v2.0.0 DEBIAN=$new PUBLISHED=$new) == update=false ]]
+[[ $(browser_update RELEASE=v2.0.0 DEBIAN=$new PUBLISHED=$old) == update=true ]]
+[[ $(browser_update RELEASE=v2.1.0 DEBIAN=$new PUBLISHED=$new) == update=true ]]
+[[ $(browser_update RELEASE=v2.0.0 DEBIAN=$new) == update=true ]]
+[[ $(browser_update RELEASE=v2.0.0 DEBIAN=$new PUBLISHED=$new ARM=$old) == update=true ]]
+[[ $(browser_update RELEASE=v1.0.0 DEBIAN=$new) == update=false ]]
+# This release tests an image that it builds itself.
+[[ $(browser_update RELEASE=v1.5.0 DEBIAN=$new) == update=false ]]
+reject browser_update RELEASE=v2.0.0 DEBIAN='(none)' PUBLISHED=$old
+
 # A new path has to reach the packaging checks.
 git clone --quiet "$ci/../.." scoped
 (cd scoped && base=$(git rev-parse HEAD) && echo ' ' >> deploy/routes.json && git -c user.name=Fixture -c user.email=test@example.invalid -c commit.gpgsign=false commit -qam 'feat: path' && BASE_SHA=$base GITHUB_OUTPUT=scope bash .github/ci/scope.sh && grep -Fxq chart=true scope)

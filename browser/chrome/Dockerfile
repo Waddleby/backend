@@ -20,6 +20,7 @@ FROM docker.io/library/debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98a
 ARG BROWSER=chromium
 RUN set -eu; \
   apt-get update; \
+  apt-get upgrade -y; \
   apt-get install -y --no-install-recommends ca-certificates curl tini xvfb fonts-liberation fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji; \
   case "$BROWSER" in \
     chrome) \

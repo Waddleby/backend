@@ -101,7 +101,17 @@ Set `WADDLEBY_BROWSER_PACKAGE=chrome` and add `--build` in a source checkout to 
 
 ## Which Chromium, and its updates
 
-The published image has the Chromium of Debian stable. Its version number can be lower than that of Google Chrome, because Debian keeps a version for longer. The [security tracker](https://security-tracker.debian.org/tracker/source-package/chromium) lists which holes are fixed in it. The version is fixed when the image is built, so install new releases of Waddleby soon if you use the browser. `docker compose exec browser chromium --version` shows it.
+The published image has the Chromium of Debian stable. Its version number can be lower than that of Google Chrome, because Debian keeps a version for longer. The [security tracker](https://security-tracker.debian.org/tracker/source-package/chromium) lists which holes are fixed in it. `docker compose exec browser chromium --version` shows the version.
+
+**Updates between two releases.** Every Monday and after each release a workflow looks whether the published Chromium is still the newest. If not, it builds only this image again from the newest release, tests it on both architectures, signs it and moves the tag of that release, such as `ghcr.io/waddleby/browser:0.1.0-beta.18-chromium`. Older releases get no more updates. An installation names its images by digest, so it has to take the new one:
+
+| Installation | What to do |
+| --- | --- |
+| Compose | `python3 deploy/browser.py`, then `docker compose up -d browser` with your usual files. The script checks the signature and needs the GitHub CLI. Both commands can run from a weekly timer |
+| Helm by hand | Set `images.browser` to that tag with its digest, `…-chromium@sha256:…`, and run `helm upgrade` |
+| Helm with Flux or Argo CD | Set the same value. Renovate can then raise the digest by itself, because the tag stays the same |
+
+The browser restarts for it. Your own logins stay, but a running job loses its page and its sign-in, so choose a moment without one. With a new release of Waddleby, Compose starts with the Chromium of that release again. With Helm, change the tag or remove `images.browser` first. The chart refuses a browser from another release, because it was never tested with the new control part.
 
 ## If you built the browser yourself before
 

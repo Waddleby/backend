@@ -37,14 +37,14 @@ def choose(version=""):
     return tag, image
 
 
-def save(image):
+def save(image, name="WADDLEBY_WEB_IMAGE"):
     if ENV.is_symlink():
         raise SystemExit("Keep .env a regular file.")
     lines = ENV.read_text().splitlines() if ENV.exists() else []
-    lines = [line for line in lines if not re.match(r"\s*(export\s+)?WADDLEBY_WEB_IMAGE\s*=", line)]
+    lines = [line for line in lines if not re.match(rf"\s*(export\s+)?{name}\s*=", line)]
     draft = ENV.with_name(".env.new")
     with open(os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
-        file.write("\n".join([*lines, "WADDLEBY_WEB_IMAGE=" + image]) + "\n")
+        file.write("\n".join([*lines, f"{name}={image}"]) + "\n")
     draft.replace(ENV)
 
 

@@ -4,6 +4,9 @@
 {{- if regexMatch "^[0-9]{1,3}Mi$" (toString $v.resources.browser.limits.memory) }}
 {{- fail "resources.browser is Chromium now and needs at least 1Gi of memory. What it was before is resources.browser-control." }}
 {{- end }}
+{{- if and (contains "-chromium@" $v.images.browser) (not (contains (printf ":%s-chromium@" .Chart.Version) $v.images.browser)) }}
+{{- fail (printf "images.browser is from another release than this chart. Use ghcr.io/waddleby/browser:%s-chromium with its digest, or remove images.browser." .Chart.Version) }}
+{{- end }}
 {{- $claim := default (printf "%s-browser" $name) $v.browser.storage.existingClaim }}
 {{- /* Who may connect to whom. The browser reaches the proxy and nothing else. */}}
 {{- $from := dict "browser-control" (list "api" "worker") "browser" (list "browser-control") "browser-proxy" (list "browser") }}
