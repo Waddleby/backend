@@ -31,3 +31,17 @@ export const onlyShows = (control: Locator) => control.evaluate((e) => {
   const link = at.closest<HTMLAnchorElement>('a[href]')
   return !!link && link.getAttribute('role') !== 'button' && /^https?:$/.test(link.protocol) && link.href.split('#')[0] !== location.href.split('#')[0]
 })
+
+const word = (words: string) => `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`
+// Buttons that act on something that exists already, send something, or say that
+// they bind. "Reserve now" and "Add to cart" are missing on purpose: they often
+// only start something, and the end of it asks for the owner's details.
+const counting = RegExp([
+  'cancel(?= +\\p{L})|delete|unsubscribe|withdraw|terminate|submit|send|publish|vote|place (?:my |your )?order|(?:buy|pay) now|post (?:a |my |your )?(?:comment|reply|review|message)|(?:accept|decline|confirm) (?:the |this |my |your )?(?:invitation|offer|appointment|booking|reservation|order|attendance|cancellation|deletion)',
+  'stornieren|absagen|zusagen|kündigen|löschen|widerrufen|abbestellen|absenden|senden|abschicken|verschicken|veröffentlichen|abstimmen|kostenpflichtig|zahlungspflichtig|verbindlich|jetzt (?:kaufen|bezahlen)|(?:einladung|angebot|termin|buchung|reservierung|reservation|bestellung|teilnahme|kündigung|stornierung) (?:annehmen|ablehnen|bestätigen|verschieben)',
+  'annuler(?= +\\p{L})|résilier|supprimer|désabonner|désinscrire|envoyer|soumettre|publier|voter|payer|(?:accepter|refuser|confirmer) (?:l[’\']|le |la |mon |ma |votre )?(?:invitation|offre|rendez-vous|réservation|commande|présence|annulation|résiliation)',
+  'annulla(?= +\\p{L})|disdici|disdire|cancella(?= +\\p{L})|elimina|invia|pubblica|vota|paga ora|(?:accetta|rifiuta|conferma) (?:l[’\']|il |la )?(?:invito|offerta|appuntamento|prenotazione|ordine|presenza|disdetta)',
+].map(word).join('|'), 'iu')
+const showing = /filter|filtre|filtri|suche|search|recherche|ricerca|auswahl|selection|sélection|selezione|cookie|verlauf|history/iu
+/** True if the words on a button say that pressing it counts. A script behind it shows nothing else. */
+export const counts = (words: string) => counting.test(words) && !showing.test(words)

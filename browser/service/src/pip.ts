@@ -4,7 +4,7 @@ import { page as webPage, site } from './address.ts'
 import { tabsPerJob, type Chrome } from './chrome.ts'
 import type { Step } from './protocol.ts'
 import { check, conceal, covers, fill, prepare, unchanged, type Form, type Visit } from './form.ts'
-import { isPersonal, onlyShows, sends } from './guard.ts'
+import { counts, isPersonal, onlyShows, sends } from './guard.ts'
 import { isSecret, mask, secretValues } from './secret.ts'
 import { domain } from './stay.ts'
 import type { Session, Window } from './window.ts'
@@ -466,7 +466,7 @@ export class Pip {
       case 'click': {
         const { element, label } = await this.#target(window, r.ref)
         await this.#acts(window, element)
-        if (!await onlyShows(element) && (window.session.acts || await sends(element))) throw new Refused(ownerSends)
+        if (!await onlyShows(element) && (window.session.acts || counts(label) || await sends(element))) throw new Refused(ownerSends)
         return this.#act(window, () => this.#step(window, 'click', label, async () => {
           await element.click({ timeout: 5000 })
           await this.#settle(window)

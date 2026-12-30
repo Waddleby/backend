@@ -121,7 +121,7 @@ Decided on 30 December 2026, with names that the owner chose. A release publishe
 
 ## Known limits
 
-- The browser service recognizes a submission by its form. A site that sends with scripts only is left to Jay’s instructions until the owner's details, a sign-in or their typing are involved. Then every button waits.
+- The browser service recognizes a submission by its form, by the owner's details, or by clear words on the button in English, German, French and Italian, such as “Cancel appointment”. A script behind a button with other words, such as “Continue”, is left to Jay’s instructions until the owner's details, a sign-in or their typing are involved. Then every button waits.
 - A page can hide what a button does. The owner sees its words and the form, not its code.
 - Entries are hidden by their text. A site that shows them reversed or as a picture gives them to the model.
 - Sites see the address of the server and can ask for a human check. The owner does it, never Jay.

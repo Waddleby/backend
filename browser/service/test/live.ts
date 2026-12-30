@@ -208,6 +208,15 @@ test('Pip searches, but only the owner sends contact details', async () => {
   page = (await go('/loose')).page
   assert.match((await pip({ action: 'type', ref: ref(page, 'Message'), text: 'Hello' })).error, /Only the owner fills/)
   assert.equal((await pip({ action: 'read' })).title, 'Loose')
+  // Nothing but its words says what a button with a script does.
+  page = (await go('/manage')).page
+  for (const name of ['Cancel appointment', 'Termin absagen']) assert.match((await pip({ action: 'click', ref: ref(page, name) })).error, /confirm/)
+  assert.equal((await pip({ action: 'click', ref: ref(page, 'Other times') })).title, 'MOVED', 'and the rest stays free')
+  page = (await go('/manage')).page
+  const { form: cancel } = await pip({ action: 'form', ref: ref(page, 'Cancel appointment'), fields: [] })
+  assert.deepEqual([cancel.button, cancel.fields], ['Cancel appointment', []])
+  assert.equal((await form({ form: cancel.id, values: {} })).state, 'sent')
+  assert.equal((await pip({ action: 'read' })).title, 'CANCELLED')
   await pip({ action: 'end' })
 })
 

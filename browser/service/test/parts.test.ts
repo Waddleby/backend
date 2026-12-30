@@ -4,6 +4,7 @@ import { address, page } from '../src/address.ts'
 import { keyEvent } from '../src/keys.ts'
 import { parse } from '../src/protocol.ts'
 import { around } from '../src/pip.ts'
+import { counts } from '../src/guard.ts'
 import { conceal, traces } from '../src/form.ts'
 import { mask } from '../src/secret.ts'
 import { domain, Stay } from '../src/stay.ts'
@@ -79,4 +80,11 @@ test('a job may go back to where a sign-in came from, until Pip knows something'
   stay.press('t')
   assert.ok(!page('https://shop.test/') && !stay.at('shop.test', false), 'a new site has no way back')
   assert.equal(stay.forOwner, 'You used other.test yourself')
+})
+
+test('the words on a button say whether pressing it counts', () => {
+  for (const words of ['Cancel appointment', 'Send', 'Submit', 'Unsubscribe', 'Confirm cancellation', 'Place order', 'Termin absagen', 'Kostenpflichtig bestellen', 'Buchung stornieren', 'Annuler le rendez-vous', 'Envoyer', 'Confirmer l’annulation', 'Annulla prenotazione', 'Invia'])
+    assert.ok(counts(words), words)
+  for (const words of ['Cancel', 'Abbrechen', 'Annuler', 'Annulla', 'Sender', 'Post', 'Show free tables', 'Reserve now', 'Add to cart', 'Confirm my choices', 'Accept all cookies', 'Filter löschen', 'Delete search history', 'Supprimer les filtres', 'Weiter', 'button'])
+    assert.ok(!counts(words), words)
 })

@@ -39,6 +39,9 @@ const pages: Record<string, string> = {
   // Goes on by itself after the last digit, before anyone presses the button.
   '/self': html('Self', `<h1>Code</h1><input aria-label="Sign-in code" name=otp autocomplete=one-time-code oninput="if(value.length>3)location='/member'"><button onclick="location='/member'">Continue</button>`),
   '/files': html('Files', `<h1>Files</h1><a href="/data.bin">Statement</a> <a href="/data.bin" target=_blank>Statement in a tab</a>`),
+  // Knows a person by the address alone, and does everything in scripts.
+  '/manage': html('Appointment', `<h1>Friday, 14:30</h1><button onclick="document.title='MOVED'">Other times</button> <button onclick="fetch('/gone?key=4711',{method:'POST'}).then(()=>document.title='CANCELLED')">Cancel appointment</button>
+    <form onsubmit="event.preventDefault();fetch('/gone?form=1',{method:'POST'}).then(()=>document.title='SENT')"><button>Termin absagen</button></form>`),
   '/loose': html('Loose', `<h1>Loose</h1><textarea aria-label="Message"></textarea><button onclick="document.title='SENT'">OK</button>`),
 }
 // What reached the other site. Its frame may load, a page of it may not.
