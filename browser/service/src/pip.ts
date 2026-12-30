@@ -65,7 +65,9 @@ export class Refused extends Error {
 const ownerSends = 'This could send something or change something for the owner. Use request_form with this button, so they can confirm it.'
 const ownerSets = 'This can save by itself and change something for the owner. Use request_form with this element as the button. They confirm it, and they pick or type a new value themselves.'
 const notField = 'This isn’t the field itself. Read the page and use the reference of the field or the dropdown.'
+// Chrome draws a PDF in a viewer of its own, which has no text for Pip.
 const pdf = 'This is a PDF. Its text can’t be read here, only seen. Take a screenshot, and scroll for more. Report only what you could see, and say that the rest of the PDF wasn’t read.'
+const hiddenPdf = 'This is a PDF. You can’t look at it, because it may contain what the owner entered. Say so, and that they can open it themselves.'
 const ownerFills = 'Only the owner fills this in. Name the field in request_form instead.'
 const taken = () => Object.assign(new Refused('The owner controls this window now. Wait until they hand it back.'), { taken: true })
 
@@ -379,7 +381,8 @@ export class Pip {
   async #picture(window: Window) {
     if (!await this.#here(window).then(() => true, () => false)) return
     const { page } = window, mask = await covers(page, window.session.entered)
-    if (!mask) return
+    // Nothing in a PDF can be covered, also in a frame.
+    if (!mask || window.session.private && (await Promise.all(page.frames().map((f) => f.evaluate(() => document.contentType === 'application/pdf').catch(() => true)))).includes(true)) return
     const shot = await page.screenshot({ type: 'jpeg', quality: 55, scale: 'css', timeout: 5000, mask, maskColor: '#8b928f' }).catch(() => undefined)
     return shot && shot.length <= 384 << 10 ? shot.toString('base64') : undefined
   }
@@ -459,7 +462,7 @@ export class Pip {
           await window.quiet(300, 2000)
           text = await this.#read(window)
         })
-        if (r.find) text = around(text, r.find)
+        if (r.find && text !== pdf && text !== hiddenPdf) text = around(text, r.find)
         return { ...result, page: text.slice(0, limit), clipped: text.length > limit }
       }
       case 'look': {
@@ -467,7 +470,7 @@ export class Pip {
         let image: string | undefined
         const result = await this.#step(window, 'look', site(page.url()), async () => {
           image = await this.#picture(window)
-          if (!image) throw new Refused('No picture of this page is available. Use read.')
+          if (!image) throw new Refused(window.session.private && await page.evaluate(() => document.contentType === 'application/pdf').catch(() => false) ? hiddenPdf : 'No picture of this page is available. Use read.')
         })
         window.session.stay.settle()
         return { ...result, image: image! }
@@ -586,11 +589,10 @@ export class Pip {
   async #read(window: Window) {
     const { page } = window
     await this.#here(window)
-    // Chrome draws a PDF in a viewer of its own, which has no text for Pip.
     if (await page.evaluate(() => document.contentType) === 'application/pdf') {
       window.session.stay.settle()
       this.#elements.set(window, new Map())
-      return pdf
+      return window.session.private ? hiddenPdf : pdf
     }
     const before = await secretValues(page)
     const text = await page.ariaSnapshot({ mode: 'ai', timeout: 10_000 })

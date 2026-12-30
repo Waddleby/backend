@@ -547,7 +547,27 @@ test('Pip learns that a page is a PDF, and sees it', async () => {
   assert.match((await pip({ action: 'scroll', direction: 'down' })).page, /^This is a PDF/)
   const second = (await pip({ action: 'look' })).image
   assert.ok(first && second && first !== second, 'scrolling shows another part')
+  assert.match((await pip({ action: 'read', find: 'Tickets' })).page, /^This is a PDF/)
   await pip({ action: 'end' })
+})
+
+test('Pip gets no picture of a PDF once the owner entered something', async () => {
+  const { page } = await pip({ action: 'open', url: 'http://lago.test/signin' })
+  const { form: asked } = await pip({ action: 'form', ref: ref(page, 'Sign in', 'button '), fields: [ref(page, 'Password')] })
+  assert.equal((await form({ form: asked.id, values: { f1: 'hunter2' } })).state, 'sent')
+  assert.ok((await pip({ action: 'look' })).image, 'other pages can still be seen')
+  // Alone, and in a frame of a page.
+  const opened = await pip({ action: 'open', url: 'http://lago.test/hours.pdf' })
+  assert.match(opened.page, /may contain what the owner entered/)
+  assert.ok(!opened.picture)
+  const seen = await pip({ action: 'look' })
+  assert.match(seen.error, /may contain what the owner entered/)
+  assert.ok(!seen.image && !seen.picture)
+  assert.equal((await pip({ action: 'open', url: 'http://lago.test/leaflet' })).title, 'Leaflet')
+  const framed = await pip({ action: 'look' })
+  assert.match(framed.error, /No picture/)
+  assert.ok(!framed.image && !framed.picture)
+  for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
 })
 
 test('Pip hears about a new tab and a blocked download', async () => {
