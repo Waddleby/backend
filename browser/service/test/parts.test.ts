@@ -83,7 +83,7 @@ test('a job may go back to where a sign-in came from, until Pip knows something'
 })
 
 test('the words on a button say whether pressing it counts', () => {
-  for (const words of ['Cancel appointment', 'Send', 'Submit', 'Unsubscribe', 'Confirm cancellation', 'Place order', 'Termin absagen', 'Kostenpflichtig bestellen', 'Buchung stornieren', 'Annuler le rendez-vous', 'Envoyer', 'Confirmer l’annulation', 'Annulla prenotazione', 'Invia'])
+  for (const words of ['Cancel appointment', 'Send', 'Submit', 'Unsubscribe', 'Confirm cancellation', 'Place order', 'Termin absagen', 'Kostenpflichtig bestellen', 'Buchung stornieren', 'Buy now: water filter', 'Annuler le rendez-vous', 'Envoyer', 'Confirmer l’annulation', 'Annulla prenotazione', 'Invia'])
     assert.ok(counts(words), words)
   for (const words of ['Cancel', 'Abbrechen', 'Annuler', 'Annulla', 'Sender', 'Post', 'Show free tables', 'Reserve now', 'Add to cart', 'Confirm my choices', 'Accept all cookies', 'Filter löschen', 'Delete search history', 'Supprimer les filtres', 'Weiter', 'button'])
     assert.ok(!counts(words), words)

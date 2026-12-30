@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Frame, Locator, Page } from 'patchright-core'
-import { settings } from './guard.ts'
+import { isField, settings } from './guard.ts'
 import { hidden, secretFields } from './secret.ts'
 
 export type FieldKind = 'text' | 'email' | 'tel' | 'number' | 'date' | 'password' | 'code' | 'area' | 'choice' | 'check'
@@ -34,7 +34,7 @@ interface Seen {
 }
 /** An address of another site that the owner may allow. It opens apart from everything before. */
 export interface Visit { form: Form; to: string; turn: number }
-/** `setting` is a switch, a checkbox or a dropdown that saves by itself. No button sends it. */
+/** `setting` is a switch, a dropdown or a field that saves by itself. No button sends it. */
 export interface Prepared { form: Form; submit: Locator; fields: Locator[]; turn: number; before: Seen; stable: string[]; setting: boolean }
 
 // Tokens a client may use for its own autofill. A site can't ask for anything else this way.
@@ -74,10 +74,25 @@ async function look(submit: Locator, fields: Locator[], setting: boolean): Promi
     // The owner reads what will happen to a setting, not only its name.
     const change = () => {
       const near = button.closest('label'), at = button.closest(settings) ?? near?.control ?? near?.querySelector(settings) ?? button, name = label(at) || text(at)
-      const on = (at as HTMLInputElement).checked ?? at.getAttribute('aria-checked') === 'true'
-      const verb = at.matches('select') ? 'Change' : at.matches('[role=radio],[role=option],[role=menuitemradio],[type=radio]') ? 'Choose' : on ? 'Turn off' : 'Turn on'
-      return name && `${verb}: ${name}`
+      // “Yes” alone says nothing. The question stands on the group, the row or the heading above.
+      const of = (e: Element | null | undefined) => clean((e as HTMLElement | null | undefined)?.innerText, 120)
+      const group = at.closest('fieldset,[role=radiogroup],[role=group],[role=listbox],[role=menu]')
+      const above = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].filter((h) => h.checkVisibility() && h.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)
+      const question = of(group?.querySelector('legend')) || group && group.localName !== 'fieldset' && label(group) || of(at.closest('tr,[role=row]')?.querySelector('th,[role=rowheader]')) || of(above)
+      const full = question && question !== name ? clean(`${question} · ${name}`, 160) : name
+      const said = (verb: string, value: string) => ({ button: name && `${verb}: ${full}`, details: name ? [{ label: full, value }] : [] })
+      if (at instanceof HTMLSelectElement) return said('Change', `Now: ${clean(at.selectedOptions[0]?.label, 120) || 'nothing'}`)
+      if (!at.matches(settings)) return said('Change', `Now: ${at.matches(secrets) ? '••••' : clean((at as HTMLInputElement).value ?? at.textContent, 120) || 'nothing'}`)
+      const on = (e: Element) => (e as HTMLInputElement).checked ?? ({ true: true, false: false } as Record<string, boolean>)[(e.matches('[role=option]') ? e.ariaSelected : e.ariaChecked) ?? '']
+      if (at.matches('[role=radio],[role=option],[role=menuitemradio],[type=radio]') && !at.closest('[aria-multiselectable=true]')) {
+        const all = at instanceof HTMLInputElement && at.name ? [...(at.form ?? document).querySelectorAll<HTMLInputElement>('input[type=radio]')].filter((r) => r.name === at.name) : [...(group ?? at).querySelectorAll(settings)]
+        const now = all.find(on)
+        return said('Choose', `${now ? label(now) || text(now) : 'Nothing'} → ${name}`)
+      }
+      // Some switches don't say how they are set.
+      return on(at) === undefined ? said('Switch', 'The page doesn’t say if it is on') : on(at) ? said('Turn off', 'On → Off') : said('Turn on', 'Off → On')
     }
+    const changes = settings ? change() : undefined
     const mine = new Set(handles)
     const form = (button as HTMLButtonElement).form ?? button.closest('form')
     const path = (e: Element) => {
@@ -97,7 +112,7 @@ async function look(submit: Locator, fields: Locator[], setting: boolean): Promi
       .sort(([a], [b]) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1).map(([, at]) => at)
     const around = form ?? button.closest('[role=dialog],dialog,main') ?? document.body
     // The other settings of a page have nothing to do with this one.
-    const details = [...(settings ? [] : form ? form.elements : around.querySelectorAll('input,select,textarea'))].flatMap((e) => {
+    const details = changes?.details ?? [...(form ? form.elements : around.querySelectorAll('input,select,textarea'))].flatMap((e) => {
       const input = e as HTMLInputElement
       if (mine.has(e) || extra.includes(e) || !input.checkVisibility?.() || input.matches('button,fieldset,output,object,[type=hidden],[type=submit],[type=button],[type=image],[type=reset]')) return []
       if (input.matches('[type=checkbox],[type=radio]')) return input.checked ? [{ label: label(e), value: 'Yes' }] : []
@@ -119,7 +134,7 @@ async function look(submit: Locator, fields: Locator[], setting: boolean): Promi
     return {
       order, card,
       buttons: choices(near),
-      origin: self.origin, button: settings ? change() : text(button), pressable: !!settings || button.matches('button,input[type=submit],input[type=button],input[type=image],[role=button],a[href]'), disabled: (button as HTMLButtonElement).disabled, fields: handles.map(describe), details,
+      origin: self.origin, button: changes ? changes.button : text(button), pressable: !!settings || button.matches('button,input[type=submit],input[type=button],input[type=image],[role=button],a[href]'), disabled: (button as HTMLButtonElement).disabled, fields: handles.map(describe), details,
       // Prices, dates and times. The rest of a page may change without any meaning.
       lines: facts(near),
     }
@@ -131,11 +146,10 @@ const says = (line: string, buttons: string[]) => !buttons.includes(line) && /\d
 
 /** Undefined, with a reason, if the owner can't use this form through a prompt. */
 export async function prepare(submit: Locator, named: Locator[], turn: number, setting = false): Promise<Prepared | string> {
-  // It is asked about alone. The owner picks the entry of a dropdown themselves.
+  // It is asked about alone. The owner picks the entry or types the value themselves.
   if (setting) {
-    const list = await submit.evaluate((e) => e.matches('select') ? (e as HTMLSelectElement).multiple ? 'many' : 'one' : '')
-    if (list === 'many') return 'This list takes several entries. Hand over instead.'
-    named = list ? [submit] : []
+    if (await submit.evaluate((e) => e.matches('select[multiple]'))) return 'This list takes several entries. Hand over instead.'
+    named = await isField(submit, 'list') || await isField(submit, 'text') ? [submit] : []
   }
   const start = await look(submit, named, setting), frame = await (await submit.elementHandle({ timeout: 3000 }))?.ownerFrame()
   if (start.card) return 'This form asks for a card. Hand over instead.'

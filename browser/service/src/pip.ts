@@ -4,7 +4,7 @@ import { page as webPage, site } from './address.ts'
 import { tabsPerJob, type Chrome } from './chrome.ts'
 import type { Step } from './protocol.ts'
 import { check, conceal, covers, fill, prepare, unchanged, type Form, type Visit } from './form.ts'
-import { counts, isPersonal, isSetting, onlyShows, sends } from './guard.ts'
+import { counts, isField, isPersonal, isSetting, onlyShows, reached, sends, words } from './guard.ts'
 import { isSecret, mask, secretValues } from './secret.ts'
 import { domain } from './stay.ts'
 import type { Session, Window } from './window.ts'
@@ -63,7 +63,8 @@ export class Refused extends Error {
   taken = false
 }
 const ownerSends = 'This could send something or change something for the owner. Use request_form with this button, so they can confirm it.'
-const ownerSets = 'This can save by itself and change something for the owner. Use request_form with this element as the button, so they can confirm it.'
+const ownerSets = 'This can save by itself and change something for the owner. Use request_form with this element as the button. They confirm it, and they pick or type a new value themselves.'
+const notField = 'This isn’t the field itself. Read the page and use the reference of the field or the dropdown.'
 const ownerFills = 'Only the owner fills this in. Name the field in request_form instead.'
 const taken = () => Object.assign(new Refused('The owner controls this window now. Wait until they hand it back.'), { taken: true })
 
@@ -214,7 +215,8 @@ export class Pip {
     let filled = false, pressed = false
     if (!first) stay.press(window.target)
     try {
-      // A dropdown that saves by itself is like a button. Setting it comes last, and only once.
+      // A field that saves by itself is like a button. Setting it comes last, and only once.
+      if (setting && fields[0]) session.private = true
       for (const [i, f] of setting ? [] : form.fields.entries()) {
         filled = session.private = true
         try {
@@ -234,7 +236,11 @@ export class Pip {
       window.form = undefined
       pressed = true
       const result = await this.#step(window, 'send', form.button, async () => {
-        await (setting && fields[0] ? fill(fields[0], 'choice', given[form.fields[0]!.id] ?? '') : submit.click({ timeout: 5000 }))
+        if (setting && fields[0]) {
+          await fill(fields[0], form.fields[0]!.kind, given[form.fields[0]!.id] ?? '')
+          // Many save when the cursor leaves the field.
+          await fields[0].blur({ timeout: 1000 }).catch(() => {})
+        } else await submit.click({ timeout: 5000 })
         await this.#settle(window)
         if (form.signIn) await this.#goesBack(window)
       }, submit)
@@ -468,8 +474,11 @@ export class Pip {
       case 'click': {
         const { element, label } = await this.#target(window, r.ref)
         await this.#acts(window, element)
-        if (window.session.acts && await isSetting(element)) throw new Refused(ownerSets)
-        if (!await onlyShows(element) && (window.session.acts || counts(label) || await sends(element))) throw new Refused(ownerSends)
+        // The element can be a row with a button in its middle.
+        for (const at of [element, await reached(element)]) {
+          if (window.session.acts && await isSetting(at)) throw new Refused(ownerSets)
+          if (!await onlyShows(at) && (window.session.acts || counts(label) || counts(await words(at)) || await sends(at))) throw new Refused(ownerSends)
+        }
         return this.#act(window, () => this.#step(window, 'click', label, async () => {
           await element.click({ timeout: 5000 })
           await this.#settle(window)
@@ -477,22 +486,23 @@ export class Pip {
       }
       case 'type': {
         const { element, label } = await this.#target(window, r.ref)
+        if (!await isField(element, 'text')) throw new Refused(notField)
         if (await isSecret(element)) throw new Refused('Only the owner fills in passwords and codes. Name the field in request_form, or hand over for card details.')
         if (await isPersonal(element)) throw new Refused(ownerFills)
         await this.#acts(window, element)
+        if (window.session.acts && await isSetting(element, true)) throw new Refused(ownerSets)
+        if (r.submit && (window.session.acts || await sends(element))) throw new Refused(ownerSends)
         return this.#act(window, () => this.#step(window, 'type', label, async () => {
           await element.fill((r.text ?? '').slice(0, 10_000), { timeout: 5000 })
-          if (r.submit) {
-            if (window.session.acts || await sends(element)) throw new Refused(ownerSends)
-            await element.press('Enter')
-          }
+          if (r.submit) await element.press('Enter')
           await this.#settle(window)
         }, element))
       }
       case 'choose': {
         const { element, label } = await this.#target(window, r.ref)
+        if (!await isField(element, 'list')) throw new Refused(notField)
         await this.#acts(window, element)
-        if (window.session.acts && await isSetting(element)) throw new Refused(ownerSets)
+        if (window.session.acts && await isSetting(element, true)) throw new Refused(ownerSets)
         return this.#act(window, () => this.#step(window, 'choose', label + ' · ' + (r.text ?? ''), async () => {
           await element.selectOption({ label: r.text ?? '' }, { timeout: 5000 })
           await this.#settle(window)
@@ -536,7 +546,7 @@ export class Pip {
         if (/^https?:/.test(to) && !stay.leads(to) && !stay.back.includes(domain(to))) throw this.#blocked(window, `Blocked ${domain(to)}. ${stay.forOwner}`, `This button leads to ${domain(to)}. ${stay.forPip}`)
         const fields = []
         for (const ref of r.fields ?? []) fields.push((await this.#target(window, ref)).element)
-        const made = await prepare(element, fields, window.turn, window.session.acts && await isSetting(element)).catch(() => 'These parts don’t belong to one form. Read the page again.')
+        const made = await prepare(element, fields, window.turn, window.session.acts && await isSetting(element, await isField(element, 'text'))).catch(() => 'These parts don’t belong to one form. Read the page again.')
         if (typeof made === 'string') throw new Refused(made)
         // A sign-in may go back to where it came from, and the owner decides about that as well.
         const back = stay.home ? stay.back : made.form.signIn ? [...window.trail].filter((s) => s !== domain(origin)) : []
