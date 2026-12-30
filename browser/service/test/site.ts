@@ -60,6 +60,10 @@ const pages: Record<string, string> = {
     <label for=p style="display:block">Phone</label><input id=p type=tel>`),
   '/loose': html('Loose', `<h1>Loose</h1><textarea aria-label="Message"></textarea><button onclick="document.title='SENT'">OK</button>`),
 }
+// Two pages. Chrome finds the parts without a table of contents.
+const sheet = (text: string) => `BT /F 28 Tf 60 700 Td (${text}) Tj ET`
+const pdf = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2/MediaBox[0 0 595 842]/Resources<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>', '<</Type/Page/Parent 2 0 R/Contents 5 0 R>>', '<</Type/Page/Parent 2 0 R/Contents 6 0 R>>', ...['Open Tuesday to Sunday, 10 to 17', 'Tickets cost 13 francs'].map((t) => `<</Length ${sheet(t).length}>>stream\n${sheet(t)}\nendstream`)]
+  .reduce((all, part, i) => `${all}${i + 1} 0 obj${part}endobj\n`, '%PDF-1.4\n') + 'trailer<</Root 1 0 R>>\n%%EOF'
 // What reached the other site. Its frame may load, a page of it may not.
 let heard: string[] = []
 createServer((request, response) => {
@@ -70,6 +74,7 @@ createServer((request, response) => {
   // The ID service sends people back by way of a site that only redirects.
   if (url.pathname === '/signed') return to(url.hostname === 'id.test' ? 'http://hop.test/on' : url.hostname === 'lost.test' ? 'http://other.test/menu?lost=1' : '/member')
   if (url.pathname === '/on') return to('http://partner.test/member')
+  if (url.pathname === '/hours.pdf') return void response.writeHead(200, { 'Content-Type': 'application/pdf' }).end(pdf)
   if (url.pathname === '/data.bin') return void response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename=data.bin' }).end('4711')
   if (url.hostname === host) return void answer(request, response)
   if (url.pathname === '/never') return

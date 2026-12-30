@@ -541,6 +541,15 @@ test('closing the tab of a sign-in doesn’t free the job', async () => {
   for (const n of [1, 8]) await pip({ action: 'end', run: run(n) })
 })
 
+test('Pip learns that a page is a PDF, and sees it', async () => {
+  assert.match((await pip({ action: 'open', url: 'http://lago.test/hours.pdf' })).page, /^This is a PDF/)
+  const first = (await pip({ action: 'look' })).image
+  assert.match((await pip({ action: 'scroll', direction: 'down' })).page, /^This is a PDF/)
+  const second = (await pip({ action: 'look' })).image
+  assert.ok(first && second && first !== second, 'scrolling shows another part')
+  await pip({ action: 'end' })
+})
+
 test('Pip hears about a new tab and a blocked download', async () => {
   let { page } = await pip({ action: 'open', url: 'http://lago.test/' })
   const tab = await pip({ action: 'click', ref: ref(page, 'Menu') })

@@ -65,6 +65,7 @@ export class Refused extends Error {
 const ownerSends = 'This could send something or change something for the owner. Use request_form with this button, so they can confirm it.'
 const ownerSets = 'This can save by itself and change something for the owner. Use request_form with this element as the button. They confirm it, and they pick or type a new value themselves.'
 const notField = 'This isn’t the field itself. Read the page and use the reference of the field or the dropdown.'
+const pdf = 'This is a PDF. Its text can’t be read here, only seen. Take a screenshot, and scroll for more. Report only what you could see, and say that the rest of the PDF wasn’t read.'
 const ownerFills = 'Only the owner fills this in. Name the field in request_form instead.'
 const taken = () => Object.assign(new Refused('The owner controls this window now. Wait until they hand it back.'), { taken: true })
 
@@ -510,7 +511,9 @@ export class Pip {
       }
       case 'scroll':
         return this.#act(window, () => this.#step(window, 'scroll', r.direction === 'up' ? 'Up' : 'Down', async () => {
-          const height = await page.evaluate(() => innerHeight)
+          const [width, height, isPdf] = await page.evaluate(() => [innerWidth, innerHeight, document.contentType === 'application/pdf'] as const)
+          // Chromium's viewer scrolls only below the mouse, which starts over its toolbar.
+          if (isPdf) await page.mouse.move(width / 2, height / 2)
           await page.mouse.wheel(0, (r.direction === 'up' ? -0.8 : 0.8) * height)
           await new Promise((done) => setTimeout(done, 300))
         }))
@@ -583,6 +586,12 @@ export class Pip {
   async #read(window: Window) {
     const { page } = window
     await this.#here(window)
+    // Chrome draws a PDF in a viewer of its own, which has no text for Pip.
+    if (await page.evaluate(() => document.contentType) === 'application/pdf') {
+      window.session.stay.settle()
+      this.#elements.set(window, new Map())
+      return pdf
+    }
     const before = await secretValues(page)
     const text = await page.ariaSnapshot({ mode: 'ai', timeout: 10_000 })
     const after = await secretValues(page)
