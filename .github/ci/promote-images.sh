@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tag images only after both platform indexes have been signed.
+# Tag images only after their platform indexes have been signed.
 # "version" adds the release tag. Without it, update main or latest.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/retry.sh"
@@ -21,6 +21,7 @@ case "$GITHUB_REF" in
     ;;
   refs/tags/v*)
     [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/tags/$VERSION" && $APPROVED_COMMIT == "$GITHUB_SHA" ]]
+    [[ $BROWSER_DIGEST =~ ^sha256:[0-9a-f]{64}$ && $CONTROL_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
     if [[ ${1:-} == version ]]; then
       alias=${VERSION#v}
     elif [[ $VERSION == *-* ]]; then
@@ -54,3 +55,7 @@ promote() {
 
 promote backend "$CHAT_DIGEST"
 promote agent "$AGENT_DIGEST"
+if [[ $GITHUB_REF == refs/tags/* ]]; then
+  promote browser "$BROWSER_DIGEST"
+  promote browser-control "$CONTROL_DIGEST"
+fi

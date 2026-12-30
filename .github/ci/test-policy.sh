@@ -66,12 +66,17 @@ for version in "sha-$GITHUB_SHA" v1.2.3 v1.2.3-beta.1; do
       jq -e --arg version "$version" --arg tag "${version#v}" '
         .target.chat.tags == ["ghcr.io/waddleby/backend:" + $tag] and
         .target.agent.tags == ["ghcr.io/waddleby/agent:" + $tag] and
+        .target.browser.tags == ["ghcr.io/waddleby/browser:" + $tag] and
+        .target["browser-control"].tags == ["ghcr.io/waddleby/browser-control:" + $tag] and
         all(.target[]; .args.VERSION == $version and (.platforms | sort) == ["linux/amd64","linux/arm64"])
       ' >/dev/null
 done
+# A commit on main publishes no browser.
+VERSION="sha-$GITHUB_SHA" docker buildx bake -f "$ci/../../deploy/release.hcl" main --print | jq -e '.target | keys == ["agent", "chat"]' >/dev/null
 
 export GITHUB_REPOSITORY=Waddleby/backend RUNNER_TEMP="$temp" GITHUB_OUTPUT="$temp/output"
 export CHAT_DIGEST="sha256:$(printf '%064d' 1)" AGENT_DIGEST="sha256:$(printf '%064d' 2)" WEB_DIGEST="sha256:$(printf '%064d' 4)"
+export BROWSER_DIGEST="sha256:$(printf '%064d' 5)" CONTROL_DIGEST="sha256:$(printf '%064d' 6)"
 export GITHUB_REF=refs/heads/main GITHUB_REF_PROTECTED=true GITHUB_EVENT_NAME=push
 export HEAD_SHA="$GITHUB_SHA" APPROVED_COMMIT="$GITHUB_SHA" VERSION=main
 cat >gh <<'EOF'
@@ -96,14 +101,16 @@ case "$1 $2 ${3:-}" in
     'buildx bake -f')
         [[ $6 == "$RUNNER_TEMP/images.json" ]]
         if [[ $VERSION == "sha-$GITHUB_SHA" ]]; then
-            [[ $* == *'--push --set *.contexts.binaries=bin/image' ]]
+            [[ $* == *' main --push --set *.contexts.binaries=bin/image' ]]
         else
             # A release has no tag until it is signed, and never uses cached binaries.
             [[ $* == *'--set *.tags= '* && $* == *name=ghcr.io/waddleby/backend,push-by-digest=true,push=true* &&
-               $* == *name=ghcr.io/waddleby/agent,push-by-digest=true,push=true && $* != *contexts* && $* != *--push* ]]
+               $* == *name=ghcr.io/waddleby/agent,push-by-digest=true,push=true* &&
+               $* == *browser.output=type=image,name=ghcr.io/waddleby/browser,push-by-digest=true,push=true* &&
+               $* == *browser-control.output=type=image,name=ghcr.io/waddleby/browser-control,push-by-digest=true,push=true && $* != *contexts* && $* != *--push* ]]
         fi
-        printf '{"chat":{"containerimage.digest":"%s"},"agent":{"containerimage.digest":"%s"}}\n' \
-            "$CHAT_DIGEST" "$AGENT_DIGEST" > "$6" ;;
+        printf '{"chat":{"containerimage.digest":"%s"},"agent":{"containerimage.digest":"%s"},"browser":{"containerimage.digest":"%s"},"browser-control":{"containerimage.digest":"%s"}}\n' \
+            "$CHAT_DIGEST" "$AGENT_DIGEST" "$BROWSER_DIGEST" "$CONTROL_DIGEST" > "$6" ;;
     'buildx imagetools create')
         [[ $4 == --tag ]]
         echo "$5 $6" >> promoted ;;
@@ -116,7 +123,12 @@ case "$1 $2 ${3:-}" in
             [[ $4 == *:0.20.0 ]] && echo "$WEB_DIGEST"
             exit
         fi
-        [[ $4 == ghcr.io/waddleby/backend:* ]] && digest=$CHAT_DIGEST || digest=$AGENT_DIGEST
+        case "$4" in
+            ghcr.io/waddleby/backend:*) digest=$CHAT_DIGEST ;;
+            ghcr.io/waddleby/agent:*) digest=$AGENT_DIGEST ;;
+            ghcr.io/waddleby/browser:*) digest=$BROWSER_DIGEST ;;
+            ghcr.io/waddleby/browser-control:*) digest=$CONTROL_DIGEST ;;
+        esac
         printf '{"digest":"%s"}\n' "${ACTUAL_DIGEST:-$digest}" ;;
     *) exit 1 ;;
 esac
@@ -132,7 +144,7 @@ GITHUB_EVENT_NAME=workflow_dispatch reject bash "$ci/publish.sh"
 # Run a release whose first chart upload and first read are lost by the registry.
 cat >python <<'EOF'
 #!/usr/bin/env bash
-[[ $5 == "$WEB_DIGEST" ]] || exit 1
+[[ "$5 $6 $7 $8" == "$WEB_DIGEST $BROWSER_DIGEST $CONTROL_DIGEST release" ]] || exit 1
 mkdir release
 echo bundle > "release/waddleby-$2.tar.gz"
 echo chart > "release/waddleby-${2#v}.tgz"
@@ -159,6 +171,8 @@ release() {
 }
 release
 grep -Fxq "chart=sha256:$(printf '%064d' 3)" output
+grep -Fxq "browser=$BROWSER_DIGEST" output
+grep -Fxq "control=$CONTROL_DIGEST" output
 [[ $(paste -sd' ' helm-calls) == 'push push pull pull' ]]
 if HELM_WORKS_ON=9 release; then exit 1; fi
 [[ $(grep -c push helm-calls) == 4 ]]
@@ -176,13 +190,17 @@ git clone --quiet "$ci/../.." scoped
 (cd scoped && base=$(git rev-parse HEAD) && echo ' ' >> deploy/routes.json && git -c user.name=Fixture -c user.email=test@example.invalid -c commit.gpgsign=false commit -qam 'feat: path' && BASE_SHA=$base GITHUB_OUTPUT=scope bash .github/ci/scope.sh && grep -Fxq chart=true scope)
 
 promote() { bash "$ci/promote-images.sh" "$@"; }
-expect_pair() {
-    printf 'ghcr.io/waddleby/backend:%s ghcr.io/waddleby/backend@%s\nghcr.io/waddleby/agent:%s ghcr.io/waddleby/agent@%s\n' \
-        "$1" "$CHAT_DIGEST" "$1" "$AGENT_DIGEST" | cmp - promoted
+# Every commit publishes two images, a release also those of the browser.
+expect_images() {
+    local tag=$1 image
+    shift
+    for image in "$@"; do echo "ghcr.io/waddleby/${image%@*}:$tag ghcr.io/waddleby/$image"; done | cmp - promoted
     : > promoted
 }
+server=("backend@$CHAT_DIGEST" "agent@$AGENT_DIGEST")
+all=("${server[@]}" "browser@$BROWSER_DIGEST" "browser-control@$CONTROL_DIGEST")
 promote
-expect_pair main
+expect_images main "${server[@]}"
 HEAD_SHA="$base" promote
 AGENT_DIGEST=invalid reject promote
 GITHUB_REF=refs/heads/other reject promote
@@ -192,9 +210,10 @@ VERSION=v1.11.0-beta.1 GITHUB_REF=refs/tags/v1.11.0-beta.1 promote
 VERSION=v1.9.0 GITHUB_REF=refs/tags/v1.9.0 promote
 [[ ! -s promoted ]]
 VERSION=v1.11.0-beta.1 GITHUB_REF=refs/tags/v1.11.0-beta.1 promote version
-expect_pair 1.11.0-beta.1
+expect_images 1.11.0-beta.1 "${all[@]}"
+BROWSER_DIGEST='' VERSION=v1.11.0-beta.1 GITHUB_REF=refs/tags/v1.11.0-beta.1 reject promote version
 export VERSION=v1.10.0 GITHUB_REF=refs/tags/v1.10.0
 promote
-expect_pair latest
+expect_images latest "${all[@]}"
 ACTUAL_DIGEST="$AGENT_DIGEST" reject promote
 echo 'PASS image tags, publication guards, stable ordering and alias digest checks'

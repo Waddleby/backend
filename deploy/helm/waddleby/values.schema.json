@@ -31,7 +31,7 @@
         "caddy":{"$ref":"#/definitions/image"},
         "nats":{"$ref":"#/definitions/image"},
         "browser":{"$ref":"#/definitions/image"},
-        "chrome":{"$ref":"#/definitions/image"},
+        "browser-control":{"$ref":"#/definitions/image"},
         "postgres":{"$ref":"#/definitions/image"},
         "pullSecrets":{"type":"array","items":{"type":"object","required":["name"],"properties":{"name":{"$ref":"#/definitions/name"}},"additionalProperties":false}},
         "pullPolicy":{"enum":["Never","Always","IfNotPresent"]}
@@ -135,6 +135,7 @@
     },
     "resources":{
       "type":"object","required":["api","web","entry","agent","gateway","worker","triage","migrate","postgres","nats"],
+      "properties":{"chrome":false},
       "additionalProperties":{"type":"object","required":["requests","limits"]}
     }
   }

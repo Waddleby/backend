@@ -1,25 +1,29 @@
 # Browser
 
-An optional Chrome on your server that you open in Waddleby. You can browse in it and stay signed in to websites. Pip uses it too, in windows of its own that start signed out.
+An optional Chromium on your server that you open in Waddleby. You can browse in it and stay signed in to websites. Pip uses it too, in windows of its own that start signed out.
 
 ## Turn it on with Compose
 
 ```sh
 python3 deploy/prepare.py
-docker compose -f compose.yaml -f deploy/compose/browser.yaml up -d --build --wait
+docker compose -f compose.yaml -f deploy/compose/browser.yaml up -d --wait
 ```
 
-Put `deploy/compose/browser.yaml` before the Caddy overlay in `COMPOSE_FILE`. Preparation adds two secrets, `browser_token` and `chrome_token`. Afterwards the web client shows **Browser** next to Artifacts. Set aside about 1 GB of memory. The limit for Chrome is 2 GB.
+Put `deploy/compose/browser.yaml` before the Caddy overlay in `COMPOSE_FILE`. Preparation adds two secrets, `browser_token` and `chrome_token`. Afterwards the web client shows **Browser** next to Artifacts. Set aside about 1 GB of memory and 1.5 GB of disk. The limit for the browser is 2 GB of memory. From a source checkout, add `--build`.
+
+For Kubernetes see the [Helm guide](helm/waddleby/README.md#browser).
 
 ## The three containers
 
-| Container | Does | Can reach |
-| --- | --- | --- |
-| `browser` | Operates Chrome, streams its windows and decides who controls each one | Chrome. The API and the worker connect to it |
-| `chrome` | Runs Chrome with its own sandbox, and a relay that asks for a token | The proxy |
-| `browser-proxy` | Forwards web traffic and refuses every address that isn’t public | The web, ports 80 and 443 |
+| Container | Image | Does | Can reach |
+| --- | --- | --- | --- |
+| `browser` | `ghcr.io/waddleby/browser` | Runs Chromium with its own sandbox, and a relay that asks for a token | The proxy |
+| `browser-control` | `ghcr.io/waddleby/browser-control` | Operates it, streams its windows and decides who controls each one | The browser. The API and the worker connect to it |
+| `browser-proxy` | `ghcr.io/waddleby/backend` | Forwards web traffic and refuses every address that isn’t public | The web, ports 80 and 443 |
 
-Chrome’s control connection has no password, and whoever reaches it has all your logins. The relay is the only way in, and only the `browser` container knows its token. The proxy checks the address it connects to, so a name can’t resolve to something else in between. It sees which sites you open but doesn’t decrypt them. Sites see your server’s own address.
+All three belong to a release and carry its version. They run while the browser is turned on. Chromium starts when someone needs it, and all jobs share it.
+
+Chromium’s control connection has no password, and whoever reaches it has all your logins. The relay is the only way in, and only `browser-control` knows its token. The proxy checks the address it connects to, so a name can’t resolve to something else in between. It sees which sites you open but doesn’t decrypt them. Sites see your server’s own address.
 
 If your server has a public address of its own that the browser must not open, list it in `WADDLEBY_BROWSER_BLOCKED_NETWORKS`, such as `203.0.113.7/32`.
 
@@ -90,9 +94,23 @@ Windows that you open belong to you. A page can’t download files or show notif
 
 ## Use another browser
 
-Set `WADDLEBY_BROWSER_CDP_URL` on the `browser` service to the `ws://` or `wss://` address of any Chromium browser that accepts remote control. Put its bearer token in `chrome_token` if it has one. The container also needs a network that reaches it. The proxy and the sandbox above don’t protect such a browser, and whoever runs it can see everything you do there.
+Set `WADDLEBY_BROWSER_CDP_URL` on the `browser-control` service to the `ws://` or `wss://` address of any Chromium browser that accepts remote control. Put its bearer token in `chrome_token` if it has one. `browser-control` also needs a network that reaches it. Never give `browser` another network, because the proxy is what keeps untrusted pages away from your home. It refuses to start if this variable is set there by mistake. The proxy and the sandbox above don’t protect such a browser, and whoever runs it can see everything you do there.
 
-`WADDLEBY_BROWSER_PACKAGE=chromium` builds the image with Debian’s Chromium instead of Google Chrome.
+Set `WADDLEBY_BROWSER_PACKAGE=chrome` and add `--build` in a source checkout to build an image for yourself with Google Chrome instead of Debian’s Chromium. Google’s terms don’t allow passing such an image on.
+
+## Which Chromium, and its updates
+
+The published image has the Chromium of Debian stable. Its version number can be lower than that of Google Chrome, because Debian keeps a version for longer. The [security tracker](https://security-tracker.debian.org/tracker/source-package/chromium) lists which holes are fixed in it. The version is fixed when the image is built, so install new releases of Waddleby soon if you use the browser. `docker compose exec browser chromium --version` shows it.
+
+## If you built the browser yourself before
+
+The containers and images have new names. `browser` was `browser-control` before, and `chrome` is now `browser`.
+
+- **Compose:** run `docker compose up -d --build --wait --remove-orphans` once. Without `--remove-orphans` the old `chrome` container keeps running with the same profile. The first start afterwards can take over a minute, because the new browser waits until the old one has let go of the profile. If Waddleby reports an error meanwhile, open the browser again.
+- **A browser of your own:** if you set `WADDLEBY_BROWSER_CDP_URL` or a network on `browser`, move both to `browser-control`.
+- **Helm:** `images.chrome` and `resources.chrome` are now `images.browser` and `resources.browser`, and what those two held before is now `images.browser-control` and `resources.browser-control`. The chart refuses the old `chrome` keys. **If you had set only `images.browser` or `resources.browser`, move them to `browser-control` too.** The chart refuses less than 1 GiB of memory for `resources.browser`, but it can’t recognise the old image. Chromium then doesn’t start.
+- **Logins:** source builds now use Chromium. In our test the logins of Google Chrome 159 were still there in Chromium 156. If yours are missing or the profile doesn’t open, build with `WADDLEBY_BROWSER_PACKAGE=chrome` as before, or remove the `chrome_profile` volume and sign in again.
+- The two secrets, the volume and the security profile keep their names.
 
 ## Try it safely
 
@@ -117,4 +135,4 @@ go test ./browser/... ./api ./plan
 sh browser/service/test/live.sh
 ```
 
-The second command starts a real Chrome in disposable containers without internet access. `TestBrowserDatabase` in [chat-test.sh](chat-test.sh) runs whole jobs with a scripted agent.
+The second command starts a real Chromium in disposable containers without internet access. `TestBrowserDatabase` in [chat-test.sh](chat-test.sh) runs whole jobs with a scripted agent.

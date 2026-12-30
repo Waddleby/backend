@@ -22,7 +22,7 @@ function secret(name: string, required = true) {
 const token = Buffer.from(secret('browser_token'))
 const search = env('WADDLEBY_BROWSER_SEARCH', 'https://duckduckgo.com/?q=')
 const chrome = new Chrome({
-  url: env('WADDLEBY_BROWSER_CDP_URL', 'ws://chrome:9333/'),
+  url: env('WADDLEBY_BROWSER_CDP_URL', 'ws://browser:9333/'),
   // A browser of the owner's own may protect its address in another way.
   token: secret('chrome_token', !process.env.WADDLEBY_BROWSER_CDP_URL),
   idle: Number(env('WADDLEBY_BROWSER_IDLE_MINUTES', '30')) * 60_000,
@@ -147,7 +147,7 @@ server.on('upgrade', (request, socket, head) => {
     })
   })
 })
-const explain = (error: Error) => /503/.test(error.message) ? 'Chrome couldn’t start. The server log of the Chrome container says why.' : 'Chrome can’t be reached. Check that its container is running.'
+const explain = (error: Error) => /503/.test(error.message) ? 'The browser couldn’t start. The log of the container browser says why.' : 'The browser can’t be reached. Check that the container browser is running.'
 
 server.listen(9400, () => log('INFO', 'ready'))
 for (const signal of ['SIGTERM', 'SIGINT'] as const)

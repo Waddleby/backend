@@ -1,5 +1,6 @@
 # Opt-in overlay for compose.yaml. Adds a browser that you and Pip can use.
-# Chrome has no way out except the proxy, which reaches the public web only.
+# browser runs Chromium, which has no way out except browser-proxy, and that
+# reaches the public web only. browser-control operates it.
 x-guarded: &guarded
   restart: unless-stopped
   read_only: true
@@ -10,27 +11,28 @@ x-guarded: &guarded
 services:
   chat:
     environment:
-      WADDLEBY_BROWSER_URL: http://browser:9400
-    networks: [browser]
+      WADDLEBY_BROWSER_URL: http://browser-control:9400
+    networks: [browser-control]
     secrets: [browser_token]
   worker:
     environment:
-      WADDLEBY_BROWSER_URL: http://browser:9400
+      WADDLEBY_BROWSER_URL: http://browser-control:9400
       WADDLEBY_BROWSER_JOBS: ${WADDLEBY_BROWSER_JOBS:-3}
-    networks: [browser]
+    networks: [browser-control]
     secrets: [browser_token]
   agent:
     environment:
       WADDLEBY_BROWSER_JOBS: ${WADDLEBY_BROWSER_JOBS:-3}
-  browser:
+  browser-control:
     <<: *guarded
     build:
       context: .
       dockerfile: browser/service/Dockerfile
-    depends_on: {chrome: {condition: service_healthy}}
+      target: browser-control
+    depends_on: {browser: {condition: service_healthy}}
     init: true
     user: "10001:10001"
-    networks: [browser, chrome]
+    networks: [browser-control, chromium]
     secrets: [browser_token, chrome_token]
     environment:
       WADDLEBY_BROWSER_SEARCH: ${WADDLEBY_BROWSER_SEARCH:-https://duckduckgo.com/?q=}
@@ -48,16 +50,17 @@ services:
       start_interval: 1s
       start_period: 12s
       timeout: 4s
-  chrome:
+  browser:
     <<: *guarded
     build:
       context: .
       dockerfile: browser/chrome/Dockerfile
+      target: browser
       args:
-        BROWSER: ${WADDLEBY_BROWSER_PACKAGE:-chrome}
+        BROWSER: ${WADDLEBY_BROWSER_PACKAGE:-chromium}
     depends_on: {browser-proxy: {condition: service_healthy}}
     user: "10001:10001"
-    networks: [chrome]
+    networks: [chromium]
     secrets: [chrome_token]
     volumes: [chrome_profile:/profile]
     # Docker's default rules block Chrome's own sandbox. These add only what it needs.
@@ -84,7 +87,7 @@ services:
         COMMIT: ${WADDLEBY_COMMIT:-}
         BUILD_DATE: ${WADDLEBY_BUILD_DATE:-}
     command: [browser-proxy]
-    networks: [chrome, web]
+    networks: [chromium, web]
     environment:
       WADDLEBY_BROWSER_BLOCKED_NETWORKS: ${WADDLEBY_BROWSER_BLOCKED_NETWORKS:-}
     security_opt: ["no-new-privileges:true"]
@@ -97,8 +100,8 @@ services:
       start_period: 12s
       timeout: 4s
 networks:
-  browser: {internal: true}
-  chrome: {internal: true}
+  browser-control: {internal: true}
+  chromium: {internal: true}
   web: {}
 volumes:
   chrome_profile: {}

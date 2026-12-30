@@ -1,10 +1,10 @@
 # Install a versioned release
 
-Download the [newest release](https://github.com/Waddleby/backend/releases) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same two image indexes by digest. No Git checkout or Go compiler is required. For a custom build, follow the [source installation](web.md#first-install).
+Download the [newest release](https://github.com/Waddleby/backend/releases) for Linux AMD64 or ARM64. The Compose download and the Helm chart pin the same image indexes by digest. No Git checkout or Go compiler is required. For a custom build, follow the [source installation](web.md#first-install).
 
 ## Docker tags
 
-Both `ghcr.io/waddleby/backend` and `ghcr.io/waddleby/agent` use `main` for development and `sha-<full commit SHA>` for a specific main build. Published versions use the chart version, without the leading `v` of the Git tag. The first beta, `v0.1.0-beta.1`, keeps its original tag. Only stable releases update `latest`. Until the first stable release, specify a version explicitly. The Compose and Helm downloads pin exact digests for both images.
+Both `ghcr.io/waddleby/backend` and `ghcr.io/waddleby/agent` use `main` for development and `sha-<full commit SHA>` for a specific main build. Published versions use the chart version, without the leading `v` of the Git tag. The first beta, `v0.1.0-beta.1`, keeps its original tag. Only stable releases update `latest`. Until the first stable release, specify a version explicitly. The Compose and Helm downloads pin exact digests for all images. `ghcr.io/waddleby/browser` and `ghcr.io/waddleby/browser-control` for the [optional browser](browser.md) exist only for published versions, under the same version.
 
 ## Verify the downloads
 
@@ -24,7 +24,7 @@ tar -xzf "waddleby-$tag.tar.gz"
 cd "waddleby-$tag"
 ```
 
-Stop if verification fails. The signed checksum file covers both archives and all four platform-specific SPDX inventories. To verify a registry artifact, copy its complete digest reference from the release notes and use `gh attestation verify oci://ghcr.io/waddleby/backend@sha256:… --repo Waddleby/backend`. Substitute the agent or chart path and its digest as needed.
+Stop if verification fails. The signed checksum file covers both archives and all eight platform-specific SPDX inventories. To verify a registry artifact, copy its complete digest reference from the release notes and use `gh attestation verify oci://ghcr.io/waddleby/backend@sha256:… --repo Waddleby/backend`. Substitute the agent or chart path and its digest as needed.
 
 ## Docker Compose
 
@@ -85,6 +85,6 @@ To go back, use the steps below with the previous release, which has the web app
 
 1. Read the release notes and [migration requirements](README.md). Download and verify the next version in a separate directory. Keep the previous archives, configuration and image digests. Schedule downtime.
 2. Stop writers. For Compose, use the [paired backup procedure](content.md#paired-backup) and leave writers stopped by omitting its final restart. Preserve PostgreSQL, content, broker state, credentials, custom skills, provider registration and settings volumes together. Rehearse restoration in isolation.
-3. For Compose, keep the same project name and storage. Transfer your protected `private/`, `.env`, local skills and any required overrides into the new directory with their original permissions. Review relative paths and make sure overrides do not replace the pinned images. Run `python3 deploy/prepare.py`, `docker compose config --images`, `docker compose pull` and `docker compose up -d --no-build --wait`. Do not run two versions against the same workspace. An installation from source runs `python3 deploy/web.py` first, which picks a signed web app, and then builds and starts with `docker compose up -d --build --wait`. If you update in the same directory, also run `docker compose up -d --force-recreate caddy`, because Compose does not notice that only its files changed.
+3. For Compose, keep the same project name and storage. Transfer your protected `private/`, `.env`, local skills and any required overrides into the new directory with their original permissions. Review relative paths and make sure overrides do not replace the pinned images. Run `python3 deploy/prepare.py`, `docker compose config --images`, `docker compose pull` and `docker compose up -d --no-build --wait --remove-orphans`. The last option stops containers that the new version no longer has. Do not run two versions against the same workspace. An installation from source runs `python3 deploy/web.py` first, which picks a signed web app, and then builds and starts with `docker compose up -d --build --wait --remove-orphans`. If you update in the same directory, also run `docker compose up -d --force-recreate caddy`, because Compose does not notice that only its files changed.
 4. For Kubernetes, use [maintenance mode](helm/waddleby/README.md#maintenance-and-recovery) on the installed chart before backup. Upgrade using the verified new archive, the same release name and namespace, reviewed values and `--wait --wait-for-jobs`.
 5. Verify migration completion, readiness, sign-in and an existing attachment before resuming traffic. If a migration ran or its status is unclear, stop writers and restore the matching pre-upgrade data and configuration before starting the previous version. Reverting images or running `helm rollback` alone cannot reverse data migrations. A restore discards writes since the snapshot.

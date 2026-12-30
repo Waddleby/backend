@@ -139,7 +139,7 @@ spec:
             {{- end }}
             {{- else if eq $role "worker" }}
             {{- if $v.browser.enabled }}
-            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser:9400"}
+            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser-control:9400"}
             - {name: WADDLEBY_BROWSER_JOBS, value: {{ $v.browser.jobs | quote }}}
             {{- end }}
             - {name: WADDLEBY_TRIAGE_WINDOW, value: {{ $v.usage.triageWindow | quote }}}
@@ -160,7 +160,7 @@ spec:
             {{- end }}
             {{- else if $api }}
             {{- if $v.browser.enabled }}
-            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser:9400"}
+            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser-control:9400"}
             {{- end }}
             - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
             {{- if $v.voice }}

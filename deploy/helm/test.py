@@ -154,7 +154,7 @@ def check_route():
 
 
 def check_browser():
-    """Chrome opens untrusted pages, so nothing but its proxy may be in reach."""
+    """The browser opens untrusted pages, so nothing but its proxy may be in reach."""
     _, plain = render({})
     assert not any("browser" in d["metadata"]["name"] or "chrome" in d["metadata"]["name"] for d in plain)
     policies, docs = render({"browser": {"enabled": True, "userNamespace": True}, "network": {"excludeCIDRs": ["198.18.7.0/24"]}})
@@ -162,27 +162,32 @@ def check_browser():
     def reach(role):
         return {(rule["to"][0].get("podSelector", {}).get("matchLabels", {}).get(component, "dns" if rule["ports"][0]["port"] == 53 else "web"),
                  rule["ports"][0]["port"]) for rule in policies[role]["spec"]["egress"]}
-    assert reach("chrome") == {("browser-proxy", 3128), ("dns", 53)}
-    assert reach("browser") == {("chrome", 9333), ("dns", 53)}
+    assert reach("browser") == {("browser-proxy", 3128), ("dns", 53)}
+    assert reach("browser-control") == {("browser", 9333), ("dns", 53)}
     assert reach("browser-proxy") == {("web", 80), ("dns", 53)}
     for role in ("api", "worker"):
-        assert reach(role + "-browser") == {("browser", 9400)}
-    for role, peer in {"chrome": {"browser"}, "browser": {"api", "worker"}, "browser-proxy": {"chrome"}}.items():
+        assert reach(role + "-browser") == {("browser-control", 9400)}
+    for role, peer in {"browser": {"browser-control"}, "browser-control": {"api", "worker"}, "browser-proxy": {"browser"}}.items():
         rule, = policies[role]["spec"]["ingress"]
         assert {f["podSelector"]["matchLabels"][component] for f in rule["from"]} == peer
     web, = [r for r in policies["browser-proxy"]["spec"]["egress"] if r["ports"][0]["port"] == 80]
     assert {"0.0.0.0/8", "10.0.0.0/8", "192.168.0.0/16", "198.18.7.0/24"} <= set(web["to"][0]["ipBlock"]["except"])
     secrets = {role: {k["key"] for v in spec["volumes"] if "secret" in v for k in v["secret"]["items"]} for role, spec in pods.items()}
-    assert secrets["chrome"] == {"chrome_token"} and secrets["browser"] == {"browser_token", "chrome_token"} and not secrets["browser-proxy"]
+    assert secrets["browser"] == {"chrome_token"} and secrets["browser-control"] == {"browser_token", "chrome_token"} and not secrets["browser-proxy"]
     assert "browser_token" in secrets["api"] and "browser_token" in secrets["worker"]
     assert "browser_token" not in secrets["agent"] | secrets["gateway"]
-    for role in ("chrome", "browser", "browser-proxy"):
+    for role in ("browser", "browser-control", "browser-proxy"):
         security = pods[role]["containers"][0]["securityContext"]
         assert security["readOnlyRootFilesystem"] and not security["allowPrivilegeEscalation"] and security["capabilities"] == {"drop": ["ALL"]}
         assert not pods[role]["automountServiceAccountToken"] and pods[role]["securityContext"]["runAsNonRoot"]
-        assert ("seccompProfile" in security) == (role == "chrome")
-    assert pods["chrome"]["hostUsers"] is False and "hostUsers" not in pods["browser"]
+        assert ("seccompProfile" in security) == (role == "browser")
+    assert pods["browser"]["hostUsers"] is False and "hostUsers" not in pods["browser-control"]
     assert {c["metadata"]["name"] for c in docs if c["kind"] == "PersistentVolumeClaim"} >= {"wb-test-browser"}
+    # The names moved after beta.16. An old value has to fail, not start the wrong image.
+    render({"images": {"chrome": "example.org/chrome:1"}}, invalid=True)
+    full = {"requests": {"memory": "512Mi"}, "limits": {"memory": "4Gi"}}
+    render({"resources": {"chrome": full}}, invalid=True)
+    render({"browser": {"enabled": True}, "resources": {"browser": {"limits": {"memory": "512Mi"}}}}, invalid=True)
 
 
 def check_scorer():

@@ -6,14 +6,14 @@ if [[ $GITHUB_REF == refs/heads/main ]]; then
   [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF_PROTECTED == true && $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
   export VERSION="sha-$GITHUB_SHA"
   # main-binaries.sh compiled these with a warm cache. Releases compile in Docker from scratch.
-  source=(--push --set "*.contexts.binaries=bin/image")
+  source=(main --push --set "*.contexts.binaries=bin/image")
 else
   # The release job has already checked the tag signature and target.
   [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/tags/$VERSION" && $APPROVED_COMMIT == "$GITHUB_SHA" ]]
   # Push by digest. promote-images.sh adds the version tag after signing, so an
   # interrupted release leaves nothing under that version and can run again.
   source=(--set '*.tags=')
-  for target in chat:backend agent:agent; do
+  for target in chat:backend agent:agent browser:browser browser-control:browser-control; do
     source+=(--set "${target%:*}.output=type=image,name=ghcr.io/waddleby/${target#*:},push-by-digest=true,push=true")
   done
 fi
@@ -25,14 +25,17 @@ chat=$(jq -er '.chat["containerimage.digest"]' "$meta")
 agent=$(jq -er '.agent["containerimage.digest"]' "$meta")
 printf 'chat=%s\nagent=%s\n' "$chat" "$agent" >> "$GITHUB_OUTPUT"
 if [[ $GITHUB_REF == refs/heads/main ]]; then exit 0; fi
+browser=$(jq -er '.browser["containerimage.digest"]' "$meta")
+control=$(jq -er '.["browser-control"]["containerimage.digest"]' "$meta")
+printf 'browser=%s\ncontrol=%s\n' "$browser" "$control" >> "$GITHUB_OUTPUT"
 
 # The newest web app that this commit was tested with. Installations can change it on their own.
 web=$(bash "$(dirname "${BASH_SOURCE[0]}")/web-images.sh")
 web=${web%% *}
-python deploy/package.py "$VERSION" "$chat" "$agent" "${web#*@}" release
+python deploy/package.py "$VERSION" "$chat" "$agent" "${web#*@}" "$browser" "$control" release
 
 # Read from the immutable index, even if someone moves a registry tag mid-run.
-for image in "backend@$chat" "agent@$agent"; do
+for image in "backend@$chat" "agent@$agent" "browser@$browser" "browser-control@$control"; do
   for arch in amd64 arm64; do
     docker buildx imagetools inspect "ghcr.io/waddleby/$image" \
       --format "{{ json (index .SBOM \"linux/$arch\").SPDX }}" |
@@ -67,6 +70,8 @@ Both pin the Linux AMD64 and ARM64 image indexes. Each platform has an SPDX inve
 ghcr.io/waddleby/backend@$chat
 ghcr.io/waddleby/agent@$agent
 $web
+ghcr.io/waddleby/browser@$browser
+ghcr.io/waddleby/browser-control@$control
 oci://ghcr.io/waddleby/charts/waddleby@$chart
 ~~~
 NOTES

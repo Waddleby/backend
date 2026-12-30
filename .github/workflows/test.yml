@@ -53,7 +53,7 @@ jobs:
           for arch in amd64 arm64; do
             docker buildx bake -f deploy/release.hcl --set "*.platform=linux/$arch" --check
           done
-          python deploy/package.py "$VERSION" "sha256:$(printf '%064d' 1)" "sha256:$(printf '%064d' 2)" "sha256:$(printf '%064d' 3)" "$RUNNER_TEMP/bundle"
+          python deploy/package.py "$VERSION" "sha256:$(printf '%064d' 1)" "sha256:$(printf '%064d' 2)" "sha256:$(printf '%064d' 3)" "sha256:$(printf '%064d' 5)" "sha256:$(printf '%064d' 6)" "$RUNNER_TEMP/bundle"
           (cd "$RUNNER_TEMP/bundle" && sha256sum --check SHA256SUMS)
       - &go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

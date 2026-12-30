@@ -23,7 +23,7 @@ type liveBrowser struct {
 	form       *remote.Client
 }
 
-// EnableBrowser takes the address of the browser service, such as http://browser:9400.
+// EnableBrowser takes the address of the browser service, such as http://browser-control:9400.
 func (s *Server) EnableBrowser(address, token string) {
 	s.browser = &liveBrowser{url: strings.TrimSuffix(address, "/") + "/v1/live", token: token, form: remote.New(address, token)}
 }

@@ -28,6 +28,10 @@ func main() {
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	// Up to beta.16 another container had this name and this setting.
+	if os.Getenv("WADDLEBY_BROWSER_CDP_URL") != "" {
+		return errors.New("WADDLEBY_BROWSER_CDP_URL belongs to the container browser-control, not to browser. Move it there, together with any network you added")
+	}
 	token, err := os.ReadFile("/run/secrets/chrome_token")
 	if err != nil || len(strings.TrimSpace(string(token))) < 32 {
 		return errors.New("mount the chrome_token secret")
