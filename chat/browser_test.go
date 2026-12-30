@@ -631,7 +631,7 @@ func TestBrowserDatabase(t *testing.T) {
 	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
 		return turn.Answer{}, errors.New("no model")
 	})
-	if h := f.history(""); card().State != "done" || h[len(h)-1].Body != "The browser stopped working on this. Ask me to try again.\n\nYou declined the last form, so it wasn’t sent." {
+	if h := f.history(""); card().State != "failed" || h[len(h)-1].Body != "The browser stopped working on this. Ask me to try again.\n\nYou declined the last form, so it wasn’t sent." {
 		t.Fatal("an error after a no", h[len(h)-1].Body)
 	}
 	// A later form counts again, and an agent that disappears doesn't end a job.

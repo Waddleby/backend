@@ -638,16 +638,6 @@ func askForm(ctx context.Context, tx pgx.Tx, r *browserRun) error {
 // endBrowser puts the result into the conversation. The session keeps it as well.
 func (s *Store) endBrowser(ctx context.Context, tx pgx.Tx, id, topic, state, text string) error {
 	text = strings.TrimSpace(text)
-	if state == "failed" {
-		// What the owner declined didn't fail, whatever the model calls it.
-		no, err := declinedLast(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if no {
-			state = "done"
-		}
-	}
 	tag, err := tx.Exec(ctx, `UPDATE browser_runs SET state=$2,waits_for='',question=NULL,form=NULL,claimed_at=NULL,report=$3,rev=rev+1,updated_at=now(),
  step=CASE $2 WHEN 'done' THEN 'Done' ELSE 'Didn’t work' END WHERE id=$1 AND state IN ('running','waiting')`, id, state, text)
 	if err != nil {
@@ -954,6 +944,16 @@ func (s *Store) browse(ctx context.Context, b Browser, r *browserRun, run turn.R
 				return true, s.endBrowser(save, tx, r.id, r.topic, "failed", strings.TrimSpace(result.Text+"\n\n"+result.Next))
 			}
 			return true, handOver(save, tx, r, result)
+		}
+		if result.Outcome == "failed" {
+			// What the owner declined didn't fail, whatever the model calls it.
+			no, err := declinedLast(save, tx, r.id)
+			if err != nil {
+				return false, err
+			}
+			if no {
+				result.Outcome = "done"
+			}
 		}
 		return true, s.endBrowser(save, tx, r.id, r.topic, result.Outcome, result.Text)
 	})
