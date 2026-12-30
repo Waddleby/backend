@@ -57,7 +57,7 @@ When a form is ready to send, the card asks you to fill in what is left and to c
 3. The service compares the page with what you saw. If the site, a date, a price or the button is different, nothing is sent and you are asked again.
 4. It presses the button once. A second device or a repeated request sends nothing.
 
-Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. From then on, and after a sign-in, every button that could change something needs you to confirm it. The login is forgotten with the job’s window.
+Afterwards the service hides your entries in the text and pictures it gives to the model, also where the site repeats them. A site can still show a detail in a form that it doesn’t recognize. Nothing in a PDF can be hidden, so Pip no longer looks at one, and you open it yourself. From then on, and after a sign-in, every button that could change something needs you to confirm it. The login is forgotten with the job’s window.
 
 #### The job stays on a site that knows you
 
