@@ -145,7 +145,7 @@ type ReplyChange struct {
 // OldestClient or later work with this server. Raise it with every removal, and
 // never above what the last two web releases were built for.
 const (
-	Contract     = "1.17.0"
+	Contract     = "1.18.0"
 	OldestClient = "1.11.0"
 )
 

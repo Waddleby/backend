@@ -1615,6 +1615,15 @@
                         "draft_followup",
                         "review_update"
                       ]
+                    },
+                    "updates": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "$ref": "#/$defs/Identifier"
+                      },
+                      "description": "The IDs in workspace.notifications that this line is about. Identical updates share a line."
                     }
                   }
                 }

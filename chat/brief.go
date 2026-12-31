@@ -296,6 +296,9 @@ func (s *Store) releaseBrief(ctx context.Context, now time.Time, day, area strin
 						size += len(text) + len(b.link) + 7
 						included[text] = true
 					}
+					if b.kind == "event" {
+						brief.covers("Since your last brief", text, b.id)
+					}
 					if b.kind == "schedule" {
 						scheduled = append(scheduled, b.id)
 						continue

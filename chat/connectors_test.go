@@ -215,6 +215,7 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	run(`{"decision":"silent","summary":""}`, "silent")
 	run(`{"decision":"notify","summary":"Desk lamp on."}`, "deferred")
 	run(`{"decision":"background","summary":"Sensor online."}`, "deferred")
+	run(`{"decision":"background","summary":"Sensor online."}`, "deferred")
 	run(`{"decision":"urgent","urgency":"claimed","summary":"Delivery arrived."}`, "deferred")
 	if err := s.morningBrief(ctx, time.Now()); err != nil {
 		t.Fatal(err)
@@ -290,6 +291,18 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	}
 	if len(rows[len(rows)-1].ScheduleLinks) != 2 || len(sent) != 1 || sent[0] != "brief" || !strings.Contains(last, "Desk lamp on.") || !strings.Contains(last, "Sensor online.") {
 		t.Fatal("morning brief", last, sent)
+	}
+	// Two updates with the same words share a line, and it names both.
+	var about []string
+	for _, section := range rows[len(rows)-1].Brief.Sections {
+		for _, item := range section.Items {
+			if strings.Contains(item.Text, "Sensor online.") {
+				about = append(about, item.Updates...)
+			}
+		}
+	}
+	if len(about) != 2 || about[0] == about[1] || slices.ContainsFunc(about, func(id string) bool { return !slices.Contains(links, BriefLink{ID: id, Kind: "event"}) }) {
+		t.Fatal("updates of a brief line", about, links)
 	}
 
 	doc := f.send("", "Please make a packing list")
