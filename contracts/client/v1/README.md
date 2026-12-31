@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.17.0 · Owner API**
+**Contract 1.18.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -95,7 +95,7 @@ A Home Assistant reporting watch uses one condition such as `sensor.grid stale 2
 
 ## Named briefs
 
-With `structuredBriefs`, render `message.brief` in place of its plain transcript. Use the local calendar day as written. Resolve an item by kind, ID and topic against the current workspace. Keep stale or unknown items as text. Hide only links already shown inline. Meeting links come from the current verified highlight.
+With `structuredBriefs`, render `message.brief` in place of its plain transcript. Use the local calendar day as written. Resolve an item by kind, ID and topic against the current workspace. Keep stale or unknown items as text. Hide only links already shown inline. Meeting links come from the current verified highlight. `updates` lists the notifications a line is about, so feedback can stand next to its text. It is missing in briefs from older servers and in lines that aren't about an update of a connected app.
 
 `activeBriefs` contains the job ID, topic ID and kind of each unexpired running morning, meeting or preparation job. The inspector filters by conversation.
 

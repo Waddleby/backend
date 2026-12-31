@@ -33,6 +33,8 @@ type briefRow struct {
 	Kind     string `json:"kind"`
 	ID       string `json:"id,omitempty"`
 	Topic    string `json:"topicId,omitempty"`
+	// Updates are the notifications that this line is about.
+	Updates []string `json:"updates,omitempty"`
 }
 
 func newBrief(title string, local time.Time) *MessageBrief {
@@ -65,6 +67,19 @@ func (b *MessageBrief) add(title string, v briefItem) {
 func (b *MessageBrief) note(title, text string) {
 	if text != "" {
 		b.add(title, briefItem{kind: "note", body: text})
+	}
+}
+
+// covers ties a line to an update of a connected app, so a client can say which
+// feedback belongs to it. Identical updates share a line.
+func (b *MessageBrief) covers(title, text, update string) {
+	for _, s := range b.Sections {
+		for i := range s.Items {
+			if s.Title == title && withoutLink(s.Items[i].Text) == withoutLink(text) {
+				s.Items[i].Updates = append(s.Items[i].Updates, update)
+				return
+			}
+		}
 	}
 }
 
