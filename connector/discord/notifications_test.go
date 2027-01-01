@@ -20,6 +20,9 @@ func TestOptionalChannelFilterOnlyNarrowsAccess(t *testing.T) {
 	if got() != 1 {
 		t.Fatal("allowed DM missing")
 	}
+	if e := c.observations(&dg.Event{Struct: &dg.MessageCreate{Message: message}}, time.Now()); e[0].Items[0].Later {
+		t.Fatal("a direct message waits with the news")
+	}
 	message.ChannelID = "21"
 	if got() != 0 {
 		t.Fatal("filter ignored")

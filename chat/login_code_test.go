@@ -28,7 +28,7 @@ func TestLoginCodeDatabase(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	s := NewStore(db, SchedulePolicy{clock: func() time.Time { return now }, zone: time.UTC, connectorChecks: true}, nil)
 	s.Metrics = telemetry.New("worker", io.Discard)
-	if err := s.ConfigureTriage(TriageConfig{Mode: "local", Window: 2 * time.Minute}); err != nil {
+	if err := s.ConfigureTriage(TriageConfig{Mode: "local"}); err != nil {
 		t.Fatal(err)
 	}
 	mail := turn.ToolAccount{ID: "google_0123456789abcdef.gmail", Principal: "owner", Revision: "r1", Name: "Personal", Service: "gmail", Read: []string{"search_threads"}, Poll: true}

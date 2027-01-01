@@ -253,6 +253,10 @@ type Observation struct {
 	Version  string    `json:"version"`
 	At       time.Time `json:"at"`
 	Text     string    `json:"text"`
+	// Later marks a change that nobody expects the owner to react to soon.
+	Later bool `json:"later,omitempty"`
+	// Own marks news about the owner's own work that nobody commented on.
+	Own bool `json:"own,omitempty"`
 	// Previous is set only from the server's own stored inventory.
 	Previous string `json:"-"`
 	// Origin is set only by the server's own gateway, never by an adapter.

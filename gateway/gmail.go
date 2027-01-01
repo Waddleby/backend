@@ -22,8 +22,11 @@ import (
 const gmailBatch = 10
 
 var (
-	gmailHistoryID  = regexp.MustCompile("^[0-9]{1,32}$")
-	gmailMessageID  = regexp.MustCompile("^[a-zA-Z0-9_-]{1,100}$")
+	gmailHistoryID = regexp.MustCompile("^[0-9]{1,32}$")
+	gmailMessageID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,100}$")
+	// Programs mark their mail so that nobody answers it. A person's has no such mark.
+	bulkMail        = regexp.MustCompile(`(?i)^\s*(?:bulk|list|junk)\b`)
+	machineSender   = regexp.MustCompile(`(?i)^(?:(?:no|do-?not)[-_.]?reply|notifications?|mailer-daemon)[-+_.@]`)
 	errGmailMissing = errors.New("missing Gmail resource")
 )
 
@@ -196,9 +199,8 @@ func (g googleReader) metadata(ctx context.Context, id string) (turn.GmailItem, 
 			} `json:"headers"`
 		} `json:"payload"`
 	}
-	params := url.Values{"format": {"metadata"}, "metadataHeaders": {"From", "Subject"}, "fields": {"id,threadId,labelIds,payload(headers(name,value))"}}
+	params := url.Values{"format": {"metadata"}, "metadataHeaders": {"From", "Subject", "List-Id", "List-Unsubscribe", "Precedence", "Auto-Submitted"}, "fields": {"id,threadId,labelIds,payload(headers(name,value))"}}
 	if g.codes == codesNotify {
-		params["metadataHeaders"] = []string{"From", "Subject", "List-Id"}
 		params.Set("fields", "id,threadId,labelIds,internalDate,snippet,payload(headers(name,value))")
 	}
 	err := g.get(ctx, "messages/"+id, params, &row)
@@ -228,9 +230,16 @@ func (g googleReader) metadata(ctx context.Context, id string) (turn.GmailItem, 
 			subject = gmailText(h.Value)
 			item.Subject, _ = redactMail(subject, "", g.codes == codesShow)
 		case "list-id":
-			list = true
+			list, item.Automated = true, true
+		case "list-unsubscribe":
+			item.Automated = true
+		case "precedence":
+			item.Automated = item.Automated || bulkMail.MatchString(h.Value)
+		case "auto-submitted":
+			item.Automated = item.Automated || !strings.EqualFold(strings.TrimSpace(h.Value), "no")
 		}
 	}
+	item.Automated = item.Automated || machineSender.MatchString(item.From)
 	if g.codes == codesNotify && !list {
 		item.Code = g.freshCode(ctx, id, subject, row.Snippet, row.At)
 	}

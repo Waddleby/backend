@@ -35,7 +35,9 @@ func (c *Client) observations(e *discordgo.Event, now time.Time) []connector.Eve
 		key := digest(c.user, channel, id, kind, revision)
 		item := connector.Observation{
 			ID: key, Resource: "discord:" + channel, Version: key, At: at, Priority: priority,
-			Text: fmt.Sprintf("Discord %s · message %s%s", kind, id, text),
+			// Neither a direct message nor a mention or reply.
+			Later: guild != "" && !priority,
+			Text:  fmt.Sprintf("Discord %s · message %s%s", kind, id, text),
 		}
 		event := connector.Event{ID: key, Text: "Discord update", Items: []connector.Observation{item}}
 		if event.Valid() {

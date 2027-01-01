@@ -152,6 +152,7 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 				Type  string `json:"type"`
 				Title string `json:"title"`
 				URL   string `json:"url"`
+				Last  string `json:"latest_comment_url"`
 			} `json:"subject"`
 		}
 		if json.Unmarshal([]byte(raw), &notifications) != nil || notifications == nil {
@@ -174,6 +175,19 @@ func (p *pollCursor) readPage(service, raw string, page int) ([]connector.Resour
 				title = repo + " · " + title
 			}
 			add("notification", n.ID, title, n.Updated)
+			if valid && githubCanWait(n.Reason) {
+				if p.Later == nil {
+					p.Later = map[string]bool{}
+				}
+				p.Later[out[len(out)-1].ID] = true
+				// Without a comment GitHub repeats the address of the pull request.
+				if n.Reason == "author" && n.Subject.URL != "" && n.Subject.Last == n.Subject.URL {
+					if p.Own == nil {
+						p.Own = map[string]bool{}
+					}
+					p.Own[out[len(out)-1].ID] = true
+				}
+			}
 			if n.Subject.Type == "Issue" || n.Subject.Type == "PullRequest" {
 				work(githubNotification(n.Subject.URL), "", !n.Unread || n.Reason != "assign" && n.Reason != "review_requested")
 			}
@@ -319,6 +333,10 @@ type pollCursor struct {
 	Next    string                `json:"next,omitempty"`
 	Page    int                   `json:"page,omitzero"`
 	Rows    []connector.Resource  `json:"rows,omitempty"`
+	// Rows that a service marked as a notification rather than a message.
+	Later map[string]bool `json:"later,omitempty"`
+	// Own pull requests that changed without a comment.
+	Own map[string]bool `json:"own,omitempty"`
 	// Addresses for departures, by calendar entry. Never part of Rows.
 	Places map[string]string `json:"places,omitempty"`
 	// Articles go into their own table and create no events.
