@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -461,6 +462,11 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 	if sideCommand.MatchString(c.Body) || retiredCommand.MatchString(c.Body) {
 		return Page{}, ErrWorkInvalid
 	}
+	plain := c.File == nil && c.QuoteID == ""
+	elsewhere := asksMemoryScreen(c.Body)
+	if elsewhere && !plain && strings.HasPrefix(strings.TrimSpace(c.Body), "/") {
+		return Page{}, ErrWorkInvalid
+	}
 	if c.File != nil && c.File.Kind == "meeting" && (c.QuoteID != "" || !agenttools.Text(c.Body, 240) || currentOnly(c.Body)) {
 		return Page{}, ErrWorkInvalid
 	}
@@ -550,8 +556,8 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 			}
 			inserted = true
 			state := "queued"
-			cmd, remember := parseMemoryCommand(c.Body)
-			if remember && c.File == nil && c.QuoteID == "" {
+			note, remember := memoryRequest(c.Body)
+			if plain && (remember || elsewhere) {
 				state = "completed"
 			}
 			m, err = appendMessage(ctx, tx, topic, c.CommandID, c.Body, &state, nil)
@@ -579,14 +585,14 @@ func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, err
 					}
 				}
 			}
-			if err == nil && state == "completed" {
-				book := topic
+			if err == nil && state == "completed" && elsewhere {
+				_, err = appendMessage(ctx, tx, topic, newID(), "Nothing has changed. Open Memory to edit or forget a note.", nil, &m.ID)
+			} else if err == nil && state == "completed" {
 				dest := &p.TopicMemory
-				if topic == p.ChatID || cmd.global {
-					book = p.ChatID
+				if topic == p.ChatID {
 					dest = &p.Memory
 				}
-				*dest, err = cmd.commit(ctx, tx, book, topic, m.ID)
+				*dest, err = rememberNote(ctx, tx, topic, topic, m.ID, note)
 			} else if err == nil && state == "queued" && currentOnly(c.Body) {
 				_, err = tx.Exec(ctx, "UPDATE chat_entries SET private_input=true,steer_until=seq WHERE message_id=$1", m.ID)
 			}

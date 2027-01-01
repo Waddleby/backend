@@ -411,6 +411,31 @@ func (f workspaceFixture) wish(t *testing.T, text string) {
 	}
 }
 
+// rewrite edits or forgets a note the way the Memory screen does.
+func (f workspaceFixture) rewrite(topic, old, action, body string) *MemorySnapshot {
+	f.t.Helper()
+	book := topic
+	if book == "" {
+		book = f.chat
+	}
+	m, err := readMemory(f.ctx, f.store.db, book)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	i := slices.IndexFunc(m.Notes, func(n Note) bool { return n.Body == old })
+	if i < 0 {
+		f.t.Fatal("no such note", old)
+	}
+	data, _ := json.Marshal(MemoryChange{ChatID: f.chat, TopicID: topic, ID: m.Notes[i].ID, Version: m.Version, Action: action, Body: body})
+	if _, err := f.store.ChangeMemory(f.ctx, data); err != nil {
+		f.t.Fatal(err)
+	}
+	if m, err = readMemory(f.ctx, f.store.db, book); err != nil {
+		f.t.Fatal(err)
+	}
+	return m
+}
+
 func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 	f.wish(t, "Keep follow-ups short.")
 	ctx, s, chat := f.ctx, f.store, f.chat
@@ -570,7 +595,7 @@ func (f workspaceFixture) checkSchedules(t *testing.T) (string, time.Time) {
 // arrive once, after the answer to the owner.
 func (f workspaceFixture) checkInterruptedFollowup(t *testing.T, now time.Time) {
 	const wish, message = "Keep follow-ups short.", "Is the stove packed?"
-	for _, during := range [][]string{{"/forget " + wish}, {message}, {message, "/forget " + wish}} {
+	for _, during := range [][]string{{wish}, {message}, {message, wish}} {
 		if len(during) > 1 {
 			f.wish(t, wish)
 		}
@@ -583,10 +608,14 @@ func (f workspaceFixture) checkInterruptedFollowup(t *testing.T, now time.Time) 
 			now = now.Add(time.Minute)
 			j := f.run(t, now, true)
 			f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
-				if send == nil && slices.Contains(during, "/forget "+wish) && strings.Contains(r.History[0].Body, wish) {
+				if send == nil && slices.Contains(during, wish) && strings.Contains(r.History[0].Body, wish) {
 					t.Error("forgotten wish in the prompt")
 				}
 				for _, text := range send {
+					if text == wish {
+						f.rewrite("", wish, "forget", "")
+						continue
+					}
 					if _, err := f.store.Send(f.ctx, Command{CommandID: newID(), Body: text}, ""); err != nil {
 						t.Error(err)
 					}

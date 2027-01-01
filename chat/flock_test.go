@@ -86,7 +86,7 @@ func (f investigationFixture) checkBriefWishes() {
 		if want := []string{"Write my briefs in German.", forget}; !slices.Equal(in.Wishes, want) {
 			f.t.Errorf("wishes %q, want %q", in.Wishes, want)
 		}
-		f.remember("", "/forget "+forget)
+		f.rewrite("", forget, "forget", "")
 		return turn.Answer{Final: `{"summary":"","sources":[]}`}
 	})
 	f.assertJob(j.id, "cancelled")
@@ -177,13 +177,13 @@ func (f investigationFixture) checkRecall() {
 	b := f.topic("Different route")
 	const personal = "I usually prefer trains between cities."
 	const detail = "Stop in Bardolino on this trip."
-	g := f.remember("", "/remember "+personal)
+	g := f.remember("", "Remember that "+personal)
 	index := slices.IndexFunc(g.Notes, func(n Note) bool { return n.Body == personal })
 	if index < 0 {
 		t.Fatal("missing owner note")
 	}
 	hidden := g.Notes[index].Ref
-	m := f.remember(a.ID, "/remember "+detail)
+	m := f.remember(a.ID, "Remember that "+detail)
 	if len(m.Notes) != 1 {
 		t.Fatal("wrong topic notes")
 	}
@@ -237,7 +237,7 @@ func (f investigationFixture) checkRecall() {
 		t.Fatal("expired read")
 	}
 	// A synchronous edit must make the old reference unusable.
-	updated := f.remember(a.ID, "/correct "+detail+" => New stop in Verona")
+	updated := f.rewrite(a.ID, detail, "edit", "New stop in Verona")
 	if len(updated.Notes) != 1 || updated.Notes[0].Ref == ref || updated.Notes[0].Body != "New stop in Verona" {
 		t.Fatal("correction not applied")
 	}
@@ -246,7 +246,7 @@ func (f investigationFixture) checkRecall() {
 	f.perform(j, turn.Pip, func(r turn.Request, _ <-chan turn.Update) turn.Answer {
 		f.recall(r, turn.MemoryQuery{Scope: "global", Query: "trains between cities"}, "ok")
 		f.recall(r, turn.MemoryQuery{Ref: hidden}, "ok")
-		f.remember("", "/forget "+personal)
+		f.rewrite("", personal, "forget", "")
 		f.recall(r, turn.MemoryQuery{Ref: hidden}, "stale")
 		return turn.Answer{Final: "stale reply"}
 	})
@@ -267,7 +267,7 @@ func (f investigationFixture) checkPrivateRecovery() {
 	t, ctx, s := f.t, f.ctx, f.store
 	queue := func(title string) *Job {
 		topic := f.topic(title)
-		f.remember(topic.ID, "/remember I prefer early trains.")
+		f.remember(topic.ID, "Remember that I prefer early trains.")
 		f.do(WorkChange{Action: "archive", Target: topic.ID, Rev: topic.Rev}, nil)
 		return f.private("reflection")
 	}
@@ -298,7 +298,7 @@ func (f investigationFixture) checkPrivateRecovery() {
 func (f investigationFixture) checkReflection() {
 	topic := f.topic("A finished trip")
 	const fact = "I prefer quiet hotels."
-	m := f.remember(topic.ID, "/remember "+fact)
+	m := f.remember(topic.ID, "Remember that "+fact)
 	f.do(WorkChange{Action: "archive", Target: topic.ID, Rev: topic.Rev}, nil)
 	owl := f.private("reflection")
 	f.perform(owl, turn.Owl, func(r turn.Request, _ <-chan turn.Update) turn.Answer {

@@ -42,9 +42,10 @@ const (
 // is the opposite of what the owner asked for.
 var sideCommand = regexp.MustCompile(`(?i)^\s*/btw(?:\s|$)`)
 
-// /private is gone. Storing such a message as an ordinary one would put it into
-// the history and memory that its author wanted to keep it out of.
-var retiredCommand = regexp.MustCompile(`(?i)^\s*/private(?:\s|$)`)
+// These commands are gone. Storing such a message as an ordinary one would put
+// /private text into the history and memory that its author wanted to keep it
+// out of, and would let Pip reword a note meant to be saved as written.
+var retiredCommand = regexp.MustCompile(`(?i)^\s*/(?:private|remember)(?:\s|$)`)
 
 func (s *Store) SidePanel(ctx context.Context, panel string) (SidePanel, error) {
 	p := SidePanel{Panel: panel}

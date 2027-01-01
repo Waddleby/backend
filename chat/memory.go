@@ -137,7 +137,7 @@ var (
 	ErrMemoryFull      = errors.New("memory limit reached")
 	ErrMemoryStale     = errors.New("memory changed")
 	ErrMemoryDuplicate = errors.New("already remembered")
-	rememberPrefix     = regexp.MustCompile(`(?i)^(?:/remember\s+|(?:please\s+)?remember(?:\s+that\s+|:\s*)|merk(?:e)? dir(?: bitte)?(?:, dass\s+|:\s*))`)
+	rememberPrefix     = regexp.MustCompile(`(?i)^(?:(?:please\s+)?remember(?:\s+that\s+|:\s*)|merk(?:e)? dir(?: bitte)?(?:, dass\s+|:\s*))`)
 )
 
 // Recognize only an explicit leading request in a new owner send. Never
@@ -145,7 +145,7 @@ var (
 func memoryRequest(body string) (string, bool) {
 	text := strings.TrimSpace(body)
 	prefix := rememberPrefix.FindString(text)
-	if prefix == "" || (strings.HasSuffix(text, "?") && !strings.HasPrefix(prefix, "/")) {
+	if prefix == "" || strings.HasSuffix(text, "?") {
 		return "", false
 	}
 	return strings.TrimSpace(text[len(prefix):]), true
@@ -398,7 +398,7 @@ func (n Note) unconfirmed() bool { return n.Origin == "suggestion" || n.Origin =
 
 // intent separates declining a guess from forgetting a fact. Apps without the
 // decline action send forget for both. Hiding what a suggestion came from
-// needs its own action. A typed /forget never passes here and always hides.
+// needs its own action.
 func (c MemoryChange) intent(notes []Note) string {
 	switch {
 	case c.Action == "forget_source":
