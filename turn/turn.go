@@ -195,6 +195,9 @@ const (
 )
 
 type Request struct {
+	// Sorts marks private work that only picks: the type of a day, which requests
+	// still need an answer, or articles. Nobody reads its words.
+	Sorts bool `json:"sorts,omitzero"`
 	// Call is work that someone on the phone is waiting for.
 	Call bool `json:"call,omitzero"`
 	// Long work has no time limit. Both sides watch each other instead.
@@ -219,7 +222,6 @@ type Request struct {
 	Monitor     bool           `json:"monitor,omitzero"`
 	File        *Attachment    `json:"file,omitempty"`
 	Role        Role           `json:"role,omitempty"`
-	Callback    string         `json:"callback,omitempty"`
 	Difficult   bool           `json:"difficult,omitempty"`
 	Memory      *MemoryScope   `json:"memory,omitempty"`
 	Recall      Recall         `json:"-"`
@@ -228,7 +230,6 @@ type Request struct {
 	Stage       ConnectorStage `json:"stage,omitempty"`
 	Google      bool           `json:"google,omitempty"`
 	Lookup      Lookup         `json:"-"`
-	Workers     bool           `json:"workers,omitzero"`
 	Browsed     bool           `json:"browsed,omitzero"`
 	Home        bool           `json:"home,omitempty"`
 	Connector   bool           `json:"connector,omitempty"`
@@ -316,8 +317,10 @@ type Metrics struct {
 	Cached           int64  `json:"cached,omitzero"`
 	Searches         int    `json:"searches,omitzero"`
 	Reads            int    `json:"reads,omitzero"`
-	// Operators only. Activity and traces leave it out.
+	// Operators only. Activity and traces leave both out.
 	Cache CacheUse `json:"cache,omitzero"`
+	// Work is the job within a role, such as the writer of a research team.
+	Work string `json:"work,omitempty"`
 	// LookUp is the part of the totals above that quick web lookups used. The
 	// usage report and the trace price it on its own.
 	LookUp Share `json:"lookUp,omitzero"`
@@ -373,7 +376,7 @@ type Step struct {
 // Keep operation labels separate from bounded details. Never use provider text as a label.
 func ToolLabel(name string) string {
 	switch name {
-	case "read_skill", "memory_search", "memory_read", "search_context", "read_context", "consult_topic", "read_today", "look_up", "read_worker", "read_browser", "search_records", "list_mcp_tools", "inspect_mcp_tool", "call_mcp_tool", "mcp_result", Withdraw, "search_workspace", "search_home", "search_evidence":
+	case "read_skill", "memory_search", "memory_read", "search_context", "read_context", "consult_topic", "read_today", "look_up", "read_browser", "search_records", "list_mcp_tools", "inspect_mcp_tool", "call_mcp_tool", "mcp_result", Withdraw, "search_workspace", "search_home", "search_evidence":
 		return name
 	}
 	for _, spec := range agenttools.Specs("Proactive") {

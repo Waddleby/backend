@@ -200,6 +200,15 @@ func TestBrowserDatabase(t *testing.T) {
 				if !r.Fact || !r.Side || r.MCP || !strings.Contains(r.History[len(r.History)-1].Body, `"site":"lago.example"`) {
 					t.Error("wrong reader scope", r)
 				}
+				if r.Home || r.Google || r.Records || r.Browsed || strings.Contains(r.History[0].Body, `"browser"`) || strings.Contains(r.History[0].Body, `"topics"`) {
+					t.Error("the reader sees more than the conversation", r.History[0].Body)
+				}
+				if _, err := r.Lookup(turn.SnapshotQuery{Source: "context/conversation", Query: "people"}); err != nil {
+					t.Error("the reader cannot search the conversation", err)
+				}
+				if _, err := r.Lookup(turn.SnapshotQuery{Source: "context/documents", Query: "people"}); err == nil {
+					t.Error("the reader searched documents")
+				}
 				return turn.Answer{Final: <-answers}, nil
 			}, nil)
 		}
@@ -916,6 +925,57 @@ func TestBrowserDatabase(t *testing.T) {
 	h := f.history("")
 	if i := slices.IndexFunc(h, func(m Message) bool { return m.Body == "Reserved." }); i < 0 || h[i].Session != nil {
 		t.Fatal("the result went with its session")
+	}
+
+	// A task sends the browser to a page, sleeps, and continues with the report.
+	j = f.send("", "Add a task to check the ferry times.")
+	j.proposals = []agenttools.Proposal{{Tool: "create_task", Title: "Check the ferry times"}}
+	f.complete(j, "Added.")
+	task := text("SELECT id::text FROM chat_tasks WHERE title='Check the ferry times'")
+	j = f.send("", "Start it.")
+	j.proposals = []agenttools.Proposal{{Tool: "run_task", Target: task}}
+	f.complete(j, "Started.")
+	offered := func(j *Job) bool {
+		return slices.ContainsFunc(j.history, func(l turn.Line) bool {
+			return l.Author == "workspace" && strings.Contains(l.Body, `"browser":{"available":true}`)
+		})
+	}
+	next := func() *Job {
+		t.Helper()
+		j, err := s.claim(ctx)
+		if err != nil || j == nil || j.task != task {
+			t.Fatal("the task did not run", err)
+		}
+		return j
+	}
+	j = next()
+	if !offered(j) {
+		t.Fatal("the task is not offered the browser")
+	}
+	j.proposals = []agenttools.Proposal{{Tool: "use_browser", Title: "Ferry times", Detail: "Read the ferry times from Brunnen."}}
+	f.complete(j, "Checking the ferry times.")
+	if state := text("SELECT state FROM chat_tasks WHERE id=$1", task); state != "waiting" {
+		t.Fatal("the task did not wait for its page", state)
+	}
+	run(func(turn.Request, <-chan turn.Update) (turn.Answer, error) {
+		return result("done", "The last ferry leaves at 18:40."), nil
+	})
+	j = next()
+	if !strings.Contains(j.owner, "18:40") || !offered(j) {
+		t.Fatal("the task continued without the report", j.owner)
+	}
+	f.complete(j, "The last ferry leaves at 18:40.")
+	for range taskSessions - 1 {
+		sql("INSERT INTO browser_runs(topic_id,title,goal,step,state,created_at,asker,asker_id,message_id) SELECT topic_id,title,goal,step,'done',clock_timestamp(),asker,asker_id,message_id FROM browser_runs WHERE asker_id=$1 LIMIT 1", task)
+	}
+	if err := s.withClock(ctx, "test", func(tx pgx.Tx) error {
+		c, err := (&Job{task: task}).taskBrowser(ctx, tx)
+		if c != nil {
+			t.Error("offered a session beyond the limit")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 

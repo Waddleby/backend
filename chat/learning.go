@@ -50,7 +50,7 @@ func (j *Job) dreamProcedure(ctx context.Context, tx pgx.Tx, title, body, source
 // Approved episodes are historical context, never general instructions.
 // Rank the bounded notebook in memory using the same tokenizer as search.
 func (j *Job) episodes(ctx context.Context, tx pgx.Tx, remaining, slots int) ([]profileEntry, error) {
-	if slots <= 0 || remaining <= 0 || !j.main || !j.interactive || j.callback != "" || currentOnly(j.owner) {
+	if slots <= 0 || remaining <= 0 || !j.main || !j.interactive || currentOnly(j.owner) {
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `SELECT ref::text,content_key,to_char(recalled_at AT TIME ZONE 'UTC','YYYY-MM-DD')

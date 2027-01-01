@@ -535,7 +535,7 @@ func (s *Store) ChangeMemory(ctx context.Context, data []byte) (Page, error) {
 // Reopen the current owner message under the same lock as the reply. The
 // model cannot designate a source, notebook ID or different owner turn.
 func (j *Job) saveGlobal(ctx context.Context, tx pgx.Tx, reply string, p agenttools.Proposal, version int64) error {
-	if j.main || version == 0 || j.file != nil || !j.interactive || j.task != "" || j.scheduled || j.event || j.callback != "" || currentOnly(j.owner) {
+	if j.main || version == 0 || j.file != nil || !j.interactive || j.task != "" || j.scheduled || j.event || currentOnly(j.owner) {
 		return ErrWorkInvalid
 	}
 	var id, body, global string

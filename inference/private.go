@@ -9,10 +9,8 @@ func privateInstructions(role turn.Role) string {
 	switch role {
 	case turn.Owl:
 		return base + preferencesInstructions
-	case turn.Lark:
-		return base + briefingInstructions
 	default:
-		return base + investigatorInstructions
+		return base + briefingInstructions
 	}
 }
 

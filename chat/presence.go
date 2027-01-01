@@ -25,7 +25,7 @@ const (
 // for an app that never says where it is. A caller hears the answer, and tasks
 // and reports that Pip passes on have their own rules.
 func (j *Job) tellAnswer(ctx context.Context, tx pgx.Tx, id string) error {
-	if !j.interactive || j.callback != "" || j.task != "" {
+	if !j.interactive || j.task != "" {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO chat_push(message_id,device_id,kind,due_at)

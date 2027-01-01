@@ -19,7 +19,7 @@ func checkHistoryTools(f workspaceFixture) {
 	f.do(WorkChange{CommandID: trip, Action: "create_topic", Title: "Lantern festival"}, nil)
 	f.do(WorkChange{CommandID: other, Action: "create_topic", Title: "Other project"}, nil)
 	f.complete(f.send(other, "Lantern sibling secret"), "Another secret")
-	f.complete(f.send(trip, "/private Lantern private secret"), "Lantern private response")
+	f.complete(f.send(trip, "Use only this message: Lantern private secret"), "Lantern private response")
 	save := f.send(trip, "Lantern group prefers trains because the ferry was rough.")
 	save.proposals = []agenttools.Proposal{{Tool: "save_document", Title: "Journey", Detail: "Kobe ferry first edition"}}
 	f.complete(save, "Saved")
@@ -197,7 +197,7 @@ func checkHistoryTools(f workspaceFixture) {
 			t.Fatal("withdrawn context exposed")
 		}
 	})
-	s.Process(ctx, f.send(trip, "/private What did I say?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+	s.Process(ctx, f.send(trip, "From only this message, what did I say?"), func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 		if r.Context || r.Lookup != nil || r.Tools {
 			t.Error("private request received tools")
 		}

@@ -34,7 +34,7 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 		s.Text = compact
 		text += "\nSome earlier pairs were omitted. Use search_context for missing evidence before relying on past decisions. Do not infer absence."
 	}
-	if r.Interactive && r.File == nil && r.Callback == "" && !s.ProfileSetup() && bundle(tools, allowed, s.MainChat()) {
+	if r.Interactive && r.File == nil && !s.ProfileSetup() && bundle(tools, allowed, s.MainChat()) {
 		if s.MainChat() {
 			text += mainInstruction
 		} else {
@@ -55,7 +55,7 @@ func request(r turn.Request, s *inference.PlanSession, pref inference.Preference
 		if len(extra) > 0 {
 			slices.Sort(extra)
 			allowed["load_tools"] = true
-			tools[0]["tools"] = append(tools[0]["tools"].([]obj), obj{"type": "function", "name": "load_tools", "description": "Load additional scoped functions by exact name before calling them. A guide may also load its functions.", "parameters": obj{"type": "object", "required": []string{"names"}, "additionalProperties": false, "properties": obj{"names": obj{"type": "array", "minItems": 1, "maxItems": 8, "items": obj{"type": "string", "enum": extra}}}}, "strict": false})
+			tools[0]["tools"] = append(tools[0]["tools"].([]obj), obj{"type": "function", "name": "load_tools", "description": "Load additional scoped functions by exact name before calling them. A guide may also load its functions. Available:" + summaries(s.Tools, extra), "parameters": obj{"type": "object", "required": []string{"names"}, "additionalProperties": false, "properties": obj{"names": obj{"type": "array", "minItems": 1, "maxItems": 8, "items": obj{"type": "string", "enum": extra}}}}, "strict": false})
 		}
 	}
 	if r.Research && r.Browser {

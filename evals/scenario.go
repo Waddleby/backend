@@ -250,8 +250,6 @@ func (c scenario) request() (turn.Request, error) {
 		r.Role, r.Private, r.File = turn.Owl, true, c.Attachment
 	case "brief":
 		r.Role, r.Private, r.Preparation = turn.Lark, true, c.Preparation
-	case "private":
-		r.Role, r.Private, r.Difficult = turn.Kite, true, c.Hard
 	default:
 		return r, fmt.Errorf("unknown mode %q", c.Mode)
 	}

@@ -301,10 +301,10 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 			return ErrWorkInvalid
 		}
 		return changeCommitment(ctx, tx, c.Target, c.Rev, c.Action, c.At)
-	case "steer_reviews", "cancel_reviews", "retry_review_part":
-		return c.controlReviews(ctx, tx)
-	case "steer_review_part", "cancel_review_part", "prioritize_review_part", "reset_review_priority":
-		return c.changeReviewPart(ctx, tx)
+	case "stop_worker", "steer_reviews", "cancel_reviews", "retry_review_part",
+		"steer_review_part", "cancel_review_part", "prioritize_review_part", "reset_review_priority":
+		// Private checks are gone. An older app can still show one it has loaded.
+		return ErrWorkChanged
 	case "accept_task", "check_task":
 		return c.followTask(ctx, tx)
 	case "reopen_commitment":
@@ -313,8 +313,6 @@ func (c WorkChange) execute(ctx context.Context, tx pgx.Tx) error {
 		return c.resumeSchedule(ctx, tx)
 	case "stop_browser":
 		return c.stopBrowser(ctx, tx)
-	case "stop_worker":
-		return c.stopWorker(ctx, tx)
 	case "retry_research":
 		return c.retryResearch(ctx, tx)
 	case "stop_reply":
@@ -540,10 +538,10 @@ func (c WorkChange) modifyTopic(ctx context.Context, tx pgx.Tx) error {
 	}
 	if c.Action == "archive" || c.Action == "restore" {
 		var roots []string
-		if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT id::text FROM agent_jobs WHERE topic_id=$1 AND parent_id IS NULL AND state<>'cancelled')`, c.Target).Scan(&roots); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT id::text FROM agent_jobs WHERE topic_id=$1 AND state<>'cancelled')`, c.Target).Scan(&roots); err != nil {
 			return err
 		}
-		if err = cancelTrees(ctx, tx, roots); err != nil {
+		if err = cancelJobs(ctx, tx, roots); err != nil {
 			return err
 		}
 		if c.Action == "archive" {
@@ -746,12 +744,6 @@ func (c WorkChange) resolve(ctx context.Context, tx pgx.Tx) error {
 	}
 	if handled, err := answerSearch(ctx, tx, r, c.Answer, state == "declined"); err != nil || handled {
 		return err
-	}
-	if r.Task == "" {
-		handled, err := answerWorker(ctx, tx, r.Message, r.Topic, c.Answer, state == "declined")
-		if err != nil || handled {
-			return err
-		}
 	}
 	if state == "answered" {
 		if handled, err := answerSignIn(ctx, tx, r, c.Answer); err != nil || handled {

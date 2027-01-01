@@ -99,7 +99,6 @@ func TestBaseInstructionScope(t *testing.T) {
 		{"private", turn.Request{Role: turn.Kite, Private: true}, "analysis", ""},
 		{"review", turn.Request{Role: turn.Robin, Review: true}, "analysis", ""},
 		{"investigate", turn.Request{Role: turn.Kite, Connector: true, Stage: turn.Investigate}, "analysis", ""},
-		{"handoff", turn.Request{Role: turn.Pip, Interactive: true, Callback: "wake_parent"}, "", ""},
 		{"public", turn.Request{Role: turn.Kite, Research: true}, "", ""},
 	} {
 		tc.request.History = []turn.Line{{Author: "owner", Body: owner}}

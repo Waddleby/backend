@@ -45,7 +45,11 @@ func TestSearchAfterLead(t *testing.T) {
 					done = answer("Open on Sunday.\nhttps://zoo.test/hours")
 					done.Output = append([]json.RawMessage{raw(obj{"type": "web_search_call", "id": "s", "status": "completed", "action": obj{"type": "search", "query": "zoo"}})}, done.Output...)
 				}
-				reply = obj{"type": "response.completed", "response": obj{"model": model, "id": "test", "status": "completed", "output": done.Output, "usage": obj{"total_tokens": 64}}}
+				var asked struct{ Model string }
+				if json.Unmarshal(data, &asked) != nil {
+					return
+				}
+				reply = obj{"type": "response.completed", "response": obj{"model": asked.Model, "id": "test", "status": "completed", "output": done.Output, "usage": obj{"total_tokens": 64}}}
 			}
 			if c.Write(r.Context(), websocket.MessageText, raw(reply)) != nil {
 				return

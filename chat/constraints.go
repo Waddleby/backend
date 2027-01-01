@@ -95,7 +95,7 @@ func (j *Job) applyLimits(ctx context.Context, tx pgx.Tx, mid, linked string, ve
 		if p.Tool != "set_constraints" {
 			continue
 		}
-		if !j.interactive || j.task != "" || j.callback != "" || j.scheduled || j.event || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) || p.Limits == nil {
+		if !j.interactive || j.task != "" || j.scheduled || j.event || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) || p.Limits == nil {
 			return ErrWorkInvalid
 		}
 		topic := p.Target

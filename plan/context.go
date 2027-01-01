@@ -43,7 +43,7 @@ func jsonList(items []json.RawMessage) string {
 // snapshot. Leave the source transcript intact for validation and receipts.
 // Missing history remains available through the scoped context reader.
 func compactHistory(r turn.Request, original string) (string, bool) {
-	if !r.Context || r.Lookup == nil || !r.Interactive || r.Connector || r.Research || r.Private || r.File != nil || r.Callback != "" || len(original) < 18000 {
+	if !r.Context || r.Lookup == nil || !r.Interactive || r.Connector || r.Research || r.Private || r.File != nil || len(original) < 18000 {
 		return original, false
 	}
 	lines := r.History

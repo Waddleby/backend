@@ -127,7 +127,8 @@ func (s *Server) readPage(ctx context.Context, method string, q readQuery) (chat
 		case "trace.get":
 			return s.store.Trace(ctx, id)
 		case "investigation.get":
-			return s.store.ReviewParts(ctx, id)
+			// Private reviews are gone. An older app may still ask for one.
+			return chat.Page{}, chat.ErrWorkChanged
 		default:
 			return s.store.Sources(ctx, id)
 		}

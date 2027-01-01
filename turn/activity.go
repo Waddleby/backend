@@ -53,7 +53,7 @@ func ActivityOf(tool, account, action string) Activity {
 	switch tool {
 	case "memory_search", "memory_read":
 		return ReadsNotes
-	case "search_context", "read_context", "consult_topic", "inspect_records", "read_worker", "read_browser":
+	case "search_context", "read_context", "consult_topic", "inspect_records", "read_browser":
 		return ReadsHistory
 	case "read_today":
 		return ReadsCalendar

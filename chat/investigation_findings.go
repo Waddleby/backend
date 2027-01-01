@@ -38,12 +38,6 @@ func (j *Job) validDecision(item wakeItem, d decision) bool {
 	if j.stage != "" && (d.Evidence != "" || d.Reply != "") {
 		return false
 	}
-	if d.Worker != "" {
-		target, ok := j.routes[d.Worker]
-		if !ok || target.Topic != d.Topic || d.Decision != "forward" || d.Finding != "" || d.Draft != nil || j.critical || d.Historical || d.Urgency != "" || len(d.Summary) > 1024 {
-			return false
-		}
-	}
 	switch d.Decision {
 	case "investigate":
 		if j.stage != turn.Route || d.Historical {
@@ -54,7 +48,7 @@ func (j *Job) validDecision(item wakeItem, d decision) bool {
 			return false
 		}
 	case "forward":
-		if j.stage == "" || d.Historical || d.Worker == "" && (j.targets[d.Topic] == 0 || d.Topic == j.topic) || len(d.Summary) > 1024 {
+		if j.stage == "" || d.Historical || j.targets[d.Topic] == 0 || d.Topic == j.topic || len(d.Summary) > 1024 {
 			return false
 		}
 	}

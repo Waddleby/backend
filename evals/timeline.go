@@ -211,13 +211,6 @@ func (item *result) interruptions(mode string, a turn.Answer) int {
 		if strings.TrimSpace(a.Final) != "NO_UPDATE" {
 			n++
 		}
-	case "private":
-		var resp struct {
-			Action string `json:"action"`
-		}
-		if json.Unmarshal([]byte(a.Final), &resp) == nil && resp.Action == "ask_owner" {
-			n++
-		}
 	}
 	return n
 }
@@ -246,7 +239,7 @@ func (cfg Config) evaluate(ctx context.Context, c scenario, trial int) (result, 
 		// A repeated brief is a signal for inspection, not a failure by itself.
 		if state != nil {
 			for _, p := range a.Proposals {
-				if p.Tool == "research_topic" || p.Tool == "start_worker" || p.Tool == "review_together" {
+				if p.Tool == "research_topic" {
 					key := state.topic + "\x00" + p.Target + "\x00" + p.Tool + "\x00" + strings.Join(strings.Fields(strings.ToLower(p.Detail)), " ")
 					if research[key] {
 						part.Duplicates++

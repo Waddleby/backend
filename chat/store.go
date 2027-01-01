@@ -165,7 +165,6 @@ type Page struct {
 	Linked       *Linked             `json:"linked,omitempty"`
 	Trace        *MessageTrace       `json:"trace,omitempty"`
 	Capabilities *ClientCapabilities `json:"capabilities,omitempty"`
-	ReviewParts  []ReviewPart        `json:"reviewParts,omitempty"`
 	Today        *DayPlan            `json:"today,omitempty"`
 	Work         *WorkDetail         `json:"work,omitempty"`
 	ReplyChanges []ReplyChange       `json:"replyChanges,omitzero"`
@@ -353,7 +352,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		}
 	}
 	p.Capabilities = &ClientCapabilities{
-		Contract: Contract, Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "reviewControls", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "browserDecisions", "presence", "longReplies", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
+		Contract: Contract, Features: []string{"profileContext", "messageTrace", "researchQueries", "attentionRules", "areaMemory", "personalContext", "declineSuggestion", "imageThumbnails", "multipleImages", "routines", "briefPlans", "structuredBriefs", "quotedReplies", "answerCorrections", "sideQuestions", "decisionHistory", "videoCalls", "callPictures", "callRequests", "managedCalls", "callSession", "workspaceTag", "browserDecisions", "presence", "longReplies", "date", "checklist", "chart", "budget", "map", "comparison", "timeline"},
 		Prompts: integration.PromptKinds(),
 	}
 	p.Workspace, err = readWorkspace(ctx, tx)
@@ -459,7 +458,7 @@ func (s *Store) CheckCall(ctx context.Context, main, topic string) (CallProfile,
 
 func (s *Store) Send(ctx context.Context, c Command, expected string) (Page, error) {
 	p := Page{Mode: ProtocolMode}
-	if sideCommand.MatchString(c.Body) {
+	if sideCommand.MatchString(c.Body) || retiredCommand.MatchString(c.Body) {
 		return Page{}, ErrWorkInvalid
 	}
 	if c.File != nil && c.File.Kind == "meeting" && (c.QuoteID != "" || !agenttools.Text(c.Body, 240) || currentOnly(c.Body)) {

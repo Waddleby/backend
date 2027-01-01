@@ -85,12 +85,12 @@ Some answers only appear after someone chooses a date or a filter, which web sea
 | Who asks | How it waits | What Jay may do |
 | --- | --- | --- |
 | Research | The researcher waits for the report, at most three times per question and 15 minutes each | Read. No form, question, hand-over or sign-in |
-| A private worker | It pauses, and the report wakes it. At most three times | Read, and only for a goal without private details |
 | A task of the owner | It sleeps and continues once all its pages have reported. At most six | Everything, with the owner's confirmation as always |
 
 - The owner's own jobs start first, and the others never take the last free place.
-- The worker checks the goal of a private worker in Go. A name, longer number or quotation from what it read stops the job, unless the owner wrote it in that conversation. The model learns why and can ask for the public fact alone.
 - A brief for research is public already, so its goal needs no second check.
+- A task is offered the browser only while the service runs and a session is left. Its instructions name it only then.
+- When a page needs one detail, a separate reader looks for it. A website can influence that question, so the reader searches only this conversation and the saved notes. It sees no connected app, document, other project or earlier session.
 - The report goes to whoever asked and is marked as untrusted. Only a task's session shows in the conversation.
 - If the work is stopped or its process is gone, its page closes within two minutes.
 - Recurring price and web monitors don't use it. They are meant to be quick and run often.

@@ -117,7 +117,6 @@ type Workspace struct {
 	Attention         Attention          `json:"attention,omitzero"`
 	Briefs            []BriefPlan        `json:"briefPlans,omitempty"`
 	Snoozes           []Snooze           `json:"snoozes"`
-	Investigations    []Investigation    `json:"investigations,omitempty"`
 	HiddenTips        []string           `json:"hiddenTips"`
 	Skills            []PersonalSkill    `json:"personalSkills,omitempty"`
 	dates             []projectDate
@@ -217,7 +216,6 @@ type promptView struct {
 	Running          []runningWork               `json:"runningWork,omitempty"`
 	Rules            []DeliveryRule              `json:"deliveryRules,omitempty"`
 	Commitments      []Commitment                `json:"commitments,omitempty"`
-	Workers          []workerView                `json:"workers,omitempty"`
 	ConnectionStatus map[string]string           `json:"connectionStatus,omitempty"`
 	Connectors       []connector.Account         `json:"connectors,omitempty"`
 	Bookings         []booking                   `json:"bookingDates,omitempty"`
@@ -246,7 +244,7 @@ type promptView struct {
 // Allow references only to IDs visible at claim time. Do not pass requests,
 // other topics' transcripts, results or memory from Main Chat into a topic.
 func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
-	if !j.scheduled && !j.event && j.callback == "" {
+	if !j.scheduled && !j.event {
 		if err := j.loadFile(ctx, tx); err != nil {
 			return "", err
 		}
@@ -262,7 +260,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	// Match only names the owner has already supplied. Costs, notes and
 	// requirements stay with the project that will do the comparison.
 	var matchText string
-	if j.main && j.interactive && j.task == "" && j.callback == "" && j.file == nil && !currentOnly(j.owner) {
+	if j.main && j.interactive && j.task == "" && j.file == nil && !currentOnly(j.owner) {
 		matchText = j.owner
 	}
 	var w Workspace
@@ -306,7 +304,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	}
 	view.Now = j.asOf.In(loc).Format(time.RFC3339)
 	view.Zone = j.zone
-	if j.main && j.interactive && j.task == "" && j.callback == "" && j.file == nil && !currentOnly(j.owner) {
+	if j.main && j.interactive && j.task == "" && j.file == nil && !currentOnly(j.owner) {
 		if err := tx.QueryRow(ctx, "SELECT "+attentionJSON).Scan(&view.Attention); err != nil {
 			return "", err
 		}
@@ -322,7 +320,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			view.Attention.Start, view.Attention.End = "", ""
 		}
 	}
-	if !j.main && j.interactive && j.task == "" && j.callback == "" && j.file == nil && !currentOnly(j.owner) {
+	if !j.main && j.interactive && j.task == "" && j.file == nil && !currentOnly(j.owner) {
 		if err := tx.QueryRow(ctx, "SELECT learn AND NOT paused AND initiative<>'Quiet' FROM attention_settings CROSS JOIN chat_automation").Scan(&view.Learning); err != nil {
 			return "", err
 		}
@@ -362,7 +360,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			return "", err
 		}
 	}
-	if j.interactive && j.task == "" && !j.scheduled && j.callback == "" && j.file == nil && !currentOnly(j.owner) {
+	if j.interactive && j.task == "" && !j.scheduled && j.file == nil && !currentOnly(j.owner) {
 		if err := tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('endedAt',ended,'summary',summary) ORDER BY ended DESC) FROM (
  SELECT m.created_at ended,c.summary FROM voice_calls c JOIN messages m ON m.id=c.message_id
  JOIN chat_entries e ON e.message_id=m.id JOIN topics t ON t.id=m.topic_id
@@ -382,7 +380,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		}
 	}
 	// Also with a picture or document, so that Pip can say it cannot join that work.
-	if j.interactive && j.task == "" && !j.scheduled && j.callback == "" && !currentOnly(j.owner) {
+	if j.interactive && j.task == "" && !j.scheduled && !currentOnly(j.owner) {
 		if view.Running, err = j.loadRunning(ctx, tx); err != nil {
 			return "", err
 		}
@@ -390,15 +388,20 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	if view.Call, err = j.spoken(ctx, tx); err != nil {
 		return "", err
 	}
-	if !j.main && j.task == "" && j.file == nil && j.callback == "" && !currentOnly(j.owner) {
+	if !j.main && j.task == "" && j.file == nil && !currentOnly(j.owner) {
 		view.Feedback, err = recentResearch(ctx, tx, j.topic)
 		if err != nil {
 			return "", err
 		}
 	}
+	if j.task != "" && !j.scheduled && j.file == nil {
+		if view.Browser, err = j.taskBrowser(ctx, tx); err != nil {
+			return "", err
+		}
+	}
 	j.scheduleRevs = make(map[string]int64)
 	if j.task == "" && !j.scheduled {
-		if j.interactive && j.callback == "" && j.file == nil {
+		if j.interactive && j.file == nil {
 			if err = tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('kind',kind,'id',reference,'title',title,'topicId',topic_id,'main',($2 AND topic_id=$1),'version',version))
  FROM (SELECT * FROM plan_sources WHERE kind='homeassistant' AND (topic_id=$1 OR $2) ORDER BY title,reference LIMIT 12) w`, j.topic, j.main).Scan(&view.Watches); err != nil {
 				return "", err
@@ -415,9 +418,6 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			return "", err
 		}
 		if j.file == nil {
-			if err := j.workerList(ctx, tx, &view.Workers); err != nil {
-				return "", err
-			}
 			if view.Browser, err = j.loadBrowser(ctx, tx); err != nil {
 				return "", err
 			}
@@ -508,7 +508,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if j.interactive && j.task == "" && j.callback == "" && !currentOnly(j.owner) && j.file == nil && j.setupRole == "" {
+	if j.interactive && j.task == "" && !currentOnly(j.owner) && j.file == nil && j.setupRole == "" {
 		if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT w.topic::text FROM workflows w JOIN topics t ON t.id=w.topic WHERE w.state='active' AND t.in_workspace AND t.state='active' AND ($1 OR w.topic=$2) ORDER BY w.topic)`, j.main, j.topic).Scan(&view.ActiveWorkflows); err != nil {
 			return "", err
 		}
@@ -539,17 +539,17 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 			return "", err
 		}
 		j.targets["memory"] = rev
-		if !j.main && j.interactive && j.file == nil && j.task == "" && j.callback == "" && !currentOnly(j.owner) {
+		if !j.main && j.interactive && j.file == nil && j.task == "" && !currentOnly(j.owner) {
 			j.targets["globalMemory"] = globalRev
 		}
 	}
-	if !j.main && !j.event && !j.scheduled && j.callback == "" {
+	if !j.main && !j.event && !j.scheduled {
 		view.Shortlists, err = comparisonContext(ctx, tx, j.topic)
 		if err != nil {
 			return "", err
 		}
 	}
-	if !j.main && !j.event && j.callback == "" {
+	if !j.main && !j.event {
 		var l ProjectLimits
 		l, j.limitsRev, err = loadLimits(ctx, tx, j.topic)
 		if err != nil {
@@ -569,7 +569,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 		})
 		if v.Budget != nil {
 			j.costVersions[v.ID] = v.Budget.Rev
-			if v.ID == j.topic && !j.main && !j.event && j.callback == "" {
+			if v.ID == j.topic && !j.main && !j.event {
 				view.Scenarios, err = readPlans(ctx, tx, j.topic, *v.Budget, view.Limits)
 				if err != nil {
 					return "", err
@@ -584,7 +584,7 @@ func (j *Job) context(ctx context.Context, tx pgx.Tx) (string, error) {
 	}
 	view.Run = j.task
 	view.Topics, view.Tasks = w.Topics, w.Tasks
-	if j.interactive && j.task == "" && j.callback == "" && !currentOnly(j.owner) && len(view.Topics) > 0 {
+	if j.interactive && j.task == "" && !currentOnly(j.owner) && len(view.Topics) > 0 {
 		view.ProjectWork, view.Decisions, err = projectContext(ctx, tx, j.topic, view.Topics)
 		if err != nil {
 			return "", err
@@ -804,7 +804,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 		return false, err
 	}
 	for i, p := range j.proposals {
-		if !p.Valid() || j.file != nil && !agenttools.FileTool(p.Tool) || p.Conflicts(j.proposals[:i]) || (j.callback != "" && !turn.AllowsCallbackTool(j.callback, p.Tool)) {
+		if !p.Valid() || j.file != nil && !agenttools.FileTool(p.Tool) || p.Conflicts(j.proposals[:i]) {
 			return false, ErrWorkInvalid
 		}
 		if p.Tool == "record_booking" {
@@ -838,7 +838,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			continue
 		case "set_attention":
-			if !j.interactive || j.scheduled || j.callback != "" || j.file != nil || j.task != "" || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) || p.Attention == nil || j.attentionRev == 0 {
+			if !j.interactive || j.scheduled || j.file != nil || j.task != "" || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) || p.Attention == nil || j.attentionRev == 0 {
 				return false, ErrWorkInvalid
 			}
 			if p.Attention.Account != "" {
@@ -884,7 +884,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			topicRevs[id]++
 			continue
 		case "manage_brief":
-			if !j.interactive || j.scheduled || j.event || j.callback != "" || j.task != "" || j.owner == "" {
+			if !j.interactive || j.scheduled || j.event || j.task != "" || j.owner == "" {
 				return false, ErrWorkInvalid
 			}
 			if err := changeBrief(ctx, tx, policy, j.topic, *p.Brief); err != nil {
@@ -892,7 +892,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			continue
 		case "present":
-			if !j.interactive || j.scheduled || j.event || j.callback != "" {
+			if !j.interactive || j.scheduled || j.event {
 				return false, ErrWorkInvalid
 			}
 			card := p.Panel.Widget()
@@ -920,7 +920,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			continue
 		case "hint_dreamer":
-			if j.main || !j.interactive || j.scheduled || j.task != "" || j.callback != "" || j.file != nil || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) {
+			if j.main || !j.interactive || j.scheduled || j.task != "" || j.file != nil || currentOnly(j.owner) || !agenttools.Quotes(j.owner, p.Detail) {
 				return false, ErrWorkInvalid
 			}
 			if _, err := tx.Exec(ctx, `UPDATE chat_entries SET dream_hint=true WHERE message_id=$1 AND conversation=$2 AND NOT private_input AND NOT memory_command AND (SELECT learn AND NOT paused AND initiative<>'Quiet' FROM attention_settings CROSS JOIN chat_automation)`, j.id, j.lane()); err != nil {
@@ -955,11 +955,6 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 				return false, ErrWorkInvalid
 			}
 			if err := j.day.move(ctx, tx, p.Target, j.day.Items[i].Rev, p.Status); err != nil {
-				return false, err
-			}
-			continue
-		case "review_together", "start_worker", "message_worker", "cancel_worker":
-			if err := j.delegate(ctx, tx, messageID, p); err != nil {
 				return false, err
 			}
 			continue
@@ -1004,7 +999,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			}
 			continue
 		case "save_shortlist":
-			if !j.interactive || j.main || j.task != "" || j.event || j.scheduled || j.callback != "" || currentOnly(j.owner) || p.List == nil || !p.List.StatedIn(j.owner) {
+			if !j.interactive || j.main || j.task != "" || j.event || j.scheduled || currentOnly(j.owner) || p.List == nil || !p.List.StatedIn(j.owner) {
 				return false, ErrWorkInvalid
 			}
 			id, err := saveComparison(ctx, tx, j.topic, messageID, time.Now(), *p.List)
@@ -1118,7 +1113,6 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 			if err := tx.QueryRow(ctx, `SELECT ARRAY(
                 SELECT $1::uuid::text
                 UNION SELECT ref::text FROM memory_reads WHERE attempt=$2 AND opened
-                UNION SELECT unnest(w.refs)::text FROM report_reads x JOIN agent_jobs w ON x.job_id=w.id WHERE attempt=$2
             )`, j.id, j.attempt).Scan(&request.memorySources); err != nil {
 				return false, err
 			}
@@ -1354,14 +1348,7 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO chat_requests(topic_id,message_id,task_id,proposal,target_rev)
         VALUES($1,$2,NULLIF($3,'')::uuid,$4,0)`, questionTopic, messageID, j.task, question)
-	if err == nil && question.Tool == "ask_feedback" && j.task == "" && questionTopic == j.topic && len(j.accepted) == 0 {
-		// Only an unambiguous reply to this worker's own question may be
-		// forwarded. Merged turns and redirected questions belong to the speaker.
-		_, err = tx.Exec(ctx, `UPDATE agent_callbacks c SET question_id=$2 FROM agent_jobs w
-         WHERE c.message_id=$1 AND c.action='ask_owner' AND c.job_id=w.id AND c.revision=w.revision
-           AND w.state='waiting' AND w.topic_id=$3 AND w.expires_at>now()`, j.id, messageID, topic)
-	}
-	if err == nil && (!j.interactive || j.task != "" || j.callback != "") {
+	if err == nil && (!j.interactive || j.task != "") {
 		open, e := attentionAllowed(ctx, tx, questionTopic, "", policy.now().In(policy.zone), false)
 		if e != nil {
 			return false, e

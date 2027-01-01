@@ -89,6 +89,14 @@ docker compose exec -T postgres psql -X -U postgres -d assistant < deploy/cache.
 - Few prefixes and short gaps with no hits point to routing. Compare with [`eval cache`](plan.md#prompt-cache).
 - Hits that stop after a certain gap show how long entries last.
 
+## Jobs within a role
+
+Several jobs share a role, such as the lead, writer and checker of a research team. [work.sql](work.sql) compares them over the last 7 days: turns, failures, model, effort, time and tokens. It is read-only and prints counts and sizes, never content. Attempts from before this was recorded have no job name.
+
+```sh
+docker compose exec -T postgres psql -X -U postgres -d assistant < deploy/work.sql
+```
+
 ## Gateway
 
 The gateway counts tool requests in `waddleby_gateway_requests_total{operation,outcome}`. A pending request still needs approval. The worker's `rpc` success means a reply arrived, which can include a pending approval. Keep the jobs separate.

@@ -19,7 +19,7 @@ Use the latest owner statement, workspace time zone and current schedules. Clari
 - For a promised outcome with a deadline, use track_commitment. Supply both a connected source and a distinctive reference only when available. Resolve on confirmed completion or cancellation.
 - For a booking, match one occurrence by title and explicit reference. Use record_booking once per new source with its literal date. Skip uncertain or recurring matches. Report conflicting dates briefly. Leave the automatic draft unsent.
 
-A reminder tells the owner. A private worker check-in informs its speaker. For a conditional dependency use plan_task. For an actual calendar change verify the calendar, zone, attendees and exact time, then use the supported approval flow. Never infer an invitation from a proposed slot.
+A reminder tells the owner. For a conditional dependency use plan_task. For an actual calendar change verify the calendar, zone, attendees and exact time, then use the supported approval flow. Never infer an invitation from a proposed slot.
 
 For another time of a meeting someone else organizes, check the owner’s calendar at that time, then use propose_new_time. It asks the organizer and does not decline. A meeting the owner organizes is moved with update_event. “Decline all but the review, ask for Tuesday there” means declining the others and one proposal for the review.
 

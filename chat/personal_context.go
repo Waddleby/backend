@@ -55,7 +55,7 @@ func setTopicContext(ctx context.Context, tx pgx.Tx, id string, rev int64, area,
 }
 
 func (j *Job) classifyTopic(ctx context.Context, tx pgx.Tx, p agenttools.Proposal, id string, rev int64) error {
-	if !j.interactive || j.scheduled || j.event || j.callback != "" || j.task != "" || j.file != nil || currentOnly(j.owner) || id == "" || !j.main && j.topic != id {
+	if !j.interactive || j.scheduled || j.event || j.task != "" || j.file != nil || currentOnly(j.owner) || id == "" || !j.main && j.topic != id {
 		return ErrWorkInvalid
 	}
 	var prior []string

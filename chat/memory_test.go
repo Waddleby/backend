@@ -101,7 +101,6 @@ func TestForgettingDatabase(t *testing.T) {
 		if err := s.SaveCall(ctx, CallRecord{ID: ended, ChatID: f.chat, TopicID: topic, Seconds: 1, Turns: []CallTurn{{Owner: true, Text: "No harbour hotel"}}}); err != nil {
 			t.Fatal(err)
 		}
-		exec(`INSERT INTO agent_jobs(job_key,topic_id,origin_id,kind,objective,state,result,ready_at) VALUES($1,$2,$3,'worker','Compare the harbour hotels','done','None fit',now()),($1||'later',$2,$3,'worker','Watch the harbour hotels','queued','',now()+interval '1 day')`, note, topic, answer)
 		// A follow-up held back during quiet hours, waiting for the next brief.
 		exec(`WITH plan AS (INSERT INTO chat_schedules(id,topic_id,kind,detail,cadence,zone,anchor) VALUES(gen_random_uuid(),$1,'followup','Check the hotels','once','UTC',now()) RETURNING id),
  run AS (INSERT INTO chat_schedule_runs(schedule_id,scheduled_for,detail,outcome) SELECT id,now(),'Check the hotels','deferred' FROM plan RETURNING id)
@@ -417,7 +416,6 @@ func TestForgettingDatabase(t *testing.T) {
 	again.proposals = []agenttools.Proposal{
 		{Tool: "save_document", Title: "Harbour hotel", Detail: "Out because of the harbour stairs"},
 		{Tool: "save_memory", Section: "travel", Detail: "The harbour hotel has too many stairs"},
-		{Tool: "start_worker", Detail: "Compare other harbour hotels"},
 		{Tool: "record_booking", Title: "Harbour clinic", Source: "confirmation", Detail: "2030-03-04"},
 		{Tool: "use_browser", Title: "Harbour hotels", Detail: "Find harbour hotels without stairs"},
 	}
@@ -437,24 +435,16 @@ func TestForgettingDatabase(t *testing.T) {
 	cards[bare] = answered
 	expect("answered an old question", bare, false)
 	// What that answer started reports later. The mark goes along.
-	var run, worker string
-	if err := s.db.QueryRow(ctx, "SELECT (SELECT id::text FROM browser_runs WHERE topic_id=$1),(SELECT id::text FROM agent_jobs WHERE topic_id=$1 AND kind='worker')", bare).Scan(&run, &worker); err != nil {
+	var run string
+	if err := s.db.QueryRow(ctx, "SELECT id::text FROM browser_runs WHERE topic_id=$1", bare).Scan(&run); err != nil {
 		t.Fatal(err)
 	}
 	exec("UPDATE browser_runs SET state='running',claimed_at=now() WHERE id=$1", run)
 	if err := s.withClock(ctx, "test", func(tx pgx.Tx) error {
-		if err := s.endBrowser(ctx, tx, run, bare, "done", "Two harbour hotels have a lift."); err != nil {
-			return err
-		}
-		return queueCallback(ctx, tx, bare, worker, 1, "wake_parent", "The harbour hotels were compared")
+		return s.endBrowser(ctx, tx, run, bare, "done", "Two harbour hotels have a lift.")
 	}); err != nil {
 		t.Fatal(err)
 	}
-	report, err := s.claim(ctx)
-	if err != nil || report == nil {
-		t.Fatal("no worker report", err)
-	}
-	f.complete(report, "One harbour hotel has a lift.")
 	expect("late reports", bare, false)
 
 	// An approval from before settles afterwards. Pip learns only how it ended.

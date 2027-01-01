@@ -101,7 +101,7 @@ type missingCorrections struct {
 func (j *Job) profile(ctx context.Context, tx pgx.Tx) ([]profileEntry, error) {
 	j.profileRefs = nil
 	j.profileVersions = nil
-	if (!j.interactive && j.callback == "") || j.task != "" || j.file != nil || j.scheduled || j.event || j.private != nil || j.research || currentOnly(j.owner) {
+	if !j.interactive || j.task != "" || j.file != nil || j.scheduled || j.event || j.private != nil || j.research || currentOnly(j.owner) {
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `SELECT t.is_chat,m.ref::text,m.revision,m.category,m.content_key,`+noteCorrection+`
@@ -110,9 +110,9 @@ func (j *Job) profile(ctx context.Context, tx pgx.Tx) ([]profileEntry, error) {
       AND m.lesson<>'episode' AND m.origin='owner' AND NOT m.disputed AND m.after_seq<$2
       AND (m.expires_at IS NULL OR m.expires_at>now())
       AND (m.area='' OR m.area=topic_area($1))
-      AND (m.category='communication' OR ($3 AND (m.category IN ('identity','conventions')
-           OR (m.category IN ('about','core') AND t.id=$1))))
-      ORDER BY m.category='identity' DESC,m.category='communication' DESC,t.is_chat,m.observed_at DESC,m.id`, j.topic, j.seq, j.callback == "")
+      AND (m.category='communication' OR m.category IN ('identity','conventions')
+           OR (m.category IN ('about','core') AND t.id=$1))
+      ORDER BY m.category='identity' DESC,m.category='communication' DESC,t.is_chat,m.observed_at DESC,m.id`, j.topic, j.seq)
 	if err != nil {
 		return nil, err
 	}

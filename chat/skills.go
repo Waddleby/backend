@@ -28,7 +28,7 @@ const skillRows = `(SELECT jsonb_agg(jsonb_build_object('id',s.id,'topicId',s.to
  FROM personal_skills s JOIN topics t ON s.topic_id=t.id AND t.state='active')`
 
 func (j *Job) proposeSkill(ctx context.Context, tx pgx.Tx, p agenttools.Proposal) error {
-	if !j.interactive || j.task != "" || j.callback != "" || j.file != nil || currentOnly(j.owner) || j.scheduled || len(strings.Fields(p.Reference)) < 2 {
+	if !j.interactive || j.task != "" || j.file != nil || currentOnly(j.owner) || j.scheduled || len(strings.Fields(p.Reference)) < 2 {
 		return ErrWorkInvalid
 	}
 	// Reopen the quoted precedent under the current visibility floor. A

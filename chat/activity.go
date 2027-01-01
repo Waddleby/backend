@@ -216,7 +216,7 @@ func cleanMetrics(info *turn.Metrics) {
 const recentActivity = `
 WITH events AS (
  (SELECT e.message_id AS id,m.topic_id AS topic,
-    CASE WHEN e.voice_request THEN 'voice_request' WHEN EXISTS(SELECT FROM agent_callbacks WHERE message_id=e.message_id) THEN 'callback'
+    CASE WHEN e.voice_request THEN 'voice_request'
          WHEN e.run_info->>'taskId' IS NOT NULL OR m.author='system' OR task.id IS NOT NULL THEN 'task'
          WHEN m.author='assistant' THEN 'continuation' ELSE 'reply' END AS kind,
     CASE WHEN e.run_info->>'reason'='cancelled' THEN 'cancelled' ELSE e.state END AS state,
@@ -250,9 +250,6 @@ WITH events AS (
  (SELECT j.id,j.topic_id,j.kind,j.state,coalesce(a.started_at,j.created_at),a.finished_at,
         jsonb_build_object('role',CASE j.kind WHEN 'morning' THEN 'lark' WHEN 'meeting' THEN 'lark' WHEN 'reflection' THEN 'owl' ELSE 'kite' END)
            || coalesce(a.metrics,'{}'::jsonb)
-           || CASE WHEN j.kind='worker' AND j.state='ready' THEN '{"reason":"scheduled_return"}'::jsonb
-                WHEN j.kind='worker' AND j.state='waiting'  AND j.inputs ? 'resumeOn'
-                THEN '{"reason":"waiting_for_change"}'::jsonb ELSE '{}'::jsonb END
   FROM agent_jobs j LEFT JOIN LATERAL (
     SELECT started_at,finished_at,metrics FROM inference_attempts WHERE job_id=j.id AND kind=j.kind ORDER BY started_at DESC LIMIT 1
   ) a ON true

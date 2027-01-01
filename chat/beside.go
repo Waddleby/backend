@@ -26,7 +26,7 @@ var moveAfter = turn.MoveAfter
 // patient turns have no two-minute limit. Someone who types waits for them, and
 // they can leave their conversation.
 func (j *Job) patient() bool {
-	return j.interactive && !j.voiceRequest && j.call == "" && j.task == "" && j.callback == "" && j.resume == "" && j.setupRole == "" &&
+	return j.interactive && !j.voiceRequest && j.call == "" && j.task == "" && j.resume == "" && j.setupRole == "" &&
 		!j.scheduled && j.workflow == nil && !currentOnly(j.owner)
 }
 
@@ -184,9 +184,9 @@ var unsavedNames = map[string]string{
 	"schedule_reminder": "Reminder", "schedule_followup": "Follow-up", "schedule_recurring_task": "Repeating task", "update_schedule": "Change to a schedule", "cancel_schedule": "End of a schedule",
 	"track_commitment": "Promise to track", "revise_commitment": "Change to a promise", "resolve_commitment": "End of a promise",
 	"monitor_topic": "Monitor", "manage_monitor": "Change to a monitor", "create_watch": "Home watch", "manage_brief": "Brief", "set_attention": "Notification setting", "set_delivery": "Notification rule",
-	"ask_feedback": "Question", "research_topic": "Research", "start_worker": "Private check", "review_together": "Private reviews", "use_browser": "Browser job",
+	"ask_feedback": "Question", "research_topic": "Research", "use_browser": "Browser job",
 	"message_browser": "Message to a browser job", "route_topic": "Request for a topic", "propose_workflow": "Plan with several steps", "propose_skill": "Skill",
-	"cancel_worker": "End of a private check", "message_worker": "Message to a private check", "stop_browser": "End of a browser job", "pass_on": "Message to running work", "record_answer": "Answer to a question",
+	"stop_browser": "End of a browser job", "pass_on": "Message to running work", "record_answer": "Answer to a question",
 }
 
 // unsaved names each change that an answer goes without, in the exact words that
@@ -200,7 +200,7 @@ func (s *Store) unsaved(ctx context.Context, j *Job) string {
 			// Without the name, "Change to a task: done" would say little.
 			_ = s.db.QueryRow(ctx, `SELECT coalesce((SELECT title FROM chat_tasks WHERE id=$1),(SELECT name FROM topics WHERE id=$1),
  (SELECT detail FROM chat_schedules WHERE id=$1),(SELECT title FROM chat_commitments WHERE id=$1),
- (SELECT title FROM browser_runs WHERE id=$1),(SELECT nullif(routing_label,'') FROM agent_jobs WHERE id=$1),
+ (SELECT title FROM browser_runs WHERE id=$1),
  (SELECT proposal->>'detail' FROM chat_requests WHERE id=$1),(SELECT body FROM messages WHERE id=$1 AND author='owner' AND erased_at IS NULL),'')`, p.Target).Scan(&target)
 		}
 		if line := s.schedule.unsavedLine(p, target); line != "" {

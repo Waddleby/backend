@@ -3,6 +3,7 @@
 package agenttools
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -51,7 +52,6 @@ type Proposal struct {
 	After          []string       `json:"after,omitempty"`
 	Routine        `json:",inline"`
 	Relation       string   `json:"relation,omitempty"`
-	Refs           []string `json:"refs,omitempty"`
 	Section        string   `json:"section,omitempty"`
 	Parts          []string `json:"parts,omitempty"`
 	Goal           string   `json:"goal,omitempty"`
@@ -91,7 +91,7 @@ const (
 var definitions = []definition{
 	{"hint_dreamer", "Flag this topic turn for the next private learning review when the owner corrects a mistake or reports a useful outcome. Quote an exact phrase from the owner in detail. Does not save a memory, change permissions or start work.", []string{"detail"}, nil},
 	{"propose_workflow", "Draft a reviewable sequence of 2–6 connector actions. Call list_mcp_tools first. detail is a JSON array string of {account,tool,detail}, using exact account/tool IDs and brief instructions. Use the current project, a listed project target, or first create_topic in Main Chat. This never runs an action.", []string{"detail"}, []string{"target"}},
-	{"propose_skill", "Only for a repeated multi-step procedure requested again now. Give a short title, a verbatim phrase from an earlier owner request in reference, and a portable one-line detail covering when to use, steps and when to skip. No personal facts, permission or automation.", []string{"title", "reference", "detail"}, nil},
+	{"propose_skill", "Suggest a reusable guide, only for a repeated multi-step procedure requested again now. Give a short title, a verbatim phrase from an earlier owner request in reference, and a portable one-line detail covering when to use, steps and when to skip. No personal facts, permission or automation.", []string{"title", "reference", "detail"}, nil},
 	{"capture_record", "File one sourced item. Quote this file or owner message verbatim. Use a short kind, literal title and reference, cumulative decimal amounts and only exact fact values. Omit unknown fields. Use existing IDs only for verified links. Put an unresolved conflict in record.question, never in facts.", []string{"record"}, []string{"target"}},
 	{"compare_plan", "Save an explicitly requested project alternative. Answer quick what-ifs directly. Replace estimated lines by exact title, never paid costs. Include all savings and extras. For priced changes give netChange as signed group difference by currency, e.g. CHF -30 or CHF 15, EUR -2. Use 0 for no difference. Omit for dates only or one missing public rate. Never include private details in its brief. Only link an open decision task.", []string{"alternative"}, []string{"target", "taskId", "netChange"}},
 	{"record_costs", "Set party size and/or track owner-stated project expenses. Detail is an exact excerpt from this message. Use a stable title per expense and its unit price. Quantity is units per person for scope person, units for the whole group for shared. Use actual for paid, committed for booked, selected for chosen and estimated for expected. This only records costs.", []string{"budget", "detail"}, []string{"target"}},
@@ -101,7 +101,7 @@ var definitions = []definition{
 	{"manage_monitor", "Pause, resume, or stop an existing public monitor at the owner's request. Use the listed monitor ID.", []string{"target", "state"}, nil},
 	{"replan_topic", "Record a material owner decision or correction in an existing topic. Use target topic UUID, title for a stable decision label, detail for a short shareable fact. In adjustments list affected projectWork IDs in that topic. Inside the topic only, reference may quote an explicit owner reason verbatim. A replacement brief refreshes the affected result. Omit it to flag stale work for review. For research use only public constraints. Links the topic automatically.", []string{"target", "title", "detail"}, []string{"adjustments", "status", "nextStep", "blocker", "reference"}},
 	{"plan_task", "Plan one task with explicit prerequisites. Target a listed task UUID OR use the exact title of a task created this turn. After takes listed task/commitment UUIDs or unique exact titles from create_task, create_topic or track_commitment in this turn. Step manual waits for the owner. Prepare runs a read-only topic analysis, research searches a public brief. Automatic steps require after or a trigger plus self-contained detail. For one future trigger set integration and destination to the monitor/watch ID or exact new title, or an exact listed work resource ID. Optional at is the deadline.", []string{"step"}, []string{"target", "title", "after", "detail", "at", "integration", "destination"}},
-	{"set_attention", "Quote the owner in detail. For an explicit correction to today only, use mode today with area work, busy, off, travel, vacation or auto (undo). Use work_briefs for routine work updates at morning and lunch with important exceptions, personal for deferral until after work, work to hold routine updates outside work hours. Important ones still arrive in all three. Main Chat can set hours, quiet (start and end of quiet hours, may cross midnight, equal turns them off), meeting minutes, priority or normal for an owner-named person, or one area rule. For “Was this you?” sign-in questions use sign_in_now (default), sign_in_morning to keep them out of quiet hours, or sign_in_off. For an explicitly named account use mode account and its exact list_mcp_tools account ID. To correct matching alerts use mode classify with area and alert (reply or a delivered alerts ref from this turn).", []string{"attention", "detail"}, nil},
+	{"set_attention", "Change when updates may interrupt: work and quiet hours, areas, people, or today only. Quote the owner in detail. For an explicit correction to today only, use mode today with area work, busy, off, travel, vacation or auto (undo). Use work_briefs for routine work updates at morning and lunch with important exceptions, personal for deferral until after work, work to hold routine updates outside work hours. Important ones still arrive in all three. Main Chat can set hours, quiet (start and end of quiet hours, may cross midnight, equal turns them off), meeting minutes, priority or normal for an owner-named person, or one area rule. For “Was this you?” sign-in questions use sign_in_now (default), sign_in_morning to keep them out of quiet hours, or sign_in_off. For an explicitly named account use mode account and its exact list_mcp_tools account ID. To correct matching alerts use mode classify with area and alert (reply or a delivered alerts ref from this turn).", []string{"attention", "detail"}, nil},
 	{"set_topic_context", "Set work, personal or open-source context for an existing topic by target ID, or omit target after one create_topic. Quote owner evidence in detail. Read personal-context first. Save explicit instructions only. Suggest inferences for review.", []string{"state", "detail"}, []string{"target", "area", "responsibility"}},
 	{"link_context", "Remember an owner-stated association. Title is the literal name of a place, person or project. Reference is a single exact search_home entity ID, a literal sender or a distinctive owner-provided phrase. Optionally target an existing topic. No device control.", []string{"relation", "title", "reference"}, []string{"integration", "target"}},
 	{"rate_update", "Record what the owner says about one update they already received, such as “only the invoice one was useful”. Supply its alerts ref found this turn with search_context, or reply for the quoted notification, and the owner's words in detail. Use helpful if it was worth it and dismissed if not. One call per update the owner clearly means. It affects how similar updates are judged. It is no rule and sends nothing.", []string{"target", "state", "detail"}, nil},
@@ -111,8 +111,8 @@ var definitions = []definition{
 	{"record_booking", "Record a calendar entry or confirmation from the latest owner message. Reuse the exact booking title for the same event. Detail must be the literal date (YYYY-MM-DD, English month day year, or weekday). Optional destination is the stated recipient on a confirmation. Call once per source. If the owner explicitly gives an occurrence reference, copy it exactly into reference to match calendar and confirmation records. A conflict creates a local unsent reply.", []string{"title", "source", "detail"}, []string{"destination", "reference"}},
 	{"research_topic", "Research an existing topic after new input. A team works for a minute or more and uses much of the plan, so use look_up for one public fact where it is offered. Use a self-contained public brief of at most 200 characters without personal identifiers. For a new topic decide inside create_topic. Optionally provide parts for parallel public research. Set taskId to a visible, same-topic decision task only if choosing an option fully completes that task. Never link booking, payment or execution.", []string{"detail"}, []string{"target", "parts", "taskId"}},
 	{"track_commitment", "Track a concrete promise automatically. Use title for the outcome, status owner for our user or other for someone whose reply is due. Give at only for a stated deadline. Omit at for a two-day check-in. Use optional target topic. Include goal for proof required, status for who owes the next step, blocker and nextStep when known. Watch a connected source only with integration and a distinctive exact reference. Only when the owner names both services and that reference, add alsoWatch for the second service and require goal.", []string{"title"}, []string{"at", "integration", "alsoWatch", "reference", "target", "goal", "blocker", "nextStep", "status"}},
-	{"revise_commitment", "Update existing unresolved work. Quote the owner's change in detail. Set the responsible party and nextStep. Give the current blocker or omit to clear it.", []string{"target", "detail", "status", "nextStep"}, []string{"blocker"}},
-	{"resolve_commitment", "Only after the owner confirms completion or cancellation. Quote the exact confirmation in detail. A request, promise or acknowledgment is insufficient.", []string{"target", "state", "detail"}, nil},
+	{"revise_commitment", "Change who or what an existing commitment waits on. Quote the owner's change in detail. Set the responsible party and nextStep. Give the current blocker or omit to clear it.", []string{"target", "detail", "status", "nextStep"}, []string{"blocker"}},
+	{"resolve_commitment", "Close a commitment, only after the owner confirms completion or cancellation. Quote the exact confirmation in detail. A request, promise or acknowledgment is insufficient.", []string{"target", "state", "detail"}, nil},
 	{"schedule_reminder", "Post detail verbatim once at the requested time, as one line. No AI call. Optional target is a listed topic UUID.", []string{"detail", "at"}, []string{"target"}},
 	{"schedule_followup", "Continue once at a future time. Give a self-contained instruction in detail. For an autonomous Proactive check only, include stopWhen with a concrete completion or cancellation condition. Maximum three checks within seven days. Optional target is a listed topic UUID.", []string{"detail", "at"}, []string{"target", "stopWhen"}},
 	{"schedule_recurring_task", "Run a self-contained AI task daily or weekly, beginning at the specified time. Optional target is a listed topic UUID.", []string{"detail", "at", "cadence"}, []string{"target"}},
@@ -132,13 +132,9 @@ var definitions = []definition{
 	{"pass_on", "Hand the owner's latest message, word for word, to one of runningWork in this conversation. Use it whenever the message corrects, extends, limits or stops that work, or says what it must not save or send. Nothing else reaches that work, not your reply and no other tool. Target its listed id.", []string{"target"}, nil},
 	{"record_answer", "Resolve a pendingQuestions ID only when the latest owner message clearly answers it in full. Uses the entire original text. Never infer from an aside, ambiguity, a question or a permission. If delegated acknowledge briefly, the original task resumes.", []string{"target"}, nil},
 	{"manage_brief", "Schedule or change a recurring named digest here. Read the briefs skill. Use title, sections, window. Scheduled triggers need local at and days. Change or meeting triggers omit both. Changes require id and rev from search_context kind briefs.", []string{"brief"}, nil},
-	{"present", "Attach one native view to your reply. Comparison and timeline rows need detail. Chart and budget rows need value, budget unit is a currency code. Use only verified coordinates for a map. Keep the key conclusion in text.", []string{"panel"}, nil},
+	{"present", "Attach one native view, only if the owner wants a table, chart or map or text would be hard to read. Comparison and timeline rows need detail. Chart and budget rows need value, budget unit is a currency code. Use only verified coordinates for a map. Keep the key conclusion in text.", []string{"panel"}, nil},
 	{"show_card", "Show one result of this turn as a card in your reply. A result that has a card ends with a line such as View: card-1. Use that name as target. Show it if the owner asked about the thing itself, such as the weather, a route, where something is, connections, saved images or one coding thread. Skip it if the result only helped you answer something else. The card has the details, so give the takeaway in a sentence or two.", []string{"target"}, nil},
 	{"ask_feedback", "Ask one decision that needs a trackable response. Use natural chat for exploratory follow-ups. Offer 2–6 short choices for concrete alternatives. Use multiple only when several can apply. For a date use input=date alone, or input=checklist with choices. Never request authorization here.", []string{"detail"}, []string{"choices", "multiple", "input"}},
-	{"start_worker", "One private investigation. Put its objective in detail. At delays the start. Omit unused fields. Title accepts only verbatim owner words, never a name. Only grant opened refs or a permitted memory section. Goal is a nonpersonal event label.", []string{"detail"}, []string{"title", "refs", "goal", "section", "at"}},
-	{"review_together", "Start 2–4 private reviews in the current conversation. From Main Chat, use route_topic alone for an existing project's reviews. Give each part one distinct question (one line, max 240 characters). Keep detail to one line under 1024 characters. Summarize only shared facts, the decision and when to interrupt. Do not copy the plan. One report returns after all finish. Optional at sets the earliest report time, e.g. 5m. No external actions.", []string{"detail", "parts"}, []string{"at"}},
-	{"message_worker", "Steer a private worker in this conversation with a specific correction or follow-up. Target its listed id. Optional at schedules an idle worker before expiry. New evidence can wake it sooner.", []string{"target", "detail"}, []string{"at"}},
-	{"cancel_worker", "Cancel an existing private worker and its descendants. Target its listed id.", []string{"target"}, nil},
 	{"use_browser", "Let the browsing agent operate a website in the background and report here. Put the whole goal in detail, in one line and in the owner's language: the site if they named one, every condition, and what to report. Give a short title such as Table for Saturday. Call it once for each independent job. They run at the same time. It starts signed out and sees nothing of this conversation. It prepares a booking, an order or a sign-in, and the owner fills in their details and confirms it in a secure form.", []string{"title", "detail"}, nil},
 	{"message_browser", "Correct, extend or continue one listed browser job. It keeps its page and form for some minutes after it reports. Put only the change in detail.", []string{"target", "detail"}, nil},
 	{"stop_browser", "Stop one listed browser job.", []string{"target"}, nil},
@@ -162,6 +158,12 @@ func TopicChoices(initiative string) []string {
 type Spec struct {
 	Name string
 	wire jsontext.Value
+}
+
+// Deferred is the same function, loaded by name instead of offered at once.
+func (s Spec) Deferred() Spec {
+	s.wire = bytes.Replace(s.wire, []byte(`"deferLoading":false`), []byte(`"deferLoading":true`), 1)
+	return s
 }
 
 func (s Spec) MarshalJSONTo(enc *jsontext.Encoder) error { return enc.WriteValue(s.wire) }
@@ -217,11 +219,6 @@ func choices(tool, key, initiative string) []string {
 	}
 	if tool == "save_memory" && key == "section" {
 		return slices.Concat(profileSections, memorySubjects, []string{"delivery", "project"})
-	}
-	if tool == "start_worker" && key == "section" {
-		// Never delegate a whole notebook or the general catch-all.
-		return []string{"topic:travel", "topic:lodging", "topic:agenda", "topic:project", "topic:work", "topic:home",
-			"global:travel", "global:lodging", "global:agenda", "global:work", "global:home"}
 	}
 	if (tool == "track_commitment" || tool == "revise_commitment") && key == "status" {
 		return []string{"owner", "pip", "other"}
@@ -281,7 +278,7 @@ const taskTitleLimit = 240
 // load the remaining schemas on demand. This never changes the allowlist.
 func deferSchema(name string) bool {
 	switch name {
-	case "settle_task", "pass_on", "save_memory", "use_browser", "route_topic", "review_together", "ask_feedback", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
+	case "settle_task", "pass_on", "save_memory", "use_browser", "route_topic", "ask_feedback", "create_topic", "create_task", "schedule_reminder", "record_booking", "save_shortlist", "set_constraints":
 		return false
 	}
 	return true
@@ -352,8 +349,6 @@ func buildSpecs(initiative string, file bool) []Spec {
 				field = map[string]any{"type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true, "items": map[string]any{"type": "string", "minLength": 1, "maxLength": 240}}
 			case "conditions", "guards", "unless":
 				field = map[string]any{"type": "array", "minItems": 1, "maxItems": 8, "items": map[string]any{"type": "string", "maxLength": 240}}
-			case "refs":
-				field = map[string]any{"type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": map[string]any{"type": "string", "pattern": uuid.String()}}
 			case "parts":
 				field = map[string]any{"type": "array", "minItems": 2, "maxItems": 4, "items": map[string]any{"type": "string", "minLength": 1, "maxLength": 240}}
 			case "tasks":
@@ -674,9 +669,6 @@ func (p Proposal) Valid() bool {
 			return false
 		}
 	}
-	if p.Tool == "review_together" && p.Parts != nil {
-		required++
-	}
 	if required != len(d.required) {
 		return false
 	}
@@ -718,24 +710,8 @@ func (p Proposal) Valid() bool {
 	} else if p.After != nil {
 		return false
 	}
-	if p.Refs != nil {
-		if p.Tool != "start_worker" || p.Section != "" || len(p.Refs) < 1 || len(p.Refs) > 3 {
-			return false
-		}
-		for i, ref := range p.Refs {
-			if !uuid.MatchString(ref) || slices.Contains(p.Refs[:i], ref) {
-				return false
-			}
-		}
-	}
-	if p.Tool == "review_together" {
-		if p.Parts == nil {
-			return false
-		}
-
-	}
 	if p.Parts != nil {
-		allowsParts := p.Tool == "review_together" || p.Tool == "research_topic" || p.Tool == "create_topic" && p.Background == "research"
+		allowsParts := p.Tool == "research_topic" || p.Tool == "create_topic" && p.Background == "research"
 		if !allowsParts || len(p.Parts) < 2 || len(p.Parts) > 4 {
 			return false
 		}
@@ -951,16 +927,7 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 		if p.Tool == other.Tool && ((p.Tool == "resolve_commitment" && p.Target == other.Target) || (p.Tool == "track_commitment" && strings.EqualFold(p.Title, other.Title) && p.Target == other.Target)) {
 			return true
 		}
-		if (p.Tool == "message_worker" || p.Tool == "cancel_worker") && p.Target == other.Target && (other.Tool == "message_worker" || other.Tool == "cancel_worker") {
-			return true
-		}
 		if p.Target != "" && p.Target == other.Target && p.onBrowserJob() && other.onBrowserJob() || p.Tool == "use_browser" && other.Tool == p.Tool && strings.EqualFold(p.Detail, other.Detail) {
-			return true
-		}
-		if p.Tool == "review_together" && (other.Tool == "review_together" || other.Tool == "start_worker") || p.Tool == "start_worker" && other.Tool == "review_together" {
-			return true
-		}
-		if p.Tool == "start_worker" && other.Tool == p.Tool && strings.EqualFold(p.Detail, other.Detail) {
 			return true
 		}
 		if p.Tool == "rate_update" && other.Tool == p.Tool && p.Target == other.Target {

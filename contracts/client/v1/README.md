@@ -40,7 +40,7 @@ The workspace feature `sideQuestions` lets the owner ask beside a conversation w
 
 A side question sees the conversation, its memory and connected reads set to Always allow. It cannot save, schedule, send or request an approval. `DELETE` forgets the panel and stops an answer in progress. A panel left open is forgotten after one hour without a new question. `keep` adds one answered exchange to the conversation. After that it is ordinary history.
 
-`chat.send` refuses a message that starts with `/btw`. Open the panel instead, or tell the owner that the app does not support it yet.
+`chat.send` refuses a message that starts with `/btw`. Open the panel instead, or tell the owner that the app does not support it yet. It also refuses `/private`, a command that no longer exists.
 
 ## Tasks
 
@@ -245,7 +245,7 @@ For a date or a checklist, `question.input` is `date` or `checklist`. Offer a ca
 
 ### Private reviews and decisions
 
-`reviewControls` adds group revision, running count and optional summary anchor. Fetch findings only on expansion with `investigation.get`. Never log findings. Refresh expanded results on a changed workspace and discard stale responses. While collecting, `steer_reviews` and `cancel_reviews` take the origin message ID and group revision. Instructions are one line of at most 512 characters in `answer`. An explicit `retry_review_part` takes a failed part ID and its own revision when `retryable` is true. Retry reopens consolidation. Cancelled parts cannot be revived.
+Private checks and private reviews were removed from the server. It no longer lists `reviewControls`, never sends `investigations`, and answers `investigation.get`, `stop_worker` and the review commands with `work_changed`. The contract keeps these names for two more releases, so that older clients still work. Don’t build on them.
 
 `decisionHistory` exposes optional owner-quoted reasons, affected work labels and up to six earlier versions per decision label. Earlier entries are historical context. Reviewing impact should prepare a draft for the owner in the same topic. Never auto-apply the proposed changes.
 

@@ -30,9 +30,9 @@ func (h *handles) shorten(raw []byte) string {
 }
 
 // settleNames puts the stored IDs back. An update for a project that was never
-// listed still reaches the owner. A private handoff needs its exact destination.
+// listed still reaches the owner.
 func (j *Job) settleNames(d decision) decision {
-	for _, field := range []*string{&d.ID, &d.Topic, &d.Worker, &d.Fulfilled} {
+	for _, field := range []*string{&d.ID, &d.Topic, &d.Fulfilled} {
 		if id, ok := j.names.long[*field]; ok {
 			*field = id
 		}

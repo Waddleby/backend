@@ -27,19 +27,19 @@ func (s *Store) contextPage(ctx context.Context, j *Job, attempt string, q turn.
 	case project:
 		valid = j.main && q.Since == "" && q.Offset == 0
 	case kind == "briefs":
-		valid = q.Since == "" && j.interactive && j.task == "" && j.callback == ""
+		valid = q.Since == "" && j.interactive && j.task == ""
 	case kind == "images":
 		valid = valid && q.Since == "" && q.Offset == 0
 	case kind == "skill":
 		valid = q.Since == "" && q.Offset == 0
 	case kind == "people":
-		valid = j.main && j.interactive && j.callback == "" && j.task == "" && j.file == nil && !currentOnly(j.owner) && q.Since == "" && q.Offset == 0 && term != "" && agenttools.ContainsReference(j.owner, term)
+		valid = j.main && j.interactive && j.task == "" && j.file == nil && !currentOnly(j.owner) && q.Since == "" && q.Offset == 0 && term != "" && agenttools.ContainsReference(j.owner, term)
 	case kind == "today":
 		valid = j.main && q.Since == ""
 	case open:
 		valid = valid && ValidID(term) && q.Offset == 0
 	}
-	if !valid || len(term) > 160 || strings.ContainsRune(term, 0) || q.Offset < 0 || q.Offset > 1000 {
+	if !valid || j.fact && kind != "conversation" || len(term) > 160 || strings.ContainsRune(term, 0) || q.Offset < 0 || q.Offset > 1000 {
 		return page, ErrWorkInvalid
 	}
 	var since *time.Time

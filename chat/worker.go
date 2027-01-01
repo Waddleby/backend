@@ -56,9 +56,6 @@ type Job struct {
 	lease, asOf                  time.Time
 	attempt                      string
 	critical                     bool
-	workerRevs                   map[string]int64
-	callback                     string
-	routes                       map[string]eventTarget
 	commitmentRevs               map[string]int64
 	documentRevs                 map[string]int64
 	team                         bool
@@ -84,7 +81,6 @@ type Job struct {
 	called                       bool // Research that a caller asked for.
 	retried                      bool
 	lost                         []string // Parts of a finished answer that a check refused.
-	refused                      bool     // The provider itself reported that this turn failed.
 	unasked                      bool     // The provider gave no answer and none can still arrive.
 	busy                         bool     // No slot was free. The provider was never asked.
 	suspect                      bool     // The provider worked until this turn and may fail only for it.
@@ -119,14 +115,13 @@ type Job struct {
 // Only the inference boundary renders a prompt decision as input. The
 // original assistant entry anchors the Job and any streamed follow-up.
 // The task title is needed only for the currently executing task.
-const turnInput = `CASE WHEN cb.message_id IS NOT NULL THEN cb.body WHEN m.author='system' AND EXISTS(SELECT FROM chat_schedule_runs WHERE turn_id=m.id) THEN 'Earlier scheduled check: '||m.body WHEN r.response_seq IS NULL THEN m.body ELSE
+const turnInput = `CASE WHEN m.author='system' AND EXISTS(SELECT FROM chat_schedule_runs WHERE turn_id=m.id) THEN 'Earlier scheduled check: '||m.body WHEN r.response_seq IS NULL THEN m.body ELSE
     concat(CASE WHEN task.id IS NOT NULL THEN 'Continue the task “'||task.title||'”. ' END,
         'Response to “',r.proposal->>'detail','”. ',
         CASE WHEN r.state='answered' THEN 'Feedback: '||r.answer ELSE 'Decision: '||r.state END) END`
 
 const turnSource = ` FROM chat_entries e JOIN messages m ON m.id=e.message_id
     LEFT JOIN chat_requests r ON r.message_id=m.id AND r.response_seq IS NOT NULL
-    LEFT JOIN agent_callbacks cb ON cb.message_id=m.id
     LEFT JOIN chat_tasks task ON task.turn_id=e.message_id `
 
 const eligibleTurn = ` (m.author='owner' OR (m.author='system' AND m.quiet) OR (m.author='assistant' AND r.response_seq IS NOT NULL))
@@ -170,7 +165,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 		err := tx.QueryRow(ctx, `SELECT m.id::text,m.topic_id::text,coalesce(r.response_seq,e.seq),e.state,`+turnInput+`,
             COALESCE(coalesce(e.renewed_at,e.claimed_at) < now()-interval '3 minutes',false), t.is_chat,coalesce(task.id::text,''),
             (e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
-                (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),coalesce(cb.action,''),e.retried,coalesce(e.setup_role::text,''),
+                (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id))), now(),e.retried,coalesce(e.setup_role::text,''),
             e.busy_delay>0 AND e.run_started IS NOT NULL AND e.run_started<=now()-interval '15 minutes'`+
 			turnSource+` JOIN topics t ON t.id=m.topic_id
             WHERE e.state IN ('queued','running') AND (NOT $1 OR NOT e.voice_request OR e.conversation<>m.topic_id) AND `+eligibleTurn+` AND (e.setup_role IS NULL OR NOT `+setupPending+`)
@@ -187,7 +182,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
                   AND (NOT $1 OR e.setup_role IS NOT NULL OR m.author='owner' OR r.response_seq IS NOT NULL OR
                        (task.id IS NOT NULL AND EXISTS (SELECT FROM chat_work_receipts WHERE id=m.id)))))
             ORDER BY (e.state='running') DESC,9 DESC,coalesce(r.response_seq,e.seq) LIMIT 1`, interactiveOnly).
-			Scan(&j.id, &j.topic, &seq, &state, &text, &expired, &j.main, &j.task, &j.interactive, &j.lease, &j.callback, &j.retried, &j.setupRole, &j.admissionExpired)
+			Scan(&j.id, &j.topic, &seq, &state, &text, &expired, &j.main, &j.task, &j.interactive, &j.lease, &j.retried, &j.setupRole, &j.admissionExpired)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -265,9 +260,7 @@ func prior(ctx context.Context, tx pgx.Tx, topic, call string, seq int64, text s
 	if err := tx.QueryRow(ctx, `SELECT coalesce(max(context_floor),0) FROM chat_memory m JOIN topics t ON t.id=m.chat_id WHERE t.is_chat OR t.id=$1`, topic).Scan(&floor); err != nil {
 		return nil, err
 	}
-	// If an owner took over a callback, keep their input and the public
-	// answer in future history. The original private report never returns.
-	rows, err := tx.Query(ctx, `SELECT CASE WHEN cb.message_id IS NOT NULL THEN '' WHEN EXISTS(SELECT FROM review_returns rr WHERE rr.message_id=m.id) THEN 'Earlier approval results' ELSE `+turnInput+` END||coalesce((SELECT string_agg(E'\n'||sm.body,'' ORDER BY se.seq)
+	rows, err := tx.Query(ctx, `SELECT CASE WHEN EXISTS(SELECT FROM review_returns rr WHERE rr.message_id=m.id) THEN 'Earlier approval results' ELSE `+turnInput+` END||coalesce((SELECT string_agg(E'\n'||sm.body,'' ORDER BY se.seq)
  FROM chat_entries se JOIN messages sm ON sm.id=se.message_id WHERE se.steered_into=m.id AND sm.author='owner' AND sm.erased_at IS NULL AND se.seq>$3 AND se.seq<$1),''),coalesce(a.body,'Declined.'),
         EXISTS(SELECT FROM chat_schedule_runs done JOIN chat_schedules plan ON plan.id=done.schedule_id WHERE done.message_id=a.id AND plan.kind='research')
         `+turnSource+`
@@ -275,8 +268,6 @@ func prior(ctx context.Context, tx pgx.Tx, topic, call string, seq int64, text s
             AND a.modality='text' AND a.call_id IS NULL AND a.erased_at IS NULL
         LEFT JOIN chat_entries response ON response.message_id=a.id
         WHERE coalesce(r.response_seq,e.seq)<$1 AND coalesce(r.response_seq,e.seq)>$3
-        AND (cb.message_id IS NULL OR EXISTS(SELECT FROM chat_entries se JOIN messages sm ON sm.id=se.message_id
-            WHERE se.steered_into=m.id AND sm.author='owner' AND sm.erased_at IS NULL AND se.seq>$3 AND se.seq<$1))
         AND NOT e.memory_command AND NOT e.private_input AND m.topic_id=$2 AND `+eligibleTurn+`
         AND (e.conversation::text=$4 OR NOT `+hiddenInCall("coalesce(response.seq,r.response_seq,e.seq)")+`)
         AND ((e.state='completed' AND response.message_id IS NOT NULL)
@@ -335,9 +326,6 @@ func transition(ctx context.Context, tx pgx.Tx, id, from, to string) error {
 		return err
 	}
 	if to == "failed" {
-		if err := failQuestion(ctx, tx, id); err != nil {
-			return err
-		}
 		if _, err = tx.Exec(ctx, "UPDATE chat_schedule_runs SET outcome='failed' WHERE turn_id=$1 AND outcome='running'", id); err != nil {
 			return err
 		}
@@ -377,11 +365,6 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		if err := transition(ctx, tx, j.id, "running", "failed"); err != nil {
 			return err
 		}
-		if j.refused {
-			if err := j.spendCallbacks(ctx, tx); err != nil {
-				return err
-			}
-		}
 		if j.scheduled && j.unasked {
 			if err := j.rearm(ctx, tx, !j.busy); err != nil {
 				return err
@@ -400,7 +383,7 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 		body = summary
 		j.proposals = []agenttools.Proposal{doc}
 	}
-	if j.workflow == nil && !j.scheduled && j.callback == "" && !j.meeting() {
+	if j.workflow == nil && !j.scheduled && !j.meeting() {
 		if err := j.checkLimits(ctx, tx); err != nil {
 			return err
 		}
@@ -435,9 +418,6 @@ func (s *Store) finishTurn(ctx context.Context, tx pgx.Tx, j *Job, body string) 
 			return err
 		}
 		return j.recordActivity(ctx, tx, !again)
-	}
-	if j.callback != "" && len(j.proposals) == 0 && strings.TrimSpace(body) == "NO_UPDATE" {
-		return j.recordActivity(ctx, tx, true)
 	}
 	id := newID()
 	if _, err := appendMessage(ctx, tx, j.topic, id, body, nil, &j.id); err != nil {

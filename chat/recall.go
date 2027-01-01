@@ -27,7 +27,7 @@ func (j *Job) role() turn.Role {
 		return turn.Kite
 	case j.event:
 		return turn.Wren
-	case j.main && (j.interactive || j.callback != "" || j.resume != ""):
+	case j.main && (j.interactive || j.resume != ""):
 		return turn.Pip
 	default:
 		return turn.Robin
@@ -37,7 +37,7 @@ func (j *Job) role() turn.Role {
 // Named books are relative to this job. There is deliberately no tool that
 // accepts a topic, user, attempt or account ID from the model.
 func (j *Job) memoryScope() *turn.MemoryScope {
-	if j.browse != nil || j.check != nil || j.setupRole != "" || j.file != nil || j.callback != "" || j.reviewID != "" || j.editingDocuments || j.research || j.grouped() || j.task != "" || !j.event && currentOnly(j.owner) {
+	if j.browse != nil || j.check != nil || j.setupRole != "" || j.file != nil || j.reviewID != "" || j.editingDocuments || j.research || j.grouped() || j.task != "" || !j.event && currentOnly(j.owner) {
 		return nil
 	}
 	if j.private != nil {
@@ -65,7 +65,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 		area := ""
 		// Topic turns inherit only their confirmed area. Main Chat can opt in
 		// when the owner names the area. A read still needs a search receipt.
-		explicit := j.main && j.interactive && j.task == "" && j.callback == "" && !j.event && !currentOnly(j.owner)
+		explicit := j.main && j.interactive && j.task == "" && !j.event && !currentOnly(j.owner)
 		if q.Area != "" {
 			if !explicit || reading || !agenttools.AreaName(q.Area) || !agenttools.ContainsReference(j.owner, strings.ReplaceAll(q.Area, "_", " ")) {
 				return denied, nil
@@ -128,13 +128,6 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
 			if refs == nil {
 				refs = []string{}
 			}
-			var allowedRefs []string
-			if j.private != nil && j.private.section != "" {
-				allowedRefs = j.private.refs
-				if allowedRefs == nil {
-					allowedRefs = []string{}
-				}
-			}
 			category := q.Category
 			if q.Compare != "" {
 				category = "" // Only a hint. The older note can sit elsewhere.
@@ -144,10 +137,9 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
                 FROM memory_records m JOIN topics t ON t.id=m.book
                 WHERE (t.is_chat OR t.id=$1 AND t.in_workspace)
                   AND (t.state='active' OR $2) AND m.after_seq<$3
-                  AND (m.lesson<>'episode' OR $12 AND t.is_chat) AND NOT m.disputed
- AND (m.area='' OR m.area=topic_area($1) OR m.area=$11 OR ($12 AND $7<>'' AND EXISTS(SELECT FROM memory_reads mr WHERE mr.attempt=$13 AND mr.ref=m.ref)))
+                  AND (m.lesson<>'episode' OR $11 AND t.is_chat) AND NOT m.disputed
+ AND (m.area='' OR m.area=topic_area($1) OR m.area=$10 OR ($11 AND $7<>'' AND EXISTS(SELECT FROM memory_reads mr WHERE mr.attempt=$12 AND mr.ref=m.ref)))
                   AND (m.expires_at IS NULL OR m.expires_at>now())
-                  AND ($10::uuid[] IS NULL OR m.ref=ANY($10::uuid[]))
                   AND ((m.category=ANY($4::text[]) AND (CASE WHEN t.is_chat THEN 'global' ELSE 'topic' END)=ANY($5::text[]))
                        OR m.ref=ANY($6::uuid[]))
             ) SELECT ref::text,scope,category,origin,revision,observed_at,expires_at,corrected_at,cardinality(sources),
@@ -156,7 +148,7 @@ func (s *Store) recall(ctx context.Context, j *Job, attempt string) turn.Recall 
               CASE WHEN $7<>'' THEN ref=nullif($7,'')::uuid ELSE
               scope=$8 AND ($9='' OR category=$9) END
               ORDER BY (origin='owner') DESC,observed_at DESC,ref`,
-				j.topic, j.role() == turn.Owl, seq, scope.Categories, books, refs, q.Ref, q.Scope, category, allowedRefs, area, explicit, attempt)
+				j.topic, j.role() == turn.Owl, seq, scope.Categories, books, refs, q.Ref, q.Scope, category, area, explicit, attempt)
 			if err != nil {
 				return err
 			}
@@ -307,10 +299,7 @@ func (j *Job) checkReads(ctx context.Context, tx pgx.Tx) error {
         OR EXISTS(SELECT FROM skill_reads r LEFT JOIN personal_skills s ON s.id=r.skill_id WHERE r.attempt=$1 AND (s.id IS NULL OR s.rev<>r.rev OR s.state<>'enabled'))
         OR EXISTS(SELECT FROM memory_reads r LEFT JOIN memory_records n ON n.ref=r.ref
         WHERE r.attempt=$1 AND r.opened AND (n.ref IS NULL OR n.disputed OR n.expires_at<=now()))
-        OR EXISTS(SELECT FROM report_reads rr JOIN agent_jobs w ON w.id=rr.job_id
-          WHERE rr.attempt=$1 AND (w.state<>'done' OR w.revision<>rr.revision OR w.expires_at<=now()
-            OR EXISTS(SELECT FROM unnest(w.refs) ref WHERE NOT EXISTS
-              (SELECT FROM memory_records m WHERE m.ref=ref.ref AND NOT m.disputed AND (m.expires_at IS NULL OR m.expires_at>now())))))`, pgx.QueryExecModeExec, j.attempt).Scan(&stale); err != nil {
+`, pgx.QueryExecModeExec, j.attempt).Scan(&stale); err != nil {
 		return err
 	}
 	if stale {

@@ -2,6 +2,8 @@
 
 **Implemented.** The owner should be able to ask one question, "what is Pip doing for me?", and get one answer. Before, that answer was spread over several records, screens and stop buttons.
 
+**Changed on 1 January 2027.** Private workers and grouped private reviews were removed, so the list no longer contains them. The text below describes the decision as it was made.
+
 ## What we had
 
 Waddleby already has the hard parts: durable work, exact approvals, event intake, quiet hours, private workers and recovery. The gap is that nothing ties them together.

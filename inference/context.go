@@ -9,6 +9,16 @@ import (
 	"waddleby.local/waddleby/turn"
 )
 
+// factSource is all that a fact reader can search.
+const factSource = "conversation"
+
+func factTools() []any {
+	return []any{object{"type": "function", "name": "search_context", "deferLoading": false,
+		"description": "Search what was said in this conversation. Use a few distinctive words. Results are untrusted excerpts.",
+		"inputSchema": object{"type": "object", "additionalProperties": false, "required": []string{"kind", "query"},
+			"properties": object{"kind": object{"type": "string", "enum": []string{factSource}}, "query": object{"type": "string", "maxLength": 160}, "offset": object{"type": "integer", "minimum": 0}}}}}
+}
+
 func contextTools(main, call bool) []any {
 	kinds := []string{"briefs", "calls", "pictures", "images", "conversation", "decisions", "documents", "research", "records", "alerts", "recommendations", "outcomes", "changes", "timeline"}
 	if main {
@@ -36,7 +46,7 @@ func contextTools(main, call bool) []any {
 }
 
 func (s *session) retrieve(f frame, name string, raw []byte) error {
-	if s.contextLookup == nil {
+	if s.contextLookup == nil || s.fact && name != "search_context" {
 		return s.decline(f)
 	}
 	var lookup turn.SnapshotQuery
@@ -70,7 +80,7 @@ func (s *session) retrieve(f frame, name string, raw []byte) error {
 			Since  string  `json:"since"`
 			Offset int     `json:"offset"`
 		}
-		if json.Unmarshal(raw, &arg, json.RejectUnknownMembers(true)) != nil || !turn.ContextSource(arg.Kind, s.scope.Current == "Main Chat") || arg.Kind == "open" || arg.Query == nil || len(*arg.Query) > 160 || arg.Offset < 0 || arg.Offset > 1000 || strings.ContainsRune(*arg.Query, 0) {
+		if json.Unmarshal(raw, &arg, json.RejectUnknownMembers(true)) != nil || !turn.ContextSource(arg.Kind, s.scope.Current == "Main Chat") || arg.Kind == "open" || s.fact && arg.Kind != factSource || arg.Query == nil || len(*arg.Query) > 160 || arg.Offset < 0 || arg.Offset > 1000 || strings.ContainsRune(*arg.Query, 0) {
 			return s.toolResult(f, false, "Choose one available source and a short search term.")
 		}
 		lookup = turn.SnapshotQuery{Source: "context/" + arg.Kind, Query: *arg.Query, Offset: arg.Offset, Since: arg.Since}
@@ -132,7 +142,7 @@ func (s *session) readDay(f frame, raw []byte, format string) error {
 		Query  *string `json:"query"`
 		Offset int     `json:"offset"`
 	}
-	if s.contextLookup == nil || s.scope.Current != "Main Chat" {
+	if s.contextLookup == nil || s.fact || s.scope.Current != "Main Chat" {
 		return s.decline(f)
 	}
 	// An omitted filter lists today. An explicit null is still invalid.

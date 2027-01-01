@@ -26,7 +26,7 @@ func (s *session) expose(tool string, args []byte, result string) {
 		if json.Unmarshal(args, &q) == nil && strings.HasPrefix(q.Account, "weather") {
 			return
 		}
-	case "mcp_result", "search_home", "search_workspace", "read_worker", "read_browser", "inspect_records", "memory_search", "memory_read":
+	case "mcp_result", "search_home", "search_workspace", "read_browser", "inspect_records", "memory_search", "memory_read":
 	case "search_context", "read_context":
 		var page struct {
 			Results []turn.ContextHit `json:"results"`

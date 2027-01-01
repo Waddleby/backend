@@ -30,7 +30,7 @@ Use the system browser to approve plan usage. Waddleby exchanges a PKCE code on 
 
 For a host directory append `deploy/compose/plan.yaml` to the Compose file list and set its absolute path in `WADDLEBY_PLAN_DIR`. Background work used to be off with this overlay, so in this release it also needs `WADDLEBY_PLAN_BACKGROUND=true` as your agreement.
 
-The plan also covers scheduled work, connected events, private workers, research and memory upkeep. `WADDLEBY_SCHEDULED_AI` and `WADDLEBY_CONNECTOR_CHECKS` turn off scheduled work and event checks separately. Pausing in the app stops all background work. No failing plan request is switched to a billed API key.
+The plan also covers scheduled work, connected events, research and memory upkeep. `WADDLEBY_SCHEDULED_AI` and `WADDLEBY_CONNECTOR_CHECKS` turn off scheduled work and event checks separately. Pausing in the app stops all background work. No failing plan request is switched to a billed API key.
 
 The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. Only turns that someone waits for ask the plan for `priority`, because it may use the allowance up faster: chats, topics, calls, the research a call starts and quick web lookups. The plan reports its default tier either way. In a side-by-side check in December 2026, five spoken requests took 4.7 to 5.6 seconds with it and five took 6.8 to 11.4 seconds without. It refuses `fast`. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
 
@@ -67,6 +67,8 @@ The plan reuses input that starts exactly like an earlier request. It finds that
 - Partial reuse starts at about 2,000 shared tokens. Shorter private jobs do not benefit.
 - GPT-6.3 Astra still found its entries after nine minutes in three of three trials. After twenty minutes the first request missed in all three.
 - GPT-6.2 Sol, which calls, topics, the browser and sorting updates use, reused input between turns seconds apart. With five minutes in between it reused none, in 5 test turns and 15 turns of a running installation.
+- Loading a function in the middle of a turn keeps the cache. On 1 January 2027 the next request reused 99% of its input in 10 of 10 turns. A turn that showed every function from the start saved 0.2 credits when one was needed and cost 0.3 more when none was, so rare functions stay behind `load_tools`.
+- The recently used app tools stand before the conversation. Placed after it, one new tool costs less once (91 instead of 53% reused), but six tools kept the reuse at 48% on every later turn, where today's order reached 78 to 91%.
 
 Measure a change before keeping it. The command spends quota on invented events and chats and opens a new connection for every turn, as turns minutes apart do.
 

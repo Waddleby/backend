@@ -21,20 +21,19 @@ import (
 // Recovery needs to know which inputs were visible, never a second copy of
 // them. Rebuild the prompt at the original clock and compare its fingerprint.
 type inputRevision struct {
-	Profiles       []string       `json:"profiles,omitempty"`
-	WorkerRevision int64          `json:"workerRevision,omitzero"`
-	Observations   int            `json:"observations,omitzero"`
-	Sources        map[string]int `json:"sources,omitempty"` // Events of each connector in a mixed batch.
-	Reads          []string       `json:"reads,omitempty"`
-	At             time.Time      `json:"at"`
-	Zone           string         `json:"zone,omitempty"`
-	Sequence       int64          `json:"sequence,omitempty"`
-	Initial        []int64        `json:"initial,omitempty"`
-	Overflow       int64          `json:"overflow,omitempty"`
-	Interactive    bool           `json:"interactive,omitempty"`
-	NoTools        bool           `json:"noTools,omitempty"`
-	CheckBack      bool           `json:"checkBack,omitempty"`
-	Hash           string         `json:"hash"`
+	Profiles     []string       `json:"profiles,omitempty"`
+	Observations int            `json:"observations,omitzero"`
+	Sources      map[string]int `json:"sources,omitempty"` // Events of each connector in a mixed batch.
+	Reads        []string       `json:"reads,omitempty"`
+	At           time.Time      `json:"at"`
+	Zone         string         `json:"zone,omitempty"`
+	Sequence     int64          `json:"sequence,omitempty"`
+	Initial      []int64        `json:"initial,omitempty"`
+	Overflow     int64          `json:"overflow,omitempty"`
+	Interactive  bool           `json:"interactive,omitempty"`
+	NoTools      bool           `json:"noTools,omitempty"`
+	CheckBack    bool           `json:"checkBack,omitempty"`
+	Hash         string         `json:"hash"`
 }
 
 func (j *Job) revision(history []line) (inputRevision, error) {
@@ -78,8 +77,7 @@ func (j *Job) revision(history []line) (inputRevision, error) {
 		}
 	}
 	if j.private != nil {
-		v.WorkerRevision = j.private.revision
-		if err := json.MarshalWrite(h, []any{j.private.revision, j.private.version, j.private.refs, j.private.section}); err != nil {
+		if err := json.MarshalWrite(h, []any{j.private.revision, j.private.version, j.private.refs}); err != nil {
 			return v, err
 		}
 	}
@@ -125,6 +123,36 @@ func (j *Job) kind(r turn.Request) string {
 	}
 }
 
+// work names the job within its kind. It tells apart what shares a role, so that
+// each can be measured and get a model of its own.
+func (j *Job) work(r turn.Request) string {
+	switch p := j.private; {
+	case p == nil && r.Team != "":
+		return string(r.Team)
+	case p == nil && j.fact:
+		return "fact"
+	case p == nil && j.side != "":
+		return "side"
+	case p == nil && j.meeting():
+		return "meeting-notes"
+	case p == nil && j.reviewID != "":
+		return "project-review"
+	case p == nil:
+		return ""
+	case p.classifiesDay():
+		return "day"
+	case p.judgesRequests():
+		return "requests"
+	case p.ranking():
+		return "ranking"
+	case p.picksArticles():
+		return "articles"
+	case p.kind == "reflection":
+		return p.version
+	}
+	return ""
+}
+
 func attemptID() string { return strings.ReplaceAll(newID(), "-", "") }
 
 // track assigns the delivery ID before publishing on the bus. Parallel
@@ -145,10 +173,10 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		r.Review = j.reviewID != ""
 		r.File = j.file
-		r.Callback = j.callback
 		if j.private != nil {
 			r.Private = true
 			r.Preparation = j.private.kind == "preparation"
+			r.Sorts = j.private.sorts()
 		}
 		if j.stage == turn.Investigate {
 			r.Difficult = j.complexInvestigation()
@@ -232,13 +260,13 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		a, err := run(ctx, r, updates, preview)
 		span.End(telemetry.Reason(err))
 		s.observe(ctx, j, err)
-		a.Metrics.Role = r.Role
+		a.Metrics.Role, a.Metrics.Work = r.Role, j.work(r)
 		cleanMetrics(&a.Metrics)
 		outcome, disposition := "returned", ""
 		switch {
 		case errors.Is(err, turn.ErrBusy):
 			outcome, disposition = "busy", "discarded"
-		case kind == "chat" && (errors.Is(err, turn.ErrOverloaded) || j.callback != "" && errors.Is(err, turn.ErrProvider)):
+		case kind == "chat" && errors.Is(err, turn.ErrOverloaded):
 			// Keep the durable refusal recoverable until SQL records the
 			// retry or final failure in the same transaction as settlement.
 			outcome = "failed"
@@ -296,7 +324,7 @@ func (s *Store) pruneRefusals(ctx context.Context) error {
  SELECT id FROM inference_attempts
  WHERE outcome='busy' AND disposition='discarded'
    AND finished_at < now()-interval '31 days'
-   AND metrics - 'role' = '{}'::jsonb AND steps='[]'::jsonb
+   AND metrics - 'role' - 'work' = '{}'::jsonb AND steps='[]'::jsonb
  ORDER BY finished_at LIMIT 256 FOR UPDATE SKIP LOCKED)`)
 	return err
 }

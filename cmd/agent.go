@@ -97,7 +97,7 @@ func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Me
 		// Observe the writing transition without relaying provisional text.
 		discard := func(string) error { return nil }
 		ext := inference.Options{Profiles: cfg.Models}
-		if cfg.Skills != "" && (r.Tools || r.Review) && !r.Private && r.Callback == "" {
+		if cfg.Skills != "" && (r.Tools || r.Review) && !r.Private {
 			skills, err := inference.LoadSkills(cfg.Skills)
 			if err != nil {
 				slog.Warn("invalid operator skills, using built-in guides for this turn")

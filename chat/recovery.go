@@ -116,9 +116,6 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 				// A verified result for the old assignment cannot settle a
 				// newer correction. Reclaim the corrected revision as usual.
 				readErr = ErrWorkChanged
-				if prev := o.Revision.WorkerRevision; o.Kind == "worker" && prev > 0 && j.private.revision > prev {
-					readErr = errNewInput
-				}
 			}
 			result, err = s.finishPrivate(ctx, tx, j, a, readErr)
 			finished = j
@@ -150,14 +147,9 @@ func (s *Store) recoverOne(ctx context.Context, o orphan, a turn.Answer, readErr
 		}
 		result = turnSettlement(a.Final)
 		j.metrics = a.Metrics
-		j.refused = confirmedFailure(readErr)
 		j.unasked = notRun(readErr)
 		_, blocked := turn.Trouble(readErr)
 		j.busy = !blocked
-		if j.retryCallback() {
-			result = "retry"
-			return j.requeue(ctx, tx, readErr)
-		}
 		if errors.Is(readErr, turn.ErrOverloaded) {
 			if j.retryOverload(readErr) {
 				result = "retry"
@@ -221,7 +213,7 @@ func (s *Store) restore(ctx context.Context, tx pgx.Tx, o orphan) (*Job, error) 
 		event: o.event(), scheduled: o.Kind == "schedule" || o.Kind == "research",
 		research: o.Kind == "research", checkBack: v.CheckBack, noResearch: !s.schedule.scheduledAI}
 	switch o.Kind {
-	case "worker", "morning", "reflection", "meeting", "preparation":
+	case "morning", "reflection", "meeting", "preparation":
 		return s.readPrivate(ctx, tx, j.id, j.lease)
 	}
 	if err := j.active(ctx, tx); err != nil {
@@ -238,8 +230,8 @@ func (s *Store) restore(ctx context.Context, tx pgx.Tx, o orphan) (*Job, error) 
 		return job, nil
 	}
 	var seq int64
-	err := tx.QueryRow(ctx, `SELECT m.topic_id::text,t.is_chat,coalesce(task.id::text,''),coalesce(r.response_seq,e.seq),coalesce(cb.action,''),e.retried,e.independent_research,coalesce(e.setup_role::text,''),`+turnInput+turnSource+
-		` JOIN topics t ON t.id=m.topic_id WHERE e.message_id=$1 AND t.state='active' AND `+eligibleTurn, j.id).Scan(&j.topic, &j.main, &j.task, &seq, &j.callback, &j.retried, &j.independentResearch, &j.setupRole, &j.owner)
+	err := tx.QueryRow(ctx, `SELECT m.topic_id::text,t.is_chat,coalesce(task.id::text,''),coalesce(r.response_seq,e.seq),e.retried,e.independent_research,coalesce(e.setup_role::text,''),`+turnInput+turnSource+
+		` JOIN topics t ON t.id=m.topic_id WHERE e.message_id=$1 AND t.state='active' AND `+eligibleTurn, j.id).Scan(&j.topic, &j.main, &j.task, &seq, &j.retried, &j.independentResearch, &j.setupRole, &j.owner)
 	if err != nil {
 		return nil, err
 	}

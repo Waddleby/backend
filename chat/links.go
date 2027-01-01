@@ -63,7 +63,7 @@ func (l Link) matches(id, text string) bool {
 }
 
 func (j *Job) contextLinks(ctx context.Context, tx pgx.Tx) ([]Link, error) {
-	if !j.interactive || j.task != "" || j.callback != "" || currentOnly(j.owner) {
+	if !j.interactive || j.task != "" || currentOnly(j.owner) {
 		return nil, nil
 	}
 	if err := tx.QueryRow(ctx, `SELECT jsonb_agg(`+linkFields+` ORDER BY l.changed_at DESC,l.id) FROM active_context_links l
@@ -307,7 +307,7 @@ func (j *Job) currentLinks(ctx context.Context, tx pgx.Tx) error {
 }
 
 func (j *Job) saveLink(ctx context.Context, tx pgx.Tx, p agenttools.Proposal, topic, origin string, revs map[string]int64) error {
-	if !j.interactive || j.task != "" || j.event || j.callback != "" || currentOnly(j.owner) || !p.LinkEvidence(j.owner) {
+	if !j.interactive || j.task != "" || j.event || currentOnly(j.owner) || !p.LinkEvidence(j.owner) {
 		return ErrWorkInvalid
 	}
 	if p.Target != "" {

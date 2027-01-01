@@ -66,13 +66,13 @@ func chosen(choices []string, text string) []string {
 }
 
 // A call can also answer what it led to in another topic. That question
-// continues in its own conversation, like one from a worker.
+// continues in its own conversation.
 func (j *Job) openQuestions(ctx context.Context, tx pgx.Tx) ([]openQuestion, error) {
-	if !j.interactive || j.callback != "" || j.task != "" || j.file != nil || currentOnly(j.owner) || len(j.owner) > 4096 {
+	if !j.interactive || j.task != "" || j.file != nil || currentOnly(j.owner) || len(j.owner) > 4096 {
 		return nil, nil
 	}
 	rows, err := tx.Query(ctx, `SELECT r.id::text,r.proposal->>'detail',r.proposal->'choices',
- r.task_id IS NOT NULL OR r.topic_id<>$1 OR EXISTS(SELECT FROM agent_callbacks a WHERE a.question_id=r.message_id)
+ r.task_id IS NOT NULL OR r.topic_id<>$1
  FROM chat_requests r JOIN chat_entries e ON e.message_id=r.message_id JOIN messages m ON m.id=e.message_id
  WHERE (r.topic_id=$1 OR EXISTS(SELECT FROM chat_entries mine JOIN chat_entries spoken ON spoken.voice_call=mine.voice_call
   JOIN messages asked ON asked.id=spoken.message_id JOIN messages reply ON reply.reply_to=asked.id JOIN chat_topic_links l ON l.message_id=reply.id

@@ -14,7 +14,7 @@ import (
 )
 
 func (j *Job) createWatch(ctx context.Context, tx pgx.Tx, mid string, p agenttools.Proposal) error {
-	if !j.interactive || j.task != "" || j.scheduled || currentOnly(j.owner) || j.callback != "" {
+	if !j.interactive || j.task != "" || j.scheduled || currentOnly(j.owner) {
 		return ErrWorkInvalid
 	}
 	var account string
