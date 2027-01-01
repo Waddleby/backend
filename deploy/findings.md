@@ -13,6 +13,22 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 
 Bookings are compared on the server only, for the report in Activity. Ordinary checks continue, so the assistant may still discuss a message. Scorer shadow mode uses a separate, optional remote service. Read the [data and billing implications](connectors.md#optional-decisions-service) before enabling it. Changing it needs a worker restart.
 
+## What never needs a check
+
+Some updates are dropped on arrival, because a fact shows that they are nothing new. No model sees them, and they never start a check for others. Activity lists them as routine.
+
+| Update | When it is dropped |
+| --- | --- |
+| Your own pull request or issue | GitHub says that you closed or merged it yourself, at most two minutes before the notification, and nobody commented afterwards. The gateway looks this up with **Issue read**. If you block that read, or GitHub gives no answer, Pip checks the update as usual |
+| A lamp switched on, off or dimmed | Always, unless Home Assistant says that nobody is home |
+| A Slack conversation between other people | Slack would not notify you either, and it names none of your people or projects |
+
+An update you asked about is always checked: a watch, a delivery rule, a priority contact, something you wait for, a linked project, or a kind you marked as helpful or missed.
+
+An approval, a failed merge queue or a merge by somebody else is never dropped. Pip no longer learns of your own merges by itself, so it will not connect one to an open issue unless the two are linked.
+
+The rules are in [fixed_rules.go](../chat/fixed_rules.go).
+
 ## How long an update waits
 
 Every check costs a model turn, so updates wait for others. Fixed rules decide how long, never a model.
@@ -23,7 +39,6 @@ Every check costs a model turn, so updates wait for others. Fixed rules decide h
 | Direct | 20 seconds after the last message of the conversation, at most one minute | Someone wrote to you: a direct message, a mention, a reply to you or mail from a person. Also a GitHub review request, assignment or security alert, an appointment within 24 hours, a train you follow, a storm warning, a priority contact and anything you wait for as a commitment |
 | Doors, windows and locks | Up to 3 minutes | Ordinary changes of a door, window, lock or cover. Alarms are immediate |
 | Everything else | Up to 15 minutes | Newsletters and automated mail, builds, threads and group messages that don't mention you, reactions, edits in Linear, Drive and Notion, finished T3 Code threads, ordinary home changes |
-| Your own pull requests | Up to an hour | A GitHub notification about your pull request without a comment. Mostly you merged it yourself. An approval looks the same to Pip, so the update waits and is not dropped |
 
 - **Unsure means direct.** A service or a kind of notification that Pip doesn't know never gets the long wait.
 - **Mail** counts as automated if its headers say so (`List-Id`, `List-Unsubscribe`, `Precedence`, `Auto-Submitted`) or the sender is an address like `no-reply@`. The headers stay in the gateway. An outage alert by mail is automated too. If 15 minutes are too long, ask Pip in chat to treat that sender as a priority.

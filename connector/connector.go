@@ -255,8 +255,8 @@ type Observation struct {
 	Text     string    `json:"text"`
 	// Later marks a change that nobody expects the owner to react to soon.
 	Later bool `json:"later,omitempty"`
-	// Own marks news about the owner's own work that nobody commented on.
-	Own bool `json:"own,omitempty"`
+	// Settled marks a change that the owner made themselves, such as a merge.
+	Settled bool `json:"settled,omitempty"`
 	// Previous is set only from the server's own stored inventory.
 	Previous string `json:"-"`
 	// Origin is set only by the server's own gateway, never by an adapter.

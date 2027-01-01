@@ -224,7 +224,13 @@ func (s *Store) recordEvent(ctx context.Context, tx pgx.Tx, a connector.Account,
 				return false, err
 			}
 		}
-		if wait := patience(a.ID, item); tag.RowsAffected() > 0 && wait > 0 {
+		settled := false
+		if tag.RowsAffected() > 0 {
+			if settled, err = settleKnown(ctx, tx, a, item); err != nil {
+				return false, err
+			}
+		}
+		if wait := patience(a.ID, item); tag.RowsAffected() > 0 && !settled && wait > 0 {
 			if _, err = tx.Exec(ctx, `UPDATE connector_events e SET check_by=e.received_at+CASE WHEN `+entryDevice+` THEN $4::interval ELSE $5::interval END
  FROM connector_accounts a WHERE a.id=e.connector AND a.account=e.account AND e.connector=$1 AND e.account=$2 AND e.remote_id=$3 AND e.triage='pending' AND NOT e.priority AND NOT `+expectedEvent, a.ID, a.User, item.ID, entryWait, wait); err != nil {
 				return false, err

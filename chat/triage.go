@@ -102,8 +102,7 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return false, err
 		}
-		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,e.prior_state,p.choice,e.sample IS NOT NULL,a.owner_context,e.audience,`+matchingRule+`,$2 AND `+entryDevice+`,
- (EXISTS(SELECT FROM adaptations h WHERE h.kind='priority' AND h.positive AND (h.connector='' OR h.connector=e.connector AND h.principal=e.account) AND h.subject=lower(e.mail_sender)) OR e.priority OR e.watch_id IS NOT NULL OR e.resource_id='' OR e.conflicting_evidence OR p.choice<>'' OR `+matchingRule+`<>'' OR `+linkedEvent+` OR `+recentMiss+` OR `+watchedEntity+` OR EXISTS(SELECT FROM chat_commitments c WHERE `+matchingCommitment+`))
+		rows, err := tx.Query(ctx, `SELECT e.id::text,e.connector,e.resource_id,e.body,e.prior_state,p.choice,e.sample IS NOT NULL,a.owner_context,`+matchingRule+`,$2 AND `+entryDevice+`,`+guardedEvent+`
   FROM connector_events e JOIN connector_accounts a ON a.id=e.connector AND a.account=e.account JOIN wake_preferences p ON p.id=e.id
   WHERE e.state='queued' AND NOT e.critical AND e.triage='pending' AND `+keptEvent+`
   AND ($3 OR EXISTS(SELECT FROM unnest($4::text[],$5::text[]) d(connector,account) WHERE d.connector=e.connector AND d.account=e.account))
@@ -113,13 +112,13 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		}
 		defer rows.Close()
 		size := 0
-		var overheard, entries []string
+		var entries []string
 		for rows.Next() {
-			var id, audience string
+			var id string
 			var hasSample, entry, guarded bool
 			var owner connector.AccountContext
 			var item triage.Item
-			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Previous, &item.Preference, &hasSample, &owner, &audience, &item.Rule, &entry, &guarded); err != nil {
+			if err := rows.Scan(&id, &item.Source, &item.Resource, &item.Text, &item.Previous, &item.Preference, &hasSample, &owner, &item.Rule, &entry, &guarded); err != nil {
 				return false, err
 			}
 			if entry {
@@ -127,12 +126,6 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 				continue
 			}
 			people, projects := owner.Matches(item.Resource, item.Text)
-			// Slack would not notify the owner about a conversation between
-			// others. Keep it only if they asked to hear about it.
-			if audience == connector.AudienceOthers && !guarded && len(people)+len(projects) == 0 {
-				overheard = append(overheard, id)
-				continue
-			}
 			ownerMatch = ownerMatch || len(people)+len(projects) > 0
 			guarded = guarded || ownerMatch
 			size += len(item.Text) + len(item.Previous)
@@ -148,16 +141,13 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		if err := rows.Err(); err != nil {
 			return false, err
 		}
-		if err := dismissOverheard(ctx, tx, overheard); err != nil {
-			return false, err
-		}
 		if len(entries) > 0 {
 			if _, err := tx.Exec(ctx, "UPDATE connector_events SET triage='local',triage_at=now() WHERE id=ANY($1::uuid[])", entries); err != nil {
 				return false, err
 			}
 		}
 		if len(ids) == 0 {
-			return tag.RowsAffected() > 0 || len(overheard)+len(entries) > 0, nil
+			return tag.RowsAffected() > 0 || len(entries) > 0, nil
 		}
 		// Evaluate a batch once under the clock. A handled item has either
 		// been classified locally or released straight to Wren.
@@ -305,23 +295,6 @@ func (s *Store) screen(ctx context.Context, now time.Time) error {
 		}
 		return true, nil
 	})
-}
-
-// dismissOverheard settles events before any model sees them, like other noise.
-func dismissOverheard(ctx context.Context, tx pgx.Tx, ids []string) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	if _, err := tx.Exec(ctx, `UPDATE connector_events SET triage='local',state='silent',reason='triage_noise',body='',finished_at=now(),counted=false,
- topic_id=(SELECT id FROM topics WHERE is_chat) WHERE id=ANY($1::uuid[]) AND state='queued'`, ids); err != nil {
-		return err
-	}
-	for _, id := range ids {
-		if err := recordNotice(ctx, tx, id, "event", "silent", "triage_noise", nil); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // Only an existing observation can supply brief text or short-lived context.

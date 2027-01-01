@@ -815,6 +815,9 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 	}
 	if scope.Scheduled && scope.Topic == "" {
 		c.learnAddress(ctx, t, p)
+		if t.Service == "github" && q.Tool == turn.PollTool("github") {
+			result = c.markSettled(ctx, t, p, result)
+		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
