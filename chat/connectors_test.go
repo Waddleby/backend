@@ -232,6 +232,10 @@ func checkBrief(t *testing.T, f workspaceFixture, account connector.Account) {
 	if err := s.db.QueryRow(ctx, "SELECT greatest(current_date,last_brief)+1 FROM chat_automation").Scan(&morning); err != nil {
 		t.Fatal(err)
 	}
+	// On a weekend the brief leaves ordinary tasks out.
+	for morning.Weekday() == time.Saturday || morning.Weekday() == time.Sunday {
+		morning = morning.AddDate(0, 0, 1)
+	}
 	morning = time.Date(morning.Year(), morning.Month(), morning.Day(), 8, 1, 0, 0, time.UTC)
 	j = f.send("", "Remind me about check-in")
 	j.proposals = []agenttools.Proposal{{Tool: "schedule_reminder", Detail: "Hotel check-in", At: "2m"}}
