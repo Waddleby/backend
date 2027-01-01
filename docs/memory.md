@@ -2,16 +2,13 @@
 
 ## Try it
 
-In Main Chat, send `/remember I prefer direct trains.` In a trip topic, send `/remember We need room for two bicycles.` Open Pip’s profile and choose **Memory**. Switch from **Global** to the trip and check that the two notes are separate. You can also save an eligible message from its context menu. The editor opens in the message’s notebook.
+In Main Chat, send `Remember that I prefer direct trains.` In a trip topic, send `Remember that we need room for two bicycles.` Open Pip’s profile and choose **Memory**. Switch from **Global** to the trip and check that the two notes are separate. You can also save an eligible message from its context menu. The editor opens in the message’s notebook.
 
-| Intent | Example |
-| --- | --- |
-| Save a preference | `Remember that I prefer direct trains.` |
-| Save globally from a topic | `/remember --global I prefer quiet hotels.` |
-| Correct an exact note | `/correct I prefer direct trains. => I prefer the cheapest fare.` |
-| Forget an exact note | `/forget I prefer the cheapest fare.` |
+“Remember that …” and “Merk dir, dass …” save the exact words at once, without a model. In a topic the note belongs to that topic. It goes into General. Use the pencil in **Memory** to change a note, its category or where it applies, and **Forget** to remove it.
 
-The first four commands run locally when recognized. A direct save with no category goes into General. Corrections keep the existing category unless you choose another one in the editor. Use the pencil in **Memory** when exact wording is uncertain. A partial match can put several notes and their derivatives on hold. With `/forget` it also hides the earlier conversation from Pip. Confirm what should remain active. Owner changes do not wait for a model. A current-message-only turn still goes to the model and stays in chat. It omits prior exchanges, workspace data, memory and action tools. It stays out of later automatic history and reflection.
+There are no typed commands for changing a note. `/correct`, `/forget` and a message that starts with “forget that …” change nothing and get a reply that points to **Memory**. Pip does not see them. The server refuses `/remember`. All of them were removed on 1 January 2027, because they had to guess which note was meant and paused every partial match.
+
+A current-message-only turn still goes to the model and stays in chat. It omits prior exchanges, workspace data, memory and action tools. It stays out of later automatic history and reflection.
 
 After a successful save the reply shows the number of notes added and the number proposed for review. Select the count to see the linked notes and review suggestions. Only current notes with the original wording can appear. The counts stay with that reply when notes change later. Reads, rejected writes and duplicates add no counts. If the notebook is full, the reply still arrives and a second message lists what was not saved.
 
@@ -59,11 +56,10 @@ Changing a note keeps the conversation. Forgetting it hides the conversation fro
 
 | What the owner does | Earlier messages, search, summaries, documents and meeting notes |
 | --- | --- |
-| Reword or correct a note, in the editor or with an exact `/correct` | Pip keeps them. The new wording is valid. |
+| Reword or correct a note | Pip keeps them. The new wording is valid. |
 | Change the role, style or habits, or return the reply style to its defaults | Pip keeps them. |
 | Confirm a note, change its category or accept Pip’s shorter wording | Pip keeps them. |
-| A note is paused because Pip replaced it or a `/correct` matched only part of it | Pip keeps them and stops using the paused note. |
-| A note is paused because a `/forget` matched only part of it | Hidden at once. Confirming the note later does not bring them back. |
+| A note is paused because Pip replaced it | Pip keeps them and stops using the paused note. |
 | Forget a note, or remove a role, a profile detail or written instructions | Hidden. |
 | Clear a field with the owner’s own words in the account or reply style form | Hidden, although the rest of the form stays. |
 | Move a note to another area, with or without new wording | Hidden. |
@@ -74,7 +70,7 @@ Changing a note keeps the conversation. Forgetting it hides the conversation fro
 
 **The corrected note wins.** The server stores when a note was last reworded, never what it said before. Every prompt that contains the conversation also gets the current wording of reworded notes as `correctedNotes`, with that time and the number of messages the owner has sent there since. Without this Pip could not tell which messages are older, because the exchanges in a prompt carry no dates. The newest corrections come first, up to 2,048 bytes. `correctedNotesMissing` counts those left out, and in Main Chat names the areas of corrected notes that it may not show, so that Pip looks them up or asks. A call starts without any notes. Its recent messages from before a correction carry a mark, and the voice asks Pip before it repeats a fact from them. Memory search returns the time as well. Pip does not suggest something on the same subject from messages that came before the correction. A reply in progress starts over when one of its notes changes.
 
-**Forgetting reaches back.** Rewording a note removes everything derived from it. The new revision remembers which notebooks the earlier wording had reached. Forgetting it later hides the messages there too. Forgetting a global note applies to every topic, including its working documents, meeting notes and relationships. To hide the previous wording as well, forget the note and save it again. `/forget` with an old wording finds no note, so Pip names the changed one instead.
+**Forgetting reaches back.** Rewording a note removes everything derived from it. The new revision remembers which notebooks the earlier wording had reached. Forgetting it later hides the messages there too. Forgetting a global note applies to every topic, including its working documents, meeting notes and relationships. To hide the previous wording as well, forget the note and save it again.
 
 **One definition, and one mark.** The SQL function `agent_sees` decides which message an agent may still use. Everything a turn leaves behind belongs to a message: a document, a decision, a comparison, a worker, a browser session. Queries that put such things into a prompt ask that function. The other half happens when a message is written. If it rests on hidden input, it is marked and stays out of later prompts, although it is newer than the boundary. The mark passes on from a question to its answer, from the answer to a worker or a browser session, and from there to the report. `TestPromptSources` lists every part of a prompt and every kind of search. It fails for a new one until somebody decides what forgetting does to it, and `TestForgettingDatabase` plants a fact in each part that has to be hidden.
 
@@ -82,7 +78,7 @@ Messages, summaries and the search views still compare the boundary themselves, 
 
 **What happens to work in progress.** A reply that started before starts over. The owner gets the answer to a question from before, and Pip cannot use that exchange later or save a note or a booking date from it. Open questions are withdrawn and open browser sessions stop. An approval from before that settles later tells Pip only how it ended. The transcript of a running call loses the lines from before, and the record of a call that spans the moment stays with the owner. The voice itself remembers what it heard until the call ends. A follow-up held for the next brief is dropped. Suggestions that wait for review go too if they rest on hidden messages.
 
-**Declining is not forgetting.** The owner decided on 29 December 2026 that declining a guess hides nothing. The server keeps only the IDs of the messages behind it, so that Pip does not offer it again. A new message can support it again. Apps from before this change send `forget` for both, and the server reads that as declining when the note is an unconfirmed suggestion. **Forget the source too** in the apps, or a typed `/forget`, hides the conversation.
+**Declining is not forgetting.** The owner decided on 29 December 2026 that declining a guess hides nothing. The server keeps only the IDs of the messages behind it, so that Pip does not offer it again. A new message can support it again. Apps from before this change send `forget` for both, and the server reads that as declining when the note is an unconfirmed suggestion. **Forget the source too** in the apps hides the conversation.
 
 **What stays.** The owner decided on 29 December 2026 that tasks, reminders and promises stay, because they were set up on purpose. The same goes for the project page with its goal, status, budget, alternatives and links, for workflows, watches and research that was ordered before, and for data from connected apps. Pip can still read their text.
 

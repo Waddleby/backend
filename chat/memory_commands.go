@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -18,41 +17,13 @@ var oneOff = regexp.MustCompile(`(?i)(?:\b(?:use |from |using |consider |based o
 
 func currentOnly(text string) bool { return oneOff.MatchString(strings.TrimSpace(text)) }
 
-type memoryCommand struct {
-	action, match, body string
-	global              bool
-}
+// Changing or forgetting a note needs the one the owner picks in Memory. Pip
+// has no tool for it, so a typed request gets this answer instead of a promise.
+var memoryScreen = regexp.MustCompile(`(?i)^\s*(?:/(?:correct|forget)(?:\s|$)|(?:please\s+)?forget that\s)`)
 
-func parseMemoryCommand(text string) (memoryCommand, bool) {
+func asksMemoryScreen(text string) bool {
 	text = strings.TrimSpace(text)
-	c := memoryCommand{}
-	if body, ok := memoryRequest(text); ok {
-		c.action, c.body = "add", body
-	} else {
-		lower := strings.ToLower(text)
-		for _, prefix := range []string{"/correct ", "/forget ", "forget that ", "please forget that "} {
-			if !strings.HasPrefix(lower, prefix) || strings.HasSuffix(text, "?") && prefix[0] != '/' {
-				continue
-			}
-			c.action = "forget"
-			c.match = strings.TrimSpace(text[len(prefix):])
-			if prefix == "/correct " {
-				c.action = "edit"
-				c.match, c.body, _ = strings.Cut(c.match, "=>")
-				c.body = strings.TrimSpace(c.body)
-			}
-			break
-		}
-	}
-	target := &c.match
-	if c.action == "add" {
-		target = &c.body
-	}
-	if strings.HasPrefix(*target, "--global ") {
-		c.global = true
-		*target = strings.TrimSpace(strings.TrimPrefix(*target, "--global "))
-	}
-	return c, c.action != ""
+	return memoryScreen.MatchString(text) && (text[0] == '/' || !strings.HasSuffix(text, "?"))
 }
 
 // The source identity survives erasure, the text doesn't. Follow only edges
@@ -141,112 +112,17 @@ func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, c
 	return err
 }
 
-// A typo must not delete an arbitrary record. Ambiguous matching defaults
-// are withheld until the owner confirms or edits the intended one.
-// An ambiguous correction suspends every dependent inference, including a
-// global fact promoted from a topic. It never deletes a guessed match. The
-// owner's intent decides about the conversation: a misquoted /forget hides it
-// at once, even for a note already on hold. A misquoted /correct keeps it.
-func suspendMatches(ctx context.Context, tx pgx.Tx, book, match string, forget bool) (bool, error) {
-	m, err := readMemory(ctx, tx, book)
-	if err != nil {
-		return false, err
-	}
-	var refs []string
-	for _, n := range m.Notes {
-		if strings.Contains(strings.ToLower(n.Body), strings.ToLower(match)) {
-			refs = append(refs, n.Ref)
-		}
-	}
-	rows, err := tx.Query(ctx, `WITH RECURSIVE affected(ref) AS (
-        SELECT ref FROM memory_records WHERE book=$1 AND ref=ANY($2::uuid[])
-        UNION SELECT n.ref FROM memory_records n JOIN affected a ON n.sources @> ARRAY[a.ref]
-    ), held AS (UPDATE memory_records SET disputed=true WHERE (NOT disputed OR $3) AND ref IN(SELECT ref FROM affected) RETURNING book,reach)
-    SELECT DISTINCT unnest(CASE WHEN $3 THEN book||reach ELSE ARRAY[book] END)::text,(SELECT head FROM sync_clock) FROM held`, book, refs, forget)
-	if err != nil {
-		return false, err
-	}
-	type target struct {
-		Book string
-		Head int64
-	}
-	books, err := pgx.CollectRows(rows, pgx.RowToStructByPos[target])
-	if err != nil {
-		return false, err
-	}
-	for _, b := range books {
-		if err = markMemoryChange(ctx, tx, b.Book, b.Head, forget); err != nil {
-			return false, err
-		}
-	}
-	return len(books) > 0, revokeStaleJobs(ctx, tx)
-}
-
-// corrected finds reworded notes on the subject of an old wording. The old
-// text itself is not stored.
-func (m *MemorySnapshot) corrected(match string) []string {
-	var bodies, similar []string
-	for _, n := range m.Notes {
-		if n.Corrected != nil {
-			bodies = append(bodies, n.Body)
-		}
-	}
-	for _, found := range agenttools.MatchNotes(match, bodies) {
-		if len(similar) < 3 {
-			similar = append(similar, agenttools.OneLine(bodies[found.Index]))
-		}
-	}
-	return similar
-}
-
-func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation, id string) (*MemorySnapshot, error) {
+// rememberNote keeps the owner's exact words, without a model.
+func rememberNote(ctx context.Context, tx pgx.Tx, book, conversation, id, body string) (*MemorySnapshot, error) {
 	m, err := readMemory(ctx, tx, book)
 	if err != nil {
 		return nil, err
 	}
-	change := MemoryChange{ChatID: book, ID: id, Action: c.action, Version: m.Version, Body: c.body, sources: []string{id}}
 	reply := "Saved to memory. You can edit or forget it in Memory."
-	if c.global {
-		reply = "Saved to your global memory."
-	} else if !m.global {
+	if !m.global {
 		reply = "Saved to this topic."
 	}
-	if c.action != "add" {
-		match := strings.TrimSpace(c.match)
-		i := slices.IndexFunc(m.Notes, func(n Note) bool { return strings.EqualFold(n.Body, match) || n.ID == match })
-		if i < 0 || c.action == "edit" && c.body == "" {
-			reply = "I couldn’t identify one exact note. Open Memory and choose the note to edit or forget."
-			if len(match) >= 3 && i < 0 {
-				held, e := suspendMatches(ctx, tx, book, match, c.action == "forget")
-				if e != nil {
-					return nil, e
-				}
-				if !held && c.action == "forget" {
-					if similar := m.corrected(match); len(similar) > 0 {
-						reply = "No note says that any more, so nothing is hidden. You changed this one:\n\n- " + strings.Join(similar, "\n- ") + "\n\nForget it with /forget and its current text, or in Memory. That also hides earlier messages, which may still have the old wording."
-					}
-				}
-				if held {
-					reply = "I’ve paused use of the matching notes. Choose the one to edit or forget in Memory, then confirm any others you want to keep."
-					if c.action == "forget" {
-						reply += " I also no longer use our earlier messages, documents and meeting notes" + map[bool]string{true: " in any topic", false: " in this topic"}[m.global] + ". Confirming a note does not bring them back."
-					}
-					m, err = readMemory(ctx, tx, book)
-					if err != nil {
-						return nil, err
-					}
-				}
-			}
-			_, err = appendMessage(ctx, tx, conversation, newID(), reply, nil, &id)
-			return m, err
-		}
-		change.ID = m.Notes[i].ID
-		reply = "Updated the note in Memory."
-		if c.action == "forget" {
-			reply = "Forgot the note and its derived memories. Earlier messages, documents and meeting notes stay here, but I no longer use them."
-		}
-	}
-	err = m.apply(ctx, tx, change)
+	err = m.apply(ctx, tx, MemoryChange{ChatID: book, ID: id, Action: "add", Version: m.Version, Body: body, sources: []string{id}})
 	switch {
 	case err == nil:
 	case errors.Is(err, ErrMemoryDuplicate):
@@ -258,13 +134,13 @@ func (c memoryCommand) commit(ctx context.Context, tx pgx.Tx, book, conversation
 	default:
 		return nil, err
 	}
-	count := err == nil && change.Action == "add"
+	saved := err == nil
 	msg, err := appendMessage(ctx, tx, conversation, newID(), reply, nil, &id)
-	if err == nil && count {
-		if err := recordMemoryReceipt(ctx, tx, msg.ID, book, change.ID); err != nil {
-			return nil, err
-		}
-		return readMemory(ctx, tx, book)
+	if err != nil || !saved {
+		return m, err
 	}
-	return m, err
+	if err := recordMemoryReceipt(ctx, tx, msg.ID, book, id); err != nil {
+		return nil, err
+	}
+	return readMemory(ctx, tx, book)
 }

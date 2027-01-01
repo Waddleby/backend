@@ -89,7 +89,7 @@ func checkHistoryTools(f workspaceFixture) {
 	// A preference may guide either reply, but is never a citation.
 	v := investigationFixture{f}
 	const preference = "Keep replies concise and warm."
-	v.remember(trip, "/remember "+preference)
+	v.remember(trip, "Remember that "+preference)
 	readPreference := func(r turn.Request) {
 		hits := v.recall(r, turn.MemoryQuery{Scope: "topic", Query: "concise"}, "ok")
 		if len(hits) != 1 || v.recall(r, turn.MemoryQuery{Ref: hits[0].Ref}, "ok")[0].Body != preference {

@@ -221,27 +221,14 @@ func TestForgettingDatabase(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// A misquoted correction pauses its matches and keeps the conversation.
-	talk(trip)
-	if _, err := s.Send(ctx, Command{CommandID: newID(), TopicID: trip, Body: "/correct three => We need four rooms"}, ""); err != nil {
-		t.Fatal(err)
-	}
-	if m := book(trip); !slices.ContainsFunc(m.Notes, func(n Note) bool { return n.ID == local && n.Disputed }) {
-		t.Fatal("ambiguous note still in use")
-	}
-	expect("misquoted correction", trip, true)
-	if _, err := s.Send(ctx, Command{CommandID: newID(), TopicID: trip, Body: "/forget three"}, ""); err != nil {
-		t.Fatal(err)
-	}
-	expect("/forget of a paused note", trip, false)
-	if slices.ContainsFunc(book(trip).Notes, func(n Note) bool { return n.Origin == "suggestion" }) || len(book(home).Notes) == 0 {
-		t.Fatal("suggestions from hidden messages stay, or others went")
-	}
 	talk(trip)
 
 	// Forgetting a reworded topic note reaches its own topic and no other.
 	change(trip, MemoryChange{Action: "forget", ID: local})
 	expect("forgotten in the topic", trip, false)
+	if slices.ContainsFunc(book(trip).Notes, func(n Note) bool { return n.Origin == "suggestion" }) || len(book(home).Notes) == 0 {
+		t.Fatal("suggestions from hidden messages stay, or others went")
+	}
 	expect("forgotten elsewhere", home, true)
 
 	// A note derived from the old wording is gone after an edit. Forgetting the
@@ -294,29 +281,10 @@ func TestForgettingDatabase(t *testing.T) {
 	change("", MemoryChange{Action: "forget", ID: style})
 	expect("plain style choices", trip, true)
 
-	// A misquoted /forget hides first and asks later. A later edit of another
-	// note never brings anything back.
-	change("", MemoryChange{Action: "add", ID: source, Body: "I collect harbour maps", Category: "general"})
-	talk(trip)
-	if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "/forget harbour"}, ""); err != nil {
-		t.Fatal(err)
-	}
-	change("", MemoryChange{Action: "edit", ID: source, Body: "I collect lake maps"})
-	expect("paused by /forget", trip, false)
-
-	// The old wording is gone from the note. Naming it offers the note instead.
-	talk(trip)
-	if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "/forget I collect harbour maps"}, ""); err != nil {
-		t.Fatal(err)
-	}
-	if rows := f.history(f.chat); !strings.Contains(rows[len(rows)-1].Body, "I collect lake maps") {
-		t.Fatal("no way to forget the old wording", rows[len(rows)-1].Body)
-	}
-	expect("offered note", trip, true)
-
 	// A call and a reply are under way while the owner forgets the note.
 	call, plain := newID(), newID()
 	change("", MemoryChange{Action: "add", ID: plain, Body: "I swim on Mondays"})
+	change("", MemoryChange{Action: "add", ID: source, Body: "I collect lake maps"})
 	if err := s.OpenCall(ctx, LiveCall{ID: call, Topic: trip, Session: "live"}); err != nil {
 		t.Fatal(err)
 	}
@@ -646,7 +614,7 @@ func checkMemory(t *testing.T, ctx context.Context, s *Store, server *httptest.S
 	send("e1c1070e-d20f-4fda-a5ee-e76939e3ab59", "Earlier")
 	send(savedID, command)
 	send(savedID, command)
-	send("e1c1070e-d20f-4fda-a5ee-e76939e3ab60", "/remember I LIVE IN BERN")
+	send("e1c1070e-d20f-4fda-a5ee-e76939e3ab60", "Remember that I LIVE IN BERN")
 	latest, err := s.History(ctx, Window{Cursor: 1 << 62, Limit: 4})
 	if err != nil || len(latest.Messages) != 4 || latest.Messages[1].MemoriesSaved != 1 || latest.Messages[3].MemoriesSaved != 0 {
 		t.Fatal("remember retry or duplicate receipt", err)
@@ -667,7 +635,7 @@ func checkMemory(t *testing.T, ctx context.Context, s *Store, server *httptest.S
 			t.Fatal("memory leaked into prompt", j.history)
 		}
 		for _, l := range j.history {
-			if strings.Contains(l.Body, "Remember that") || strings.Contains(l.Body, "/remember") {
+			if strings.Contains(l.Body, "Remember that") {
 				t.Fatal("replayed a command")
 			}
 		}
@@ -763,4 +731,56 @@ func checkMemory(t *testing.T, ctx context.Context, s *Store, server *httptest.S
 	finish(j, "Bring a raincoat")
 	mutate(MemoryChange{ChatID: chat, ID: savedID, Action: "add", Body: "Train", Version: 8}, nil)
 
+}
+
+// An old habit must neither change a note nor reach Pip, who could only promise
+// to forget something.
+func TestTypedMemoryCommandsDatabase(t *testing.T) {
+	f := disposable(t)
+	f.wish(t, "I prefer direct trains")
+	for body, want := range map[string]string{
+		"/remember I like tea": "refused", "/private I like tea": "refused",
+		"/correct direct => slow trains": "Memory", "/forget trains": "Memory", "/forget": "Memory", "Forget that I prefer direct trains.": "Memory", "please forget that trip": "Memory",
+		"Forget that I said anything?": "queued", "Don't forget that I need a seat": "queued", "/forgetful people": "queued", "Remember that I like tea": "Saved",
+	} {
+		c := Command{CommandID: newID(), Body: body}
+		_, err := f.store.Send(f.ctx, c, "")
+		if want == "refused" {
+			if !errors.Is(err, ErrWorkInvalid) {
+				t.Errorf("%q: %v", body, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(body, err)
+		}
+		var state string
+		var command bool
+		if err := f.store.db.QueryRow(f.ctx, "SELECT state,memory_command FROM chat_entries WHERE message_id=$1", c.CommandID).Scan(&state, &command); err != nil {
+			t.Fatal(err)
+		}
+		if want == "queued" {
+			if state != "queued" || command {
+				t.Errorf("%q did not go to Pip", body)
+			}
+			continue
+		}
+		rows := f.history(f.chat)
+		if last := rows[len(rows)-1]; state != "completed" || !command || !strings.Contains(last.Body, want) {
+			t.Errorf("%q: %s, %q", body, state, last.Body)
+		}
+	}
+	c := Command{CommandID: newID(), Body: "/forget trains", File: &FileSpec{Kind: "image"}}
+	if _, err := f.store.Send(f.ctx, c, ""); !errors.Is(err, ErrWorkInvalid) {
+		t.Error("a command with a picture went to Pip", err)
+	}
+	m, err := readMemory(f.ctx, f.store.db, f.chat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{"I prefer direct trains", "I like tea"} {
+		if !slices.ContainsFunc(m.Notes, func(n Note) bool { return n.Body == body && !n.Disputed }) {
+			t.Error("lost or paused", body)
+		}
+	}
 }
