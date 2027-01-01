@@ -678,13 +678,19 @@ func (s *session) propose(f frame) (resultErr error) {
 		}
 		return s.toolResult(f, true, string(b))
 	}
-	if len(s.proposals) >= agenttools.Limit {
+	if p.Full(s.proposals) {
+		if p.Tool == "set_attention" {
+			return s.toolResult(f, false, "No more notification settings fit in this message. Name the ones that are still missing, so the owner can ask for them next.")
+		}
 		return s.decline(f)
 	}
 	// A fully qualified global save in Main Chat is already local to its
 	// global notebook. Normalize before checking duplicate proposals.
 	if err == nil && p.Tool == "save_memory" && s.scope.Current == "Main Chat" && s.scope.Purpose != "profile_setup" {
 		p.Scope = ""
+	}
+	if err == nil && p.Tool == "set_attention" && p.Conflicts(s.proposals) {
+		return s.toolResult(f, false, "This setting already changes in this turn. Change each account, person, area or kind of hours once. Different ones can change together.")
 	}
 	if err == nil && (p.Conflicts(s.proposals) || s.scope.startsSearch(p) && slices.ContainsFunc(s.proposals, func(other agenttools.Proposal) bool {
 		return s.scope.startsSearch(other) && (p.Tool != "research_topic" || other.Tool != "research_topic" || strings.EqualFold(p.Detail, other.Detail))

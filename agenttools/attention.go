@@ -44,6 +44,29 @@ func (c AttentionEdit) SignIn() (when string, ok bool) {
 	return when, ok && slices.Contains([]string{"now", "morning", "off"}, when)
 }
 
+// AttentionLimit is how many notification settings one message can change. They
+// stay on this server and can be changed back, so a list of accounts fits.
+const AttentionLimit = 12
+
+// setting names what an edit changes. Two edits of one turn must not change the
+// same thing, because the second would silently undo the first.
+func (c AttentionEdit) setting() string {
+	switch c.Mode {
+	case "account", "auto_account":
+		return "account " + c.Account
+	case "classify":
+		return "alert " + c.Alert
+	case "priority", "normal":
+		return "person " + strings.ToLower(c.Person)
+	case "work", "work_briefs", "personal", "anytime":
+		return "area " + c.Area
+	}
+	if _, ok := c.SignIn(); ok {
+		return "sign-in"
+	}
+	return c.Mode // today, hours, quiet and meeting exist once.
+}
+
 const maxRepositories = 64
 
 var repositoryName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,39}/(?:\*|[A-Za-z0-9_.-]{1,100})$`)
