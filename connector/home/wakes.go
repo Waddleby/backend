@@ -62,8 +62,14 @@ func (o observation) sample() *connector.Sample {
 	if o.important || o.diagnostic {
 		return nil
 	}
-	if strings.HasPrefix(o.entity, "light.") && ((o.before == "on" && o.after == "off") || (o.before == "off" && o.after == "on")) {
-		return &connector.Sample{Kind: "light-" + o.after, Changes: 1}
+	if strings.HasPrefix(o.entity, "light.") {
+		// A dimmable lamp adds its brightness, as in on (60%).
+		before, _, _ := strings.Cut(o.before, " ")
+		after, _, _ := strings.Cut(o.after, " ")
+		if (before == "on" || before == "off") && (after == "on" || after == "off") {
+			return &connector.Sample{Kind: "light-" + after, Changes: 1}
+		}
+		return nil
 	}
 	r := o.reading
 	if r == nil || !strings.HasPrefix(o.entity, "sensor.") {
@@ -124,10 +130,13 @@ func (b *batch) add(o observation, now time.Time) {
 	v := o.sample()
 	if v != nil && next.count > 0 {
 		// Mixed, unknown and unavailable transitions never qualify.
-		if next.item.Sample == nil || next.item.Sample.Kind != v.Kind || next.reading == nil {
+		lamp := strings.HasPrefix(v.Kind, "light-")
+		if next.item.Sample == nil || !lamp && (next.item.Sample.Kind != v.Kind || next.reading == nil) {
 			v = nil
 		} else {
-			v.Low, v.High = next.reading.low, next.reading.high
+			if !lamp {
+				v.Low, v.High = next.reading.low, next.reading.high
+			}
 			v.Changes = next.count + 1
 		}
 	}

@@ -450,7 +450,7 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 					continue
 				}
 				c.quiet = 0
-				item := connector.Observation{ID: pollHash(r.ID + r.Version), Resource: r.ID, Version: r.Version, Text: r.State, At: now, Later: c.canWait(r, now, s.schedule.zone), Own: c.cursor.Own[r.ID]}
+				item := connector.Observation{ID: pollHash(r.ID + r.Version), Resource: r.ID, Version: r.Version, Text: r.State, At: now, Later: c.canWait(r, now, s.schedule.zone), Settled: c.cursor.Settled[r.ID]}
 				if previous.State != r.State {
 					item.Previous = previous.State
 				}

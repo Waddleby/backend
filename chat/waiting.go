@@ -22,9 +22,6 @@ const (
 	directLimit = time.Minute
 	// Nobody waits for the owner: newsletters, builds, edits, sensors.
 	routineWait = 15 * time.Minute
-	// What happened to the owner's own pull request without a comment. Mostly
-	// they merged it themselves. An approval looks the same, so it still counts.
-	ownWait = time.Hour
 	// Doors, windows and locks, which may matter soon.
 	entryWait = 3 * time.Minute
 	// A brief is a deadline. What misses it can wait for the next day.
@@ -158,10 +155,7 @@ func (s *Store) briefSoon(ctx context.Context, now time.Time) (bool, error) {
 // patience is how long an event may wait for others. Zero means that it is
 // addressed to the owner.
 func patience(source string, item connector.Observation) time.Duration {
-	switch {
-	case item.Own:
-		return ownWait
-	case item.Later || agenttools.Provider(source) == "homeassistant":
+	if item.Later || agenttools.Provider(source) == "homeassistant" {
 		return routineWait
 	}
 	return 0

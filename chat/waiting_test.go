@@ -166,8 +166,8 @@ func TestWaitingAcrossReadsDatabase(t *testing.T) {
 	}
 }
 
-// The owner's own pull requests wait longest, unless somebody commented. A door
-// keeps its short wait, and a commitment none at all.
+// A door keeps its short wait. What a fixed rule settles never waits, and never
+// starts a check for the others. What the owner asked about is always looked at.
 func TestPatienceDatabase(t *testing.T) {
 	f := newOutageFixture(t)
 	if err := f.store.ConfigureTriage(TriageConfig{Mode: "local"}); err != nil {
@@ -183,29 +183,46 @@ func TestPatienceDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, e := range []struct {
-		account connector.Account
-		item    connector.Observation
-	}{
-		{github, connector.Observation{ID: "own", Resource: "notification:1", Text: "acme/site#7 · Fix the menu", Later: true, Own: true}},
-		{github, connector.Observation{ID: "commented", Resource: "notification:2", Text: "acme/site#8 · Fix the footer", Later: true}},
-		{github, connector.Observation{ID: "asked", Resource: "notification:3", Text: "acme/site#9 · Please review"}},
-		{home, connector.Observation{ID: "door", Resource: "binary_sensor.front", Text: "Front door opened"}},
-		{home, connector.Observation{ID: "light", Resource: "light.desk", Text: "Desk light on"}},
-	} {
+	record := func(a connector.Account, item connector.Observation) {
+		t.Helper()
+		item.Version = item.ID
 		if err := f.store.withClock(f.ctx, "test", func(tx pgx.Tx) error {
-			_, err := f.store.recordEvent(f.ctx, tx, e.account, connector.Event{ID: e.item.ID, Text: e.item.Text, Items: []connector.Observation{e.item}}, time.Now())
+			_, err := f.store.recordEvent(f.ctx, tx, a, connector.Event{ID: item.ID, Text: item.Text, Items: []connector.Observation{item}}, time.Now())
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for id, want := range map[string]string{"own": "01:00:00", "commented": "00:15:00", "asked": "", "door": "00:03:00", "light": "00:15:00"} {
-		var got string
-		if err := f.store.db.QueryRow(f.ctx, "SELECT coalesce((check_by-received_at)::text,'') FROM connector_events WHERE remote_id=$1", id).Scan(&got); err != nil || got != want {
-			t.Errorf("%s waits %q, want %q: %v", id, got, want, err)
+	for _, e := range []struct {
+		account connector.Account
+		item    connector.Observation
+	}{
+		{github, connector.Observation{ID: "own", Resource: "notification:1", Text: "acme/site#7 · Fix the menu", Later: true, Settled: true}},
+		{github, connector.Observation{ID: "commented", Resource: "notification:2", Text: "acme/site#8 · Fix the footer", Later: true}},
+		{github, connector.Observation{ID: "asked", Resource: "notification:3", Text: "acme/site#9 · Please review"}},
+		{home, connector.Observation{ID: "door", Resource: "binary_sensor.front", Text: "Front door opened"}},
+		{home, connector.Observation{ID: "dishwasher", Resource: "switch.dishwasher", Text: "Dishwasher off"}},
+		{home, connector.Observation{ID: "light", Resource: "light.desk", Text: "Desk light on", Sample: &connector.Sample{Kind: "light-on", Changes: 1}}},
+	} {
+		record(e.account, e.item)
+	}
+	waits := func(want map[string]string) {
+		t.Helper()
+		for id, want := range want {
+			var got string
+			if err := f.store.db.QueryRow(f.ctx, "SELECT CASE WHEN state='silent' THEN reason ELSE coalesce((check_by-received_at)::text,'') END FROM connector_events WHERE remote_id=$1", id).Scan(&got); err != nil || got != want {
+				t.Errorf("%s waits %q, want %q: %v", id, got, want, err)
+			}
 		}
 	}
+	waits(map[string]string{"own": "triage_noise", "commented": "00:15:00", "asked": "", "door": "00:03:00", "dishwasher": "00:15:00", "light": "triage_noise"})
+
+	// An empty home makes the lamp worth a look, and a rule of the owner the merge.
+	f.exec(`UPDATE connector_accounts SET resources=resources||'[{"id":"zone.home","state":"0"}]' WHERE id='homeassistant'`)
+	f.exec("INSERT INTO delivery_rules(connector,account,scope,delivery) VALUES('github_0123456789abcdef','mcp:owner','all','brief')")
+	record(home, connector.Observation{ID: "burglar", Resource: "light.desk", Text: "Desk light on", Sample: &connector.Sample{Kind: "light-on", Changes: 1}})
+	record(github, connector.Observation{ID: "ruled", Resource: "notification:4", Text: "acme/site#10 · Fix the logo", Later: true, Settled: true})
+	waits(map[string]string{"burglar": "00:15:00", "ruled": "00:15:00"})
 }
 
 // A connector says what kind of change it is. Similar ones differ in who waits.
@@ -218,15 +235,6 @@ func TestWhoWaits(t *testing.T) {
 	rows, _, ok := github.readPage("github", `[{"id":"1","updated_at":"a","reason":"review_requested","subject":{"title":"Please review"}},{"id":"2","updated_at":"a","reason":"ci_activity","subject":{"title":"Build failed"}},{"id":"3","updated_at":"a","reason":"new_reason","subject":{"title":"Unknown"}}]`, 1)
 	if !ok || len(rows) != 3 {
 		t.Fatal("notifications")
-	}
-	// Only without a comment is it clear that nobody wrote anything.
-	const pull = "https://api.github.com/repos/acme/site/pulls/"
-	own, _, ok := github.readPage("github", `[{"id":"4","updated_at":"a","reason":"author","subject":{"title":"Merged","type":"PullRequest","url":"`+pull+`7","latest_comment_url":"`+pull+`7"}},
- {"id":"5","updated_at":"a","reason":"author","subject":{"title":"Commented","type":"PullRequest","url":"`+pull+`8","latest_comment_url":"https://api.github.com/repos/acme/site/issues/comments/1"}},
- {"id":"6","updated_at":"a","reason":"author","subject":{"title":"Unclear","type":"PullRequest","url":"`+pull+`9"}},
- {"id":"7","updated_at":"a","reason":"review_requested","subject":{"title":"Asked","type":"PullRequest","url":"`+pull+`10","latest_comment_url":"`+pull+`10"}}]`, 1)
-	if !ok || len(own) != 4 || len(github.Own) != 1 || !github.Own[own[0].ID] {
-		t.Fatal("own pull requests", github.Own)
 	}
 	for _, tc := range []struct {
 		service string
