@@ -878,6 +878,31 @@ func (p Proposal) LinkEvidence(owner string) bool {
 	return p.Tool == "link_context" && ContainsReference(owner, p.Title) && (p.Integration == "homeassistant" || ContainsReference(owner, p.Reference))
 }
 
+// Full reports whether a turn can propose no more like p. Notification settings
+// have their own limit.
+func (p Proposal) Full(previous []Proposal) bool {
+	settings := 0
+	for _, other := range previous {
+		if other.Tool == "set_attention" {
+			settings++
+		}
+	}
+	if p.Tool == "set_attention" {
+		return settings >= AttentionLimit
+	}
+	return len(previous)-settings >= Limit
+}
+
+// TooMany reports whether a turn proposes more than it may.
+func TooMany(all []Proposal) bool {
+	for i, p := range all {
+		if p.Full(all[:i]) {
+			return true
+		}
+	}
+	return false
+}
+
 // Conflicts checks the entire turn, regardless of tool call order. A new
 // project has one decision. Explicit user reminders can still accompany it.
 func (p Proposal) Conflicts(previous []Proposal) bool {
@@ -891,7 +916,7 @@ func (p Proposal) Conflicts(previous []Proposal) bool {
 		if p.Brief != nil && other.Brief != nil && (p.Brief.ID != "" && other.Brief.ID == p.Brief.ID || p.Brief.Title != "" && strings.EqualFold(p.Brief.Title, other.Brief.Title)) {
 			return true
 		}
-		if p.Attention != nil && other.Attention != nil && (p.Attention.Alert != "" && other.Attention.Alert != "" || p.Attention.Alert == "" && other.Attention.Alert == "" && p.Attention.Area == other.Attention.Area) {
+		if p.Attention != nil && other.Attention != nil && p.Attention.setting() == other.Attention.setting() {
 			return true
 		}
 		if p.Tool == "set_topic_context" && other.Tool == p.Tool && p.Target == other.Target {

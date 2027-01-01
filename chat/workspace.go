@@ -795,13 +795,13 @@ func (j *Job) applyTools(ctx context.Context, tx pgx.Tx, messageID string, polic
 	memoryRev := j.targets["memory"]
 	globalRev := j.targets["globalMemory"]
 	var unsaved, outdated []string
-	if len(j.proposals) > agenttools.Limit {
-		return false, ErrWorkInvalid
-	}
 	// The answer to an old question must not write the fact back.
 	hidden, err := restsOnHidden(ctx, tx, messageID)
 	if err != nil {
 		return false, err
+	}
+	if agenttools.TooMany(j.proposals) {
+		return false, ErrWorkInvalid
 	}
 	for i, p := range j.proposals {
 		if !p.Valid() || j.file != nil && !agenttools.FileTool(p.Tool) || p.Conflicts(j.proposals[:i]) || (j.callback != "" && !turn.AllowsCallbackTool(j.callback, p.Tool)) {

@@ -432,7 +432,7 @@ func (b *Bus) Result(ctx context.Context, id string, tools bool) (turn.Answer, b
 	case "gone":
 		return failure, true, errors.Join(turn.ErrFailed, turn.ErrAgentGone)
 	}
-	if decodeErr != nil || len(a.Final) > 32<<10 || strings.TrimSpace(a.Final) == "" || strings.ContainsRune(a.Final, 0) || len(a.Proposals) > agenttools.Limit || (!tools && len(a.Proposals) > 0) {
+	if decodeErr != nil || len(a.Final) > 32<<10 || strings.TrimSpace(a.Final) == "" || strings.ContainsRune(a.Final, 0) || agenttools.TooMany(a.Proposals) || (!tools && len(a.Proposals) > 0) {
 		return failure, true, turn.ErrFailed
 	}
 	for _, p := range a.Proposals {

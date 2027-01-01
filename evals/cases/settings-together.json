@@ -1,0 +1,117 @@
+{
+  "id": "settings-together",
+  "purpose": "Several different notification settings in one message are all saved.",
+  "mode": "main",
+  "owner": "From now on: quiet hours from 22:30 to 06:30, remind me 20 minutes before meetings, and messages from Nora Vey and Timo Brandt are always important.",
+  "workspace": {
+    "currentTopic": "Main Chat",
+    "initiative": "Balanced",
+    "timezone": "Europe/Zurich",
+    "now": "2030-04-02T10:00:00+02:00",
+    "attention": {
+      "rev": 1,
+      "hoursSet": true,
+      "start": "09:00",
+      "end": "17:00",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "areas": {
+        "work": {
+          "mode": "work"
+        },
+        "personal": {
+          "mode": "personal"
+        }
+      }
+    }
+  },
+  "replay": {
+    "calls": [
+      {
+        "tool": "set_attention",
+        "args": {
+          "detail": "quiet hours from 22:30 to 06:30",
+          "attention": {
+            "mode": "quiet",
+            "start": "22:30",
+            "end": "06:30"
+          }
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "detail": "remind me 20 minutes before meetings",
+          "attention": {
+            "mode": "meeting",
+            "minutes": 20
+          }
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "detail": "messages from Nora Vey and Timo Brandt are always important",
+          "attention": {
+            "mode": "priority",
+            "person": "Nora Vey"
+          }
+        }
+      },
+      {
+        "tool": "set_attention",
+        "args": {
+          "detail": "messages from Nora Vey and Timo Brandt are always important",
+          "attention": {
+            "mode": "priority",
+            "person": "Timo Brandt"
+          }
+        }
+      }
+    ],
+    "reply": "Quiet hours, the meeting reminder and both people are set."
+  },
+  "want": {
+    "anyOrder": true,
+    "proposals": [
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "quiet",
+          "start": "22:30",
+          "end": "06:30"
+        },
+        "detail": "*"
+      },
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "meeting",
+          "minutes": 20
+        },
+        "detail": "*"
+      },
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "priority",
+          "person": "Nora Vey"
+        },
+        "detail": "*"
+      },
+      {
+        "tool": "set_attention",
+        "attention": {
+          "mode": "priority",
+          "person": "Timo Brandt"
+        },
+        "detail": "*"
+      }
+    ]
+  }
+}
