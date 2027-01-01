@@ -72,7 +72,7 @@ type browserRun struct {
 }
 
 // alone reports a job without the owner. It reads and does nothing else.
-func (r *browserRun) alone() bool { return r.asker == "research" || r.asker == "worker" }
+func (r *browserRun) alone() bool { return r.asker == "research" }
 
 type browserNote struct {
 	N    int64
@@ -193,7 +193,7 @@ func lastBytes(text string, limit int) string {
 
 // useBrowser applies an accepted tool call together with the reply that announces it.
 func (j *Job) useBrowser(ctx context.Context, tx pgx.Tx, message string, p agenttools.Proposal) error {
-	if !j.interactive && j.task == "" || j.scheduled || j.event || j.callback != "" || j.owner == "" {
+	if !j.interactive && j.task == "" || j.scheduled || j.event || j.owner == "" {
 		return ErrWorkInvalid
 	}
 	if p.Tool == "use_browser" {
@@ -435,7 +435,6 @@ func (s *Store) settleBrowser(ctx context.Context, b Browser) error {
 		// Nobody waits for these anymore.
 		gone, err := tx.Exec(ctx, `UPDATE browser_runs r SET state='stopped',waits_for='',question=NULL,form=NULL,claimed_at=NULL,step='Stopped',rev=rev+1,updated_at=now()
  WHERE state IN ('queued','running','waiting') AND (asker='research' AND wanted_at<now()-interval '90 seconds'
-  OR asker='worker' AND NOT EXISTS(SELECT FROM agent_jobs WHERE id=r.asker_id AND state NOT IN ('cancelled','failed','done') AND expires_at>now())
   OR asker='task' AND NOT EXISTS(SELECT FROM chat_tasks WHERE id=r.asker_id AND state IN ('waiting','queued','running')))`)
 		if err != nil {
 			return false, err

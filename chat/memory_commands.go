@@ -14,7 +14,7 @@ import (
 
 var noteCategories = agenttools.NoteCategories
 
-var oneOff = regexp.MustCompile(`(?i)(?:^/private(?:\s|$)|\b(?:use |from |using |consider |based on )?only (?:this|my (?:last|current)) (?:message|question|prompt)\b|\b(?:this|current) message only\b|\bno (?:saved (?:information|data|context|memories)|memory|history)\b|\b(?:ignore|without|don.t (?:use|consult|look up|read|check|access)|do not (?:use|consult|look up|read|check|access)) (?:using |any |my |the |your |our |past |chat |saved |prior |personal )*(?:information|history|context|memory|memories|notes|preferences|profile|records)\b|nur diese nachricht|ohne erinnerungen)`)
+var oneOff = regexp.MustCompile(`(?i)(?:\b(?:use |from |using |consider |based on )?only (?:this|my (?:last|current)) (?:message|question|prompt)\b|\b(?:this|current) message only\b|\bno (?:saved (?:information|data|context|memories)|memory|history)\b|\b(?:ignore|without|don.t (?:use|consult|look up|read|check|access)|do not (?:use|consult|look up|read|check|access)) (?:using |any |my |the |your |our |past |chat |saved |prior |personal )*(?:information|history|context|memory|memories|notes|preferences|profile|records)\b|nur diese nachricht|ohne erinnerungen)`)
 
 func currentOnly(text string) bool { return oneOff.MatchString(strings.TrimSpace(text)) }
 
@@ -111,10 +111,8 @@ func (s *Store) expireMemory(ctx context.Context) error {
 	})
 }
 
-// A failed worker still has a notice and a place in the owner's list. Both
-// describe work on the withdrawn note.
 func revokeStaleJobs(ctx context.Context, tx pgx.Tx) error {
-	rows, err := tx.Query(ctx, `SELECT j.id::text FROM agent_jobs j WHERE j.parent_id IS NULL AND j.state<>'cancelled' AND (j.state<>'failed' OR j.kind='worker')
+	rows, err := tx.Query(ctx, `SELECT j.id::text FROM agent_jobs j WHERE j.state NOT IN ('cancelled','failed')
        AND EXISTS(SELECT FROM unnest(j.refs) r WHERE NOT EXISTS
           (SELECT FROM memory_records m WHERE m.ref=r AND NOT m.disputed AND (m.expires_at IS NULL OR m.expires_at>now())))`)
 	if err != nil {
@@ -124,7 +122,7 @@ func revokeStaleJobs(ctx context.Context, tx pgx.Tx) error {
 	if err != nil {
 		return err
 	}
-	return cancelTrees(ctx, tx, ids)
+	return cancelJobs(ctx, tx, ids)
 }
 
 func markMemoryChange(ctx context.Context, tx pgx.Tx, book string, head int64, cut bool) error {

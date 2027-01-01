@@ -110,7 +110,7 @@ func (j *Job) forwardNote(ctx context.Context, tx pgx.Tx, source, topic, detail 
 // conversation participates in its normal steering and retry protocol.
 // The reply, link and destination input commit under the same clock lock.
 func (j *Job) routeTopic(ctx context.Context, tx pgx.Tx, reply, target, excerpt string) error {
-	if !j.main || j.call != "" || !j.interactive || j.task != "" || j.callback != "" || j.file != nil || j.scheduled || j.event || currentOnly(j.owner) || j.targets[target] == 0 || target == j.topic {
+	if !j.main || j.call != "" || !j.interactive || j.task != "" || j.file != nil || j.scheduled || j.event || currentOnly(j.owner) || j.targets[target] == 0 || target == j.topic {
 		return ErrWorkInvalid
 	}
 	text := j.owner
@@ -125,23 +125,19 @@ func (j *Job) routeTopic(ctx context.Context, tx pgx.Tx, reply, target, excerpt 
 	}
 	// A destination choice is a continuation on the original reply. Never
 	// render the synthetic feedback prompt or treat it as owner authority.
-	// A private report can also anchor a real owner follow-up. Bind that
-	// handoff to the latest accepted owner row, never the report body.
 	var original string
 	var continuation bool
 	err := tx.QueryRow(ctx, `SELECT own.body,m.author='assistant'
  FROM messages m JOIN messages own ON own.id=CASE
    WHEN m.author='owner' THEN m.id
-   WHEN m.author='system' THEN (SELECT se.message_id FROM chat_entries se JOIN messages sm ON sm.id=se.message_id
-     WHERE se.steered_into=m.id AND sm.author='owner' ORDER BY se.seq DESC LIMIT 1)
    ELSE m.reply_to END
  JOIN chat_entries e ON e.message_id=own.id
  WHERE m.id=$1 AND own.topic_id=$2 AND own.author='owner' AND own.erased_at IS NULL AND NOT e.private_input AND NOT e.memory_command
- AND (m.author='owner' OR (m.author='system' AND own.body=$5 AND EXISTS(SELECT FROM agent_callbacks WHERE message_id=m.id))
+ AND (m.author='owner'
    OR m.author='assistant' AND EXISTS(SELECT FROM chat_requests r WHERE r.message_id=m.id
  AND r.state='answered' AND r.proposal->>'tool'='ask_feedback' AND r.task_id IS NULL))
  AND EXISTS(SELECT FROM topics t WHERE t.id=$3 AND t.work_rev=$4 AND t.in_workspace AND NOT t.is_chat AND t.state='active')`,
-		j.id, j.topic, target, j.targets[target], j.owner).Scan(&original, &continuation)
+		j.id, j.topic, target, j.targets[target]).Scan(&original, &continuation)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrWorkChanged
 	}

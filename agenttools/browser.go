@@ -10,7 +10,7 @@ import (
 type BrowserWork struct {
 	ID    string `json:"id"`
 	Title string `json:"title,omitempty"`
-	// For is empty for the owner's own job. Otherwise research, a worker or a task asked.
+	// For is empty for the owner's own job. Otherwise research or a task asked.
 	For     string    `json:"for,omitempty"`
 	State   string    `json:"state"`
 	Step    string    `json:"step"`

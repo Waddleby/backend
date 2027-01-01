@@ -40,18 +40,6 @@ func hideHistory(ctx context.Context, tx pgx.Tx, book string, head int64) error 
 		return err
 	}
 	const scope = `(topic_id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat))`
-	// A finished private report may be reopened, so retire those as well.
-	rows, err := tx.Query(ctx, `SELECT id::text FROM agent_jobs WHERE kind='worker' AND parent_id IS NULL AND state<>'cancelled' AND `+scope, book)
-	if err != nil {
-		return err
-	}
-	workers, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	if err := cancelTrees(ctx, tx, workers); err != nil {
-		return err
-	}
 	if err := revokeStaleJobs(ctx, tx); err != nil {
 		return err
 	}

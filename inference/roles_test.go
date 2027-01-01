@@ -61,7 +61,10 @@ func TestModelForEachKindOfWork(t *testing.T) {
 	attached.Call = true
 	conflict := turn.Request{Role: turn.Kite, Connector: true, Stage: turn.Investigate, Difficult: true}
 	writer := turn.Request{Role: turn.Kite, Team: turn.Writer, Difficult: true}
+	source := turn.Request{Role: turn.Kite, Research: true}
+	lead := turn.Request{Role: turn.Kite, Team: turn.Lead, Difficult: true}
 	review := turn.Request{Role: turn.Robin, Review: true, Difficult: true}
+	pick := turn.Request{Role: turn.Lark, Private: true, Sorts: true}
 	for _, tc := range []struct {
 		name          string
 		own           Profiles
@@ -81,6 +84,25 @@ func TestModelForEachKindOfWork(t *testing.T) {
 		{"long review, own model", Profiles{"robin": {"other", "medium"}}, review, "other", "high"},
 		{"sorting, own model", Profiles{"wren": {Model: astra}}, turn.Request{Role: turn.Wren}, astra, "medium"},
 		{"browser, account model", Profiles{"jay": {Model: "default"}}, turn.Request{Role: turn.Jay}, astra, "medium"},
+
+		{"picking", nil, pick, sol, "medium"},
+		{"picking, all auto", Profiles{"lark": {"auto", "auto"}}, pick, sol, "medium"},
+		{"picking, own model for briefs", Profiles{"lark": {Model: "other"}}, pick, "other", "medium"},
+		{"picking, own effort for briefs", Profiles{"lark": {Effort: "high"}}, pick, astra, "high"},
+		{"picking without Sol", without(nil, pick), pick, astra, "medium"},
+		{"brief", nil, turn.Request{Role: turn.Lark, Private: true}, astra, "medium"},
+
+		{"researcher", nil, source, sol, "medium"},
+		{"researcher, own Kite model", Profiles{"kite": {Model: "plain"}}, source, "plain", "medium"},
+		{"researcher, own Kite effort", Profiles{"kite": {Effort: "high"}}, source, astra, "high"},
+		{"researcher without Sol", without(nil, source), source, astra, "medium"},
+		{"source check", nil, turn.Request{Role: turn.Kite, Research: true, Team: turn.Check}, astra, "medium"},
+		{"web monitor", nil, turn.Request{Role: turn.Kite, Research: true, Monitor: true}, astra, "medium"},
+		{"research lead", nil, lead, sol, "low"},
+		{"research lead, own complex effort", Profiles{"kite-complex": {Effort: "max"}}, lead, astra, "max"},
+		{"research lead, escalation off", Profiles{"kite-complex": {Effort: "off"}}, lead, astra, "medium"},
+		{"research lead, own Kite model", Profiles{"kite": {Model: "plain"}}, lead, "plain", "high"},
+		{"research lead without Sol", without(nil, lead), lead, astra, "high"},
 
 		{"conflict", nil, conflict, astra, "low"},
 		{"conflict, all auto", Profiles{"kite": {"auto", "auto"}, "kite-complex": {"auto", "auto"}}, conflict, astra, "low"},

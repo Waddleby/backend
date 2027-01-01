@@ -89,9 +89,6 @@ var preferencesInstructions string
 //go:embed prompts/briefing.md
 var briefingInstructions string
 
-//go:embed prompts/investigator.md
-var investigatorInstructions string
-
 // ResearchBrowserGuide is for a researcher that can send the browsing agent to a page.
 //
 //go:embed prompts/research-browser.md

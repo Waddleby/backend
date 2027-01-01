@@ -178,7 +178,7 @@ func (j *Job) planTasks(ctx context.Context, tx pgx.Tx, created map[string]strin
 		if p.Tool != "plan_task" {
 			continue
 		}
-		if !j.interactive || j.task != "" || j.event || j.scheduled || j.callback != "" || currentOnly(j.owner) {
+		if !j.interactive || j.task != "" || j.event || j.scheduled || currentOnly(j.owner) {
 			return ErrWorkInvalid
 		}
 		id := p.Target

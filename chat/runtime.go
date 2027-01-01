@@ -31,25 +31,20 @@ var errNewInput = errors.New("input arrived during completion")
 // Keep the turn sequence ($2) fixed as the monitor advances its cursor ($3).
 // Feedback is ordered by the answer, not the older question. A memory change
 // separates turns so a new question never uses an obsolete prompt.
-// A worker question needs its own reply so the owner's answer can resume
-// the exact worker. Never fold it into another turn or steer past it.
 // The anchor ($4) retains the first memory boundary across edits and retries.
 // What was passed on to a turn beside its conversation comes from task_inputs.
-const inputQuery = `SELECT * FROM (SELECT e.seq,coalesce(cb.body,m.body) body,n.note_id IS NOT NULL OR cb.job_id IS NOT NULL note
+const inputQuery = `SELECT * FROM (SELECT e.seq,m.body,n.note_id IS NOT NULL note
  FROM chat_entries e JOIN messages m ON m.id=e.message_id
  LEFT JOIN steering_notes n ON n.note_id=m.id
- LEFT JOIN agent_callbacks cb ON cb.message_id=m.id
  WHERE e.conversation=$1 AND e.seq>$3 AND m.erased_at IS NULL
  AND NOT EXISTS(SELECT FROM chat_entries between_inputs WHERE between_inputs.conversation=$1
     AND between_inputs.seq>$2 AND between_inputs.seq<=e.seq AND
-    (private_input OR EXISTS(SELECT FROM chat_quotes WHERE message_id=between_inputs.message_id) OR EXISTS(SELECT FROM chat_files WHERE id=between_inputs.message_id)
-     OR EXISTS(SELECT FROM agent_callbacks WHERE message_id=between_inputs.message_id AND action='ask_owner')))
- AND NOT EXISTS(SELECT FROM agent_callbacks WHERE message_id=$4 AND action='ask_owner')
- AND ((m.author='owner' AND e.state='queued' AND NOT e.memory_command) OR n.note_id IS NOT NULL OR (cb.job_id IS NOT NULL AND e.state='queued'))
+    (private_input OR EXISTS(SELECT FROM chat_quotes WHERE message_id=between_inputs.message_id) OR EXISTS(SELECT FROM chat_files WHERE id=between_inputs.message_id)))
+ AND ((m.author='owner' AND e.state='queued' AND NOT e.memory_command) OR n.note_id IS NOT NULL)
  AND NOT EXISTS (
    SELECT FROM chat_entries b JOIN messages msg ON msg.id=b.message_id
    LEFT JOIN chat_requests r ON r.message_id=b.message_id AND r.response_seq IS NOT NULL
-   WHERE b.conversation=$1 AND (b.state='queued' OR r.response_seq IS NOT NULL) AND msg.author<>'owner' AND NOT EXISTS(SELECT FROM agent_callbacks c WHERE c.message_id=msg.id)
+   WHERE b.conversation=$1 AND (b.state='queued' OR r.response_seq IS NOT NULL) AND msg.author<>'owner'
      AND coalesce(r.response_seq,b.seq)>$2 AND coalesce(r.response_seq,b.seq)<e.seq
  )
  AND NOT EXISTS (
@@ -144,12 +139,6 @@ func (j *Job) completeInputs(ctx context.Context, tx pgx.Tx) error {
 			return errNewInput
 		}
 		if !u.Note {
-			// A running callback has a restricted prompt and can abstain.
-			// Even an accepted steer cannot turn it into an owner response.
-			// Rebuild once with the owner input before consuming that row.
-			if j.callback != "" {
-				return errNewInput
-			}
 			j.owner = u.Body
 		}
 		i++
@@ -176,7 +165,7 @@ func (j *Job) takeInputs(ctx context.Context, tx pgx.Tx, lane string, seqs []int
 	_, err := tx.Exec(ctx, `WITH merged AS (
  UPDATE chat_entries e SET state='completed',steered_into=$2,reply_seq=(SELECT head+1 FROM sync_clock)
  FROM messages m WHERE e.message_id=m.id AND e.conversation=$1 AND e.seq=ANY($3::bigint[])
- AND e.state='queued' AND (m.author='owner' OR EXISTS(SELECT FROM agent_callbacks c WHERE c.message_id=m.id)) AND NOT e.memory_command RETURNING e.message_id
+ AND e.state='queued' AND m.author='owner' AND NOT e.memory_command RETURNING e.message_id
  ), revised AS (
  UPDATE messages m SET rev=rev+1 FROM merged WHERE m.id=merged.message_id RETURNING m.id,m.rev
  ), tick AS (UPDATE sync_clock SET head=head+1 WHERE EXISTS(SELECT FROM revised) RETURNING head)
@@ -216,12 +205,6 @@ func (j *Job) coalesce(u turn.Update) bool {
 	j.history = history
 	j.accepted = append(j.accepted, u.Seq)
 	if !u.Note {
-		if j.callback != "" {
-			// This happens before inference, including during recovery.
-			// The result remains evidence. The real owner now drives the turn.
-			j.callback = ""
-			j.interactive = true
-		}
 		j.owner = u.Body
 	}
 	return true
@@ -269,10 +252,10 @@ func (j *Job) capabilities() turnCapabilities {
 	}
 	var c turnCapabilities
 	c.preview = !j.scheduled || j.check != nil && j.check.Slot == "welcome"
-	c.tools = !j.scheduled && j.resume == "" && j.setupRole == "" && j.callback != "wake_parent" && !currentOnly(j.owner)
+	c.tools = !j.scheduled && j.resume == "" && j.setupRole == "" && !currentOnly(j.owner)
 	// Owner scope is independent of the capacity lane used by voice requests.
 	c.snapshots = c.tools && j.interactive && j.task == ""
-	if j.file == nil && j.callback == "" {
+	if j.file == nil {
 		c.context = c.snapshots
 		c.gateway = c.context || j.resume != "" ||
 			j.scheduled && !j.editingDocuments && j.reviewID == "" && j.task == ""
@@ -284,21 +267,19 @@ func (j *Job) capabilities() turnCapabilities {
 func (s *Store) snapshots(ctx context.Context, j *Job, r *turn.Request) turnCapabilities {
 	caps := j.capabilities()
 	r.Tools, r.Context, r.MCP = caps.tools, caps.context, caps.gateway && s.Gateway != nil
-	if caps.snapshots {
+	// A website can word the question of a fact reader. It searches what was said
+	// here and the owner's notes, and nothing else.
+	if caps.snapshots && !j.fact {
 		for _, a := range j.connectors {
 			r.Home = r.Home || agenttools.Provider(a.ID) == "homeassistant"
 			r.Google = r.Google || agenttools.Provider(a.ID) == "google"
 		}
-		r.Workers = len(j.workerRevs) > 0
 		r.Browsed = len(j.browsed) > 0
 		r.Records = len(j.records) > 0
-		if r.Home || r.Google || r.Workers || r.Browsed || r.Records {
+		if r.Home || r.Google || r.Browsed || r.Records {
 			r.Lookup = func(q turn.SnapshotQuery) (turn.SnapshotPage, error) {
 				if q.Source == "records" && r.Records {
 					return j.searchRecords(q)
-				}
-				if q.Source == "worker" && r.Workers {
-					return s.workerReport(ctx, j, q)
 				}
 				if q.Source == "browser" && r.Browsed {
 					return s.browserReport(ctx, j, q)
@@ -447,19 +428,17 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 	// A provider capacity refusal is confirmed before any model work.
 	// Reclaim from SQL so corrections and changes to memory are respected.
 	retry := j.retryOverload(runErr) && ctx.Err() == nil
-	j.refused = confirmedFailure(runErr)
 	j.unasked = notRun(runErr)
 	_, blocked := turn.Trouble(runErr)
 	j.busy = !blocked
-	owed := j.retryCallback() && ctx.Err() == nil
-	if !busy && !retry && !owed {
+	if !busy && !retry {
 		err = s.finishAnswer(ctx, j, a.Final)
 	}
 	save, stop := saveContext(ctx, 8*time.Second)
 	defer stop()
 	// Retrying an oversized batch would keep producing the same truncated prompt.
 	// Leave unmerged corrections queued for their own turn if steering missed them.
-	requeue := retry || busy || owed || errors.Is(err, errNewInput) && !j.scheduled && !overflow
+	requeue := retry || busy || errors.Is(err, errNewInput) && !j.scheduled && !overflow
 	if requeue {
 		if retry {
 			select {
@@ -526,26 +505,6 @@ func confirmedFailure(err error) bool {
 	return errors.Is(err, turn.ErrOverloaded) || errors.Is(err, turn.ErrProvider)
 }
 
-// The speaker still owes a worker's report to the owner. Its turn had no
-// connected tools and committed nothing, so one more can only repeat its cost.
-// An owner's message lifts these limits, and then follows as its own turn.
-func (j *Job) retryCallback() bool { return j.callback != "" && j.refused && !j.retried }
-
-// callbackPause is short, because later messages in the conversation wait too.
-const callbackPause = 5
-
-// spendCallbacks counts a failed turn for every callback it had merged. Those
-// that had failed before go no further. An outage then costs two turns for a
-// batch of reports, not two for each.
-func (j *Job) spendCallbacks(ctx context.Context, tx pgx.Tx) error {
-	if len(j.accepted) == 0 {
-		return nil
-	}
-	_, err := tx.Exec(ctx, `UPDATE chat_entries e SET retried=true,state=CASE WHEN e.retried THEN 'failed' ELSE e.state END
- WHERE e.conversation=$1 AND e.seq=ANY($2::bigint[]) AND e.state='queued' AND EXISTS(SELECT FROM agent_callbacks c WHERE c.message_id=e.message_id)`, j.lane(), j.accepted)
-	return err
-}
-
 // The caller holds the clock lock and has checked the running lease.
 func (j *Job) requeue(ctx context.Context, tx pgx.Tx, reason error) error {
 	if err := j.settle(ctx, tx, "superseded"); err != nil {
@@ -562,12 +521,6 @@ func (j *Job) requeue(ctx context.Context, tx pgx.Tx, reason error) error {
 			return err
 		}
 		delay = min(30, max(1, delay*2))
-	}
-	if j.callback != "" && j.refused {
-		delay = callbackPause
-		if err := j.spendCallbacks(ctx, tx); err != nil {
-			return err
-		}
 	}
 	_, err := tx.Exec(ctx, `UPDATE chat_entries SET retried=retried OR $2, busy_delay=$3,
  run_started=CASE WHEN $3::integer>0 THEN run_started END,

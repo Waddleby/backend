@@ -37,10 +37,9 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		Initiative string            `json:"initiative"`
 		Updates    *sentUpdates      `json:"updatesToday,omitempty"`
 
-		Source  string        `json:"source,omitempty"`
-		Items   []wakeItem    `json:"items"`
-		Workers []eventTarget `json:"workers,omitempty"`
-		Topics  []struct {
+		Source string     `json:"source,omitempty"`
+		Items  []wakeItem `json:"items"`
+		Topics []struct {
 			ID     string `json:"id"`
 			Rev    int64  `json:"rev"`
 			Name   string `json:"name"`
@@ -202,14 +201,6 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	for _, t := range input.Topics {
 		j.targets[t.ID] = t.Rev
 	}
-	// Only an explicit routing label is visible to Wren. Neither
-	// objectives, inherited facts, nor memory refs enter an event batch.
-	if j.stage != "" && !critical {
-		input.Workers, err = eventWorkers(ctx, tx, &j)
-		if err != nil {
-			return nil, err
-		}
-	}
 	if input.Updates, err = policy.updatesToday(ctx, tx, now); err != nil {
 		return nil, err
 	}
@@ -236,12 +227,6 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 		input.Areas = nil
 		raw, err = json.Marshal(input, json.Deterministic(true))
 	}
-	for err == nil && len(raw) > 16<<10 && len(input.Workers) > 0 {
-		last := len(input.Workers) - 1
-		delete(j.routes, input.Workers[last].ID)
-		input.Workers = input.Workers[:last]
-		raw, err = json.Marshal(input, json.Deterministic(true))
-	}
 	for err == nil && len(raw) > 16<<10 && len(input.Topics) > 0 {
 		last := len(input.Topics) - 1
 		delete(j.targets, input.Topics[last].ID)
@@ -251,8 +236,7 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	if err != nil {
 		return nil, err
 	}
-	// A private worker can belong to Main Chat, which is no listed topic.
-	var waiting, workers []string
+	var waiting []string
 	topics := []string{j.topic}
 	for _, item := range j.events {
 		for _, w := range item.Waiting {
@@ -264,12 +248,8 @@ func (s *Store) readBatch(ctx context.Context, tx pgx.Tx, policy SchedulePolicy,
 	for _, t := range input.Topics {
 		topics = append(topics, t.ID)
 	}
-	for _, w := range input.Workers {
-		workers = append(workers, w.ID)
-	}
 	j.names.add("item", ids...)
 	j.names.add("topic", topics...)
-	j.names.add("worker", workers...)
 	j.names.add("outcome", waiting...)
 	j.history = append(j.history, line{Author: "owner", Body: j.names.shorten(raw)})
 	return &j, nil

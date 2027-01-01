@@ -2,8 +2,10 @@ package chat
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -39,6 +41,10 @@ const (
 // A client without the panel would store this as an ordinary message, which
 // is the opposite of what the owner asked for.
 var sideCommand = regexp.MustCompile(`(?i)^\s*/btw(?:\s|$)`)
+
+// /private is gone. Storing such a message as an ordinary one would put it into
+// the history and memory that its author wanted to keep it out of.
+var retiredCommand = regexp.MustCompile(`(?i)^\s*/private(?:\s|$)`)
 
 func (s *Store) SidePanel(ctx context.Context, panel string) (SidePanel, error) {
 	p := SidePanel{Panel: panel}
@@ -213,6 +219,11 @@ func (s *Store) nextSide(ctx context.Context) (*Job, error) {
 		if err != nil {
 			return err
 		}
+		if j.fact {
+			if workspace, err = factWorkspace(workspace); err != nil {
+				return err
+			}
+		}
 		if j.history, err = prior(ctx, tx, j.topic, "", j.seq, j.owner, workspace); err != nil {
 			return err
 		}
@@ -223,6 +234,20 @@ func (s *Store) nextSide(ctx context.Context) (*Job, error) {
 		return nil
 	})
 	return next, err
+}
+
+// factWorkspace keeps what the owner said about themselves and this project.
+// Accounts, records and other projects have no place on a website's form.
+func factWorkspace(workspace string) (string, error) {
+	var all map[string]jsontext.Value
+	if err := json.Unmarshal([]byte(workspace), &all); err != nil {
+		return "", err
+	}
+	maps.DeleteFunc(all, func(part string, _ jsontext.Value) bool {
+		return !slices.Contains([]string{"correctedNotes", "currentTopic", "now", "profile", "projectLimits", "timezone"}, part)
+	})
+	out, err := json.Marshal(all, json.Deterministic(true))
+	return string(out), err
 }
 
 // A question often concerns the message Pip is still working on. Supply what

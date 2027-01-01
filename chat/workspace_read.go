@@ -44,7 +44,6 @@ func (w *workspaceRow) columns(add func(string, any)) {
 	add(briefPlans, &w.Briefs)
 	add(visibleSnoozes, &w.Snoozes)
 	add(`hidden_tips`, &w.HiddenTips)
-	add(investigationProgress, &w.Investigations)
 	add(skillRows, &w.Skills)
 	add(learningRows, &w.Learning)
 	add(researchRatings, &w.ResearchRatings)

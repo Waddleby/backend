@@ -16,7 +16,7 @@ import (
 // A compact snapshot is available on demand, only inside the project. No
 // file content, old versions or excerpts are placed in subsequent prompts.
 func (j *Job) loadRecords(ctx context.Context, tx pgx.Tx) error {
-	if j.main || j.task != "" || !j.interactive || j.event || j.scheduled || j.callback != "" || currentOnly(j.owner) {
+	if j.main || j.task != "" || !j.interactive || j.event || j.scheduled || currentOnly(j.owner) {
 		return nil
 	}
 	rows, err := tx.Query(ctx, `SELECT r.id::text,(r.resolved - ARRAY['quotes','question','expense','previous','task','commitment'])::text
@@ -65,7 +65,7 @@ type recordSource struct {
 
 func (j *Job) recordSource(ctx context.Context, tx pgx.Tx) (recordSource, error) {
 	var source recordSource
-	if !j.interactive || j.task != "" || j.event || j.callback != "" || j.scheduled || currentOnly(j.owner) {
+	if !j.interactive || j.task != "" || j.event || j.scheduled || currentOnly(j.owner) {
 		return source, ErrWorkInvalid
 	}
 	var excerpts []string

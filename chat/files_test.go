@@ -52,8 +52,8 @@ func checkFiles(f workspaceFixture) {
 		t.Fatal("round-trip")
 	}
 	j, err := s.claim(ctx)
-	if j != nil && (len(j.connectors) != 0 || len(j.workerRevs) != 0) {
-		t.Fatal("unrelated connector or private worker data in file context")
+	if j != nil && len(j.connectors) != 0 {
+		t.Fatal("unrelated connector data in file context")
 	}
 	if err != nil || j == nil || j.file == nil || !j.file.Clipped || len(j.file.Text) != excerptLimit {
 		t.Fatal("failed handoff", err)

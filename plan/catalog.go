@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 )
 
 // The API has no deferred tool loader here. Send the standard eager
@@ -44,4 +45,29 @@ func catalog(data []byte, namesToLoad []string) ([]obj, map[string]bool, error) 
 		return nil, names, nil
 	}
 	return []obj{{"type": "namespace", "name": "waddleby", "description": "Work in Waddleby using only the functions listed here.", "tools": specs}}, names, nil
+}
+
+// summaries says what each function is for that load_tools can add. Without it
+// the model has only a name to choose by. The first sentence of a description
+// therefore states the purpose.
+func summaries(data []byte, names []string) string {
+	var groups []struct {
+		Tools []struct{ Name, Description string }
+	}
+	if json.Unmarshal(data, &groups) != nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, g := range groups {
+		for _, t := range g.Tools {
+			if slices.Contains(names, t.Name) {
+				purpose, _, _ := strings.Cut(t.Description, ". ")
+				if short := []rune(purpose); len(short) > 120 {
+					purpose = strings.TrimSpace(string(short[:119])) + "…"
+				}
+				b.WriteString("\n" + t.Name + ": " + strings.TrimSuffix(purpose, "."))
+			}
+		}
+	}
+	return b.String()
 }

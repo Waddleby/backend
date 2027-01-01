@@ -346,7 +346,7 @@ func continueWorkflow(ctx context.Context, tx pgx.Tx, origin, topic, state strin
 // A proposal is inert. Only the owner's subsequent start command can queue
 // a turn. The revision comes from the gateway and never from model output.
 func (j *Job) draftWorkflow(ctx context.Context, tx pgx.Tx, topic string, rev int64, raw string) error {
-	if !j.interactive || j.task != "" || j.callback != "" || j.scheduled || j.event || j.file != nil || j.resume != "" || j.owner == "" || currentOnly(j.owner) || !ValidID(topic) || rev < 1 {
+	if !j.interactive || j.task != "" || j.scheduled || j.event || j.file != nil || j.resume != "" || j.owner == "" || currentOnly(j.owner) || !ValidID(topic) || rev < 1 {
 		return ErrWorkInvalid
 	}
 	plan := agenttools.WorkflowPlan(raw)

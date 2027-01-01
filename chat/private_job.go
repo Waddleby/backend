@@ -20,25 +20,18 @@ import (
 // Private jobs share admission, telemetry, read leases and final-answer
 // recovery. They cannot speak, invoke action tools or acquire a chat turn.
 type privateJob struct {
-	trends                                      []outcomeTrend
-	reviewPart                                  int
-	role                                        turn.Role
-	kind, parent, objective, fact, key, version string
-	section                                     string
-	depth                                       int
-	revision                                    int64
-	refs                                        []string
-	due, expires                                time.Time
-	inputs                                      []byte
+	trends                        []outcomeTrend
+	role                          turn.Role
+	kind, objective, key, version string
+	revision                      int64
+	refs                          []string
+	due, expires                  time.Time
+	inputs                        []byte
 }
 
 func (p *privateJob) scope() *turn.MemoryScope {
 	if p.classifiesDay() || p.judgesRequests() || p.ranking() || strings.HasPrefix(p.key, "conflict:") || p.onboarding() || p.memoryReview() || p.version == threadSummary || p.version == "call-summary" || p.version == "call-picture" {
 		return nil
-	}
-	if p.section != "" {
-		book, category, _ := strings.Cut(p.section, ":")
-		return &turn.MemoryScope{Books: []string{book}, Categories: []string{category}}
 	}
 	switch p.role {
 	case turn.Owl:
@@ -48,17 +41,23 @@ func (p *privateJob) scope() *turn.MemoryScope {
 	case turn.Lark:
 		return &turn.MemoryScope{Books: []string{"global"}, Categories: []string{"agenda", "delivery"}}
 	default:
-		if len(p.refs) == 0 {
-			return nil
-		}
-		return &turn.MemoryScope{Refs: p.refs}
+		return nil
 	}
 }
 
 // writesBrief tells whether the owner reads the words of this job. The choice
 // of articles has none.
 func (p *privateJob) writesBrief() bool {
-	return p.kind == "meeting" || p.briefPlanner() && !strings.HasPrefix(p.objective, selectArticles)
+	return p.kind == "meeting" || p.briefPlanner() && !p.picksArticles()
+}
+
+func (p *privateJob) picksArticles() bool {
+	return p.briefPlanner() && strings.HasPrefix(p.objective, selectArticles)
+}
+
+// sorts tells whether the job only picks. A ranking also writes suggestions.
+func (p *privateJob) sorts() bool {
+	return p.classifiesDay() || p.judgesRequests() || p.picksArticles()
 }
 
 func (p *privateJob) active(ctx context.Context, tx interface {
@@ -77,6 +76,16 @@ func (p *privateJob) active(ctx context.Context, tx interface {
 		return ErrWorkChanged
 	}
 	return nil
+}
+
+// cancelJobs redacts what the jobs were about together with their state.
+func cancelJobs(ctx context.Context, tx pgx.Tx, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE agent_jobs SET state='cancelled',claimed_at=NULL,revision=revision+1,
+ result='',inputs='{}',objective='',refs='{}',updated_at=now() WHERE id=ANY($1::uuid[])`, ids)
+	return err
 }
 
 func fingerprint(s string) string {
@@ -100,7 +109,7 @@ func privateRole(kind string) turn.Role {
 func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
 	var due bool
 	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM agent_jobs j WHERE
-        ((state='queued' AND `+modelReady(jobRole)+` OR (state='ready' AND kind='worker')) AND ready_at<=now() AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation))
+        (state='queued' AND `+modelReady(jobRole)+` AND ready_at<=now() AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation))
         OR (state='running' AND claimed_at<now()-interval '3 minutes')
         OR (expires_at<=now() AND state<>'cancelled'))`).Scan(&due)
 	if err != nil || !due {
@@ -114,41 +123,17 @@ func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
             WHERE expires_at<=now() AND state<>'cancelled' ORDER BY expires_at LIMIT 100)`).Scan(&expired); err != nil {
 			return false, err
 		}
-		if err := cancelTrees(ctx, tx, expired); err != nil {
+		if err := cancelJobs(ctx, tx, expired); err != nil {
 			return false, err
 		}
-		// An expired lease has an uncertain outcome. Never retry it, but
-		// release its waiting parent so the parent can report missing work.
-		// A failed root keeps its description for the notice and the owner's
-		// list, and its grants, so that withdrawing a note withdraws both.
-		type lostWorker struct{ ID, Parent string }
-		rows, err := tx.Query(ctx, `UPDATE agent_jobs SET state='failed',claimed_at=NULL,inputs='{}',result='',fact='',updated_at=now(),
-            objective=CASE WHEN parent_id IS NULL THEN objective ELSE '' END,routing_label=CASE WHEN parent_id IS NULL THEN routing_label ELSE '' END,
-            refs=CASE WHEN parent_id IS NULL THEN refs ELSE '{}' END
-            WHERE state='running' AND claimed_at<now()-interval '3 minutes' RETURNING id::text,CASE WHEN review_part>0 THEN '' ELSE coalesce(parent_id::text,'') END`)
+		// An expired lease has an uncertain outcome. Never retry it.
+		lost, err := tx.Exec(ctx, `UPDATE agent_jobs SET state='failed',claimed_at=NULL,inputs='{}',result='',objective='',refs='{}',updated_at=now()
+            WHERE state='running' AND claimed_at<now()-interval '3 minutes'`)
 		if err != nil {
 			return false, err
 		}
-		lost, err := pgx.CollectRows(rows, pgx.RowToStructByPos[lostWorker])
-		if err != nil {
-			return false, err
-		}
-		expiredLeases = len(lost)
-		for _, w := range lost {
-			if w.Parent != "" {
-				err = signalWorker(ctx, tx, w.Parent, "child", "The subquestion timed out. Do not assume an answer.")
-			} else {
-				err = reportFailure(ctx, tx, w.ID)
-			}
-			if err != nil && !errors.Is(err, ErrWorkChanged) {
-				return false, err
-			}
-		}
-		sent, err := releaseReport(ctx, tx)
-		if err != nil {
-			return false, err
-		}
-		changed := sent || len(expired) > 0 || len(lost) > 0
+		expiredLeases = int(lost.RowsAffected())
+		changed := len(expired) > 0 || expiredLeases > 0
 		var id string
 		var lease time.Time
 		err = tx.QueryRow(ctx, `UPDATE agent_jobs SET state='running',claimed_at=clock_timestamp(),updated_at=now()
@@ -168,7 +153,7 @@ func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
 		j, err = s.readPrivate(ctx, tx, id, lease)
 		if errors.Is(err, ErrWorkChanged) || errors.Is(err, ErrWorkInvalid) {
 			j = nil
-			err = cancelTree(ctx, tx, id)
+			err = cancelJobs(ctx, tx, []string{id})
 		}
 		return true, err
 	})
@@ -193,11 +178,10 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 	p := &privateJob{}
 	j := &Job{id: id, lease: lease, asOf: lease, private: p}
 	var due *time.Time
-	var previous string
-	err := tx.QueryRow(ctx, `SELECT topic_id::text,job_key,kind,coalesce(parent_id::text,''),depth,revision,
-        objective,fact,refs::text[],version,inputs,due_at,expires_at,result,section,coalesce(review_part,-1)
+	err := tx.QueryRow(ctx, `SELECT topic_id::text,job_key,kind,revision,
+        objective,refs::text[],version,inputs,due_at,expires_at
         FROM agent_jobs WHERE id=$1 AND state='running' AND claimed_at=$2`, id, lease).
-		Scan(&j.topic, &p.key, &p.kind, &p.parent, &p.depth, &p.revision, &p.objective, &p.fact, &p.refs, &p.version, &p.inputs, &due, &p.expires, &previous, &p.section, &p.reviewPart)
+		Scan(&j.topic, &p.key, &p.kind, &p.revision, &p.objective, &p.refs, &p.version, &p.inputs, &due, &p.expires)
 	if err != nil {
 		return nil, err
 	}
@@ -322,36 +306,6 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 		}
 		data["evidence"] = src
 	}
-	if p.kind == "worker" {
-		data["canDelegate"] = p.depth < 2 && p.reviewPart <= 0
-		if p.reviewPart > 0 {
-			data["independentReview"] = true
-		}
-		data["canWaitForChange"] = p.parent == ""
-		if p.reviewPart <= 0 {
-			var browser bool
-			if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM browser_service WHERE seen_at>now()-interval '2 minutes') AND (SELECT count(*)<$2 FROM browser_runs WHERE asker_id=$1)", id, workerSessions).Scan(&browser); err != nil {
-				return nil, err
-			}
-			data["canUseBrowser"] = browser
-		}
-		data["signalRevision"] = p.revision
-		data["checkpoint"] = data["evidence"]
-		delete(data, "evidence")
-		data["deadline"] = p.expires.UTC().Format(time.RFC3339)
-		if p.fact != "" {
-			data["currentExcerpt"] = p.fact
-		}
-		if previous != "" {
-			data["previousReport"] = previous
-		}
-		var messages []byte
-		if err = tx.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object('from',sender,'text',body) ORDER BY revision),'[]')
-            FROM (SELECT * FROM agent_signals WHERE job_id=$1 ORDER BY revision DESC LIMIT 8) latest`, id).Scan(&messages); err != nil {
-			return nil, err
-		}
-		data["messages"] = jsontext.Value(messages)
-	}
 	if p.writesBrief() {
 		wishes, err := j.savedWishes(ctx, tx, "communication", "delivery")
 		if err != nil {
@@ -369,46 +323,15 @@ func (s *Store) readPrivate(ctx context.Context, tx pgx.Tx, id string, lease tim
 	return j, nil
 }
 
-// Forward live corrections independently of inference. A lost update is
-// caught by the ordered revision check at commit, including after a restart.
-func (s *Store) monitorPrivate(ctx context.Context, j *Job, out chan<- turn.Update, cancel context.CancelFunc) {
+// monitorPrivate stops a job whose grants or topic changed while the model works.
+func (s *Store) monitorPrivate(ctx context.Context, j *Job, cancel context.CancelFunc) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	cursor := j.private.revision
 	for {
 		watch := s.Watch()
 		if err := j.private.active(ctx, s.db, j); err != nil {
 			cancel()
 			return
-		}
-		if out != nil {
-			rows, err := s.db.Query(ctx, `SELECT revision,sender||': '||body FROM agent_signals WHERE job_id=$1 AND revision>$2 ORDER BY revision`, j.id, cursor)
-			if err != nil {
-				cancel()
-				return
-			}
-			changes, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (turn.Update, error) {
-				u := turn.Update{Note: true}
-				err := row.Scan(&u.Seq, &u.Body)
-				return u, err
-			})
-			if err != nil {
-				cancel()
-				return
-			}
-			for _, u := range changes {
-				select {
-				case out <- u:
-					cursor = u.Seq
-				case <-ctx.Done():
-					return
-				default:
-					out = nil
-				}
-				if out == nil {
-					break
-				}
-			}
 		}
 		select {
 		case <-ctx.Done():
@@ -421,12 +344,8 @@ func (s *Store) monitorPrivate(ctx context.Context, j *Job, out chan<- turn.Upda
 
 func (s *Store) processPrivate(ctx context.Context, j *Job, run turn.Runner) {
 	live, cancel := context.WithCancel(ctx)
-	var changes chan turn.Update
-	if j.private.kind == "worker" {
-		changes = make(chan turn.Update, 32)
-	}
 	done := make(chan struct{})
-	go func() { defer close(done); s.monitorPrivate(live, j, changes, cancel) }()
+	go func() { defer close(done); s.monitorPrivate(live, j, cancel) }()
 	var a turn.Answer
 	var runErr error
 	if j.private.briefPlanner() {
@@ -446,7 +365,7 @@ func (s *Store) processPrivate(ctx context.Context, j *Job, run turn.Runner) {
 		})
 	}
 	if runErr == nil {
-		a, runErr = run(live, turn.Request{History: j.history}, changes, nil)
+		a, runErr = run(live, turn.Request{History: j.history}, nil, nil)
 	}
 	cancel()
 	<-done
@@ -493,12 +412,12 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 		if !errors.Is(err, ErrWorkChanged) && !errors.Is(err, errNewInput) {
 			return "", err
 		}
-		if err = cancelTree(ctx, tx, j.id); err != nil {
+		if err = cancelJobs(ctx, tx, []string{j.id}); err != nil {
 			return "", err
 		}
 		return "discarded", j.settle(ctx, tx, "discarded")
 	}
-	if errors.Is(runErr, turn.ErrBusy) || errors.Is(runErr, errNewInput) || runErr == nil && !acceptedRevisions(p.revision, rev, a.Accepted) {
+	if errors.Is(runErr, turn.ErrBusy) || runErr == nil && rev != p.revision {
 		_, err = tx.Exec(ctx, `UPDATE agent_jobs SET state='queued',claimed_at=NULL,ready_at=now()+interval '2 seconds' WHERE id=$1`, j.id)
 		if err != nil {
 			return "", err
@@ -522,12 +441,10 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 	state, result, disposition := "failed", "", "discarded"
 	if runErr == nil && len(a.Proposals) == 0 {
 		// Stage the entire result atomically. A rejected model output must
-		// leave no child, callback, memory suggestion or delivery behind.
+		// leave no memory suggestion or delivery behind.
 		err = pgx.BeginFunc(ctx, tx, func(batch pgx.Tx) error {
 			var e error
 			switch p.kind {
-			case "worker":
-				state, result, e = j.workerResult(ctx, batch, a.Final)
 			case "reflection":
 				state = "done"
 				if p.onboarding() {
@@ -581,7 +498,7 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 	}
 	// A completed but invalid read-only answer gets one repair. Never
 	// repeat an ambiguous provider call or revive a revoked assignment.
-	if state == "failed" && (p.reviewPart > 0 || p.onboarding() && errors.Is(err, ErrWorkInvalid)) && runErr == nil {
+	if state == "failed" && p.onboarding() && errors.Is(err, ErrWorkInvalid) && runErr == nil {
 		tag, e := tx.Exec(ctx, `UPDATE agent_jobs SET state='queued',claimed_at=NULL,ready_at=now(),
         inputs=inputs||'{"retryReport":true}'::jsonb WHERE id=$1 AND NOT inputs ? 'retryReport'`, j.id)
 		if e != nil {
@@ -591,23 +508,9 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 			return "retry", j.settle(ctx, tx, "discarded")
 		}
 	}
-	if state == "failed" && p.parent != "" && p.reviewPart <= 0 {
-		if err = signalWorker(ctx, tx, p.parent, "child", "The subquestion could not be completed. Do not assume an answer."); err != nil && !errors.Is(err, ErrWorkChanged) {
-			return "", err
-		}
-	}
 	if _, err = tx.Exec(ctx, `UPDATE agent_jobs SET state=$2,result=$3,claimed_at=NULL,updated_at=now(),
- inputs=CASE WHEN (kind='worker' AND $4) OR version IN ('setup-memory','setup-settings') THEN '{}'::jsonb ELSE inputs END WHERE id=$1`, j.id, state, result, state != "ready" && state != "queued" && (state != "waiting" || result == "")); err != nil {
+ inputs=CASE WHEN version IN ('setup-memory','setup-settings') THEN '{}'::jsonb ELSE inputs END WHERE id=$1`, j.id, state, result); err != nil {
 		return "", err
-	}
-	if state == "failed" && blocked && p.kind == "worker" && p.parent == "" {
-		if err = tellGivenUp(ctx, tx, j.topic, p.objective); err != nil {
-			return "", err
-		}
-	} else if state == "failed" {
-		if err = reportFailure(ctx, tx, j.id); err != nil {
-			return "", err
-		}
 	}
 	outcome := "ok"
 	switch state {
@@ -617,16 +520,4 @@ func (s *Store) finishPrivate(ctx context.Context, tx pgx.Tx, j *Job, a turn.Ans
 		outcome = "failed"
 	}
 	return outcome, j.settle(ctx, tx, disposition)
-}
-
-func acceptedRevisions(start, end int64, accepted []int64) bool {
-	if end-start != int64(len(accepted)) {
-		return false
-	}
-	for i, rev := range accepted {
-		if rev != start+int64(i)+1 {
-			return false
-		}
-	}
-	return true
 }

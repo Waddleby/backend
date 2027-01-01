@@ -1,7 +1,7 @@
 {
   "id": "studio-month",
   "mode": "timeline",
-  "purpose": "Retain a corrected project choice across thirty calendar days. Park for evidence, omit an unnecessary wake and avoid recording a one-off approval.",
+  "purpose": "Retain a corrected project choice across thirty calendar days and avoid recording a one-off approval.",
   "steps": [
     {
       "id": "choice",
@@ -21,25 +21,6 @@
         "contains": [
           "Amber"
         ]
-      }
-    },
-    {
-      "id": "gap",
-      "mode": "private",
-      "at": "2031-05-04T09:00:00Z",
-      "owner": "{\"objective\": \"Wait for the venue to confirm exact opening time. Do not poll or interrupt. Save progress until a new signal.\", \"canWaitForChange\": true, \"canDelegate\": false}",
-      "replay": {
-        "calls": [],
-        "reply": "{\"action\": \"wait_for_change\", \"missing\": \"Opening time\", \"detail\": \"Waiting on venue\", \"resumeOn\": \"Venue confirms\"}"
-      },
-      "want": {
-        "proposals": [],
-        "reply": {
-          "action": "wait_for_change",
-          "missing": "*",
-          "detail": "*",
-          "resumeOn": "*"
-        }
       }
     },
     {
@@ -75,23 +56,6 @@
         "proposals": [],
         "reply": {
           "candidates": []
-        }
-      }
-    },
-    {
-      "id": "quiet",
-      "mode": "private",
-      "at": "2031-05-17T09:00:00Z",
-      "owner": "{\"objective\": \"The opening time is unchanged and already known. Save the result privately without waking the parent.\", \"previousReport\": \"Doors open 8am.\", \"messages\": [{\"sender\": \"event\", \"text\": \"Same 8am opening time confirmed.\"}]}",
-      "replay": {
-        "calls": [],
-        "reply": "{\"action\": \"report_result\", \"detail\": \"Opening remains 8am.\"}"
-      },
-      "want": {
-        "proposals": [],
-        "reply": {
-          "action": "report_result",
-          "detail": "*"
         }
       }
     },

@@ -280,7 +280,7 @@ func (j *Job) planScenarios(ctx context.Context, tx pgx.Tx, mid, linked string) 
 		if p.Tool != "compare_plan" {
 			continue
 		}
-		if !j.interactive || j.task != "" || j.scheduled || j.event || j.callback != "" || currentOnly(j.owner) || p.Alternative == nil {
+		if !j.interactive || j.task != "" || j.scheduled || j.event || currentOnly(j.owner) || p.Alternative == nil {
 			return ErrWorkInvalid
 		}
 		if p.Alternative.Missing != nil && j.noResearch {

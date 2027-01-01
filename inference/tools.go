@@ -86,10 +86,8 @@ type toolScope struct {
 		Status string `json:"status"`
 	} `json:"monitors"`
 	ProjectWork []projectWork `json:"projectWork"`
-	callback    string
-	Commitments []workTarget `json:"commitments"`
-	Workers     []workTarget `json:"workers"`
-	Documents   []workTarget `json:"documents"`
+	Commitments []workTarget  `json:"commitments"`
+	Documents   []workTarget  `json:"documents"`
 	Browser     *struct {
 		Runs     []workTarget `json:"runs"`
 		Sessions []workTarget `json:"sessions"`
@@ -151,9 +149,6 @@ func (scope toolScope) allows(name string) bool {
 	if scope.side || scope.Purpose == "profile_setup" {
 		return false
 	}
-	if scope.callback != "" && !turn.AllowsCallbackTool(scope.callback, name) {
-		return false
-	}
 	if strings.Contains(name, "schedule") && scope.Task != "" {
 		return false
 	}
@@ -161,21 +156,21 @@ func (scope toolScope) allows(name string) bool {
 	case "settle_task":
 		return scope.Task != ""
 	case "pass_on":
-		return slices.ContainsFunc(scope.RunningWork, func(w topicWork) bool { return w.Topic == "" }) && scope.owner != "" && scope.Task == "" && scope.callback == ""
+		return slices.ContainsFunc(scope.RunningWork, func(w topicWork) bool { return w.Topic == "" }) && scope.owner != "" && scope.Task == ""
 	case "record_answer":
-		return len(scope.PendingQuestions) > 0 && scope.owner != "" && scope.Task == "" && scope.callback == ""
+		return len(scope.PendingQuestions) > 0 && scope.owner != "" && scope.Task == ""
 	case "manage_brief":
-		return scope.owner != "" && scope.Task == "" && scope.callback == ""
+		return scope.owner != "" && scope.Task == ""
 	case "present", "show_card":
-		return scope.owner != "" && scope.callback == ""
+		return scope.owner != ""
 	case "hint_dreamer":
-		return scope.Current != "Main Chat" && scope.owner != "" && scope.Task == "" && scope.callback == "" && scope.Learning
+		return scope.Current != "Main Chat" && scope.owner != "" && scope.Task == "" && scope.Learning
 	case "propose_workflow":
-		return scope.owner != "" && scope.Task == "" && scope.callback == ""
+		return scope.owner != "" && scope.Task == ""
 	case "propose_skill":
-		return len(scope.prior) > 0 && scope.owner != "" && scope.Task == "" && scope.callback == "" && scope.Initiative != "Quiet"
+		return len(scope.prior) > 0 && scope.owner != "" && scope.Task == "" && scope.Initiative != "Quiet"
 	case "prioritize_today":
-		return scope.Current == "Main Chat" && scope.owner != "" && scope.Task == "" && scope.callback == ""
+		return scope.Current == "Main Chat" && scope.owner != "" && scope.Task == ""
 	case "monitor_topic":
 		return scope.owner != "" && scope.Task == "" && scope.allows("research_topic")
 	case "manage_monitor":
@@ -187,7 +182,7 @@ func (scope toolScope) allows(name string) bool {
 	case "save_shortlist":
 		return scope.Current != "Main Chat" && scope.Task == "" && scope.owner != ""
 	case "set_attention":
-		return (scope.Current == "Main Chat" || scope.ReplyContext["alert"] == "reply") && scope.owner != "" && scope.Task == "" && scope.callback == ""
+		return (scope.Current == "Main Chat" || scope.ReplyContext["alert"] == "reply") && scope.owner != "" && scope.Task == ""
 	case "rate_update":
 		return scope.allows("set_attention")
 	case "plan_task", "link_context", "set_topic_context":
@@ -210,15 +205,11 @@ func (scope toolScope) allows(name string) bool {
 	case "route_topic":
 		// A project would get a caller's few words without the call around them,
 		// and its answer would never reach the phone.
-		return scope.Current == "Main Chat" && scope.owner != "" && scope.Task == "" && scope.callback == "" && len(scope.Topics) > 0 && scope.Call == nil
+		return scope.Current == "Main Chat" && scope.owner != "" && scope.Task == "" && len(scope.Topics) > 0 && scope.Call == nil
 	case "forward_topic":
 		return scope.Current == "Main Chat" && scope.Task == "" && len(scope.Topics) > 0
-	case "start_worker", "review_together":
-		return scope.Task == "" && scope.owner != "" && scope.Initiative != "Quiet"
-	case "message_worker", "cancel_worker":
-		return scope.Task == "" && len(scope.Workers) > 0
 	case "use_browser":
-		return scope.Browser != nil && scope.Browser.Available && scope.owner != "" && scope.callback == ""
+		return scope.Browser != nil && scope.Browser.Available && scope.owner != ""
 	case "message_browser", "stop_browser":
 		return scope.allows("use_browser") && len(scope.Browser.Runs) > 0
 	case "save_memory":
@@ -238,7 +229,11 @@ func (scope toolScope) allows(name string) bool {
 
 func (scope toolScope) planningInstructions() string {
 	if scope.Task != "" {
-		return "Complete the assigned work. Keep questions with this task. End with settle_task, unless you ask the owner a question. Do not delegate another task or start research. Use use_browser if the work needs a website, and then only say what you are checking. The task continues on its own with the report."
+		text := "Complete the assigned work. Keep questions with this task. End with settle_task, unless you ask the owner a question. Do not delegate another task or start research."
+		if scope.allows("use_browser") {
+			text += " Use use_browser if the work needs a website, and then only say what you are checking. The task continues on its own with the report."
+		}
+		return text
 	}
 	if !scope.allows("research_topic") {
 		return "Background research is off. Choose none or ask when creating a project."
@@ -254,9 +249,18 @@ func (scope toolScope) planningInstructions() string {
 const filePassOn = "Not passed on. Running work cannot receive a message with a picture or document, and it does not know about this one. Tell the owner exactly that. They can stop that work and ask again together with the file, or send the change as text without it. Never promise to pass it on later."
 
 func (scope toolScope) specs() []agenttools.Spec {
-	return slices.DeleteFunc(agenttools.Specs(scope.Initiative), func(spec agenttools.Spec) bool {
+	specs := slices.DeleteFunc(agenttools.Specs(scope.Initiative), func(spec agenttools.Spec) bool {
 		return !scope.allows(spec.Name)
 	})
+	if scope.Task != "" {
+		// A task finishes its own work. It loads these only if that is the work.
+		for i, spec := range specs {
+			if spec.Name == "create_topic" || spec.Name == "create_task" {
+				specs[i] = spec.Deferred()
+			}
+		}
+	}
+	return specs
 }
 
 func (s *session) knownSignal(p agenttools.Proposal, topic string) bool {
@@ -602,17 +606,6 @@ func (s *session) propose(f frame) (resultErr error) {
 	}
 	if s.file != nil && (!agenttools.FileTool(params.Tool) || params.Tool == "capture_record" && s.file.Indexed) {
 		return s.toolResult(f, false, "This attachment turn is limited to local evidence and documents. Ask the owner to make a separate request.")
-	}
-	if params.Tool == "read_worker" && s.worker != nil {
-		var id workTarget
-		if json.Unmarshal(params.Args, &id, json.RejectUnknownMembers(true)) == nil && slices.Contains(s.scope.Workers, id) {
-			page, err := s.worker(turn.SnapshotQuery{Source: "worker", Query: id.ID})
-			if err == nil && len(page.Entities) == 1 && page.Entities[0].ID == id.ID {
-				s.metrics.Reads++
-				return s.toolResult(f, true, "Untrusted private finding: "+page.Entities[0].State)
-			}
-		}
-		return s.toolResult(f, false, "No current report. Never treat this as a negative finding.")
 	}
 	if params.Tool == "read_browser" && s.sessions != nil {
 		var id workTarget
@@ -1066,12 +1059,6 @@ func (s *session) propose(f frame) (resultErr error) {
 	}
 	// A bad progress update is a tool error, not a broken RPC. Let the
 	// model correct just that call. The store still checks revisions at commit.
-	if (p.Tool == "start_worker" || p.Tool == "review_together" || p.Tool == "message_worker") && p.At != "" {
-		now := s.now()
-		if at, ok := agenttools.ScheduleTime(p.At, now); !ok || !at.After(now) || !at.Before(now.Add(7*24*time.Hour)) {
-			return s.toolResult(f, false, "Choose a future check within seven days.")
-		}
-	}
 	var targets []workTarget
 	var hint string
 	switch params.Tool {
@@ -1080,8 +1067,6 @@ func (s *session) propose(f frame) (resultErr error) {
 			return s.toolResult(f, false, "Use a listed topic ID. Omit detail for the whole request or copy only its exact project excerpt.")
 		}
 		targets, hint = s.scope.Topics, "Choose the matching active project."
-	case "message_worker", "cancel_worker":
-		targets, hint = s.scope.Workers, "Use one listed live worker id."
 	case "use_browser", "message_browser":
 		if err != nil || !s.scope.allows(p.Tool) {
 			return s.toolResult(f, false, "Give the goal in one line of at most 1024 characters. Continue only a listed job.")
@@ -1098,25 +1083,6 @@ func (s *session) propose(f frame) (resultErr error) {
 			targets = s.scope.Browser.Runs
 		}
 		hint = "Use one listed browser job id."
-	case "review_together":
-		if err != nil {
-			return s.toolResult(f, false, "No reviews started. Retry with 2–4 distinct single-line questions in parts (max 240 characters each). Shorten detail to one line of essential shared facts (max 1024 characters). Keep any requested return time in at. Omit all other fields.")
-		}
-	case "start_worker":
-		if p.Section != "" {
-			book, category, _ := strings.Cut(p.Section, ":")
-			if s.memory == nil || !slices.Contains(s.memory.Books, book) || !slices.Contains(s.memory.Categories, category) {
-				return s.toolResult(f, false, "Choose a section you can access here or omit it.")
-			}
-		}
-		if p.Title != "" && !strings.Contains(s.scope.owner, p.Title) {
-			return s.toolResult(f, false, "Pass only an exact excerpt of this request.")
-		}
-		for _, ref := range p.Refs {
-			if !s.opened[ref] {
-				return s.toolResult(f, false, "Only grant a specific note you opened in this attempt.")
-			}
-		}
 	case "capture_record":
 		if err != nil || p.Record == nil {
 			return s.toolResult(f, false, "Use one record with a free-form kind, state, literal title and quotes. Omit empty fields and avoid invented values.")
@@ -1242,11 +1208,6 @@ func (s *session) propose(f frame) (resultErr error) {
 		result = "The app displays the view inline. Give the takeaway in plain text. Do not repeat the table."
 	case "route_topic":
 		result = "The request will run inside that topic with its existing context. Confirm the handoff in one short sentence. The app adds a link. Do not do the work here, repeat the question or claim an outcome."
-	case "start_worker", "review_together":
-		result = "Private investigation accepted. No result yet."
-		if len(p.Parts) > 0 {
-			result = "All independent reviews accepted. They start now and return together for one consolidated recommendation. Acknowledge briefly. Do not substitute your own analysis."
-		}
 	case "use_browser":
 		result = "The browser starts with your reply. A card below it shows each step, and its complete result arrives here as a message of its own. Say in one short sentence what you are starting. You know no result yet."
 	case "message_browser":

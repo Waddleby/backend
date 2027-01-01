@@ -547,7 +547,7 @@ func (b *Bus) execute(parent context.Context, m *nats.Msg, r turn.Request, run R
 	var heard atomic.Int64
 	alive := func() { heard.Store(time.Now().UnixNano()) }
 	alive()
-	chatRead := (r.Home || r.Google || r.Workers || r.Browsed || r.Records || r.Context) && r.Interactive && r.Tools && !r.Research && !r.Connector
+	chatRead := (r.Home || r.Google || r.Browsed || r.Records || r.Context) && r.Interactive && r.Tools && !r.Research && !r.Connector
 	investigation := r.Connector && r.Stage == turn.Investigate && !r.Tools && !r.Interactive && !r.Research
 	if r.Memory != nil && !r.Research {
 		r.Recall = func(q turn.MemoryQuery) (turn.MemoryPage, error) {

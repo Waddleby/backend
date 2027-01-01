@@ -181,7 +181,7 @@ func (s *session) canRead(g guide) bool {
 			return false
 		}
 	}
-	return s.tools && s.scope.callback == "" && !s.private && !s.connector && !s.research && !s.monitor &&
+	return s.tools && !s.fact && !s.private && !s.connector && !s.research && !s.monitor &&
 		(s.interactive || s.scope.Task != "") && (s.file == nil || !s.file.Indexed) &&
 		slices.Contains(g.Roles, s.role) && g.Name != "project-review" && (s.file == nil || g.Name != "document-processing")
 }
@@ -193,7 +193,7 @@ func (s *session) skillTool() object {
 			names = append(names, name)
 		}
 	}
-	if s.contextLookup != nil {
+	if s.contextLookup != nil && !s.fact {
 		for _, g := range s.scope.Personal {
 			names = append(names, g.ID)
 		}
@@ -248,7 +248,7 @@ func (s *session) readSkill(f frame, raw []byte) error {
 }
 
 func (s *session) skill() string {
-	if s.scope.Purpose == "profile_setup" || s.scope.callback != "" || s.research || s.monitor || s.role == "" {
+	if s.scope.Purpose == "profile_setup" || s.research || s.monitor || s.role == "" {
 		return ""
 	}
 	if s.review {

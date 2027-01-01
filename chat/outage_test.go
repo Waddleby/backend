@@ -368,22 +368,12 @@ func TestScheduleOutageDatabase(t *testing.T) {
 		t.Fatal("lost or repeated", f.trail())
 	}
 	add("Check the ferry")
-	f.exec("INSERT INTO agent_jobs(job_key,topic_id,kind,objective,ready_at) VALUES('outage',$1,'worker','Compare the hotels',now())", f.chat)
 	for range 8 {
 		f.work(only(turn.Outage))
-		j, err := f.store.NextPrivate(f.ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if j != nil {
-			f.store.Process(f.ctx, j, only(turn.Outage), nil)
-		}
 		f.pass(20 * time.Minute)
 	}
-	for _, work := range []string{"Check the ferry", "Compare the hotels"} {
-		if f.messages("I gave up on “"+work) != 1 {
-			t.Fatal("gave up in silence:", work, f.trail())
-		}
+	if f.messages("I gave up on “Check the ferry") != 1 {
+		t.Fatal("gave up in silence", f.trail())
 	}
 }
 

@@ -66,7 +66,7 @@ type session struct {
 	reviewedAll                     bool
 	receivedRefs                    map[string]bool
 	recall                          turn.Recall
-	home, google, worker, records   turn.Lookup
+	home, google, records           turn.Lookup
 	sessions                        turn.Lookup
 	stage                           turn.ConnectorStage
 	evidence                        turn.Lookup

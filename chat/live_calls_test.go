@@ -171,7 +171,7 @@ func TestCallContextDatabase(t *testing.T) {
 	}
 	f.complete(j, "At 18:30.")
 	f.complete(f.send(bern, "Is the hotel quiet?"), "Yes.")
-	f.complete(f.send(bern, "/private Is the rash contagious?"), "See a doctor.")
+	f.complete(f.send(bern, "Without my history: is the rash contagious?"), "See a doctor.")
 	if p, err := s.CheckCall(ctx, main, bern); err != nil || !strings.Contains(p.Recent, "hotel quiet") || strings.Contains(p.Recent, "lantern") || strings.Contains(p.Recent, "rash") || strings.Contains(p.Recent, "doctor") {
 		t.Fatal("Main Chat or a private message reached the voice provider", p.Recent, err)
 	}

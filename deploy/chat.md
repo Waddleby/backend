@@ -53,7 +53,7 @@ A send with a lost acknowledgment is still a retry of the same send command. For
 
 Unscoped workspace history includes `replyChanges`. On forward pages, apply these status changes by message ID and sequence only to a lower revision. Fetch all remaining pages before advancing to the returned workspace version. Never advance the history cursor from a send or work receipt. Older servers omit this list and pending messages must be reread.
 
-A confirmed provider overload before work starts gets one automatic retry on an eligible interactive turn. The worker reacquires current context. A [private worker's report](agents.md#when-a-check-fails) gets one after any error the provider reported. An unknown result or a timeout does not authorize an automatic retry. Connector execution and its consent checks are separate.
+A confirmed provider overload before work starts gets one automatic retry on an eligible interactive turn. The worker reacquires current context. An unknown result or a timeout does not authorize an automatic retry. Connector execution and its consent checks are separate.
 
 ### Checking an answer
 
@@ -101,7 +101,6 @@ Follow the [upgrade procedure for 081](README.md#upgrading-to-081) to upgrade ch
 | `update_task`, `run`, `complete`, `cancel`, `reopen` | Task UUID as `target` and current `rev`. Run starts a task. Its replies appear as messages. A result stays under Needs you until the owner accepts it. Failure permits explicit retry. Cancellation rejects a late completion. |
 | `accept_task`, `check_task` | Task UUID as `target` and current `rev`. Accept closes a result the owner has read. Check looks again now instead of at the planned time. |
 | `reopen_commitment`, `resume_schedule` | Commitment or stopped recurring schedule as `target` and current `rev`. Reopen waits again, for at least two more days. It also answers a check that is due. A stopped schedule stays in the list for 14 days and resumes at its next usual time. |
-| `stop_worker` | Private check as `target` and current `rev`. It also stops what the check started, and cannot be undone. For a check that failed it closes the item. |
 | `update_schedule`, `cancel_schedule` | Schedule UUID as `target` and current `rev`. An update accepts `at`, `title` (the new instruction), or both. Cancellation also stops an active check and discards late output. |
 | `check_monitor`, `pause_monitor`, `resume_monitor`, `stop_monitor` | Monitor UUID as `target` and current `rev`. Check requests an earlier eligible run. |
 | `follow_document`, `freeze_document`, `refresh_document` | Topic document UUID as `target` and current edition in `rev`. Only followed topic documents accept an explicit refresh. Research editions follow the original search. |
@@ -109,7 +108,7 @@ Follow the [upgrade procedure for 081](README.md#upgrading-to-081) to upgrade ch
 
 A stale edit or decision returns `work_changed`. Refresh and review again. A blocked archive returns `work_busy`. Invalid inputs return `invalid_work`.
 
-The worker applies a fixed set of local actions with the completed reply in one transaction. These include `create_topic` with up to five starter tasks, `link_topic`, `update_topic`, `create_task`, `update_task`, `run_task`, scoped `save_memory` and [private worker handoffs](agents.md). A conversation can start one listed open task per turn. A running task cannot start further tasks. Stale revisions, invalid actions and cancelled turns prevent the batch from publishing. Ordinary text still streams. Replies reporting tool results appear after commit.
+The worker applies a fixed set of local actions with the completed reply in one transaction. These include `create_topic` with up to five starter tasks, `link_topic`, `update_topic`, `create_task`, `update_task`, `run_task`, and scoped `save_memory`. A conversation can start one listed open task per turn. A running task cannot start further tasks. Stale revisions, invalid actions and cancelled turns prevent the batch from publishing. Ordinary text still streams. Replies reporting tool results appear after commit.
 
 `settle_task` ends a task turn. It says whether the task is done, waits for a time, continues or is blocked, in one sentence for the task list. The server checks the claim before it accepts it. A turn that ends without it leaves an unconfirmed result, never a completed task. [Ongoing work](../docs/decisions/18-always-on-tasks.md) describes the states, the limit of six further turns and the one list in `workspace.work`.
 

@@ -94,7 +94,7 @@ func (j *Job) replan(ctx context.Context, tx pgx.Tx, mid string, p agenttools.Pr
 		return ErrWorkInvalid
 	}
 	rev := topicRevs[p.Target]
-	if !j.interactive || j.task != "" || j.scheduled || j.callback != "" || j.event || j.owner == "" || currentOnly(j.owner) || rev < 1 || !j.main && p.Target != j.topic {
+	if !j.interactive || j.task != "" || j.scheduled || j.event || j.owner == "" || currentOnly(j.owner) || rev < 1 || !j.main && p.Target != j.topic {
 		return ErrWorkInvalid
 	}
 	if err := activeRevision(ctx, tx, p.Target, rev); err != nil {

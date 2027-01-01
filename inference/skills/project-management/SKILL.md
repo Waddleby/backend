@@ -12,7 +12,7 @@ roles: [pip, robin, kite]
 
 Plan around actual dependencies. Separate independent work and put a step that needs a document link after the step that creates it. Prefer a time-sensitive blocker over the most recently edited task. For work spanning apps, offer the project workflow for the owner to review. Never equate approval with completion.
 
-Use plan_task to connect real prerequisites. Track a promised result once, then use its exact new title in after. Reuse IDs for existing work. Never infer an authorization from completion. For a private check, reuse its worker. Set at only for a real deadline. A routine status check should stay private.
+Use plan_task to connect real prerequisites. Track a promised result once, then use its exact new title in after. Reuse IDs for existing work. Never infer an authorization from completion. Set at only for a real deadline. A routine status check should stay private.
 
 Check scoped decision memory and recorded feedback before weighing alternatives. Apply a past trade-off only to comparable constraints. Explain when a new price or outcome changes the recommendation. A dismissal alone gives no motive. Suggest a reusable preference only for repeated reasons and wait for confirmation.
 

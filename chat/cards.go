@@ -14,7 +14,7 @@ const maxCards = 12
 // The model shows one by its name, so what is on it stays the provider's. No
 // text from a provider is in that line.
 func (j *Job) holdViews(views []turn.View) string {
-	if !j.interactive || j.scheduled || j.event || j.callback != "" || j.side != "" {
+	if !j.interactive || j.scheduled || j.event || j.side != "" {
 		return ""
 	}
 	var names []string

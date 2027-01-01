@@ -1,7 +1,7 @@
 package turn
 
 // Role selects a model profile and instructions. It never grants a capability.
-// The worker owns leases, validates results and installs each scoped callback.
+// The worker owns leases and validates results.
 type Role string
 
 const (
@@ -46,20 +46,6 @@ func ValidEffort(v string) bool {
 		return true
 	}
 	return false
-}
-
-// A private report is evidence, never owner authority. Even the parent
-// may only request input or propose an external action for owner approval.
-// Both ends check this list. A callback cannot create a delegation loop.
-func AllowsCallbackTool(action, tool string) bool {
-	switch action {
-	case "ask_owner":
-		return tool == "ask_feedback"
-	case "propose_action":
-		return tool == "ask_feedback"
-	default:
-		return false
-	}
 }
 
 // MemoryScope describes which tools to expose. No facts go in the request.

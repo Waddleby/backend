@@ -66,18 +66,6 @@ type workFacts struct {
 	Links   map[string]string    `json:"links"`
 	Runs    map[string]string    `json:"runs"`
 	Stopped []Schedule           `json:"stopped"`
-	Workers []struct {
-		ID      string     `json:"id"`
-		Topic   string     `json:"topicId"`
-		Message string     `json:"messageId"`
-		Label   string     `json:"label"`
-		State   string     `json:"state"`
-		Asking  bool       `json:"asking"`
-		Prompt  string     `json:"promptId"`
-		Rev     int64      `json:"rev"`
-		Wake    *time.Time `json:"wakeAt"`
-		At      time.Time  `json:"at"`
-	} `json:"workers"`
 	Browser []struct {
 		ID      string    `json:"id"`
 		Topic   string    `json:"topicId"`
@@ -116,15 +104,7 @@ const workFactRows = `(SELECT jsonb_strip_nulls(jsonb_build_object(
    FROM browser_runs b JOIN topics t ON t.id=b.topic_id AND t.state='active' WHERE b.state IN ('queued','running','waiting')
    AND (b.asker='' OR b.asker='task' AND b.state='waiting')),
  'beside',(SELECT jsonb_agg(jsonb_build_object('id',m.id,'topicId',m.topic_id,'asked',left(regexp_replace(m.body,'\s+',' ','g'),160),'rev',m.rev,'at',date_trunc('second',e.moved_at)) ORDER BY e.moved_at)
-   FROM chat_entries e JOIN messages m ON m.id=e.message_id JOIN topics t ON t.id=m.topic_id AND t.state='active' WHERE e.state='running' AND e.conversation=e.message_id AND m.erased_at IS NULL),
- 'workers',(SELECT jsonb_agg(jsonb_build_object('id',j.id,'topicId',j.topic_id,'messageId',j.origin_id,'label',j.routing_label,'rev',j.revision,'promptId',r.id,
-   'asking',e.state IN ('queued','running'),'state',CASE WHEN c.question_id IS NULL AND e.state='failed' THEN 'failed' ELSE j.state END,
-   'wakeAt',CASE WHEN j.state='queued' AND j.ready_at>now() THEN date_trunc('second',j.ready_at) END,'at',date_trunc('second',j.updated_at)) ORDER BY j.updated_at DESC)
-   FROM agent_jobs j JOIN topics t ON t.id=j.topic_id AND t.state='active'
-   LEFT JOIN agent_callbacks c ON c.job_id=j.id AND c.revision=j.revision AND c.action='ask_owner' AND j.state='waiting'
-   LEFT JOIN chat_entries e ON e.message_id=c.message_id LEFT JOIN chat_requests r ON r.message_id=c.question_id AND r.state='pending'
-   WHERE j.kind='worker' AND j.parent_id IS NULL AND j.review_part IS NULL
-   AND j.expires_at>now() AND j.state IN ('queued','running','waiting','ready','failed')))))`
+   FROM chat_entries e JOIN messages m ON m.id=e.message_id JOIN topics t ON t.id=m.topic_id AND t.state='active' WHERE e.state='running' AND e.conversation=e.message_id AND m.erased_at IS NULL))))`
 
 func workItems(w *Workspace, facts workFacts) []WorkItem {
 	archived := map[string]bool{}
@@ -159,15 +139,8 @@ func workItems(w *Workspace, facts workFacts) []WorkItem {
 		item.at = facts.Changed[c.ID]
 		add(item)
 	}
-	// A private check and the question it asked are one item too.
-	checks := map[string]string{}
-	for _, j := range facts.Workers {
-		if j.Prompt != "" {
-			checks[j.Prompt] = j.ID
-		}
-	}
 	for _, r := range w.Requests {
-		if r.Task == "" && checks[r.ID] == "" {
+		if r.Task == "" {
 			if item, ok := requestItem(r); ok {
 				add(item)
 			}
@@ -195,28 +168,6 @@ func workItems(w *Workspace, facts workFacts) []WorkItem {
 		item.Message = facts.Links[m.ID]
 		add(item)
 	}
-	for _, j := range facts.Workers {
-		item := WorkItem{ID: j.ID, Kind: "worker", Topic: j.Topic, Message: j.Message, Title: cmp.Or(j.Label, "Private check"),
-			Group: inProgress, Phase: "waiting", Line: "Starts later", Next: j.Wake, Actions: WorkActions{Stop: &WorkAction{"stop_worker", j.ID, j.Rev}, Final: true}}
-		switch {
-		case j.State == "failed":
-			item.Group, item.Phase, item.Line, item.at = needsOwner, "failed", "Couldn’t finish", j.At
-			item.Actions = WorkActions{Done: &WorkAction{"stop_worker", j.ID, j.Rev}}
-		case j.Prompt != "":
-			item.Group, item.Phase, item.Prompt, item.Line = needsOwner, "decide", j.Prompt, "Has a question for you"
-			if i := slices.IndexFunc(w.Requests, func(r Request) bool { return r.ID == j.Prompt }); i >= 0 && j.Label == "" {
-				question, _ := requestItem(w.Requests[i])
-				item.Title = question.Title
-			}
-		case j.Asking:
-			item.Phase, item.Line = "working", "Preparing a question for you"
-		case j.State == "waiting":
-			item.Line = "Waiting for a change"
-		case j.State == "running" || j.Wake == nil:
-			item.Phase, item.Line = "working", "Checking privately"
-		}
-		add(item)
-	}
 	for _, b := range facts.Browser {
 		item := WorkItem{ID: b.ID, Kind: "browser", Topic: b.Topic, Message: b.Message, Title: b.Title, Line: b.Step, Group: inProgress, Phase: "working", at: b.At,
 			Actions: WorkActions{Stop: &WorkAction{"stop_browser", b.ID, b.Rev}, Final: true}}
@@ -233,13 +184,6 @@ func workItems(w *Workspace, facts workFacts) []WorkItem {
 	for _, r := range facts.Beside {
 		add(WorkItem{ID: r.ID, Kind: "reply", Topic: r.Topic, Message: r.ID, Title: r.Asked, Line: "Working on it", Group: inProgress, Phase: "working", at: r.At,
 			Actions: WorkActions{Stop: &WorkAction{"stop_reply", r.ID, r.Rev}, Final: true}})
-	}
-	for _, g := range w.Investigations {
-		if g.State == "completed" || g.State == "failed" || g.Topic == "" {
-			continue
-		}
-		add(WorkItem{ID: g.Message, Kind: "reviews", Topic: g.Topic, Message: g.Message, Title: "Private reviews", Group: inProgress, Phase: "working",
-			Line: "Comparing what they found", Actions: WorkActions{Stop: &WorkAction{"cancel_reviews", g.Message, g.Rev}, Final: true}})
 	}
 	return orderWork(items)
 }

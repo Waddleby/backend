@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -75,7 +74,6 @@ type decision struct {
 	Busy       string `json:"busy,omitempty"`
 	Urgency    string `json:"urgency"`
 	Topic      string `json:"topicId"`
-	Worker     string `json:"workerId,omitempty"`
 	Summary    string `json:"summary"`
 	Historical bool   `json:"historical"`
 }
@@ -254,10 +252,10 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	// This never makes the event eligible for a current-state write.
 	late := d.Historical
 	stream := agenttools.Provider(source)
-	if (stream == "slack" || stream == "discord") && strings.HasPrefix(item.Resource, stream+":") && item.Observed != nil && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil && (d.Decision == "background" || d.Decision == "notify") {
+	if (stream == "slack" || stream == "discord") && strings.HasPrefix(item.Resource, stream+":") && item.Observed != nil && stale == "unverified" && d.Finding == "" && d.Evidence == "" && d.Draft == nil && (d.Decision == "background" || d.Decision == "notify") {
 		d.Historical = true
 	}
-	if item.held && stale == "unverified" && d.Worker == "" && d.Finding == "" && d.Evidence == "" && d.Draft == nil {
+	if item.held && stale == "unverified" && d.Finding == "" && d.Evidence == "" && d.Draft == nil {
 		// Its source was current when this check began, so the record left the
 		// list during the outage. That is no reason to hide what happened.
 		d.Historical = true
@@ -289,7 +287,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	}
 	// Explicit rules, watches, commitments and important or verified findings
 	// keep the decision they got.
-	open := !paused && stale == "" && !protected && !j.critical && choice == "" && rule == "" && !learned && !d.Important && d.Worker == "" && d.Finding == "" && d.Draft == nil && len(item.Waiting) == 0
+	open := !paused && stale == "" && !protected && !j.critical && choice == "" && rule == "" && !learned && !d.Important && d.Finding == "" && d.Draft == nil && len(item.Waiting) == 0
 	var retimed string
 	if open {
 		if retimed, err = s.timing(ctx, tx, id, source, item.account, d); err != nil {
@@ -312,7 +310,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	if override != "" {
 		reason = override
 	}
-	if d.Decision == "forward" && choice == "quiet" && d.Worker == "" {
+	if d.Decision == "forward" && choice == "quiet" {
 		state, reason = "deferred", "less_often"
 	}
 	if (choice == "" || choice == "helpful" || choice == "less") && alert != "urgent" && (state == "delivered" || state == "deferred") {
@@ -341,13 +339,13 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	if reason == "triage_context" && (paused || stale != "") {
 		reason = "superseded"
 	}
-	// Evaluate first, then govern delivery. A private worker return or an
-	// urgent decision has its own path. A trusted link outranks an inferred area.
+	// Evaluate first, then govern delivery. An urgent decision has
+	// its own path. A trusted link outranks an inferred area.
 	area := item.deliveryArea(d.Area)
 	important := d.Important && (d.Decision == "notify" || d.Decision == "urgent")
 	var batchAt *time.Time
 	routineWork := false
-	if alert != "urgent" && d.Worker == "" && (state == "delivered" || state == "deferred") {
+	if alert != "urgent" && (state == "delivered" || state == "deferred") {
 		var allowed bool
 		err = tx.QueryRow(ctx, `SELECT a,attention_allowed(a,$3::text::timestamp,$4) FROM (SELECT notice_delivery_area($5,$1,$2) a) selected`, topic, area, wall(now.In(s.schedule.zone)), important, id).Scan(&area, &allowed)
 		if err != nil {
@@ -386,7 +384,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			state, reason, alert = "deferred", "area_hours", ""
 		}
 	}
-	if state == "delivered" && alert == "update" && !important && !protected && choice == "" && rule == "" && d.Worker == "" && d.Draft == nil && d.Finding == "" && len(item.Waiting) == 0 {
+	if state == "delivered" && alert == "update" && !important && !protected && choice == "" && rule == "" && d.Draft == nil && d.Finding == "" && len(item.Waiting) == 0 {
 		replying, asking, e := exchange(ctx, tx, topic)
 		if e != nil {
 			return "", e
@@ -436,7 +434,7 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 			state, reason = "failed", "invalid_decision"
 		}
 	}
-	if !paused && choice != "mute" && !item.Routine && d.Worker == "" && (state == "delivered" || state == "deferred") && (stale == "" || d.Historical && stale != "inactive") {
+	if !paused && choice != "mute" && !item.Routine && (state == "delivered" || state == "deferred") && (stale == "" || d.Historical && stale != "inactive") {
 		canFold := !protected && !important && !j.critical && choice == "" && rule == "" && !item.conflicting && item.match == nil && len(item.Waiting) == 0 && d.Draft == nil && d.Promise == nil && d.Fulfilled == "" && d.Evidence == "" && d.Finding == "" && d.Reply == "" && d.Suggestion == "" && (d.Decision == "notify" || d.Decision == "background")
 		repeat, e := j.recordReport(ctx, tx, topic, item, d, canFold)
 		if e != nil {
@@ -467,17 +465,6 @@ func (s *Store) saveWake(ctx context.Context, tx pgx.Tx, j *Job, item wakeItem, 
 	}
 	if source == "google" && strings.HasPrefix(item.Resource, "mail:") && ref != nil && ref.service == "google" && strings.HasPrefix(ref.key, "calendar:") && strings.TrimSpace(d.Reply) != "" && len(d.Reply) <= 1024 && !strings.ContainsRune(d.Reply, 0) {
 		body += "\n\nSuggested reply\n" + d.Reply
-	}
-	if d.Worker != "" && (state == "delivered" || state == "deferred") {
-		state, reason, alert = "silent", "worker_updated", ""
-		err = j.routeToWorker(ctx, tx, d, body)
-		if errors.Is(err, ErrWorkChanged) {
-			reason = "superseded"
-			err = nil
-		}
-		if err != nil {
-			return "", err
-		}
 	}
 	switch state {
 	case "deferred":

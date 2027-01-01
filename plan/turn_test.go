@@ -273,6 +273,7 @@ func TestResearchAndPrivateMode(t *testing.T) {
 			t.Fatal("research got private tools")
 		}
 		x := answer("Source\nhttps://example.org/docs")
+		x.Model = p["model"].(string)
 		x.Output = append(x.Output, raw(obj{"type": "web_search_call", "id": "s", "status": "completed", "action": obj{"type": "search", "query": "tree biology"}}))
 		return x, nil
 	}

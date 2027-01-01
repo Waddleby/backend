@@ -9,13 +9,13 @@ Waddleby runs seven logical roles on the existing worker and agent processes. Th
 | Main Chat (`pip`) | Direct Main Chat input and inline replies | GPT-6.3 Astra, low | Main Chat history, active workspace summaries, global memory and owner tools |
 | Calls (`pip` or `robin`) | A request spoken in a call | GPT-6.2 Sol, medium, Priority | As above, with the last minutes of the call. A call from a topic also reads recent Main Chat messages. |
 | Topics and follow-ups (`robin`) | A topic conversation, an ordinary scheduled follow-up or a short project review | GPT-6.2 Sol, low | That conversation, its scoped tools, global and local memory. Scheduled follow-ups have no actions. |
-| Sorting updates (`wren`) | A routine group that survived connector filtering | GPT-6.2 Sol, medium | Event metadata, delivery preferences, global communication preferences for the wording, topic goals and opt-in worker routing labels |
-| Research and checks (`kite`) | Investigations, critical events, private assignments, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
+| Sorting updates (`wren`) | A routine group that survived connector filtering | GPT-6.2 Sol, medium | Event metadata, delivery preferences, global communication preferences for the wording, and topic goals |
+| Research and checks (`kite`) | Investigations, critical events, research and tasks | GPT-6.3 Astra, medium | The specific capability of the job. Public research has web search and no saved memory. An investigation can search its local evidence. |
 | Memory (`owl`) | Eligible idle owner statements and topic closure | GPT-6.3 Astra, low | Selected statements, candidate refs and scoped duplicate checks |
 | Briefs (`lark`) | Day context, daily briefs and Google meeting preparation | GPT-6.3 Astra, medium | Current agenda items, selected evidence, global agenda and delivery preferences, and in briefs the global communication preferences |
 | Browser (`jay`) | A job for the optional [shared browser](browser.md) | GPT-6.2 Sol, medium | That job and the pages of its own signed-out window. No history, notes, accounts or web search. |
 
-The agent sends the configured model and reasoning level as they are. A model the plan lacks fails the turn. Only calls and [quick web questions](#configuration), which have no setting, and topics without a model of your own fall back to another one. To see which models your settings use and which of them the plan has, run [`waddleby plan check`](plan.md#connect) or open **Settings → Account → ChatGPT**. There is no speculative retry at another price. If the provider refuses a request from a call within ten seconds because it is overloaded, before any work, the worker sends it once more after a second or two. It doesn’t if the provider asks for a longer wait. A lost connection is never repeated, because the provider may have worked on it. The voice then says that the request failed and offers to try again.
+The agent sends the configured model and reasoning level as they are. A model the plan lacks fails the turn. Only calls and [quick web questions](#configuration), which have no setting, and topics, public research and its planning, and these small choices for briefs without a model of your own fall back to another one. To see which models your settings use and which of them the plan has, run [`waddleby plan check`](plan.md#connect) or open **Settings → Account → ChatGPT**. There is no speculative retry at another price. If the provider refuses a request from a call within ten seconds because it is overloaded, before any work, the worker sends it once more after a second or two. It doesn’t if the provider asks for a longer wait. A lost connection is never repeated, because the provider may have worked on it. The voice then says that the request failed and offers to try again.
 
 To choose a model for a role, see [Configuration](#configuration). Rebuild the worker, agent, API and enabled connectors together during the [081 upgrade](README.md#upgrading-to-081). The selector is in [inference/roles.go](../inference/roles.go). A role name grants no permissions.
 
@@ -26,7 +26,10 @@ Some work differs from the ordinary turns of its role and was compared on its ow
 | Work | Runs with |
 | --- | --- |
 | A request spoken in a call | Always GPT-6.2 Sol, medium. Settings for Main Chat (`PIP`) and topics (`ROBIN`) don’t apply. On a plan without Sol it uses GPT-6.3 Astra, high. The agent then tries Sol again after an hour. |
+| The type of a calendar day, which sent requests still need an answer, and articles for a digest | GPT-6.2 Sol, medium. Nobody reads the words of these jobs. Sol and GPT-6.3 Astra passed the same 17 of 17 turns for days ([December 2026](../evals/models/README.md)) and the same 30 of 30 for requests and articles (1 January 2027), and Sol took about a third less time. A model or effort you set for briefs (`LARK`) applies here too. On a plan without Sol it uses GPT-6.3 Astra, medium. |
 | Notes from a meeting file in a chat | Always GPT-6.3 Astra, high |
+| Public research, alone or as one question of a team | GPT-6.2 Sol, medium. On 1 January 2027 it passed 62 of 65 turns and GPT-6.3 Astra, medium, 61. Two blind graders preferred each three times in 52 comparisons. Sol took 10 instead of 12 seconds and a quarter of the credits. The source checker and web monitors stay on Astra: as a checker Sol objected to true claims in 3 of 21 turns, Astra in none. Your `KITE` settings apply here too. On a plan without Sol it uses GPT-6.3 Astra, medium. |
+| Planning a research question and deciding whether the findings are enough | GPT-6.2 Sol, low. On 1 January 2027 it passed the same 28 of 28 turns as GPT-6.3 Astra, high, took 3.5 instead of 5.4 seconds and a fifth of the credits. The writer stays on Astra, because graders preferred its reports. Your `KITE_COMPLEX` or `KITE` settings apply here too. On a plan without Sol it uses GPT-6.3 Astra, high. |
 | Combining the results of several searches | The `KITE_COMPLEX` settings. Without any, the model of research and checks (`KITE`) with high effort |
 | An investigation with contradictory evidence | The `KITE_COMPLEX` settings. If neither they nor the `KITE` settings are set, GPT-6.3 Astra, low. With only `KITE` set, its model with high effort. The sorting step has to flag the contradiction, and at least two more observations must be in scope. Go keeps it apart from routine events. |
 | A project review with more than 4 KB of project data | GPT-6.3 Astra, high, whatever topics use by default. A model you set for topics (`ROBIN`) applies here too, and so does an effort other than `medium`. |
@@ -102,13 +105,13 @@ The optional screening service has its [own configuration](connectors.md#optiona
 
 ## Skills
 
-Direct conversations use [Pip’s base prompt](../inference/prompts/chat-base.md) with no host workspace. Investigations, private jobs and project reviews have a [read-only base](../inference/prompts/analysis-base.md) and keep their own task and output contracts. Routing, public research, callbacks and other scheduled work stay separate. Trusted instructions never include owner content.
+Direct conversations use [Pip’s base prompt](../inference/prompts/chat-base.md) with no host workspace. Investigations, private jobs and project reviews have a [read-only base](../inference/prompts/analysis-base.md) and keep their own task and output contracts. Routing, public research and other scheduled work stay separate. Trusted instructions never include owner content.
 
-The provider receives the tools allowed for each turn. Common actions and the approval boundary are described up front. The provider can load the other definitions when needed. The same server checks still apply to every call, including authorization, current evidence and exact approval of external changes.
+The provider receives the tools allowed for each turn. Common actions and the approval boundary are described up front. The provider can load the other definitions when needed. `load_tools` names each with the first sentence of its description, so that sentence has to say what the function is for and, if it tempts, when not to use it. The same server checks still apply to every call, including authorization, current evidence and exact approval of external changes.
 
 Write each procedure for one outcome. Say when it applies and when to skip it. Describe the input, the steps that need judgment and the expected result. Keep examples short. Let the tool schema define accepted fields. Test the intended request alongside a similar request that should skip the guide. See [OpenAI's skill guidance](https://learn.chatgpt.com/docs/build-skills#best-practices) and [evaluation examples](https://developers.openai.com/blog/eval-skills/).
 
-Role instructions and output formats are bundled in [prompts](../inference/prompts/) and [roles.md](../inference/skills/roles.md). Main Chat and topics share Pip’s instructions there. A short extra part says what each of them is for and that a topic cannot see other conversations. Calls, side questions and turns about a file get only that extra part. Go decides access from the conversation, never from the role. The agent also ships with [workflow guides](../inference/skills/). Chat and task turns see an index of eligible guides and can read one through `read_skill`. New files and tool-free project reviews get their specific procedure directly. A callback, a public researcher, a private assignment or a connector assessment cannot open this index.
+Role instructions and output formats are bundled in [prompts](../inference/prompts/) and [roles.md](../inference/skills/roles.md). Main Chat and topics share Pip’s instructions there. A short extra part says what each of them is for and that a topic cannot see other conversations. Calls, side questions and turns about a file get only that extra part. Go decides access from the conversation, never from the role. The agent also ships with [workflow guides](../inference/skills/). Chat and task turns see an index of eligible guides and can read one through `read_skill`. New files and tool-free project reviews get their specific procedure directly. A public researcher or a connector assessment cannot open this index.
 
 For a repeated multi-step request, the agent can cite a previous owner instruction and offer `propose_skill`. The worker rechecks a completed, visible precedent in the same conversation. A suggestion starts inactive. For You lets the owner edit and enable it, rate it, pause it or delete it. Pausing withdraws the guide from discovery. Ratings refer to the current revision and negative feedback pauses the procedure. Up to twelve procedures per conversation and one outstanding suggestion keep the index compact. Approved personal guides are separate from memory notes and operator files. Delete them explicitly when no longer wanted.
 
@@ -149,7 +152,7 @@ Uploads receive a local subset of tools. The runtime skips MCP discovery, accoun
 
 1. The connector normalizes, filters and groups observations. JetStream buffers eligible events. PostgreSQL records intake before acknowledgement. Existing watches and deterministic checks remain available.
 2. With connector investigations enabled, Wren sees a small batch. It can suppress noise, retain short-lived evidence, forward context, request an investigation or propose delivery. It cannot call owner action tools. Its fixed instructions are about 3,000 tokens long on purpose. In our tests GPT-6.2 Sol reused them after a pause of five minutes or more only above roughly 2,700 tokens. Measure the cache again before shortening the examples in [its procedure](../inference/skills/roles.md).
-3. For an unresolved change, Kite can retrieve scoped evidence with citations. A change with a known destination can steer that topic or a matching private worker directly. An event cannot select a worker outside the current routing list. A changed revision invalidates the selection.
+3. For an unresolved change, Kite can retrieve scoped evidence with citations. A change with a known destination can steer that topic directly. A changed revision invalidates the selection.
 4. Go applies the [delivery policy](findings.md). A wake and an interruption are separate decisions. Critical events bypass ordinary batching. Quiet hours and the owner’s rules still apply. A routine update waits while a message is being answered or for up to an hour after Pip asks a question in that conversation. An urgent alert needs an immediate safety risk or irreversible loss, and [only some sources may ring at night](findings.md#what-may-ring-at-night).
 5. Any external creation, update, deletion or send must use the connector’s [exact approval flow](connectors.md). A private finding, memory, generic permission card or worker response cannot release a connector operation.
 
@@ -160,36 +163,6 @@ The existing concurrency limits remain in force. Checks have no daily cap. Disab
 For an unambiguous request, `route_topic` is exclusive. The server rechecks an active topic revision, links the Main Chat acknowledgment, and enqueues the owner’s text in the topic under the same sync clock. An optional excerpt must occur verbatim in the request. The project uses its own history and ordinary steering, review and retry rules. No file, notebook, implicit approval or surrounding conversation moves. For a destination choice, the original request goes to the selected topic. The answer stays on the question card.
 
 Use `forward_topic` for facts requiring no new work. An explicit one-off question stays in Main Chat.
-
-## A private investigation
-
-Use `review_together` for two to four distinct private questions. Supply shared relevant facts in `detail` and one question per entry in `parts`. Optional `at` is the earliest return, not a delay before starting. Children run independently under existing admission limits. They receive no tool or connector grants. A correction to a waiting group steers its active children and reopens completed reviews. A cancellation retires the entire tree. After the requested time and settlement of all children the speaker receives one private callback. Failed reviews are reported as gaps. A speaker can return `NO_UPDATE`. Only the ordinary approval path can release an external write.
-
-
-Suppose Robin needs to compare two routes while conversation continues in a travel topic. It can submit `start_worker` with an objective and an exact current owner excerpt. It may grant up to three specific revisions it opened or one narrow section, such as `topic:lodging`. A section is pinned to the matching records visible at handoff. Only an optional short `goal` label goes to Wren. Leave out anything personal. Topic web research uses the existing isolated `research_topic` flow.
-
-| Operation | Effect |
-| --- | --- |
-| `start_worker` | Starts immediately or at an optional `at`. A parent may also set a future start on a private child. |
-| `message_worker` | Steers a running job now or schedules a future check on an idle worker in this conversation. |
-| `wait_for_change` | Parks a root assignment with its finding, missing evidence, signal revision and condition for resuming. A routed event or new parent instruction can resume it. |
-| `report_result` | Stores a private report. A speaker can retrieve it through `read_worker`. A child signals its parent. |
-| `wake_parent` | Returns a result immediately or at a future `at` to the assigned parent. A speaker can return `NO_UPDATE`. |
-| `ask_owner` | Asks the speaker to open an inline question. An unambiguous card resumes the waiting worker when answered. Declining cancels the job. |
-| `propose_action` | Gives the speaker a suggestion. Only a validated proposal can enter the owner’s existing approval flow. |
-| `sleep_until` | Schedules a continuation before the assignment deadline. A relevant signal can wake it sooner. |
-| `cancel_worker` | Invalidates the assignment and descendants, clears private content and retires pending callbacks. |
-
-A scheduled start performs work later. A scheduled return delivers an existing finding later without re-running the investigator. Times must precede expiry. The worker releases due reports under the sync clock, checks grants and parental revision, then queues the private callback in that transaction. Corrections can supersede a return. Pause and Quiet initiative suspend admission. A handoff grants no tools or notification exemptions. It is scoped to the assignment tree. It cannot target an arbitrary agent, device or another owner's jobs.
-
-A parent can delegate a subquestion up to two levels deep. Children share the root deadline and cannot enlarge access. Workers receive no general chat history or ambient connector rights. The default private assignment expires in seven days. PostgreSQL owns jobs, revisions, callbacks and signal order. Core NATS carries admission, steering and bounded lookups. JetStream holds the acknowledged result. A worker restart can reconcile the same attempt without submitting another model turn. A missing steering revision supersedes the result. If an owner message arrives while a restricted worker report is being reviewed, the conversation must answer that input before marking it handled. The private report stays out of later history. An unknown provider outcome is never treated as an admission refusal.
-
-### When a check fails
-
-- **The worker fails.** A provider error, an unusable report or an expired claim ends a private check. In the same transaction the speaker of that conversation gets a private notice that there is no result. The check is not run again. It stays under **Needs you** as "Couldn’t finish" until the owner closes it or the assignment expires. A subquestion reports to its parent and a review to its group. Cancelled work stays silent.
-- **The speaker's turn fails.** A finding, a question or a notice gets one more turn after five seconds, and only if the provider itself reported the error. A lost connection, a timeout or an expired claim leaves the outcome unknown and is never repeated. The allowance is stored with each callback, so a restart can't renew it. Callbacks that share a turn also share its failure. An outage therefore costs two turns for a batch of reports, not two for each.
-- **The owner writes first.** Their message joins the waiting report and may use connected tools, so that turn is not repeated. If it fails, the message follows as its own turn.
-- **A question can't be asked.** If its turns fail, nobody could answer it. The check then counts as failed and is reported like any other. A notice that fails is never reported again. The owner's list still shows the check.
 
 ## Learning and recovery
 
@@ -223,7 +196,7 @@ Kite can prepare within 48 hours when supporting evidence exists. Lark refreshes
 
 ## Verify locally
 
-Run `sh deploy/chat-test.sh` against its disposable Compose project. The roles suite covers scoped recall, correction during generation, delegation and cancellation, private replies and a recovered worker question. `sh deploy/smoke.sh` exercises the legacy upgrade and restore path.
+Run `sh deploy/chat-test.sh` against its disposable Compose project. The roles suite covers scoped recall, correction during generation, private briefs and the recovery of a private job. `sh deploy/smoke.sh` exercises the legacy upgrade and restore path.
 
 In **Activity**, open a row to inspect the role, model when reported, requested effort and speed, searches and notes opened. These counts do not identify a note. Missing provider usage is unknown. The private report, prompt, user text, note contents and search words are excluded from the activity projection. See [memory and erasure](../docs/memory.md) for retention boundaries.
 

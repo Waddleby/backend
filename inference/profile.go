@@ -32,7 +32,10 @@ const (
 	longReview   = "long-review"
 	conflictWork = "conflicting-evidence"
 	combineWork  = "combined-research"
+	leadWork     = "research-lead"
+	sourceWork   = "research"
 	lookUpWork   = "look-up"
+	pickWork     = "picking"
 )
 
 // recommended is what each kind of work runs with until the owner chooses.
@@ -49,7 +52,10 @@ var recommended = map[string]Preference{
 	longReview:         {astra, "high"},
 	conflictWork:       {astra, "low"},
 	combineWork:        {astra, "high"},
+	leadWork:           {sol, "low"},
+	sourceWork:         {sol, "medium"},
 	lookUpWork:         {"gpt-6.1-terra", "low"},
+	pickWork:           {sol, "medium"},
 }
 
 // workOf names the kind of work from facts that Go set. No model decides it.
@@ -59,6 +65,11 @@ func workOf(r turn.Request) string {
 		return lookUpWork
 	case r.Spoken():
 		return spokenWork
+	case r.Sorts:
+		return pickWork
+	case r.Role == turn.Kite && r.Research && r.Team == "" && !r.Monitor && !r.Difficult:
+		// Checking finished claims and watching a page stay with the role.
+		return sourceWork
 	case !r.Difficult:
 	case r.Interactive && (r.Role == turn.Pip || r.Role == turn.Robin):
 		return meetingWork
@@ -66,6 +77,8 @@ func workOf(r turn.Request) string {
 		return longReview
 	case r.Role == turn.Kite && r.Stage == turn.Investigate:
 		return conflictWork
+	case r.Role == turn.Kite && r.Team == turn.Lead:
+		return leadWork
 	case r.Role == turn.Kite:
 		return combineWork
 	}
@@ -122,10 +135,13 @@ var duties = []struct {
 	{"Long project reviews", "robin", turn.Request{Role: turn.Robin, Difficult: true}},
 	{turn.Wren.Work(), "wren", turn.Request{Role: turn.Wren}},
 	{turn.Kite.Work(), "kite", turn.Request{Role: turn.Kite}},
+	{"Public research", "kite", turn.Request{Role: turn.Kite, Research: true}},
 	{"Contradictory evidence", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true, Stage: turn.Investigate}},
 	{"Combined research", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true}},
+	{"Planning research", "kite-complex", turn.Request{Role: turn.Kite, Difficult: true, Team: turn.Lead}},
 	{turn.Owl.Work(), "owl", turn.Request{Role: turn.Owl}},
 	{turn.Lark.Work(), "lark", turn.Request{Role: turn.Lark}},
+	{"Day types, open requests and articles", "lark", turn.Request{Role: turn.Lark, Private: true, Sorts: true}},
 	{turn.Jay.Work(), "jay", turn.Request{Role: turn.Jay}},
 	{"Calls", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true, Call: true}},
 	{"Meeting notes", "", turn.Request{Role: turn.Pip, Difficult: true, Interactive: true}},
@@ -184,6 +200,16 @@ func (profiles Profiles) Validate() error {
 	return nil
 }
 
+func (profiles Profiles) choseKite() bool {
+	kite := profiles[string(turn.Kite)]
+	return chosen(kite.Model) || chosen(kite.Effort)
+}
+
+func (profiles Profiles) choseResearch() bool {
+	complex := profiles["kite-complex"]
+	return profiles.choseKite() || chosen(complex.Model) || chosen(complex.Effort)
+}
+
 func chosen(v string) bool { return v != "" && v != "auto" }
 
 // TurnProfile resolves the model and effort for one turn.
@@ -194,11 +220,25 @@ func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 		best = recommended[string(turn.Pip)]
 	}
 	own := profiles[work]
+	if work == leadWork && own == (Preference{}) && profiles.choseResearch() {
+		// The owner's choice for combined research includes its lead, as before.
+		work = combineWork
+	}
+	if work == sourceWork && own == (Preference{}) && profiles.choseKite() {
+		work = string(turn.Kite)
+		own, best = profiles[work], recommended[work]
+	}
 	switch work {
 	case longReview:
 		own = profiles[string(turn.Robin)]
 		if own.Effort == "medium" {
 			own.Effort = ""
+		}
+	case pickWork:
+		// Sol was compared with the recommended Astra. A choice of the owner for
+		// briefs keeps its effect here.
+		if lark := profiles[string(turn.Lark)]; own == (Preference{}) && (chosen(lark.Model) || chosen(lark.Effort)) {
+			own, best = lark, recommended[string(turn.Lark)]
 		}
 	case conflictWork, combineWork:
 		kite, complex := profiles[string(turn.Kite)], profiles["kite-complex"]
@@ -207,7 +247,7 @@ func (profiles Profiles) TurnProfile(r turn.Request) Preference {
 			best = recommended[string(turn.Kite)]
 			break
 		}
-		if chosen(kite.Model) || chosen(kite.Effort) || chosen(complex.Model) || chosen(complex.Effort) {
+		if profiles.choseResearch() {
 			// Low was only compared with the recommended settings around it. With
 			// any other, both kinds keep the high effort they have always shared.
 			best = recommended[combineWork]
@@ -245,11 +285,28 @@ func (profiles Profiles) WithLookUpModel(model string) Profiles {
 }
 
 // WithoutSol is the fallback for a plan without Sol. Calls have no setting that
-// could avoid it, and a topic must not fail while the owner chose no model.
+// could avoid it. A topic, small choices for briefs and public research must
+// not fail while the owner chose no model.
 func (profiles Profiles) WithoutSol(r turn.Request) (Profiles, bool) {
 	switch work := workOf(r); work {
 	case spokenWork:
 		return profiles.with(work, Preference{Model: astra, Effort: "high"}), true
+	case pickWork:
+		lark := profiles[string(turn.Lark)]
+		if chosen(lark.Model) || chosen(lark.Effort) {
+			return profiles, false
+		}
+		return profiles.with(work, recommended[string(turn.Lark)]), true
+	case sourceWork:
+		if profiles.choseKite() {
+			return profiles, false
+		}
+		return profiles.with(work, recommended[string(turn.Kite)]), true
+	case leadWork:
+		if profiles.choseResearch() {
+			return profiles, false
+		}
+		return profiles.with(work, recommended[combineWork]), true
 	case string(turn.Robin):
 		own := profiles[work]
 		if chosen(own.Model) {

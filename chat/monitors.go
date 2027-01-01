@@ -69,7 +69,7 @@ const currentMonitorAlert = `(` + recordAlertCurrent + ` AND (sc.kind<>'monitor'
 const monitorOpen = `(m.task_id IS NULL OR EXISTS(SELECT FROM chat_tasks t WHERE t.id=m.task_id AND t.topic_id=m.topic_id AND t.state NOT IN ('done','cancelled')))`
 
 func (j *Job) createMonitor(ctx context.Context, tx pgx.Tx, p agenttools.Proposal, destination string, revs map[string]int64) (string, error) {
-	if !j.interactive || j.task != "" || j.scheduled || j.event || j.callback != "" || currentOnly(j.owner) || j.owner == "" || j.noResearch {
+	if !j.interactive || j.task != "" || j.scheduled || j.event || currentOnly(j.owner) || j.owner == "" || j.noResearch {
 		return "", ErrWorkInvalid
 	}
 	if p.Target != "" {
@@ -129,7 +129,7 @@ func (j *Job) createMonitor(ctx context.Context, tx pgx.Tx, p agenttools.Proposa
 }
 
 func (j *Job) manageMonitor(ctx context.Context, tx pgx.Tx, p agenttools.Proposal) error {
-	if !j.interactive || j.task != "" || j.scheduled || j.event || j.callback != "" || currentOnly(j.owner) || j.owner == "" {
+	if !j.interactive || j.task != "" || j.scheduled || j.event || currentOnly(j.owner) || j.owner == "" {
 		return ErrWorkInvalid
 	}
 	for _, m := range j.observedMonitors {
