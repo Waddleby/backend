@@ -30,7 +30,7 @@ Use the system browser to approve plan usage. Waddleby exchanges a PKCE code on 
 
 For a host directory append `deploy/compose/plan.yaml` to the Compose file list and set its absolute path in `WADDLEBY_PLAN_DIR`. Background work used to be off with this overlay, so in this release it also needs `WADDLEBY_PLAN_BACKGROUND=true` as your agreement.
 
-The plan also covers scheduled work, connected events, research and memory upkeep. `WADDLEBY_SCHEDULED_AI` and `WADDLEBY_CONNECTOR_CHECKS` turn off scheduled work and event checks separately. Pausing in the app stops all background work. No failing plan request is switched to a billed API key.
+The plan also covers scheduled work, connected events, research and memory upkeep. **Background work** under **Settings → Server** turns off scheduled work and event checks separately. Pausing in the app stops all background work. No failing plan request is switched to a billed API key.
 
 The agent reuses WebSockets between independent turns. Response IDs are scoped to one turn. HTTP streaming is used when an initial upgrade fails. The adapter discards failed partial turns and never repeats an uncertain send automatically. Only the tool catalog authorized by the current server snapshot is available. Only turns that someone waits for ask the plan for `priority`, because it may use the allowance up faster: chats, topics, calls, the research a call starts and quick web lookups. The plan reports its default tier either way. In a side-by-side check in December 2026, five spoken requests took 4.7 to 5.6 seconds with it and five took 6.8 to 11.4 seconds without. It refuses `fast`. Model usage is measured from provider events. Published API estimates do not measure subscription consumption.
 
@@ -80,7 +80,7 @@ See [cache metrics](metrics.md#prompt-cache) for a running installation.
 
 ## Optional services
 
-Use `deploy/compose/triage.yaml` for Decisions or [another screening provider](connectors.md#another-provider-or-your-own-server) and `voice` in the [app selection](web.md#deploy-connectors) for GPT-Live. Set `WADDLEBY_DECISIONS_API_KEY` and `WADDLEBY_LIVE_VOICE_API_KEY` in the private Compose environment. Prefer separate restricted project keys. The agent receives neither key. Project charges are separate from plan sign-in.
+The [quick check of updates](connectors.md#optional-decisions-service) and [calls](web.md#live-voice) use API keys of their own, which you add under **Settings → Server**. Prefer separate restricted project keys. The agent receives neither key. Project charges are separate from plan sign-in.
 
 Decisions defaults to shadow scoring. Set `WADDLEBY_TRIAGE_MODE=filter` to apply high-confidence routine results. Single events and batches with a protected one bypass that classifier. Explicit rules, active commitments, linked resources and recently missed events retain agent review. The worker checks those conditions again before suppressing noise. Failure to classify leaves the event eligible for review. The server queues discretionary notices during a pending conversation or visible question and rechecks them on the next eligible brief pass. Important work and critical alerts keep their existing rules. No client update is needed for the v1 contract.
 

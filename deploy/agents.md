@@ -79,27 +79,28 @@ If the owner writes something in the meantime, the reads of that step still fini
 
 ## Configuration
 
-Use **Models → Advanced** in the generator to change individual roles. Recommended is the default. Lightweight runs every role on Sol and disables escalation. Thorough raises reasoning for topic coordination, research and briefs. Choosing a preset resets custom role overrides. The preview and review step show the settings before download.
+Open **Settings → Server → Models for each kind of work**. Each kind has a model and a thinking level, and a change applies from the next answer. **Recommended** follows the comparisons in this release. The list shows the models of your plan.
 
-The agent accepts the same settings through its Compose environment, Viper file or CLI. A flag wins over its environment variable, then the file and then the built-in value. For example, these entries in the backend’s `.env` override two settings.
+| In the settings | Name in logs, `plan check` and the chart |
+| --- | --- |
+| Main Chat | `pip` |
+| Topics and follow-ups | `robin` |
+| Sorting updates | `wren` |
+| Research and checks | `kite` |
+| Combined research, also for contradictory evidence | `kite-complex` |
+| Memory | `owl` |
+| Briefs | `lark` |
+| Browser | `jay` |
 
-```dotenv
-WADDLEBY_MODELS_ROBIN_EFFORT=high
-WADDLEBY_MODELS_KITE_COMPLEX_EFFORT=off
-```
-
-Use `WADDLEBY_MODELS_<ROLE>_<SETTING>` with `PIP`, `ROBIN`, `WREN`, `KITE`, `KITE_COMPLEX`, `OWL`, `LARK` or `JAY`. For standalone commands the corresponding names are `--models.wren.model`, `--models.robin.effort` and `--models.kite-complex.effort`. The config file uses the same hierarchy.
+The choice is saved next to the ChatGPT registration. An agent from before this page also took `WADDLEBY_MODELS_<ROLE>_<SETTING>`. Its next start takes these over once and then ignores them.
 
 A [quick web question](chat.md#private-text-in-a-search) always uses GPT-6.1 Terra with low effort. If the plan does not offer the model, the lookup uses the model of the turn. In December 2026 Terra and GPT-6 Luna both took about 5 seconds for 24 questions, and Astra took about 7 for 6. Luna answered some English questions in German or French and missed a price that Terra found.
 
-| Setting | Values |
-| --- | --- |
-| MODEL | An account model ID, `default` for the provider default, or `auto` for the recommended model |
-| EFFORT | `auto`, `default` or a level the model has. Use `off` on `KITE_COMPLEX` to keep all ordinary `KITE` settings. |
+**Same as Research and checks** for combined research keeps all ordinary settings of research there.
 
-[OpenAI’s model pages](https://developers.openai.com/api/docs/models) list `low`, `medium`, `high`, `xhigh` and `max` for GPT-6.3 Astra and GPT-6.2 Sol, and also `none` for GPT-6.1 Terra and GPT-6 Luna (checked on 29 December 2026). The agent refuses to start with any other level for a model it knows. For a model it doesn’t know it also accepts `minimal`, `ultra` and `persistent`, and the provider decides.
+[OpenAI’s model pages](https://developers.openai.com/api/docs/models) list `low`, `medium`, `high`, `xhigh` and `max` for GPT-6.3 Astra and GPT-6.2 Sol, and also `none` for GPT-6.1 Terra and GPT-6 Luna (checked on 29 December 2026). The page refuses any other level for a model it knows. For one it doesn’t know, the provider decides.
 
-An unset `KITE_COMPLEX` model is the one of `KITE`. `KITE_COMPLEX` covers contradictory evidence and combined research together. Every turn that someone waits for asks the plan for its [priority tier](plan.md#connect): chats, topics, calls and the quick web questions they ask. Tasks, scheduled checks, research nobody waits for on the phone and all other background work never do. The reply after an approval does, because the owner has just answered. If the provider refuses the tier before any work, the agent asks once more without it. Use Activity to see what each turn used. Recreate the agent after changing a direct Compose environment setting. Generated bundles contain fixed selections, so regenerate the file when changing them.
+Without a model of its own, combined research uses the one of research. It covers contradictory evidence and combined research together. Every turn that someone waits for asks the plan for its [priority tier](plan.md#connect): chats, topics, calls and the quick web questions they ask. Tasks, scheduled checks, research nobody waits for on the phone and all other background work never do. The reply after an approval does, because the owner has just answered. If the provider refuses the tier before any work, the agent asks once more without it. Use Activity to see what each turn used.
 
 The optional screening service has its [own configuration](connectors.md#optional-decisions-service). Local rules remain the default.
 

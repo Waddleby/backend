@@ -30,7 +30,7 @@ type apiSetup struct {
 func openAPISetup(cfg apiConfig, store *chat.Store) (*apiSetup, error) {
 	s := &apiSetup{store: store, changed: make(chan struct{})}
 	s.files = &setup.Files{Dir: settings.Root + "/access", Changed: func() { _ = s.load() }, Forms: []setup.Form{
-		{ID: "calls", Section: "models", Title: "Calls", Guide: "calls",
+		{ID: "calls", Section: "models", Title: "Calls", Guide: "voice",
 			Description: "For live calls with Pip. The provider hears the call and bills you for it. Another provider has to offer the same live sessions as OpenAI.",
 			Fields: []connector.Field{
 				{Key: "key", Type: "secret", Label: "API key", Required: true},
@@ -46,7 +46,7 @@ func openAPISetup(cfg apiConfig, store *chat.Store) (*apiSetup, error) {
 				}
 				return v.Check(ctx)
 			}},
-		{ID: "push", Section: "background", Title: "Notifications on iPhone and iPad", Guide: "apple-app",
+		{ID: "push", Section: "background", Title: "Notifications on iPhone and iPad", Guide: "push",
 			Description: "Only for an app that you signed with your own Apple developer account.",
 			Fields: []connector.Field{
 				{Key: "team", Type: "text", Label: "Team ID", Required: true}, {Key: "keyId", Type: "text", Label: "Key ID", Required: true},

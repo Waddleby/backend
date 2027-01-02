@@ -110,10 +110,10 @@ func readGoogle(e settings.Entry, origin string) (GoogleApp, error) {
 	app := apps[0]
 	app.Name = e.Name
 	if key := setup.Text(e, "eventsKey"); key != "" {
-		topic := cmp.Or(setup.Text(e, "topic"), "projects/"+app.Project+"/topics/waddleby")
-		subscription := cmp.Or(setup.Text(e, "subscription"), "projects/"+app.Project+"/subscriptions/waddleby")
+		topic := cmp.Or(setup.Text(e, "topic"), "projects/"+app.Project+"/topics/waddleby-meet")
+		subscription := cmp.Or(setup.Text(e, "subscription"), "projects/"+app.Project+"/subscriptions/waddleby-meet-pull")
 		if app.events, err = newGoogleEvents(topic, subscription, key); err != nil {
-			return app, setup.Problem("Instant updates need the key file of a service account, and a topic and subscription such as projects/my-project/topics/waddleby.")
+			return app, setup.Problem("Instant updates need the key file of a service account, and a topic and subscription such as projects/my-project/topics/waddleby-meet.")
 		}
 		if project, _, _ := strings.Cut(strings.TrimPrefix(topic, "projects/"), "/"); app.Project != "" && project != app.Project && !digits(project) {
 			return app, setup.Problem("The topic has to be in the app’s own project, " + app.Project + ".")
@@ -151,6 +151,11 @@ func readScreening(e settings.Entry) (triage.Decide, error) {
 	if setup.Text(e, "provider") == screeningOpenAI {
 		if key == "" {
 			return nil, setup.Problem("OpenAI needs an API key.")
+		}
+		// A new address asks for its key again. So a saved key of somebody else
+		// never goes to OpenAI.
+		if setup.Text(e, "url") != "" {
+			return nil, setup.Problem("Leave the API address empty for OpenAI Decisions, and enter the key from OpenAI.")
 		}
 		return triage.OpenAI(key, cmp.Or(model, triage.DefaultDecisionModel)), nil
 	}
@@ -223,8 +228,8 @@ func (c *Service) setupForms() []setup.Form {
 			Fields: []connector.Field{
 				{Key: "client", Type: "file", Label: "Client file", Required: true, Hint: "The JSON file that Google offers after you create a web client."},
 				{Key: "eventsKey", Type: "file", Label: "Key for instant updates", Advanced: true, Hint: "Optional. The key file of the service account that reads the Pub/Sub subscription. Without it, Pip checks for changes every few minutes."},
-				{Key: "topic", Type: "text", Label: "Pub/Sub topic", Advanced: true, Placeholder: "projects/my-project/topics/waddleby"},
-				{Key: "subscription", Type: "text", Label: "Pub/Sub subscription", Advanced: true, Placeholder: "projects/my-project/subscriptions/waddleby"},
+				{Key: "topic", Type: "text", Label: "Pub/Sub topic", Advanced: true, Placeholder: "projects/my-project/topics/waddleby-meet"},
+				{Key: "subscription", Type: "text", Label: "Pub/Sub subscription", Advanced: true, Placeholder: "projects/my-project/subscriptions/waddleby-meet-pull"},
 			},
 			Check: func(e settings.Entry) error {
 				app, err := readGoogle(e, c.Origin)

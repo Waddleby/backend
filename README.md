@@ -45,7 +45,7 @@ The installer checks the Compose settings, prepares local credentials and builds
 Open [127.0.0.1:8080](http://127.0.0.1:8080). Read `docker compose logs chat` privately. Use the temporary password and replace it within 30 minutes. You can start without connecting any apps.
 
 - **Remote access** — follow the [HTTPS installation guide](deploy/web.md#first-install) before pairing devices. Keep the server on a trusted network.
-- **Optional apps** — [choose the apps together](deploy/web.md#deploy-connectors) and include `private/apps.json` once. See [migration from individual overlays](deploy/README.md#upgrading-an-existing-compose-installation).
+- **Apps, keys and models** — set them up in the web app under **Settings → Server**. See [connectors](deploy/web.md#connectors) and, for an installation from before, [settings that moved](deploy/README.md#settings-that-moved-to-the-web-app).
 - **Kubernetes** — review the [Helm chart](deploy/helm/waddleby/README.md), network policies and storage requirements.
 - **Existing installations** — follow [upgrade and rollback](deploy/releases.md#upgrade-and-rollback) before changing the running version.
 - **Offline evaluation** — [try the supplier week](#try-the-supplier-week) in a separate checkout without signing in or contacting a model provider.
@@ -92,6 +92,7 @@ The `waddleby` binary routes commands through Cobra. Each role decodes its own V
 | `turn` and `bus` | Shared turn messages and their NATS transport |
 | `inference`, `agenttools` and `mcpclient` | Prompts, tool validation and permitted MCP reads |
 | `evals` | Synthetic cases, replay, live comparison and grading without an executor |
+| `setup` | Forms of the settings page for apps, keys, models and background work |
 | `triage` | [Routine batching and optional scoring by OpenAI Decisions or a model you choose](deploy/connectors.md#how-an-event-wakes-pip). Critical events wake the agent directly. |
 | `console` and `push` | Sign-in, device pairing and Apple notifications |
 | `browser` | [Optional shared browser](deploy/browser.md): the proxy and relay around Chrome, the Node service that operates it and the client of the worker |

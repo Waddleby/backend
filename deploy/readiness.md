@@ -4,10 +4,10 @@ Use a dedicated directory and a unique Compose project per workspace. The defaul
 
 ## Upgrading from a combined API and gateway
 
-Use matching binaries and deployment files. The separate gateway requires a newer build than v0.1.0-beta.1. For Kubernetes follow the [chart upgrade guide](helm/waddleby/README.md). For Compose, keep the same project, private directory, volumes and app selection.
+Use matching binaries and deployment files. The separate gateway requires a newer build than v0.1.0-beta.1. For Kubernetes follow the [chart upgrade guide](helm/waddleby/README.md). For Compose, keep the same project, private directory and volumes.
 
 1. Let in-flight actions finish. Stop application writers using the old Compose files and verify a [paired backup](content.md#paired-backup). Preserve `web_access`, `web_mcp` and all account volumes.
-2. Install the matching source or release files. Regenerate any downloaded Compose configuration. Run `python3 deploy/prepare.py` without `--apps` to retain selections, add `bus_gateway` and refresh the broker permissions. In custom overlays move connector variables, secrets and account mounts to `gateway`. Keep push, voice and device credentials on `chat`.
+2. Install the matching source or release files. Regenerate any downloaded Compose configuration. Run `python3 deploy/prepare.py` to add `bus_gateway` and refresh the broker permissions. In custom overlays move connector variables, secrets and account mounts to `gateway`. Keep push, voice and device credentials on `chat`.
 3. Run `docker compose config --quiet`, then `docker compose up -d --wait --force-recreate nats` and `docker compose up -d --wait` (add `--build` for source). Keep the old combined service stopped throughout.
 4. Check `docker compose ps` and open Settings → Connectors. The API health check alone cannot tell you whether the gateway restored its journal. Verify any unconfirmed actions with the provider before retrying. Callback addresses and paired devices stay the same.
 
@@ -23,7 +23,7 @@ The installer validates the selected services and mounts, prepares credentials, 
 
 For a local test without a ChatGPT plan, set the owner password in the browser and stop at the ChatGPT step. Continue later with the [plan setup](plan.md).
 
-For manual connectors, prepare your [complete app list](web.md#deploy-connectors) first, including any credential files, and add `private/apps.json` to your Compose selection. If you downloaded the website generator ZIP, follow its `setup.sh` instructions instead. That script checks one live model reply.
+Apps, keys and models are set up afterwards in the web app under **Settings → Server**. If you downloaded the website generator ZIP, follow its `setup.sh` instructions instead. That script checks one live model reply.
 
 ## Diagnostics
 
@@ -39,15 +39,15 @@ Run `python3 deploy/install.py --check` after preparation to validate the Compos
 | Migration, worker or API unhealthy | Check `docker compose ps -a` and inspect logs for the failed service privately. Verify the database and content volume belong to the same backup. |
 | Browser cannot connect | Request `/readyz` at your configured origin. Expect HTTP 204. Check the proxy and certificate if the container is healthy. |
 | One-time password expired | Restart chat only on an unclaimed installation, then read `docker compose logs --since 2m chat` privately. A restart invalidates existing web sessions. |
-| Connector missing | Check the app selection, file permissions and OAuth callback. Confirm the intended account and scheduled read permissions in Settings. |
+| Connector missing | Google and Slack need an app under **Settings → Server**. Check its callback. Confirm the intended account and scheduled read permissions in Settings. |
 
 ## Usage and privacy
 
 Review Activity after enabling an account. Start with only the reads you need. Restrict sending and other external changes to reviewed actions. Pause background processing before disconnecting a provider during maintenance.
 
-- `WADDLEBY_SCHEDULED_AI=false` pauses scheduled inference. Simple reminders can still run.
+- Turning off **Scheduled work** under **Settings → Server** pauses scheduled inference. Simple reminders can still run.
 - Neither has a daily quota. Pip decides what is worth a notification and Activity shows how much ran today. Settings up to v0.1.0-beta.5 used `WADDLEBY_DAILY_AI_RUNS`, `WADDLEBY_DAILY_UPDATES` and `WADDLEBY_DAILY_CONNECTOR_RUNS`. Delete those lines from `.env`. `prepare.py` stops if one was set to zero, so paused work cannot restart unnoticed.
-- `WADDLEBY_CONNECTOR_CHECKS=false` pauses automatic connector wakes.
+- Turning off **Changes in connected apps** there pauses automatic connector wakes.
 - Hosted screening has a separate `WADDLEBY_TRIAGE_MONTHLY_TOKENS` allowance, defaulting to 50000000. Exhaustion skips hosted scoring. Ordinary inference may continue. Local grouping is the default.
 - Voice, direct chats, research, onboarding and background memory work can use other provider allowances. Use provider-side spending controls where available. No single Waddleby setting limits all spending.
 

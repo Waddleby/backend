@@ -4,7 +4,7 @@ Pip follows the coding threads in the T3 Code projects you pick. It shows each t
 
 ## Set it up
 
-1. Include `t3code` in the [app selection](web.md#deploy-connectors), or set `connectors.t3code` with Helm. No client ID or secret is needed. With Helm, `network.gatewayHTTPS` must be on.
+1. Nothing has to be prepared on the server. No client ID or secret is needed. With Helm, `network.gatewayHTTPS` must be on, which is the default.
 2. In T3 Code, open **Settings → Sharing & access** and copy the MCP URL. If Waddleby runs on another computer, turn on T3 Connect first, so that the address is reachable.
 3. In Waddleby, open **Settings → Connectors → Add → T3 Code** and paste the URL. The browser opens a page of your T3 Code server that asks what to allow. Choose **Read only**.
 4. Pick the projects to share. Nothing is read from a project before that.

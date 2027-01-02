@@ -156,7 +156,7 @@ The workspace summary includes up to 16 recent updates across visible topics, ne
 
 ### Reply speed
 
-[The table of roles](agents.md#role-selection) lists the model of each kind of work. Set `WADDLEBY_MODELS_WREN_MODEL` and `WADDLEBY_MODELS_JAY_MODEL` if the account needs a different model. Configure models and reasoning in [the role settings](agents.md#configuration). Reminders post directly without a model turn.
+[The table of roles](agents.md#role-selection) lists the model of each kind of work. Choose another one under [Settings → Server](agents.md#configuration). Reminders post directly without a model turn.
 
 ### Task dependencies
 
@@ -241,10 +241,10 @@ Set these values in the Compose environment and recreate the chat and worker ser
 | Variable | Default | Behavior |
 | --- | --- | --- |
 | `WADDLEBY_TIMEZONE` | `Europe/Zurich` | IANA time zone for new schedules, quiet hours and the local day. Existing schedules keep their original zone. |
-| `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work: follow-ups, recurring tasks and topic research. `false` pauses it. Plain reminders still arrive. |
-| `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic checks when connected apps report changes. `false` pauses them. |
 
 Quiet hours are 22:00 to 07:00 until the owner chooses their own under **Settings → Your Day** or in chat. Checks continue and routine delivery waits until this local interval ends.
+
+Scheduled AI work and automatic checks of connected apps have a switch each under **Settings → Server → Background work**. Plain reminders still arrive when both are off.
 
 There is no daily quota for scheduled work or notifications. Before a connector check interrupts the owner, Pip sees how many updates it already sent that local day and raises its bar for the next one. A repeated connection problem from the same app interrupts at most once in 24 hours and otherwise waits for the next brief. Active schedules, follow-up checks and concurrent runs stay bounded.
 

@@ -108,7 +108,7 @@ Account edits use the global owner profile in USER.md. Reply style uses an owner
 
 ## Live voice
 
-Include `voice` in the [app selection](#deploy-connectors) and set `WADDLEBY_LIVE_VOICE_API_KEY` in the server environment. Use an OpenAI project with GPT-Live-1.2 and prompt-generated voice access. Keep the key on the server. The chat service needs outbound HTTPS and WebSocket access to api.openai.com. Allow 100 seconds for voice creation through a reverse proxy. The chat binary embeds English stock WAVs for Marin, Cedar and Coral. Playing one requires no provider connection or credits. Explicit paid previews use the Live WebSocket with silent input and return one short WAV. Calls use audio-only WebRTC.
+Add a key under **Settings → Server → Calls**. Use an OpenAI project with GPT-Live-1.2 and prompt-generated voice access. The key stays on the server. The chat service needs outbound HTTPS and WebSocket access to api.openai.com, or to the address you enter instead. A provider other than OpenAI has to offer the same `live/sessions` and `audio/voices` routes, and Waddleby shows no prices for it. Allow 100 seconds for voice creation through a reverse proxy. The chat binary embeds English stock WAVs for Marin, Cedar and Coral. Playing one requires no provider connection or credits. Explicit paid previews use the Live WebSocket with silent input and return one short WAV. Calls use audio-only WebRTC.
 
 The chat service keeps the library, selected voice, voice-only instructions and revision in the web_access volume. Back it up with the deployment. Generated IDs are specific to the OpenAI project. If you switch projects, choose a built-in voice before calling. Generation saves an adult voice using a fixed description of selected traits. Raw owner data, chat, example replies and free-form instructions are excluded from creation. The description and ID are retained on the server. New calls receive explicit voice-only instructions, the assistant name, the name the owner chose, their local time and up to eight messages or call recaps from the last two hours of the same chat, shortened to 400 characters each. Messages that start with `/private`, their answers and forgotten context stay out.
 
@@ -126,46 +126,29 @@ Keep the one-time password, device codes and passwords private. Protect and back
 
 Save COMPOSE_FILE in your private environment so subsequent commands select the same services. To keep the [ChatGPT registration](plan.md) in a host directory, add its overlay before Caddy.
 
-## Deploy connectors
+## Connectors
 
-The gateway runs as a private service. Keep the public callback URLs pointing to the API. For a manual installation, select all the apps you want together. For example, to enable Google and Slack, run
+Every connector is ready after the installation. Open **Settings → Connectors** and add an account. Google and Slack need an app of your own first, which you add under **Settings → Server**. You can add several accounts of each kind, and several Google and Slack apps.
 
-```sh
-python3 deploy/prepare.py --apps google slack
-```
+The gateway runs as a private service. Keep the public callback URLs pointing to the API. To hide a connector, set for example `WADDLEBY_CONNECTIONS_DISCORD=false` on the gateway in your own overlay.
 
-This writes one `private/apps.json` with the selected mounts and environment references. Connector settings go to `gateway`. Push and voice stay with `chat`. Credentials stay in their original files or environment variables. Running setup again without `--apps` keeps the selection. Supplying `--apps` replaces the list, so include every app you want to keep. To disable all apps, remove `private/apps.json` from `COMPOSE_FILE`. Existing account volumes stay on disk.
-
-Add `private/apps.json` once after the base file in your private `.env`. Keep other overlays and place Caddy last. For this example, set the Slack credentials alongside the following values.
-
-```dotenv
-COMPOSE_FILE=compose.yaml:private/apps.json:deploy/compose/caddy.yaml
-WADDLEBY_HOST=pip.example.com
-```
-
-| App | Account setup |
+| Connector | Account setup |
 | --- | --- |
-| `google` | Web client JSON on the host, Google sign-in per account |
-| `discord` | [Discord](#discord) · Unofficial personal sessions and live notifications |
-| `github` | Personal access token for GitHub’s official remote MCP endpoint. Automatic checks and webhooks need a classic token with the `notifications` or `repo` scope, because GitHub’s notifications API rejects fine-grained tokens |
-| `slack` | [Slack](slack.md) with browser OAuth and optional Socket Mode |
-| `linear` | Linear API key for each workspace |
-| `notion` | Browser OAuth with dynamic registration on the settings origin |
-| `homeassistant` | Home Assistant address and long-lived token. Then [choose which devices to share](homeassistant.md) |
-| `t3code` | [T3 Code](t3code.md) address, then a read-only sign-in in the browser |
-| `meet-events` | [Google Meet events](meet-events.md) also require `google` |
-| `push` | [Apple push notifications](connectors.md#enable-approval-notifications) |
-| `voice` | Live voice calls using a dedicated project key |
+| Google | [Your own app](#google-oauth), then a Google sign-in per account. Optional [instant updates](meet-events.md) |
+| Discord | [Discord](#discord) · Unofficial personal sessions and live notifications |
+| GitHub | Personal access token for GitHub’s official remote MCP endpoint. Automatic checks and webhooks need a classic token with the `notifications` or `repo` scope, because GitHub’s notifications API rejects fine-grained tokens |
+| Slack | [Your own app](slack.md), then a browser sign-in. Optional live messages |
+| Linear | Linear API key for each workspace |
+| Notion | Browser OAuth with dynamic registration on the settings origin |
+| Home Assistant | Address and long-lived token. Then [choose which devices to share](homeassistant.md) |
+| T3 Code | [T3 Code](t3code.md) address, then a read-only sign-in in the browser |
 
 ### Discord
 
-**Account risk.** Discord [prohibits personal account automation](https://support.discord.com/hc/en-us/articles/115002192352-Automated-User-Accounts-Self-Bots) and may terminate accounts. QR sign-in grants a full session. Only enable this connector on a host the owner controls.
+**Account risk.** Discord [prohibits personal account automation](https://support.discord.com/hc/en-us/articles/115002192352-Automated-User-Accounts-Self-Bots) and may terminate accounts. QR sign-in grants a full session. Only use this connector on a host the owner controls.
 
-- **Generated installation.** Choose Discord under Tools and regenerate the complete bundle. The generated Compose file already includes the switch and volume. Keep the same Compose project name when updating.
-- **Source installation.** Include `discord` in the [app selection](#deploy-connectors). Follow [first install](#first-install) or, on an existing server, run `docker compose config --quiet` and `docker compose up -d --build --wait gateway`.
-- **Kubernetes.** Set `connectors.discord: true` with `network.gatewayHTTPS: true` in the Helm values.
-- **Verification.** Only `gateway` should have `WADDLEBY_CONNECTIONS_DISCORD=true` and mount `accounts_discord` at `/var/lib/waddleby/settings/discord`. Discord needs outbound HTTPS and WebSocket access. There’s no extra container, public callback, bot token or application ID. The switch makes Discord available in Settings. It does not sign in an account.
-- **Storage and removal.** Protect this volume and backups as credentials. They can contain full personal sessions. Sign out each profile before removing Discord from the list. Removing a mount does not erase the volume or invalidate a Discord session. Review active devices in Discord if access is in doubt.
+- **Requirements.** Discord needs outbound HTTPS and WebSocket access from the gateway. There’s no extra container, public callback, bot token or application ID. Nothing signs in until you scan a QR code in the settings.
+- **Storage and removal.** Protect this volume and backups as credentials. They can contain full personal sessions. Sign out each profile before you hide Discord. Removing a mount does not erase the volume or invalidate a Discord session. Review active devices in Discord if access is in doubt.
 
 ### Google Contacts and identity links
 
@@ -197,19 +180,19 @@ For each service that needs editing, add its scope without `.readonly`, then ena
 
 **Choose the kind of app first.** An app in [Personal mode](https://support.google.com/cloud/answer/15549945) needs no verification and has no seven-day limit, but lets in only the account that created it. Create one for each account, or a single External app and choose **Publish app** under Audience. External in Testing ends every sign-in after seven days. Google can't convert a Personal app into another kind, or the other way round. The [website](https://waddleby.app/docs/google/) has the steps for both.
 
-**Several apps.** Put the downloaded files one after another into `private/google_oauth.json`, such as `cat private.json work.json > private/google_oauth.json`. A JSON list works too, up to 16. Then every Google form has the choice **Google app**, with the IDs of the Google Cloud projects. Each account keeps the app it signed in with. If you remove that app from the file, its accounts ask for a new sign-in. Edit the account to choose another one. Gmail and Meet events only reach accounts whose app is in the project of the Pub/Sub topic. The others keep their regular checks.
+**Several apps.** Add each one under **Settings → Server → Google apps** with a name, such as the account it belongs to. Then every Google form has the choice **Google app**. Each account keeps the app it signed in with. If you remove that app, its accounts ask for a new sign-in. Edit the account to choose another one. Each app can have its own [instant updates](meet-events.md).
 
 1. Select the OAuth project and enable the APIs you use. For all nine, run `gcloud services enable gmail.googleapis.com calendar-json.googleapis.com drive.googleapis.com meet.googleapis.com people.googleapis.com tasks.googleapis.com docs.googleapis.com sheets.googleapis.com slides.googleapis.com` in Cloud Shell. Google MCP services and the AI agent option are unnecessary.
 2. For an External app, complete Google Auth Platform branding and contact information and publish it. Workspace administrator policy still applies. Under Data Access, use the prefix `https://www.googleapis.com/auth/` for each selected scope. Gmail starts with `gmail.readonly`, uses `gmail.modify` for mail management, and optionally adds `gmail.settings.basic` for filters. Calendar requests `calendar.calendarlist.readonly`, `calendar.events.freebusy` and either `calendar.events.readonly` or `calendar.events`. Google Tasks requests `tasks.readonly` or `tasks` for changes. Google Contacts requests `contacts.readonly`, with optional `contacts.other.readonly` and `directory.readonly` for those individual searches. The optional Meet connector uses `meetings.space.readonly` with its own sign-in and account permissions. Drive requests `drive.readonly` plus optional `drive.file` for files available to this app.
-3. Create a **Web application** client. In **Authorized redirect URIs** enter `https://pip.example.com/oauth/google/callback` with your real hostname and any nonstandard port. Use a domain you control with a public suffix, even when using private DNS. IP addresses and local-only suffixes can fail [Google’s validation](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation). Download the updated Web client JSON into `private/google_oauth.json`. Keep the parent directory mode 0700 and set the file to 0444 for the unprivileged container. Keep it out of logs and version control.
-4. The server uses that callback below its own address, which the Caddy overlay takes from `WADDLEBY_HOST`. With another proxy set `WADDLEBY_WEB_ORIGIN`, such as `https://pip.example.com`. Without either it is `http://127.0.0.1:8080`. Include `google` in the [app selection](#deploy-connectors). Validate with `docker compose config --quiet`, then `docker compose up -d --build --wait`.
+3. Create a **Web application** client. In **Authorized redirect URIs** enter `https://pip.example.com/oauth/google/callback` with your real hostname and any nonstandard port. Use a domain you control with a public suffix, even when using private DNS. IP addresses and local-only suffixes can fail [Google’s validation](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation). **Settings → Server → Google apps** shows the exact address to copy. Download the client as JSON and keep the file private.
+4. The server uses that callback below its own address, which the Caddy overlay takes from `WADDLEBY_HOST`. With another proxy set `WADDLEBY_WEB_ORIGIN`, such as `https://pip.example.com`. Without either it is `http://127.0.0.1:8080`. Add the file under **Settings → Server → Google apps**. It works at once.
 5. Open settings from the registered origin. Choose **Connectors → Add → Connect account** and select Gmail, Google Calendar, Google Contacts, Google Tasks, Google Docs, Google Sheets, Google Slides, Google Meet or Google Drive. Enter a label and sign in. Allow offline access. Refresh the original tab. Repeat with a different label for each additional account. Check permissions after reconnecting.
 
-Each downloaded file must contain a `web` entry and the exact callback in `redirect_uris`. After editing the callback in Google Cloud, download a new export and recreate the gateway. Each grant is stored in `accounts_google`. For the generated stack, select Google Workspace, prepare `private/google_oauth.json` and run the generated script. It supplies the redirect automatically. Never paste the export into the generator.
+Each downloaded file must contain a `web` entry and the exact callback in `redirect_uris`. After editing the callback in Google Cloud, download a new export and choose it there again. Each grant is stored in `accounts_google`. Never put the file into a chat.
 
 Check one read per service in chat. List Gmail labels, ask for tomorrow’s Calendar events and list recent Drive files. To disconnect, remove the account in web Settings. To revoke the grant with Google, review [third-party connections](https://myaccount.google.com/connections). Revoking shared access can affect other linked services.
 
-A missing Google connector usually means the Google overlay or the Web client export is missing. A 403 can indicate a disabled API, missing OAuth scope or Workspace policy restriction. Check the link in **Google Cloud setup** for the client’s project before granting additional access.
+A missing Google connector means that no Google app is saved yet, or that the address of the server changed and the app needs a new export. A 403 can indicate a disabled API, missing OAuth scope or Workspace policy restriction. Check the link in **Google Cloud setup** for the client’s project before granting additional access.
 
 ### Permissions and polling
 
@@ -250,8 +233,8 @@ Review personal skills in their original conversation or in web settings. Enabli
 ## Tools, keys and backup
 
 - Add an HTTPS MCP endpoint with a unique lowercase server name and an explicit list of trusted read tools. A token is optional. You can add up to eight servers. Discover tools and grant access in web settings. Treat a custom server’s read-only declarations as a trust decision.
-- Set `WADDLEBY_LIVE_VOICE_API_KEY` for the `voice` app and `WADDLEBY_DECISIONS_API_KEY` for `deploy/compose/triage.yaml` in the private Compose environment. Remove the old shared-key and web-key overlays. Rotate by recreating the affected service. Keep the environment file mode 0600. Use `docker compose config --quiet` because expanded configuration and Docker inspection can reveal keys. Web settings manage connector accounts and permissions. Models, service keys and deployment switches remain on the host.
-- The enrollment password, deployment secrets and OAuth client configuration live under operator control. The selected identity and instructions use the same versioned workspace records as Apple. Managed credentials are stored as private files in named volumes, without application-level encryption. Each connector mounts its own volume. The agent mounts no MCP credential volume. Triage receives only the key of its screening provider. The settings service has access to all enabled configuration volumes.
+- Keys for calls, the quick check of updates, Apple and push are under **Settings → Server**, next to the models and the switches for background work. Only an owner session can change them, and none of them goes back to the browser. A new address needs its key again, so a saved key never reaches another server by accident.
+- The enrollment password and the passwords between the services live under operator control on the host. The selected identity and instructions use the same versioned workspace records as Apple. Managed credentials are stored as private files in named volumes, without application-level encryption. Each connector mounts its own volume. The agent mounts no MCP credential volume. Each service reads only its own keys: the gateway those of apps and the quick check, chat those for calls and push. The settings service has access to all enabled configuration volumes.
 - Protect host and Docker access. Back up `caddy_data`, `caddy_config`, the `accounts_*` and `web_*` volumes with the private directory and the [workspace backup](README.md) using encrypted storage. Stop configuration changes while backing up. Restore with the same project, volume names and ownership. Do not use `docker compose down -v` on an installation you want to keep.
 
 ## What Pip learns

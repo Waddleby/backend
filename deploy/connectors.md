@@ -1,6 +1,6 @@
 # Connectors and permissions
 
-Start with [HTTPS through Caddy](web.md#https-with-caddy). Use the [Slack setup guide](slack.md) for a user grant and optional Socket Mode, the [Google setup guide](web.md#google-oauth) for Gmail, Calendar and Drive, [Discord](web.md#discord) for the optional personal connector, and [connector overlays](web.md#deploy-connectors) for other providers. Slack and Google have fixed, immediately available tools. Remote MCP servers use discovery. The gateway checks account permissions and one-use approvals.
+Start with [HTTPS through Caddy](web.md#https-with-caddy). Use the [Slack setup guide](slack.md) for a user grant and optional Socket Mode, the [Google setup guide](web.md#google-oauth) for Gmail, Calendar and Drive, [Discord](web.md#discord) for the optional personal connector, and [the list of connectors](web.md#connectors) for other providers. Slack and Google have fixed, immediately available tools. Remote MCP servers use discovery. The gateway checks account permissions and one-use approvals.
 
 ## How an event wakes Pip
 
@@ -51,11 +51,11 @@ Profile settings, watches, imported summaries and optional keys live in the priv
 
 ### Apple Weather and Apple Maps
 
-With a key from your Apple developer account, the Weather and Maps connectors use Apple. Without one they use the services above. The key belongs to the server, so it goes into the deployment. Places and travel mode stay in Settings.
+With a key from your Apple developer account, the Weather and Maps connectors use Apple. Without one they use the services above. Places and travel mode stay in Settings.
 
 1. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), add a **Services ID** for WeatherKit and a **Maps ID**.
 2. Under **Keys**, create one key with **WeatherKit** and **MapKit JS** enabled. Download the `.p8` file and note the key ID.
-3. With Compose, save the file as `private/apple_maps_key`, set `WADDLEBY_APPLE_TEAM`, `WADDLEBY_APPLE_KEY_ID` and `WADDLEBY_APPLE_WEATHER_SERVICE`, and add `apple` to your apps. With Helm, set `connectors.apple` and put the file into the Secret as `apple_maps_key`.
+3. Open **Settings → Server → Apple Weather and Maps**, choose the file and enter the team ID, the key ID and the ID of the WeatherKit service.
 
 Only the gateway holds the key. It sends Apple the coordinates or the name you ask about. The web client gets a token that works for half an hour and only loads maps. A card shows the provider's numbers. The model chooses whether to show a card and cannot change what is on it.
 
@@ -100,58 +100,36 @@ Pip can withdraw its own request while it waits, in the same conversation only. 
 
 ## Optional Decisions service
 
-Screening is off by default. It can use OpenAI Decisions, described first, or [another provider or your own server](#another-provider-or-your-own-server). Events go to the one you choose and never to a second one.
+A small model can look at routine updates before Pip does. This quick check is off by default. It can use OpenAI Decisions or [another provider or your own server](#another-provider-or-your-own-server). Updates go to the one you choose and never to a second one.
 
-The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) can score one shared input with one question per routine observation. Enabling the overlay sends event text, source and resource IDs, matched feedback and rules, local time, quiet status and up to 12 AI-visible topic names to OpenAI. These may include private data from multiple connectors. The service has its own API billing and receives no database login, saved memory notes or connector tokens.
+**What the provider sees.** The [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions) scores one shared input with one question per routine observation. It gets event text, source and resource IDs, matched feedback and rules, local time, quiet status and up to 12 AI-visible topic names. These may include private data from multiple connectors. The service has its own API billing and receives no saved memory notes or connector tokens.
 
-After the [upgrade](README.md#upgrading-to-081), supply an OpenAI API key as `WADDLEBY_DECISIONS_API_KEY` in the private Compose environment. Add the overlay after the base file, retaining any other overlays and project settings used for this installation.
+1. Open **Settings → Server → Quick check of updates**, choose the provider and enter its key. **Test** sends two made-up updates.
+2. Under **What the quick check may do** choose **Try it out**. Every update still goes to Pip. Look at the votes in Activity before you change more.
+3. Choose **On** to act on votes to ignore, remember or digest an update.
 
-```sh
-docker compose -f compose.yaml -f deploy/compose/triage.yaml up -d --build --wait triage worker
-```
-
-- Set `WADDLEBY_DECISIONS_MODEL` to an available Decisions model ID. It defaults to `gpt-6-luna`. The generator exposes the screening options in **Routine → Advanced**.
-- The overlay defaults to `shadow`. Inspect suggestions in Activity before changing behavior. Every shadow result continues to the agent.
-- Set `WADDLEBY_TRIAGE_MODE=filter` to act on votes to ignore, remember or digest an event. The combined probability of these three must reach `WADDLEBY_TRIAGE_CONFIDENCE` (0.99 by default) and no explicit rule, preference or pending commitment may match. See [how to choose the limit](findings.md#choose-the-confidence-limit). A model behind a chat completions endpoint reports no confidence, so its votes always count. Time-sensitive recommendations move up within the ordinary queue. Brief and wake suggestions still go to the agent for the final decision.
-- The default `WADDLEBY_TRIAGE_MONTHLY_TOKENS=50000000` is a local-month allowance for screening. It counts input tokens for Decisions, and input and output tokens for other providers. Use zero to stop new requests. The worker reserves an estimate before each request, then records reported usage on the first item of its batch. Lost responses and responses without usage retain the reservation. This allowance is separate from daily connector checks.
-- Missing service, timeout, invalid answer or insufficient allowance sends the affected items through normal agent checks. An interrupted screening request becomes eligible for fallback after 30 seconds. Remove the overlay and restore local mode to stop sharing routine evidence.
+- With **On**, the combined probability of these three votes must reach **How sure it has to be** (0.99 by default), and no explicit rule, preference or pending commitment may match. See [how to choose the limit](findings.md#choose-the-confidence-limit). Time-sensitive recommendations move up within the ordinary queue. Brief and wake suggestions still go to the agent for the final decision.
+- **Tokens per month** (50 million by default) is an allowance for a local month. It counts input tokens for Decisions, and input and output tokens for other providers. Zero stops new requests. The worker reserves an estimate before each request, then records reported usage on the first item of its batch. Lost responses and responses without usage keep the reservation. **No monthly limit** is for a model on your own server.
+- An unreachable provider, a timeout, an invalid answer or a used-up allowance sends the updates to Pip. An interrupted request becomes eligible for this after 30 seconds. The gateway logs the reason without the address, key or provider message. Choose **Off** or remove the provider to stop sharing.
 
 ### Another provider or your own server
 
 Any server with OpenAI-compatible chat completions works, such as OpenRouter, Ollama, vLLM or LM Studio. It receives the same data as listed above, so choose one you trust with it.
 
-A hosted provider uses the same overlay, `deploy/compose/triage.yaml`, and the monthly allowance applies.
+| | Address | Key |
+| --- | --- | --- |
+| OpenRouter | `https://openrouter.ai/api/v1` | Yours there |
+| Ollama on the Docker host | `http://host.docker.internal:11434/v1`, with **Allow plain HTTP** | None |
 
-```sh
-WADDLEBY_TRIAGE_API_KEY=your-provider-key
-WADDLEBY_TRIAGE_ENDPOINT=https://openrouter.ai/api/v1
-WADDLEBY_TRIAGE_MODEL=vendor/model
-```
-
-Your own server uses `deploy/compose/model.yaml` instead, without an allowance. The key is optional.
-
-```sh
-WADDLEBY_TRIAGE_ENDPOINT=http://host.docker.internal:11434/v1
-WADDLEBY_TRIAGE_MODEL=your-model
-```
-
-- The endpoint is a base URL that ends in `/v1`, or the full chat completions URL. Plain HTTP works only for loopback, private and `100.64.0.0/10` addresses. Redirects are not followed.
-- Only the triage service receives `WADDLEBY_TRIAGE_API_KEY`. With this key set, `triage.yaml` ignores the Decisions settings. Without it, `triage.yaml` ignores the endpoint and uses Decisions.
-- The model has to return a vote for each of up to 24 events within 20 seconds. Prefer a small, fast model without long reasoning. Give a local server room for at least 16,000 tokens of context, since some cut longer input without an error. JSON mode and `WADDLEBY_TRIAGE_TEMPERATURE` (0 by default, up to 2) are left out for servers that refuse them.
-- `WADDLEBY_TRIAGE_CONFIDENCE` has no effect, because these models report no comparable score. Models differ a lot, and a small one can drop events that matter. Keep `shadow` until the [Decision Lab](findings.md#choose-the-confidence-limit) shows that its votes hold up on your own events.
-- If screening fails, the triage service logs the reason without the address, key or provider message, and the events go to the agent.
+- The address is a base URL that ends in `/v1`, or the full chat completions URL. Plain HTTP works only for loopback, private and `100.64.0.0/10` addresses. Redirects are not followed.
+- The model has to return a vote for each of up to 24 updates within 20 seconds. Prefer a small, fast model without long reasoning. Give a local server room for at least 16,000 tokens of context, since some cut longer input without an error. JSON mode and the temperature (0 by default, up to 2) are left out for servers that refuse them.
+- **How sure it has to be** has no effect, because these models report no comparable score. Models differ a lot, and a small one can drop updates that matter. Keep **Try it out** until the [Decision Lab](findings.md#choose-the-confidence-limit) shows that its votes hold up on your own updates.
 
 ## Enable approval notifications
 
 Chat decisions work without push. APNs requires an Apple developer account, a signed client with the matching push entitlement, an APNs signing key and outbound HTTPS from the chat API. Use the same bundle identifier and APNs environment across the Mac and iOS builds for one deployment. Use an independent sandbox deployment for development.
 
-1. Put the APNs .p8 file at `private/apns_key`. Ensure the container user can read the file and keep the parent directory private. Do not put the key into an environment variable or the generated Compose file.
-2. Set `WADDLEBY_APNS_TOPIC` to the signed bundle ID, `WADDLEBY_APPLE_TEAM` to the Apple team ID and `WADDLEBY_APNS_KEY_ID` to the APNs key ID. Set `WADDLEBY_APNS_SANDBOX=true` for development. Production is the default.
-3. After upgrading and enabling AI, include `push` in the [app selection](web.md#deploy-connectors). Keep `private/apps.json` in `COMPOSE_FILE`.
-
-```sh
-docker compose up -d --build --wait chat
-```
+Open **Settings → Server → Notifications on iPhone and iPad**. Choose the APNs .p8 file and enter the Apple team ID, the key ID and the signed bundle ID. Turn on **App installed from Xcode** for a development build.
 
 Enable **Notify when I’m needed** on each device. The client registers via `push.register` or `POST /v1/chat/push`. An empty token unregisters that installation. Register before requesting a change. MCP review alerts respect server and device quiet hours. A request that [waits for hours](#how-long-an-approval-waits) is announced when the quiet hours end. Device quiet hours can additionally defer routine alerts from 21:00 to 07:30 in the device’s reported time zone. The sender retries transient errors up to five total attempts and removes invalidated tokens on HTTP 410. Requests of one message cause one alert. An email, a message or a calendar change that waits for two hours or longer gets one silent reminder an hour before it ends, or shortly before quiet hours if it would fall into them. It takes the place of the first alert. Delivery is best effort. The alert has generic text and opaque conversation and prompt or message identifiers. Opening it retrieves the current state from the authenticated server. The same approval appears in Chat and For You. Opening a notification cannot grant consent.
 
