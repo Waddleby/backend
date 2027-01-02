@@ -159,16 +159,17 @@ func (j *Job) profile(ctx context.Context, tx pgx.Tx) ([]profileEntry, error) {
 
 // Check again under the commit lock. A corrected, expired or reclassified
 // preference must also invalidate a response recovered after a restart. The
-// turn then starts over with the current notes.
+// turn then starts over with the current notes. Tasks and scheduled turns never
+// load the assistant's name, so only their notes count.
 func (j *Job) checkProfile(ctx context.Context, tx pgx.Tx) error {
 	if j.identityRev == 0 && len(j.profileRefs) == 0 {
 		return nil
 	}
 	var valid bool
-	err := tx.QueryRow(ctx, `SELECT identity_rev=$1 AND NOT EXISTS (
+	err := tx.QueryRow(ctx, `SELECT ($4 OR identity_rev=$1) AND NOT EXISTS (
       SELECT FROM unnest($2::uuid[]) used(ref) LEFT JOIN memory_records m ON used.ref=m.ref
       WHERE m.ref IS NULL OR m.disputed OR m.expires_at<=now()
-      OR (m.area<>'' AND m.area IS DISTINCT FROM topic_area($3))) FROM chat_automation`, j.identityRev, j.profileRefs, j.topic).Scan(&valid)
+      OR (m.area<>'' AND m.area IS DISTINCT FROM topic_area($3))) FROM chat_automation`, j.identityRev, j.profileRefs, j.topic, j.task != "" || j.scheduled).Scan(&valid)
 	if err != nil {
 		return err
 	}
