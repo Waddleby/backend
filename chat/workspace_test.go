@@ -611,7 +611,7 @@ func (f workspaceFixture) checkInterruptedFollowup(t *testing.T, now time.Time) 
 			t.Helper()
 			now = now.Add(time.Minute)
 			j := f.run(t, now, true)
-			f.store.Process(f.ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
+			f.store.Process(f.ctx, j, func(ctx context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 				if send == nil && slices.Contains(during, wish) && strings.Contains(r.History[0].Body, wish) {
 					t.Error("forgotten wish in the prompt")
 				}
@@ -623,6 +623,10 @@ func (f workspaceFixture) checkInterruptedFollowup(t *testing.T, now time.Time) 
 					if _, err := f.store.Send(f.ctx, Command{CommandID: newID(), Body: text}, ""); err != nil {
 						t.Error(err)
 					}
+				}
+				if len(send) == 1 && send[0] == message {
+					<-ctx.Done() // Stopped while it works. Otherwise the answer is ready.
+					return turn.Answer{}, ctx.Err()
 				}
 				return turn.Answer{Final: answer}, nil
 			}, nil)
