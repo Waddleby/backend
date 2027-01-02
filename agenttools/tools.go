@@ -809,7 +809,7 @@ func (p Proposal) Valid() bool {
 // A public lookup must be self-contained. Never expand a placeholder
 // from a private note, attachment, credential or another project's task.
 func PublicBrief(text string) bool {
-	return Text(text, 240) && !strings.ContainsAny(text, "@{}") && !strings.Contains(strings.ToLower(text), "://") && !accountNumber.MatchString(text)
+	return Text(text, 240) && !strings.ContainsFunc(text, Hidden) && !strings.ContainsAny(text, "@{}") && !strings.Contains(strings.ToLower(text), "://") && !accountNumber.MatchString(text)
 }
 
 // Phone, account and card numbers have no place in a public query. Dates,

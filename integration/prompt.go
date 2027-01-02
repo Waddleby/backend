@@ -2,6 +2,7 @@ package integration
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -128,30 +129,19 @@ var (
 // Visible writes out every character that can change how text reads without
 // being seen. An owner approves what is on the screen, so nothing may hide.
 func Visible(s string) string {
-	if !strings.ContainsFunc(s, invisible) {
+	if !strings.ContainsFunc(s, agenttools.Hidden) {
 		return s
 	}
 	var b strings.Builder
 	for _, r := range s {
-		if invisible(r) {
-			const hex = "0123456789abcdef"
-			b.WriteString(`\u`)
-			for shift := 12; shift >= 0; shift -= 4 {
-				b.WriteByte(hex[r>>shift&15])
-			}
-			continue
+		switch {
+		case !agenttools.Hidden(r):
+			b.WriteRune(r)
+		case r > 0xffff:
+			fmt.Fprintf(&b, `\U%08x`, r)
+		default:
+			fmt.Fprintf(&b, `\u%04x`, r)
 		}
-		b.WriteRune(r)
 	}
 	return b.String()
-}
-
-func invisible(r rune) bool {
-	switch r {
-	case '\n', '\r', '\t':
-		return false
-	case 0x7f, 0x061c, 0x200b, 0x200e, 0x200f, 0x2028, 0x2029, 0x2060, 0xfeff:
-		return true
-	}
-	return r < ' ' || r >= 0x80 && r < 0xa0 || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
 }

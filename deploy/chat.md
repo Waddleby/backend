@@ -185,14 +185,14 @@ The server runs the researcher in a fresh thread with the date and a brief of up
 
 ### Private text in a search
 
-A web search needs no approval, so an instruction hidden in an email could try to put private details into a query. The agent process therefore compares every public brief with what the turn has read from connected apps, files, private reports and saved notes. A search waits for you if its brief
+A web search needs no approval, so an instruction hidden in an email could try to put private details into a query. The agent process therefore compares every public brief with what the turn has read from connected apps, files, private reports and saved notes, and with the recent app updates in its prompt. A search waits for you if its brief
 
 - repeats four words in a row, a name of two capitalized words or a number of three or more digits from that text, and you did not write it yourself, or
 - shares no subject word with your messages and projects after the turn has read such text.
 
 Pip then posts the exact brief with **Search** and **Don’t search**. Your answer starts or drops exactly that search without another model turn. An open question holds nothing else back. Price watches, planned research and refreshed briefs have no such question. Pip has to rewrite those without the private text.
 
-Links, addresses, `@`, phone numbers and account numbers are never accepted in a brief. The comparison is literal. It cannot recognize a private detail that the model translated or described in other words, and it does not see text from earlier turns.
+Links, addresses, `@`, phone numbers, account numbers and hidden characters are never accepted in a brief. The comparison is literal. It cannot recognize a private detail that the model translated or described in other words, and it does not see text from earlier turns.
 
 For one current public fact Pip uses `look_up`, in chat, in a side question and in a call. It answers in the same reply instead of starting a background job. The agent sends the question and today's date as a separate request with web search. That request sees nothing of the conversation, and the conversation itself never gets web access. The same comparison applies to the question, and a held one is refused instead of waiting. Once a web answer is in the turn, later questions and briefs are also compared with the workspace summary, because a page could ask for the next search. A reply can hold three lookups of up to 25 seconds each. If the answer is the whole reply, it goes out as it is with up to two sources. The trace shows the question and the searches. The search itself takes about 5 seconds.
 

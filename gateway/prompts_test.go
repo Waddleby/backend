@@ -49,9 +49,9 @@ func TestPromptDetails(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	// Text that reads differently than it is written cannot be edited, and the
-	// owner sees every hidden character.
-	hidden := c.details(mail("pay \u202e001"))
-	if hidden.Edit != nil || len(hidden.Fields) != 3 || hidden.Fields[2].Value != `pay \u202e001` || strings.ContainsRune(hidden.Exact.Arguments, 0x202e) || !strings.Contains(hidden.Exact.Arguments, `\u202e`) {
+	// owner sees every hidden character. Joiners that a script or an emoji needs stay.
+	hidden := c.details(mail("pay \u202e001\U000e0041 می\u200cخواهم 👩\u200d💻"))
+	if hidden.Edit != nil || len(hidden.Fields) != 3 || hidden.Fields[2].Value != `pay \u202e001\U000e0041`+" می\u200cخواهم 👩\u200d💻" || strings.ContainsRune(hidden.Exact.Arguments, 0x202e) || !strings.Contains(hidden.Exact.Arguments, `\u202e`) {
 		t.Fatalf("%+v", hidden)
 	}
 	// What was not offered for editing is not accepted either.
