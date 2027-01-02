@@ -727,6 +727,15 @@ func (c *Service) invoke(ctx context.Context, scope turn.Scope, q turn.ToolQuery
 				v.etag = cached.ETag
 			}
 		}
+		if t.Service == "gmail" && q.Tool == "update_draft" {
+			removes := unreadDraft
+			if seen != nil {
+				removes = seen.removes
+			}
+			if removes != "" {
+				v.Card.Fields = slices.Insert(v.Card.Fields, 0, connector.ApprovalField{Label: removesField, Value: removes})
+			}
+		}
 		if v.Seen = seen; seen != nil {
 			v.etag = cmp.Or(seen.etag, v.etag)
 			if seen.file != "" {

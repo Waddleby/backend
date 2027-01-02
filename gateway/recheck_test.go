@@ -15,12 +15,15 @@ import (
 
 const mailThread = `{"messages":[{"id":"a1","labelIds":["INBOX"],"internalDate":"1790000000000","payload":{"headers":[{"name":"From","value":"Ada Bell <ada@example.org>"}]}}]}`
 
+const richDraft = `{"message":{"id":"m1","payload":{"mimeType":"multipart/mixed","headers":[{"name":"To","value":"Ada Bell <ada@example.org>, tom@example.org"},{"name":"Cc","value":"Anna <anna@example.org>"},{"name":"In-Reply-To","value":"<a1@example.org>"}],"parts":[{"mimeType":"multipart/alternative","parts":[{"mimeType":"text/plain"},{"mimeType":"text/html"}]},{"mimeType":"application/pdf","filename":"offer.pdf"}]}}}`
+
 var longTitle = strings.Repeat("Glacier ", 30)
 
 // What the owner approved must still be true when it runs.
 func TestChangedSubject(t *testing.T) {
 	const decline = `{"eventId":"review_20310304T150000Z","responseStatus":"declined"}`
 	const reply = `{"threadId":"t1","messageId":"a1","to":"ada@example.org","subject":"Re: Hut","body":"Sounds good."}`
+	const removed = "To tom@example.org\nCc anna@example.org\nIts place in the conversation\nAny formatting and links\nFile offer.pdf"
 	revoke := func(t *testing.T, f *fakeGoogle, account string) {
 		target, p, err := f.lookup(account)
 		if err != nil {
@@ -63,6 +66,14 @@ func TestChangedSubject(t *testing.T) {
 		{"newer mail in the thread", "reply", "changed", "Ada Bell wrote in this conversation", func(_ *testing.T, f *fakeGoogle) {
 			f.thread = strings.Replace(mailThread, `]}}]}`, `]}},{"id":"a2","internalDate":"1790000900000","payload":{"headers":[{"name":"From","value":"Ada Bell <ada@example.org>"}]}}]}`, 1)
 		}},
+		{"same draft", "update_draft", "done", "Done", func(*testing.T, *fakeGoogle) {}},
+		{"more in the draft", "update_draft", "changed", "The draft was edited in Gmail.", func(_ *testing.T, f *fakeGoogle) {
+			f.draft = strings.NewReplacer(`"m1"`, `"m2"`, "offer.pdf", "contract.pdf").Replace(f.draft)
+		}},
+		{"a card that never said what goes", "update_draft", "changed", removed, func(t *testing.T, f *fakeGoogle) {
+			card := &onlyReview(t, f.Service).Card
+			card.Fields = card.Fields[1:]
+		}},
 		{"nobody can look", "reply", "changed", "Couldn’t check", func(_ *testing.T, f *fakeGoogle) { f.hook = func(string) bool { return false } }},
 		{"revoked before", "reply", "expired", "", func(t *testing.T, f *fakeGoogle) { revoke(t, f, "google_2222222222222222.gmail") }},
 		{"revoked during the look", "reply", "expired", "", func(t *testing.T, f *fakeGoogle) {
@@ -85,10 +96,17 @@ func TestChangedSubject(t *testing.T) {
 			if tc.tool == "reply" {
 				account, args = "google_2222222222222222.gmail", reply
 			}
+			if tc.tool == "update_draft" {
+				f.draft = richDraft
+				account, args = "google_2222222222222222.gmail", `{"draftId":"d1","to":"ada@example.org","subject":"Re: Hut","body":"Shorter."}`
+			}
 			if _, err := f.Invoke(t.Context(), f.scope, turn.ToolQuery{Action: "call_mcp_tool", Account: account, Tool: tc.tool, Arguments: args}); err != nil {
 				t.Fatal(err)
 			}
 			id := onlyReview(t, f.Service).ID
+			if p, err := f.Prompt(id); tc.tool == "update_draft" && (err != nil || p.Details.Fields[0] != integration.PromptField{Label: "Removes", Value: removed}) {
+				t.Fatal("the card hides what goes", p.Details, err)
+			}
 			tc.change(t, f)
 			state, _ := verdict(t, f.Service, "approve", id)
 			ran := len(f.sent) + f.answered
