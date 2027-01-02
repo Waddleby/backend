@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -127,6 +128,9 @@ func readGoogle(e settings.Entry, origin string) (GoogleApp, error) {
 // digits tells a project number, which can't be compared with an ID.
 func digits(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
 
+// slackClientID tells the client ID from the secrets beside it at Slack.
+var slackClientID = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+
 func readSlack(e settings.Entry, origin string) (slackApp, error) {
 	app, err := newSlackApp(e.Name, setup.Text(e, "clientId"), setup.Text(e, "clientSecret"), setup.Text(e, "appToken"), slackCallback(origin))
 	if err != nil {
@@ -157,7 +161,7 @@ func readScreening(e settings.Entry) (triage.Decide, error) {
 		// A new address asks for its key again. So a saved key of somebody else
 		// never goes to OpenAI.
 		if setup.Text(e, "url") != "" {
-			return nil, setup.Problem("Leave the API address empty for OpenAI Decisions, and enter the key from OpenAI.")
+			return nil, setup.Problem("OpenAI Decisions has no address of its own. Reload the page and enter the key from OpenAI.")
 		}
 		return triage.OpenAI(key, cmp.Or(model, triage.DefaultDecisionModel)), nil
 	}
@@ -235,7 +239,8 @@ func (c *Service) loadProviders() error {
 }
 
 func (c *Service) setupForms() []setup.Form {
-	private := connector.Field{Key: "allowHTTP", Type: "toggle", Label: "Allow plain HTTP on a private network", Advanced: true}
+	other := &connector.Only{Key: "provider", Value: "compatible"}
+	private := connector.Field{Key: "allowHTTP", Type: "toggle", Label: "Allow plain HTTP on a private network", Advanced: true, Only: other}
 	return []setup.Form{
 		{ID: "google", Section: "apps", Title: "Google apps", Several: true, Address: googleCallback(c.Origin), Guide: "google",
 			Description: "For Gmail, Calendar, Drive and the other Google services. In Personal mode, create one app with each Google account.",
@@ -268,11 +273,14 @@ func (c *Service) setupForms() []setup.Form {
 		{ID: "slack", Section: "apps", Title: "Slack apps", Several: true, Address: slackCallback(c.Origin), Guide: "slack",
 			Description: "One app works for one workspace. Add another app for each further workspace.",
 			Fields: []connector.Field{
-				{Key: "clientId", Type: "text", Label: "Client ID", Required: true},
-				{Key: "clientSecret", Type: "secret", Label: "Client secret", Required: true},
+				{Key: "clientId", Type: "text", Label: "Client ID", Required: true, Placeholder: "1234567890123.9876543210987", Hint: "Two numbers with a dot, under Basic Information → App Credentials."},
+				{Key: "clientSecret", Type: "secret", Label: "Client secret", Required: true, Hint: "Not the signing secret, which is on the same page."},
 				{Key: "appToken", Type: "secret", Label: "App-level token", Placeholder: "xapp-…", Hint: "Optional. With it, Pip notices messages right away."},
 			},
 			Check: func(e settings.Entry) error {
+				if !slackClientID.MatchString(setup.Text(e, "clientId")) {
+					return setup.Problem("This isn’t the client ID. It has two numbers with a dot, such as 1234567890123.9876543210987.")
+				}
 				if _, err := readSlack(e, c.Origin); err != nil {
 					return err
 				}
@@ -289,11 +297,11 @@ func (c *Service) setupForms() []setup.Form {
 		{ID: "screening", Section: "models", Title: screeningTitle, Guide: "settings-guide",
 			Description: "A small model can look at routine updates before Pip does. Choose below what happens with its votes. Updates go to this provider, and it may bill you.",
 			Fields: []connector.Field{
-				{Key: "provider", Type: "select", Label: "Provider", Required: true, Options: []connector.Option{{Value: "compatible", Label: "Any provider or your own server"}, {Value: screeningOpenAI, Label: "OpenAI Decisions"}}},
-				{Key: "url", Type: "url", Label: "API address", Placeholder: "https://openrouter.ai/api/v1", Hint: "Has to offer chat completions like OpenAI. Leave it empty for OpenAI Decisions."},
-				{Key: "key", Type: "secret", Label: "API key", Hint: "Your own server may not need one."},
-				{Key: "model", Type: "text", Label: "Model", Placeholder: triage.DefaultDecisionModel},
-				{Key: "temperature", Type: "number", Label: "Temperature", Advanced: true}, private,
+				{Key: "provider", Type: "select", Label: "Provider", Required: true, Options: []connector.Option{{Value: screeningOpenAI, Label: "OpenAI Decisions (recommended)"}, {Value: "compatible", Label: "Another provider or your own server"}}},
+				{Key: "url", Type: "url", Label: "API address", Placeholder: "https://openrouter.ai/api/v1", Hint: "Has to offer chat completions like OpenAI.", Only: other},
+				{Key: "key", Type: "secret", Label: "API key", Hint: "Only your own server may work without one."},
+				{Key: "model", Type: "text", Label: "Model", Hint: "Leave it empty with OpenAI Decisions to use " + triage.DefaultDecisionModel + "."},
+				{Key: "temperature", Type: "number", Label: "Temperature", Advanced: true, Only: other}, private,
 			},
 			Check: func(e settings.Entry) error { _, err := readScreening(e); return err },
 			Try: func(ctx context.Context, e settings.Entry) (string, error) {

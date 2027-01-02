@@ -266,6 +266,7 @@
       "type": "object",
       "properties": {
         "defaultOn": {"type":"boolean"},
+        "only": {"description":"Show the field only while the named one has this value, and send nothing for it otherwise.","type":"object","additionalProperties":false,"required":["key","value"],"properties":{"key":{"type":"string"},"value":{"type":"string"}}},
         "key": {
           "type": "string",
           "pattern": "^[a-z][a-zA-Z0-9_]{0,47}$"
