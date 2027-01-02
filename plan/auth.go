@@ -95,15 +95,9 @@ func save(path string, v any) error {
 	return os.Rename(f.Name(), path)
 }
 func withAccount(ctx context.Context, dir string, create bool, run func(*connection, string) error) error {
-	if dir == "" {
-		root, err := os.UserConfigDir()
-		if err != nil {
-			return err
-		}
-		dir = filepath.Join(root, "Waddleby", "PlanProbe")
-	}
-	if !filepath.IsAbs(dir) {
-		return errors.New("plan directory must be absolute")
+	dir, err := directory(dir)
+	if err != nil {
+		return err
 	}
 	if create {
 		if err := os.MkdirAll(dir, 0700); err != nil {
@@ -405,19 +399,7 @@ type Offer struct {
 
 // Offers reads the plan's model list once. It runs no model.
 func Offers(ctx context.Context, dir string, profiles inference.Profiles) ([]Offer, error) {
-	var a connection
-	// Turns wait for this lock, so the request happens after it.
-	if err := withAccount(ctx, dir, false, func(v *connection, path string) error {
-		err := v.authorize(ctx, path)
-		a = *v
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	// The settings page waits for this.
-	ctx, stop := context.WithTimeout(ctx, 5*time.Second)
-	defer stop()
-	names, err := a.models(ctx)
+	names, err := listed(ctx, dir)
 	if err != nil {
 		return nil, err
 	}

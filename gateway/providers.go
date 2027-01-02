@@ -59,7 +59,7 @@ func (c *Service) targets() ([]target, error) {
 	}
 	slices.Sort(providers)
 	for _, provider := range providers {
-		if googleService(provider) && c.Google == nil || !googleService(provider) && provider != "mcp" && !daily.Known(provider) && !c.Providers[provider] {
+		if googleService(provider) && c.providers().google == nil || !googleService(provider) && provider != "mcp" && !daily.Known(provider) && !c.Providers[provider] {
 			continue
 		}
 		f, err := settings.Read[settings.File](c.accountDir(provider), "config")
@@ -95,7 +95,7 @@ func (c *Service) targets() ([]target, error) {
 			case t3code.ID:
 				out = append(out, codingTarget(e))
 			case "slack":
-				if c.slack != nil && e.Credentials["client"] == c.slack.client.ClientID {
+				if _, ok := c.slackApp(e.Credentials["client"]); ok {
 					add("slack", "", nil)
 				}
 			case "notion":
@@ -212,7 +212,7 @@ func (c *Service) oauthToken(ctx context.Context, t target, key string) (string,
 	if t.Service == "notion" {
 		cfg = notionClient(g.Client, "")
 	} else {
-		if c.Google == nil {
+		if c.providers().google == nil {
 			return "", settings.ErrInvalid
 		}
 		app, ok := c.googleApp(g.Client)

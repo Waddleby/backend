@@ -15,6 +15,7 @@ import (
 
 	"waddleby.local/waddleby/bus"
 	"waddleby.local/waddleby/integration"
+	"waddleby.local/waddleby/setup"
 )
 
 // Client is used by the API only. The separate worker tool lane never
@@ -166,6 +167,14 @@ func (s *Service) ControlHandler() bus.Handler {
 			}
 			s.DiscardPendingReview(id)
 			return json.Marshal(struct{}{})
+		case "setup":
+			return reply(s.apps.files.Groups(ctx))
+		case "change-setup":
+			var in setup.Change
+			if json.Unmarshal(data, &in, json.RejectUnknownMembers(true)) != nil {
+				return nil, errDenied
+			}
+			return json.Marshal(s.apps.files.Change(ctx, in))
 		case "groups":
 			return s.Groups(ctx)
 		case "first":

@@ -2,7 +2,6 @@
 {{- if .Values.web.entry }}{{ $_ := set $ports "entry" 8080 }}{{ end }}
 {{- if .Values.metrics.enabled }}
 {{- $_ := set $ports "gateway" 0 }}{{- $_ := set $ports "worker" 0 }}{{- $_ := set $ports "agent" 0 }}
-{{- if ne .Values.triage "local" }}{{- $_ := set $ports "triage" 0 }}{{- end }}
 {{- end }}
 {{- range $role, $port := $ports }}
 ---

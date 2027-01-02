@@ -19,7 +19,7 @@ files = [
     "deploy/slack-manifest.py", "gateway/slack-manifest.json", "deploy/releases.md", "deploy/plan.md",
     "deploy/readiness.md", "deploy/content.md", "deploy/web.md", "deploy/README.md",
     "deploy/helm/waddleby/README.md", "deploy/helm/waddleby/values.yaml",
-    "compose.yaml", "deploy/compose/apps.json", "deploy/browser.md", "deploy/browser.py", "deploy/browser/seccomp.json",
+    "compose.yaml", "deploy/browser.md", "deploy/browser.py", "deploy/browser/seccomp.json",
 ]
 files += [f"deploy/compose/{name}.yaml" for name in (
     "browser", "caddy", "metrics", "metrics-triage", "model", "plan", "triage",
@@ -35,7 +35,7 @@ def compose(root, images, version):
         dest.parent.mkdir(parents=True, exist_ok=True)
         if source.is_symlink() or not source.is_file():
             raise ValueError(f"Expected a regular file at {name}")
-        if name not in {"compose.yaml", "deploy/compose/triage.yaml", "deploy/compose/model.yaml", "deploy/compose/browser.yaml"}:
+        if name not in {"compose.yaml", "deploy/compose/browser.yaml"}:
             shutil.copy(source, dest)
             continue
         config = yaml.safe_load(source.read_text())
@@ -50,7 +50,7 @@ def compose(root, images, version):
             browser["image"] = "${" + browser_image + ":-" + images["browser"] + "}"
         dest.write_text(yaml.safe_dump(config, sort_keys=False, width=4096))
 
-    # Check the final Compose model, including Caddy's !reset and both triage choices.
+    # Check the final Compose model, also with the overlays that are left from an upgrade.
     for overlay in ("triage", "model"):
         command = ["docker", "compose", "--env-file", "/dev/null", "-f", "compose.yaml",
                    "-f", f"deploy/compose/{overlay}.yaml", "-f", "deploy/compose/browser.yaml",
@@ -59,10 +59,9 @@ def compose(root, images, version):
         output = subprocess.check_output(command, cwd=root, env={
             "PATH": os.environ["PATH"], "HOME": os.environ["HOME"],
             "WADDLEBY_HOST": "example.test",
-            "WADDLEBY_TRIAGE_ENDPOINT": "http://model.test", "WADDLEBY_TRIAGE_MODEL": "test",
         })
         services = json.loads(output)["services"]
-        for role in ("chat", "worker", "gateway", "migrate", "agent", "triage", "browser", "browser-control", "browser-proxy"):
+        for role in ("chat", "worker", "gateway", "migrate", "agent", "browser", "browser-control", "browser-proxy"):
             expected = images.get(role, images["chat"])
             if "build" in services[role] or services[role].get("image") != expected:
                 raise ValueError(f"Unexpected build or image for {role}")

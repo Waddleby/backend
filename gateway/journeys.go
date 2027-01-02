@@ -87,8 +87,8 @@ func (c *Service) journeys(w http.ResponseWriter, r *http.Request) {
 	page := travelPage{Profiles: []travelProfile{}}
 	if req.Action == "places" {
 		search, source := daily.Search, "geo.admin.ch · swisstopo"
-		if c.Apple != nil {
-			search, source = c.Apple.Places, "Apple Maps"
+		if c.providers().apple != nil {
+			search, source = c.providers().apple.Places, "Apple Maps"
 		}
 		hits, err := search(ctx, req.Query)
 		if err != nil {

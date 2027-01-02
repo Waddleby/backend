@@ -143,7 +143,7 @@ func startManaged(t *testing.T, b *sideband, hold ...func(*managedCall)) (*fakeC
 	f := &fakeCalls{changed: make(chan struct{}), told: map[string]int{}, closed: make(chan struct{})}
 	s := New(nil)
 	m := &managedCall{ID: "046467dd-c16a-4c5d-9660-1b8066946222", Session: "live_1", store: f,
-		voice: &liveVoice{key: "key", transport: http.DefaultTransport}, url: b.url}
+		voice: &liveVoice{URL: OpenAIVoice, Key: "key", Model: LiveModel, transport: http.DefaultTransport}, url: b.url}
 	for _, set := range hold {
 		set(m)
 	}
@@ -315,7 +315,7 @@ func TestCallHoldsSession(t *testing.T) {
 	web.withdrawn = make(chan struct{})
 	resumed := func(c chat.LiveCall) func(*managedCall) {
 		return func(m *managedCall) {
-			old := s.resume(nil, c)
+			old := s.resume(&liveVoice{}, c)
 			m.holder, m.until = old.holder, old.until
 		}
 	}

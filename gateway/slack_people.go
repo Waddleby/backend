@@ -66,7 +66,7 @@ func (r slackRoute) fact(kind, id string) string {
 // slackRead performs one fixed lookup for a matched Socket Mode delivery. No
 // model-supplied URL, method, channel or query is accepted.
 func (c *Service) slackRead(ctx context.Context, route slackRoute, method string, args url.Values, dst any) bool {
-	if ctx.Err() != nil || time.Now().UnixMilli() < c.slack.retryAt.Load() || !c.current(route.target, route.rev) {
+	if ctx.Err() != nil || time.Now().UnixMilli() < c.slackRetry.Load() || !c.current(route.target, route.rev) {
 		return false
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://slack.com/api/"+method+"?"+args.Encode(), nil)
@@ -80,7 +80,7 @@ func (c *Service) slackRead(ctx context.Context, route slackRoute, method string
 	}
 	defer func() { _ = response.Body.Close() }()
 	if delay, ok := mcpclient.RetryAfter(response, time.Now()); ok {
-		c.slack.retryAt.Store(delay.Until.UnixMilli())
+		c.slackRetry.Store(delay.Until.UnixMilli())
 	}
 	return response.StatusCode == http.StatusOK && json.UnmarshalRead(io.LimitReader(response.Body, 512<<10), dst) == nil
 }
@@ -97,7 +97,7 @@ func (c *Service) slackPerson(ctx context.Context, r slackRoute, id string) stri
 	if !r.people || !slackID.MatchString(id) {
 		return ""
 	}
-	return c.slack.facts.get(r.fact("person", id), 24*time.Hour, func() string {
+	return c.slackFacts.get(r.fact("person", id), 24*time.Hour, func() string {
 		var reply struct {
 			OK   bool `json:"ok"`
 			User struct {
@@ -122,7 +122,7 @@ func (c *Service) slackChannel(ctx context.Context, r slackRoute, id string) str
 	if !r.channels || strings.HasPrefix(id, "D") {
 		return ""
 	}
-	return c.slack.facts.get(r.fact("channel", id), 24*time.Hour, func() string {
+	return c.slackFacts.get(r.fact("channel", id), 24*time.Hour, func() string {
 		var reply struct {
 			OK      bool `json:"ok"`
 			Channel struct {
@@ -141,7 +141,7 @@ func (c *Service) slackChannel(ctx context.Context, r slackRoute, id string) str
 // slackLink builds the same address as Copy link in Slack. The workspace host
 // comes from auth.test for this grant.
 func (c *Service) slackLink(ctx context.Context, r slackRoute, channel, ts, thread string) string {
-	host := c.slack.facts.get(r.fact("workspace", ""), 24*time.Hour, func() string {
+	host := c.slackFacts.get(r.fact("workspace", ""), 24*time.Hour, func() string {
 		var reply struct {
 			OK   bool   `json:"ok"`
 			URL  string `json:"url"`
@@ -169,7 +169,7 @@ func (c *Service) slackLink(ctx context.Context, r slackRoute, channel, ts, thre
 // followsThread asks whether Slack itself would notify the owner about a reply.
 // An unknown answer stays empty and leaves the judgment to the assistant.
 func (c *Service) followsThread(ctx context.Context, r slackRoute, channel, thread string) string {
-	return c.slack.facts.get(r.fact("thread", channel+thread), 10*time.Minute, func() string {
+	return c.slackFacts.get(r.fact("thread", channel+thread), 10*time.Minute, func() string {
 		var page struct {
 			OK       bool `json:"ok"`
 			Messages []struct {

@@ -23,7 +23,7 @@ if private.is_symlink() or private.stat().st_mode & 0o077:
     raise SystemExit("private/ must be a real directory accessible only to its owner")
 parser = argparse.ArgumentParser()
 parser.add_argument("--connector", action="append", default=[], help="Provision a scoped integration ID")
-parser.add_argument("--apps", nargs="+", help="Replace the list of enabled apps in private/apps.json")
+parser.add_argument("--apps", nargs="+", help="No longer needed, all apps are on the settings page")
 args = parser.parse_args()
 
 # These settings were removed. A zero paused work, so ignoring it would silently
@@ -63,47 +63,39 @@ ids.update(p.name.removeprefix("bus_connector_") for p in private.glob("bus_conn
 if any(not re.fullmatch("[a-z][a-z0-9_]{0,31}", key) for key in ids):
     raise SystemExit("Invalid connector ID")
 
-# Share one Compose overlay across all selected apps. Keep the variable
-# references literal so credentials are resolved by Compose only at startup.
+# Apps and their keys are on the settings page now. An installation from before has
+# private/apps.json in COMPOSE_FILE. It passes the old settings on, so that the next
+# start can take them over. Keep the variable references literal, so credentials are
+# resolved by Compose only at startup.
 apps_path = private / "apps.json"
-apps = args.apps
+if args.apps:
+    print("All apps are ready now. Add them in the web app under Settings.")
 if apps_path.is_symlink():
     raise SystemExit("Refusing apps.json symlink")
+overlay = None
 if apps_path.exists():
     try:
-        previous = json.loads(apps_path.read_text())["x-waddleby-apps"]
+        json.loads(apps_path.read_text())["x-waddleby-apps"]
     except (ValueError, KeyError, TypeError):
         raise SystemExit("Refusing to replace an unmanaged private/apps.json") from None
-    if not isinstance(previous, list) or not all(isinstance(app, str) for app in previous):
-        raise SystemExit("Refusing to replace an unmanaged private/apps.json")
-    if apps is None:
-        apps = previous
-if apps is not None:
-    catalog = json.loads((root / "deploy/compose/apps.json").read_text())
-    apps = list(dict.fromkeys(apps))
-    if not apps or any(app not in catalog for app in apps):
-        parser.error("Choose apps from " + ", ".join(catalog))
-    if "meet-events" in apps and "google" not in apps:
-        parser.error("meet-events requires google")
-    services, volumes, mounts = {}, {}, {}
-    for app in apps:
-        spec = catalog[app]
-        role = "chat" if app in ("voice", "push") else "gateway"
-        service = services.setdefault(role, {"environment": {}, "volumes": [], "secrets": []})
-        service["environment"].update(spec["environment"])
-        for mount in spec.get("volumes", []):
-            service["volumes"].append(mount)
-            volumes[mount.split(":")[0]] = {}
-        service["secrets"].extend(spec.get("secrets", {}))
-        mounts.update(spec.get("secrets", {}))
-    overlay = {
-        "x-waddleby-apps": apps,
-        "services": services,
-        "volumes": volumes,
-        "secrets": mounts,
+    carried = {
+        "gateway": (["GOOGLE_REDIRECT_URI", "MEET_EVENTS_TOPIC", "MEET_EVENTS_SUBSCRIPTION",
+                     "SLACK_REDIRECT_URI", "SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "SLACK_APP_TOKEN",
+                     "APPLE_TEAM", "APPLE_KEY_ID", "APPLE_WEATHER_SERVICE"],
+                    {"google_oauth": "google_oauth.json", "google_pubsub": "google_pubsub.json", "apple_maps_key": "apple_maps_key"}),
+        "chat": (["APPLE_TEAM", "APNS_TEAM", "APNS_KEY_ID", "APNS_TOPIC", "APNS_SANDBOX", "LIVE_VOICE_API_KEY"],
+                 {"apns_key": "apns_key"}),
     }
+    overlay = {"x-waddleby-apps": [], "services": {}, "secrets": {}}
+    for role, (variables, files) in carried.items():
+        found = {name: {"file": "./private/" + file} for name, file in files.items() if (private / file).is_file()}
+        overlay["services"][role] = {
+            "environment": {"WADDLEBY_" + name: "${WADDLEBY_" + name + ":-}" for name in variables},
+            "secrets": list(found),
+        }
+        overlay["secrets"].update(found)
 
-for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_gateway", "bus_agent", "bus_triage", "browser_token", "chrome_token"):
+for name in (*("bus_connector_" + key for key in sorted(ids)), "admin", "broker_db", "dump_db", "chat_db", "chat_token", "runtime_db", "bus_api", "bus_worker", "bus_gateway", "bus_agent", "browser_token", "chrome_token"):
     path = private / name
     if path.is_symlink():
         raise SystemExit(f"Refusing secret symlink {path}")
@@ -133,18 +125,17 @@ permissions = {
         ["_WADDLEBY_LOGIN.*", "_WADDLEBY_CONTROL.*", "_INBOX.>", "waddleby.v1.sync", "waddleby.v1.preview.*"],
     ),
     "gateway": (
-        ["_WADDLEBY_GATEWAY.*", "_WADDLEBY_CONTROL.*", "waddleby.v1.sync",
+        ["_WADDLEBY_GATEWAY.*", "_WADDLEBY_CONTROL.*", "_WADDLEBY_SCREEN.*", "waddleby.v1.sync",
          "waddleby.v1.integration.state", "waddleby.v1.integration.state.cancel"],
         ["waddleby.v1.gateway", "waddleby.v1.integration.control", "waddleby.v1.integration.control.cancel",
-         "_WADDLEBY_STATE.*"],
+         "_WADDLEBY_STATE.*", "waddleby.v1.triage"],
     ),
     "worker": (
         ["_WADDLEBY_STATE.*", "waddleby.v1.gateway", *event_permissions, "$JS.API.STREAM.CREATE.WADDLEBY_RESULT", "$JS.API.STREAM.UPDATE.WADDLEBY_RESULT",
          "$JS.API.STREAM.INFO.WADDLEBY_RESULT", "$JS.API.STREAM.MSG.GET.WADDLEBY_RESULT",
          "waddleby.v1.triage", "_WADDLEBY_CONNECTOR.>", "_WADDLEBY_AGENT.>", "waddleby.v1.sync", "waddleby.v1.infer.*", "waddleby.v1.control.*", "waddleby.v1.preview.*"],
-        ["waddleby.v1.integration.state", "waddleby.v1.integration.state.cancel", "_WADDLEBY_GATEWAY.*", "_INBOX.>", "waddleby.v1.sync", "waddleby.v1.delta.*", "waddleby.v1.connector.*"],
+        ["waddleby.v1.integration.state", "waddleby.v1.integration.state.cancel", "_WADDLEBY_GATEWAY.*", "_WADDLEBY_SCREEN.*", "_INBOX.>", "waddleby.v1.sync", "waddleby.v1.delta.*", "waddleby.v1.connector.*"],
     ),
-    "triage": (["_INBOX.>"], ["waddleby.v1.triage"]),
     "agent": (["_WADDLEBY_LOGIN.*","_INBOX.>", "waddleby.v1.delta.*", "waddleby.v1.result.*"], ["waddleby.v1.plan","_INBOX.>", "_WADDLEBY_AGENT.>", "waddleby.v1.infer.*", "waddleby.v1.control.*"]),
 }
 for key in sorted(ids):
@@ -164,7 +155,7 @@ if not path.exists() or path.read_text() != config:
     temp.chmod(0o444)
     temp.replace(path)
 
-if apps is not None:
+if overlay is not None:
     text = json.dumps(overlay, indent=2) + "\n"
     if not apps_path.exists() or apps_path.read_text() != text:
         temp = private / ("apps." + secrets.token_hex(8))

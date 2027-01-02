@@ -52,7 +52,7 @@ func (f Form) Valid() bool {
 	seen := map[string]bool{"id": true, "constructor": true, "prototype": true}
 	for _, field := range f.Fields {
 		if field.DefaultOn && field.Type != "toggle" || !configKey.MatchString(field.Key) || seen[field.Key] || field.Label == "" || len(field.Label) > 128 || len(field.Hint) > 512 || len(field.Placeholder) > 256 ||
-			!slices.Contains([]string{"text", "secret", "url", "toggle", "select", "list", "number", "multiline"}, field.Type) ||
+			!slices.Contains([]string{"text", "secret", "url", "toggle", "select", "list", "number", "multiline", "file"}, field.Type) ||
 			(field.Key == "token" && field.Type != "secret") || (field.Key == "name" && (field.Type != "text" || !field.Required)) ||
 			(field.Type == "select") != (len(field.Options) > 0) || len(field.Options) > 64 {
 			return false

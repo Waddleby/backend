@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -222,7 +223,7 @@ func (c *Service) slackDelivery(ctx context.Context, frame slackEnvelope, now ti
 		if msg.User == user {
 			// Slack follows a thread for its author. Later replies concern the owner.
 			if msg.Type == "message" && msg.Thread != "" {
-				c.slack.facts.set(t.fact("thread", msg.Channel+msg.Thread), connector.AudienceThread, time.Hour)
+				c.slackFacts.set(t.fact("thread", msg.Channel+msg.Thread), connector.AudienceThread, time.Hour)
 			}
 			if err := c.noteSlackRequest(ctx, t, frame); err != nil {
 				return err
@@ -285,21 +286,22 @@ func (c *Service) storeSlackObservation(ctx context.Context, t slackRoute, frame
 	return c.Store.Webhook(ctx, a, frame.Payload.ID, description, channel, detail.origin, at)
 }
 
-func (c *Service) slackActive() bool {
+// slackActive reports whether an account of this app wants events.
+func (c *Service) slackActive(app slackApp) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	routes, err := c.slackRoutes()
-	return err == nil && len(routes) > 0
+	return err == nil && slices.ContainsFunc(routes, func(r slackRoute) bool { return r.Entry.Credentials["client"] == app.client.ClientID })
 }
 
-// One outbound socket per installation. The app token is used only to
+// One outbound socket per app. The app token is used only to
 // obtain a short-lived WSS URL, never to read or write as a user.
-func (c *Service) slackSocket(ctx context.Context) error {
+func (c *Service) slackSocket(ctx context.Context, app slackApp) error {
 	req, err := http.NewRequestWithContext(ctx, "POST", "https://slack.com/api/apps.connections.open", nil)
 	if err != nil {
 		return errDenied
 	}
-	req.Header.Set("Authorization", "Bearer "+c.slack.appToken)
+	req.Header.Set("Authorization", "Bearer "+app.appToken)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	res, err := noRedirect.Do(req)
 	if err != nil {
@@ -379,17 +381,26 @@ func (c *Service) ackSlack(ctx context.Context, conn *websocket.Conn, frame slac
 }
 
 func (c *Service) ServeSlack(ctx context.Context) error {
-	if c.slack == nil || c.slack.appToken == "" {
-		return nil
-	}
+	return c.withProviders(ctx, func(ctx context.Context) {
+		var apps sync.WaitGroup
+		for _, app := range c.providers().slack {
+			if app.appToken != "" {
+				apps.Go(func() { c.serveSlackApp(ctx, app) })
+			}
+		}
+		apps.Wait()
+	})
+}
+
+func (c *Service) serveSlackApp(ctx context.Context, app slackApp) {
 	backoff := time.Second
 	for ctx.Err() == nil {
 		delay := 5 * time.Second
-		if c.slackActive() {
+		if c.slackActive(app) {
 			started := time.Now()
 			session, stop := context.WithCancel(ctx)
 			done := make(chan error, 1)
-			go func() { done <- c.slackSocket(session) }()
+			go func() { done <- c.slackSocket(session, app) }()
 			var err error
 			for running := true; running; {
 				select {
@@ -399,14 +410,14 @@ func (c *Service) ServeSlack(ctx context.Context) error {
 					}
 					running = false
 				case <-time.After(10 * time.Second):
-					if !c.slackActive() {
+					if !c.slackActive(app) {
 						stop()
 					}
 				}
 			}
 			stop()
 			if ctx.Err() != nil {
-				return nil
+				return
 			}
 			if err == nil || time.Since(started) > time.Minute {
 				backoff = time.Second
@@ -419,9 +430,8 @@ func (c *Service) ServeSlack(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-time.After(delay):
 		}
 	}
-	return nil
 }

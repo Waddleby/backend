@@ -20,7 +20,7 @@ func TestWebLoginCancellation(t *testing.T) {
 	if err := os.Chmod(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	login := WebLogin(dir, nil)
+	login := WebLogin(dir, &Models{dir: dir})
 	if login(t.Context(), "status") != "disconnected" || login(t.Context(), "start https://example.org/auth/callback") != "unavailable" {
 		t.Fatal("invalid initial status or redirect")
 	}

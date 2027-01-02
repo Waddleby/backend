@@ -50,7 +50,7 @@ func (s *Store) dispatch(ctx context.Context, now time.Time, reminder bool) (*Jo
 
 func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, criticalOnly bool) (*Job, error) {
 	policy := s.schedule
-	if !reminder && !policy.scheduledAI && !policy.connectorChecks {
+	if !reminder && !policy.runsAI() && !policy.checksApps() {
 		return nil, nil
 	}
 	var due bool
@@ -63,7 +63,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 	err := s.withClock(ctx, "dispatch", func(tx pgx.Tx) error {
 		canSchedule, canCheckConnector := true, false
 		if !reminder {
-			canCheckConnector = policy.connectorChecks
+			canCheckConnector = policy.checksApps()
 			if canCheckConnector {
 				var err error
 				next, err = s.claimEvent(ctx, tx, policy, now, true)
@@ -75,7 +75,7 @@ func (s *Store) dispatchDue(ctx context.Context, now time.Time, reminder, critic
 			if criticalOnly {
 				return nil
 			}
-			canSchedule = policy.scheduledAI
+			canSchedule = policy.runsAI()
 			if !canSchedule && !canCheckConnector {
 				return nil
 			}

@@ -233,6 +233,35 @@
       "required": ["accounts"],
       "additionalProperties": false
     },
+    "ServerReply": {"type":"object","additionalProperties":false,"properties":{"problem":{"type":"string"},"message":{"type":"string"},"conflict":{"type":"boolean"}}},
+    "ServerSettings": {
+      "type":"object","additionalProperties":false,"required":["groups"],
+      "properties":{
+        "groups":{"type":"array","items":{"$ref":"#/$defs/ServerGroup"}},
+        "missing":{"description":"Forms whose service does not answer now.","type":"array","items":{"type":"string"}}
+      }
+    },
+    "ServerGroup": {
+      "type":"object","additionalProperties":false,"required":["id","section","title","rev","fields","entries"],
+      "properties":{
+        "id":{"type":"string"},"section":{"description":"Such as apps, models or background. Show a form of an unknown section too.","type":"string"},
+        "title":{"type":"string"},"description":{"type":"string"},
+        "address":{"description":"To copy into the form of a provider.","type":"string"},
+        "guide":{"description":"A page of the public guide.","type":"string"},
+        "several":{"type":"boolean"},"fixed":{"description":"Entries cannot be added or removed.","type":"boolean"},"test":{"type":"boolean"},
+        "rev":{"type":"string"},
+        "fields":{"type":"array","items":{"$ref":"#/$defs/ConfigField"}},
+        "entries":{"type":"array","items":{
+          "type":"object","additionalProperties":false,"required":["id","name","values"],
+          "properties":{
+            "id":{"type":"string"},"name":{"type":"string"},"note":{"type":"string"},
+            "values":{"type":"object","additionalProperties":{"type":["string","boolean","number","array"]}},
+            "kept":{"description":"Secret fields that are saved. Their values never leave the server.","type":"array","items":{"type":"string"}},
+            "fields":{"description":"Replaces the fields of the form for this entry.","type":"array","items":{"$ref":"#/$defs/ConfigField"}}
+          }
+        }}
+      }
+    },
     "ConfigField": {
       "type": "object",
       "properties": {
@@ -245,6 +274,7 @@
           "enum": [
             "text",
             "secret",
+            "file",
             "url",
             "toggle",
             "select",

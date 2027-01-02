@@ -160,7 +160,7 @@ const dueTasks = ` FROM chat_tasks k JOIN topics t ON t.id=k.topic_id
 // wakeTasks resumes one task whose own check is due. A stop that commits first
 // leaves nothing to claim, because both hold the clock lock.
 func (s *Store) wakeTasks(ctx context.Context, now time.Time) error {
-	if !s.schedule.scheduledAI {
+	if !s.schedule.runsAI() {
 		return nil
 	}
 	var due bool

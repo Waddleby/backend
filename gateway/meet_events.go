@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -36,13 +37,13 @@ type meetQueue interface {
 	MeetReady(context.Context, turn.ToolAccount, string, time.Time, time.Time) error
 }
 
-type meetEvents struct {
+// googleEvents is where Google reports changes for the accounts of one app.
+type googleEvents struct {
 	topic, subscription string
 	credentials         jwt.Config
-	queue               meetQueue
 }
 
-func (c *Service) ConfigureMeetEvents(topic, subscription, raw string) error {
+func newGoogleEvents(topic, subscription, raw string) (*googleEvents, error) {
 	var identity struct {
 		Type  string `json:"type"`
 		Email string `json:"client_email"`
@@ -51,14 +52,12 @@ func (c *Service) ConfigureMeetEvents(topic, subscription, raw string) error {
 	}
 	valid := regexp.MustCompile(`^projects/([a-zA-Z0-9-]+)/(topics|subscriptions)/[a-zA-Z][a-zA-Z0-9_.~-]{2,254}$`)
 	a, b := valid.FindStringSubmatch(topic), valid.FindStringSubmatch(subscription)
-	queue, ok := c.Store.(meetQueue)
-	if !ok || c.Google == nil || a == nil || b == nil || a[1] != b[1] || a[2] != "topics" || b[2] != "subscriptions" || json.Unmarshal([]byte(raw), &identity) != nil || identity.Type != "service_account" || identity.Email == "" || identity.Key == "" {
-		return errors.New("configure the dedicated Meet Pub/Sub topic, pull subscription and subscriber secret")
+	if a == nil || b == nil || a[1] != b[1] || a[2] != "topics" || b[2] != "subscriptions" || json.Unmarshal([]byte(raw), &identity) != nil || identity.Type != "service_account" || identity.Email == "" || identity.Key == "" {
+		return nil, errors.New("configure the dedicated Meet Pub/Sub topic, pull subscription and subscriber secret")
 	}
 	// Pin the issuer endpoint. The subscriber can only consume Pub/Sub. Each
 	// Workspace subscription and every Meet read uses the chosen user's grant.
-	c.events = &meetEvents{topic, subscription, jwt.Config{Email: identity.Email, PrivateKey: []byte(identity.Key), PrivateKeyID: identity.KeyID, TokenURL: "https://oauth2.googleapis.com/token", Scopes: []string{"https://www.googleapis.com/auth/pubsub"}}, queue}
-	return nil
+	return &googleEvents{topic, subscription, jwt.Config{Email: identity.Email, PrivateKey: []byte(identity.Key), PrivateKeyID: identity.KeyID, TokenURL: "https://oauth2.googleapis.com/token", Scopes: []string{"https://www.googleapis.com/auth/pubsub"}}}, nil
 }
 
 // Caller holds c.mu. A changed revision, revoked account, or disabled event
@@ -71,13 +70,13 @@ func (c *Service) meetGrant(id string) (turn.ToolAccount, target, bool) {
 	mt, mp, err := c.lookup(p.Notes)
 	_, calendarOK := permitted(cal, p, turn.ToolQuery{Tool: "list_events"}, true)
 	_, readOK := permitted(mt, mp, turn.ToolQuery{Tool: "read_meet_transcript"}, true)
-	if err != nil || mt.Service != "meet" || !c.ownsTopic(mt) || !calendarOK || !readOK || mp.Rev != p.NotesRev {
+	if err != nil || mt.Service != "meet" || c.eventsFor(mt) == nil || !calendarOK || !readOK || mp.Rev != p.NotesRev {
 		return turn.ToolAccount{}, target{}, false
 	}
 	return turn.ToolAccount{ID: id, Service: "calendar", Principal: cal.Entry.GrantID, Revision: p.Rev, Notes: p.Notes, NotesRev: p.NotesRev, Poll: true}, mt, true
 }
 
-func (c *Service) eventGrants() ([]turn.ToolAccount, error) {
+func (c *Service) eventGrants(app GoogleApp) ([]turn.ToolAccount, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	targets, err := c.targets()
@@ -89,7 +88,7 @@ func (c *Service) eventGrants() ([]turn.ToolAccount, error) {
 		if t.Service != "calendar" {
 			continue
 		}
-		if a, _, ok := c.meetGrant(t.ID); ok {
+		if a, mt, ok := c.meetGrant(t.ID); ok && c.linkedApp(mt.Entry) == app.ClientID {
 			grants = append(grants, a)
 		}
 	}
@@ -200,11 +199,15 @@ func ensureSubscription(ctx context.Context, g googleReader, topic, space string
 	return s, nil
 }
 
-func (c *Service) syncWatches(ctx context.Context, grants []turn.ToolAccount) (map[string][]meetWatch, bool) {
+func (c *Service) syncWatches(ctx context.Context, events *googleEvents, grants []turn.ToolAccount) (map[string][]meetWatch, bool) {
+	queue, ok := c.Store.(meetQueue)
+	if !ok {
+		return nil, false
+	}
 	watches := map[string][]meetWatch{}
 	complete := true
 	for _, a := range grants {
-		codes, err := c.events.queue.MeetSpaces(ctx, a)
+		codes, err := queue.MeetSpaces(ctx, a)
 		if err != nil {
 			complete = false
 			continue
@@ -217,7 +220,7 @@ func (c *Service) syncWatches(ctx context.Context, grants []turn.ToolAccount) (m
 			complete = false
 			continue
 		}
-		known, err := subscriptions(ctx, g, c.events.topic)
+		known, err := subscriptions(ctx, g, events.topic)
 		if err != nil {
 			complete = false
 			continue
@@ -234,7 +237,7 @@ func (c *Service) syncWatches(ctx context.Context, grants []turn.ToolAccount) (m
 				complete = false
 				continue
 			}
-			sub, err := ensureSubscription(ctx, g, c.events.topic, space.Name, known, time.Now())
+			sub, err := ensureSubscription(ctx, g, events.topic, space.Name, known, time.Now())
 			if err != nil {
 				complete = false
 				continue
@@ -312,8 +315,8 @@ func (c *Service) receiveMeet(ctx context.Context, item meetMessage, watches map
 		if artifact.Name != data.Transcript.Name || artifact.State != "FILE_GENERATED" {
 			return errPendingMeet
 		}
-		if g.current() {
-			if err = c.events.queue.MeetReady(ctx, watch.grant, watch.code, rec.Start, rec.End); err != nil {
+		if queue, ok := c.Store.(meetQueue); ok && g.current() {
+			if err = queue.MeetReady(ctx, watch.grant, watch.code, rec.Start, rec.End); err != nil {
 				return err
 			}
 		}
@@ -351,11 +354,11 @@ func pubsubCall(ctx context.Context, client *http.Client, subscription, action s
 	return json.Unmarshal(raw, output)
 }
 
-func (c *Service) pullMeet(ctx context.Context, client *http.Client, watches map[string][]meetWatch) error {
+func (c *Service) pullMeet(ctx context.Context, client *http.Client, subscription string, watches map[string][]meetWatch) error {
 	var batch struct {
 		Received []meetMessage `json:"receivedMessages"`
 	}
-	if err := pubsubCall(ctx, client, c.events.subscription, "pull", map[string]int{"maxMessages": 8}, &batch); err != nil {
+	if err := pubsubCall(ctx, client, subscription, "pull", map[string]int{"maxMessages": 8}, &batch); err != nil {
 		return err
 	}
 	var ack []string
@@ -376,18 +379,28 @@ func (c *Service) pullMeet(ctx context.Context, client *http.Client, watches map
 		ack = append(ack, item.Ack)
 	}
 	if len(ack) > 0 {
-		if err := pubsubCall(ctx, client, c.events.subscription, "acknowledge", map[string]any{"ackIds": ack}, nil); err != nil {
+		if err := pubsubCall(ctx, client, subscription, "acknowledge", map[string]any{"ackIds": ack}, nil); err != nil {
 			return err
 		}
 	}
 	return failed
 }
 
+// ServeMeetEvents listens to the topic of every app that has one.
 func (c *Service) ServeMeetEvents(ctx context.Context) error {
-	if c.events == nil {
-		return nil
-	}
-	tokens := c.events.credentials.TokenSource(context.WithValue(ctx, oauth2.HTTPClient, noRedirect))
+	return c.withProviders(ctx, func(ctx context.Context) {
+		var apps sync.WaitGroup
+		for _, app := range c.providers().google {
+			if app.events != nil {
+				apps.Go(func() { c.serveEvents(ctx, app) })
+			}
+		}
+		apps.Wait()
+	})
+}
+
+func (c *Service) serveEvents(ctx context.Context, app GoogleApp) {
+	tokens := app.events.credentials.TokenSource(context.WithValue(ctx, oauth2.HTTPClient, noRedirect))
 	client := &http.Client{Transport: &oauth2.Transport{Source: tokens}, Timeout: 40 * time.Second, CheckRedirect: noRedirect.CheckRedirect}
 	var watches map[string][]meetWatch
 	var refresh time.Time
@@ -395,13 +408,13 @@ func (c *Service) ServeMeetEvents(ctx context.Context) error {
 	for ctx.Err() == nil {
 		wait := time.Second
 		if time.Now().After(refresh) {
-			grants, err := c.eventGrants()
+			grants, err := c.eventGrants(app)
 			if err != nil {
 				watches = nil
 			} else {
 				scan, cancel := context.WithTimeout(ctx, 45*time.Second)
 				var complete bool
-				watches, complete = c.syncWatches(scan, grants)
+				watches, complete = c.syncWatches(scan, app.events, grants)
 				cancel()
 				if !complete && !warned {
 					slog.Warn("Meet subscription check incomplete, scheduled recaps remain active")
@@ -410,9 +423,9 @@ func (c *Service) ServeMeetEvents(ctx context.Context) error {
 			}
 			refresh = time.Now().Add(2 * time.Minute)
 		}
-		if len(watches) == 0 && !c.mailWatched() {
+		if len(watches) == 0 && !c.mailWatched(app) {
 			wait = 30 * time.Second
-		} else if err := c.pullMeet(ctx, client, watches); err != nil {
+		} else if err := c.pullMeet(ctx, client, app.events.subscription, watches); err != nil {
 			if ctx.Err() == nil && !errors.Is(err, errPendingMeet) {
 				c.Metrics.Warn("meet", err)
 			}
@@ -420,9 +433,8 @@ func (c *Service) ServeMeetEvents(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-time.After(wait):
 		}
 	}
-	return nil
 }

@@ -21,42 +21,16 @@ secretRevision: "1"
 # Stop application writers before a backup or schema upgrade.
 maintenance: false
 timezone: Europe/Zurich
-# Model and reasoning effort per kind of work, for example {wren: {model: gpt-6.3-astra}}.
-# pip: Main Chat, robin: topics and follow-ups, wren: sorting updates, kite: research and checks,
-# kite-complex: contradictory evidence and combined research, owl: memory, lark: briefs, jay: browser.
-models: {}
-triage: local
-# Leave empty for OpenAI Decisions. Otherwise an OpenAI-compatible chat
-# completions URL, or a base URL that ends in /v1, and the model there.
-triageProvider: {endpoint: "", model: ""}
-# Scheduled work and notifications use the server's local day.
-usage:
-  scheduledAI: true
-  connectorChecks: true
-  triageMonthlyTokens: 50000000
+# Apps, keys, models and background work are on the settings page of the web app.
+# Set one of these to false to hide it there.
 connectors:
-  github: false
-  linear: false
-  notion: false
-  homeassistant: false
-  t3code: false
+  github: true
+  linear: true
+  notion: true
+  homeassistant: true
+  t3code: true
   # Unofficial. It signs in as you, and Discord may close such accounts.
-  discord: false
-  # Google and Slack return to web.origin after sign-in. Register
-  # /oauth/google/callback and /oauth/slack/callback below it.
-  google: false
-  slack: false
-  meetTopic: ""
-  meetSubscription: ""
-  # Apple Weather and Apple Maps, with a key from your developer account.
-  apple: {team: "", keyID: "", weatherService: ""}
-voice: false
-push:
-  topic: ""
-  # Empty uses connectors.apple.team.
-  team: ""
-  keyID: ""
-  sandbox: false
+  discord: true
 
 # A browser that you and Pip can use. Read "Browser" in README.md first, because
 # every node that can run the browser needs a security profile.
@@ -114,16 +88,15 @@ network:
   dnsCIDR: ""
   # Public IPv4 TCP 443 only. Required for the selected remote model provider.
   agentHTTPS: true
-  # Connector traffic and API traffic are independently opt-in.
-  gatewayHTTPS: false
+  # The same for connected apps and the quick check of updates.
+  gatewayHTTPS: true
   # A Home Assistant server on a private address, as an IPv4 /32. Leave empty if
   # it is reachable over public HTTPS.
   homeAssistant: {cidr: "", port: 8123}
-  # A triageProvider on a private address, as an IPv4 /32. Triage then reaches
-  # only this address. Leave empty for a provider over public HTTPS.
+  # A model on your own server for the quick check, as an IPv4 /32.
   triage: {cidr: "", port: 443}
-  # Enable for voice or push.
-  apiHTTPS: false
+  # The same for calls and for push notifications.
+  apiHTTPS: true
   # Add any publicly numbered cluster, service, node or internal ranges here.
   excludeCIDRs: []
 
@@ -146,9 +119,6 @@ resources:
   agent:
     requests: {cpu: 250m, memory: 256Mi, ephemeral-storage: 128Mi}
     limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 512Mi}
-  triage:
-    requests: {cpu: 25m, memory: 32Mi, ephemeral-storage: 32Mi}
-    limits: {cpu: 500m, memory: 192Mi, ephemeral-storage: 128Mi}
   migrate:
     requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
     limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 256Mi}

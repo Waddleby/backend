@@ -23,7 +23,7 @@ func TestLiveSignaling(t *testing.T) {
 		want    int
 	}{{"", false, 401}, {owner, false, 404}, {owner, true, 422}} {
 		if tc.enabled {
-			s.EnableVoice(func() string { return "fixture" })
+			s.EnableVoice(func() VoiceProvider { return VoiceProvider{URL: OpenAIVoice, Key: "fixture", Model: LiveModel} })
 		}
 		r := httptest.NewRequest("POST", "/v1/chat/voice", strings.NewReader(`{"transport":{"type":"sip"}}`))
 		r.Header.Set("X-Waddleby-Contract", "v1")
@@ -35,7 +35,7 @@ func TestLiveSignaling(t *testing.T) {
 		}
 	}
 	for _, status := range []int{201, 307, 429} {
-		v := liveVoice{key: "test", transport: fakeLive(func(r *http.Request) (*http.Response, error) {
+		v := liveVoice{URL: OpenAIVoice, Key: "test", Model: LiveModel, transport: fakeLive(func(r *http.Request) (*http.Response, error) {
 			var body struct {
 				Session struct {
 					Instructions string `json:"instructions"`
@@ -51,7 +51,7 @@ func TestLiveSignaling(t *testing.T) {
 			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"session":{"id":"private"},"transport":{"type":"webrtc","sdp":"v=0 answer"}}`))}, nil
 		})}
 		data := voiceLibrary{Options: map[string]string{"length": "Step by step", "pace": "Relaxed"}}
-		session, _ := data.session("marin", "normal", false, chat.CallProfile{Name: "River"})
+		session, _ := data.session(LiveModel, "marin", "normal", false, chat.CallProfile{Name: "River"})
 		answer, id, ok := v.answer(t.Context(), "offer", session)
 		if ok != (status == 201) || ok && (answer != "v=0 answer" || id != "private") || !ok && answer != "" {
 			t.Fatal(status, ok)

@@ -117,12 +117,40 @@ func Levels(model string) []string {
 	return levels
 }
 
+// KnownModels lists the documented models, the newest first.
+func KnownModels() []string {
+	return slices.SortedFunc(maps.Keys(documented), func(a, b string) int { return strings.Compare(b, a) })
+}
+
+// Recommended is what a profile runs with until the owner chooses.
+func Recommended(profile string) Preference {
+	if profile == "kite-complex" {
+		return recommended[combineWork]
+	}
+	return recommended[profile]
+}
+
+// EffortError names a level that a model doesn't have.
+type EffortError struct {
+	Model, Effort string
+	Levels        []string
+}
+
+func (e EffortError) Error() string {
+	return fmt.Sprintf("%s has no reasoning level %q, use %s", e.Model, e.Effort, strings.Join(e.Levels, ", "))
+}
+
+// Hint is the same for the settings page.
+func (e EffortError) Hint() string {
+	return e.Model + " doesn’t have this thinking level. It has " + strings.Join(e.Levels, ", ") + "."
+}
+
 func checkEffort(p Preference) error {
 	levels := Levels(p.Model)
 	if levels == nil || p.Effort == "default" || slices.Contains(levels, p.Effort) {
 		return nil
 	}
-	return fmt.Errorf("%s has no reasoning level %q, use %s", p.Model, p.Effort, strings.Join(levels, ", "))
+	return EffortError{p.Model, p.Effort, levels}
 }
 
 // duties lists the kinds of turns that can use a model of their own.

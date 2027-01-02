@@ -40,23 +40,22 @@ type Service struct {
 	ReplacePeople func(context.Context, []integration.PersonAlias) error
 	ReviewChanged func()
 	Resume        func(context.Context, string, string, []integration.ToolApproval) (bool, error)
-	events        *meetEvents
 	people        recognition
 	receipts      receiptSnapshot
-	Apple         *daily.Apple
 	discordLinks  map[string]*discordLink
 	discordHost
 	homeHost
 	codingHost
-	slack     *slackApp
+	slackState
 	Providers map[string]bool
 	gatewayState
 
 	Zone  string
 	Root  string
 	Store Store
-	// The owner's apps at Google. Each account signs in with one of them.
-	Google []GoogleApp
+	// Origin is where Google and Slack return to.
+	Origin string
+	apps   providerApps
 	// Take grants before mu. Ingestion holds a shared grant through worker
 	// persistence. Edits serialize withdrawal, configuration and alias updates
 	// without blocking unrelated approval snapshots on a worker round trip.
@@ -160,11 +159,11 @@ func (c *Service) snapshot(suggestions map[string]integration.AccountHints) (pan
 		switch id {
 		case "mcp":
 		case "homeassistant", "github", "linear", "notion", "slack", "discord", t3code.ID:
-			if !c.Providers[id] || id == "slack" && c.slack == nil {
+			if !c.Providers[id] || id == "slack" && len(c.providers().slack) == 0 {
 				continue
 			}
 		case "google":
-			if c.Google != nil {
+			if c.providers().google != nil {
 				for _, service := range googleProducts {
 					f, err := settings.Read[settings.File](c.accountDir(service), "config")
 					if err != nil {
@@ -196,6 +195,9 @@ func (c *Service) snapshot(suggestions map[string]integration.AccountHints) (pan
 		}
 		g := group{Live: live, Rev: f.Rev, FormRev: live.Form.Revision()}
 		for _, entry := range f.Entries {
+			if id == "slack" {
+				entry.App = entry.Credentials["client"]
+			}
 			g.Entries = append(g.Entries, settings.Public(live.Form, entry))
 			if id == "discord" && c.discordOnline(entry.ID) || id == home.ID && c.homeClient(entry.ID) != nil && c.homeClient(entry.ID).Connected() {
 				if g.Ready == nil {
@@ -268,7 +270,7 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 		// Editing labels, area and filters does not change the grant. Only
 		// permission changes or explicit reauthorization require a browser hop.
 		for _, prior := range file.Entries {
-			if prior.ID == in.bound.ID && prior.Write == in.bound.Write && prior.Filters == in.bound.Filters && prior.OtherContacts == in.bound.OtherContacts && prior.Directory == in.bound.Directory && prior.URL == in.bound.URL && !in.Reauthorize && (in.bound.App == "" || in.bound.App == c.linkedApp(prior)) {
+			if prior.ID == in.bound.ID && prior.Write == in.bound.Write && prior.Filters == in.bound.Filters && prior.OtherContacts == in.bound.OtherContacts && prior.Directory == in.bound.Directory && prior.URL == in.bound.URL && !in.Reauthorize && (in.bound.App == "" || in.bound.App == c.appOf(in.Service, prior)) {
 				in.bound.App = ""
 				err = c.apply(r.Context(), in)
 				if err != nil {

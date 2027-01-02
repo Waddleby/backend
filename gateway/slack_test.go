@@ -34,12 +34,10 @@ func TestSlackLink(t *testing.T) {
 	in := change{Service: "slack", FormRev: form.Revision(), Entry: settings.Values{"name": "Team", "events": true}}
 	send(t, mux, "fixture-session", &in, 404)
 	const redirect = "https://console.example/oauth/slack/callback"
-	if c.ConfigureSlack("123", "test", "xapp-example", "http://external.example/oauth/slack/callback") == nil {
+	if _, err := newSlackApp("Team", "123", "test", "xapp-example", "http://external.example/oauth/slack/callback"); err == nil {
 		t.Fatal("insecure callback")
 	}
-	if err := c.ConfigureSlack("123", "test", "xapp-example", redirect); err != nil {
-		t.Fatal(err)
-	}
+	app := useSlack(t, c, redirect)
 	data, _ := json.Marshal(in)
 	req := httptest.NewRequest("POST", "https://console.example/v1/settings", strings.NewReader(string(data)))
 	req.Header.Set("Authorization", "Bearer fixture-session")
@@ -68,7 +66,7 @@ func TestSlackLink(t *testing.T) {
 		if !ok || id != "123" || key != "test" || r.URL.String() != "https://slack.com/api/oauth.v2.access" || r.FormValue("code") != "fixture" {
 			t.Fatal("incorrect exchange")
 		}
-		grant := `{"ok":true,"team":{"id":"T1"},"app_id":"A1","authed_user":{"id":"U1","token_type":"user","scope":"` + strings.Join(c.slack.client.Scopes, ",") + `","access_token":"xoxp-hidden"}}`
+		grant := `{"ok":true,"team":{"id":"T1"},"app_id":"A1","authed_user":{"id":"U1","token_type":"user","scope":"` + strings.Join(app.client.Scopes, ",") + `","access_token":"xoxp-hidden"}}`
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(grant))}, nil
 	})
 	callback := func(cookie bool, want int) {
@@ -132,7 +130,7 @@ func TestSlackLink(t *testing.T) {
 	})
 	ctx := t.Context()
 	_, pol, err := c.lookup(entry.ID)
-	if err != nil || len(pol.Tools) != 6 || !pol.Automation || !c.slackActive() {
+	if err != nil || len(pol.Tools) != 6 || !pol.Automation || !c.slackActive(c.providers().slack[0]) {
 		t.Fatal("missing default tools", err)
 	}
 	if err := c.changePolicy(ctx, gatewayEdit{Action: "discover", ID: entry.ID, Rev: pol.Rev}); err == nil {
@@ -211,14 +209,23 @@ func (s *slackStore) Webhook(_ context.Context, a connector.Account, id, kind, c
 	s.origins = append(s.origins, origin.Clean())
 	return nil
 }
+
+func useSlack(t *testing.T, c *Service, redirect string) slackApp {
+	t.Helper()
+	app, err := newSlackApp("Team", "123", "test", "xapp-example", redirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.useProviders(&providerSet{slack: []slackApp{app}})
+	return app
+}
+
 func TestSlackSocket(t *testing.T) {
 	c, _ := testServer(t)
 	f := &slackStore{}
 	c.Store = f
 	c.Providers["slack"] = true
-	if err := c.ConfigureSlack("123", "test", "xapp-example", "https://console.example/oauth/slack/callback"); err != nil {
-		t.Fatal(err)
-	}
+	useSlack(t, c, "https://console.example/oauth/slack/callback")
 	if err := os.Mkdir(c.accountDir("slack"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +243,7 @@ func TestSlackSocket(t *testing.T) {
 	if _, ok := permitted(target, policy, turn.ToolQuery{Tool: write.Name}, false); ok {
 		t.Fatal("write escaped approval")
 	}
-	if !c.slackActive() {
+	if !c.slackActive(c.providers().slack[0]) {
 		t.Fatal("live update opt-in did not activate defaults")
 	}
 	save := func() {
@@ -245,7 +252,7 @@ func TestSlackSocket(t *testing.T) {
 		}
 	}
 	save()
-	if !c.slackActive() {
+	if !c.slackActive(c.providers().slack[0]) {
 		t.Fatal("missing consent")
 	}
 	original := http.DefaultTransport
@@ -317,7 +324,7 @@ func TestSlackSocket(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, kind := range []string{"reaction_added", "reaction_removed"} {
-				c.slack.retryAt.Store(0)
+				c.slackRetry.Store(0)
 				policy.Tools[2].Mode = tc.mode
 				save()
 				reads := 0
@@ -371,7 +378,7 @@ func TestSlackSocket(t *testing.T) {
 	policy.Tools[0].Mode = "blocked"
 	save()
 	deliver(frame)
-	if c.slackActive() || len(f.got) != count {
+	if c.slackActive(c.providers().slack[0]) || len(f.got) != count {
 		t.Fatal("revoked permissions still active")
 	}
 }

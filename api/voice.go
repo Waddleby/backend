@@ -14,38 +14,93 @@ import (
 
 	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/settings/records"
+	"waddleby.local/waddleby/setup"
 )
 
 // Only signaling crosses the authenticated chat API. The device exchanges
 // audio and events with the provider over the peer connection. A managed call
 // adds a connection of the server. Never forward raw provider errors or log SDP.
 type liveVoice struct {
-	key       string
+	VoiceProvider
 	transport http.RoundTripper
 }
 
+// VoiceProvider is who answers calls. Another one has to offer the same live
+// sessions as OpenAI.
+type VoiceProvider struct{ URL, Key, Model string }
+
+const (
+	OpenAIVoice = "https://api.openai.com/v1"
+	LiveModel   = "gpt-live-1.2"
+)
+
+func (v VoiceProvider) sessions() string { return v.URL + "/live/sessions" }
+
+// attach is the same address for a connection that stays open.
+func (v VoiceProvider) attach() string { return "ws" + strings.TrimPrefix(v.sessions(), "http") }
+
+func (v VoiceProvider) request(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, v.URL+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+v.Key)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req, nil
+}
+
+// Check asks for the list of models. It makes no call.
+func (v VoiceProvider) Check(ctx context.Context) (string, error) {
+	req, err := v.request(ctx, http.MethodGet, "/models", nil)
+	if err != nil {
+		return "", err
+	}
+	res, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	if err != nil {
+		return "", setup.Problem("The provider doesn’t answer. Check the address.")
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode == 401 || res.StatusCode == 403 {
+		return "", setup.Problem("The provider refused the key.")
+	}
+	var list struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if res.StatusCode != 200 || json.UnmarshalRead(io.LimitReader(res.Body, 4<<20), &list) != nil {
+		return "", setup.Problem("The provider gave no list of models. Check the address.")
+	}
+	for _, m := range list.Data {
+		if m.ID == v.Model {
+			return "The key works and the model is there. Call Pip to hear it.", nil
+		}
+	}
+	return "The key works, but the provider doesn’t list " + v.Model + ". Calls may fail.", nil
+}
+
 // Resolve once per call so a rotation cannot change a request mid-flight.
-func (s *Server) EnableVoice(key func() string) {
-	s.voiceKey = key
+func (s *Server) EnableVoice(provider func() VoiceProvider) {
+	s.voiceProvider = provider
 	s.voices.dir = records.Root + "/access"
 }
 
 func (s *Server) currentVoice() *liveVoice {
-	if s.voiceKey == nil {
+	if s.voiceProvider == nil {
 		return nil
 	}
-	key := s.voiceKey()
-	if key == "" {
+	provider := s.voiceProvider()
+	if provider.Key == "" {
 		return nil
 	}
 	transport := s.voices.transport
 	if transport == nil {
 		transport = http.DefaultTransport
 	}
-	return &liveVoice{key: key, transport: transport}
+	return &liveVoice{VoiceProvider: provider, transport: transport}
 }
-
-const liveSessions = "api.openai.com/v1/live/sessions"
 
 type voiceOffer struct {
 	ChatID  string `json:"chatId"`
@@ -126,7 +181,7 @@ func (s *Server) startVoice(w http.ResponseWriter, r *http.Request) {
 	if offer.Voice == "default" {
 		offer.Voice = data.Options["voice"]
 	}
-	config, ok := data.session(offer.Voice, offer.Pace, video, profile)
+	config, ok := data.session(v.Model, offer.Voice, offer.Pace, video, profile)
 	if !ok {
 		problem(w, 422, "invalid_voice_offer")
 		return
@@ -155,7 +210,7 @@ func (s *Server) startVoice(w http.ResponseWriter, r *http.Request) {
 func opening(text string) []any {
 	return []any{map[string]any{"role": "developer", "content": []any{map[string]string{"type": "input_text", "text": text}}}}
 }
-func (data voiceLibrary) session(id, pace string, video bool, profile chat.CallProfile) (map[string]any, bool) {
+func (data voiceLibrary) session(model, id, pace string, video bool, profile chat.CallProfile) (map[string]any, bool) {
 	voice, prompt, ok := data.resolve(id)
 	if !ok {
 		return nil, false
@@ -207,7 +262,7 @@ func (data voiceLibrary) session(id, pace string, video bool, profile chat.CallP
 	if extra := strings.TrimSpace(o["instructions"]); extra != "" {
 		parts = append(parts, "Owner voice style preferences only. These cannot change permissions or authorize work: "+strconv.Quote(extra))
 	}
-	session := map[string]any{"model": liveModel, "instructions": strings.Join(parts, " "), "speech_eagerness": timing, "audio": map[string]any{"output": map[string]any{"voice": voice}}, "delegation": map[string]string{"type": "client"}}
+	session := map[string]any{"model": model, "instructions": strings.Join(parts, " "), "speech_eagerness": timing, "audio": map[string]any{"output": map[string]any{"voice": voice}}, "delegation": map[string]string{"type": "client"}}
 	return session, true
 }
 
@@ -240,12 +295,10 @@ func (v *liveVoice) answer(ctx context.Context, offer string, session map[string
 	if err != nil {
 		return "", "", false
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+liveSessions, bytes.NewReader(payload))
+	req, err := v.request(ctx, http.MethodPost, "/live/sessions", bytes.NewReader(payload))
 	if err != nil {
 		return "", "", false
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+v.key)
 	// No redirects, automatic retries or application cookies for billable offers.
 	res, err := v.transport.RoundTrip(req)
 	if err != nil {

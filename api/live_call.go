@@ -77,7 +77,7 @@ func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall, h 
 		return false
 	}
 	c.Ends = h.heard != nil
-	m := &managedCall{LiveCall: c, holder: h, store: s.store, voice: v, url: s.liveURL()}
+	m := &managedCall{LiveCall: c, holder: h, store: s.store, voice: v, url: s.liveURL(v)}
 	if c.Ends {
 		m.until = time.Now().Add(longestCall)
 	}
@@ -98,7 +98,7 @@ func (s *Server) joinCall(ctx context.Context, v *liveVoice, c chat.LiveCall, h 
 // resume takes over a call of the process before. It belongs to nobody known
 // anymore, so any withdrawn access ends it.
 func (s *Server) resume(v *liveVoice, c chat.LiveCall) *managedCall {
-	m := &managedCall{LiveCall: c, gone: s.Web.Withdrawn(), until: c.Started.Add(longestCall), store: s.store, voice: v, url: s.liveURL()}
+	m := &managedCall{LiveCall: c, gone: s.Web.Withdrawn(), until: c.Started.Add(longestCall), store: s.store, voice: v, url: s.liveURL(v)}
 	if c.Ends {
 		m.until = c.Started
 	}
@@ -125,11 +125,11 @@ func (s *Server) ResumeCalls(ctx context.Context) error {
 	return nil
 }
 
-func (s *Server) liveURL() string {
+func (s *Server) liveURL(v *liveVoice) string {
 	if s.attachURL != "" {
 		return s.attachURL
 	}
-	return "wss://" + liveSessions
+	return v.attach()
 }
 
 func (s *Server) follow(m *managedCall, conn *websocket.Conn) bool {
@@ -162,7 +162,7 @@ func (s *Server) follow(m *managedCall, conn *websocket.Conn) bool {
 
 func (m *managedCall) attach(ctx context.Context) (*websocket.Conn, error) {
 	client := &http.Client{Transport: m.voice.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	conn, res, err := websocket.Dial(ctx, m.url+"/"+url.PathEscape(m.Session)+"/attach", &websocket.DialOptions{HTTPClient: client, HTTPHeader: http.Header{"Authorization": {"Bearer " + m.voice.key}}})
+	conn, res, err := websocket.Dial(ctx, m.url+"/"+url.PathEscape(m.Session)+"/attach", &websocket.DialOptions{HTTPClient: client, HTTPHeader: http.Header{"Authorization": {"Bearer " + m.voice.Key}}})
 	if err != nil {
 		if res != nil && (res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone) {
 			return nil, errCallOver

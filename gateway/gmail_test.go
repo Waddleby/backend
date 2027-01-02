@@ -21,7 +21,7 @@ func gmailResponse(code int, body string) *http.Response {
 }
 func TestGmailRESTGrant(t *testing.T) {
 	c, _ := testServer(t)
-	c.Google = []GoogleApp{{ClientID: "fixture"}}
+	c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "fixture"}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestGmailExpiryAndRetry(t *testing.T) {
 
 func TestCalendarRESTGrant(t *testing.T) {
 	c, _ := testServer(t)
-	c.Google = []GoogleApp{{ClientID: "calendar-fixture"}}
+	c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "calendar-fixture"}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}

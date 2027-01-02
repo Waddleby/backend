@@ -14,6 +14,7 @@ import (
 
 	"waddleby.local/waddleby/api"
 	"waddleby.local/waddleby/chat"
+	"waddleby.local/waddleby/triage"
 	"waddleby.local/waddleby/turn"
 )
 
@@ -137,6 +138,21 @@ func TestGatewayBus(t *testing.T) {
 	out, err := worker.Gateway(ctx, turn.Scope{Scheduled: true}, turn.ToolQuery{Action: "list_mcp_tools"})
 	if err != nil || out.Text != "[]" {
 		t.Fatal("scoped gateway failed", err)
+	}
+	// The quick check runs next to it, with replies that only the worker reads.
+	go func() {
+		_ = gateway.ServeTriage(ctx, func(_ context.Context, b triage.Batch) (triage.Result, error) {
+			return triage.Result{Answers: map[string]triage.Answer{triage.Name(0): {Choice: "wake"}}, Tokens: len(b.Items)}, nil
+		})
+	}()
+	var votes triage.Result
+	for ctx.Err() == nil && votes.Tokens == 0 {
+		try, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+		votes, err = worker.Decide(try, triage.Batch{Items: []triage.Item{{Text: "fixture"}}})
+		cancel()
+	}
+	if votes.Tokens != 1 || votes.Answers[triage.Name(0)].Choice != "wake" {
+		t.Fatal("the quick check has no answer", err)
 	}
 	// Losing a client mid-request must cancel the corresponding handler.
 	api := open("api")

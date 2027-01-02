@@ -581,7 +581,7 @@ const waitingAlarm = ` FROM connector_events e WHERE e.critical AND e.state IN (
  AND (` + sourceReady + ` OR coalesce(e.held_at,e.received_at)<now()-interval '1 minute') AND (e.received_at<now()-interval '90 seconds' OR e.state='queued' AND EXISTS(SELECT FROM model_outages o WHERE o.since IS NOT NULL AND o.scope IN ('','kite')))`
 
 func (s *Store) tellAlarms(ctx context.Context) error {
-	if !s.schedule.connectorChecks {
+	if !s.schedule.checksApps() {
 		return nil
 	}
 	var due bool

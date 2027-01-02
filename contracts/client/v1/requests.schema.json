@@ -56,6 +56,14 @@
       },
       "allOf":[{"if":{"properties":{"action":{"const":"save"}}},"then":{"required":["rev","projects"]}}]
     },
+    "ServerChange": {
+      "type":"object","additionalProperties":false,"required":["group","rev","action"],
+      "properties":{
+        "group":{"type":"string"},"rev":{"type":"string"},"action":{"enum":["save","remove","test"]},
+        "id":{"description":"Leave it out to add an entry.","type":"string"},
+        "values":{"description":"The name and the declared fields. Leave out a secret to keep the saved one.","type":"object","additionalProperties":{"type":["string","boolean","number","array"]}}
+      }
+    },
     "HomeEdit": {
       "type":"object","additionalProperties":false,"required":["action","id"],
       "properties":{

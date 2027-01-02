@@ -137,7 +137,7 @@ func (p meetingPlan) research() ([]briefSource, string) {
 // path share these rules so disconnects and permission changes take effect
 // even when they arrive between a scheduler tick and model admission.
 func (s *Store) eligibleMeetings(ctx context.Context, tx pgx.Tx, now time.Time) (string, []meetingPlan, error) {
-	if !s.schedule.connectorChecks {
+	if !s.schedule.checksApps() {
 		return "", nil, nil
 	}
 	var main string

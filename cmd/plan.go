@@ -36,10 +36,11 @@ func planCmd() *cobra.Command {
 			if err := load(c, &cfg); err != nil {
 				return err
 			}
-			if err := cfg.Models.Validate(); err != nil {
+			models, err := plan.SavedModels(cfg.PlanDir, cfg.Models)
+			if err != nil {
 				return startupError{err, "check the model settings, " + err.Error()}
 			}
-			offers, err := plan.Offers(ctx, cfg.PlanDir, cfg.Models)
+			offers, err := plan.Offers(ctx, cfg.PlanDir, models.Profiles())
 			if err != nil {
 				return err
 			}

@@ -198,7 +198,7 @@ func (j *Job) planTasks(ctx context.Context, tx pgx.Tx, created map[string]strin
 			if err := tx.QueryRow(ctx, "SELECT NOT paused AND initiative<>'Quiet' FROM chat_automation").Scan(&enabled); err != nil {
 				return err
 			}
-			if !enabled || !policy.scheduledAI {
+			if !enabled || !policy.runsAI() {
 				return ErrWorkChanged
 			}
 		}
@@ -308,7 +308,7 @@ func (s *Store) advancePlans(ctx context.Context, now time.Time) error {
 	}
 	return s.connectorChange(ctx, func(tx pgx.Tx) (bool, error) {
 		changed, err := withdrawStalePlans(ctx, tx)
-		if err != nil || !s.schedule.scheduledAI {
+		if err != nil || !s.schedule.runsAI() {
 			return changed, err
 		}
 		var room int

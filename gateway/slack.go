@@ -26,14 +26,20 @@ import (
 //go:embed slack-manifest.json
 var slackManifest []byte
 
+// slackApp is one app of the owner. Each account belongs to the one it signed in with.
 type slackApp struct {
+	name     string
 	client   oauth2.Config
 	appToken string
-	retryAt  atomic.Int64
-	facts    slackFacts
 }
 
-func (c *Service) ConfigureSlack(id, secret, appToken, redirect string) error {
+// slackState is what Slack told about all accounts.
+type slackState struct {
+	slackRetry atomic.Int64
+	slackFacts slackFacts
+}
+
+func newSlackApp(name, id, secret, appToken, redirect string) (slackApp, error) {
 	var manifest struct {
 		OAuth struct {
 			Scopes struct {
@@ -46,22 +52,35 @@ func (c *Service) ConfigureSlack(id, secret, appToken, redirect string) error {
 		!validOAuthScheme(u) ||
 		id == "" || secret == "" || appToken != "" && !strings.HasPrefix(appToken, "xapp-") || strings.ContainsAny(id+secret+appToken, " \n\r\t") ||
 		json.Unmarshal(slackManifest, &manifest) != nil || len(manifest.OAuth.Scopes.User) == 0 {
-		return errors.New("check Slack client ID, secret, Socket Mode token and redirect URI")
+		return slackApp{}, errors.New("check Slack client ID, secret, Socket Mode token and redirect URI")
 	}
-	c.slack = &slackApp{appToken: appToken, client: oauth2.Config{ClientID: id, ClientSecret: secret, RedirectURL: redirect, Scopes: manifest.OAuth.Scopes.User, Endpoint: oauth2.Endpoint{
+	return slackApp{name: name, appToken: appToken, client: oauth2.Config{ClientID: id, ClientSecret: secret, RedirectURL: redirect, Scopes: manifest.OAuth.Scopes.User, Endpoint: oauth2.Endpoint{
 		AuthURL: "https://slack.com/oauth/v2/authorize", TokenURL: "https://slack.com/api/oauth.v2.access", AuthStyle: oauth2.AuthStyleInHeader,
-	}}}
-	return nil
+	}}}, nil
+}
+
+func (c *Service) slackApp(client string) (slackApp, bool) {
+	apps := c.providers().slack
+	i := slices.IndexFunc(apps, func(a slackApp) bool { return a.client.ClientID == client })
+	if i < 0 {
+		return slackApp{}, false
+	}
+	return apps[i], true
 }
 
 // Called with c.mu held. The existing callback consumes both the state and
 // the browser cookie exactly once before contacting Slack.
 func (c *Service) beginSlack(w http.ResponseWriter, r *http.Request, in change) {
-	if c.slack == nil {
-		w.WriteHeader(404)
-		return
+	app, ok := c.slackApp(in.bound.App)
+	if !ok {
+		if len(c.providers().slack) == 0 {
+			w.WriteHeader(404)
+			return
+		}
+		app = c.providers().slack[0]
 	}
-	client := c.slack.client
+	in.bound.App = ""
+	client := app.client
 	u, _ := url.Parse(client.RedirectURL)
 	if r.Host != u.Host || r.Header.Get("Origin") != u.Scheme+"://"+u.Host {
 		w.WriteHeader(421)
@@ -161,8 +180,16 @@ func checkSlackAccount(entry *settings.Entry, previous []settings.Entry) error {
 
 func (c *Service) slackForm() connector.Form {
 	form := settings.Definition("slack")
-	if c.slack == nil || c.slack.appToken == "" {
+	apps := c.providers().slack
+	if !slices.ContainsFunc(apps, func(a slackApp) bool { return a.appToken != "" }) {
 		form.Fields = slices.DeleteFunc(form.Fields, func(field connector.Field) bool { return field.Key == "events" })
+	}
+	if len(apps) > 1 {
+		field := connector.Field{Key: "app", Type: "select", Label: "Slack app", Required: true, Hint: "Choose the app that is installed in this workspace."}
+		for _, app := range apps {
+			field.Options = append(field.Options, connector.Option{Value: app.client.ClientID, Label: app.name})
+		}
+		form.Fields = slices.Insert(slices.Clone(form.Fields), 1, field)
 	}
 	return form
 }

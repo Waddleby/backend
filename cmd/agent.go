@@ -67,7 +67,8 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 	if err := checkJobs(cfg.Jobs); err != nil {
 		return err
 	}
-	if err := cfg.Models.Validate(); err != nil {
+	models, err := plan.OpenModels(cfg.PlanDir, cfg.Models)
+	if err != nil {
 		return startupError{err, "check the model settings, " + err.Error()}
 	}
 	if _, err := inference.LoadSkills(cfg.Skills); err != nil {
@@ -81,22 +82,22 @@ func runAgent(ctx context.Context, cfg agentConfig) error {
 	b.Observe(telemetry.New("agent", os.Stderr))
 	provider := plan.New(cfg.PlanDir)
 	defer provider.Close()
-	if err := b.ServeLogin(ctx, plan.WebLogin(cfg.PlanDir, cfg.Models)); err != nil {
+	if err := b.ServeLogin(ctx, plan.WebLogin(cfg.PlanDir, models)); err != nil {
 		return err
 	}
 	var subscribed atomic.Bool
 	ready := readiness("agent", func(context.Context) bool { return subscribed.Load() && b.IsConnected() })
 	return serve(ctx, privateAddr, ready, cfg.Profile, cfg.MetricsAddr, b.Metrics.Handler(), func(ctx context.Context) error {
 		b.Metrics.Slots("capacity", cfg.Total)
-		return b.Serve(ctx, cfg.Total+cfg.Research+cfg.Jobs+turn.MostMoved, agentRunner(cfg, provider, b.Metrics), func() { subscribed.Store(true) })
+		return b.Serve(ctx, cfg.Total+cfg.Research+cfg.Jobs+turn.MostMoved, agentRunner(cfg, models, provider, b.Metrics), func() { subscribed.Store(true) })
 	})
 }
 
-func agentRunner(cfg agentConfig, provider *plan.Provider, metrics *telemetry.Metrics) bus.Run {
+func agentRunner(cfg agentConfig, models *plan.Models, provider *plan.Provider, metrics *telemetry.Metrics) bus.Run {
 	return func(ctx context.Context, r turn.Request, updates <-chan turn.Update, _ func(string) error) (turn.Answer, error) {
 		// Observe the writing transition without relaying provisional text.
 		discard := func(string) error { return nil }
-		ext := inference.Options{Profiles: cfg.Models}
+		ext := inference.Options{Profiles: models.Profiles()}
 		if cfg.Skills != "" && (r.Tools || r.Review) && !r.Private {
 			skills, err := inference.LoadSkills(cfg.Skills)
 			if err != nil {
