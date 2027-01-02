@@ -29,6 +29,8 @@ type providerApps struct {
 	set     *providerSet
 	changed chan struct{}
 	files   *setup.Files
+	// unmounted names kinds of accounts without a volume.
+	unmounted []string
 	// screening is the last problem of the quick check in the log.
 	screening triage.Problem
 }
@@ -175,11 +177,20 @@ func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 // PrepareSetup loads the apps and takes over settings from before the page.
 func (c *Service) PrepareSetup(secret func(string) (string, error)) error {
 	for _, dir := range []string{"google", "mcp", "homeassistant", "github", "linear", "notion", "slack", "discord", "t3code"} {
-		if err := os.MkdirAll(filepath.Join(c.Root, dir), 0700); err != nil {
+		err := os.MkdirAll(filepath.Join(c.Root, dir), 0700)
+		if err != nil && dir == "mcp" {
 			return err
 		}
+		if err != nil {
+			// A Compose file from before has volumes only for the apps chosen then.
+			// The others can't keep an account, so the owner doesn't see them.
+			slog.Warn("no volume for these accounts, update the Compose file to use them", "service", dir)
+			c.apps.unmounted = append(c.apps.unmounted, dir)
+			delete(c.Providers, dir)
+		}
 	}
-	c.apps.files = &setup.Files{Dir: c.policyDir(), Forms: c.setupForms(), Changed: func() {
+	forms := slices.DeleteFunc(c.setupForms(), func(f setup.Form) bool { return slices.Contains(c.apps.unmounted, f.ID) })
+	c.apps.files = &setup.Files{Dir: c.policyDir(), Forms: forms, Changed: func() {
 		if c.loadProviders() == nil {
 			c.reviewChanged()
 		}
@@ -196,6 +207,9 @@ func (c *Service) loadProviders() error {
 		entries, err := c.apps.files.Entries(id)
 		if err != nil {
 			return err
+		}
+		if slices.Contains(c.apps.unmounted, id) {
+			continue
 		}
 		for _, e := range entries {
 			// A saved entry was checked. If the address of the server changed since,
