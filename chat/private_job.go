@@ -106,12 +106,13 @@ func privateRole(kind string) turn.Role {
 
 // NextPrivate is called only when a background slot is free. Avoid the
 // clock lock on idle ticks. Expired leases are uncertain, never replayed.
+// Without scheduled work, only the care of notes goes on.
 func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
 	var due bool
 	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM agent_jobs j WHERE
-        (state='queued' AND `+modelReady(jobRole)+` AND ready_at<=now() AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation))
+        (state='queued' AND (kind='reflection' OR $1) AND `+modelReady(jobRole)+` AND ready_at<=now() AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation))
         OR (state='running' AND claimed_at<now()-interval '3 minutes')
-        OR (expires_at<=now() AND state<>'cancelled'))`).Scan(&due)
+        OR (expires_at<=now() AND state<>'cancelled'))`, s.schedule.runsAI()).Scan(&due)
 	if err != nil || !due {
 		return nil, err
 	}
@@ -141,9 +142,9 @@ func (s *Store) NextPrivate(ctx context.Context) (*Job, error) {
           WHERE j.state='queued' AND j.ready_at<=now() AND j.expires_at>now() AND `+modelReady(jobRole)+`
           AND NOT (SELECT paused OR initiative='Quiet' FROM chat_automation)
           AND (t.is_chat OR t.in_workspace)
-          AND (j.kind='reflection' OR t.state='active')
+          AND (j.kind='reflection' OR t.state='active' AND $1)
           ORDER BY j.due_at NULLS LAST,j.prioritized DESC,j.ready_at,j.id LIMIT 1)
-        RETURNING id::text,claimed_at`).Scan(&id, &lease)
+        RETURNING id::text,claimed_at`, s.schedule.runsAI()).Scan(&id, &lease)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return changed, nil
 		}

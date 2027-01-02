@@ -88,8 +88,8 @@ func deadlineWindow(d agenttools.Deadline, now time.Time, policy SchedulePolicy)
 	if len(d.When) == len(time.DateOnly) && lead%(24*time.Hour) == 0 {
 		due = time.Date(local.Year(), local.Month(), local.Day()-int(lead/(24*time.Hour)), 9, 0, 0, 0, zone)
 	}
-	if policy.quiet(due) {
-		start := time.Date(due.Year(), due.Month(), due.Day(), policy.start/60, policy.start%60, 0, 0, zone)
+	if q := policy.quietHours(); policy.quiet(due) {
+		start := time.Date(due.Year(), due.Month(), due.Day(), q.start/60, q.start%60, 0, 0, zone)
 		if start.After(due) {
 			start = start.AddDate(0, 0, -1)
 		}

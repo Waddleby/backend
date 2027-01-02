@@ -165,9 +165,9 @@ func (s *Store) track(j *Job, run turn.Runner) turn.Runner {
 		}
 		r.ID = attemptID()
 		r.Role = j.role()
-		r.Call = j.voiceRequest || j.call != "" || j.called
+		r.Call = j.voiceRequest || j.call != ""
 		// A task goes on without the owner, and a website asks for a fact by itself.
-		r.Waited = r.Call || (j.interactive || j.resume != "") && j.task == "" && !j.meeting() && !j.fact
+		r.Waited = r.Call || j.called || (j.interactive || j.resume != "") && j.task == "" && !j.meeting() && !j.fact
 		if j.meeting() || j.voiceRequest && r.Interactive || j.team && !r.Research || j.reviewID != "" && len(r.History) > 0 && len(r.History[0].Body) > 4096 {
 			r.Difficult = true
 		}
