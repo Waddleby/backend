@@ -418,6 +418,11 @@ func (s *Store) Process(ctx context.Context, j *Job, run turn.Runner, publishPre
 		s.Metrics.LogWarning("turn", runErr)
 		a = turn.Answer{Metrics: a.Metrics}
 	}
+	// New input stopped this run, not a shutdown. Commit it without a message,
+	// like an answer that came too late, so that repeatFollowup can see it.
+	if j.scheduled && errors.Is(runErr, context.Canceled) && ctx.Err() == nil {
+		a.Final = "NO_UPDATE"
+	}
 	j.metrics = a.Metrics
 	j.proposals = a.Proposals
 	j.accepted = append(j.accepted, a.Accepted...)

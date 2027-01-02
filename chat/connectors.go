@@ -114,6 +114,7 @@ func (s *Store) expireConnectors(ctx context.Context) error {
  old_patterns AS (DELETE FROM wake_patterns WHERE updated_at<now()-interval '30 days'), uncertain AS (
  UPDATE inference_attempts SET disposition='uncertain',outcome=CASE WHEN outcome='pending' THEN 'unknown' ELSE outcome END,finished_at=coalesce(finished_at,now())
  WHERE disposition='' AND lease_at<=now()-interval '3 minutes'
+   AND NOT EXISTS(SELECT FROM chat_entries e WHERE e.message_id=job_id AND e.state='running' AND e.claimed_at=lease_at AND e.renewed_at>now()-interval '3 minutes')
  ), forgotten AS (
  UPDATE connector_events SET body='' WHERE reason='triage_context' AND body<>'' AND received_at<=now()-interval '24 hours'
  ), ended AS (UPDATE chat_schedules SET due_at=NULL,cancelled=true,rev=rev+1 WHERE due_at IS NOT NULL AND expires_at<=now() RETURNING id), lost AS (
