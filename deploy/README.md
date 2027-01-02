@@ -32,6 +32,8 @@ Apps at Google and Slack, Apple keys, models, calls, push, the quick check of up
 
 The keys now lie in the private volumes `web_mcp`, `web_access` and `plan_home`, without encryption of their own, like the keys of your accounts already did. They never go back to the browser. Include these volumes in your backup. Migration 184 adds one table for the switches. To return to an earlier version, restore the backup from before the update.
 
+**With a file from the website generator.** Keep your `compose.waddleby.yaml` for the first start, so that its settings are taken over. Then create a new one with the generator, which also adds the storage for the other apps. Enter a key for the quick check again, because it was in the service that is gone.
+
 With Helm the same values are taken over and the notes after the upgrade name them. The chart now lets the gateway and the API reach public HTTPS by default. Set `network.gatewayHTTPS` or `network.apiHTTPS` to `false` if you don't want that.
 
 ## Research is always done by a team
