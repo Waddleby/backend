@@ -20,15 +20,17 @@ func validText(s string) bool {
 	return utf8.ValidString(s) && !strings.ContainsRune(s, 0) && strings.TrimSpace(s) != ""
 }
 
+// The worker fills up to 32 lines and 64 KiB with the conversation. Corrections
+// and everything around a side question come on top.
 func transcript(history []turn.Line, limit int) (string, error) {
-	if len(history) == 0 || len(history) > 33 {
+	if len(history) == 0 || len(history) > 96 {
 		return "", errors.New("invalid chat history")
 	}
 	last := history[len(history)-1]
 	if last.Author != "owner" || len(last.Body) > limit {
 		return "", errors.New("invalid current message")
 	}
-	remaining := max(limit, 64<<10)
+	remaining := max(limit, 128<<10)
 	for i, line := range history {
 		remaining -= len(line.Body)
 		if line.Author == "workspace" && i == 0 && len(line.Body) <= 32<<10 && jsontext.Value(line.Body).IsValid() {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"waddleby.local/waddleby/agenttools"
+	"waddleby.local/waddleby/inference"
 	"waddleby.local/waddleby/telemetry"
 	"waddleby.local/waddleby/turn"
 )
@@ -44,6 +45,9 @@ func TestSideDatabase(t *testing.T) {
  {"kind":"tool","name":"call_mcp_tool","input":{"account":"mcp_0123456789abcdef","tool":"search"}}]')`, attemptID(), walk.id); err != nil {
 		t.Fatal(err)
 	}
+	for range 14 {
+		f.complete(f.send("", "One more lantern."), "Noted.")
+	}
 	busy := f.send("", "We meet at the Rosegarten. Compare three venues for dinner.")
 
 	panel := newID()
@@ -64,6 +68,10 @@ func TestSideDatabase(t *testing.T) {
 		s.Process(ctx, j, func(_ context.Context, r turn.Request, _ <-chan turn.Update, _ func(string)) (turn.Answer, error) {
 			if inspect != nil {
 				inspect(r)
+			}
+			// Everything beside a full history comes on top of it.
+			if _, err := inference.Replay(ctx, r, inference.Options{Trace: &inference.Trace{}}, nil); err != nil {
+				t.Error("the agent refused the history", len(r.History), err)
 			}
 			return a, nil
 		}, nil)
