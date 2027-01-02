@@ -35,6 +35,7 @@ type fakeGoogle struct {
 	*Service
 	event, day string
 	thread     string
+	draft      string
 	status     int
 	sent       []string
 	answered   int
@@ -81,6 +82,11 @@ func proposals(t *testing.T) *fakeGoogle {
 			return gmailResponse(200, f.search(r.URL.Query())), nil
 		case account == "gmail" && path == "GET /gmail/v1/users/me/messages/s1":
 			return gmailResponse(200, `{"payload":{"headers":[{"name":"To","value":"Ada Bell <ada@example.org>"}]}}`), nil
+		case account == "gmail" && path == "GET /gmail/v1/users/me/drafts/d1":
+			return gmailResponse(200, f.draft), nil
+		case account == "gmail" && path == "PUT /gmail/v1/users/me/drafts/d1":
+			f.answered++
+			return gmailResponse(200, `{"id":"d1","message":{"id":"m2"}}`), nil
 		case account == "calendar" && strings.HasPrefix(path, "POST "):
 			f.answered++
 			return gmailResponse(200, `{"id":"x"}`), nil

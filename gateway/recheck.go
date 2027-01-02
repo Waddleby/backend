@@ -56,7 +56,14 @@ type sighting struct {
 	read bool
 	// guests are the other people of an event.
 	guests int
+	// removes is what an edit takes away from a draft.
+	removes string
 }
+
+const (
+	removesField = "Removes"
+	unreadDraft  = "Any files, other recipients, formatting and links, and its place in a conversation. The draft could not be read."
+)
 
 func (s *sighting) fact(label, value string) {
 	s.Facts = append(s.Facts, connector.ApprovalField{Label: label, Value: strings.Join(strings.Fields(value), " ")})
@@ -226,10 +233,13 @@ func (c *Service) lookMail(ctx context.Context, t target, p policy, tool string,
 		}
 	case tool == "update_draft":
 		var draft struct {
-			Message gmailRef `json:"message"`
+			Message apiMail `json:"message"`
 		}
 		err = g.get(ctx, "drafts/"+a.str("draftId"), url.Values{"format": {"minimal"}, "fields": {"message(id)"}}, &draft)
-		s.Version, s.note = draft.Message.ID, "The draft was edited in Gmail."
+		s.Version, s.note, s.removes = draft.Message.ID, "The draft was edited in Gmail.", unreadDraft
+		if look, _ := readableBy(t, p, "get_draft"); look && err == nil && g.get(ctx, "drafts/"+a.str("draftId"), url.Values{"format": {"full"}, "fields": {"message(payload)"}}, &draft) == nil {
+			s.removes = draft.Message.removes(a.str("to"))
+		}
 	}
 	if errors.Is(err, errGmailMissing) {
 		what := map[bool]string{true: "The conversation", false: "The draft"}[tool == "reply"]
@@ -452,7 +462,12 @@ func (c *Service) recheck(ctx context.Context, t target, p policy, v *review) (e
 	if now == nil {
 		return "", "", errDenied
 	}
-	return cmp.Or(now.etag, v.etag), v.Seen.changes(v.Card.Fields, *now), nil
+	changes = v.Seen.changes(v.Card.Fields, *now)
+	if changes == "" && now.removes != "" && v.Card.Fields[0].Label != removesField {
+		// The card is from before the gateway looked for this.
+		changes = removesField + ": " + now.removes
+	}
+	return cmp.Or(now.etag, v.etag), changes, nil
 }
 
 // span is when an event starts and ends. An all-day event starts at midnight.

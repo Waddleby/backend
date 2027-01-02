@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"mime"
@@ -110,6 +111,49 @@ func (m apiMail) subject() string {
 	}
 	return ""
 }
+
+// removes names, one per line, what a draft loses when one plain text to one
+// address replaces it. Nothing brings that back.
+func (m apiMail) removes(to string) string {
+	var out []string
+	for _, h := range m.Payload.Headers {
+		switch strings.ToLower(h.Name) {
+		case "to", "cc", "bcc", "reply-to":
+			list, err := addressList.ParseList(h.Value)
+			if err != nil && h.Value != "" {
+				out = append(out, h.Name+" "+h.Value)
+			}
+			for _, a := range list {
+				if !strings.EqualFold(a.Address, to) {
+					out = append(out, h.Name+" "+a.Address)
+				}
+			}
+		case "in-reply-to":
+			out = append(out, "Its place in the conversation")
+		}
+	}
+	out = append(out, m.Payload.extras()...)
+	for i := range out {
+		// A name with a line break must not pass for a line of its own.
+		out[i] = strings.Join(strings.Fields(out[i]), " ")
+	}
+	return strings.Join(out, "\n")
+}
+
+// extras are the files and the formatting of a mail.
+func (p mailPart) extras() (out []string) {
+	switch {
+	case p.Type == "text/html" && p.Filename == "":
+		return []string{"Any formatting and links"}
+	case p.Filename != "" || len(p.Parts) == 0 && p.Type != "text/plain" && !strings.HasPrefix(p.Type, "multipart/"):
+		return []string{"File " + cmp.Or(p.Filename, "without a name")}
+	}
+	for _, part := range p.Parts {
+		out = append(out, part.extras()...)
+	}
+	return out
+}
+
 func (m apiMail) result(keepCodes bool) map[string]string {
 	out := m.envelope(keepCodes)
 	text := m.Payload.text()
