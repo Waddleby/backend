@@ -11,6 +11,18 @@ func Text(s string, n int) bool {
 	return utf8.ValidString(s) && strings.TrimSpace(s) != "" && strings.IndexFunc(s, unicode.IsControl) < 0 && utf8.RuneCountInString(s) <= n
 }
 
+// Hidden reports whether a character can change or carry text without being
+// seen. The two joiners and the two emoji selectors stay, because Persian,
+// Hindi and emoji need them. So do the Arabic number signs, which are visible.
+func Hidden(r rune) bool {
+	switch r {
+	case '\n', '\r', '\t', 0x200c, 0x200d, 0xfe0e, 0xfe0f:
+		return false
+	}
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) &&
+		!unicode.Is(unicode.Prepended_Concatenation_Mark, r)
+}
+
 // Lines is Text with line breaks and tabs.
 func Lines(s string, n int) bool {
 	return Text(strings.NewReplacer("\n", " ", "\t", " ").Replace(s), n)

@@ -13,6 +13,7 @@ func TestPublicBriefsRefuseUnsafeInput(t *testing.T) {
 	}
 	for _, tc := range []struct{ tool, raw string }{
 		{"monitor_topic", `{"title":"Fare","detail":"mail user@example.com","compare":"available"}`},
+		{"monitor_topic", `{"title":"Fare","detail":"flight\udb40\udc41","compare":"available"}`},
 		{"monitor_topic", `{"title":"Fare","detail":"flight","compare":"below","threshold":"9e2","unit":"CHF"}`},
 		{"monitor_topic", `{"title":"Fare","detail":"flight","compare":"below","threshold":"900"}`},
 		{"replan_topic", replan(`[{"id":"` + id + `","brief":"Ask user@example.org"}]`)},

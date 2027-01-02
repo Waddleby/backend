@@ -98,6 +98,10 @@ type toolScope struct {
 		ID        string              `json:"id"`
 		Resources []turn.SnapshotItem `json:"resources"`
 	} `json:"connectors"`
+	Arrived []struct {
+		Text string `json:"text"`
+	} `json:"untrustedUpdates"`
+	Reports    []string `json:"untrustedProjectReports"`
 	owner      string
 	Initiative string    `json:"initiative"`
 	Call       *struct{} `json:"call"`

@@ -214,6 +214,12 @@ func (s *session) privateBrief(briefs ...string) bool {
 			read.WriteString("\n" + r.State)
 		}
 	}
+	// App updates are in the prompt without a read. They do not count for
+	// related below, or every search after one would need a shared word.
+	for _, u := range s.scope.Arrived {
+		read.WriteString("\n" + u.Text)
+	}
+	read.WriteString("\n" + strings.Join(s.scope.Reports, "\n"))
 	if strings.TrimSpace(read.String()) == "" {
 		return false
 	}
