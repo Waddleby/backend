@@ -57,11 +57,12 @@ func hideHistory(ctx context.Context, tx pgx.Tx, book string, head int64) error 
   WHERE state IN ('queued','running','waiting') AND waits_for<>'sending' AND asker='' AND ` + scope,
 		// A summary must not outlive the messages it rests on.
 		`DELETE FROM conversation_summaries WHERE ` + scope,
-		// A follow-up written during quiet hours would arrive as a new message.
+		// What a follow-up or recurring task wrote during quiet hours would arrive
+		// as a new message. Without its hash the same result counts as new later.
 		`WITH held AS (DELETE FROM brief_items b USING chat_schedule_runs r,chat_schedules s
-  WHERE b.kind='schedule' AND r.id=b.source_id AND s.id=r.schedule_id AND s.kind='followup'
+  WHERE b.kind='schedule' AND r.id=b.source_id AND s.id=r.schedule_id AND s.kind IN ('followup','recurring')
   AND (b.topic_id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)) RETURNING r.id)
- UPDATE chat_schedule_runs SET outcome='silent' WHERE outcome='deferred' AND id IN(SELECT id FROM held)`,
+ UPDATE chat_schedule_runs SET outcome='silent',result_hash=NULL WHERE outcome='deferred' AND id IN(SELECT id FROM held)`,
 		`WITH dropped AS (DELETE FROM document_updates q USING chat_documents d WHERE d.id=q.document_id
   AND (d.topic_id=$1 OR EXISTS(SELECT FROM topics WHERE id=$1 AND is_chat)) RETURNING q.schedule_id)
  UPDATE chat_schedules SET cancelled=true,due_at=NULL,rev=rev+1 WHERE document_update AND due_at IS NOT NULL AND id IN(SELECT schedule_id FROM dropped)`,
