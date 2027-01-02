@@ -251,7 +251,7 @@ func (s *Store) followCommitments(ctx context.Context, now time.Time) error {
 		}
 		if source != "" {
 			body = "I couldn’t confirm “" + title + "” in the updates I received. Is this done?"
-			if !healthy || !s.schedule.connectorChecks {
+			if !healthy || !s.schedule.checksApps() {
 				body = "I couldn’t verify “" + title + "” because I don’t have complete updates. Is this done?"
 			}
 		}

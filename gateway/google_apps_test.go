@@ -48,7 +48,7 @@ func TestSeveralGoogleApps(t *testing.T) {
 	for i := range apps {
 		apps[i].Endpoint.TokenURL = token.URL
 	}
-	c.Google = apps
+	c.useProviders(&providerSet{google: apps})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,8 @@ func TestSeveralGoogleApps(t *testing.T) {
 	}
 	// Without its app an account asks for a new sign-in and sends nothing to another one.
 	tg, _, _ = c.lookup(saved["id"].(string) + ".gmail")
-	c.Google, used = apps[1:], nil
+	c.useProviders(&providerSet{google: apps[1:]})
+	used = nil
 	if _, err := c.accountToken(t.Context(), tg); !errors.Is(err, mcpclient.ErrSignIn) || len(used) > 0 {
 		t.Fatal("used another app", err, used)
 	}

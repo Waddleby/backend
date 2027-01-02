@@ -1037,7 +1037,7 @@ func (c *Service) changePolicy(ctx context.Context, in gatewayEdit) error {
 	if in.Action == "save" {
 		p.Notes, p.NotesRev = "", ""
 		p.MeetEvents = false
-		if in.MeetEvents && (c.events == nil || in.Notes == "" || t.Service != "calendar") {
+		if in.MeetEvents && (!c.anyEvents() || in.Notes == "" || t.Service != "calendar") {
 			return errDenied
 		}
 		if in.Notes != "" {
@@ -1113,7 +1113,7 @@ func (c *Service) gatewayRoute(w http.ResponseWriter, r *http.Request) {
 						p.Notes = ""
 					}
 				}
-				a := account{EventsAvailable: t.Service == "calendar" && c.events != nil, MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID || t.Service == t3code.ID, Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
+				a := account{EventsAvailable: t.Service == "calendar" && c.anyEvents(), MeetEvents: p.MeetEvents, Fixed: daily.Known(t.Service) || googleService(t.Service) || t.Service == "slack" || t.Service == home.ID || t.Service == t3code.ID, Hook: p.Hook, Signed: p.SigningKey != "", Pending: c.challengesByHook[p.Hook].until.After(time.Now()), Notes: p.Notes, AccessIssue: c.accessIssues[t.binding()], ID: t.ID, Name: t.Name, Service: t.Service, Rev: p.Rev, Automation: p.Automation, Poll: p.Poll, Tools: p.Tools, FastUntil: p.FastUntil}
 				if c.watchable(t, p) && c.loadWatches() == nil {
 					a.Events = c.watches[t.ID].status()
 				}
@@ -1219,7 +1219,7 @@ func (c *Service) LinkedApps() (*integration.AppCatalog, error) {
 		return nil, err
 	}
 	catalog := &integration.AppCatalog{Settings: true}
-	if c.Providers["slack"] && c.slack != nil {
+	if c.Providers["slack"] && len(c.providers().slack) > 0 {
 		form := c.slackForm()
 		catalog.Setups = append(catalog.Setups, integration.AppSetup{Service: "slack", Authorization: form.Authorization, Title: form.Name, Description: form.Description, Symbol: form.Symbol})
 	}
@@ -1247,7 +1247,8 @@ func (c *Service) LinkedApps() (*integration.AppCatalog, error) {
 		app := integration.LinkedApp{Title: form.Name, Symbol: form.Symbol, Warning: form.Warning, Events: t.Entry.Events, ID: t.ID, Service: t.Service, Label: t.Name, Tools: len(p.Tools), Poll: p.Poll, Issue: c.accessIssues[t.binding()]}
 		if t.Service == "slack" && app.Events {
 			_, ok := permitted(t, p, turn.ToolQuery{Tool: "slack_read_channel"}, true)
-			app.Events = c.slack != nil && c.slack.appToken != "" && ok
+			own, _ := c.slackApp(t.Entry.Credentials["client"])
+			app.Events = own.appToken != "" && ok
 		}
 		if t.Service == "discord" {
 			app.Events = c.discordLinks[t.ID].prefs.Events

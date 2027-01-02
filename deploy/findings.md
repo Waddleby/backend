@@ -4,14 +4,14 @@ The investigation pipeline started in schema 038. [Upgrade all roles and the App
 
 ## Start with observation
 
-| Worker setting | Default | Effect |
+| Under Settings → Server | Default | Effect |
 | --- | --- | --- |
-| `WADDLEBY_TRIAGE_MODE` | `local` | Group routine changes locally. Optional `shadow` asks the scorer for votes without suppressing work. Only explicit `filter` applies them. It never sees doors, locks, alarms and hazard sensors, which always go to Wren. |
-| `WADDLEBY_TRIAGE_CONFIDENCE` | `0.99` | How sure the scorer must be before `filter` drops an event. See [the limit](#choose-the-confidence-limit). |
-| `WADDLEBY_CONNECTOR_CHECKS` | `true` | Automatic connector checks. Set `false` to pause them. |
-| `WADDLEBY_SCHEDULED_AI` | `true` | Scheduled AI work, controlled separately. |
+| **Quick check** | Off | Group routine changes locally. **Try it out** asks the scorer for votes without suppressing work. Only **On** applies them. It never sees doors, locks, alarms and hazard sensors, which always go to Pip. |
+| **How sure it has to be** | 0.99 | How sure the scorer must be before an update is dropped. See [the limit](#choose-the-confidence-limit). |
+| **Changes in connected apps** | On | Automatic connector checks. |
+| **Scheduled work** | On | Scheduled AI work, controlled separately. |
 
-Bookings are compared on the server only, for the report in Activity. Ordinary checks continue, so the assistant may still discuss a message. Scorer shadow mode uses a separate, optional remote service. Read the [data and billing implications](connectors.md#optional-decisions-service) before enabling it. Changing it needs a worker restart.
+Bookings are compared on the server only, for the report in Activity. Ordinary checks continue, so the assistant may still discuss a message. Scorer shadow mode uses a separate, optional remote service. Read the [data and billing implications](connectors.md#optional-decisions-service) before enabling it.
 
 ## What never needs a check
 
@@ -89,15 +89,15 @@ Every assessment also estimates how likely you want to hear about the update bef
 
 **The weekly question.** Pip keeps a one-line summary of up to twenty updates it stayed quiet about although it was unsure. Once a week, between 10:00 and 20:00, it asks in Main Chat which of up to three it should have mentioned. There is no push. An answer teaches the threshold and starts no model turn. If you leave the question open, it disappears after a week and the next one waits four weeks. The summaries are cleared with your answer or after a week. The question itself stays in the chat like any message. Turning off **Learn my routine** stops it.
 
-**Try it first.** Set `WADDLEBY_UPDATE_TIMING` on the worker.
+**Try it first.** Choose **Learn when to notify you** under **Settings → Server → Background work**.
 
 | Value | Effect |
 | --- | --- |
-| `observe` (default) | Record what the threshold would change. Delivery stays as it is. |
-| `adaptive` | Move a notice below the threshold to the next brief. Send a brief item above it right away, within quiet hours and work hours. |
-| `off` | Record nothing. The weekly question still appears. |
+| Only compare (default) | Record what the threshold would change. Delivery stays as it is. |
+| On | Move a notice below the threshold to the next brief. Send a brief item above it right away, within quiet hours and work hours. |
+| Off | Record nothing. The weekly question still appears. |
 
-The Decision Lab response reports the trial under `timing`. `holdWrong` counts updates it would have held although you wanted them. Keep `observe` until you have rated some changes and few of them are wrong. Current clients do not show these numbers yet, so read them from `GET /v1/chat/lab`.
+The Decision Lab response reports the trial under `timing`. `holdWrong` counts updates it would have held although you wanted them. Keep **Only compare** until you have rated some changes and few of them are wrong. Current clients do not show these numbers yet, so read them from `GET /v1/chat/lab`.
 
 The threshold never applies to urgent, critical, important or watched updates, tracked commitments, verified findings or anything with a delivery rule or preference. It never turns a silent decision into a message.
 
@@ -221,9 +221,9 @@ A model behind a [chat completions endpoint](connectors.md#another-provider-or-y
 
 OpenAI recommends setting the limit from your own examples.
 
-1. Run `WADDLEBY_TRIAGE_MODE=shadow` for a week or more. Every event still goes to the agent, and its result shows whether the vote was right.
+1. Choose **Try it out** for a week or more. Every event still goes to the agent, and its result shows whether the vote was right.
 2. Read `limits` from `GET /v1/chat/lab?days=30`. Each entry shows how many events that limit would have dropped. `risks` counts the ones that turned out useful. `unverified` counts the ones nobody assessed, which includes everything `filter` already dropped.
-3. Take the lowest limit without risks and set `WADDLEBY_TRIAGE_CONFIDENCE`. Keep 0.99 with fewer than about a hundred dropped events, since a rare mistake would not show up yet.
+3. Take the lowest limit without risks and enter it under **How sure it has to be**. Keep 0.99 with fewer than about a hundred dropped events, since a rare mistake would not show up yet.
 
 Filter mode works too, but then nobody checks the dropped events and they count as `unverified`. Mark a missed one in the Decision Lab.
 

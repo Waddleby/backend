@@ -35,7 +35,7 @@ type Store struct {
 	nextCollection atomic.Int64
 	pictureLimit   int64
 	triage         TriageConfig
-	pushEnabled    bool
+	pushEnabled    atomic.Bool
 	db             *pgxpool.Pool
 	schedule       SchedulePolicy
 	changes        changes
@@ -55,6 +55,7 @@ func saveContext(ctx context.Context, limit time.Duration) (context.Context, con
 
 func NewStore(db *pgxpool.Pool, policy SchedulePolicy, notify func()) *Store {
 	policy.saved = new(atomic.Pointer[quietHours])
+	policy.options = new(atomic.Pointer[Options])
 	return &Store{db: db, schedule: policy, changes: changes{signal: notify}, pollNow: make(chan struct{}, 1)}
 }
 
@@ -146,7 +147,7 @@ type ReplyChange struct {
 // OldestClient or later work with this server. Raise it with every removal, and
 // never above what the last two web releases were built for.
 const (
-	Contract     = "1.18.0"
+	Contract     = "1.19.0"
 	OldestClient = "1.11.0"
 )
 
@@ -294,7 +295,7 @@ func (s *Store) History(ctx context.Context, w Window) (Page, error) {
 		return Page{}, err
 	}
 	defer rollback(ctx, tx)
-	p := Page{Mode: ProtocolMode, Messages: []Message{}, PushEnabled: s.pushEnabled}
+	p := Page{Mode: ProtocolMode, Messages: []Message{}, PushEnabled: s.pushEnabled.Load()}
 	err = tx.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID)
 	if err != nil {
 		return Page{}, err

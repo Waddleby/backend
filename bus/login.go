@@ -15,8 +15,11 @@ const loginInbox = "_WADDLEBY_LOGIN."
 
 func (b *Bus) Login(ctx context.Context, request string) string {
 	timeout := 3 * time.Second
-	if strings.HasPrefix(request, "finish ") {
+	switch {
+	case strings.HasPrefix(request, "finish "):
 		timeout = 40 * time.Second
+	case strings.HasPrefix(request, "setup"), strings.HasPrefix(request, "change-setup "):
+		timeout = 8 * time.Second // It asks the provider which models there are.
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

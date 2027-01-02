@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"encoding/hex"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,8 +19,8 @@ import (
 	"waddleby.local/waddleby/chat"
 	"waddleby.local/waddleby/console"
 	"waddleby.local/waddleby/gateway"
-	"waddleby.local/waddleby/push"
 	"waddleby.local/waddleby/settings"
+	"waddleby.local/waddleby/setup"
 	"waddleby.local/waddleby/telemetry"
 	"waddleby.local/waddleby/triage"
 	"waddleby.local/waddleby/worker"
@@ -97,7 +96,7 @@ func (cfg databaseConfig) open(ctx context.Context, login, role string) (*chat.S
 	}
 	follow, stop := context.WithCancel(ctx)
 	var following sync.WaitGroup
-	following.Go(func() { s.FollowQuietHours(follow) })
+	following.Go(func() { s.FollowSettings(follow) })
 	return s, b, func() { stop(); following.Wait(); closeServices() }, nil
 }
 
@@ -140,42 +139,16 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 		return err
 	}
 	defer closeServices()
-	var deliver func(context.Context) error
-	if cfg.OldTeam != "" {
-		if cfg.Team != "" && cfg.Team != cfg.OldTeam {
-			return startupError{hint: "WADDLEBY_APPLE_TEAM and WADDLEBY_APNS_TEAM differ. Keep the team of the push key in WADDLEBY_APPLE_TEAM and delete the other one"}
-		}
-		slog.Warn("setting has a new name", "setting", "WADDLEBY_APNS_TEAM", "name", "WADDLEBY_APPLE_TEAM")
-		cfg.Team = cfg.OldTeam
+	if cfg.OldTeam != "" && cfg.Team != "" && cfg.Team != cfg.OldTeam {
+		return startupError{hint: "WADDLEBY_APPLE_TEAM and WADDLEBY_APNS_TEAM differ. Keep the team of the push key in WADDLEBY_APPLE_TEAM and delete the other one"}
 	}
-	if cfg.Topic != "" || cfg.KeyID != "" {
-		key, err := conn.secret("apns_key")
-		if err != nil {
-			return err
-		}
-		client, err := push.New(cfg.Team, cfg.KeyID, cfg.Topic, key, cfg.Sandbox)
-		if err != nil {
-			return startupError{err, "check APNs configuration"}
-		}
-		store.EnablePush()
-		deliver = func(ctx context.Context) error {
-			return store.DeliverPush(ctx, func(ctx context.Context, alert push.Alert) push.Outcome {
-				call := b.Metrics.Begin("push")
-				result := client.Send(ctx, alert)
-				call.End(map[push.Outcome]string{push.Sent: "accepted", push.Unregistered: "unregistered", push.Retry: "retry", push.Rejected: "rejected"}[result])
-				return result
-			})
-		}
+	keys, err := openAPISetup(cfg, store)
+	if err != nil {
+		return startupError{err, "cannot read the settings for calls and notifications, check the web_access volume"}
 	}
 	srv := api.New(store)
 	srv.Metrics = b.Metrics
-	if os.Getenv("WADDLEBY_LIVE_VOICE_API_KEY") != "" {
-		key, err := projectKey("WADDLEBY_LIVE_VOICE_API_KEY")
-		if err != nil {
-			return err
-		}
-		srv.EnableVoice(func() string { return key })
-	}
+	srv.EnableVoice(keys.Voice)
 	if cfg.BrowserURL != "" {
 		key, err := browserKey(conn, cfg.BrowserURL)
 		if err != nil {
@@ -192,7 +165,12 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 		return b.IsConnected() && store.Ready(ctx) == nil
 	})
 	client := gateway.Client{Bus: b}
-	web := &console.Console{Integrations: client, Plan: b.Login, SkillsDir: "/opt/waddleby/skills", Zone: cfg.Database.Zone, Root: settings.Root, Store: store}
+	web := &console.Console{Integrations: client, Plan: b.Login, SkillsDir: "/opt/waddleby/skills", Zone: cfg.Database.Zone, Root: settings.Root, Store: store, Setup: []console.SetupPart{
+		{Groups: []string{"google", "slack", "apple", "screening"}, Source: client.Setup()},
+		{Groups: []string{"models"}, Source: setup.Asked(b.Login)},
+		{Groups: []string{"calls", "push"}, Source: keys.files},
+		{Groups: []string{"screening-rules", "background"}, Source: store.Setup()},
+	}}
 	if err := web.OpenEnrollment(os.Stdout, cfg.WebOrigin); err != nil {
 		return startupError{err, "check enrollment settings and web origin"}
 	}
@@ -208,7 +186,7 @@ func runAPI(ctx context.Context, cfg apiConfig) error {
 	store.Approvals = client
 	store.DiscardReview = client.Discard
 	mountAPI(mux, ready, web, srv, token)
-	return serve(ctx, ":8080", b.Metrics.HTTP(onlyBackend(mux)), cfg.Database.Profile, cfg.MetricsAddr, b.Metrics.Handler(), deliver)
+	return serve(ctx, ":8080", b.Metrics.HTTP(onlyBackend(mux)), cfg.Database.Profile, cfg.MetricsAddr, b.Metrics.Handler(), func(ctx context.Context) error { return keys.deliver(ctx, b.Metrics) })
 }
 
 type workerConfig struct {
@@ -281,6 +259,9 @@ func runWorker(ctx context.Context, cfg workerConfig) error {
 	}
 	if err := store.ConfigureTriage(chat.TriageConfig{Timing: cfg.Timing, SelfHosted: cfg.SelfHosted, Mode: cfg.Triage, Confidence: cfg.Confidence, MonthlyTokens: cfg.Tokens, Decide: b.Decide}); err != nil {
 		return startupError{err, "check worker triage settings"}
+	}
+	if err := store.TakeOptions(ctx); err != nil {
+		return startupError{err, "check the background settings and the database"}
 	}
 	var shared chat.Browser
 	if cfg.BrowserURL != "" {

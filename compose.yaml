@@ -138,8 +138,8 @@ services:
     environment:
       WADDLEBY_WEB_ORIGIN: ${WADDLEBY_WEB_ORIGIN:-}
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
-      WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-true}
-      WADDLEBY_CONNECTOR_CHECKS: ${WADDLEBY_CONNECTOR_CHECKS:-true}
+      WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-}
+      WADDLEBY_CONNECTOR_CHECKS: ${WADDLEBY_CONNECTOR_CHECKS:-}
     healthcheck:
       test: ["CMD", "/bin/waddleby", "probe"]
       interval: 10s
@@ -212,6 +212,15 @@ services:
     networks: [provider, bus]
     volumes:
       - web_mcp:/var/lib/waddleby/settings/mcp
+      # One for each kind of account, so that each can be removed alone.
+      - accounts_google:/var/lib/waddleby/settings/google
+      - accounts_slack:/var/lib/waddleby/settings/slack
+      - accounts_github:/var/lib/waddleby/settings/github
+      - accounts_linear:/var/lib/waddleby/settings/linear
+      - accounts_notion:/var/lib/waddleby/settings/notion
+      - accounts_homeassistant:/var/lib/waddleby/settings/homeassistant
+      - accounts_discord:/var/lib/waddleby/settings/discord
+      - accounts_t3code:/var/lib/waddleby/settings/t3code
     secrets: [bus_gateway]
     environment:
       WADDLEBY_WEB_ORIGIN: ${WADDLEBY_WEB_ORIGIN:-}
@@ -237,16 +246,18 @@ services:
     command: [worker]
     environment:
       WADDLEBY_TIMEZONE: ${WADDLEBY_TIMEZONE:-Europe/Zurich}
-      WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-true}
-      WADDLEBY_CONNECTOR_CHECKS: ${WADDLEBY_CONNECTOR_CHECKS:-true}
       WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
       WADDLEBY_RESEARCH_PARALLEL: ${WADDLEBY_RESEARCH_PARALLEL:-3}
-      WADDLEBY_UPDATE_TIMING: ${WADDLEBY_UPDATE_TIMING:-observe}
-      WADDLEBY_TRIAGE_MODE: ${WADDLEBY_TRIAGE_MODE:-local}
-      WADDLEBY_TRIAGE_CONFIDENCE: ${WADDLEBY_TRIAGE_CONFIDENCE:-0.99}
       WADDLEBY_CALL_PICTURES_GB: ${WADDLEBY_CALL_PICTURES_GB:-4}
-      WADDLEBY_TRIAGE_MONTHLY_TOKENS: ${WADDLEBY_TRIAGE_MONTHLY_TOKENS:-50000000}
       WADDLEBY_INTERACTIVE_RESERVED: ${WADDLEBY_INTERACTIVE_RESERVED:-1}
+      # These are on the settings page now. The first start takes over what .env
+      # still has, and later starts ignore it. They go away in a later release.
+      WADDLEBY_SCHEDULED_AI: ${WADDLEBY_SCHEDULED_AI:-}
+      WADDLEBY_CONNECTOR_CHECKS: ${WADDLEBY_CONNECTOR_CHECKS:-}
+      WADDLEBY_UPDATE_TIMING: ${WADDLEBY_UPDATE_TIMING:-}
+      WADDLEBY_TRIAGE_MODE: ${WADDLEBY_TRIAGE_MODE:-}
+      WADDLEBY_TRIAGE_CONFIDENCE: ${WADDLEBY_TRIAGE_CONFIDENCE:-}
+      WADDLEBY_TRIAGE_MONTHLY_TOKENS: ${WADDLEBY_TRIAGE_MONTHLY_TOKENS:-}
     depends_on:
       migrate: {condition: service_completed_successfully}
       nats: {condition: service_healthy}
@@ -279,6 +290,7 @@ services:
     environment:
       WADDLEBY_INFERENCE_MAX_CONCURRENT: ${WADDLEBY_INFERENCE_MAX_CONCURRENT:-4}
       WADDLEBY_RESEARCH_PARALLEL: ${WADDLEBY_RESEARCH_PARALLEL:-3}
+      # The models are on the settings page now, the same as in worker.
       WADDLEBY_MODELS_PIP_MODEL: ${WADDLEBY_MODELS_PIP_MODEL:-}
       WADDLEBY_MODELS_PIP_EFFORT: ${WADDLEBY_MODELS_PIP_EFFORT:-}
       WADDLEBY_MODELS_ROBIN_MODEL: ${WADDLEBY_MODELS_ROBIN_MODEL:-}
@@ -348,6 +360,14 @@ volumes:
   caddy_config: {}
   web_access: {}
   web_mcp: {}
+  accounts_google: {}
+  accounts_slack: {}
+  accounts_github: {}
+  accounts_linear: {}
+  accounts_notion: {}
+  accounts_homeassistant: {}
+  accounts_discord: {}
+  accounts_t3code: {}
   jetstream: {}
   plan_home: {}
   pgdata: {}

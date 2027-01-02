@@ -69,7 +69,7 @@ def check(config, fresh):
             continue
         path = Path(spec["file"])
         if fresh and name in {"admin", "chat_token", "nats_conf", "runtime_db", "broker_db",
-                              "dump_db", "chat_db", "bus_worker", "bus_gateway", "bus_api", "bus_agent", "bus_triage", "browser_token", "chrome_token"}:
+                              "dump_db", "chat_db", "bus_worker", "bus_gateway", "bus_api", "bus_agent", "browser_token", "chrome_token"}:
             if not path.exists() and path.parent.resolve() == ROOT / "private" and not path.is_symlink():
                 continue
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
@@ -86,22 +86,14 @@ def check(config, fresh):
             except (KeyError, TypeError, ValueError, OSError):
                 raise SystemExit(f"Register {callback} in the Google Web client and download its JSON again.") from None
 
-    if "triage" in services:
-        env = services["triage"]["environment"]
-        if not env.get("WADDLEBY_TRIAGE_ENDPOINT") and not env.get("WADDLEBY_DECISIONS_API_KEY"):
-            raise SystemExit("Set WADDLEBY_DECISIONS_API_KEY, or WADDLEBY_TRIAGE_API_KEY for another provider, or disable hosted screening.")
     for name in ("WADDLEBY_SCHEDULED_AI", "WADDLEBY_CONNECTOR_CHECKS"):
-        value = worker.get(name)
+        value = worker.get(name) or "true"
         if value not in ("true", "false"):
-            raise SystemExit(f"Set {name} to true or false.")
-        print(f"{name}: {'on' if value == 'true' else 'paused'}")
-    tokens = worker.get("WADDLEBY_TRIAGE_MONTHLY_TOKENS")
-    if tokens is not None:
-        if not re.fullmatch("[0-9]{1,10}", tokens) or int(tokens) > 1000000000:
-            raise SystemExit("Set WADDLEBY_TRIAGE_MONTHLY_TOKENS between 0 and 1000000000.")
-        print(f"WADDLEBY_TRIAGE_MONTHLY_TOKENS: {tokens}")
+            raise SystemExit(f"Set {name} to true or false, or delete it. It is on the settings page now.")
+        if value == "false":
+            print(f"{name}: paused, until you change it on the settings page")
 
-    roles = [services[key] for key in ("chat", "gateway", "worker", "migrate", "agent", "triage") if key in services]
+    roles = [services[key] for key in ("chat", "gateway", "worker", "migrate", "agent") if key in services]
     source = all("build" in role for role in roles)
     if not source and not all("build" not in role and re.search(r"@sha256:[a-f0-9]{64}$", role.get("image", "")) for role in [*roles, services["web"]]):
         raise SystemExit("Use matching source builds or the digest-pinned release bundle for all roles.")
@@ -119,7 +111,7 @@ def status(services):
     by_service = {item["Service"]: item for item in entries
                   if "com.docker.compose.oneoff=True" not in item.get("Labels", "")}
     problems = []
-    for name in ("postgres", "migrate", "nats", "agent", "chat", "web", "gateway", "worker", "triage", "caddy"):
+    for name in ("postgres", "migrate", "nats", "agent", "chat", "web", "gateway", "worker", "caddy"):
         if name not in services:
             continue
         item = by_service.get(name, {})

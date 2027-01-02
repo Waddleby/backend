@@ -75,8 +75,8 @@ const entryDevice = `(e.connector ~ '^homeassistant(_|$)' AND (e.resource_id ~ '
   IN ('','door','garage_door','window','opening','lock','smoke','gas','carbon_monoxide','moisture','heat','safety','tamper','problem')))`
 
 func (s *Store) screen(ctx context.Context, now time.Time) error {
-	cfg := s.triage
-	if !s.schedule.connectorChecks {
+	cfg := s.screening()
+	if !s.schedule.checksApps() {
 		return nil
 	}
 	group, due, err := s.dueGroup(ctx, now, triage.BatchLimit)

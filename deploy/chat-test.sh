@@ -16,24 +16,21 @@ project="waddlebychat$(python3 -c 'import secrets; print(secrets.token_hex(8))')
 tmp="$(mktemp -d)"
 # Simulate an upgrade using a separate bus configuration and disposable users.
 mkdir -p "$tmp/deploy/compose"
-cp deploy/compose/apps.json "$tmp/deploy/compose/"
 cp deploy/prepare.py "$tmp/deploy/"
-python3 "$tmp/deploy/prepare.py" --connector demo --connector homeassistant --apps push github
-WADDLEBY_APNS_TOPIC=test.bundle WADDLEBY_APPLE_TEAM=TEST WADDLEBY_APNS_KEY_ID=TEST \
-  docker compose -p "$project" -f compose.yaml -f "$tmp/private/apps.json" config --quiet
-# Re-running preparation must keep the opt-in list and leave other credentials absent.
-python3 "$tmp/deploy/prepare.py"
+mkdir -m 700 "$tmp/private"
+printf '{"x-waddleby-apps": ["push", "slack"]}' >"$tmp/private/apps.json"
+echo key >"$tmp/private/apns_key"
+python3 "$tmp/deploy/prepare.py" --connector demo --connector homeassistant
+docker compose -p "$project" -f compose.yaml -f "$tmp/private/apps.json" -f deploy/compose/triage.yaml \
+  -f deploy/compose/metrics-triage.yaml config --quiet
+# An installation from before passes on its old settings and the keys that it has.
 python3 - "$tmp/private/apps.json" <<'PYTHON'
 import json, sys
 from pathlib import Path
 config = json.loads(Path(sys.argv[1]).read_text())
-assert set(config["services"]) == {"chat", "gateway"}
-assert config["services"]["gateway"]["volumes"] == ["accounts_github:/var/lib/waddleby/settings/github"]
-assert config["services"]["chat"]["volumes"] == []
-assert config["services"]["chat"]["secrets"] == ["apns_key"]
-assert list(config["volumes"]) == ["accounts_github"]
-assert list(config["secrets"]) == ["apns_key"]
-assert config["services"]["chat"]["environment"]["WADDLEBY_APNS_KEY_ID"].startswith("${WADDLEBY_APNS_KEY_ID:")
+assert config["services"]["chat"]["secrets"] == ["apns_key"] == list(config["secrets"])
+assert config["services"]["gateway"]["secrets"] == []
+assert config["services"]["gateway"]["environment"]["WADDLEBY_SLACK_CLIENT_ID"] == "${WADDLEBY_SLACK_CLIENT_ID:-}"
 PYTHON
 export WADDLEBY_TEST_BUS="$tmp/private"
 cat > "$tmp/test.yaml" <<'YAML'
@@ -43,7 +40,6 @@ secrets:
   bus_connector_demo: {file: "${WADDLEBY_TEST_BUS}/bus_connector_demo"}
   bus_gateway: {file: "${WADDLEBY_TEST_BUS}/bus_gateway"}
   bus_api: {file: "${WADDLEBY_TEST_BUS}/bus_api"}
-  bus_triage: {file: "${WADDLEBY_TEST_BUS}/bus_triage"}
   bus_worker: {file: "${WADDLEBY_TEST_BUS}/bus_worker"}
   bus_agent: {file: "${WADDLEBY_TEST_BUS}/bus_agent"}
 services:
@@ -56,7 +52,7 @@ services:
     build: {context: ., target: database-test}
     networks: [db]
     environment: {WADDLEBY_TEST_DATABASE: disposable, WADDLEBY_TEST_TEMPLATE: template}
-    secrets: [admin, chat_db, bus_triage, bus_worker, bus_gateway, bus_agent, bus_api, bus_connector_demo, bus_connector_homeassistant]
+    secrets: [admin, chat_db, bus_worker, bus_gateway, bus_agent, bus_api, bus_connector_demo, bus_connector_homeassistant]
   nats:
     networks: [db]
 YAML

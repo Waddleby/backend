@@ -30,7 +30,7 @@ func newOutageFixture(t *testing.T) outageFixture {
 		t.Fatal(err)
 	}
 	f.exec("UPDATE chat_automation SET paused=false,last_brief=current_date+1")
-	f.store.EnablePush()
+	f.store.EnablePush(true)
 	registration, _ := json.Marshal(map[string]any{"chatId": f.chat, "deviceId": newID(), "token": strings.Repeat("ab", 32), "zone": "UTC"})
 	if _, err := f.store.RegisterPush(f.ctx, registration); err != nil {
 		t.Fatal(err)
@@ -194,7 +194,8 @@ func TestPlanLimitDatabase(t *testing.T) {
 		if hour == 10 {
 			// A new process knows only the database.
 			fresh := NewStore(f.store.db, f.store.schedule, nil)
-			fresh.Metrics, fresh.pushEnabled = f.store.Metrics, true
+			fresh.Metrics = f.store.Metrics
+			fresh.pushEnabled.Store(true)
 			f.store = fresh
 		}
 		if hour == 12 {

@@ -29,7 +29,8 @@ func TestWaitingDatabase(t *testing.T) {
 	brief(12 * time.Hour)
 	restart := func() {
 		fresh := NewStore(f.store.db, f.store.schedule, nil)
-		fresh.Metrics, fresh.pushEnabled = f.store.Metrics, true
+		fresh.Metrics = f.store.Metrics
+		fresh.pushEnabled.Store(true)
 		if err := fresh.ConfigureTriage(TriageConfig{Mode: "local"}); err != nil {
 			t.Fatal(err)
 		}

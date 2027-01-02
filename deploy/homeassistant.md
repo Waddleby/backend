@@ -5,7 +5,7 @@ The gateway connects to Home Assistant's own [WebSocket API](https://developers.
 ## Connect
 
 1. In Home Assistant, create a separate user without administrator rights and sign in as that user. Create a long-lived access token under **Profile → Security**.
-2. Add `homeassistant` to `--apps` and follow the [gateway setup](web.md#deploy-connectors). On Kubernetes, set [`connectors.homeassistant`](helm/waddleby/README.md#optional-integrations).
+2. Open **Settings → Connectors**, choose Home Assistant and enter the address and the token. On Kubernetes, a private address also needs [`network.homeAssistant.cidr`](helm/waddleby/README.md#optional-integrations).
 3. In **Settings → Connectors**, enter the address you open in your browser and the token.
 4. Leave out what Pip should not see. As soon as you connect, Pip sees **all devices** and can propose actions, also for those you add later. That includes cameras, locks, alarms and who is at home.
 

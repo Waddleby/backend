@@ -59,6 +59,8 @@ type Console struct {
 	origin       string
 	challenges   map[string]ceremony
 	Store        Store
+	// Setup lists the services with settings of their own.
+	Setup []SetupPart
 }
 
 //go:embed pip.svg
@@ -104,7 +106,7 @@ func (c *Console) Mount(mux Router) {
 		handler http.HandlerFunc
 	}{
 		{"POST /v1/settings/password", c.changePassword},
-		{"GET /v1/settings/skills", c.skills}, {"GET /v1/settings/login", c.login}, {"POST /v1/settings/login", c.login}, {"/v1/settings/devices", c.accessRoute}, {"POST /v1/pair", c.pair}, {"POST /v1/settings/handover", c.startHandover}, {"POST /v1/settings/handover/claim", c.finishHandover},
+		{"GET /v1/settings/server", c.serverSetup}, {"POST /v1/settings/server", c.serverSetup}, {"GET /v1/settings/skills", c.skills}, {"GET /v1/settings/login", c.login}, {"POST /v1/settings/login", c.login}, {"/v1/settings/devices", c.accessRoute}, {"POST /v1/pair", c.pair}, {"POST /v1/settings/handover", c.startHandover}, {"POST /v1/settings/handover/claim", c.finishHandover},
 	} {
 		mux.Handle(route.pattern, secure(route.handler))
 	}

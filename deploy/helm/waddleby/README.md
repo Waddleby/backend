@@ -1,6 +1,6 @@
 # Waddleby on Kubernetes
 
-This chart runs one owner's backend in a dedicated namespace. It installs single instances of the API, gateway, worker, agent, PostgreSQL 19 and NATS JetStream, a migration Job and optional hosted triage. It creates no public endpoint or cloud resources. It is a single-instance deployment with downtime during upgrades.
+This chart runs one owner's backend in a dedicated namespace. It installs single instances of the API, gateway, worker, agent, PostgreSQL 19 and NATS JetStream, and a migration Job. It creates no public endpoint or cloud resources. It is a single-instance deployment with downtime during upgrades.
 
 ## Before installation
 
@@ -44,7 +44,7 @@ kubectl -n waddleby logs deployment/wb-pip-api
 kubectl -n waddleby port-forward --address 127.0.0.1 service/wb-pip-entry 8080:8080
 ```
 
-Open http://127.0.0.1:8080 and replace the temporary password. Use the same loopback address for ChatGPT plan login. The plan covers chats and background work, such as scheduled work, connected events and research. [Usage settings](#usage-settings) turn parts of it off. If an earlier chart had background work off, the upgrade stops until you set `planBackground: true` to agree. Delete the value afterwards. The agent keeps credentials on its own claim. `provider` is deprecated and only accepts `plan`.
+Open http://127.0.0.1:8080 and replace the temporary password. Use the same loopback address for ChatGPT plan login. The plan covers chats and background work, such as scheduled work, connected events and research. [Switches in the web app](#background-work) turn parts of it off. If an earlier chart had background work off, the upgrade stops until you set `planBackground: true` to agree. Delete the value afterwards. The agent keeps credentials on its own claim. `provider` is deprecated and only accepts `plan`.
 
 The migration Job uses the backend's advisory lock, validates file references and provisions missing database roles. It retries while PostgreSQL starts. The API and worker can restart during initial provisioning and only report ready after database and broker checks. Inspect the Job and pod events if installation times out. Do not regenerate credentials for an existing database.
 
@@ -54,14 +54,13 @@ Every release starts with ingress and egress denied. Matching policies grant onl
 
 | Source | Destinations |
 | --- | --- |
-| API | PostgreSQL, NATS and DNS. Optional public HTTPS |
+| API | PostgreSQL, NATS and DNS. Public HTTPS for calls and push, enabled by default |
 | Web app | Nothing |
 | Entry | API, web app and DNS |
-| Gateway | NATS and DNS. Optional public HTTPS for connectors and one private Home Assistant address |
+| Gateway | NATS and DNS. Public HTTPS for connectors and the quick check, enabled by default. One private address each with `network.homeAssistant.cidr` and `network.triage.cidr` |
 | Worker | PostgreSQL, NATS and DNS |
 | Migrator | PostgreSQL and DNS |
 | Agent | NATS, DNS and optional public HTTPS, enabled by default |
-| Triage | NATS, DNS and public HTTPS, or only one private address with `network.triage.cidr` |
 | PostgreSQL and NATS | No initiated connections |
 
 The DNS rule selects CoreDNS by namespace and pod labels. For node-local caching set `network.dnsCIDR` to the resolver's IPv4 /32. Public HTTPS excludes private, loopback, link-local, shared carrier and other special ranges. Add publicly routed cluster and organization ranges to `network.excludeCIDRs`. Standard policies cannot restrict HTTPS by hostname. For tighter controls, enforce domain restrictions in your CNI or egress gateway. Check how your CNI handles translated addresses and node traffic. Other policies granting access are additive.
@@ -79,40 +78,25 @@ metrics:
   podLabels: {app: vmagent}
 ```
 
-Metrics require private IPv4 pod addresses. Use the metrics ports of `wb-pip-api`, `wb-pip-gateway`, `wb-pip-worker`, `wb-pip-agent` and, if enabled, `wb-pip-triage`. Each uses port 9090 and path `/metrics`. Map them to the job names in the repository's [monitoring guide](../../metrics.md). Before opening access, check from authorized and unrelated pods that the selected peers can reach only their intended ports. Verify that a pod without matching labels cannot connect to PostgreSQL, NATS, the API or metrics. Repeat after changes to the CNI or namespace policies.
+Metrics require private IPv4 pod addresses. Use the metrics ports of `wb-pip-api`, `wb-pip-gateway`, `wb-pip-worker` and `wb-pip-agent`. Each uses port 9090 and path `/metrics`. Map them to the job names in the repository's [monitoring guide](../../metrics.md). Before opening access, check from authorized and unrelated pods that the selected peers can reach only their intended ports. Verify that a pod without matching labels cannot connect to PostgreSQL, NATS, the API or metrics. Repeat after changes to the CNI or namespace policies.
 
 ## Optional integrations
 
-Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints. Enable `network.apiHTTPS` for voice or push. Configure these features before installation or via an upgrade. Additional keys belong in the same pre-existing Secret. Connector keys are projected into the gateway. Voice and push keys are projected into the API.
+Apps at Google and Slack, Apple keys, models, calls, push, the quick check of updates and the switches for background work are in the web app under **Settings → Server**. Their keys stay on the `settings` and `agent` claims, so back those up. The chart only decides what the pods may reach.
 
-| Feature | Values | Additional Secret keys |
+| Value | Default | For |
 | --- | --- | --- |
-| Google | `connectors.google`. Register `/oauth/google/callback` below `web.origin` | `google_oauth` containing the OAuth client JSON. For [several apps](../../web.md#google-oauth), put the files one after another |
-| Gmail and Meet events | Google plus `connectors.meetTopic` and `connectors.meetSubscription` | `google_pubsub` containing the service account JSON |
-| Apple Weather and Maps | `connectors.apple.team`, `keyID` and `weatherService` | `apple_maps_key` containing the .p8 file |
-| Slack | `connectors.slack`. Register `/oauth/slack/callback` below `web.origin` | `slack_client_id`, `slack_client_secret` and optionally `slack_app_token` |
-| GitHub, Linear and Notion | Corresponding flag under `connectors` | None |
-| Home Assistant | `connectors.homeassistant`. For a private address also `network.homeAssistant.cidr` and `port` | None |
-| T3 Code | `connectors.t3code`. [Share projects](../../t3code.md) after signing in | None |
-| Discord, unofficial | `connectors.discord`. Discord may close accounts that use it. Read the [account risk](../../web.md#discord) first | None |
-| Calls | `voice: true` | `live_voice_api_key` |
-| APNs | `push.topic`, `push.keyID`, `push.sandbox`, and `push.team` if it differs from `connectors.apple.team` | `apns_key` |
-| Hosted triage | `triage: shadow` or `filter` | `decisions_api_key`, projected only into triage |
-| Triage with [another provider or your own server](../../connectors.md#another-provider-or-your-own-server) | Also `triageProvider.endpoint` and `model`. For a private address also `network.triage.cidr` and `port` | Optionally `triage_api_key`, projected only into triage instead of `decisions_api_key` |
+| `network.gatewayHTTPS` | true | Connected apps, remote MCP endpoints and the quick check |
+| `network.apiHTTPS` | true | Calls and push |
+| `network.homeAssistant.cidr`, `port` | None | Home Assistant on a private address |
+| `network.triage.cidr`, `port` | None | A model on your own server for the quick check |
+| `connectors.<name>` | true | Set `github`, `linear`, `notion`, `homeassistant`, `t3code` or `discord` to `false` to hide it. Read the [account risk](../../web.md#discord) of Discord |
 
-Newlines in API key environment variables are significant. Use the exact values. Hosted triage and voice may incur provider charges. Bump `secretRevision` on rotation. Changing a Secret does not reset existing PostgreSQL login passwords. Coordinate those changes with the database administrator and regenerate matching NATS configuration when changing broker credentials.
+Register `/oauth/google/callback` and `/oauth/slack/callback` below `web.origin`. The settings page shows both addresses in full.
 
-### Models
+### Values from earlier charts
 
-`models` sets the model and reasoning effort for single kinds of work on the agent. Leave it empty for the recommended ones.
-
-```yaml
-models:
-  wren: {model: gpt-6.3-astra}
-  kite-complex: {effort: "off"}
-```
-
-The names are `pip` (Main Chat), `robin` (topics and follow-ups), `wren` (sorting updates), `kite` (research and checks), `kite-complex` (contradictory evidence and combined research), `owl` (memory), `lark` (briefs) and `jay` (browser), with the values of [the role settings](../../agents.md#configuration). Quote `"off"`, because YAML reads it as false.
+`models`, `triage`, `triageProvider`, `usage`, `voice`, `push` and `connectors.google`, `slack`, `meetTopic`, `meetSubscription` and `apple` are taken over by the first start with this version and ignored after that. The same goes for the keys `google_oauth`, `google_pubsub`, `apple_maps_key`, `apns_key`, `live_voice_api_key`, `decisions_api_key`, `triage_api_key` and `slack_*` in the Secret. The notes after the upgrade list the values to delete. `bus_triage` is no longer used. Update `nats.conf` in the Secret from a new run of `deploy/prepare.py` and raise `secretRevision`, because the gateway has new permissions on the bus.
 
 ### Moving an existing release to a separate gateway
 
@@ -130,19 +114,11 @@ If a node blocks the sandbox, the browser pod doesn’t become ready and its log
 
 The pods fit the `restricted` Pod Security Standard. The profile needs a block volume or a local one. On NFS two nodes can’t reliably tell whether the other still uses it, so after a crash the browser waits up to 80 seconds. `browser.userNamespace` also gives the browser its own user IDs, which needs Kubernetes 1.33 and a volume that isn’t NFS. `browser.runtimeClassName` selects a stronger runtime such as gVisor, which is untested. The network policies let the browser reach its proxy and DNS, and need a network plugin that enforces them.
 
-## Usage settings
+## Background work
 
-The API and worker use the same settings. Set these in your private values file before installation or upgrade.
+The switches for scheduled work, changes in connected apps and the quick check are under **Settings → Server**. Pip has no daily quota for scheduled work or notifications. It decides what is worth an interruption and sees what it already sent that day. Quiet hours still hold routine delivery. None of this caps foreground chat, all model usage or provider charges. See [operating checks](../../readiness.md).
 
-| Setting | Default | Scope |
-| --- | --- | --- |
-| `usage.scheduledAI` | true | Scheduled AI work such as follow-ups, recurring tasks and research. Set false to pause it. Plain reminders still arrive. |
-| `usage.connectorChecks` | true | Automatic checks when connected apps report changes. Set false to pause them. |
-| `usage.triageMonthlyTokens` | 50000000 | Token allowance for screening, also with a `triageProvider`, from 0 to 1000000000. Zero skips scoring. |
-
-Pip has no daily quota for scheduled work or notifications. It decides what is worth an interruption and sees what it already sent that day. Quiet hours still hold routine delivery. Charts up to v0.1.0-beta.5 used `usage.dailyAIRuns` and `usage.dailyUpdates`. Remove both keys before upgrading, because the chart rejects unknown values. If `dailyAIRuns` was 0, set `scheduledAI: false` to keep that work paused.
-
-These settings do not cap foreground chat, all model usage or provider charges. Keep `triage: local` and `voice: false` unless you intend to use those services. See [operating checks](../../readiness.md).
+Charts up to v0.1.0-beta.5 used `usage.dailyAIRuns` and `usage.dailyUpdates`. Remove both keys before upgrading, because the chart rejects unknown values. If `dailyAIRuns` was 0, set `usage.scheduledAI: false` for the upgrade to keep that work paused.
 
 ## Maintenance and recovery
 

@@ -12,7 +12,12 @@ import (
 	"waddleby.local/waddleby/push"
 )
 
-func (s *Store) EnablePush() { s.pushEnabled = true }
+// EnablePush tells the apps whether they can register for notifications.
+func (s *Store) EnablePush(on bool) {
+	if s.pushEnabled.Swap(on) != on {
+		s.changes.notify()
+	}
+}
 
 func (s *Store) RegisterPush(ctx context.Context, data []byte) (Page, error) {
 	var r struct {
@@ -26,7 +31,7 @@ func (s *Store) RegisterPush(ctx context.Context, data []byte) (Page, error) {
 	if json.Unmarshal(data, &r, json.RejectUnknownMembers(true)) != nil || !ValidID(r.Chat) || !ValidID(r.Device) || len(r.Zone) > 128 {
 		return Page{}, ErrWorkInvalid
 	}
-	p := Page{Mode: ProtocolMode, Messages: []Message{}, PushEnabled: s.pushEnabled}
+	p := Page{Mode: ProtocolMode, Messages: []Message{}, PushEnabled: s.pushEnabled.Load()}
 	if err := s.db.QueryRow(ctx, "SELECT id::text FROM topics WHERE is_chat").Scan(&p.ChatID); err != nil {
 		return Page{}, err
 	}
@@ -40,7 +45,7 @@ func (s *Store) RegisterPush(ctx context.Context, data []byte) (Page, error) {
 		_, err := s.db.Exec(ctx, "DELETE FROM push_devices WHERE id=$1", r.Device)
 		return p, err
 	}
-	if !s.pushEnabled {
+	if !s.pushEnabled.Load() {
 		return Page{}, ErrWorkInvalid
 	}
 	token, ok := push.DeviceToken(r.Token)

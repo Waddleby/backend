@@ -80,7 +80,7 @@ func (s *Server) previewVoice(w http.ResponseWriter, r *http.Request) {
 	data.Options = request.Options
 	ctx, cancel := context.WithTimeout(r.Context(), 14*time.Second)
 	defer cancel()
-	clip, err := v.sample(ctx, "wss://"+liveSessions, data, request.Traits)
+	clip, err := v.sample(ctx, v.attach(), data, request.Traits)
 	if err != nil {
 		problem(w, 502, "voice_preview_failed")
 		return
@@ -107,12 +107,12 @@ func (v *liveVoice) sample(ctx context.Context, url string, data voiceLibrary, t
 			style.WriteString(" " + key + ": " + o[key] + ".")
 		}
 	}
-	session := map[string]any{"model": liveModel, "instructions": "You are demonstrating a synthetic voice. " + style.String() + " Speak only once. Use " + lang + ".",
+	session := map[string]any{"model": v.Model, "instructions": "You are demonstrating a synthetic voice. " + style.String() + " Speak only once. Use " + lang + ".",
 		"input":      opening("Immediately say the equivalent of 'Hi, I’m here to help you plan your day.' in " + lang + ". Then remain silent."),
 		"audio":      map[string]any{"format": map[string]any{"type": "audio/pcm", "rate": 24000}, "output": map[string]any{"voice": voice}},
 		"delegation": map[string]string{"type": "client"}}
 	client := &http.Client{Transport: v.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPClient: client, HTTPHeader: http.Header{"Authorization": {"Bearer " + v.key}}})
+	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPClient: client, HTTPHeader: http.Header{"Authorization": {"Bearer " + v.Key}}})
 	if err != nil {
 		return nil, errVoice
 	}

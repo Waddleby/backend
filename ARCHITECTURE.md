@@ -369,7 +369,7 @@ Unchanged from v2, with two additions: approvals bind to **memory revisions**, a
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `ASSISTANT_LOG_LEVEL` | .env | — / `info` | Observability |
 | `OPENAI_API_KEY` | agent.env | — | Stored into `CODEX_HOME` on first start. Use a dedicated project with a budget. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | secrets.env | — | Your Google OAuth client. Set it to *In production* or *Internal*; Testing mode expires tokens after 7 days. |
-| `WADDLEBY_SLACK_CLIENT_ID` / `WADDLEBY_SLACK_CLIENT_SECRET` | Private Compose environment | — | Browser OAuth. For live events add `WADDLEBY_SLACK_APP_TOKEN`. See [Slack setup](deploy/slack.md). |
+| Apps at Google and Slack, Apple keys, models, calls, push and the quick check | **Settings → Server** in the web app | — | Each service keeps its own in a private volume. See [decision 24](docs/decisions/24-settings-on-the-web.md). |
 | `APNS_KEY_FILE` / `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_TOPIC` | secrets.env | — | Only with `ASSISTANT_PUSH_MODE=apns` |
 | `ASSISTANT_SECRET_KEY` | secrets.env | generated into the `secrets` volume | Encrypts tokens at rest. **Back it up.** |
 

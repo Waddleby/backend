@@ -87,7 +87,7 @@ func checkConnectors(t *testing.T, ctx context.Context, s *Store, chatID string)
 		t.Fatal("delivery", state, err)
 	}
 
-	s.EnablePush()
+	s.EnablePush(true)
 	registration, _ := json.Marshal(map[string]any{"chatId": chatID, "deviceId": newID(), "token": strings.Repeat("ab", 32), "zone": "UTC"})
 	if _, err := s.RegisterPush(ctx, registration); err != nil {
 		t.Fatal(err)

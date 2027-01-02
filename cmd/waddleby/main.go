@@ -20,7 +20,7 @@ func run() int {
 	defer stop()
 	if command, err := cmd.NewRootCmd().ExecuteContextC(ctx); err != nil {
 		switch command.Name() {
-		case "api", "worker", "agent", "triage":
+		case "api", "worker", "agent":
 			telemetry.Logger(command.Name(), os.Stderr).Error("service stopped", "reason", telemetry.Reason(err), "detail", cmd.StartupDetail(err))
 		default:
 			fmt.Fprintln(os.Stderr, err)

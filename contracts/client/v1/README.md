@@ -1,6 +1,6 @@
 # Waddleby client API · v1
 
-**Contract 1.18.0 · Owner API**
+**Contract 1.19.0 · Owner API**
 
 An owner should be able to send a message from a train, lose the connection, and open the same conversation on a second device without creating a second turn. They should be able to snooze a question on Android and bring it back on a Mac without changing the question or authorizing an action. Check both flows against the current development build.
 
@@ -380,6 +380,8 @@ The settings snapshot includes current connections and optional per-account hint
 `preview_morning` creates a current, silent Main Chat preview. A brief can have `morning: true`. An item may carry an optional `action` of `prepare_meeting`, `review_update`, `draft_followup` or `plan_task`. These only offer local draft preparation. Check that linked work is still active and in the same topic. Leave a user's existing draft untouched. Never execute snapshot text or interpret a click as approval.
 
 ### Settings skill library
+
+Use the settings bearer session for `GET /v1/settings/server`. It returns `groups`, which are forms for the apps at Google and Slack, keys, models and background work. Render them like connector forms and show what you do not know as text. A `file` field is a secret with several lines, so offer a file picker. Secrets never come back. `kept` names the saved ones, and leaving a field out keeps it, except after a change of an address. `POST` one `action` with the observed `rev`. `test` asks the provider once and saves nothing. Show the `problem` of a 422 as it is. Load the forms again after every saved change, because two of them can share a revision. `missing` names forms whose service does not answer. Keep the others usable. A server before 1.19 answers 404, so hide the page. Paired devices cannot use this route.
 
 Use the settings bearer session for `GET /v1/settings/skills`. The response contains effective read-only `guides` with source and role metadata, `personal` skills and their `topics` labels. If `localUnavailable` is true, show a warning that server guides failed to load. Render procedure bodies as untrusted text. Use the existing `personal_skill` command in `POST /v1/settings` with the observed revision. Preserve unsaved edits on conflicts and refresh before retrying. Do not use skill changes to modify gateway permissions.
 

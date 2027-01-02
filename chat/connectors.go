@@ -208,7 +208,7 @@ func (s *Store) recordEvent(ctx context.Context, tx pgx.Tx, a connector.Account,
 		switch {
 		case item.Critical:
 			route = "direct"
-		case s.triage.Mode != "":
+		case s.screening().Mode != "":
 			route = "pending"
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO connector_events(connector,account,remote_id,body,batch_id,resource_id,resource_version,observed_at,priority,mail_sender,critical,triage,received_at,sample,cohort,prior_state,link,audience,earlier)

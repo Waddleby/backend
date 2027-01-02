@@ -34,6 +34,8 @@ type SchedulePolicy struct {
 	// Off switches, never quotas. Concurrency, provider backoff and the
 	// bounds on each schedule keep background work in check.
 	scheduledAI, connectorChecks bool
+	// The owner's own switches replace these two.
+	options *atomic.Pointer[Options]
 }
 
 func NewSchedulePolicy(zone, hours string, scheduledAI, connectorChecks bool) (SchedulePolicy, error) {
@@ -116,12 +118,15 @@ func (s *Store) loadQuietHours(ctx context.Context) error {
 	return err
 }
 
-// FollowQuietHours keeps this process on the owner's quiet hours until ctx ends.
-func (s *Store) FollowQuietHours(ctx context.Context) {
+// FollowSettings keeps this process on the owner's quiet hours and switches until ctx ends.
+func (s *Store) FollowSettings(ctx context.Context) {
 	for ctx.Err() == nil {
 		changed := s.Watch()
 		if err := s.loadQuietHours(ctx); err != nil && ctx.Err() == nil {
 			s.Metrics.Warn("quiet hours", err)
+		}
+		if err := s.loadOptions(ctx); err != nil && ctx.Err() == nil {
+			s.Metrics.Warn("settings", err)
 		}
 		select {
 		case <-ctx.Done():

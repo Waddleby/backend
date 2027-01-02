@@ -211,7 +211,7 @@ func (s *Store) NextJob(ctx context.Context, interactiveOnly bool) (*Job, error)
 		if err := transition(ctx, tx, j.id, "queued", "running"); err != nil {
 			return err
 		}
-		j.noResearch = !s.schedule.scheduledAI
+		j.noResearch = !s.schedule.runsAI()
 		j.zone = s.schedule.zone.String()
 		j.seq = seq
 		j.owner = text

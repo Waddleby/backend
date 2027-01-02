@@ -7,22 +7,36 @@ import (
 	"strings"
 	"time"
 
-	"waddleby.local/waddleby/inference"
+	"waddleby.local/waddleby/setup"
 )
 
 // WebLogin is called serially by the agent's dedicated settings subscription.
 // Only the authorization link and status cross back to the web service.
-func WebLogin(dir string, profiles inference.Profiles) func(context.Context, string) string {
+func WebLogin(dir string, models *Models) func(context.Context, string) string {
 	var pending pendingLogin
 	return func(ctx context.Context, request string) string {
 		action, value, _ := strings.Cut(request, " ")
 		if action == "models" {
-			offers, err := Offers(ctx, dir, profiles)
+			offers, err := Offers(ctx, dir, models.Profiles())
 			if err != nil {
 				return "unavailable"
 			}
 			data, _ := json.Marshal(offers)
 			return string(data)
+		}
+		switch action {
+		case "setup":
+			groups, err := models.Groups(ctx)
+			if err != nil {
+				return "unavailable"
+			}
+			return setup.Encode(groups)
+		case "change-setup":
+			in, err := setup.Decode[setup.Change](value)
+			if err != nil {
+				return "unavailable"
+			}
+			return setup.Encode(models.Change(ctx, in))
 		}
 		status := "unavailable"
 		err := withAccount(ctx, dir, true, func(a *connection, path string) error {

@@ -13,7 +13,6 @@ spec:
   policyTypes: [Ingress, Egress]
 {{- $roles := list "api" "web" "gateway" "worker" "agent" "migrate" "postgres" "nats" }}
 {{- if $v.web.entry }}{{ $roles = append $roles "entry" }}{{ end }}
-{{- if ne $v.triage "local" }}{{ $roles = append $roles "triage" }}{{ end }}
 {{- $scorer := default dict $v.network.triage }}
 {{- range $role := $roles }}
 {{- $data := has $role (list "postgres" "nats") }}
@@ -44,7 +43,7 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/component
                 operator: In
-                values: {{ if $pg }}[api, worker, migrate]{{ else }}[api, gateway, worker, agent{{ if ne $v.triage "local" }}, triage{{ end }}]{{ end }}
+                values: {{ if $pg }}[api, worker, migrate]{{ else }}[api, gateway, worker, agent]{{ end }}
       ports: [{protocol: TCP, port: {{ ternary 5432 4222 $pg }}}]
     {{- end }}
     {{- if $entry }}
@@ -114,7 +113,7 @@ spec:
               app.kubernetes.io/component: nats
       ports: [{protocol: TCP, port: 4222}]
     {{- end }}
-    {{- if or (and (eq $role "agent") $v.network.agentHTTPS) (and (eq $role "api") $v.network.apiHTTPS) (and (eq $role "gateway") $v.network.gatewayHTTPS) (and (eq $role "triage") (not $scorer.cidr)) }}
+    {{- if or (and (eq $role "agent") $v.network.agentHTTPS) (and (eq $role "api") $v.network.apiHTTPS) (and (eq $role "gateway") $v.network.gatewayHTTPS) }}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
@@ -122,12 +121,12 @@ spec:
               {{- include "wb.reserved" $ | nindent 14 }}
       ports: [{protocol: TCP, port: 443}]
     {{- end }}
-    {{- if and (eq $role "gateway") $v.connectors.homeassistant $v.network.homeAssistant.cidr }}
+    {{- if and (eq $role "gateway") $v.network.homeAssistant.cidr }}
     - to:
         - ipBlock: {cidr: {{ $v.network.homeAssistant.cidr | quote }}}
       ports: [{protocol: TCP, port: {{ $v.network.homeAssistant.port }}}]
     {{- end }}
-    {{- if and (eq $role "triage") $scorer.cidr }}
+    {{- if and (eq $role "gateway") $scorer.cidr }}
     - to:
         - ipBlock: {cidr: {{ $scorer.cidr | quote }}}
       ports: [{protocol: TCP, port: {{ $scorer.port }}}]

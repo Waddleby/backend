@@ -210,7 +210,7 @@ func TestGoogleBrowserBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.Endpoint.TokenURL = token.URL
-	c.Google = []GoogleApp{{Config: *client}}
+	c.useProviders(&providerSet{google: []GoogleApp{{Config: *client}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}

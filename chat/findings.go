@@ -105,7 +105,7 @@ func (s *Store) reconcileBookings(ctx context.Context, tx pgx.Tx, a connector.Ac
 	}
 	// The comparison is a diagnostic in Activity. It never tells the owner.
 	mode := "shadow"
-	if !s.schedule.connectorChecks || paused {
+	if !s.schedule.checksApps() || paused {
 		mode = "off"
 	}
 	changed := false

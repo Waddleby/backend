@@ -469,7 +469,7 @@ func (s *Store) completePoll(ctx context.Context, c *pollClaim) error {
 			}
 			changed = true
 		}
-		if c.source.Service == "gmail" && s.triage.Mode != "" {
+		if c.source.Service == "gmail" && s.screening().Mode != "" {
 			asked, err := s.askSignIns(ctx, tx, now)
 			if err != nil {
 				return false, err

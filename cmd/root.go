@@ -60,7 +60,7 @@ func NewRootCmd() *cobra.Command {
 	}
 	root.PersistentFlags().String("config", "", "Optional local configuration file")
 	root.PersistentFlags().String("secrets-dir", "/run/secrets", "Directory containing mounted service secrets")
-	root.AddCommand(apiCmd(), gatewayCmd(), triageCmd(), workerCmd(), agentCmd(), planCmd(), evalCmd(), verifyCmd(false), verifyCmd(true), probeCmd(), migrateCmd(), browserProxyCmd())
+	root.AddCommand(apiCmd(), gatewayCmd(), workerCmd(), agentCmd(), planCmd(), evalCmd(), verifyCmd(false), verifyCmd(true), probeCmd(), migrateCmd(), browserProxyCmd())
 	return root
 }
 
@@ -148,15 +148,6 @@ func configuration(c *cobra.Command) (*viper.Viper, error) {
 type connection struct {
 	Dir  string `mapstructure:"secrets-dir"`
 	NATS string `mapstructure:"nats-url"`
-}
-
-// Project keys are deployment settings. Never accept a flag or a web override.
-func projectKey(variable string) (string, error) {
-	key := os.Getenv(variable)
-	if key == "" || strings.ContainsAny(key, " \r\n\t") {
-		return "", startupError{hint: "configure " + variable + " in Compose"}
-	}
-	return key, nil
 }
 
 func (cfg connection) secret(name string) (string, error) {

@@ -65,11 +65,11 @@ func (w googleWatch) status() string {
 // callbackBase is the address Google or Slack already use for sign-in.
 func (c *Service) callbackBase() string {
 	var known []string
-	if c.Google != nil {
-		known = append(known, c.Google[0].RedirectURL)
+	for _, app := range c.providers().google {
+		known = append(known, app.RedirectURL)
 	}
-	if c.slack != nil {
-		known = append(known, c.slack.client.RedirectURL)
+	for _, app := range c.providers().slack {
+		known = append(known, app.client.RedirectURL)
 	}
 	for _, raw := range known {
 		if u, err := url.Parse(raw); err == nil && u.Scheme == "https" && u.Host != "" {
@@ -83,7 +83,7 @@ func (c *Service) callbackBase() string {
 func (c *Service) watchable(t target, p policy) bool {
 	switch t.Service {
 	case "gmail":
-		if !c.ownsTopic(t) {
+		if c.eventsFor(t) == nil {
 			return false
 		}
 	case "calendar", "drive":
@@ -265,7 +265,11 @@ func (c *Service) renewWatch(ctx context.Context, a watchedAccount, now time.Tim
 		if next.Address, err = g.address(ctx, "gmail"); err != nil || next.Address == "" {
 			return fail(w.ID, errors.Join(errDenied, err))
 		}
-		next.Expires, err = watchInbox(ctx, g, c.events.topic, now)
+		events := c.eventsFor(t)
+		if events == nil {
+			return fail(w.ID, errDenied)
+		}
+		next.Expires, err = watchInbox(ctx, g, events.topic, now)
 		if err != nil {
 			return fail(w.ID, err)
 		}
@@ -406,11 +410,15 @@ func (c *Service) receiveMail(ctx context.Context, item meetMessage) error {
 	return nil
 }
 
-func (c *Service) mailWatched() bool {
+// mailWatched reports whether Gmail sends events for an account of this app.
+func (c *Service) mailWatched(app GoogleApp) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for id, w := range c.watches {
-		if w.Live && strings.HasSuffix(id, ".gmail") {
+		if !w.Live || !strings.HasSuffix(id, ".gmail") {
+			continue
+		}
+		if t, _, err := c.lookup(id); err == nil && c.linkedApp(t.Entry) == app.ClientID {
 			return true
 		}
 	}

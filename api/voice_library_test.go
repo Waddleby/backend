@@ -10,7 +10,7 @@ import (
 
 func TestRecoverVoiceAfterTimeout(t *testing.T) {
 	posts := 0
-	v := liveVoice{transport: fakeLive(func(r *http.Request) (*http.Response, error) {
+	v := liveVoice{URL: OpenAIVoice, Model: LiveModel, transport: fakeLive(func(r *http.Request) (*http.Response, error) {
 		if r.Method == "POST" {
 			posts++
 			return nil, context.DeadlineExceeded

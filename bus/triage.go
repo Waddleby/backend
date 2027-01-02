@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"strings"
 
 	"waddleby.local/waddleby/telemetry"
 
@@ -11,13 +12,23 @@ import (
 )
 
 const screening = "waddleby.v1.triage"
+const screeningReplies = "_WADDLEBY_SCREEN."
 
 func (b *Bus) Decide(ctx context.Context, input triage.Batch) (triage.Result, error) {
 	data, err := json.Marshal(input)
 	if err != nil {
 		return triage.Result{}, err
 	}
-	reply, err := b.nc.RequestWithContext(ctx, screening, data)
+	inbox := screeningReplies + strings.TrimPrefix(b.nc.NewInbox(), "_INBOX.")
+	sub, err := b.nc.SubscribeSync(inbox)
+	if err != nil {
+		return triage.Result{}, err
+	}
+	defer unsubscribe(sub)
+	if err := b.nc.PublishRequest(screening, inbox, data); err != nil {
+		return triage.Result{}, err
+	}
+	reply, err := sub.NextMsgWithContext(ctx)
 	if err != nil {
 		return triage.Result{}, err
 	}
@@ -43,6 +54,9 @@ func (b *Bus) ServeTriage(ctx context.Context, decide triage.Decide) error {
 		}
 		if err != nil {
 			return err
+		}
+		if !strings.HasPrefix(m.Reply, screeningReplies) {
+			continue
 		}
 		var input triage.Batch
 		var data []byte

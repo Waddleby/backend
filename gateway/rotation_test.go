@@ -16,7 +16,8 @@ import (
 
 func TestConcurrentRotatingGrant(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		c := Service{Root: t.TempDir(), Google: []GoogleApp{{ClientID: "fixture", Endpoint: oauth2.Endpoint{TokenURL: "https://fixture.invalid/token", AuthStyle: oauth2.AuthStyleInParams}}}}
+		c := Service{Root: t.TempDir()}
+		c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "fixture", Endpoint: oauth2.Endpoint{TokenURL: "https://fixture.invalid/token", AuthStyle: oauth2.AuthStyleInParams}}}})
 		e := settings.Entry{ID: "rotation", GrantID: "grant", Token: `{"client_id":"fixture","refresh_token":"original"}`}
 		dir := c.accountDir("gmail")
 		if err := os.MkdirAll(dir, 0700); err != nil {

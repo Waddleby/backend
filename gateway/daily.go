@@ -36,7 +36,7 @@ func (c *Service) dailyRead(ctx context.Context, t target, p policy, q turn.Tool
 	if !c.current(t, p.Rev) {
 		return daily.Result{}, errDenied
 	}
-	r := daily.Request{Watch: t.Entry.Watch, Tool: q.Tool, Args: args, Values: t.Entry.Values, Secrets: t.Entry.Credentials, Now: time.Now().In(zone), Name: t.Name, Apple: c.Apple}
+	r := daily.Request{Watch: t.Entry.Watch, Tool: q.Tool, Args: args, Values: t.Entry.Values, Secrets: t.Entry.Credentials, Now: time.Now().In(zone), Name: t.Name, Apple: c.providers().apple}
 	result, err := daily.Adapters[t.Service].Execute(ctx, r)
 	if err == daily.ErrInvalid {
 		return daily.Result{}, turn.GatewayFailure("arguments")

@@ -272,7 +272,7 @@ func (s *Store) Activity(ctx context.Context) (Page, error) {
 	defer rollback(ctx, tx)
 	now := time.Now().In(s.schedule.zone)
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, s.schedule.zone)
-	a := Activity{Day: now.Format(time.DateOnly), TimeZone: s.schedule.zone.String(), ScheduledAI: s.schedule.scheduledAI, ConnectorChecks: s.schedule.connectorChecks, Quiet: s.schedule.quiet(now)}
+	a := Activity{Day: now.Format(time.DateOnly), TimeZone: s.schedule.zone.String(), ScheduledAI: s.schedule.runsAI(), ConnectorChecks: s.schedule.checksApps(), Quiet: s.schedule.quiet(now)}
 	p := Page{Mode: ProtocolMode, Messages: []Message{}, Activity: &a}
 	err = tx.QueryRow(ctx, `SELECT (SELECT id::text FROM topics WHERE is_chat),
 	 (SELECT count(*) FROM chat_entries WHERE state='queued'),

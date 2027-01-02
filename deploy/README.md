@@ -6,9 +6,33 @@ Start with [Caddy and HTTPS](web.md#first-install), then configure [Slack](slack
 
 Leave the website generator’s `compose.waddleby.yaml` unchanged. For a manual installation, back up `.env` and preserve the project name, volumes, credentials and local override files.
 
-- Replace individual connector, push and voice overlays with one `private/apps.json` entry in `COMPOSE_FILE`. For example, replace `compose.google.yaml:compose.slack.yaml` by running `python3 deploy/prepare.py --apps google slack` and using `private/apps.json`. Include every previously enabled app. See the [app list](web.md#deploy-connectors).
-- Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `plan`, `triage`, `model`, `metrics`, `metrics-triage` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
+- Connector, push and voice overlays are gone. Remove them from `COMPOSE_FILE`. See [Settings that moved to the web app](#settings-that-moved-to-the-web-app) first.
+- Change each remaining `compose.NAME.yaml` path to `deploy/compose/NAME.yaml` for `caddy`, `plan`, `metrics` or development `replay`. Keep `compose.yaml` first and Caddy last. Leave your own `compose.override.yaml` in place.
 - Run `docker compose config --quiet` and check `docker compose config --services` before restarting. Never remove the volumes as part of this change.
+
+## Settings that moved to the web app
+
+Apps at Google and Slack, Apple keys, models, calls, push, the quick check of updates and the switches for background work are now in the web app under **Settings → Server**. A change applies at once, without a restart. Every connector is available without choosing it first.
+
+**What happens to your old settings.** The first start with this version takes them over, once. After that the page decides, and the log names the variables you can delete. Your accounts stay signed in.
+
+1. Update the files of the installation and run `python3 deploy/prepare.py`. It renews `private/apps.json`, which passes the old settings on, and the permissions of the message bus.
+2. Run `docker compose up -d --wait --force-recreate nats`, then `docker compose up -d --wait --remove-orphans` (add `--build` for source). The `triage` service is gone, because its work moved into the gateway. Its orphaned container can no longer sign in to the bus.
+3. Open **Settings → Server** and compare. Then remove `private/apps.json`, `deploy/compose/triage.yaml`, `deploy/compose/model.yaml` and `deploy/compose/metrics-triage.yaml` from `COMPOSE_FILE`, delete the variables below from `.env`, and delete `google_oauth.json`, `google_pubsub.json`, `apple_maps_key` and `apns_key` from `private/`.
+
+| Variables | Now under Settings → Server |
+| --- | --- |
+| `WADDLEBY_SLACK_*`, `private/google_oauth.json`, `WADDLEBY_MEET_EVENTS_*`, `private/google_pubsub.json` | **Apps**, with as many Google and Slack apps as you need |
+| `WADDLEBY_APPLE_*`, `private/apple_maps_key` | **Apple Weather and Maps** |
+| `WADDLEBY_MODELS_*` | **Models for each kind of work** |
+| `WADDLEBY_DECISIONS_*`, `WADDLEBY_TRIAGE_*` | **Quick check of updates** and **What the quick check may do** |
+| `WADDLEBY_LIVE_VOICE_API_KEY` | **Calls**, now also with an address and a model |
+| `WADDLEBY_APNS_*`, `private/apns_key` | **Notifications on iPhone and iPad** |
+| `WADDLEBY_SCHEDULED_AI`, `WADDLEBY_CONNECTOR_CHECKS`, `WADDLEBY_UPDATE_TIMING` | **Background work** |
+
+The keys now lie in the private volumes `web_mcp`, `web_access` and `plan_home`, without encryption of their own, like the keys of your accounts already did. They never go back to the browser. Include these volumes in your backup. Migration 184 adds one table for the switches. To return to an earlier version, restore the backup from before the update.
+
+With Helm the same values are taken over and the notes after the upgrade name them. The chart now lets the gateway and the API reach public HTTPS by default. Set `network.gatewayHTTPS` or `network.apiHTTPS` to `false` if you don't want that.
 
 ## Research is always done by a team
 
@@ -36,7 +60,7 @@ Migration 165 lets one message carry several images. It links each existing file
 
 The LAN overlay `deploy/compose/lan.yaml` is gone. Use the [Caddy overlay](web.md#https-with-caddy), which also answers private addresses only. Replace `lan.yaml` with `caddy.yaml` in `COMPOSE_FILE`, set `WADDLEBY_HOST` to the old `WADDLEBY_LAN_HOST` and `WADDLEBY_CADDY_TLS="tls internal"`, and trust the new root certificate on each device. The address moves from port 8443 to 443. Passkeys keep working for the same hostname. Update the callback in your Google and Slack app, and pair Apple devices again with the new address. `deploy/prepare.py` stops while `.env` still names the old overlay.
 
-`WADDLEBY_FAST_MODEL` and `WADDLEBY_DEEP_MODEL` are gone. Set a model per role with `WADDLEBY_MODELS_<ROLE>_MODEL`. `deploy/prepare.py` stops and names the replacements if `.env` still sets one. See [the settings](agents.md#configuration).
+`WADDLEBY_FAST_MODEL` and `WADDLEBY_DEEP_MODEL` are gone. Set a model for each kind of work under **Settings → Server**. `deploy/prepare.py` stops and names the replacements if `.env` still sets one. See [the settings](agents.md#configuration).
 
 Migration 130 adds local day context and a flag for routine work held for later. Back up the database and private content together before upgrading. Apply the migration before restarting the API, worker and agent with matching versions. See [daily briefs](agents.md#briefs) for worker behavior and model use.
 
@@ -51,7 +75,7 @@ Some settings only had one sensible value or repeated another one. An old value 
 | Setting | Now |
 | --- | --- |
 | `WADDLEBY_WEB` | The web app has its own container. |
-| `WADDLEBY_LIVE_VOICE` | Calls are on while `WADDLEBY_LIVE_VOICE_API_KEY` is set. |
+| `WADDLEBY_LIVE_VOICE` | Calls are on while a key is saved under **Settings → Server**. |
 | `WADDLEBY_ADAPTIVE_ROUTING` | Always on. With the optional screening model, single events and batches with a protected one go straight to the agent. Compose installations without the plan overlay had this off. |
 | `WADDLEBY_APNS_TEAM` | Renamed to `WADDLEBY_APPLE_TEAM`, which weather and maps already use. The old name still works in this release. |
 | `WADDLEBY_GOOGLE_REDIRECT_URI`, `WADDLEBY_SLACK_REDIRECT_URI` | The callbacks are `/oauth/google/callback` and `/oauth/slack/callback` below `WADDLEBY_WEB_ORIGIN`. The Caddy overlay sets that address from `WADDLEBY_HOST`, the chart from `web.origin`. Without one it is `http://127.0.0.1:8080`. In this release an old value still counts as the address if no other is set. If both are set and differ, the gateway does not start. |
@@ -68,11 +92,11 @@ Some settings only had one sensible value or repeated another one. An old value 
 | `WADDLEBY_MODELS_LOOK_UP_*` | Quick web questions always use GPT-6.1 Terra with low effort. |
 | `WADDLEBY_GOOGLE_OAUTH_FILE`, `WADDLEBY_GOOGLE_PUBSUB_FILE` | Always `private/google_oauth.json` and `private/google_pubsub.json`. |
 
-Sorting updates from connected apps (`WREN`) now uses GPT-6.2 Sol wherever no model is set. Compose already did this. Helm installations used GPT-6.3 Astra. Set `WADDLEBY_MODELS_WREN_MODEL=gpt-6.3-astra` on the agent to keep it, or if your plan has no Sol.
+Sorting updates from connected apps (`WREN`) now uses GPT-6.2 Sol wherever no model is set. Compose already did this. Helm installations used GPT-6.3 Astra. Choose GPT-6.3 Astra for it under **Settings → Server** to keep it, or if your plan has no Sol.
 
-The agent no longer starts with a reasoning level that OpenAI doesn’t offer for a known model, such as `none` for GPT-6.2 Sol or `persistent` for GPT-6.3 Astra. The message names the setting and the levels you can use. See [the settings](agents.md#configuration).
+The agent refuses a reasoning level that OpenAI doesn’t offer for a known model, such as `none` for GPT-6.2 Sol. The message names the levels you can use. See [the settings](agents.md#configuration).
 
-Run `python3 deploy/prepare.py` after updating. It refreshes `private/apps.json` and checks `.env`.
+Run `python3 deploy/prepare.py` after updating. It checks `.env` and refreshes the files it made.
 
 ### Changed models
 
@@ -100,9 +124,9 @@ Migration 101 moves owner content into the private content volume. Migration 102
 
 ## Optional live voice
 
-The default stack supports on-device dictation without an OpenAI API key. For two-way calls, enable **Live voice calls** in the generator or add `voice` to the [app selection](web.md#deploy-connectors). Set `WADDLEBY_LIVE_VOICE_API_KEY` in the private Compose environment. Recreate chat after rotating the key. The project needs access to [GPT-Live 1.2](https://developers.openai.com/api/docs/guides/live/) and an available API balance. A Codex login alone does not start a voice session.
+The default stack supports on-device dictation without an OpenAI API key. For two-way calls, add a key under **Settings → Server → Calls**. **Test** checks it without a call. The project needs access to [GPT-Live 1.2](https://developers.openai.com/api/docs/guides/live/) and an available API balance. A Codex login alone does not start a voice session.
 
-Recreate the chat service with the updated configuration. Removing the overlay and recreating chat disables new calls. The Apple app checks authenticated `GET /v1/chat/voice` for enablement. This does not verify billing or model access. After consent, one authenticated POST exchanges a WebRTC offer with audio, data and optionally one outgoing camera track for an SDP answer. Only chat receives the key. Keep SDP and HTTP bodies out of proxy logs. The device needs WebRTC connectivity to OpenAI. A new session is billable, so the app does not recreate it automatically after failure.
+Another provider works if it offers the same live sessions as OpenAI below its own address. Removing the key turns calls off. The Apple app checks authenticated `GET /v1/chat/voice` for enablement. This does not verify billing or model access. After consent, one authenticated POST exchanges a WebRTC offer with audio, data and optionally one outgoing camera track for an SDP answer. Only chat receives the key. Keep SDP and HTTP bodies out of proxy logs. The device needs WebRTC connectivity to OpenAI. A new session is billable, so the app does not recreate it automatically after failure.
 
 Live voice uses client delegation, so the reasoning runs on this server's own agent and the owner's plan. The project key pays only for the live voice. For a client with managed calls, chat also opens a WebSocket to the running session. It reads the transcript, passes requests to the worker and returns results. The provider also copies the audio to that WebSocket and offers no way to turn this off. Chat drops it unread and never stores or logs it. Allow about 130 KB/s of incoming traffic during a call. If the connection fails at the start, the client sends requests over the existing chat transport, as older clients do. After a restart chat joins running calls again. PostgreSQL remains authoritative for submitted work, with the same requirement for explicit owner approval of external mutations. Migration 115 stores completed call metadata and recaps in PostgreSQL. The content volume holds immutable transcript JSON under `calls/`. Back up both. No raw audio or video is saved by Waddleby. Migration 160 links a spoken request to its call, so clients can keep the exchange with the call instead of in the chat. Migration 140 adds up to 6 pictures a minute from video calls, stored with the image previews. The configured background model describes each one, so pictures go to its provider as well as to the live model. `WADDLEBY_CALL_PICTURES_GB` on the worker limits their storage (default 4). The oldest are deleted first. A backup keeps what was deleted later. The configured background model receives bounded transcript excerpts to generate a recap. Normal interactive turns in the same chat can use the last three recaps and retrieve relevant passages through scoped context search. Check [API pricing](https://developers.openai.com/api/docs/pricing/) and [subscription credits](https://developers.openai.com/api/docs/guides/chatgpt-api-credits).
 
@@ -135,7 +159,7 @@ Migration 020 adds independent wake decisions, delivery checks, task handoffs an
 
 Keep the existing Compose project name and volumes. Regenerate the Compose files together with the new binaries. Use the `WADDLEBY_` prefix in the host environment and `.env` before running Compose. Keep existing secrets and add `--connector homeassistant` to the preparation step if enabled. Recreate NATS to load the updated subject permissions and restart all roles together. Rebuild the native client separately. The native bundle identifier is `app.waddleby`. Update the APNs topic and provisioning profile if you use push.
 
-Migrations 021 through 024 add Home Assistant watches, notification preferences, a daily brief checkpoint and saved documents. Include them in backups with the rest of the database. Follow the [connector setup](web.md#deploy-connectors) to add optional work accounts.
+Migrations 021 through 024 add Home Assistant watches, notification preferences, a daily brief checkpoint and saved documents. Include them in backups with the rest of the database. Follow the [connector setup](web.md#connectors) to add optional work accounts.
 
 Migration 025 adds delivery rules, topic plans, connector batch details and revision references for related Linear issues. Existing topics start with empty plan fields. Older observations have no priority flag. Upgrade the Home Assistant and work connectors with the backend for full event metadata.
 
@@ -219,7 +243,7 @@ docker compose up -d --wait --force-recreate nats
 docker compose up -d --build --wait
 ```
 
-Keep the same project name and preserve all existing account volumes. Use the [current overlay instructions](web.md#deploy-connectors) for Slack, Google and Discord. All three run in chat. Keep Caddy last in the source file list. For generated deployments regenerate the complete bundle and use its setup script.
+Keep the same project name and preserve all existing account volumes. Set up Slack, Google and Discord [in the web app](web.md#connectors). Keep Caddy last in the source file list. For generated deployments regenerate the complete bundle and use its setup script.
 
 The base file includes chat, gateway, worker, the agent and NATS. Codex is no longer part of the agent. Connect your [ChatGPT plan](plan.md) after upgrading. The old `codex_home` volume holds only the former sign-in and can be removed. Check readiness before resuming traffic.
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Waddleby client API",
-    "version": "1.18.0",
+    "version": "1.19.0",
     "x-oldest-client": "1.11.0",
     "description": "Owner API v1. Paths are relative to the configured server origin. Use the accompanying schemas and README for socket frames, retries and state invariants."
   },
@@ -204,6 +204,26 @@
               }
             }
           }
+        }
+      }
+    },
+    "/v1/settings/server": {
+      "get": {
+        "operationId":"serverSettings","security":[{"settingsSession":[]}],
+        "summary":"Read the forms for apps, keys, models and background work.",
+        "responses":{
+          "200":{"description":"Forms and what was entered, without secrets","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/ServerSettings"}}}},
+          "401":{"description":"Unlock settings"}
+        }
+      },
+      "post": {
+        "operationId":"changeServerSettings","security":[{"settingsSession":[]}],
+        "summary":"Save, remove or test one entry of a form.",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"requests.schema.json#/$defs/ServerChange"}}}},
+        "responses":{
+          "200":{"description":"Done. A test has a message","content":{"application/json":{"schema":{"$ref":"responses.schema.json#/$defs/ServerReply"}}}},
+          "400":{"description":"Invalid request"},"401":{"description":"Unlock settings"},"404":{"description":"Unknown form"},
+          "409":{"description":"Changed elsewhere. Load the forms again"},"422":{"description":"Refused, with a problem to show as in ServerReply"}
         }
       }
     },

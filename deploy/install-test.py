@@ -89,11 +89,13 @@ def exercise(directory, soak_minutes=0):
     try:
         run(*install)
         run(*install, "--check")
-        # Exercise an optional connector without starting it or calling Google.
-        run(sys.executable, "deploy/prepare.py", "--apps", "google")
+        # An installation from before still has its Google app in a file. Google is not called.
         oauth = Path(directory) / "private/google_oauth.json"
         fixture = {"web": {"client_id": "test", "client_secret": "fixture-private-value", "redirect_uris": []}}
         oauth.write_text(json.dumps(fixture))
+        oauth.chmod(0o444)
+        (Path(directory) / "private/apps.json").write_text('{"x-waddleby-apps": ["google"]}')
+        run(sys.executable, "deploy/prepare.py")
         env["COMPOSE_FILE"] = os.pathsep.join(["compose.yaml", "private/apps.json"])
         try:
             run(*install, "--check", capture_output=True)
@@ -103,6 +105,7 @@ def exercise(directory, soak_minutes=0):
         else:
             raise AssertionError("Missing Google redirect was accepted")
         fixture["web"]["redirect_uris"].append("http://127.0.0.1:8080/oauth/google/callback")
+        oauth.chmod(0o644)
         oauth.write_text(json.dumps(fixture))
         run(*install, "--check")
         config = json.loads(compose("config", "--format", "json"))
@@ -116,7 +119,6 @@ def exercise(directory, soak_minutes=0):
         assert merged["networks"]["pages"]["internal"]
         assert {name for name, service in merged["services"].items() if "pages" in service.get("networks", {})} == {"web", "caddy"}
         # The fictional account has no tool grants or automatic checks.
-        run(sys.executable, "deploy/prepare.py", "--apps", "github")
         compose("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "90", "gateway")
         request("/readyz")
         login = "/v1/settings/login"
@@ -128,6 +130,9 @@ def exercise(directory, soak_minutes=0):
         session = request(login, {"bootstrap": code[1], "password": password})["session"]
         settings = "/v1/settings"
         request(settings + "/gateway", expected=401)
+        server = request(settings + "/server", session=session)
+        assert "fixture-private-value" not in json.dumps(server) and not server.get("missing"), server.get("missing")
+        assert [entry["name"] for group in server["groups"] if group["id"] == "google" for entry in group["entries"]] == ["Google"]
         group = request(settings, session=session)["groups"]["github"]
         request(settings, dict(service="github", rev=group["rev"], formRev=group["formRev"],
                                entry=dict(name="Fixture", token=secrets.token_hex(32))), session=session, expected=204)

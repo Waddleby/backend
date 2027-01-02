@@ -17,7 +17,7 @@ import (
 
 func TestGooglePolicyTransfer(t *testing.T) {
 	c, _ := testServer(t)
-	c.Google = []GoogleApp{{ClientID: "client"}}
+	c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "client"}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func (f googleTransport) RoundTrip(r *http.Request) (*http.Response, error) { re
 
 func TestGoogleLocalApproval(t *testing.T) {
 	c, _ := testServer(t)
-	c.Google = []GoogleApp{{ClientID: "client"}}
+	c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "client"}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestGoogleLocalApproval(t *testing.T) {
 
 func TestRecapAccessIsScoped(t *testing.T) {
 	c, _ := testServer(t)
-	c.Google = []GoogleApp{{ClientID: "client"}}
+	c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "client"}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestGoogleResourceIDs(t *testing.T) {
 // A paired device gets a transcript only after the owner allowed it for good.
 func TestMeetDeviceNeedsPermission(t *testing.T) {
 	c, mux := testServer(t)
-	c.Google = []GoogleApp{{ClientID: "client"}}
+	c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "client"}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}

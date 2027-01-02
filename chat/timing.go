@@ -87,7 +87,7 @@ const timingLabels = `SELECT e.chance,bool_or(l.wanted) FROM (
 // timing records what the learned threshold would change. It returns the
 // change only when the operator switched it on.
 func (s *Store) timing(ctx context.Context, tx pgx.Tx, id, source, account string, d decision) (string, error) {
-	if s.triage.Timing == "off" || d.Chance == nil || *d.Chance < 0 || *d.Chance > 100 {
+	if s.screening().Timing == "off" || d.Chance == nil || *d.Chance < 0 || *d.Chance > 100 {
 		return "", nil
 	}
 	rows, err := tx.Query(ctx, timingLabels, source, account)
@@ -105,7 +105,7 @@ func (s *Store) timing(ctx context.Context, tx pgx.Tx, id, source, account strin
 	if _, err := tx.Exec(ctx, "UPDATE connector_events SET timing=$2 WHERE id=$1", id, change); err != nil {
 		return "", err
 	}
-	if s.triage.Timing != "adaptive" {
+	if s.screening().Timing != "adaptive" {
 		return "", nil
 	}
 	return change, nil
@@ -265,7 +265,7 @@ type TimingTrial struct {
 }
 
 func (s *Store) timingTrial(ctx context.Context, tx pgx.Tx, since time.Time) (*TimingTrial, error) {
-	t := TimingTrial{Mode: s.triage.Timing}
+	t := TimingTrial{Mode: s.screening().Timing}
 	if t.Mode == "" {
 		t.Mode = "observe"
 	}

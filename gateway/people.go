@@ -207,7 +207,7 @@ func (c *Service) recognize(scope turn.Scope, t target, p policy, q turn.ToolQue
 		return withPeople(raw, hints)
 	}
 	keys := readIdentities(t.Service, q.Tool, raw)
-	if len(keys) == 0 || c.Google == nil {
+	if len(keys) == 0 || c.providers().google == nil {
 		return raw
 	}
 	// Do not collect recent identifiers for installations without a contact book.

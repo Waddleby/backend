@@ -100,7 +100,7 @@ func Public(form connector.Form, e Entry) Values {
 	for _, f := range form.Fields {
 		// A saved acknowledgement is evidence for that revision only.
 		// Never pre-check a required risk acknowledgement on the next edit.
-		if f.Type == "secret" || form.Warning != "" && f.Type == "toggle" && f.Required {
+		if f.Type == "secret" || f.Type == "file" || form.Warning != "" && f.Type == "toggle" && f.Required {
 			continue
 		}
 		if v, ok := e.Values[f.Key]; ok {
@@ -147,7 +147,7 @@ func Bind(service string, form connector.Form, values Values, remove bool, previ
 		if exists {
 			used++
 		}
-		if !exists && field.Type != "secret" {
+		if !exists && field.Type != "secret" && field.Type != "file" {
 			if field.Required {
 				return e, ErrInvalid
 			}
@@ -178,8 +178,8 @@ func Bind(service string, form connector.Form, values Values, remove bool, previ
 			if !ok && exists || len(s) > 8192 {
 				return e, ErrInvalid
 			}
-			if field.Type == "secret" {
-				if strings.ContainsAny(s, "\r\n") {
+			if field.Type == "secret" || field.Type == "file" {
+				if field.Type == "secret" && strings.ContainsAny(s, "\r\n") {
 					return e, ErrInvalid
 				}
 				if s == "" {
@@ -210,7 +210,7 @@ func Bind(service string, form connector.Form, values Values, remove bool, previ
 					continue
 				}
 			}
-			if field.Required && strings.TrimSpace(s) == "" && field.Type != "secret" {
+			if field.Required && strings.TrimSpace(s) == "" && field.Type != "secret" && field.Type != "file" {
 				return e, ErrInvalid
 			}
 			if field.Type == "url" && s != "" {

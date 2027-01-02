@@ -1,17 +1,18 @@
 {{- $name := include "wb.name" . }}
 {{- $v := .Values }}
 {{- $c := $v.connectors }}
+{{- $apple := default dict $c.apple }}
+{{- $push := default dict $v.push }}
+{{- $usage := default dict $v.usage }}
+{{- $triage := default "local" $v.triage }}
+{{- /* Keys from before the settings page. They are taken over once, if they exist. */}}
+{{- $old := dict "api" (list "apns_key") "gateway" (list "google_oauth" "google_pubsub" "apple_maps_key") }}
 {{- $apiKeys := list "chat_token" "chat_db" "bus_api" }}
 {{- $gatewayKeys := list "bus_gateway" }}
-{{- if or $c.google $c.googleRedirectURI }}{{ $gatewayKeys = append $gatewayKeys "google_oauth" }}{{ end }}
-{{- if $c.meetTopic }}{{ $gatewayKeys = append $gatewayKeys "google_pubsub" }}{{ end }}
-{{- if $c.apple.team }}{{ $gatewayKeys = append $gatewayKeys "apple_maps_key" }}{{ end }}
 {{- if $v.browser.enabled }}{{ $apiKeys = append $apiKeys "browser_token" }}{{ end }}
-{{- if $v.push.topic }}{{ $apiKeys = append $apiKeys "apns_key" }}{{ end }}
 {{- $workerKeys := list "runtime_db" "bus_worker" }}
 {{- if $v.browser.enabled }}{{ $workerKeys = append $workerKeys "browser_token" }}{{ end }}
 {{- $roles := dict "api" $apiKeys "gateway" $gatewayKeys "worker" $workerKeys "agent" (list "bus_agent") }}
-{{- if ne $v.triage "local" }}{{ $_ := set $roles "triage" (list "bus_triage") }}{{ end }}
 {{- if not $v.maintenance }}{{ $_ := set $roles "migrate" (list "admin" "chat_db" "runtime_db" "broker_db" "dump_db") }}{{ end }}
 {{- range $role, $keys := $roles }}
 {{- $job := eq $role "migrate" }}
@@ -115,8 +116,12 @@ spec:
               value: "host={{ $name }}-postgres dbname=assistant connect_timeout=4 pool_max_conns=4 sslmode=disable"
             {{- if not $job }}
             - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
-            - {name: WADDLEBY_SCHEDULED_AI, value: {{ $v.usage.scheduledAI | quote }}}
-            - {name: WADDLEBY_CONNECTOR_CHECKS, value: {{ $v.usage.connectorChecks | quote }}}
+            {{- if hasKey $usage "scheduledAI" }}
+            - {name: WADDLEBY_SCHEDULED_AI, value: {{ $usage.scheduledAI | quote }}}
+            {{- end }}
+            {{- if hasKey $usage "connectorChecks" }}
+            - {name: WADDLEBY_CONNECTOR_CHECKS, value: {{ $usage.connectorChecks | quote }}}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if not $job }}
@@ -142,9 +147,44 @@ spec:
             - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser-control:9400"}
             - {name: WADDLEBY_BROWSER_JOBS, value: {{ $v.browser.jobs | quote }}}
             {{- end }}
-            - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $v.usage.triageMonthlyTokens | int64 | quote }}}
+            {{- if hasKey $usage "triageMonthlyTokens" }}
+            - {name: WADDLEBY_TRIAGE_MONTHLY_TOKENS, value: {{ $usage.triageMonthlyTokens | int64 | quote }}}
+            {{- end }}
+            {{- if $v.triage }}
             - {name: WADDLEBY_TRIAGE_MODE, value: {{ $v.triage | quote }}}
-            {{- else if eq $role "triage" }}
+            {{- end }}
+            {{- else if $api }}
+            {{- if $v.browser.enabled }}
+            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser-control:9400"}
+            {{- end }}
+            - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
+            {{- if $v.voice }}
+            - name: WADDLEBY_LIVE_VOICE_API_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: live_voice_api_key, optional: true}
+            {{- end }}
+            {{- if $push.topic }}
+            - {name: WADDLEBY_APNS_TOPIC, value: {{ $push.topic | quote }}}
+            - {name: WADDLEBY_APPLE_TEAM, value: {{ $push.team | default $apple.team | quote }}}
+            - {name: WADDLEBY_APNS_KEY_ID, value: {{ $push.keyID | quote }}}
+            - {name: WADDLEBY_APNS_SANDBOX, value: {{ $push.sandbox | default false | quote }}}
+            {{- end }}
+            {{- else if $gateway }}
+            - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
+            - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
+            {{- range $provider := list "github" "linear" "notion" "homeassistant" "t3code" "discord" }}
+            - {name: WADDLEBY_CONNECTIONS_{{ upper $provider }}, value: {{ index $c $provider | quote }}}
+            {{- end }}
+            {{- with $apple }}{{ if .team }}
+            - {name: WADDLEBY_APPLE_TEAM, value: {{ .team | quote }}}
+            - {name: WADDLEBY_APPLE_KEY_ID, value: {{ .keyID | quote }}}
+            - {name: WADDLEBY_APPLE_WEATHER_SERVICE, value: {{ .weatherService | quote }}}
+            {{- end }}{{ end }}
+            {{- if $c.meetTopic }}
+            - {name: WADDLEBY_MEET_EVENTS_TOPIC, value: {{ $c.meetTopic | quote }}}
+            - {name: WADDLEBY_MEET_EVENTS_SUBSCRIPTION, value: {{ $c.meetSubscription | quote }}}
+            {{- end }}
+            {{- if ne $triage "local" }}
             {{- $p := default dict $v.triageProvider }}
             {{- if $p.endpoint }}
             - {name: WADDLEBY_TRIAGE_ENDPOINT, value: {{ $p.endpoint | quote }}}
@@ -155,45 +195,14 @@ spec:
             {{- else }}
             - name: WADDLEBY_DECISIONS_API_KEY
               valueFrom:
-                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: decisions_api_key}
+                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: decisions_api_key, optional: true}
             {{- end }}
-            {{- else if $api }}
-            {{- if $v.browser.enabled }}
-            - {name: WADDLEBY_BROWSER_URL, value: "http://{{ $name }}-browser-control:9400"}
-            {{- end }}
-            - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
-            {{- if $v.voice }}
-            - name: WADDLEBY_LIVE_VOICE_API_KEY
-              valueFrom:
-                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: live_voice_api_key}
-            {{- end }}
-            {{- if $v.push.topic }}
-            - {name: WADDLEBY_APNS_TOPIC, value: {{ $v.push.topic | quote }}}
-            - {name: WADDLEBY_APPLE_TEAM, value: {{ $v.push.team | default $c.apple.team | quote }}}
-            - {name: WADDLEBY_APNS_KEY_ID, value: {{ $v.push.keyID | quote }}}
-            - {name: WADDLEBY_APNS_SANDBOX, value: {{ $v.push.sandbox | quote }}}
-            {{- end }}
-            {{- else if $gateway }}
-            - {name: WADDLEBY_WEB_ORIGIN, value: {{ $v.web.origin | quote }}}
-            - {name: WADDLEBY_TIMEZONE, value: {{ $v.timezone | quote }}}
-            {{- range $provider := list "github" "linear" "notion" "homeassistant" "t3code" "discord" }}
-            - {name: WADDLEBY_CONNECTIONS_{{ upper $provider }}, value: {{ index $c $provider | quote }}}
-            {{- end }}
-            {{- with $c.apple }}{{ if .team }}
-            - {name: WADDLEBY_APPLE_TEAM, value: {{ .team | quote }}}
-            - {name: WADDLEBY_APPLE_KEY_ID, value: {{ .keyID | quote }}}
-            - {name: WADDLEBY_APPLE_WEATHER_SERVICE, value: {{ .weatherService | quote }}}
-            {{- end }}{{ end }}
-            {{- if $c.meetTopic }}
-            - {name: WADDLEBY_MEET_EVENTS_TOPIC, value: {{ $c.meetTopic | quote }}}
-            - {name: WADDLEBY_MEET_EVENTS_SUBSCRIPTION, value: {{ $c.meetSubscription | quote }}}
             {{- end }}
             {{- if or $c.slack $c.slackRedirectURI }}
-            - {name: WADDLEBY_CONNECTIONS_SLACK, value: "true"}
             {{- range $key := list "slack_client_id" "slack_client_secret" "slack_app_token" }}
             - name: WADDLEBY_{{ upper $key }}
               valueFrom:
-                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: {{ $key }}, optional: {{ eq $key "slack_app_token" }}}
+                secretKeyRef: {name: {{ $v.existingSecret | quote }}, key: {{ $key }}, optional: true}
             {{- end }}
             {{- end }}
             {{- end }}
@@ -215,12 +224,20 @@ spec:
             {{- end }}
       volumes:
         - name: secrets
-          secret:
-            secretName: {{ $v.existingSecret | quote }}
+          projected:
             defaultMode: 288
-            items:
-              {{- range $key := $keys }}
-              - {key: {{ $key }}, path: {{ $key }}}
+            sources:
+              - secret:
+                  name: {{ $v.existingSecret | quote }}
+                  items:
+                    {{- range $key := $keys }}
+                    - {key: {{ $key }}, path: {{ $key }}}
+                    {{- end }}
+              {{- range $key := index $old $role }}
+              - secret:
+                  name: {{ $v.existingSecret | quote }}
+                  optional: true
+                  items: [{key: {{ $key }}, path: {{ $key }}}]
               {{- end }}
         - name: tmp
           emptyDir: {medium: Memory, sizeLimit: 96Mi}

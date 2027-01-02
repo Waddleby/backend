@@ -18,9 +18,7 @@ import (
 	"waddleby.local/waddleby/settings/records"
 )
 
-const liveModel = "gpt-live-1.2"
-
-// Published prices of liveModel per minute of call. Update them together.
+// Published prices of LiveModel at OpenAI per minute of call. Update them together.
 // Video is added to voice while the caller shares it.
 type voiceRates struct {
 	Currency string  `json:"currency"`
@@ -132,15 +130,21 @@ func (data voiceLibrary) valid(options map[string]string) bool {
 	}
 	return true
 }
-func voiceResponse(w http.ResponseWriter, data voiceLibrary, created string) {
+func voiceResponse(w http.ResponseWriter, provider *liveVoice, data voiceLibrary, created string) {
 	choices := make([]voiceChoice, 0, len(data.Saved)+len(builtInVoices))
 	for _, v := range data.Saved {
 		choices = append(choices, v.Choice)
 	}
-	_ = json.MarshalWrite(w, map[string]any{"enabled": true, "rates": liveRates, "samples": sampledVoices, "revision": data.Revision, "options": data.Options, "voices": append(choices, builtInVoices...), "fields": voiceFields, "created": created, "pending": data.Pending != nil})
+	reply := map[string]any{"enabled": true, "samples": sampledVoices, "revision": data.Revision, "options": data.Options, "voices": append(choices, builtInVoices...), "fields": voiceFields, "created": created, "pending": data.Pending != nil}
+	// Nobody here knows the prices of another provider.
+	if provider.URL == OpenAIVoice && provider.Model == LiveModel {
+		reply["rates"] = liveRates
+	}
+	_ = json.MarshalWrite(w, reply)
 }
 func (s *Server) voiceStatus(w http.ResponseWriter, r *http.Request) {
-	if s.currentVoice() == nil {
+	provider := s.currentVoice()
+	if provider == nil {
 		_ = json.MarshalWrite(w, map[string]bool{"enabled": false})
 		return
 	}
@@ -151,7 +155,7 @@ func (s *Server) voiceStatus(w http.ResponseWriter, r *http.Request) {
 		problem(w, 503, "voice_settings_unavailable")
 		return
 	}
-	voiceResponse(w, data, "")
+	voiceResponse(w, provider, data, "")
 }
 func (s *Server) editVoice(w http.ResponseWriter, r *http.Request) {
 	provider := s.currentVoice()
@@ -249,7 +253,7 @@ func (s *Server) editVoice(w http.ResponseWriter, r *http.Request) {
 		problem(w, 503, "voice_settings_unavailable")
 		return
 	}
-	voiceResponse(w, data, created)
+	voiceResponse(w, provider, data, created)
 }
 
 func voiceDescription(e voiceEdit) string {
@@ -291,8 +295,7 @@ func (v *liveVoice) obtain(ctx context.Context, pending generatedVoice, create b
 	// importing unrelated voices or issuing another creation request.
 	lookup, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(lookup, http.MethodGet, "https://api.openai.com/v1/audio/voices", nil)
-	req.Header.Set("Authorization", "Bearer "+v.key)
+	req, _ := v.request(lookup, http.MethodGet, "/audio/voices", nil)
 	res, err := v.transport.RoundTrip(req)
 	if err != nil {
 		return "", errVoice
@@ -321,12 +324,10 @@ func (v *liveVoice) create(ctx context.Context, name, prompt string) (string, er
 	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openai.com/v1/audio/voices", bytes.NewReader(b))
+	req, err := v.request(ctx, http.MethodPost, "/audio/voices", bytes.NewReader(b))
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+v.key)
-	req.Header.Set("Content-Type", "application/json")
 	res, err := v.transport.RoundTrip(req)
 	if err != nil {
 		return "", errVoice

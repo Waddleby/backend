@@ -17,7 +17,7 @@ import (
 // The train account reads mail only as far as the mail account allows it.
 func TestSBBMailboxPermissions(t *testing.T) {
 	c, mux := testServer(t)
-	c.Google = []GoogleApp{{ClientID: "client"}}
+	c.useProviders(&providerSet{google: []GoogleApp{{ClientID: "client"}}})
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}

@@ -24,18 +24,18 @@ import (
 const MaxBody = 16 * 1024
 
 type Server struct {
-	Metrics   *telemetry.Metrics
-	Web       Sessions
-	Device    func(string) <-chan struct{}
-	voiceKey  func() string
-	voices    voiceVault
-	calls     sync.WaitGroup
-	attachURL string // Only tests replace the provider.
-	store     *chat.Store
-	sockets   sync.RWMutex
-	closing   chan struct{}
-	preview   preview
-	browser   *liveBrowser
+	Metrics       *telemetry.Metrics
+	Web           Sessions
+	Device        func(string) <-chan struct{}
+	voiceProvider func() VoiceProvider
+	voices        voiceVault
+	calls         sync.WaitGroup
+	attachURL     string // Only tests replace the provider.
+	store         *chat.Store
+	sockets       sync.RWMutex
+	closing       chan struct{}
+	preview       preview
+	browser       *liveBrowser
 }
 
 func New(store *chat.Store) *Server                        { return &Server{store: store, closing: make(chan struct{})} }

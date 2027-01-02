@@ -23,6 +23,15 @@ def render(values, invalid=False):
     return {d["metadata"]["name"].removeprefix("wb-test-"): d for d in docs if d["kind"] == "NetworkPolicy"}, docs
 
 
+def keys(spec, optional=False):
+    """Secret keys of a pod. The optional ones are only there after an upgrade."""
+    found = set()
+    for volume in spec["volumes"]:
+        sources = [volume["secret"]] if "secret" in volume else [s["secret"] for s in volume.get("projected", {}).get("sources", [])]
+        found |= {item["key"] for s in sources if bool(s.get("optional")) == optional for item in s["items"]}
+    return found
+
+
 def ports(policy, direction):
     return {(port["protocol"], port["port"]) for rule in policy["spec"].get(direction, [])
             for port in rule["ports"]}
@@ -53,14 +62,17 @@ def check_release(values, extended=False):
             assert security["capabilities"] == {"drop": ["ALL"]}
             assert not container.get("envFrom")
         assert not any("hostPath" in v for v in spec["volumes"])
-        mounts[role] = {key["key"] for v in spec["volumes"] if "secret" in v for key in v["secret"]["items"]}
+        mounts[role] = keys(spec)
+        old = {"api": {"apns_key"}, "gateway": {"google_oauth", "google_pubsub", "apple_maps_key"}}.get(role, set())
+        assert keys(spec, optional=True) == old
         assert ("content" in {v["name"] for v in spec["volumes"]}) == (role in ("api", "worker", "migrate"))
         container_env = {item["name"]: item.get("value") for item in spec["containers"][0].get("env", [])}
         if role in ("api", "worker"):
-            assert container_env["WADDLEBY_SCHEDULED_AI"] == str(not extended).lower()
-            assert container_env["WADDLEBY_CONNECTOR_CHECKS"] == str(not extended).lower()
+            # Without a value the settings page decides. A paused installation stays paused.
+            assert container_env.get("WADDLEBY_SCHEDULED_AI") == ("false" if extended else None)
+            assert container_env.get("WADDLEBY_CONNECTOR_CHECKS") == ("false" if extended else None)
         if role == "worker":
-            assert container_env["WADDLEBY_TRIAGE_MONTHLY_TOKENS"] == ("0" if extended else "50000000")
+            assert container_env.get("WADDLEBY_TRIAGE_MONTHLY_TOKENS") == ("0" if extended else None)
         state = {v.get("subPath") for v in spec["containers"][0].get("volumeMounts", []) if v["name"] == "state"}
         if role == "api":
             assert state == {"access"}
@@ -71,8 +83,8 @@ def check_release(values, extended=False):
             assert "WADDLEBY_DATABASE_URL" not in container_env
             assert "WADDLEBY_LIVE_VOICE_API_KEY" not in container_env
             assert ("WADDLEBY_SLACK_CLIENT_SECRET" in container_env) == extended
-            assert container_env["WADDLEBY_CONNECTIONS_HOMEASSISTANT"] == str(extended).lower()
-            assert container_env["WADDLEBY_CONNECTIONS_DISCORD"] == str(extended).lower()
+            assert container_env["WADDLEBY_CONNECTIONS_HOMEASSISTANT"] == "true"
+            assert container_env["WADDLEBY_CONNECTIONS_DISCORD"] == str(not extended).lower()
         rules = policies[role]
         assert rules["spec"]["podSelector"]["matchLabels"] == pod["metadata"]["labels"]
         if role in ("web", "entry"):
@@ -89,14 +101,14 @@ def check_release(values, extended=False):
             assert peer["podSelector"]["matchLabels"] == policies["deny"]["spec"]["podSelector"]["matchLabels"]
             roles = set(peer["podSelector"]["matchExpressions"][0]["values"])
             assert roles == ({"api", "worker", "migrate"} if role == "postgres" else
-                             {"api", "worker", "agent", "gateway"} | ({"triage"} if extended else set()))
+                             {"api", "worker", "agent", "gateway"})
             continue
         allowed = {("UDP", 53), ("TCP", 53)}
         if role in ("api", "worker", "migrate"):
             allowed.add(("TCP", 5432))
         if role != "migrate":
             allowed.add(("TCP", 4222))
-        if role in ("agent", "triage") or (role in ("api", "gateway") and extended):
+        if role in ("agent", "api", "gateway"):
             allowed.add(("TCP", 443))
         if role == "gateway" and extended:
             allowed.add(("TCP", 8123))
@@ -125,16 +137,13 @@ def check_release(values, extended=False):
             expected = "proxy" if rule["ports"][0]["port"] == 8080 else "monitor"
             assert peer["namespaceSelector"]["matchLabels"] == {namespace: expected}
             assert peer["podSelector"]["matchLabels"] == {"app": expected}
-    assert mounts["api"] == {"bus_api", "chat_token", "chat_db"} | ({"apns_key"} if extended else set())
-    assert mounts["gateway"] == {"bus_gateway"} | ({"google_oauth","google_pubsub","apple_maps_key"} if extended else set())
+    assert mounts["api"] == {"bus_api", "chat_token", "chat_db"}
+    assert mounts["gateway"] == {"bus_gateway"}
     assert mounts["worker"] == {"bus_worker", "runtime_db"}
     assert mounts["agent"] == {"bus_agent"}
     assert mounts["postgres"] == {"admin"} and mounts["nats"] == {"nats.conf"}
     assert mounts["migrate"] == {"admin", "chat_db", "runtime_db", "broker_db", "dump_db"}
-    assert ("triage" in mounts) == extended
-    if extended:
-        assert mounts["triage"] == {"bus_triage"}
-
+    assert "triage" not in mounts
 
 def check_route():
     """The public address leaves out the callback that only works on 127.0.0.1."""
@@ -172,7 +181,7 @@ def check_browser():
         assert {f["podSelector"]["matchLabels"][component] for f in rule["from"]} == peer
     web, = [r for r in policies["browser-proxy"]["spec"]["egress"] if r["ports"][0]["port"] == 80]
     assert {"0.0.0.0/8", "10.0.0.0/8", "192.168.0.0/16", "198.18.7.0/24"} <= set(web["to"][0]["ipBlock"]["except"])
-    secrets = {role: {k["key"] for v in spec["volumes"] if "secret" in v for k in v["secret"]["items"]} for role, spec in pods.items()}
+    secrets = {role: keys(spec) for role, spec in pods.items()}
     assert secrets["browser"] == {"chrome_token"} and secrets["browser-control"] == {"browser_token", "chrome_token"} and not secrets["browser-proxy"]
     assert "browser_token" in secrets["api"] and "browser_token" in secrets["worker"]
     assert "browser_token" not in secrets["agent"] | secrets["gateway"]
@@ -195,21 +204,20 @@ def check_browser():
 
 
 def check_scorer():
-    """Events and keys go to one screening provider, never also to OpenAI."""
-    def triage(values):
+    """Earlier values for the quick check reach the gateway, for one provider only."""
+    def gateway(values):
         policies, docs = render({"triage": "shadow", **values})
-        deployment, = [d for d in docs if d["kind"] == "Deployment" and d["metadata"]["labels"][component] == "triage"]
+        deployment, = [d for d in docs if d["kind"] == "Deployment" and d["metadata"]["labels"][component] == "gateway"]
         env = {item["name"]: item for item in deployment["spec"]["template"]["spec"]["containers"][0]["env"]}
-        rule = [r for r in policies["triage"]["spec"]["egress"] if "ipBlock" in r["to"][0]]
+        rule = [r for r in policies["gateway"]["spec"]["egress"] if "ipBlock" in r["to"][0]]
         return env, rule
-    env, _ = triage({})
+    env, _ = gateway({})
     assert "WADDLEBY_DECISIONS_API_KEY" in env and not any(name.startswith("WADDLEBY_TRIAGE_") for name in env)
-    env, _ = triage({"triageProvider": {"endpoint": "https://provider.example/api/v1", "model": "vendor/model:free"}})
+    env, rules = gateway({"triageProvider": {"endpoint": "http://192.168.1.9:8000/v1", "model": "m"},
+                          "network": {"gatewayHTTPS": False, "triage": {"cidr": "192.168.1.9/32", "port": 8000}}})
     assert "WADDLEBY_DECISIONS_API_KEY" not in env
-    assert env["WADDLEBY_TRIAGE_ENDPOINT"]["value"] == "https://provider.example/api/v1"
+    assert env["WADDLEBY_TRIAGE_ENDPOINT"]["value"] == "http://192.168.1.9:8000/v1"
     assert env["WADDLEBY_TRIAGE_API_KEY"]["valueFrom"]["secretKeyRef"] == {"name": "waddleby-credentials", "key": "triage_api_key", "optional": True}
-    _, rules = triage({"triageProvider": {"endpoint": "http://192.168.1.9:8000/v1", "model": "m"},
-                       "network": {"triage": {"cidr": "192.168.1.9/32", "port": 8000}}})
     assert rules == [{"to": [{"ipBlock": {"cidr": "192.168.1.9/32"}}], "ports": [{"protocol": "TCP", "port": 8000}]}]
 
 
@@ -230,11 +238,11 @@ subprocess.run(["helm", "lint", "--strict", str(chart)], check=True)
 check_release({})
 check_release({
     "usage": {"scheduledAI": False, "connectorChecks": False, "triageMonthlyTokens": 0},
-    "triage": "shadow", "voice": True, "network": {"apiHTTPS": True, "gatewayHTTPS": True, "homeAssistant": {"cidr": "192.168.1.5/32"}},
+    "triage": "shadow", "voice": True, "network": {"homeAssistant": {"cidr": "192.168.1.5/32"}},
     "web": {"origin":"https://assistant.example.org","proxyNamespace":"proxy","proxyLabels":{"app":"proxy"}},
     "metrics":{"enabled":True,"namespace":"monitor","podLabels":{"app":"monitor"}},
     "push":{"topic":"example","team":"team","keyID":"id"},
-    "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"homeassistant":True,"discord":True,"google":True,
+    "connectors":{"apple":{"team":"team","keyID":"key","weatherService":"org.example.weather"},"discord":False,"google":True,
                   "meetTopic":"topic","meetSubscription":"subscription","slack":True}
 }, True)
 check_route()
@@ -242,7 +250,7 @@ check_browser()
 check_scorer()
 check_models()
 # Values of earlier charts render the same release until they are removed.
-https = {"web": {"origin": "https://assistant.example.org"}, "network": {"gatewayHTTPS": True}}
+https = {"web": {"origin": "https://assistant.example.org"}, "network": {}}
 callbacks = {f"{app}RedirectURI": f"https://assistant.example.org/oauth/{app}/callback" for app in ("google", "slack")}
 assert render({**https, "connectors": callbacks}) == render({**https, "connectors": {"google": True, "slack": True}})
 _, paused = render({"maintenance": True, "storage": {"content": {"existingClaim": "shared"}}})
@@ -256,12 +264,10 @@ for bad in [
     {"metrics":{"enabled":True,"namespace":"monitor"}},
     {"web":{"proxyNamespace":"proxy","origin":"https://assistant.example.org"}},
     {"network":{"dnsCIDR":"0.0.0.0/0"}}, {"network":{"apiHTTPS":"false"}},
-    {"connectors":{"github":True},"network":{"apiHTTPS":True}},
-    {"connectors":{"homeassistant":True}}, {"connectors":{"discord":True}}, {"connectors":{"t3code":True}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
+    {"connectors":{"github":"yes"}}, {"network":{"homeAssistant":{"cidr":"192.168.0.0/16"}}},
     {"browser":{"seccompProfile":"/etc/chrome.json"}}, {"browser":{"enabled":"yes"}},
-    {"triageProvider":{"endpoint":"http://192.168.1.9/v1","model":"m"}}, {"triageProvider":{"endpoint":"https://provider.example/v1"}},
     {**https, "connectors": {"googleRedirectURI": "https://other.example.org/oauth/google/callback"}},
-    {"voice":True}, {"connectors":{"meetTopic":"topic"}}, {"existingSecret":""},
+    {"existingSecret":""},
 ]:
     render(bad, invalid=True)
 print("PASS default, integrated and maintenance releases, network policies, browser isolation, projected credentials and invalid values")
