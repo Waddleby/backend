@@ -202,6 +202,10 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	}
 	f.complete(j, "Topic answer")
 	topicCount := len(f.history(topic.ID))
+	// From here on the assistant has a name and a reworded note applies. Tasks
+	// and the follow-ups of checkSchedules must still finish in one run.
+	f.do(WorkChange{Action: "set_identity", Title: "Pip", Status: "plan"}, nil)
+	f.rewrite("", "Train", "edit", "Night train")
 	j = f.send("", "Work on the Kyoto plan")
 	j.proposals = []agenttools.Proposal{{Tool: "run_task", Target: task.ID}}
 	f.complete(j, "Started the plan.")
@@ -342,14 +346,14 @@ func (f workspaceFixture) checkTopicsAndTasks(t *testing.T) {
 	j.proposals = []agenttools.Proposal{{Tool: "save_memory", Section: "travel", Detail: "Travel slowly."}}
 	f.complete(j, "I saved your preference.")
 	mem, err := readMemory(ctx, s.db, chat)
-	if err != nil || len(mem.Notes) != 2 || mem.Notes[1].Body != "Travel slowly." || len(f.snapshot().Requests) != 4 {
+	if err != nil || len(mem.Notes) != 3 || mem.Notes[2].Body != "Travel slowly." || len(f.snapshot().Requests) != 4 {
 		t.Fatal("automatic memory", err)
 	}
 	j = f.send("", "Plan a route")
 	if strings.Contains(fmt.Sprint(j.history), "Travel slowly.") {
 		t.Fatal("memory leaked into chat")
 	}
-	addID := mem.Notes[1].ID
+	addID := mem.Notes[2].ID
 	raw, _ := json.Marshal(MemoryChange{ChatID: chat, Action: "forget", ID: addID, Version: mem.Version})
 	if _, err := s.ChangeMemory(ctx, raw); err != nil {
 		t.Fatal(err)
