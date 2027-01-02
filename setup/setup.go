@@ -215,7 +215,7 @@ func (s *Files) Change(ctx context.Context, in Change) Reply {
 		return Conflict
 	}
 	if err != nil {
-		return Reply{Problem: "Check the fields. A new address needs its key again."}
+		return Reply{Problem: "Check the fields. An address starts with https:// unless you allow plain HTTP, and a new one needs its key again."}
 	}
 	if !remove && form.Check != nil {
 		if err := form.Check(e); err != nil {

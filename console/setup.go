@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"io"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -16,6 +17,9 @@ type SetupPart struct {
 	Groups []string
 	setup.Source
 }
+
+// setupOrder is the order on the page. One service can own several parts of it.
+var setupOrder = []string{"google", "slack", "apple", "models", "screening", "screening-rules", "calls", "background", "push"}
 
 type serverSetup struct {
 	Groups []setup.Group `json:"groups"`
@@ -80,5 +84,7 @@ func (c *Console) setupGroups(ctx context.Context) serverSetup {
 		}
 		out.Groups = append(out.Groups, groups...)
 	}
+	place := func(g setup.Group) int { return slices.Index(setupOrder, g.ID) }
+	slices.SortStableFunc(out.Groups, func(a, b setup.Group) int { return place(a) - place(b) })
 	return out
 }

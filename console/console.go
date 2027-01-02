@@ -59,7 +59,7 @@ type Console struct {
 	origin       string
 	challenges   map[string]ceremony
 	Store        Store
-	// Setup lists the services with settings of their own, in the order of the page.
+	// Setup lists the services with settings of their own.
 	Setup []SetupPart
 }
 
