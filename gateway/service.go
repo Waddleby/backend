@@ -18,8 +18,6 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/oauth2"
-
 	"waddleby.local/waddleby/connector"
 	"waddleby.local/waddleby/connector/daily"
 	"waddleby.local/waddleby/connector/home"
@@ -54,10 +52,11 @@ type Service struct {
 	Providers map[string]bool
 	gatewayState
 
-	Zone   string
-	Root   string
-	Store  Store
-	Google *oauth2.Config
+	Zone  string
+	Root  string
+	Store Store
+	// The owner's apps at Google. Each account signs in with one of them.
+	Google []GoogleApp
 	// Take grants before mu. Ingestion holds a shared grant through worker
 	// persistence. Edits serialize withdrawal, configuration and alias updates
 	// without blocking unrelated approval snapshots on a worker round trip.
@@ -171,9 +170,10 @@ func (c *Service) snapshot(suggestions map[string]integration.AccountHints) (pan
 					if err != nil {
 						return p, err
 					}
-					form := settings.Definition(service)
+					form := c.googleForm(service)
 					g := group{Form: form, Rev: f.Rev, FormRev: form.Revision()}
 					for _, entry := range f.Entries {
+						entry.App = c.linkedApp(entry)
 						g.Entries = append(g.Entries, settings.Public(form, entry))
 					}
 					p.Groups[service] = g
@@ -268,7 +268,8 @@ func (c *Service) serve(w http.ResponseWriter, r *http.Request) {
 		// Editing labels, area and filters does not change the grant. Only
 		// permission changes or explicit reauthorization require a browser hop.
 		for _, prior := range file.Entries {
-			if prior.ID == in.bound.ID && prior.Write == in.bound.Write && prior.Filters == in.bound.Filters && prior.OtherContacts == in.bound.OtherContacts && prior.Directory == in.bound.Directory && prior.URL == in.bound.URL && !in.Reauthorize {
+			if prior.ID == in.bound.ID && prior.Write == in.bound.Write && prior.Filters == in.bound.Filters && prior.OtherContacts == in.bound.OtherContacts && prior.Directory == in.bound.Directory && prior.URL == in.bound.URL && !in.Reauthorize && (in.bound.App == "" || in.bound.App == c.linkedApp(prior)) {
+				in.bound.App = ""
 				err = c.apply(r.Context(), in)
 				if err != nil {
 					w.WriteHeader(422)

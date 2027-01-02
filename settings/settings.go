@@ -34,6 +34,8 @@ type Entry struct {
 	Directory     bool           `json:"directory,omitzero"`
 	Filters       bool           `json:"filters,omitzero"`
 	GrantID       string         `json:"grantId,omitempty"`
+	// App is the client chosen for the next sign-in at Google. The grant keeps it, so it is never stored.
+	App string `json:"app,omitempty"`
 	connector.AccountContext
 	Values      Values            `json:"values,omitempty"`
 	Credentials map[string]string `json:"credentials,omitempty"`

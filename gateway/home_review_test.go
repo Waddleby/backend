@@ -133,7 +133,7 @@ func TestSourcesAreCheckedAgainAfterWaiting(t *testing.T) {
 	})
 	t.Run("gmail", func(t *testing.T) {
 		c, _ := testServer(t)
-		c.Google = &oauth2.Config{ClientID: "client"}
+		c.Google = []GoogleApp{{ClientID: "client"}}
 		if err := c.PrepareGoogle(); err != nil {
 			t.Fatal(err)
 		}

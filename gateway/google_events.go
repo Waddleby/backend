@@ -66,7 +66,7 @@ func (w googleWatch) status() string {
 func (c *Service) callbackBase() string {
 	var known []string
 	if c.Google != nil {
-		known = append(known, c.Google.RedirectURL)
+		known = append(known, c.Google[0].RedirectURL)
 	}
 	if c.slack != nil {
 		known = append(known, c.slack.client.RedirectURL)
@@ -83,7 +83,7 @@ func (c *Service) callbackBase() string {
 func (c *Service) watchable(t target, p policy) bool {
 	switch t.Service {
 	case "gmail":
-		if c.events == nil {
+		if !c.ownsTopic(t) {
 			return false
 		}
 	case "calendar", "drive":

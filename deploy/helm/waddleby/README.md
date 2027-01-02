@@ -87,7 +87,7 @@ Enable `network.gatewayHTTPS` for cloud connectors or public HTTPS MCP endpoints
 
 | Feature | Values | Additional Secret keys |
 | --- | --- | --- |
-| Google | `connectors.google`. Register `/oauth/google/callback` below `web.origin` | `google_oauth` containing the OAuth client JSON |
+| Google | `connectors.google`. Register `/oauth/google/callback` below `web.origin` | `google_oauth` containing the OAuth client JSON. For [several apps](../../web.md#google-oauth), put the files one after another |
 | Gmail and Meet events | Google plus `connectors.meetTopic` and `connectors.meetSubscription` | `google_pubsub` containing the service account JSON |
 | Apple Weather and Maps | `connectors.apple.team`, `keyID` and `weatherService` | `apple_maps_key` containing the .p8 file |
 | Slack | `connectors.slack`. Register `/oauth/slack/callback` below `web.origin` | `slack_client_id`, `slack_client_secret` and optionally `slack_app_token` |
