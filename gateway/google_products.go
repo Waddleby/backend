@@ -174,6 +174,9 @@ func (t target) googleRestriction(tool mcpclient.Tool, g grant) string {
 // PrepareGoogle transfers existing choices only for an exact account binding.
 // No endpoint from a stored policy is ever used for dispatch.
 func (c *Service) PrepareGoogle() error {
+	if slices.Contains(c.apps.unmounted, "google") {
+		return nil
+	}
 	for _, service := range googleProducts {
 		if err := os.MkdirAll(c.accountDir(service), 0700); err != nil {
 			return err

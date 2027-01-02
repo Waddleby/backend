@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -72,4 +74,29 @@ func TestSetupTakesOver(t *testing.T) {
 	}
 	cancel()
 	<-done
+}
+
+// A Compose file from before mounts only the apps chosen then, and the rest of
+// the disk is read-only. The gateway still has to start and take over settings.
+func TestSetupWithoutVolumes(t *testing.T) {
+	c := &Service{Root: t.TempDir(), Origin: "https://console.example", Providers: map[string]bool{"github": true, "linear": true}}
+	for _, dir := range []string{"mcp", "github"} {
+		if err := os.Mkdir(filepath.Join(c.Root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(c.Root, 0500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(c.Root, 0700) })
+	if err := c.PrepareSetup(func(string) (string, error) { return "", fs.ErrNotExist }); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.PrepareGoogle(); err != nil {
+		t.Fatal(err)
+	}
+	groups, err := c.apps.files.Groups(t.Context())
+	if err != nil || groups[0].ID != "apple" || !c.Providers["github"] || c.Providers["linear"] {
+		t.Fatal("offers apps that can't keep an account", groups, c.Providers, err)
+	}
 }
