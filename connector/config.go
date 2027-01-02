@@ -33,6 +33,13 @@ type Field struct {
 	Advanced    bool     `json:"advanced,omitzero"`
 	Required    bool     `json:"required,omitzero"`
 	Options     []Option `json:"options,omitempty"`
+	// Only shows the field while another one has a certain value.
+	Only *Only `json:"only,omitempty"`
+}
+
+type Only struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
 }
 type Option struct {
 	Value string `json:"value"`

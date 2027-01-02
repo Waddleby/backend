@@ -62,6 +62,10 @@ func TestSetupTakesOver(t *testing.T) {
 	if r := add("1.1"); r.Problem == "" || slack.ID != "slack" {
 		t.Fatal("added the same app twice")
 	}
+	// The secrets stand beside the ID at Slack.
+	if r := add("0123456789abcdef0123456789abcdef"); !strings.Contains(r.Problem, "client ID") {
+		t.Fatal("took a secret for the ID", r)
+	}
 	if r := add("2.2"); r != (setup.Reply{}) {
 		t.Fatal(r)
 	}
