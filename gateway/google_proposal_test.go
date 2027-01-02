@@ -48,7 +48,7 @@ type fakeGoogle struct {
 func proposals(t *testing.T) *fakeGoogle {
 	t.Helper()
 	c, _ := testServer(t)
-	c.Zone, c.Google = "Europe/Zurich", &oauth2.Config{ClientID: "test"}
+	c.Zone, c.Google = "Europe/Zurich", []GoogleApp{{ClientID: "test"}}
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}

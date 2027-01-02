@@ -25,7 +25,7 @@ import (
 func TestNativeReviews(t *testing.T) {
 	c, _ := testServer(t)
 	c.Zone = "Europe/Zurich"
-	c.Google = &oauth2.Config{ClientID: "test"}
+	c.Google = []GoogleApp{{ClientID: "test"}}
 	if err := c.PrepareGoogle(); err != nil {
 		t.Fatal(err)
 	}

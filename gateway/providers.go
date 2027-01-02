@@ -212,10 +212,14 @@ func (c *Service) oauthToken(ctx context.Context, t target, key string) (string,
 	if t.Service == "notion" {
 		cfg = notionClient(g.Client, "")
 	} else {
-		if c.Google == nil || g.Client != c.Google.ClientID {
+		if c.Google == nil {
 			return "", settings.ErrInvalid
 		}
-		cfg = *c.Google
+		app, ok := c.googleApp(g.Client)
+		if !ok {
+			return "", mcpclient.ErrSignIn // Its app is gone, for example replaced by another one.
+		}
+		cfg = app.Config
 	}
 	// A refresh can rotate credentials. Serialize it per entry without
 	// blocking readers of unrelated accounts or holding a lock across HTTP.

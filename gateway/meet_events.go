@@ -71,7 +71,7 @@ func (c *Service) meetGrant(id string) (turn.ToolAccount, target, bool) {
 	mt, mp, err := c.lookup(p.Notes)
 	_, calendarOK := permitted(cal, p, turn.ToolQuery{Tool: "list_events"}, true)
 	_, readOK := permitted(mt, mp, turn.ToolQuery{Tool: "read_meet_transcript"}, true)
-	if err != nil || mt.Service != "meet" || !calendarOK || !readOK || mp.Rev != p.NotesRev {
+	if err != nil || mt.Service != "meet" || !c.ownsTopic(mt) || !calendarOK || !readOK || mp.Rev != p.NotesRev {
 		return turn.ToolAccount{}, target{}, false
 	}
 	return turn.ToolAccount{ID: id, Service: "calendar", Principal: cal.Entry.GrantID, Revision: p.Rev, Notes: p.Notes, NotesRev: p.NotesRev, Poll: true}, mt, true

@@ -13,24 +13,10 @@ import (
 
 	"golang.org/x/oauth2"
 	"waddleby.local/waddleby/connector/t3code"
-	"waddleby.local/waddleby/settings"
 )
 
 const callbackPath = "/oauth/google/callback"
 
-func GoogleExport(raw, redirect string) (*oauth2.Config, error) {
-	var cfg struct {
-		Web struct {
-			ID        string   `json:"client_id"`
-			Secret    string   `json:"client_secret"`
-			Redirects []string `json:"redirect_uris"`
-		} `json:"web"`
-	}
-	if json.Unmarshal([]byte(raw), &cfg) != nil || !slices.Contains(cfg.Web.Redirects, redirect) {
-		return nil, errors.New("register the exact Google callback and download the updated web client JSON")
-	}
-	return googleClient(cfg.Web.ID, cfg.Web.Secret, redirect)
-}
 func validOAuthScheme(u *url.URL) bool {
 	return u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
 }
@@ -51,7 +37,9 @@ type flow struct {
 }
 
 func (c *Service) begin(w http.ResponseWriter, r *http.Request, in change) {
-	u, _ := url.Parse(c.Google.RedirectURL)
+	app := c.chosenApp(in.bound.App)
+	in.bound.App = "" // The grant names it from here on.
+	u, _ := url.Parse(app.RedirectURL)
 	// A loopback installation can expose the same host on two local
 	// ports. The browser-bound cookie is scoped to the host and callback
 	// path. Keep the registered redirect itself exact, including its port.
@@ -73,7 +61,7 @@ func (c *Service) begin(w http.ResponseWriter, r *http.Request, in change) {
 		w.WriteHeader(429)
 		return
 	}
-	client := *c.Google
+	client := app.Config
 	client.Scopes = productScopes(in.Service, in.bound)
 	state := rand.Text()
 	f := flow{time.Now().Add(10 * time.Minute), oauth2.GenerateVerifier(), rand.Text(), in, client}
@@ -133,7 +121,7 @@ func (c *Service) callback(w http.ResponseWriter, r *http.Request) {
 	defer c.grants.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if settings.Definition(f.request.Service).Revision() != f.request.FormRev {
+	if c.googleForm(f.request.Service).Revision() != f.request.FormRev {
 		return
 	}
 	if c.apply(ctx, f.request) == nil {
