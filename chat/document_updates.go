@@ -80,7 +80,7 @@ func markDocuments(ctx context.Context, tx pgx.Tx, topic, source, reason string)
 	}
 	_, err := tx.Exec(ctx, `WITH dirty AS (
    UPDATE chat_documents d SET outdated=true
-   WHERE d.topic_id=$1 AND d.following AND d.message_id IS DISTINCT FROM $2::uuid AND d.source_kind<>'research' AND agent_sees(d.message_id)
+   WHERE d.topic_id=$1 AND d.following AND d.message_id IS DISTINCT FROM $2::uuid AND d.source_kind<>'research' AND agent_sees(d.message_id) AND ($2::uuid IS NULL OR agent_sees($2::uuid))
    AND NOT EXISTS(SELECT FROM research_editions r WHERE r.document_id=d.id)
    RETURNING d.id,d.rev,d.message_id,d.json_bytes AS bytes
  )

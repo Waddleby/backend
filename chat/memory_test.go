@@ -101,8 +101,9 @@ func TestForgettingDatabase(t *testing.T) {
 		if err := s.SaveCall(ctx, CallRecord{ID: ended, ChatID: f.chat, TopicID: topic, Seconds: 1, Turns: []CallTurn{{Owner: true, Text: "No harbour hotel"}}}); err != nil {
 			t.Fatal(err)
 		}
-		// A follow-up held back during quiet hours, waiting for the next brief.
-		exec(`WITH plan AS (INSERT INTO chat_schedules(id,topic_id,kind,detail,cadence,zone,anchor) VALUES(gen_random_uuid(),$1,'followup','Check the hotels','once','UTC',now()) RETURNING id),
+		// A follow-up and a recurring task held back during quiet hours, waiting for the next brief.
+		exec(`WITH plan AS (INSERT INTO chat_schedules(id,topic_id,kind,detail,cadence,zone,anchor)
+  SELECT gen_random_uuid(),$1,kind,'Check the hotels',cadence,'UTC',now() FROM (VALUES('followup','once'),('recurring','daily')) v(kind,cadence) RETURNING id),
  run AS (INSERT INTO chat_schedule_runs(schedule_id,scheduled_for,detail,outcome) SELECT id,now(),'Check the hotels','deferred' FROM plan RETURNING id)
  INSERT INTO brief_items(source_id,kind,topic_id,body) SELECT id,'schedule',$1,'Still no harbour hotel' FROM run`, topic)
 		exec(`INSERT INTO side_questions(id,panel,topic_id,question,answer,state) VALUES($1,$2,$2,'Which hotel?','Not the harbour one.','done')`, note, topic)
@@ -156,7 +157,7 @@ func TestForgettingDatabase(t *testing.T) {
 		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM brief_items WHERE topic_id=$1 AND body LIKE '%harbour%')", topic).Scan(&held); err != nil {
 			t.Fatal(err)
 		}
-		seen["held follow-up"] = held
+		seen["held for the brief"] = held
 		lines, err := recentLines(ctx, s.db, topic, time.Now(), time.Hour, 1<<62)
 		if err != nil {
 			t.Fatal(err)
@@ -440,6 +441,33 @@ func TestForgettingDatabase(t *testing.T) {
 		t.Fatal("an old question stays open", open, err)
 	}
 	expect("old question", bare, false)
+
+	// A note that the answer to an old question passes on must not reach a
+	// document that Pip keeps up to date. Any other note does.
+	for _, old := range []bool{true, false} {
+		if _, err := s.Send(ctx, Command{CommandID: newID(), Body: "Tell the weekend about the harbour hotel"}, ""); err != nil {
+			t.Fatal(err)
+		}
+		if old {
+			forget("I sew on Sundays")
+		}
+		j, err := s.claim(ctx)
+		if err != nil || j == nil || !j.main {
+			t.Fatal("no turn in Main Chat", err)
+		}
+		if old {
+			plan := f.send(bare, "Save the plan")
+			plan.proposals = []agenttools.Proposal{{Tool: "save_document", Title: "Weekend plan", Detail: "Arrive on Friday"}}
+			f.complete(plan, "Saved.")
+			exec("UPDATE chat_documents SET following=true WHERE topic_id=$1 AND title='Weekend plan'", bare)
+		}
+		j.proposals = []agenttools.Proposal{{Tool: "forward_topic", Target: bare, Detail: fmt.Sprint("The harbour hotel has stairs, old: ", old)}}
+		f.complete(j, "Passed on.")
+		var queued bool
+		if err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM document_updates q JOIN chat_documents d ON d.id=q.document_id WHERE d.topic_id=$1 AND d.title='Weekend plan')`, bare).Scan(&queued); err != nil || queued == old {
+			t.Fatal("document update from a passed on note", old, queued, err)
+		}
+	}
 
 	// Pip learns that a correction is missing, never its text.
 	change("", MemoryChange{Action: "add", ID: source, Body: "School starts at eight", Category: "home", Area: new("family")})
